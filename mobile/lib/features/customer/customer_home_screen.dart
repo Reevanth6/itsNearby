@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
-import '../../core/app_mode.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../account/account_button.dart';
 import '../account/legal_button.dart';
@@ -22,17 +21,12 @@ class CustomerHomeScreen extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     // Admin-chosen, in their order, only clusters that have categories (08 G-4).
     final request = (languageCode: Localizations.localeOf(context).languageCode, shortcuts: true);
-    final hasProviderAccess = ref.watch(hasProviderAccessProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.appName),
         actions: [
-          if (hasProviderAccess)
-            TextButton(
-              onPressed: () => ref.read(appModeProvider.notifier).switchToProvider(),
-              child: Text(strings.providerMode),
-            ),
+          // The mode switch is in the account menu (SCR-MC-15, AC-m1.1, AC-m1.2).
           const LegalButton(),
           const AccountButton(),
         ],

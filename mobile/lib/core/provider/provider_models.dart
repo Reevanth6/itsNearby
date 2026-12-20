@@ -1,0 +1,182 @@
+/// The provider answers provider mode reads (ST-054 m1). Each model is an allowlist (security
+/// ST-054 S-4): it reads only the fields it names, so a field the API adds later (an address, a
+/// point) never reaches a screen by accident. An answer that lacks a named field, or has it of
+/// another type, fails to read (`readAnswer` turns that into an `ApiProblem`).
+library;
+
+/// A role a caller holds on a business (API-40.1 `roles`, ARC-07.7). Unknown roles are dropped:
+/// they grant nothing the phone knows how to show.
+enum BusinessRole { owner, branchManager, catalogEditor }
+
+BusinessRole? _roleOf(String role) => switch (role) {
+  'OWNER' => BusinessRole.owner,
+  'BRANCH_MANAGER' => BusinessRole.branchManager,
+  'CATALOG_EDITOR' => BusinessRole.catalogEditor,
+  _ => null,
+};
+
+/// API-40.1: a business the caller holds a role on or created as a draft (`DRAFT_CREATOR`, which
+/// gives no [BusinessRole]).
+class MyBusiness {
+  const MyBusiness({
+    required this.id,
+    required this.name,
+    required this.nameKn,
+    required this.roles,
+    required this.verificationStatus,
+    required this.publicationStatus,
+    required this.operationalStatus,
+    required this.branchCount,
+  });
+
+  factory MyBusiness.fromJson(Map<String, dynamic> json) => MyBusiness(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    nameKn: json['nameKn'] as String?,
+    roles: {for (final role in (json['roles'] as List<dynamic>).cast<String>()) ?_roleOf(role)},
+    verificationStatus: json['verificationStatus'] as String,
+    publicationStatus: json['publicationStatus'] as String,
+    operationalStatus: json['operationalStatus'] as String,
+    branchCount: json['branchCount'] as int,
+  );
+
+  final String id;
+  final String name;
+  final String? nameKn;
+  final Set<BusinessRole> roles;
+
+  /// SM-03: UNVERIFIED, PENDING, VERIFIED, REJECTED or REVOKED; another value is shown as sent.
+  final String verificationStatus;
+
+  /// DRAFT, PUBLISHED or HIDDEN.
+  final String publicationStatus;
+
+  /// ACTIVE, TEMPORARILY_CLOSED, PERMANENTLY_CLOSED or SUSPENDED.
+  final String operationalStatus;
+  final int branchCount;
+
+  bool get isOwner => roles.contains(BusinessRole.owner);
+
+  /// The role the shell names (AC-m1.3): the strongest one held, or null for a draft's creator.
+  BusinessRole? get mainRole => BusinessRole.values.where(roles.contains).firstOrNull;
+
+  /// The name in the screen's language, the English one as the fallback.
+  String nameIn(String languageCode) => languageCode == 'kn' ? nameKn ?? name : name;
+}
+
+/// API-40.6b's last live status of a branch; current until it expires (INV-06).
+class BranchLiveStatus {
+  const BranchLiveStatus({required this.status, required this.expiresAt, required this.isCurrent});
+
+  factory BranchLiveStatus.fromJson(Map<String, dynamic> json) => BranchLiveStatus(
+    status: json['status'] as String,
+    expiresAt: DateTime.parse(json['expiresAt'] as String),
+    isCurrent: json['isCurrent'] as bool,
+  );
+
+  final String status;
+  final DateTime expiresAt;
+
+  /// As the server read it; the screen also treats it as ended once [expiresAt] passes.
+  final bool isCurrent;
+}
+
+/// API-40.6b: a branch the caller may see in a business, with what its overview needs.
+class BranchSummary {
+  const BranchSummary({
+    required this.id,
+    required this.name,
+    required this.nameKn,
+    required this.status,
+    required this.localityName,
+    required this.publishBlockers,
+    required this.hasHours,
+    required this.isLocationWaiting,
+    required this.liveStatus,
+  });
+
+  factory BranchSummary.fromJson(Map<String, dynamic> json) => BranchSummary(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    nameKn: json['nameKn'] as String?,
+    status: json['status'] as String,
+    localityName: json['localityName'] as String?,
+    publishBlockers: (json['publishBlockers'] as List<dynamic>).cast<String>(),
+    hasHours: json['hasHours'] as bool,
+    // Only whether staff are checking the location; the reason is staff's (ST-053 S-1).
+    isLocationWaiting: json['locationReview'] != null,
+    liveStatus: switch (json['liveStatus']) {
+      null => null,
+      final Object live => BranchLiveStatus.fromJson(live as Map<String, dynamic>),
+    },
+  );
+
+  final String id;
+  final String name;
+  final String? nameKn;
+
+  /// DRAFT, PUBLISHED or HIDDEN.
+  final String status;
+
+  /// In the screen's language (API-40.6b `lang`); null for a branch with no locality yet.
+  final String? localityName;
+  final List<String> publishBlockers;
+  final bool hasHours;
+  final bool isLocationWaiting;
+  final BranchLiveStatus? liveStatus;
+
+  String nameIn(String languageCode) => languageCode == 'kn' ? nameKn ?? name : name;
+}
+
+/// API-40.21's list: one of the caller's claims. The reviewer is never named.
+class ClaimSummary {
+  const ClaimSummary({required this.id, required this.status, required this.businessId});
+
+  factory ClaimSummary.fromJson(Map<String, dynamic> json) => ClaimSummary(
+    id: json['id'] as String,
+    status: json['status'] as String,
+    businessId: (json['target'] as Map<String, dynamic>)['businessId'] as String,
+  );
+
+  final String id;
+
+  /// SM-02: DRAFT, SUBMITTED, IN_REVIEW, INFO_REQUESTED, APPROVED, REJECTED, WITHDRAWN, APPEALED,
+  /// REVOKED or EXPIRED.
+  final String status;
+
+  /// The business the claim is about now (a claim can be moved to another, ST-053 §28.1).
+  final String businessId;
+}
+
+/// `GET /v1/provider/live-status-options` (ST-054 design §9.2 item 3): what API-40.12 takes.
+class LiveStatusOptions {
+  const LiveStatusOptions({required this.durationsHours, required this.defaultHours});
+
+  factory LiveStatusOptions.fromJson(Map<String, dynamic> json) {
+    final durations = (json['durationsHours'] as List<dynamic>).cast<int>();
+    final defaultHours = json['defaultHours'] as int;
+    // The server checks this at start; an answer that breaks it is one the app can't use.
+    if (!durations.contains(defaultHours)) {
+      throw const FormatException('defaultHours is not one of durationsHours');
+    }
+    return LiveStatusOptions(durationsHours: durations, defaultHours: defaultHours);
+  }
+
+  final List<int> durationsHours;
+
+  /// The duration a quick tap on Today uses (2 h unless set, UX M6).
+  final int defaultHours;
+}
+
+/// API-40.12's answer: the status as saved, with the server's own end time.
+class SavedLiveStatus {
+  const SavedLiveStatus({required this.status, required this.expiresAt});
+
+  factory SavedLiveStatus.fromJson(Map<String, dynamic> json) => SavedLiveStatus(
+    status: json['status'] as String,
+    expiresAt: DateTime.parse(json['expiresAt'] as String),
+  );
+
+  final String status;
+  final DateTime expiresAt;
+}

@@ -153,6 +153,13 @@ const english = {
   "nav.otherLanguage": "ಕನ್ನಡ",
   "nav.signIn": "Sign in",
   "nav.signOut": "Sign out",
+  "nav.signOutEverywhere": "Sign out of all devices",
+  "nav.signOutEverywhere.title": "Sign out of all devices?",
+  "nav.signOutEverywhere.body":
+    "You'll be signed out on this browser and on every other phone and browser where you're " +
+    "signed in.",
+  "nav.signOutEverywhere.confirm": "Sign out everywhere",
+  "nav.signOutEverywhere.cancel": "Cancel",
   "signin.title": "Sign in",
   "signin.intro": "We'll send a 6-digit code to your mobile number.",
   "signin.phone.label": "Mobile number",
@@ -334,6 +341,12 @@ const kannada: Record<CopyKey, string> = {
   "nav.otherLanguage": "English",
   "nav.signIn": "ಸೈನ್ ಇನ್",
   "nav.signOut": "ಸೈನ್ ಔಟ್",
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "nav.signOutEverywhere": english["nav.signOutEverywhere"],
+  "nav.signOutEverywhere.title": english["nav.signOutEverywhere.title"],
+  "nav.signOutEverywhere.body": english["nav.signOutEverywhere.body"],
+  "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
+  "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.intro": "ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ 6 ಅಂಕಿಯ ಕೋಡ್ ಕಳುಹಿಸುತ್ತೇವೆ.",
   "signin.phone.label": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",

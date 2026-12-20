@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/api_client.dart';
+import 'package:itsnearby/core/app_mode.dart';
+import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/account/sign_in_screen.dart';
+import 'package:itsnearby/features/provider/today/today_screen.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
+import '../../support/url_launcher.dart';
 
 /// Stands in for ST-041's Call button: it needs a session first (ADR-12).
 class _CallButton extends ConsumerWidget {
@@ -26,7 +31,7 @@ class _CallButton extends ConsumerWidget {
 }
 
 void main() {
-  testWidgets('nothing shows while the stored session is checked, then Sign out (SCR-MC-15)', (
+  testWidgets('nothing shows while the stored session is checked, then the account menu', (
     tester,
   ) async {
     final api = FakeIdentityApi(DateTime.now);
@@ -43,45 +48,110 @@ void main() {
 
     await pumpApp(tester, container);
     expect(find.text('Sign in'), findsNothing, reason: 'no "Sign in" flash for a returning user');
-    expect(find.text('Sign out'), findsNothing);
+    expect(find.byTooltip('Account'), findsNothing);
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
+    expect(find.byTooltip('Account'), findsOneWidget);
   });
 
   testWidgets('Sign out ends the session and offers Sign in again', (tester) async {
     final api = FakeIdentityApi(DateTime.now);
-    final container = testContainer(
-      api.adapter,
-      store: FakeSessionStore(refreshToken: 'refresh-0'),
-    );
-    addTearDown(container.dispose);
-    await pumpApp(tester, container, locale: const Locale('kn'));
+    final container = await _signedIn(tester, api, locale: const Locale('kn'));
 
-    await tester.tap(find.widgetWithText(TextButton, 'ಸೈನ್ ಔಟ್'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'ಸೈನ್ ಔಟ್', menu: 'ಖಾತೆ');
 
-    expect(api.requestsTo('/v1/auth/logout'), hasLength(1));
+    expect(api.requestsTo('/v1/auth/logout').single.data, isNull, reason: 'this device only');
     expect(find.widgetWithText(TextButton, 'ಸೈನ್ ಇನ್'), findsOneWidget);
+    expect(container.read(sessionProvider), isA<GuestSession>());
   });
 
-  testWidgets('a sign-out the Keystore refuses says so and keeps Sign out to try again', (
+  testWidgets('a sign-out the Keystore refuses says so and keeps the menu to try again', (
     tester,
   ) async {
     final api = FakeIdentityApi(DateTime.now);
     final store = FakeSessionStore(refreshToken: 'refresh-0');
-    final container = testContainer(api.adapter, store: store);
-    addTearDown(container.dispose);
-    await pumpApp(tester, container);
+    await _signedIn(tester, api, store: store);
     store.failure = PlatformException(code: 'keystore');
 
-    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'Sign out');
 
     expect(tester.takeException(), isA<PlatformException>(), reason: 'reported (CS-17)');
     expect(find.widgetWithText(SnackBar, 'Something went wrong. Try again.'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Sign out'), findsOneWidget);
+    expect(find.byTooltip('Account'), findsOneWidget);
+  });
+
+  group('Sign out of all devices (DEC-060 item 6)', () {
+    testWidgets('asks first, and Cancel keeps the session', (tester) async {
+      final api = FakeIdentityApi(DateTime.now);
+      final container = await _signedIn(tester, api);
+
+      await _choose(tester, 'Sign out of all devices');
+      expect(find.text('Sign out of all devices?'), findsOneWidget);
+      final cancel = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Cancel'));
+      expect(cancel.autofocus, isTrue, reason: 'the safe choice has the first focus');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(api.requestsTo('/v1/auth/logout'), isEmpty);
+      expect(container.read(sessionProvider), isA<SignedInSession>());
+    });
+
+    testWidgets('confirmed, it ends every session of the account (API-10.5)', (tester) async {
+      final api = FakeIdentityApi(DateTime.now);
+      final container = await _signedIn(tester, api);
+
+      await _choose(tester, 'Sign out of all devices');
+      await tester.tap(find.text('Sign out everywhere'));
+      await tester.pumpAndSettle();
+
+      expect(api.requestsTo('/v1/auth/logout').single.data, {'allDevices': true});
+      expect(container.read(sessionProvider), isA<GuestSession>());
+    });
+
+    testWidgets('closing the dialog another way keeps the session', (tester) async {
+      final api = FakeIdentityApi(DateTime.now);
+      await _signedIn(tester, api);
+
+      await _choose(tester, 'Sign out of all devices');
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      expect(api.requestsTo('/v1/auth/logout'), isEmpty);
+    });
+  });
+
+  group('the mode switch (02 SCR-MC-15, ARC-07.7.1)', () {
+    testWidgets('no role, draft or claim: "List your business" opens the web (AC-m1.1)', (
+      tester,
+    ) async {
+      final opened = mockUrlLauncher();
+      await _signedIn(tester, FakeIdentityApi(DateTime.now));
+
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch to business mode'), findsNothing);
+      await tester.tap(find.text('List your business'));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['$webBaseUrl/provider/onboarding']);
+    });
+
+    testWidgets('an open claim alone: "Switch to business mode" opens Today (AC-m1.2)', (
+      tester,
+    ) async {
+      final api = FakeIdentityApi(DateTime.now)..hasProviderOnboarding = true;
+      api.answers['/v1/provider/businesses'] = (_) => const FakeResponse(200, {'items': []});
+      final container = await _signedIn(tester, api);
+
+      await _choose(tester, 'Switch to business mode');
+
+      expect(container.read(appModeProvider), AppMode.provider);
+      expect(find.byType(TodayScreen), findsOneWidget);
+
+      await _choose(tester, 'Customer mode');
+      expect(container.read(appModeProvider), AppMode.customer);
+    });
   });
 
   testWidgets('an action that needs a session waits for sign-in, then goes on (ADR-12)', (
@@ -127,4 +197,26 @@ void main() {
     expect(results, [false, true, true], reason: 'signed in: no sign-in screen at all');
     expect(find.byType(SignInScreen), findsNothing);
   });
+}
+
+Future<ProviderContainer> _signedIn(
+  WidgetTester tester,
+  FakeIdentityApi api, {
+  FakeSessionStore? store,
+  Locale locale = const Locale('en'),
+}) async {
+  final container = testContainer(
+    api.adapter,
+    store: store ?? FakeSessionStore(refreshToken: 'refresh-0'),
+  );
+  addTearDown(container.dispose);
+  await pumpApp(tester, container, locale: locale);
+  return container;
+}
+
+Future<void> _choose(WidgetTester tester, String action, {String menu = 'Account'}) async {
+  await tester.tap(find.byTooltip(menu));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(action));
+  await tester.pumpAndSettle();
 }

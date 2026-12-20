@@ -192,7 +192,7 @@ ProviderContainer testContainer(
     recentSearchStoreProvider.overrideWithValue(recentSearchStore ?? FakeRecentSearchStore()),
     lastResultsStoreProvider.overrideWithValue(lastResultsStore ?? FakeLastResultsStore()),
     if (clock != null) clockProvider.overrideWithValue(clock),
-    if (hasProviderAccess) hasProviderAccessProvider.overrideWithValue(true),
+    if (hasProviderAccess) isProviderModeAvailableProvider.overrideWithValue(true),
     // A 503's wait without its random part, so tests know when Try again comes back.
     busyJitterProvider.overrideWithValue(() => Duration.zero),
     ...overrides,

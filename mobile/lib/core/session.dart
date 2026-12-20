@@ -58,6 +58,7 @@ class SessionUser {
     required this.phoneMasked,
     required this.preferredLocale,
     required this.hasProviderAccess,
+    this.hasProviderOnboarding = false,
     this.displayName,
   });
 
@@ -67,6 +68,8 @@ class SessionUser {
     displayName: json['displayName'] as String?,
     preferredLocale: json['preferredLocale'] as String,
     hasProviderAccess: json['hasProviderAccess'] as bool,
+    // ST-054 backend (DEC-060 item 3); an API from before it sends none, which is false.
+    hasProviderOnboarding: json['hasProviderOnboarding'] as bool? ?? false,
   );
 
   final String id;
@@ -76,6 +79,10 @@ class SessionUser {
 
   /// Holds a provider role, so the app offers provider mode (ARC-07.7).
   final bool hasProviderAccess;
+
+  /// Created a draft business or holds an open claim, so the app offers provider mode too
+  /// (ARC-07.7.1, DEC-060 item 3). Which business or claim is never said here.
+  final bool hasProviderOnboarding;
 }
 
 /// The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in screen collects them.
@@ -163,6 +170,17 @@ class SessionNotifier extends Notifier<Session> {
   /// an [ApiProblem] when signed out or when the call fails.
   Future<void> sendSignedIn(String method, String path) => _withToken(method, path);
 
+  /// [method] on [path] as the signed-in user with a JSON [body] and extra [headers] (an
+  /// `Idempotency-Key`, an `If-Match`), its answer read with [read]; an [ApiProblem] as for
+  /// [readSignedIn]. A retry after a 401 sends the same headers, so the API sees one change.
+  Future<T> writeSignedIn<T>(
+    String method,
+    String path,
+    T Function(Map<String, dynamic> json) read, {
+    required Object body,
+    Map<String, String> headers = const {},
+  }) async => readAnswer(await _withToken(method, path, data: body, headers: headers), read);
+
   /// A usable access token, refreshed first if missing or about to expire; null when signed out.
   Future<String?> accessToken() {
     final access = _access;
@@ -184,10 +202,17 @@ class SessionNotifier extends Notifier<Session> {
 
   /// API-10.5, then the session is forgotten here even if the API can't be reached. It then stays
   /// valid on the server until it expires (the web's follow-up for security-privacy, ST-013).
-  Future<void> signOut() => _exclusively(() async {
+  /// [allDevices] ends every session of the account (DEC-060 item 6), this one too.
+  Future<void> signOut({bool allDevices = false}) => _exclusively(() async {
     try {
       final token = await _accessTokenLocked();
-      if (token != null) await _send('/v1/auth/logout', headers: _bearer(token));
+      if (token != null) {
+        await _send(
+          '/v1/auth/logout',
+          data: allDevices ? const {'allDevices': true} : null,
+          headers: _bearer(token),
+        );
+      }
     } on ApiProblem {
       // Already signed out on the server, or unreachable: the local sign-out below still happens.
     } finally {
@@ -288,6 +313,7 @@ class SessionNotifier extends Notifier<Session> {
     String method,
     String path, {
     Object? data,
+    Map<String, String> headers = const {},
     Map<String, String>? queryParameters,
     CancelToken? cancelToken,
   }) async {
@@ -295,7 +321,7 @@ class SessionNotifier extends Notifier<Session> {
       path,
       method: method,
       data: data,
-      headers: _bearer(token),
+      headers: {...headers, ..._bearer(token)},
       queryParameters: queryParameters,
       cancelToken: cancelToken,
     );

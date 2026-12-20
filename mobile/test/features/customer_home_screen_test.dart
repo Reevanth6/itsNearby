@@ -1,10 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
 import 'package:itsnearby/features/customer/category_list_screen.dart';
-import 'package:itsnearby/features/provider/provider_home_screen.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -173,17 +171,5 @@ void main() {
     await pumpApp(tester, container);
 
     expect(find.text('Provider mode'), findsNothing);
-  });
-
-  testWidgets('providers can switch to provider mode from the home', (tester) async {
-    final container = testContainer(FakeHttpAdapter(), hasProviderAccess: true);
-    addTearDown(container.dispose);
-
-    await pumpApp(tester, container);
-    await tester.tap(find.widgetWithText(TextButton, 'Provider mode'));
-    await tester.pumpAndSettle();
-
-    expect(container.read(appModeProvider), AppMode.provider);
-    expect(find.byType(ProviderHomeScreen), findsOneWidget);
   });
 }

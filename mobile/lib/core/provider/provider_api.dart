@@ -1,0 +1,62 @@
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../random_id.dart';
+import '../session.dart';
+import 'provider_models.dart';
+
+/// Far above the most claims a person may have open (PROV-01.3), so one page holds them all.
+const _claimPageLimit = 50;
+
+/// The provider API calls provider mode makes (ST-054 m1), as the signed-in user. Each one fails
+/// with an `ApiProblem`, also for an answer it can't read.
+class ProviderApi {
+  ProviderApi(this._session, {Random? random}) : _random = random ?? Random.secure();
+
+  final SessionNotifier _session;
+  final Random _random;
+
+  /// API-40.1: every business the caller holds a role on or created as a draft.
+  Future<List<MyBusiness>> myBusinesses() =>
+      _session.readSignedIn('/v1/provider/businesses', (json) => _items(json, MyBusiness.fromJson));
+
+  /// API-40.6b: the branches of [businessId] the caller may see, named in [languageCode].
+  Future<List<BranchSummary>> branches(String businessId, String languageCode) =>
+      _session.readSignedIn(
+        '/v1/provider/businesses/${Uri.encodeComponent(businessId)}/branches',
+        (json) => _items(json, BranchSummary.fromJson),
+        queryParameters: {'lang': languageCode},
+      );
+
+  /// API-40.21's list: the caller's claims, newest first.
+  Future<List<ClaimSummary>> myClaims() => _session.readSignedIn(
+    '/v1/provider/claims',
+    (json) => _items(json, ClaimSummary.fromJson),
+    queryParameters: {'limit': '$_claimPageLimit'},
+  );
+
+  /// The durations API-40.12 takes, and the one a quick tap uses.
+  Future<LiveStatusOptions> liveStatusOptions() =>
+      _session.readSignedIn('/v1/provider/live-status-options', LiveStatusOptions.fromJson);
+
+  /// API-40.12: sets [status] on [branchId] for [hours], with a new `Idempotency-Key` for this tap
+  /// (API-03), so a retry the session makes after a 401 can't set it twice. Online only in m1: a
+  /// tap while offline fails with the network problem (the queue is m2, design §9.3).
+  Future<SavedLiveStatus> setLiveStatus(String branchId, String status, int hours) =>
+      _session.writeSignedIn(
+        'PUT',
+        '/v1/provider/branches/${Uri.encodeComponent(branchId)}/live-status',
+        SavedLiveStatus.fromJson,
+        body: {'status': status, 'durationHours': hours},
+        headers: {'Idempotency-Key': randomUuid(_random)},
+      );
+
+  static List<T> _items<T>(Map<String, dynamic> json, T Function(Map<String, dynamic>) read) => [
+    for (final item in json['items'] as List<dynamic>) read(item as Map<String, dynamic>),
+  ];
+}
+
+final providerApiProvider = Provider<ProviderApi>(
+  (ref) => ProviderApi(ref.watch(sessionProvider.notifier)),
+);
