@@ -1154,8 +1154,10 @@ Applies to every web slice:
   (API-40.22).
 - **AC-f4** Given a rejected claim within 30 days, then the reason code's text and Appeal show. Past the window or
   appealed once, Appeal is gone (422 `appeal_not_allowed`).
-- **AC-f5** Given another open claim on the business, then only "Another claim is under review for this business.
-  Our team will contact you." is shown, with no claimant details.
+- **AC-f5** (changed by DEC-057) Given a claim closed because another claim on the business was approved (REJECTED
+  `CONFLICT_RESOLVED`), then only "This business has been verified for someone else, so this claim was closed. If you
+  run it, contact support." is shown, with the support link and no claimant details. While claims are open, nothing
+  says another exists.
 - **AC-f6 (kn)** Given `kn`, then the wizard's steps, field errors, the claim timeline states and the reason codes
   render from KN keys. A business name typed in Kannada is accepted and shown.
 
@@ -2336,3 +2338,282 @@ departure in §25. KN copy below is a draft under DEC-031 until a fluent reader 
 - U13–U23 in this PR, or each recorded in §25 with its slice.
 - The NITs at the developer's choice.
 - The KN strings stay drafts (DEC-031) until a fluent reader confirms them (ST-106).
+
+## 27. Slice f: onboarding and claim status on the web (plan, 2026-12-20, for review before code)
+
+SCR-WP-02 (`/provider/onboarding`) and SCR-WP-03 (`/provider/claims/{claimId}`), with SCR-MP-02/03's fields and rules
+and Q1's adaptations (§9: name or phone search, no map, no offline draft, 360 px). Acceptance: AC-f1–AC-f6. The
+API is ST-050's, unchanged unless a question below says so.
+
+### 27.1 What the API gives (ST-050, as built)
+
+- **Find:** there is no provider search. API-40.2 `POST /v1/provider/businesses/duplicate-check` takes `name` (2–120)
+  and an optional `phone`, and gives at most 5 `candidates { businessId, name, localityName?, matchScore, claimable }`:
+  published, unsuspended businesses and the caller's own drafts, never a phone or address. 30 checks an hour, 100 a day.
+- **Create:** API-40.3 with `acknowledgeDuplicates`; 409 `duplicate_business_suspected` carries `candidates[]`.
+- **Claim:** API-40.18 `POST /v1/provider/claims` `{ claimType, businessId, relationship, note? }`; the server decides
+  `claimType` (own draft `NEW_BUSINESS_VERIFICATION`, unmanaged `RECLAIM_UNMANAGED`, else `CLAIM_EXISTING`) and
+  refuses another value. 409 `ownership_transfer_required` (VERIFIED), `claim_already_open`, `conflict` (3 open).
+- **Read:** API-40.21 list (`{ items, nextCursor }`, newest first) and item (`ClaimDto`: status, target, required
+  evidence, evidence items with status, `decisionReasonCode`, `decisionNote` when REJECTED, `infoRequested` when
+  INFO_REQUESTED, `appealable`, `history[]`). No reviewer, no file, no other claimant.
+- **Evidence:** API-60.1 create upload (`CLAIM_EVIDENCE`, PDF/JPEG/PNG ≤ 10 MB, 20 a day) → presigned `PUT` (10 min)
+  → API-60.2 complete with the file's SHA-256 → poll API-60.3 until `READY` or `BLOCKED` → API-40.19 attach
+  `{ evidenceType, mediaAssetId, reference? }` (GSTIN only with GST_CERTIFICATE; at most 5; DRAFT or INFO_REQUESTED).
+- **Submit, respond, appeal, withdraw:** API-40.20 submit (one document and one STOREFRONT_PHOTO, else 422
+  `evidence_required`), API-40.22 respond `{ note 1–1000, evidenceIds? }` from INFO_REQUESTED, API-40.23 appeal
+  `{ reason 20–2000 }` while `appealable` (422 `appeal_not_allowed`), API-40.20 withdraw.
+
+### 27.2 Screens
+
+- **`/provider/onboarding`, three steps on one page, the step in the URL (`?step=`), Back keeps what was typed:**
+  1. **Find your business:** name (required) and phone (optional, Indian). The check's candidates list as "Claim this"
+     (claimable) or "Already verified – ask its owner to add you" (not claimable, no action; PROV-01.2's transfer is
+     R1). "None of these – create new" goes on. No candidate goes straight on.
+  2. **Basics (create only):** name, Kannada name, primary category and up to 5 more (PROV-07) from API-20.6, an
+     optional description; sent with `acknowledgeDuplicates` once the person chose "None of these". A 409 from the
+     create (a name match found since) shows the candidates again with "Claim this".
+  3. **Your relationship:** owner or authorised representative, an optional note; creates the claim and moves to its
+     page. "Claim this" goes from step 1 to step 3.
+- **`/provider/claims/{claimId}`:**
+  - a timeline from `history[]` in the claim's states (§9.1), each with its time in the page's language;
+  - **DRAFT:** "Add your documents": the required evidence as a checklist (one document of the listed kinds, one
+    storefront photo), each file's upload, scan and attach shown in turn, a GSTIN field for a GST certificate,
+    remove-before-submit (Q6), then "Submit for review" (disabled until the checklist is met; a 422
+    `evidence_required` still says which item is missing);
+  - **INFO_REQUESTED:** the reason code's text and the team's note, upload more (as DRAFT), a reply (1–1000), Send;
+  - **REJECTED:** the reason code's text, the team's note, and Appeal with its reason (20–2000) while `appealable`;
+    otherwise the line that says why not (window passed, appealed once);
+  - **SUBMITTED, IN_REVIEW, APPEALED:** "We'll review this within 3 working days" (DEC-045's due date) and Withdraw;
+  - **APPROVED:** "Verified" and a link to the business's overview; **WITHDRAWN, EXPIRED, REVOKED:** the state and a
+    link to start again;
+  - Withdraw goes through slice b's `ConfirmSheet`.
+- **`/provider` home:** "Your claims" lists open claims (API-40.21, first page) above the businesses; the none state's
+  "Create or claim your business" goes to `/provider/onboarding` (replacing the app pointer, UX §26 U7). The overview's
+  verification line links to the claim. The shell's guest gate, language and late-answer rules (§25) apply.
+- **Steps 5–6 of SCR-MP-02 (location, contacts, hours) are not in f.** They need slice c's and d's branch forms. A
+  created draft has no branch until then, and submit doesn't need one. The claim page says "Add your shop's location
+  and hours next" only once slice c ships (copy promises only what is built). Q2 asks the owner.
+
+### 27.3 What f shares and keeps (architect "design first")
+
+- **An upload in flight** belongs to the claim page. Each file runs create → PUT → hash → complete → poll → attach
+  once, with one Idempotency-Key per file kept for its retries. The poll backs off (1 s, 2 s, 4 s, then every 5 s, 2
+  minutes at most, then "Still checking – refresh later"), stops on unmount, on sign-out and on another claim, and a
+  late answer is dropped by slice b's `isCurrent` rule. The file is read once for the hash (`crypto.subtle.digest`,
+  ≤ 10 MB) and not kept after the PUT.
+- **A second tab** attaching the same file gets 409 `conflict` (same file) and reads the claim again; two tabs
+  submitting get one 200 and one 422 `invalid_state_transition`, which reads the claim again (as §25's 412).
+- **A failure part-way** leaves a media asset unattached; the API purges it (24 h unfinished, 30 days unattached).
+  Retrying the same file reuses its asset while the page lives; a reload starts it again (the API counts it against
+  20 a day). Nothing is kept in storage (S-11).
+- **Idempotency keys** for create, claim, submit, appeal and withdraw: one per attempt of a form, kept for retries of
+  that attempt and dropped when the form changes.
+
+### 27.4 Questions for the reviews
+
+- **Q1 (architect, devops): the browser PUT to the presigned URL needs CORS on the bucket** (local ADR-15 store and
+  DigitalOcean Spaces: `PUT` from the web origins, `Content-Type` header) and, if a CSP is added, `connect-src` for the
+  storage origin. Neither exists. Proposed: a CORS rule in the local compose store and in the Terraform for Spaces,
+  with a smoke test that PUTs through it, in this slice.
+- **Q2 (owner): ship f without the location, contacts and hours steps**, which come into the wizard with slices c and
+  d? The order a → b → f → c → d → e (Q1, §9) allows it; a provider can claim and get verified, and adds a shop after.
+- **Q3 (product owner, security): AC-f5's "Another claim is under review for this business."** The API never tells a
+  claimant about another claim (by design, S-10); the loser sees REJECTED `CONFLICT_RESOLVED`. Proposed: show AC-f5's
+  sentence as the text of `CONFLICT_RESOLVED` and while nothing says more; add no API signal.
+- **Q4 (security): the team's note** (`decisionNote`, `infoRequested`) is shown as plain text, never as HTML or a
+  link. Is showing it to the claimant intended for every reason code (DEC-045)?
+- **Q5 (UX, PO): "Proposed new category"** (SCR-MP-02) has no API. Proposed: leave it out of f, record it on ST-053's
+  row, and say "Can't find yours? Choose the closest" under the picker.
+- **Q6 (architect): no API removes an attached evidence item before submit.** Proposed: none in f; a wrong file is
+  replaced by attaching the right one (5 at most), and the checklist counts what is attached. Or add `DELETE
+  /v1/provider/claims/{id}/evidence/{evidenceId}` while DRAFT.
+- **Q7 (security): "Evidence viewer: the provider can see their own uploads only."** The provider API returns no file.
+  Proposed: f lists each item's type, the file's name (kept in the page only) and status, with no viewer, until an
+  owner-only read exists.
+- **Q8: analytics** `claim_started`, `business_draft_created`, `claim_submitted`: the web has no analytics client yet.
+  Proposed: not in f; on ANA's story.
+
+### 27.5 Tests
+
+- Web, per screen, at the same bar as slice b: each step and each refusal code (AC-f1, f2, f4), each claim state's
+  actions (AC-f3, f4), KN copy for every state, reason and error code (AC-f6) with a Kannada name typed, the upload
+  chain with each failure (415, 413, 429, BLOCKED, expired link, attach 422 and 409), the poll's back-off and stop,
+  late answers after sign-out and leaving, two tabs, focus after each step and each action, 360 px.
+- Stack: one Playwright run of J03 (find → claim → upload → submit) against the local stack once Q1's CORS lands.
+
+## 28. Reviews of §27 (2026-12-20)
+
+Owner, 2026-12-20: **f ships without SCR-MP-02's location, contacts and hours steps** (§27.4 Q2); they join the
+wizard with slices c and d.
+
+### 28.1 Architect: APPROVE WITH CHANGES
+
+- **[BLOCKER] A1 The web can't send a valid `claimType`.** `ClaimService.cs:54-57` refuses any value but the one
+  the server derives, and a duplicate candidate (`DuplicateFinder.cs:14`) doesn't say which. Make `claimType`
+  optional in API-40.18 (derived when absent, a disagreeing value still refused) and amend ReqSec/03.
+- **[BLOCKER] A2 Locally, presigned URLs name `object-storage:8333`** (`infra/docker-compose.yml:85`,
+  `S3ObjectStorage.cs:80-91`), which a browser can't reach, and SigV4 signs the host. Add
+  `Adapters:ObjectStorage:PublicServiceUrl` and a presign-only client for `CreateSignedUploadAsync`; set it in compose;
+  the smoke test PUTs through a URL API-60.1 returned, with an `Origin` header.
+- **[MAJOR] A3 An idempotency replay of API-60.1 returns the stored body, with a URL dead after 10 minutes**
+  (`Idempotency.cs:18,38`). The key covers network retries only; once `expiresAt` passes or the PUT gets 403, start
+  again with a new key. A retry resends the same serialized body.
+- **[MAJOR] A4 Two tabs don't get 409**: each uploads its own asset and both attach (`ClaimEvidenceService.cs:170-173`),
+  filling the cap of 5. Correct §27.3 and test it.
+- **[MAJOR] A5 API-60.1 needs `rightsAttestation: true` and the claim's `businessId`** (`MediaUploads.cs:12`;
+  without it the storefront photo's geotag band is `NOT_MEASURED`).
+- **[MAJOR] A6 The PUT must not go through `lib/auth`'s `call`** (`auth.ts:150-155` adds the bearer token and
+  credentials). A test asserts no `Authorization` header.
+- **[MAJOR] A7 `providerRefusalOf` can't express f's refusals** (`provider-api.ts:160-185`: every 409 is
+  "unavailable", 413/415 too, 422 codes dropped). Claims and media get their own outcome type that keeps `code` and a
+  409's `candidates`.
+- **[MAJOR] A8 The poll's end states:** READY, BLOCKED (with `blockReason`), FAILED and 404 (a purged asset); UPLOADED
+  stays during a scanner outage, which the 2-minute cap covers.
+- **[MINOR]** §27.2's "remove-before-submit" contradicts Q6 (resolved by A9); a draft created without a claim is
+  picked up from home ("Start verification" → step 3); the duplicate check runs on submit only, with the 429's wait;
+  "Your claims" reads `limit=50` and keeps the open ones, and the overview links by `target.businessId`
+  (`ClaimLinking.cs` can move a claim); respond and attach take no key, so after a lost answer the claim is read again
+  and a 422 or 409 counts as done; optionally keep in-flight media ids (not files) in `sessionStorage` per claim.
+- **Q1:** no CSP, no bucket CORS, no Terraform for an evidence bucket today. In f: A2, a one-shot compose init that
+  sets the local bucket's CORS (PUT and OPTIONS from `http://localhost:3000`, `Content-Type`), the smoke test. Spaces
+  CORS and a private evidence bucket go on ST-084 with the staging run (ADR-15:40); no untested Terraform here.
+- **A9 (Q6): add `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}`** while DRAFT, and while INFO_REQUESTED for
+  items attached after the request: a wrong file (someone's ID) otherwise reaches the moderator and is kept 1–3 years.
+  One transaction: claimant lock, claim `FOR UPDATE` and status check, delete the unpurged row, `EVIDENCE_REMOVED`
+  audit; the asset is then unheld and purged after 30 days. The retention job only stamps decided claims, so no
+  deadlock with it (update `ClaimEvidenceRetentionJob.cs:43-46`'s remark); race test against submit.
+- Q3, Q4, Q7, Q8: agrees with the proposals.
+
+### 28.2 Security: APPROVE WITH CHANGES (`Docs/security/reviews/ST-053.md`, "Slice f design review")
+
+- **S-30 [MEDIUM]** API-40.3's 409 returns candidates without a lease from the duplicate-check limiter, so the 30/100
+  limit on "whose business is this phone" can be bypassed. Take a lease when the create would answer candidates; 429
+  as the check does.
+- **S-31 [MEDIUM]** the PUT: plain `fetch`, `credentials: "omit"`, `redirect: "error"`, only the returned headers, the
+  bytes that were hashed, the URL's origin checked against a configured storage origin (https outside local); the URL
+  never logged, rendered or stored.
+- **S-32 [MEDIUM]** `rightsAttestation` comes from a box the person ticks, beside a short privacy notice: who sees the
+  files, that the photo's location is checked then removed, how long files are kept (DEC-035).
+- **S-33 [MEDIUM]** no page refuses framing: add `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `nosniff` in
+  `next.config.ts` in f. The full CSP needs an owning story before launch (product owner).
+- **S-34–S-38 [LOW]** the file sent as picked (no re-encoding; the server strips EXIF), size and type checked before the
+  create, the file name in page memory only; on sign-out or a person change mid-upload, abort, stop polling, drop the
+  bytes and GSTIN, no later step under the new token, pages under S-28's per-person key; only `step` in the URL,
+  nothing typed in history or storage, the GSTIN field cleared after attaching; the team's note as plain text with
+  line breaks, never links; A3's retry rule, and Send disabled while a reply is sending.
+- **Q3:** no signal while a claim is open (an oracle). Show the reworded sentence only as `CONFLICT_RESOLVED`'s text;
+  this departs from SCR-MP-02 and AC-f5 as written, so the product owner decides. **Q4:** show the note for every code
+  that carries one (ST-052 separates the claimant's note from the internal one). **Q7:** no viewer; "viewer deferred"
+  on ST-053's row, a later owner-only read reviewed first.
+
+### 28.3 UX: APPROVE WITH CHANGES
+
+- **[MAJOR] U30** copy for every reason code, including the appeal decisions `NO_NEW_EVIDENCE` and
+  `DECISION_CONFIRMED`, and a fallback; the page can't tell why `appealable` is false, so the API should say
+  (`appealBy`, and why it is closed). A denied appeal makes the claim appealable again (`IsAppealableSql` against the
+  `decided_at` a DENY sets again): against PROV-03.2's "once per rejection" (BUG, §28.4).
+- **[MAJOR] U31** "ask its owner to add you" promises team invites nobody built: say the business has a verified owner
+  and link support (also for 409 `ownership_transfer_required`).
+- **[MAJOR] U32** the check runs from a Search button only; its 429 says "Too many searches" with the wait; no match
+  is said in a status region with focus on the result, never a silent jump; never `matchScore`, the locality or
+  "Area not shown".
+- **[MAJOR] U33** the upload as the person sees it: the type first (radios), type and size checked before API-60.1,
+  `accept` per type, one row per file (Preparing → Uploading {n}% by `XMLHttpRequest` → Checking → Added), Cancel,
+  one polite region for stage changes, BLOCKED never says "virus", a Refresh after the poll cap, an expired link retried
+  once, the daily limit named, a warning that a reload restarts uploads in progress.
+- **[MAJOR] U34** steps as an `<ol>` with `aria-current`, focus on each step's `h2`, a title per step, the error
+  summary, a create 409 back to the candidates with focus, `?step=` without its state goes to step 1, step 3 names the
+  business with "Change".
+- **[MAJOR] U35** the claim page leads with "Status: …" and the one action needed; the timeline is an `<ol>` with
+  `<time datetime>` in the page's language and `aria-current` on the latest; focus on the summary and "Sent" after
+  each action.
+- **[MAJOR] U36** deadlines: "Reply by {date}" (INFO_REQUESTED expires after 14 days) and "Appeal by {date}", from the
+  API (`respondBy`, `appealBy`).
+- **[MAJOR] U37** Submit stays enabled and says what is missing (document, photo) inline and in the summary, with
+  "Still needed: …" above it.
+- **[MINOR] U38–U46:** "usually within 3 working days", "Your listing doesn't change while we review", the appeal
+  goes to someone else; the withdraw sheet says what happens; evidence rows with type, status and date, "{n} of 5
+  files"; the GSTIN field upper-cased with a hint; the team's note labelled, `pre-line`, `dir="auto"`, counters with
+  the minimum shown; a line for each claim refusal code; "Your claims" with INFO_REQUESTED first; skeleton, slow,
+  offline and 404 states; the category picker as radios and checkboxes with a count. **[NIT] U47–U48:** the name's
+  limits from the API, `lang="kn"` on the Kannada input; a line under each relationship.
+- **Q2 (UX view):** fine for claiming a listed business; for a new one the approved page must say "Customers can't
+  find it yet – it has no shop location" until slice c. **Q3:** don't use AC-f5's sentence: by then the other claim
+  was approved, and nobody will "contact you". **Q5:** leave it out, record it; "You can change it later".
+- The copy table (EN and KN drafts, DEC-031) is §28.5.
+
+### 28.4 Changes to §27 (binding) and the slices
+
+- **Slice f0 (API, before the web):**
+  1. API-40.18: `claimType` optional, derived by the server (A1).
+  2. API-40.19b `DELETE …/evidence/{evidenceId}` (A9), with audit and the race test.
+  3. API-40.3's candidates take a duplicate-check lease (S-30).
+  4. `ClaimDto` gains `respondBy` (INFO_REQUESTED), `appealBy` and `appealClosedReason`
+     (`WINDOW_PASSED | APPEALED | BUSINESS_VERIFIED`, while REJECTED and not appealable) (U30, U36).
+  5. BUG: a claim whose appeal was denied is not appealable again (PROV-03.2), failing test first.
+  6. Storage: `PublicServiceUrl` for signing (A2), the compose CORS init, and the smoke PUT through an issued URL.
+  7. ReqSec/03 rows for each.
+- **Slice f (web):** §27 with A3–A8, the minors, S-31–S-38 and U30–U48. The full CSP with the
+  security headers (S-33, DEC-057 item 4).
+  §27.3's two-tab line reads "two tabs attach two copies; the person removes one" (A4, A9).
+- **Q3 / AC-f5:** changed by DEC-057 to §28.5's `CONFLICT_RESOLVED` line; the create path is offered with
+  `wp.claim.approvedNoShop` until slice c (DEC-057 item 3). **Q5:** no proposed
+  category in f, on ST-053's row. **Q7:** no viewer in f, on ST-053's row. **Q8:** analytics on ANA's story.
+
+### 28.5 Copy for f (UX review; KN are DEC-031 drafts for the fluent reader)
+
+| Key | EN | KN (draft) |
+|---|---|---|
+| wp.claim.status.DRAFT | Not submitted yet | ಇನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ |
+| …SUBMITTED | Submitted – waiting for review | ಸಲ್ಲಿಸಲಾಗಿದೆ – ಪರಿಶೀಲನೆಗೆ ಕಾಯುತ್ತಿದೆ |
+| …IN_REVIEW | Being reviewed | ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ |
+| …INFO_REQUESTED | We need more from you | ನಿಮ್ಮಿಂದ ಇನ್ನಷ್ಟು ಮಾಹಿತಿ ಬೇಕು |
+| …APPROVED | Approved – you're verified | ಅನುಮೋದಿಸಲಾಗಿದೆ – ನೀವು ಪರಿಶೀಲಿತರು |
+| …REJECTED | Not approved | ಅನುಮೋದನೆ ಆಗಿಲ್ಲ |
+| …APPEALED | Appeal sent – being reviewed again | ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಲಾಗಿದೆ – ಮತ್ತೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ |
+| …WITHDRAWN | Withdrawn by you | ನೀವು ಹಿಂಪಡೆದಿದ್ದೀರಿ |
+| …EXPIRED | Closed – no reply within 14 days | ಮುಚ್ಚಲಾಗಿದೆ – 14 ದಿನಗಳಲ್ಲಿ ಉತ್ತರ ಬರಲಿಲ್ಲ |
+| …REVOKED | Verification withdrawn | ಪರಿಶೀಲನೆಯನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ |
+| wp.claim.reason.INSUFFICIENT_EVIDENCE | Your documents weren't enough to show you run this business. | ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ತೋರಿಸಲು ನಿಮ್ಮ ದಾಖಲೆಗಳು ಸಾಕಾಗಲಿಲ್ಲ. |
+| …MISMATCH | The details in your documents don't match this business. | ನಿಮ್ಮ ದಾಖಲೆಗಳಲ್ಲಿನ ವಿವರಗಳು ಈ ವ್ಯಾಪಾರಕ್ಕೆ ಹೊಂದುತ್ತಿಲ್ಲ. |
+| …SUSPECTED_FRAUD | We couldn't confirm that these documents are genuine. | ಈ ದಾಖಲೆಗಳು ಅಸಲಿ ಎಂದು ನಮಗೆ ದೃಢಪಡಿಸಲು ಆಗಲಿಲ್ಲ. |
+| …DUPLICATE | This business is already listed on itsNearby. Search for it and claim that listing. | ಈ ವ್ಯಾಪಾರ ಈಗಾಗಲೇ itsNearby ನಲ್ಲಿದೆ. ಅದನ್ನು ಹುಡುಕಿ, ಆ ಪಟ್ಟಿಯನ್ನು ಕ್ಲೇಮ್ ಮಾಡಿ. |
+| …OTHER | See the message from our team below. | ಕೆಳಗಿನ ನಮ್ಮ ತಂಡದ ಸಂದೇಶ ನೋಡಿ. |
+| …CONFLICT_RESOLVED (DEC-057) | This business has been verified for someone else, so this claim was closed. If you run it, contact support. | ಈ ವ್ಯಾಪಾರವನ್ನು ಬೇರೊಬ್ಬರಿಗೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಈ ಕ್ಲೇಮ್ ಮುಚ್ಚಲಾಗಿದೆ. ಇದು ನಿಮ್ಮ ವ್ಯಾಪಾರವಾದರೆ ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| …MORE_EVIDENCE_NEEDED | Add another document that shows you run this business. | ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ತೋರಿಸುವ ಇನ್ನೊಂದು ದಾಖಲೆ ಸೇರಿಸಿ. |
+| …UNREADABLE_DOCUMENT | We couldn't read one of your files. Upload a clearer copy. | ನಿಮ್ಮ ಒಂದು ಫೈಲ್ ಓದಲು ಆಗಲಿಲ್ಲ. ಸ್ಪಷ್ಟವಾದ ಪ್ರತಿಯನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. |
+| …NAME_MISMATCH | The name on your document is different from the business name. Add a document with this name, or tell us why it differs. | ನಿಮ್ಮ ದಾಖಲೆಯಲ್ಲಿನ ಹೆಸರು ವ್ಯಾಪಾರದ ಹೆಸರಿಗಿಂತ ಬೇರೆ ಇದೆ. ಈ ಹೆಸರಿರುವ ದಾಖಲೆ ಸೇರಿಸಿ, ಅಥವಾ ಏಕೆ ಬೇರೆ ಇದೆ ಎಂದು ತಿಳಿಸಿ. |
+| …NO_NEW_EVIDENCE | Your appeal had nothing new, so the decision stays. | ನಿಮ್ಮ ಮೇಲ್ಮನವಿಯಲ್ಲಿ ಹೊಸದೇನೂ ಇರಲಿಲ್ಲ, ಆದ್ದರಿಂದ ನಿರ್ಧಾರ ಬದಲಾಗಿಲ್ಲ. |
+| …DECISION_CONFIRMED | We checked again, and the decision stays. | ನಾವು ಮತ್ತೆ ಪರಿಶೀಲಿಸಿದೆವು, ನಿರ್ಧಾರ ಬದಲಾಗಿಲ್ಲ. |
+| …(unknown code) | See the message from our team. | ನಮ್ಮ ತಂಡದ ಸಂದೇಶ ನೋಡಿ. |
+| wp.claim.evidence.GST_CERTIFICATE | GST certificate | ಜಿಎಸ್‌ಟಿ ಪ್ರಮಾಣಪತ್ರ |
+| …SHOP_ESTABLISHMENT_LICENSE | Shop and establishment registration | ಅಂಗಡಿ ಮತ್ತು ವಾಣಿಜ್ಯ ಸಂಸ್ಥೆ ನೋಂದಣಿ ಪ್ರಮಾಣಪತ್ರ |
+| …UTILITY_BILL | Electricity or water bill with the shop's address | ಅಂಗಡಿ ವಿಳಾಸವಿರುವ ವಿದ್ಯುತ್ ಅಥವಾ ನೀರಿನ ಬಿಲ್ |
+| …TRADE_LICENSE | Trade licence | ಉದ್ದಿಮೆ ಪರವಾನಗಿ (ಟ್ರೇಡ್ ಲೈಸೆನ್ಸ್) |
+| …UDYAM_REGISTRATION | Udyam registration certificate | ಉದ್ಯಮ್ ನೋಂದಣಿ ಪ್ರಮಾಣಪತ್ರ |
+| …STOREFRONT_PHOTO | Photo of your shop front (with the name board, if you have one) | ನಿಮ್ಮ ಅಂಗಡಿಯ ಮುಂಭಾಗದ ಫೋಟೋ (ಹೆಸರಿನ ಫಲಕ ಇದ್ದರೆ ಅದರೊಂದಿಗೆ) |
+| wp.claim.evidenceStatus.SUBMITTED / ACCEPTED / INSUFFICIENT / REJECTED | Added / Accepted / Not enough on its own / Not accepted | ಸೇರಿಸಲಾಗಿದೆ / ಸ್ವೀಕರಿಸಲಾಗಿದೆ / ಇದೊಂದೇ ಸಾಕಾಗದು / ಸ್ವೀಕರಿಸಿಲ್ಲ |
+| wp.upload.preparing / uploading / checking / added | Preparing… / Uploading {percent}% / Checking the file… / Added | ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ… / ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ {percent}% / ಫೈಲ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ… / ಸೇರಿಸಲಾಗಿದೆ |
+| wp.upload.stillChecking | Still checking this file. Refresh in a minute. | ಈ ಫೈಲ್ ಇನ್ನೂ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ. ಒಂದು ನಿಮಿಷದ ನಂತರ ರಿಫ್ರೆಶ್ ಮಾಡಿ. |
+| wp.upload.blocked | This file couldn't be accepted. Try a different file. | ಈ ಫೈಲ್ ಸ್ವೀಕರಿಸಲು ಆಗಲಿಲ್ಲ. ಬೇರೆ ಫೈಲ್ ಪ್ರಯತ್ನಿಸಿ. |
+| wp.upload.tooBig / wrongType | This file is over 10 MB. / Use a PDF, JPG or PNG file. (photo: Use a JPG or PNG photo.) | ಈ ಫೈಲ್ 10 MB ಗಿಂತ ದೊಡ್ಡದಿದೆ. / PDF, JPG ಅಥವಾ PNG ಫೈಲ್ ಬಳಸಿ. (ಫೋಟೋ: JPG ಅಥವಾ PNG ಫೋಟೋ ಬಳಸಿ.) |
+| wp.upload.dailyLimit | You've uploaded the most files allowed today (20). Try again tomorrow. | ಇಂದು ಅನುಮತಿಸಿದಷ್ಟು ಫೈಲ್‌ಗಳನ್ನು (20) ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ್ದೀರಿ. ನಾಳೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| wp.upload.connectionLost | Connection lost. Try again. | ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| wp.onb.find.tooMany | Too many searches. Try again in {time}. | ತುಂಬಾ ಹುಡುಕಾಟಗಳು. {time} ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| wp.onb.find.none | We didn't find your business. You can add it now. | ನಿಮ್ಮ ವ್ಯಾಪಾರ ಸಿಗಲಿಲ್ಲ. ಈಗಲೇ ಅದನ್ನು ಸೇರಿಸಬಹುದು. |
+| wp.onb.find.notClaimable | This business already has a verified owner. If it's yours, contact support. | ಈ ವ್ಯಾಪಾರಕ್ಕೆ ಈಗಾಗಲೇ ಪರಿಶೀಲಿತ ಮಾಲೀಕರಿದ್ದಾರೆ. ಇದು ನಿಮ್ಮದಾದರೆ ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| wp.onb.categoryHint | Can't find yours? Choose the closest. You can change it later. | ನಿಮ್ಮದು ಸಿಗಲಿಲ್ಲವೇ? ಹತ್ತಿರದ್ದನ್ನು ಆರಿಸಿ. ನಂತರ ಬದಲಾಯಿಸಬಹುದು. |
+| wp.onb.rel.OWNER / AUTHORIZED_REPRESENTATIVE | I own this business / I run it for the owner, with their permission | ಈ ವ್ಯಾಪಾರ ನನ್ನದು / ಮಾಲೀಕರ ಅನುಮತಿಯೊಂದಿಗೆ ನಾನು ಇದನ್ನು ನಡೆಸುತ್ತೇನೆ |
+| wp.claim.alreadyOpen | You already have a claim for this business. | ಈ ವ್ಯಾಪಾರಕ್ಕೆ ನಿಮ್ಮ ಕ್ಲೇಮ್ ಈಗಾಗಲೇ ಇದೆ. |
+| wp.claim.tooManyOpen | You have 3 open claims. Withdraw one, or wait for a decision. | ನಿಮ್ಮ 3 ಕ್ಲೇಮ್‌ಗಳು ತೆರೆದಿವೆ. ಒಂದನ್ನು ಹಿಂಪಡೆಯಿರಿ, ಅಥವಾ ನಿರ್ಧಾರಕ್ಕೆ ಕಾಯಿರಿ. |
+| wp.claim.needDocument / needPhoto | Add at least one document. / Add a photo of your shop front. | ಕನಿಷ್ಠ ಒಂದು ದಾಖಲೆ ಸೇರಿಸಿ. / ನಿಮ್ಮ ಅಂಗಡಿಯ ಮುಂಭಾಗದ ಫೋಟೋ ಸೇರಿಸಿ. |
+| wp.claim.replyBy / appealBy | Reply by {date}. / You can appeal until {date}. | {date} ರೊಳಗೆ ಉತ್ತರಿಸಿ. / {date} ರವರೆಗೆ ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಬಹುದು. |
+| wp.claim.appealUsed / appealExpired | You've already appealed this decision. / The 30 days to appeal have passed. | ಈ ನಿರ್ಧಾರಕ್ಕೆ ನೀವು ಈಗಾಗಲೇ ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಿದ್ದೀರಿ. / ಮೇಲ್ಮನವಿಯ 30 ದಿನಗಳ ಅವಧಿ ಮುಗಿದಿದೆ. |
+| wp.claim.reviewTime | We usually review within 3 working days. Your listing doesn't change meanwhile. | ಸಾಮಾನ್ಯವಾಗಿ 3 ಕೆಲಸದ ದಿನಗಳಲ್ಲಿ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ಅಲ್ಲಿಯವರೆಗೆ ನಿಮ್ಮ ಪಟ್ಟಿ ಬದಲಾಗುವುದಿಲ್ಲ. |
+| wp.claim.teamMessage | Message from our team | ನಮ್ಮ ತಂಡದ ಸಂದೇಶ |
+| wp.claim.approvedNoShop | Customers can't find it yet – it has no shop location. | ಗ್ರಾಹಕರಿಗೆ ಇದು ಇನ್ನೂ ಕಾಣುವುದಿಲ್ಲ – ಇದಕ್ಕೆ ಅಂಗಡಿಯ ಸ್ಥಳ ಇಲ್ಲ. |
+
+For the fluent reader: "ಕ್ಲೇಮ್" is kept as a loanword ("ಹಕ್ಕು ಸಲ್ಲಿಕೆ" is the formal alternative); Karnataka's shop
+document is a registration certificate (Shops and Commercial Establishments Act), so the EN label says
+"registration". The attestation and privacy notice (S-32) and the withdraw sheet (U39) are written during the build.

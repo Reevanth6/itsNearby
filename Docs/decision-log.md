@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-057 ST-053 slice f: the web claim flow's scope, a rival claim's line, and the CSP   (2026-12-20)
+Status: APPROVED (by owner, 2026-12-20: each the recommendation, except the CSP, which the owner put in slice f)
+Question: The slice f plan (design ST-053 §27) and its reviews (§28) asked: ship the onboarding wizard without
+SCR-MP-02's location, contacts and hours steps? Keep AC-f5's "Another claim is under review for this business. Our team
+will contact you."? Offer creating a new business before branches can be added? Where does the full Content Security
+Policy go (security S-33)?
+Decision:
+1. Slice f ships without the location, contacts and hours steps; they join the wizard with slices c and d.
+2. **AC-f5 changes.** No claimant is told of another claim while claims are open (no API signal). A claim closed
+   because another was approved (REJECTED `CONFLICT_RESOLVED`) reads "This business has been verified for someone
+   else, so this claim was closed. If you run it, contact support.", with the grievance-page link. SCR-MP-02's
+   conflicting-claim state is replaced by this line.
+3. Creating a new business is offered in f. Until slice c, its approved claim and the overview say plainly
+   "Customers can't find it yet – it has no shop location". Slices b and f stay unshown to providers until the owner
+   shows them (UX §26 U7).
+4. **The full CSP is built in slice f**, with the storage origin in `connect-src` (exactly, never a wildcard), with
+   `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `nosniff` (security S-33).
+Rationale / citations: design ST-053 §9 Q1 (order a → b → f → c → d → e); §28.1–§28.3 (architect, security S-30–S-38
+and Q3: telling a claimant of a rival claim is an oracle; UX U31, Q2, Q3: nobody contacts them); ReqSec/05's web
+hardening line (CSP, nosniff).
+Affects: ST-053 slice f (web pages, `next.config.ts` or the middleware's headers), ReqSec/02 SCR-MP-02's states and
+the design's AC-f5, ST-054 (the Android twin uses the same line).
+Revisit when: slice c adds branches to the wizard; a later story adds an owner-only evidence viewer or analytics.
+
 ## DEC-056 ST-053 b0b: the name a business had before its last approved rename is kept, for staff   (2026-12-19)
 Status: APPROVED (by owner, "Keep the last one", the recommendation)
 Question: Security review ST-053 S-24. The audit rows of a rename hold field codes only (design §22.4), so once
