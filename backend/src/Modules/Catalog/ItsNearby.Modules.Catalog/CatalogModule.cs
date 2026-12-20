@@ -20,7 +20,8 @@ public sealed class CatalogModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(CatalogOptions.From(configuration)).AddSingleton<OfferPlanner>()
             .AddSingleton<OfferEventWriter>().AddSingleton<OfferRecorder>().AddSingleton<OfferAccess>()
-            .AddSingleton<OfferDependencies>().AddSingleton<OfferService>().AddSingleton<OfferLifecycle>()
+            .AddSingleton<OfferDependencies>().AddSingleton<OfferService>().AddSingleton<OfferCopier>()
+            .AddSingleton<OfferLifecycle>()
             .AddSingleton<OfferConfirmation>().AddSingleton<PublicOfferStore>().AddSingleton<PublicOfferCards>()
             .AddSingleton<IOfferCardSource>(provider => provider.GetRequiredService<PublicOfferCards>());
 

@@ -11,7 +11,14 @@ namespace ItsNearby.Modules.Catalog;
 /// <param name="Input">The body, texts as stored.</param>
 /// <param name="Batches">The batches sent, read; null when the body has none.</param>
 /// <param name="Current">The offer as it is, locked; null for a create.</param>
-public sealed record OfferRequest(OfferInput Input, IReadOnlyList<OfferBatchDto>? Batches, OfferRow? Current);
+public sealed record OfferRequest(OfferInput Input, IReadOnlyList<OfferBatchDto>? Batches, OfferRow? Current)
+{
+    /// <summary>
+    /// The item <c>catalogItemId</c> names, already read and locked by a copy with all its items in one statement
+    /// (design §23.12, no N+1 under two branch locks), so it is the item used; null to read it here.
+    /// </summary>
+    public ItemRow? LockedItem { get; init; }
+}
 
 /// <summary>
 /// The item an offer will point at (design §9.1, §9.4): one that exists, or one to find or create by its identity
@@ -64,7 +71,9 @@ public sealed class OfferPlanner(CatalogOptions options, IIdGenerator ids)
         var input = request.Input;
         var current = request.Current?.Item;
         if (input.CatalogItemId is { IsSet: true, Value: { } itemId })
-            return await UsableItemAsync(write, businessId, itemId, current, check, ct);
+            return request.LockedItem is { } locked
+                ? Result<ItemTarget>.Ok(new ItemTarget(locked, locked.CategoryId, locked.Kind))
+                : await UsableItemAsync(write, businessId, itemId, current, check, ct);
         if (input.NewItem is { } draft) return DraftTarget(draft, current, check);
         return Result<ItemTarget>.Ok(new ItemTarget(current, current!.CategoryId, current.Kind));
     }

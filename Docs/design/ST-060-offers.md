@@ -506,7 +506,7 @@ POTENTIAL_SELLER card is unchanged (SRCH-05.1).
 | Claimant deletion (worker, EVT-04) | advisory claimant → claims (id order) → businesses (`UPDATE` of drafts) |
 | Claim evidence | advisory claimant → advisory business-claims → claim |
 | **Offer create, patch, publish, pause, DELETE, confirm (new)** | business `FOR SHARE` → branch `FOR NO KEY UPDATE` → offer `FOR NO KEY UPDATE` → item insert (`ON CONFLICT`) → history, outbox |
-| **Offer copy (new, slice 5)** | business `FOR SHARE` → both branches `FOR NO KEY UPDATE` in id order → source offers `FOR SHARE` (id order) |
+| **Offer copy (new, slice 5)** | business `FOR SHARE` → both branches `FOR NO KEY UPDATE` in id order → source offers `FOR SHARE` (id order) → items `FOR KEY SHARE` (id order) → offer inserts (§23.12) |
 | **Expiry job (new)** | offers `FOR NO KEY UPDATE SKIP LOCKED` only; never waits |
 | Search indexer, availability writer, reindex jobs | no Provider or Catalog row locks (plain reads of views); index state → availability → documents |
 
@@ -1474,3 +1474,117 @@ What the build settled that §12 left open; listed for ST-086 where it touches 0
   service-area provider whose private address is in another locality, the card and detail allowlists) and
   `OfferContractTests` (the DTOs' fields by reflection, ARC-02.5) and `PublicOfferReadingTests` (a category no
   longer visible, the stock matrix, minimum hours, a locality's name in each language).
+
+### 23.12 Slice 5 design: copy to branches (API-50.11), before code (2026-12-19)
+
+What §9, §14, §16 and the security review (S-1, S-4, S-14) fix already: `POST /v1/provider/offers/copy`
+`{fromBranchId, toBranchId, offerIds[]}`, `catalog.offer.edit` on both branches, both of one business (else 404),
+every id an offer of `fromBranchId` (else the whole call 404), `Idempotency-Key`, copies as DRAFT with confirmations
+null (03 API-50.11, CAT-01), SUSPENDED and REMOVED sources refused (422, named in `errors[]`, S-4), role holders
+only on a VERIFIED, MANAGED business (S-14). Architect review of this note: APPROVE WITH CHANGES, 12 findings, all
+taken below. What this slice settles:
+
+1. **Setting.** `Catalog:MaxOffersPerCopy` is new (default 50, or the branch limit when that is smaller and the
+   setting is unset) in `CatalogOptions`, not in appsettings, so lowering the branch limit lowers it;
+   `EnsureValid` refuses to start unless `1 ≤ MaxOffersPerCopy ≤ MaxOffersPerBranch` (B-9).
+2. **Order of checks** (API-04.2, S-1, architect lesson "permission before anything else answers"), as create's
+   `CheckBranchFirstAsync`:
+   1. the body is read (64 KiB, `OfferBodies`);
+   2. `fromBranchId` and `toBranchId`, when each parses as a uuid, are checked unlocked on **one** connection through
+      `ICatalogBranchAccess.CheckAsync` (C-16: one connection at a time). Either refused, or the two of different
+      businesses → 404, with or without a key or a valid body;
+   3. the Idempotency-Key filter (so a replay to a caller who has since lost access is 404);
+   4. the shape: both ids; `offerIds` 1 to `MaxOffersPerCopy` uuids, distinct as **parsed** values (two spellings of
+      one id → 400 `validation_failed`, `offerIds[j]` `duplicate`); `from == to` → 400 `same_branch` on
+      `toBranchId`.
+3. **Locks** (§14's copy row is extended to this): business `FOR SHARE` → both branches `FOR NO KEY UPDATE` in id
+   order → source offers `FOR SHARE` in id order → items `FOR KEY SHARE` in id order → inserts. The two `LockAsync`
+   calls run in branch id order; the second runs only after the first's `BusinessId` matches the one the first
+   check read, and its own is compared too (a mismatch → 404, nothing written), so no business row is ever locked
+   after a branch row. Its business `FOR SHARE` is one this transaction already holds, and Postgres grants that at
+   once even with a `FOR UPDATE` waiting. The taxonomy rules are read before the transaction opens, as create does;
+   the transaction makes no external call.
+4. **Refusals, in this order**; the first class that fails answers, naming all its ids; nothing is written:
+   1. an id that is not an offer with `branch_id = from` and `business_id = business` (another branch, another
+      business, none) → 404 for the call, the same body as a missing branch;
+   2. SUSPENDED or REMOVED → 422 `invalid_state_transition`, `offerIds[i]` `source_suspended` / `source_removed`.
+      This follows S-4 and departs from §10 (REMOVED is 404 elsewhere); it reveals nothing, since it comes only after
+      every id is known to be in the caller's own branch;
+   3. the rules a create applies today (below) → 422 `validation_failed`, `offerIds[i]` with the planner's code;
+   4. an item the target already offers (not REMOVED, the predicate of `ux_offer_branch_item_active`) → 409
+      `conflict`, `offerIds[i]` `already_offered`;
+   5. `count + n > MaxOffersPerBranch` on the target → 422 `offer_limit_reached`.
+5. **A copy obeys create's rules.** Each copy is built as an `OfferRequest` (the source's item, the copied fields,
+   no SKU, no stock, `publish: false`) and goes through `OfferFieldRules` and `OfferPlanner` on the locked rows: an
+   active item of this business or the platform (`item_not_available`), a category still available, attributes
+   against today's definitions, batches allowed and at most `MaxBatchesPerOffer`, the price type and unit allowed,
+   `valid_until` within `MaxValidityDays`, and no contact details (DEC-032). The planner's confirmations are then
+   dropped. Without this, a source written before a rule changed would make a draft that create refuses, and
+   publish would never check its attributes, batches, unit or text again.
+6. **Columns.** Copied (as checked by item 5): `catalog_item_id`, `title_override`, `title_override_kn`,
+   descriptions, `price_type`, `price_amount`, `price_min`, `price_max`, `price_unit`, `price_min_hours`,
+   `mrp_amount`, `currency`, attributes, batches, and `valid_until` when still in the future (else null).
+   Null: SKU (a branch's own code), stock status and quantity (a branch's own facts; a stock-tracked product needs
+   them before publish, which says so), `valid_from`, every `*_confirmed_at`, `published_at`, `expired_at`,
+   `suspended_at`, `removed_at`/`removed_by`, `import_job_id`. Status DRAFT. `created_by` = `updated_by` = the caller
+   (S-6, not in the DTO). DRAFT, PUBLISHED, PAUSED and EXPIRED sources may be copied; an EXPIRED one loses its past
+   `valid_until`. "Stock not copied" is this design's choice (03 says only "confirmations null"), recorded for ST-086
+   and the product owner.
+7. **History and freshness.** No history row is written: a copy's price history starts at its first confirmation
+   or price change, with no `SET` row; nothing reads `SET` as "first" (only `OfferWrites` names it). Until its
+   first confirmation a published copy's price is UNKNOWN to the provider and listed by `freshness=STALE_PRICE`,
+   and STALE with `confirmedAt` null to the public (S-9's reading); recorded for the product owner.
+8. **Events and audit.** Drafts send no `OfferingChanged` (§13.1) and catalog edits write no audit row (Q15).
+9. **Answer.** `201 Created` with `{items: ProviderOfferDto[]}` in `offerIds` order, no `Location` or `ETag` (as
+   create, A-9); new ids are made in that order, so the target's newest-first list shows them reversed. A replay
+   with the same key answers the stored body (API-03). A retry with a new key after a lost answer gets 409
+   `already_offered` for every id, never duplicates.
+10. **The race and the index.** The target branch's `FOR NO KEY UPDATE` decides two copies (or a copy and a create)
+    of one item: the waiter re-reads after the winner commits and answers 409. `ux_offer_branch_item_active` is only
+    the backstop; a 23505 there would mean a path wrote without the branch lock, a defect left as a 500.
+11. **Cost.** No N+1 inside the locks: one source read (`id = ANY(@ids) AND branch_id = @from AND business_id =
+    @business ORDER BY id FOR SHARE`, a new query since `OfferRows.ReadAsync` leaves out REMOVED), one item read
+    (`ORDER BY id FOR KEY SHARE`), one conflict read (`catalog_item_id = ANY(@items)` on the target), the inserts,
+    one read back for the DTOs. The per-user provider write limit counts the call once (S-5). Target: 50 copies
+    p95 ≤ 300 ms (NFR-02).
+12. **Tests:**
+    - BOLA: both branch ids and the offer ids (another business; a sibling branch as a BRANCH_MANAGER of one; a
+      third branch's offer; an offer filed under another business); a caller with roles in two businesses copying
+      across them → 404, with and without a key;
+    - the order: unknown branch → 404 before the body; each refusal class, and the first class answering when two
+      fail; all or nothing on each;
+    - create's rules: a source in a category hidden by SQL; batches on a category that no longer allows them; an
+      inactive platform item; each refused with nothing written;
+    - the columns copied and not copied; a past `valid_until`; an EXPIRED source; a duplicate in two spellings;
+    - the setting: the host refuses 0 and a value above the branch cap; the target limit;
+    - a published, never-confirmed copy's public freshness; its first confirmation's history row;
+    - races, each proving both sides waited: two copies of one item (one 201, one 409, the loser waiting on the
+      branch row); a copy and a create of one item in the target; A→B and B→A at once (both finish, no `40P01`);
+      a verification decision waiting for `FOR UPDATE` while the copy takes its second `LockAsync` (the copy
+      finishes, the decision after); the expiry job skipping a locked source; the archive of the target branch;
+    - a replay, and a new key after the first answer.
+
+### 23.13 Slice 5 as built (branch `st-060-slice5`, 2026-12-19)
+
+§23.12 as written, with these specifics:
+
+- **Code:** `OfferCopier` (the first check and the transaction), `OfferCopyReader` (the body), the filter
+  `CheckCopyFirstAsync` and handler in `OfferEndpoints`, the queries `OfferRows.SourcesAsync`, `UsableItemsAsync`
+  and `WrittenAsync` and `OfferWrites.OfferedItemsAsync`, `Catalog:MaxOffersPerCopy` in `CatalogOptions` (unset: 50 or the branch limit, whichever is smaller). No
+  migration.
+- **Create's rules, shared:** `OfferService.Checked` is now a static used by both, and `OfferRequest.LockedItem`
+  hands the planner an item the copy already read and locked, so the planner reads no item per copy.
+- **`errors[]` of a rule refusal** name a field under the offer (`offerIds[1].batches` `batches_not_allowed`) or the
+  offer itself for a refusal without a field (`offerIds[2]` `category_directory_only`, `item_not_available`).
+- **Lock order among copies** is .NET's `Guid` order; copy is the only path that locks two branches, so one order
+  among copies is all §14 needs.
+- **A moved branch:** `ICatalogBranchAccess.LockAsync` reports the business it found through the branch before the
+  branch lock. The in-transaction check catches a branch moved before the copy's transaction reads it (test with a
+  move that commits while the copy waits on the business); one moved while the copy waits on the branch row itself
+  is not seen, which is safe only while `branches.business_id` is never updated (developer notes).
+- **Tests:** `OfferCopyTests` (fields copied and not, an EXPIRED source, the BOLA matrix with and without a key, two
+  businesses, branch roles, the shape, each refusal class and its order, create's rules after a change, the target
+  limit, replay and a new key, S-14, a published copy's freshness and first history row), `OfferCopyRaceTests` (two
+  copies, a copy and a create, copies each way, a queued verification decision, an archived target, a moved
+  target), `OfferJobTests` (the expiry job skips a source a copy holds), `OfferStatusRulesTests` (the handler without
+  its filter) and `UnitTests/CatalogOptionsTests`.

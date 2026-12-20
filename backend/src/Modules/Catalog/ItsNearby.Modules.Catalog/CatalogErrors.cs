@@ -84,6 +84,23 @@ public static class CatalogErrors
             Errors = [new FieldError(field, ErrorCodes.Conflict, message)]
         };
 
+    /// <summary>Copy (design §23.12, S-4): sources SUSPENDED or REMOVED, each named.</summary>
+    public static Error SourcesNotCopyable(IReadOnlyList<FieldError> errors) =>
+        new(ErrorCodes.InvalidStateTransition, "Suspended or removed offers can't be copied.",
+            StatusCodes.Status422UnprocessableEntity)
+        { Errors = errors };
+
+    /// <summary>Copy (§23.12): sources a create would refuse today, each named with the rule it fails.</summary>
+    public static Error CopiesRefused(IReadOnlyList<FieldError> errors) =>
+        new(ErrorCodes.ValidationFailed, "Some offers can't be copied as they are.",
+            StatusCodes.Status422UnprocessableEntity)
+        { Errors = errors };
+
+    /// <summary>Copy (§23.12): items the target branch already offers, each named.</summary>
+    public static Error AlreadyOffered(IReadOnlyList<FieldError> errors) =>
+        new(ErrorCodes.Conflict, "The branch already offers some of these items.", StatusCodes.Status409Conflict)
+        { Errors = errors };
+
     private static Error Unprocessable(string code, string message) =>
         new(code, message, StatusCodes.Status422UnprocessableEntity);
 }
@@ -117,4 +134,12 @@ public static class FieldCodes
     public const string StockNotApplicableToService = "stock_not_applicable_to_service";
     public const string StockNotTracked = "stock_not_tracked";
     public const string BatchesNotAllowed = "batches_not_allowed";
+
+    // Copy (design §23.12).
+    public const string SameBranch = "same_branch";
+    public const string Duplicate = "duplicate";
+    public const string SourceSuspended = "source_suspended";
+    public const string SourceRemoved = "source_removed";
+    public const string ItemNotAvailable = "item_not_available";
+    public const string AlreadyOffered = "already_offered";
 }

@@ -28,10 +28,21 @@ public sealed class CatalogOptions
     /// <summary>S-11: how far ahead <c>validUntil</c> may be.</summary>
     public int MaxValidityDays { get; set; } = 365;
 
+    /// <summary>
+    /// API-50.11 (design §23.12): the offers one copy may name; never more than a branch may hold. Unset, it is
+    /// <see cref="DefaultOffersPerCopy"/> or the branch limit, whichever is smaller.
+    /// </summary>
+    public int MaxOffersPerCopy { get; set; } = DefaultOffersPerCopy;
+
+    public const int DefaultOffersPerCopy = 50;
+
     public static CatalogOptions From(IConfiguration configuration)
     {
         var options = new CatalogOptions();
-        configuration.GetSection(Section).Bind(options);
+        var section = configuration.GetSection(Section);
+        section.Bind(options);
+        if (section[nameof(MaxOffersPerCopy)] is null)
+            options.MaxOffersPerCopy = Math.Min(DefaultOffersPerCopy, options.MaxOffersPerBranch);
         options.EnsureValid();
         return options;
     }
@@ -43,6 +54,8 @@ public sealed class CatalogOptions
         Require(MaxBatchesPerOffer is >= 1 and <= BatchesTableLimit, nameof(MaxBatchesPerOffer),
             $"between 1 and {BatchesTableLimit} (ck_batches_array)");
         Require(MaxValidityDays > 0, nameof(MaxValidityDays), "greater than 0");
+        Require(MaxOffersPerCopy >= 1 && MaxOffersPerCopy <= MaxOffersPerBranch, nameof(MaxOffersPerCopy),
+            $"between 1 and {nameof(MaxOffersPerBranch)}");
     }
 
     private static void Require(bool isValid, string name, string rule)
