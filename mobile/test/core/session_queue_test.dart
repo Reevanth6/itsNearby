@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/provider/live_status_queue.dart';
 import 'package:itsnearby/core/session.dart';
 
 import '../features/provider/provider_fixtures.dart';
@@ -13,13 +14,20 @@ void main() {
   late DateTime now;
   late FakeIdentityApi api;
   late FakeLiveStatusQueueStorage queue;
+  late FakeSessionStore store;
   late ProviderContainer container;
 
   setUp(() {
     now = DateTime.utc(2026, 12, 20, 6, 30);
     api = FakeIdentityApi(() => now);
     queue = FakeLiveStatusQueueStorage();
-    container = testContainer(api.adapter, liveStatusQueueStorage: queue, clock: () => now);
+    store = FakeSessionStore();
+    container = testContainer(
+      api.adapter,
+      store: store,
+      liveStatusQueueStorage: queue,
+      clock: () => now,
+    );
     addTearDown(container.dispose);
   });
 
@@ -43,5 +51,16 @@ void main() {
     await session().refresh();
 
     expect(queue.kept, isNotNull);
+  });
+
+  test('a sign-in the Keystore refuses gives the queue to nobody (S-3)', () async {
+    await session().verifyCode('challenge-1', '123456');
+    api.userId = 'user-2';
+    store.failure = Exception('keystore');
+
+    await expectLater(session().verifyCode('challenge-2', '123456'), throwsA(anything));
+    await container.read(liveStatusQueueProvider).put('user-2', queuedChange());
+
+    expect(queue.kept, isNull);
   });
 }

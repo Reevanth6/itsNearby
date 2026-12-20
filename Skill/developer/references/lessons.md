@@ -895,3 +895,7 @@ developer got wrong, and the check that would have caught it.
   `ConsumerState` for `ref.watch` inside a `builder:` closure or a helper it calls, move the watch into `build`, pass
   the value down, and test that a change of the watched value shows. *(same review: SCR-MP-04 watched "offline"
   inside `RebuildAt`'s builder)*
+- **"No test can tell them apart" is a claim, checked like any other.** Check: before writing that an order or a
+  guard is untestable, write down each failure path it could change (a store write that throws, a second account)
+  and try a test for each; only when every one passes both ways is the claim made, and the paths are named. *(architect
+  re-review of ST-054 m2a, 2026-12-21: a refused Keystore write did tell the two orders of `ownedBy` apart)*
