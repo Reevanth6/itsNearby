@@ -3008,3 +3008,215 @@ a fluent reader confirms it (ST-106).
 - In this PR, or each recorded as a departure in §31: U53–U59 and U61.
 - At the developer's choice: the NITs (U60, U62–U64).
 - The KN strings, including those proposed here, stay DEC-031 drafts until a fluent reader confirms them (ST-106).
+
+## 33. Slice c (web): build plan for what §5, §12–§14 leave open (2026-12-20, for review before code)
+
+Slice a1 built every API slice c needs (API-40.6, 40.6a, 40.6b, 40.7 read and PATCH, 40.8, 40.9, 40.13, 40.14 and
+the public preview read). Slice c is the web over them, plus two additive API fields. The ACs are AC-c1..c11 (§13);
+the screens SCR-WP-05/06 (§12); the binding changes §14.
+
+### 33.1 Two API fields (additive; OpenAPI snapshot updated)
+
+1. **`appealable` on API-40.21's summary** (`ClaimSummaryDto`), from the same `ClaimAppeals.IsAppealableSql` as the
+   claim's read. Home's "Your claims" then lists a REJECTED claim only while it is appealable (UX U61, §31 item 9).
+   The web reads a missing field as `false` for one release (the previous API during a rolling deploy).
+2. **`lookupsLeft` on API-40.6a's answer**, `max(0, limit − requests)` from the count `GeocodeQuota` already returns
+   in its upsert, so no second query. It feeds `wp.branch.lookupsLeft` after the first look-up of the day; before it
+   the line isn't shown (no read of the count, no new endpoint). The 429 keeps its code and gains nothing.
+
+### 33.2 Pages (all under the business shell, so its roles, language and sign-out handling apply)
+
+| Route | Screen | Reads | Writes |
+|---|---|---|---|
+| `/provider/b/{businessId}/branches` | SCR-WP-05 list (AC-c1) | API-40.6b | none |
+| `/provider/b/{businessId}/branches/new` | Add branch (owner only, AC-c1) | API-20.7 localities | API-40.6 (Idempotency-Key per attempt), API-40.6a |
+| `/provider/b/{businessId}/branches/{branchId}` | SCR-WP-06 details (AC-c2..c11) | API-40.7, API-40.6b's item, the preview | API-40.7 PATCH, 40.8, 40.9, 40.13, 40.14 |
+
+- The business menu gains "Branches"; the overview's attention rows become links to their branch (attention.ts's
+  note). A branch page has a switcher of the caller's visible branches (40.6b), as slice b promised.
+- **Create needs the location** (`BranchRequestRules`: a shop needs `publicLocation`, `localityId` and `pincode`; a
+  service-area branch a `privateAddress`). So "Add branch" asks name, Kannada name, type and the location in one form
+  (the location part is the details page's component), then goes to the new branch's page.
+- Owner-only controls (Add branch, Publish, Unpublish, Archive) show by the business's `roles` from API-40.1; the
+  API still decides, and a 403 says `wp.common.noAccess` (§14: one message for 403 and 404).
+
+### 33.3 The details page
+
+- **One version per branch.** API-40.7 PATCH, 40.8 and 40.9 each take If-Match on the branch's version and each
+  answer the new one; the page keeps the latest, so saving one section never makes the next section's save a 412.
+  A 412 (another tab, a manager) says `wp.common.changedElsewhere` with Reload; every section keeps what was typed
+  (§14), and Reload replaces only the sections that weren't being edited.
+- **Sections** (`h2` each, SCR-WP-06): Name; Location type (read only after create: the API refuses a change);
+  Location; Private address (service-area and hybrid; lock icon, `wp.branch.privateAddress`); Service area;
+  Contacts; Before you publish (the checklist); What customers will see (the preview); Hide or archive.
+- **Location by GPS** (AC-c2, D029): a storefront helper apart from the customer one (§14): full precision with its
+  accuracy, `getCurrentPosition` only inside the button's click, `enableHighAccuracy`, a 20 s timeout,
+  `maximumAge: 0`. The point lives in the form's state only: never in storage, the URL or a log. Over 100 m shows
+  `wp.branch.gpsTooFar` and sends nothing (the API refuses it too, `location_accuracy_too_low`); a refusal by the
+  browser shows `wp.branch.gpsBlocked` with "Use my address instead".
+- **Location by address** (AC-c3): line 1, landmark, locality (the customer site's `LocalitySearch`) and pincode →
+  API-40.6a → "Confirm your shop location" with the point's confidence; saving sends `source: GEOCODED_ADDRESS`.
+  429 says the limit (AC-c3); 503 says the look-up is down and offers GPS. Confidence 0 (the locality's centre) asks
+  for GPS instead of saving.
+- **The waiting location** (AC-c10): `locationReview` shows `wp.branch.locationWaiting` and the pending point's
+  address text; the location form stays usable (a new change replaces the pending one, as the API does).
+- **Service area** (AC-c5): radius (km, 1–25, at least 2 for service-area only) or localities (up to 30, searched
+  with API-20.7). Polygons aren't offered (no map drawing on the web in R0); a branch that has one shows it as
+  "Drawn area" and keeps it unless replaced. `locality_boundary_missing` is the field error
+  `wp.branch.boundaryMissing` with the locality's name; `coverage_outside_service_region` is AC-c4's line.
+- **Contacts** (AC-c7): 1–3 phones with one primary, WhatsApp chosen from those phones, one email with
+  `wp.branch.emailPublic` unticked by default (ST-041 S-5); `contact_details_not_allowed` errors go under each field.
+- **Publish** (AC-c8): the checklist is 40.6b's `publishBlockers` for this branch, each code a line in EN and KN
+  linking to its section's `h2`; `hours_missing` is a warning, not a blocker. Publish sends one Idempotency-Key per
+  attempt and If-Match; a 422 lists the API's `errors[]` the same way and the branch stays DRAFT.
+- **Unpublish and archive** (AC-c9): a `ConfirmSheet` each, with DEC-051's codes as radios (required, no free
+  text); the sheet closes only when the write is done, its refusal said inside it (lesson from slice f). Archive goes
+  back to the list.
+- **The preview** (AC-c6, B1, q11): the provider-scoped preview read, parsed by the public profile's own type guard
+  and rendered with `ProfileLocation`, `ProfileHours` and `ContactActions` in a preview mode (no links, no calls).
+  Headings as q11: a draft says `wp.preview.draft`; a waiting location adds the waiting line; a service-area branch
+  shows `wp.preview.noAddress` and its localities only. AC-c6's test scans the parsed preview for any address or
+  point field; the API's LOC-05.3 scanner already covers the read (§14).
+
+### 33.4 Rules carried from slices b and f
+
+- Every write takes the page's `CallGuard` (`useCallGuard`, S-48); one-at-a-time guards are refs; a reload keeps the
+  view (U49); a refused send focuses its first `aria-invalid` field (U51); status lines clear before the next action
+  (U58); names typed by people go through `namedLine` (U57); 48 px targets; every string EN and KN (KN drafts,
+  DEC-031).
+- No new CSP origin: the geolocation API needs none, and the preview is a same-API read. The console's headers set
+  no `Permissions-Policy`, so geolocation is the browser's default for the page (asked on the tap).
+
+### 33.5 Tests
+
+- Backend: `appealable` on the summary (each appeal state, as the read's tests), `lookupsLeft` counting down to 0
+  and staying 0 past the limit; OpenAPI snapshot.
+- Web: unit and page tests at 100 % for the three pages and their sections; the GPS helper with a fake
+  `navigator.geolocation` (accuracy at 100 m and 101 m, denied, timeout, never called before the tap); AC-c6's
+  preview scan; each guard broken and seen to fail.
+- Playwright on the built site with the stub API: the list at 360 px with no sideways scroll; Add branch through
+  GPS with a granted, faked location; the details' publish refusal listing its checks; the preview of a
+  service-area branch with no address.
+
+### 33.6 Size and order
+
+Two PRs, so each review stays readable: **c1** the two API fields, the list, Add branch and the details page's
+name, location and private address; **c2** service area, contacts, the checklist and publish, unpublish and
+archive, the preview, and the overview's links. Each to the Definition of Done.
+
+### 33.7 Questions for the review
+
+1. Architect: `lookupsLeft` from the upsert's `RETURNING` (one statement), or leave the line out of R0?
+2. Architect: one version shared by the sections (as above), or each section reading the branch again before it saves?
+3. Security: the preview rendered by the public components in a "preview mode", with links off: enough, or a
+   separate renderer?
+4. Security: the storefront GPS point at full precision in form state only, as §14 says; anything more?
+
+### 33.9 Security review (2026-12-20)
+
+Reviewer: security-privacy. **APPROVE WITH CHANGES.** No CRITICAL or HIGH. S-53, S-54 MEDIUM; S-55–S-60 LOW, each in
+the PR that builds its part. (§33.8, the architect's review, is recorded when it comes.)
+
+- **S-53 [MEDIUM] The idempotency store keeps a private address in plain text.** API-40.6 and 40.13 are Idem; the
+  filter stores the whole 2xx body in `platform.idempotency_keys.response_body` for 24 h (`Idempotency.cs:175`).
+  For a service-area branch that body is `ProviderBranchDto` with the opened `privateAddress` (DB-00.9,
+  `PrivateAddresses.cs:10-13`). Fix: store a replay body without it (a redacting option on the filter, or answer
+  `{id, version}` and read 40.7 again). Test: no `idempotency_keys` row holds the address's line 1 or pincode after
+  a create and a publish. In c1 (create) and c2 (publish). Confirmed in code before recording.
+- **S-54 [MEDIUM] `ContactActions` isn't a pure renderer** (`ContactActions.tsx:36,74,124`): it reads API-21.1
+  itself (a 404 for a draft), posts ENG-04 contact clicks (the owner's taps inflate their leads) and acts on
+  `?action=`. Fix: in the preview, a plain contact list from the preview DTO: no `tel:`, `wa.me` or maps links, no
+  click event. Test: the preview makes no request but its own read. In c2.
+- **S-55 [LOW] The preview's data path.** `PublicBranch` is a cast, not a guard: write an allowlisting guard and
+  render its output. Never merge `ProviderBranchDto` into the preview; the waiting line comes from
+  `locationReview.reason`, never `pending.addressText`. Read with the session, never `guestRead` or ISR. AC-c6's
+  scan walks the raw JSON for `privateAddress`, `line1`, `lat`/`lon` (service area), `pincode`, `landmark`, and the
+  DOM for the private address's text.
+- **S-56 [LOW] Sign-out during a read or the GPS wait.** Pass `CallGuard` to 40.7 GET (it holds the private
+  address), the preview read and every write (slice b's writes in `provider-api.ts:121-147` don't). The save after a
+  GPS fix uses the guard taken at the tap. Test: sign out mid-fix, resolve it, no PATCH.
+- **S-57 [LOW] Ids in the route.** 40.7 takes no business id, so `/b/{X}/branches/{Y's branch}` would show X's
+  controls over Y's branch: show not-found when `branch.businessId !== businessId`. Gate controls by API-40.1's
+  `permissions` (they apply the draft-creator rule), not `roles`. The pages join the 404 matrix.
+- **S-58 [LOW] The private address.** Only SERVICE_AREA_ONLY has one (`BranchRequestRules.cs:72`; §33.3 wrongly
+  says hybrid too). Never send it to API-40.6a (a home address to the geocoder vendor). Choose `localityId` with
+  `LocalitySearch` and send no private `lat`/`lon`. Test: no geocode call, no `lat` in the body.
+- **S-59 [LOW] The email opt-in.** Show the read `isPublic`; a changed address resets it to unticked; always send
+  `isPublic` for the email, never `isPublic: false` for a phone (400).
+- **S-60 [LOW] Permissions-Policy.** The default allows geolocation for the page's origin only, so §33.4 holds
+  today. Add `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()` to
+  `commonHeaders`, with a test.
+- **`lookupsLeft` and `appealable`:** no leak. The first is the caller's own count after the location permission
+  check (`AddressLookup.cs:62`); the second is computed over the caller's claims with the read's SQL.
+- **Q3:** the public components suffice for `ProfileLocation`, `ProfileHours` and `OpenNowLine` (they render only
+  the DTO; `ProfileLocation.tsx:15-16` drops a service-area address); not `ContactActions` (S-54).
+- **Q4:** full precision in form state only is right, plus: S-56's guard on the save; never `lib/location.ts` or
+  `currentFix` (they round and persist), with a test that storage is empty after a fix and a save; `accuracyM` sent
+  with `Math.ceil`; the point dropped after the save and on unmount; no log, error report or e2e trace holds it (a
+  faked location in e2e).
+
+### 33.8 Architect review (2026-12-20)
+
+Reviewer: architect (recorded after §33.9, which came first). **APPROVE WITH CHANGES.** No blocker. The version,
+If-Match and lock facts hold (`BranchEndpoints.cs:86-113,168-169`, `BranchRequestRules.cs:40-41`; archive is 204).
+
+- **[MAJOR] M1 A drawn area is lost on any service-area save.** API-40.8 replaces the set
+  (`ServiceAreaWrites.cs:109-113`) and no answer returns the shape (`ServiceAreas.cs:39-40`). → Show "Drawn area";
+  saving radius or localities first asks in a `ConfirmSheet` that it replaces it. Test: the PUT has no polygon.
+- **[MAJOR] M2 No names for saved localities** (`ServiceAreas.cs:39`, `Branches.cs:103`; API-20.7 has no by-id
+  read). → A third additive field: `localityName` on `ProviderBranchDto` and `localities: [{id, name}]` beside
+  `localityIds`, in the request's `lang`, as `BranchList.cs:100` does. Record for ST-086 and the OpenAPI snapshot.
+- **[MAJOR] M3 The preview can't use `ContactActions`** (as S-54), and `getPublicBranch` is a cast
+  (`profile-api.ts:58-65`). → Static contacts from the preview DTO. AC-c6's scan runs over the raw JSON body, not a
+  parsed copy: a guard that drops fields would hide a server leak (F9).
+- **[MAJOR] M4 Saves count against the 20 too.** Every save with `publicLocation` geocodes and takes the quota
+  (`BranchService.cs:158-160`, `BranchLocations.cs:40`, `AddressLookup.cs:48`). → After each location save the web
+  takes one off `lookupsLeft`; the copy says "address checks left today"; AC-c3's test counts saves.
+- **[MINOR] m1** One write at a time per page: a page-wide in-flight ref and the version in a ref; publish and
+  unpublish replace the branch from `answer.branch` (`BranchPublication.cs:12`).
+- **[MINOR] m2** `publishBlockers` never hold `hours_missing` (it's `WarningsOf`, `BranchPublication.cs:115-117`):
+  take the warning from `hasHours`. Read 40.6b again after each write. `business_not_verified` and
+  `business_not_publishable` link to the business profile or claim; `branch_not_publishable` gets a plain line.
+- **[MINOR] m3** An `OWNER_GPS` save still needs `addressText`, `localityId` and `pincode`
+  (`BranchRequestRules.cs:73-74,98`); `accuracyM` is an int: send and compare `Math.ceil`; test 100, 100.4, 101 m.
+- **[MINOR] m4** Gate owner controls on `permissions` (`business.profile.edit`), as `BusinessProfileForm.tsx:65`.
+- **[MINOR] m5** Unpublish and archive aren't idempotent (`BranchEndpoints.cs:115-118`): on 412 read again and
+  close as done if already hidden; on archive a 404 counts as done.
+- **[MINOR] m6** Reads keyed on user and branch, late answers dropped (as `useProviderBusiness.ts:41-59`); a GPS
+  answer after an unmount, a branch switch or a person change is dropped; a second tap while a fix is pending does
+  nothing. Key the details tree on `branchId`; test a fix arriving after a branch switch.
+- **[MINOR] m7** A save geocodes again (`BranchService.cs:158`) and can differ, or answer 503 or 429: show the save
+  answer's location, `isLocationApproximate` and `locationReview`, not the previewed point.
+- **[MINOR] m8** After a 412 reload, a section being edited is marked "changed elsewhere" before its save.
+- **[NIT]** A missing `lookupsLeft` hides the line, as for `appealable`.
+- **`appealable`** is sound: `ListAsync` must bind `@appealWindowDays` (`ClaimService.cs:108-117`, as `:240`).
+- **Q1:** from the upsert's `RETURNING`, in R0: `TryTakeAsync` returns the count (or `{isWithinLimit, requests}`),
+  carried in `AddressGeocode`; update `FixedQuota` (`AddressGeocoderTests.cs:33`). **Q2:** one shared version, with
+  m1, m8 and an always-on CallGuard; reading again before each save would drop the lost-update check (API-01.3).
+
+### 33.10 The plan after both reviews (binding for c1 and c2)
+
+All findings are taken; none needs the owner. What changes in §33.1–§33.6:
+
+1. **API (c1):** three additive fields: `appealable` (bind `@appealWindowDays`), `lookupsLeft` (the quota returns
+   its count), and `localityName` on `ProviderBranchDto` with `localities: [{id, name}]` on service areas (M2). A
+   missing field hides what it feeds (one release). **S-53:** the idempotency filter gets a redacting option, and
+   API-40.6 and 40.13 store a replay body without `privateAddress`, with the test that no row holds the address.
+2. **Copy:** `wp.branch.lookupsLeft` becomes "{count} address checks left today" (M4); KN a DEC-031 draft. The web
+   takes one off after each location save.
+3. **The private address is SERVICE_AREA_ONLY only** (S-58): locality by `LocalitySearch`, no private `lat`/`lon`,
+   never sent to API-40.6a.
+4. **Page rules:** not-found when the branch's `businessId` isn't the route's (S-57); owner controls by
+   `permissions` (S-57, m4); one write at a time, version in a ref (m1); reads and the GPS answer keyed on person and
+   branch, late answers dropped (m6, S-56); a section reloaded under an edit is flagged (m8); `CallGuard` on every
+   read of 40.7, the preview and every write (S-56).
+5. **GPS** (Q4, m3, m6, m7): a storefront helper apart from `lib/location.ts`; `Math.ceil` accuracy; the point in
+   form state only, dropped after the save and on unmount; the guard taken at the tap; show the save's answer.
+6. **Service area** (M1): "Drawn area" with a `ConfirmSheet` before replacing it.
+7. **Publish** (m2, m5): blockers from 40.6b, the hours warning from `hasHours`, business-level codes linked to the
+   business; unpublish and archive treat an already-done state as done.
+8. **Preview** (S-54, S-55, M3): an allowlisting guard; static contacts; no other request; AC-c6's scan on the raw
+   JSON and the DOM; the waiting line from `locationReview.reason` only.
+9. **Headers** (S-60): `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()`, in c1.
+10. **c1** now holds items 1, 2, 3, 4, 5 and 9 with the list, Add branch and the details' name, location and private
+    address; **c2** items 6, 7 and 8 with service area, contacts and S-53's publish half.
