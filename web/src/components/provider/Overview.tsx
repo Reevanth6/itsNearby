@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { listClaims, type ClaimSummary } from "@/lib/claims-api";
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import {
@@ -11,6 +13,7 @@ import {
   type ProviderOutcome,
 } from "@/lib/provider-api";
 import { attentionOf, recentlyEndedOf } from "./attention";
+import { claimPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
@@ -25,6 +28,7 @@ export function Overview() {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const branches = useBranches(business.id, locale);
+  const claim = useLatestClaim(business.id);
   const heading = tp(locale, "wp.shell.overview");
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
@@ -36,6 +40,17 @@ export function Overview() {
       <section aria-labelledby="verification">
         <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
         <p>{verificationLine(business.verificationStatus, locale)}</p>
+        {business.verificationStatus === "VERIFIED" && business.publishedBranchCount === 0 && (
+          // DEC-059 item 3: until a shop location can be added (slice c), customers can't find it.
+          <p>{tp(locale, "wp.claim.approvedNoShop")}</p>
+        )}
+        {claim !== null && (
+          <p>
+            <Link href={claimPath(claim.id)}>
+              {tp(locale, "wp.overview.verification.seeClaim")}
+            </Link>
+          </p>
+        )}
         {business.verificationStatus === "REVOKED" && <SupportLink />}
       </section>
       <Attention branches={branches.read} onRetry={branches.reload} />
@@ -121,6 +136,27 @@ function Attention(props: {
       )}
     </section>
   );
+}
+
+/**
+ * The newest claim on this business (§28.1: by `target.businessId`, since a claim can be moved to
+ * another business), for the verification line's link. A failed read only leaves the link out.
+ */
+function useLatestClaim(businessId: string): ClaimSummary | null {
+  const [claim, setClaim] = useState<ClaimSummary | null>(null);
+  useEffect(() => {
+    setClaim(null);
+    let isCurrent = true;
+    void listClaims().then((read) => {
+      if (!isCurrent || read.status !== "found") return;
+      // API-40.21 lists the newest first.
+      setClaim(read.value.find((item) => item.target.businessId === businessId) ?? null);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [businessId]);
+  return claim;
 }
 
 /**

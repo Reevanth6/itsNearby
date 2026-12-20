@@ -25,6 +25,13 @@ hardening line (CSP, nosniff).
 Affects: ST-053 slice f (web pages, `next.config.ts` or the middleware's headers), ReqSec/02 SCR-MP-02's states and
 the design's AC-f5, ST-054 (the Android twin uses the same line).
 Revisit when: slice c adds branches to the wizard; a later story adds an owner-only evidence viewer or analytics.
+Departures to accept (2026-12-20, security review of slice f as built; **pending the owner**):
+- **S-46, item 4.** The admin case page, `/admin/verification/{id}` and no other path, has `frame-ancestors 'self'`
+  and `object-src blob:`, because the evidence panel shows a PDF in a blob frame; browsers then ignore its
+  `X-Frame-Options: DENY`. Every other page keeps `frame-ancestors 'none'` (`middleware.test.ts`, S-46 tests).
+- **S-47, residual.** Customer pages keep `'unsafe-inline'` scripts (ISR) on the consoles' origin, so a script
+  injected there could open a console page. The nonce for customer pages, or the consoles on their own origin, is
+  backlog ST-092 and must be done before launch.
 ## DEC-058 ST-060: a provider's own spelling of a brand is fixed later, in its own story   (2026-12-20)
 Status: APPROVED (by owner, "Fix later", the recommendation)
 Question: ST-060 design §23.14 item 11. A provider who types its brand another way ("Havells India") gets an

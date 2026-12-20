@@ -2627,7 +2627,7 @@ What §28.4's f0 list became, and where it differs from the plan.
 2. **API-40.19b `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}`** (A9, `ClaimEvidenceRemoval.cs`) answers
    `204`. It takes the claimant lock, then the claim row `FOR UPDATE`, the order of every claim path (§5), so it
    waits for a concurrent attach or submit and they for it. It removes an item while the claim is DRAFT, or while
-   INFO_REQUESTED when the item was attached after the latest request; otherwise `422 invalid_transition`. An item
+   INFO_REQUESTED when the item was attached after the latest request; otherwise `422 invalid_state_transition`. An item
    a staff member has viewed (`evidence_views`) is `409 conflict`; another person's claim, or an unknown or purged
    item, is `404`. The row is deleted and `EVIDENCE_REMOVED` audited in the same transaction. The file stays in
    storage until Media's 30-day sweep, as for any file no row holds.
@@ -2673,3 +2673,338 @@ What §28.4's f0 list became, and where it differs from the plan.
    - S-43: local storage listens on loopback only.
    - S-44: tests cover the claim and purged filters.
    - S-42 (Spaces CORS) is on ST-084.
+
+## 30. Slice f (web): build plan for what §27–§28 leave open (2026-12-20, for review before code)
+
+§27 with §28.4's binding changes is the scope. These are the points the reviews did not settle.
+
+1. **The CSP (DEC-059 item 4, S-33).** One policy for every page, built by a pure function
+   (`web/src/lib/security-headers.ts`, unit-tested) that `next.config.ts` calls:
+   `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:
+   blob:; font-src 'self'; connect-src 'self' <API origin> <evidence upload origin>; frame-src blob:; object-src
+   'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, plus `X-Frame-Options: DENY`,
+   `X-Content-Type-Options: nosniff` and the existing `Referrer-Policy`. In development only, `script-src` adds
+   `'unsafe-eval'` (React's refresh needs it).
+   - **Why `'unsafe-inline'` for scripts:** Next.js puts its bootstrap in inline scripts. Only a per-request nonce
+     removes that, and a nonce makes every page dynamic: the profile pages lose ISR (ARC-07.1) and the search pages
+     their caching, against the owner's speed-first rule. React escapes what it renders, and nothing on the site
+     sets `dangerouslySetInnerHTML` except the profile and category pages' JSON-LD, which `jsonLdText` serializes
+     with `<`, `>` and `&` escaped. What the policy buys today: no framing, no plugins, no `<base>` hijack, forms
+     only to the site, and no connection (fetch, XHR, a redirect hop) to any origin but the API and the upload
+     store. A nonce policy is recorded as a follow-up for when the pages that need speed are measured with it.
+   - `frame-src blob:` and `img-src blob:` keep the admin evidence viewer (`EvidencePanel.tsx`, blob URLs) working;
+     checked in Chromium under the built policy before the PR.
+   - The origins come from `NEXT_PUBLIC_API_BASE_URL` (as today) and a new `NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGIN`
+     (default `http://localhost:9000`, the compose store), both fixed at build. Each is parsed and reduced to its
+     origin; a value that isn't an http(s) URL fails the build. Production sets the Spaces origin (ST-084).
+2. **The PUT (S-31, U33, A6).** `XMLHttpRequest`, for its progress events, with `withCredentials = false`, only the
+   headers API-60.1 returned, and the very `ArrayBuffer` that was hashed (read once, dropped after the PUT). The URL
+   must be absolute, its origin exactly the configured upload origin, and https unless the host is loopback;
+   otherwise no PUT is made. XHR can't refuse a redirect as `fetch`'s `redirect: "error"` does, so: the CSP's
+   `connect-src` refuses any hop to another origin before bytes go there, and a `responseURL` other than the URL
+   sent counts as a failure. The URL is never logged, rendered or stored.
+3. **API errors keep what f needs (A7).** `ApiError` gains the problem's `candidates` (kept unparsed, checked by the
+   claims client). The claims and media calls get their own outcome type
+   (`found | signed-out | not-found | refused(code) | invalid(fields) | duplicates(candidates) | rate-limited |
+   too-large | wrong-type | unavailable`), so a 409 or 422 keeps its code; slice b's type is unchanged.
+4. **Step 3 from home or the overview** (architect minor, "a draft created without a claim"): the URL carries
+   `?step=relationship&business=<id>`. The id is not something typed (it is in every `/provider/b/{id}` URL), so S-37
+   holds: nothing typed goes in the URL, history or storage. A business id the caller can't claim answers 404 on the
+   claim's create, shown as the not-found notice.
+5. **Home** reads API-40.1 and API-40.21 (`limit=50`) together. It goes straight to the one business only when there
+   is no open claim; otherwise it lists "Your claims" (INFO_REQUESTED first, then newest) above the businesses. A
+   business the caller created that is UNVERIFIED with no open claim shows "Start verification". The overview reads
+   the claims too, and links its verification line to the newest claim whose `target.businessId` is this business.
+6. **Who stops what.** The claim page keys its upload area by the signed-in user and the claim id, so a sign-out,
+   another person or another claim unmounts it; unmounting aborts every XHR and poll, and drops the bytes and the
+   typed GSTIN (S-36). Every answer is checked against `isCurrent` before it is used (slice b's rule).
+7. **Layout (CS-10):** `lib/claims-api.ts`, `lib/evidence-upload.ts`, `lib/copy-claims.ts` (merged into `tp()`'s
+   dictionaries), `lib/security-headers.ts`; `components/provider/onboarding/*` and `components/provider/claim/*`;
+   routes `provider/onboarding` and `provider/claims/[claimId]`.
+
+### 30.1 Review of §30 (architect and security, 2026-12-20): APPROVE WITH CHANGES, all taken
+
+1. **The admin PDF viewer** (MAJOR): a `blob:` frame inherits its page's CSP, so `object-src 'none'` can refuse
+   Chromium's PDF viewer. The console policy (item 2 below) allows `object-src blob:` and `frame-ancestors 'self'`
+   on `/admin` only, and a Playwright test opens a PDF and a PNG in `EvidencePanel` and fails on any "Refused to"
+   message.
+2. **Script protection where the token lives** (MAJOR): `/provider` and `/admin` keep the access token and step-up in
+   page memory and need no ISR. The middleware gives those pages a per-request nonce policy (`script-src 'self'
+   'nonce-…' 'strict-dynamic'`), and their layouts render dynamically. The customer pages keep item 1's static
+   policy, with `'unsafe-inline'`, for ISR.
+3. **Late requests, not only late answers** (MAJOR): each step of the upload chain passes an `AbortSignal` into the
+   call (combined with the timeout), and a session call can name the user it is for: after the token is read, a
+   different signed-in user means nothing is sent (401).
+4. **Upload origin** (MINOR): must be https or loopback, or the build fails. The CSP is fixed at build, so each
+   environment builds its own image (ST-084 note).
+5. **The PUT** (MINOR): `responseURL` compared with `new URL(sent).href`; only 200 counts; a 403 or a passed
+   `expiresAt` starts again with a new key (A3); the timeout grows with the size; loopback is `localhost`,
+   `127.0.0.1` or `[::1]`.
+6. **Outcomes** (MINOR): status 0 is `offline`, apart from `unavailable` (U46).
+7. **`?business=`** (MINOR): honoured only for an id in the caller's API-40.1 list, which also gives step 3 its name;
+   otherwise step 1. "Claim this" keeps the id in state only.
+8. **Home** (MINOR): a failed businesses read shows the refusal notice; a failed claims read shows the businesses, a
+   "couldn't load your claims" line with a retry, and no redirect. REJECTED claims still `appealable` are listed too.
+9. **NITs:** `next.config.ts` imports `security-headers.ts` by relative path; §29's `invalid_state_transition` fixed.
+
+## 31. Slice f (web) as built (2026-12-20)
+
+What §27, §28.4, §30 and §30.1 became, and where the build departs from them.
+
+1. **The CSP, as §30.1 items 1, 2 and 4 say.** `security-headers.ts` builds both policies; `next.config.ts` sends
+   the static one on every path but `/provider` and `/admin`, and `middleware.ts` gives those a nonce per request
+   (`btoa(crypto.randomUUID())`) on the request and the response, so Next.js puts it on its scripts.
+   `(console)/layout.tsx` is `force-dynamic`. Every response has `X-Frame-Options: DENY`, `nosniff` and the
+   `Referrer-Policy`; the admin case page alone (`/admin/verification/{id}`, security S-46) allows `object-src blob:`
+   and `frame-ancestors 'self'`. Console paths match in any letter case (S-45). Checked on the built
+   site (`e2e/security-headers.spec.ts`, desktop and mobile): one policy per response, the nonce on every script,
+   the pages hydrate, a blob PDF and a PNG open in the admin evidence panel with no refusal, and an XHR to another
+   origin is refused by `connect-src`. Headed Chromium's PDF viewer was also checked by hand under both policies.
+2. **Requests a sign-out stops** (§30.1 item 3): `auth.ts`'s `CallGuard {signal, userId}`. The signal joins the
+   call's timeout; after the token is read, another signed-in person means the call is not sent (401). Every media
+   and attach call of the upload chain takes the guard.
+3. **The upload chain** (`claim/upload-chain.ts`): the file's checks (type, empty or over 10 MB) before any call;
+   API-60.1 for a ticket; SHA-256 of the one `ArrayBuffer` that is sent; the PUT (§30 item 2, §30.1 item 5); a 403
+   or a passed expiry asks for a new ticket once, with a new key; API-60.2; the poll (1, 2 and 4 s, then every 5 s,
+   2 minutes at most, then "Still checking" and Refresh); API-40.19. Each end state has its line; only a lost
+   connection or a failed upload offers Try again with the same file.
+4. **Home** (§30 item 5, §30.1 item 8): "Your claims" lists the open claims, INFO_REQUESTED first, then REJECTED
+   ones, newest first within each. *Departure:* every REJECTED claim is listed, not only appealable ones, because
+   API-40.21's summary has no `appealable`; the claim's page says whether an appeal is open. Found while testing:
+   when the claims can't be read, no business offers "Start verification" (an open claim may be hidden), and home
+   doesn't redirect.
+5. **The claim page** (`claim/*`): the status first, one next action per state, the team's note as plain text, the
+   history as an ordered list with the latest marked, and the files with Remove where API-40.19b allows it.
+   *Departure:* no Withdraw while APPEALED. §27.2 listed it, but SM-02 has no APPEALED→WITHDRAWN move, so the API
+   would refuse it.
+6. **Onboarding** (`onboarding/*`): the three steps, keyed by `?step=`; a missing state falls back to step 1, and
+   `?business=` is honoured only for an id in API-40.1's list (§30.1 item 7). Step 2's create sends one
+   Idempotency-Key for the plain body and another for the acknowledged one. Found while testing: choosing a main
+   category was undone by the picker's second update in the same event; it now makes one change.
+7. **Found while testing, fixed:**
+   - `useClaimAction`'s one-at-a-time guard read the state of the last render, so two calls before a re-render
+     both went; it is a ref now.
+   - Onboarding's refusals showed "This claim changed" and a dead Reload button before any claim exists;
+     `ClaimsRefusalLine` without `onReload` gives the general line.
+   - The upload refuses a second start while one runs; its file input is cleared by giving it a new key.
+8. **J03 on the local stack** (§27.5): docker compose's app profile, with `next start` on it. Sign-in, step 1 finding
+   nothing, step 2's create, the claim, two of the five files uploaded, Submit, home listing the claim, 360 px with
+   no sideways scroll, and no CSP refusal in the console. It found U49 (an upload "timed out" because a reload
+   unmounted the view) before the UX review did. It was not run again after the review fixes; the unit suite (100 %)
+   and the e2e suite were.
+9. **The UX review (§32), answered.** Each with a test named by its ID.
+   - U49: a reload of the same claim keeps the view until the answer comes. U50: INFO_REQUESTED gives the reason's
+     line, then "Reply by". U52: `wp.upload.privacy` says every retention case, as S-50 lists them; the
+     privacy page's line goes to LEG-04.
+   - U51, *departure in form*: a refused send moves focus to the first field marked `aria-invalid`
+     (`use-focus-on-refusal.ts`), whose error is in its description, instead of an error summary.
+   - U53: the two columns are named above them; the KN box's name is "{category} – ಇದೂ ಸಹ"; a chosen category is
+     named in the page's language once a search finds it again. *Departure:* one the search doesn't find keeps the
+     name it was chosen by, since API-20.6 reads by words, not by id.
+   - U54: the steps are an `<ol aria-label>`, the current one bold with a marker, and the `h2` starts "Step {n} of
+     3". U55: checkboxes and their labels, header links and links alone on their line are 48 px.
+   - U56: one offline line above the panel. U57: `namedLine` puts the name in a `<bdi>`, `lang="kn"` when it is in
+     Kannada script (claim `h1`, withdraw sheet, Your claims). *Departure:* the claim page can't use the KN name,
+     since API-40.21's target has `name` only; the page title stays plain text.
+   - U58: "Claim withdrawn" after Withdraw; the status line is cleared and set again, so a second "Sent" is heard;
+     the two lines' copy as asked. U59: the header's "Your businesses and claims", "Find the listing" on a
+     DUPLICATE rejection, "See your claims" on step 3's `claim_already_open` and `conflict`.
+   - U61, *departure, not done*: API-40.21's summary has neither `appealable` nor a decision time, so home can't
+     tell an old rejection. It needs the summary to carry `appealable` (backlog ST-053, slice c's API change).
+   - The NITs (U60, U62–U64) are not taken; they are open in the developer notes.
+10. **The security review of slice f, answered** (`Docs/security/reviews/ST-053.md`). S-45: console paths in any
+    letter case get the console policy. S-46: narrowed to the admin case page, and noted under DEC-059 for the
+    owner. S-47: backlog ST-092 and a note under DEC-059, pending the owner. S-48: every claims write takes the
+    page's `CallGuard` (`useCallGuard`). S-49: only 204 and 404 count as removed. S-50: as U52. S-51: one API-60.1
+    key per picked file until a ticket comes. S-52: e2e counts the policy headers; onboarding leaves storage empty
+    and the URL with `step` and `business` only.
+
+## 32. UX review of slice f as built (2026-12-20)
+
+Reviewer: ux-localization. Scope: the uncommitted web of `st-053-slice-f`: `web/src/lib/copy-claims.ts`,
+`web/src/components/provider/onboarding/*`, `web/src/components/provider/claim/*`, `YourClaims.tsx`, `ProviderHome.tsx`,
+`Overview.tsx`, `described-by.ts` and the provider rules in `web/src/app/globals.css`. Checked against §27.2, §28.3
+(U30–U48), §28.4, §28.5, §30–§31 and the slice b review (§26). Checked from the code and the tests, not in a browser:
+`npx vitest run src/components/provider src/lib/copy-claims src/lib/copy-provider.test.ts` gives 23 files and 363
+tests, all passing. Lessons file: no lessons recorded yet.
+
+**Verdict: APPROVE WITH CHANGES.** No BLOCKER: no screen states anything false about trust, verification or another
+person's claim. Fix U49–U52 (MAJOR) before the PR merges, each with a test. The KN copy below is a DEC-031 draft until
+a fluent reader confirms it (ST-106).
+
+### What passes
+
+- **States:** every page has its guest state (`SignInLink` back to the same page), a wordless skeleton with the slow
+  line and Retry (`LoadingState`), the refusal notice (403 and 404 read the same) and a late answer dropped after a
+  sign-out or another person. Home hides "Your claims" when there are none and shows its own failure line with Retry.
+  The claim page reads "No files added yet." and "{n} of 5 files". The 429 for a search reads "Too many searches"
+  with the wait, and without a Retry-After it makes no wait up (U32, U22).
+- **U31:** a candidate that can't be claimed reads "already has a verified owner", with the support link. 409
+  `ownership_transfer_required` says the same. No team invites are promised, and no `matchScore` or locality is
+  shown (U32).
+- **U33:** the type comes first as radios, `accept` follows the type, and the file hint changes for the photo. There
+  is one `role="status"` line for the stages, and the percentage is `aria-hidden`. Cancel is there while a file runs,
+  BLOCKED doesn't say "virus", the daily limit is named, Refresh comes after the poll cap, and the leave warning is
+  shown.
+- **U34:** the steps are an `<ol>` with `aria-current="step"`. Each step's `h2` takes focus and has its page title.
+  A `?step=` without its state goes to step 1. Step 3 names the business with Change. A 409 from step 2's create
+  lists the candidates again with focus on them.
+- **U35–U37:** the claim page leads with "Status: …" and one line for the state. The history is an `<ol>` with
+  `<time datetime>` in the page's language (Kannada dates tested), and the latest is marked. Focus goes to the
+  summary after an action. Submit stays enabled; when something is missing it lists it in a focused `role="alert"`
+  and sends nothing. "Reply by" and "Appeal by" come from the API, and each `appealClosedReason` has its own line.
+- **U38–U41:** "usually within 3 working days … doesn't change meanwhile", and the appeal hint says someone else
+  reviews it. The withdraw sheet is slice b's `ConfirmSheet`, its body names what happens, and "Keep my claim" is the
+  safe action. The evidence rows show type, status and date. The GSTIN is upper-cased, with its hint. The team's note
+  has its own heading, `pre-line` and `dir="auto"`, and is never HTML. The counters are in `aria-describedby`, not in
+  a live region, and the appeal hint gives the minimum.
+- **U30, DEC-059:** every reason code, the appeal decisions and an unknown code have their lines (on REJECTED).
+  `CONFLICT_RESOLVED` uses the reworded line with support. `approvedNoShop` shows on an approved new business and on
+  the overview of a verified business with no published branch.
+- **Labels:** `describedBy` puts the hint first, then the error. Every radio group (relationship, evidence type) is a
+  `fieldset` with a visible legend. The attestation checkbox is described by the privacy notice, and the Kannada name
+  input has `lang="kn"` (U47).
+- **Copy:** every key has EN and KN with the same placeholders. The plural in `wp.claim.notSubmitted` follows slice
+  b's pattern (KN `{count}`). No component holds an English literal, apart from U60. The numerals are Western Arabic.
+  The KN reads true to the EN; the notes for the fluent reader are in U63.
+
+### Findings
+
+#### MAJOR
+
+- **[MAJOR] U49 Reading the claim again unmounts the whole claim view, so "Added", "File removed" and "This claim
+  changed" are never heard, and focus is lost (U33, U35, NFR-11).**
+  - `ClaimPage.tsx:62`: `useClaim` sets `read` to `null` on every reload, which renders `LoadingState` in place of
+    `ClaimView`.
+  - The reload is called after an upload ends as `added` or `claim-changed` (`EvidenceUpload.tsx:84`), after a
+    Remove (`EvidenceSection.tsx:345-348`), and from every "Reload the latest" button.
+  - Each of these unmounts `EvidenceSection` and `EvidenceUpload`, so their `role="status"` lines go before they
+    are announced.
+  - Focus falls to `<body>`, and the page flashes to the skeleton and back.
+  - The tests pass because `EvidenceUpload.test.tsx` mounts the section with a mocked `onReload`; no test runs
+    the whole page through an upload or a Remove.
+  - Required change: a reload keeps the last claim on screen while it reads (for example a `refreshing` flag, or
+    replace `read` only when the answer comes). Keep the "Added" / "File removed" / "changed" line in one status
+    region above the evidence section that survives the read. After a Remove, focus goes to the files' `h2`.
+  - Required test: on the whole page, an upload ending in `added` and a Remove each leave their line in the status
+    region, with focus on a defined element.
+- **[MAJOR] U50 INFO_REQUESTED doesn't say why more is needed (§27.2, U30, AC-f3).** The API sends
+  `decisionReasonCode` on INFO_REQUESTED: `DecisionWrites.cs:77` stores `MORE_EVIDENCE_NEEDED`,
+  `UNREADABLE_DOCUMENT` or `NAME_MISMATCH`. But `SummaryLine` (`ClaimPanels.tsx:180-183`) shows only "Reply by".
+  The three request reasons have copy that is never shown, and when the team leaves no note the person isn't told
+  what to add.
+  - Required change: under "Reply by", show `reasonText(claim.decisionReasonCode)` when there is a code.
+  - Required test: one test per request reason, in EN and KN.
+- **[MAJOR] U51 A form refused on the person's side is said to nobody using a screen reader (U34 "the error
+  summary", U6, WCAG 3.3.1, 4.1.3).**
+  - Forms affected: Search with a short name or a wrong phone, Continue in step 2, Start verification with no
+    relationship chosen, Upload with a type, file or box missing, Send with an empty reply, and Send appeal under
+    20 characters.
+  - In each, the error appears next to its field, focus stays on the button, and no region announces anything.
+  - Only Submit for review announces (`ClaimForms.tsx:50-58`).
+  - Required change: follow slice b's error summary (U6). On a refused send, show a `role="alert"` summary that
+    takes focus, with "Fix {count} …" (`wp.error.summary`) and one link per field to its input. Or, when there is
+    only one field, move focus to that field.
+  - Required test: one test per form, asserting the focus.
+- **[MAJOR] U52 The privacy notice beside the attestation doesn't say how long every file is kept (S-32, DEC-035,
+  LEG-04).**
+  - What's wrong with `wp.upload.privacy`:
+    - It leaves out claims that close without a reply (EXPIRED, 1 year, DEC-035).
+    - It doesn't say that a removed file stays until Media's 30-day sweep (§29 item 2). "File removed" reads as
+      deleted now.
+    - "a decision you don't get" is unclear.
+    - "We check where a photo was taken against your business" can't happen for a business created in step 2: it
+      has no shop location until slice c.
+    - The site's privacy page (`app/[locale]/legal/privacy/page.tsx:59`) also names only "rejected" and "approved".
+  - Required copy:
+    - EN: "Only our verification team sees these files. If a photo has a location, we check it against your
+      shop's location, then remove it from the file. We keep the files for 3 years after you're verified, and for
+      1 year if the claim isn't approved, you withdraw it, or it closes without your reply. A file you remove is
+      deleted within 30 days."
+    - KN (draft): "ಈ ಫೈಲ್‌ಗಳನ್ನು ನಮ್ಮ ಪರಿಶೀಲನಾ ತಂಡ ಮಾತ್ರ ನೋಡುತ್ತದೆ. ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ ಮಾಹಿತಿ ಇದ್ದರೆ, ಅದನ್ನು ನಿಮ್ಮ ಅಂಗಡಿಯ
+      ಸ್ಥಳದೊಂದಿಗೆ ಹೋಲಿಸಿ, ನಂತರ ಫೈಲ್‌ನಿಂದ ತೆಗೆಯುತ್ತೇವೆ. ನೀವು ಪರಿಶೀಲಿತರಾದರೆ ಫೈಲ್‌ಗಳನ್ನು 3 ವರ್ಷ, ಕ್ಲೇಮ್ ಅನುಮೋದನೆ ಆಗದಿದ್ದರೆ,
+      ನೀವು ಹಿಂಪಡೆದರೆ ಅಥವಾ ನಿಮ್ಮ ಉತ್ತರವಿಲ್ಲದೆ ಮುಚ್ಚಿದರೆ 1 ವರ್ಷ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇವೆ. ನೀವು ತೆಗೆದ ಫೈಲ್ ಅನ್ನು 30 ದಿನಗಳಲ್ಲಿ
+      ಅಳಿಸಲಾಗುತ್ತದೆ."
+    - Security to confirm the 30 days and "only our verification team".
+    - The privacy page's line goes to LEG-04 (product owner).
+
+#### MINOR
+
+- **[MINOR] U53 The category picker doesn't show what its radio means (U46).**
+  - Each row is a bare radio, the category's name and a checkbox "Also". "Main category" is only in the radio's
+    `aria-label`, and the key `wp.onb.basics.primary` is never rendered.
+  - In KN, the checkbox's visible "ಇದೂ ಸಹ" isn't part of its accessible name "{category} ಸಹ", which fails WCAG 2.5.3
+    for voice control.
+  - After a language switch, the categories already chosen keep the old language's names.
+  - Fix: a visible "Main category" / "Also" header for the two columns, or two groups (a radio `fieldset` "Main
+    category" and a checkbox `fieldset` "More categories"). Make the KN accessible name contain "ಇದೂ ಸಹ", or use
+    "{category} – ಇದೂ ಸಹ". Re-read the chosen names when the language changes.
+- **[MINOR] U54 The current step and the latest history entry are marked for screen readers only.** No CSS styles
+  `[aria-current]`, so a sighted person sees three plain list items. The steps are also a `<nav>` landmark with no
+  links in it. Fix: style `[aria-current="step"]` (bold and a marker, not colour alone), add "Step {n} of 3" /
+  "ಹಂತ 3 ರಲ್ಲಿ {n}" to the `h2`, and make the list an `<ol aria-label>` without `<nav>`.
+- **[MINOR] U55 Some of f's targets have no 48 px rule (U12, UX-DS-13).**
+  - Checkboxes: the attestation and "Also" are matched by `input:not([type="radio"])`, so each gets a 48 px
+    height but keeps its native width. Their labels aren't covered by the label rule, which matches radios only.
+  - Standalone links: the rows of "Your claims", "Start verification", "Go to your business", "Start a new claim"
+    and "See your claim" have no size rule.
+  - Fix: extend the label rule to `input[type="checkbox"]` and size the box like the radio. Give a link that
+    stands alone in a `p` or `li` `min-height: 48px` and `inline-flex`.
+- **[MINOR] U56 Offline, the claim page disables controls without saying why (§12).** Submit says it is offline. But
+  Send, Send appeal, Withdraw claim, Remove and Upload are simply disabled. Show `wp.common.offline` once, at the top
+  of the claim's panel, while the page is offline.
+- **[MINOR] U57 Names typed by people lack `dir` and `lang` in most places (U47, slice b's `isKannadaName`).**
+  - Names with neither: the claim page's `h1` and title, the withdraw sheet's title, the rows of "Your claims" and
+    the overview. The candidates have `dir="auto"` but no `lang`.
+  - On a KN page, the claim page names the business by `target.name`, while step 3 uses `nameKn`.
+  - Fix: render each name in a `<bdi>` or a `span dir="auto"`, with `lang="kn"` when it is in Kannada script. Use
+    the same name rule as home's business list.
+- **[MINOR] U58 Three lines don't match what happened.**
+  - After Withdraw, the status region says "Sent". Use "Claim withdrawn" / "ಕ್ಲೇಮ್ ಹಿಂಪಡೆಯಲಾಗಿದೆ". A second action
+    isn't announced, because the text stays "Sent": clear it before the next action.
+  - "This claim changed – here is the latest." is shown above a Reload button, before the latest is shown. Use
+    "This claim has changed. Reload to see the latest." / "ಈ ಕ್ಲೇಮ್ ಬದಲಾಗಿದೆ. ಇತ್ತೀಚಿನದನ್ನು ನೋಡಲು ರಿಲೋಡ್ ಮಾಡಿ."
+  - The withdraw sheet says "Your listing doesn't change" for a new business, which has no listing. Use "Your
+    business stays as it is" / "ನಿಮ್ಮ ವ್ಯಾಪಾರ ಹಾಗೆಯೇ ಇರುತ್ತದೆ".
+- **[MINOR] U59 Some pages have no way back or on.**
+  - Onboarding and the claim page have only the language switch in their header (`PlainHeader`), with no link to
+    `/provider`. Add "Your businesses and claims" / "ನಿಮ್ಮ ವ್ಯಾಪಾರಗಳು ಮತ್ತು ಕ್ಲೇಮ್‌ಗಳು" there.
+  - REJECTED with `DUPLICATE` says "Search for it and claim that listing", but no link goes to onboarding.
+  - Step 3's `claim_already_open` and `conflict` lines don't link to the claims: `wp.claim.seeClaims` exists but is
+    unused.
+- **[MINOR] U61 Home lists every REJECTED claim, without end (§31 item 4's departure).** A rejection from a year ago
+  stays above the businesses, with no sign that it can no longer be appealed. Ask for `appealable` (or `appealBy`) on
+  API-40.21's summary and list only appealable rejections. Until then, list a REJECTED claim only within 30 days of
+  its latest history time.
+
+#### NIT
+
+- **[NIT] U60** `statusText`, `evidenceTypeText` and `evidenceStatusText` show the API's raw code for an unknown
+  value. That is an English literal on a Kannada page ("names a status it has no words for by its code" tests it).
+  A generic line would be better: "Status not shown – reload the page" /
+  "ಸ್ಥಿತಿ ತೋರಿಸಲು ಆಗಲಿಲ್ಲ – ಪುಟವನ್ನು ರಿಲೋಡ್ ಮಾಡಿ".
+- **[NIT] U62** In step 1, the `role="status"` region holds the whole candidate list with its buttons, and it also
+  takes focus. A screen reader may read the list twice. Keep the status to one line ("{count} found" / "none found")
+  and focus the list's heading.
+- **[NIT] U63 Copy:**
+  - `wp.claim.notSubmitted`: "Fix {count} items" introduces things to add. Use "Not submitted. Still needed:" /
+    "ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ. ಇನ್ನೂ ಬೇಕಾದವು:".
+  - `wp.claim.evidence.stillNeeded` joins two whole sentences after a colon. Use nouns instead: "a document", "a
+    photo of your shop front".
+  - `wp.upload.attest` reads better as "I'm allowed to share these files: they're mine, or the business's and I
+    have its permission."
+  - For the fluent reader: `wp.home.claimsFailed` and `wp.onb.basics.categoriesFailed` use "ತೆರೆಯಲು" ("open") for
+    "load".
+  - U48, a line under each relationship, is still open.
+  - `wp.onb.basics.chosen` and `wp.upload.alreadyAdded` are unused.
+- **[NIT] U64** Focus after Upload, Cancel and Remove: the pressed control is disabled or removed, so focus falls to
+  `<body>`. Move focus to the upload's status line once a file starts and once it ends. U49 covers Remove.
+
+### Verdict
+
+**APPROVE WITH CHANGES.**
+- Before merge: U49, U50, U51 and U52, each with a test. U52's retention wording needs security's confirmation, and
+  the privacy page's line goes to LEG-04.
+- In this PR, or each recorded as a departure in §31: U53–U59 and U61.
+- At the developer's choice: the NITs (U60, U62–U64).
+- The KN strings, including those proposed here, stay DEC-031 drafts until a fluent reader confirms them (ST-106).

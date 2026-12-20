@@ -783,3 +783,48 @@ developer got wrong, and the check that would have caught it.
   from `backend/` with `--include` paths relative to `backend/` (`src/...`, `tests/...`), and once per task, put a
   stray space in one file and see the check fail. *(CI on PR #156, ST-053 f0, 2026-12-20: every local check had
   passed because the `--include` paths began `../backend/` and matched no file, so CI found 9 WHITESPACE errors)*
+- **A read that failed is "unknown", never "none".** Check: where a screen combines two reads, for each choice it
+  makes from the second (offer an action, skip a step, redirect), write the test where that read failed; the
+  choice that a missing item would allow must not be offered. *(ST-053 slice f, found while writing tests,
+  2026-12-20: home turned an unread claims list into `[]` and offered "Start verification" for a business that
+  might have an open claim)*
+- **A hook's "one at a time" guard is a ref, not the state it renders.** Check: for each `if (isSending) return` in
+  a React handler or hook, call it twice in one `act` before a re-render and see the second refused; state read
+  in a closure is the last render's. *(ST-053 slice f, found while writing tests, 2026-12-20: `useClaimAction`
+  let two calls through before the button re-rendered disabled)*
+- **A reload keeps what is on screen until its answer comes.** Check: for each `reload` or refetch a component
+  starts, test the whole page (not the child with a mocked callback) through it, and see the child's status line
+  and focus survive; never set the read to `null`/loading for a reload of the same item. *(UX review of ST-053
+  slice f, U49, 2026-12-20: every reload of the claim unmounted the view, so "Added" and "File removed" were
+  never announced and focus fell to `<body>`; J03 hit it as an upload that "timed out")*
+- **A refused send is said to the person who can't see it.** Check: for each form with a client-side refusal,
+  a test asserts where focus goes (the first `aria-invalid` field, or a summary); an error that only appears is
+  silent to a screen reader. *(UX review of ST-053 slice f, U51, 2026-12-20: six forms showed their errors
+  with focus left on the button)*
+- **A path rule written for one router matches the way the other router does.** Check: for each path list kept in
+  two places (`next.config.ts` `headers()` and the middleware matcher, or a regex), test a path in another letter
+  case and with a trailing slash in both. *(security review of ST-053 slice f, S-45, 2026-12-20: `headers()`
+  ignored case and the matcher didn't, so `/Provider` got no policy at all)*
+- **Only the answers that mean "done" count as done.** Check: for each outcome mapped to success (removed, sent,
+  saved), list the statuses that reach it and write a test for each status that must not, e.g. 403 next to 404.
+  *(security review of ST-053 slice f, S-49, 2026-12-20: a 403 on removing a file said "File removed")*
+- **A test that lists a config is changed with the config.** Check: after editing a matcher, a route table or a
+  header list, grep the tests for its old entries before running only the tests you added. *(ST-053 slice f,
+  2026-12-20: the S-45 matcher change left `middleware.test.ts`'s matcher listing failing until the full run)*
+- **A write that a person change must stop takes the person as a required argument.** Check: the API module's
+  write functions have a required `guard: CallGuard`, so `tsc` refuses a call without one; a test changes the
+  signed-in person between the click and the send and sees nothing sent. *(security review of ST-053 slice f,
+  S-48, 2026-12-20: only the upload chain had the guard, so a create during a token refresh could land in another
+  person's account)*
+- **A fallback path frees what it adds, like the main path.** Check: for each `addEventListener` in a polyfill or
+  fallback branch, a test spies `removeEventListener` on a long-lived target and sees it called once the result
+  settles. *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20: `firstSignal`'s fallback left one
+  listener per call on the page's signal)*
+- **A dialog closes on success, not on any ending.** Check: for each `.then(() => close())` after an action, a
+  test makes the action refuse and sees the dialog still open, with the refusal inside it. *(architect hook
+  review of ST-053 slice f 5d777f1f, 2026-12-20: the withdraw sheet closed on a refusal, leaving the line behind
+  an inert page)*
+- **A status line is cleared by the next action, whichever control starts it.** Check: for each `role="status"`
+  line, a test runs a different action after it and sees the line go, and the same action twice and sees the line
+  cleared between (a MutationObserver's records). *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20:
+  "File removed" stayed beside a later "Added")*

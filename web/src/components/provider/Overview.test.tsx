@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OverviewPage from "@/app/(console)/provider/b/[businessId]/page";
 import type { Session } from "@/lib/auth";
+import type { ClaimsOutcome, ClaimSummary } from "@/lib/claims-api";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { aClaimSummary } from "./claim-fixtures";
 import { aBranch, aBusiness } from "./fixtures";
 import { ProviderLocaleProvider } from "./ProviderLocale";
 import { BusinessContext } from "./useProviderBusiness";
@@ -26,6 +28,11 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/provider-api", () => api);
 
+const claimsApi = vi.hoisted(() => ({
+  listClaims: vi.fn<() => Promise<ClaimsOutcome<ClaimSummary[]>>>(),
+}));
+vi.mock("@/lib/claims-api", () => claimsApi);
+
 function signedIn(preferredLocale = "en"): Session {
   return {
     status: "signed-in",
@@ -48,6 +55,7 @@ async function renderOverview(business = aBusiness()) {
 beforeEach(() => {
   auth.session = signedIn();
   api.readBusinessBranches.mockReset().mockResolvedValue({ status: "found", value: [aBranch()] });
+  claimsApi.listClaims.mockReset().mockResolvedValue({ status: "found", value: [] });
 });
 
 describe("Overview", () => {
@@ -162,5 +170,45 @@ describe("Overview", () => {
     );
     expect(screen.getByRole("heading", { level: 1, name: "ಸಾರಾಂಶ" })).toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent("ಜಯನಗರ: ತೆರೆಯುವ ಸಮಯ ಸೇರಿಸಿ");
+  });
+
+  it("§28.1: links the newest claim on this business, found by its target", async () => {
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [
+        aClaimSummary({ id: "other", target: { businessId: "business-2", name: "Ravi" } }),
+        aClaimSummary({ id: "newest" }),
+        aClaimSummary({ id: "older" }),
+      ],
+    });
+    await renderOverview();
+    expect(screen.getByRole("link", { name: "See your claim" })).toHaveAttribute(
+      "href",
+      "/provider/claims/newest",
+    );
+  });
+
+  it("leaves the claim link out when there is none or the claims can't be read", async () => {
+    await renderOverview();
+    expect(screen.queryByRole("link", { name: "See your claim" })).toBeNull();
+    claimsApi.listClaims.mockResolvedValue({ status: "unavailable" });
+    await renderOverview(aBusiness({ id: "business-2" }));
+    expect(screen.queryByRole("link", { name: "See your claim" })).toBeNull();
+  });
+
+  it("DEC-059 item 3: verified with no published branch, customers can't find it", async () => {
+    await renderOverview(aBusiness({ publishedBranchCount: 0 }));
+    expect(screen.getByRole("region", { name: "Verification" })).toHaveTextContent(
+      "Customers can't find it yet – it has no shop location.",
+    );
+  });
+
+  it("drops a late claims list after the page has gone", async () => {
+    let late: (outcome: ClaimsOutcome<ClaimSummary[]>) => void = () => {};
+    claimsApi.listClaims.mockReturnValue(new Promise((resolve) => (late = resolve)));
+    const { unmount } = await renderOverview();
+    unmount();
+    await act(async () => late({ status: "found", value: [aClaimSummary()] }));
+    expect(screen.queryByRole("link", { name: "See your claim" })).toBeNull();
   });
 });

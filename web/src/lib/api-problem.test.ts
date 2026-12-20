@@ -51,3 +51,16 @@ describe("problemOf", () => {
     expect(await problemOf(problem(400, { code: 400 }))).toMatchObject({ code: "unknown" });
   });
 });
+
+describe("problemOf's candidates (ST-053 design §30 item 3)", () => {
+  it("keeps a 409's candidates as sent, for the caller to check", async () => {
+    const candidates = [{ businessId: "b-1", name: "Lakshmi Stores", claimable: true }];
+    const body = { code: "duplicate_business_suspected", candidates };
+    expect((await problemOf(problem(409, body))).candidates).toEqual(candidates);
+  });
+
+  it("has no candidates when the problem has none, or isn't problem+json", async () => {
+    expect((await problemOf(problem(409, { code: "conflict" }))).candidates).toBeUndefined();
+    expect((await problemOf(problem(502, "<html>"))).candidates).toBeUndefined();
+  });
+});
