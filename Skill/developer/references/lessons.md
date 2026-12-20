@@ -750,3 +750,7 @@ developer got wrong, and the check that would have caught it.
   clear (`ArgumentOutOfRangeException.ThrowIfLessThan`), with a test, rather than relying on one caller's `if`.
   *(architect review of ST-060 slice 6, 2026-12-20: `RecordExactModel` read `KeyCounts[-1]` for 0 keys, stopped
   only by `CandidateFinder`'s `HasModelSearch`)*
+- **A design's claim about an existing API is checked in its code.** Check: for each built endpoint a design
+  leans on (Idem, If-Match, a field, a limit), the design cites the file and line that does it, read for this
+  design, not the requirement's table. *(architect review of the ST-054 design, 2026-12-20: the draft said API-40.12
+  honours an Idempotency-Key; 03 marks it so, but the built endpoint reads no key)*

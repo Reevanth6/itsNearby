@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-059 ST-054: Android provider mode's R0 scope, entry rule and safety choices   (2026-12-20)
+Status: APPROVED (by owner, "All recommended except 6 keep Option B for 6")
+Question: the ST-054 design's Q1–Q4 and the security review's S-1, S-9 and S-10 (design §8 and §9; reviews in
+`Docs/design/ST-054-review-*.md` and `Docs/security/reviews/ST-054.md`).
+Decision:
+1. The claim-or-create wizard (SCR-MP-02) is "Open on web" in R0; an Android wizard is ST-108 (R1), with its own
+   security design.
+2. The catalog list and offer editor (SCR-MP-05/06) are "Open on web" in R0; an Android catalog is ST-109 (R1).
+3. Provider mode opens for a business role holder, the creator of a draft business and the holder of an open claim
+   (SUBMITTED, IN_REVIEW, INFO_REQUESTED, or REJECTED within the appeal window): ARC-07.7.1, refining ARC-07.7's
+   "any provider role". `/me` says so with one boolean computed through `Provider.Contracts`; every call is still
+   decided by the API (ID-03). Any other signed-in user sees "List your business" in the account menu, opening the
+   web. Branch profile edits and operational status are "Open on web" too (Q3).
+4. A live-status change queued offline and older than `Provider:LiveStatusQueue:AskAfterMinutes` (15) when it could
+   be sent asks "Send now?" instead of sending by itself; the age is checked against the server's `Date` too.
+5. A DOCUMENT photo's location data (EXIF GPS) is removed on the phone before upload.
+6. "Sign out of all devices" (API-10.5 `allDevices`, already built) is built in ST-054, in the account menu of the
+   Android app and of the web.
+Rationale / citations: 02 §6 ("frequent, quick upkeep tasks"; heavy tasks "Open on web"); DEC-054's R0 cut; 02
+UX-NAV-01 and SCR-MC-15; 05 T-02; security S-1, S-9, S-10; architect Q4; product owner Q1–Q4.
+Affects: mobile (provider mode, the account menu, the upload), web (the account menu), Identity (MeDto), Provider
+(the claim query, API-40.12), backlog ST-054, ST-108, ST-109, ST-086.
+Revisit when: ST-108 or ST-109 starts, or providers ask for the wizard or the catalog on the phone.
+
 ## DEC-058 ST-060: a provider's own spelling of a brand is fixed later, in its own story   (2026-12-20)
 Status: APPROVED (by owner, "Fix later", the recommendation)
 Question: ST-060 design §23.14 item 11. A provider who types its brand another way ("Havells India") gets an

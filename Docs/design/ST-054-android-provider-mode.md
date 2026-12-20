@@ -1,4 +1,4 @@
-# ST-054 design: Android provider mode, the essentials (DRAFT, 2026-12-20)
+# ST-054 design: Android provider mode, the essentials (REVIEWED, 2026-12-20; §9 binds)
 
 Story: ST-054 "Android provider mode: same essentials" (SCR-MP-*), R0. The Android twin of ST-053 (web provider
 dashboard, `Docs/design/ST-053-provider-dashboard.md`, DEC-054). This draft is for the architect, security-privacy,
@@ -141,3 +141,104 @@ the three live-status buttons carry text and an icon, never colour alone; TalkBa
   A small read (`GET /v1/provider/config` or a field on API-40.7) so the web and Android offer the same list, as
   DEC-054 (Q7) recommended, or build both with 1, 2, 4 h and "Until closing" fixed?
 - **Q8 (ux-localization):** the ARB key scheme and reusing the web's EN + KN copy.
+
+## 9. Changes after the reviews (binding; owner DEC-059)
+
+Four reviews, each APPROVE WITH CHANGES: architect (`ST-054-review-architect.md`), security-privacy
+(`Docs/security/reviews/ST-054.md`, S-1 to S-10), ux-localization (`ST-054-review-ux.md`, B1, B2, M1–M6, N1–N8,
+the per-screen spec and the copy table) and the product owner (`ST-054-review-product-owner.md`, the ACs). Where §1–§8
+and this section differ, this section holds; where this section is silent, the review files hold.
+
+### 9.1 Scope (DEC-059)
+
+- R0 on Android: m1 (shell, Today, the entry rule, "Sign out of all devices"), m2 (live status, hours, special
+  days), m3 (claim status, more evidence, appeal, withdraw). The wizard, the catalog, branch profile edits and the
+  operational status are "Open on web" (ST-108 and ST-109 are the Android wizard and catalog, R1). A link to the web
+  is shown only to a caller who can act there.
+- **Entry rule (ARC-07.7.1):** provider mode opens for `hasProviderAccess || hasProviderOnboarding`. The new MeDto
+  boolean is true for the creator of a DRAFT business and the holder of an open claim (SUBMITTED, IN_REVIEW,
+  INFO_REQUESTED, or REJECTED and still appealable); Identity reads it through a `Provider.Contracts` query (ARC-02.1)
+  and reveals nothing beyond the boolean. Any other signed-in user sees "List your business" in the account menu,
+  which opens the web's onboarding.
+- **"Sign out of all devices"** in the account menu of the app (both modes) and of the web (`AccountNav`): a confirm
+  step, then API-10.5 with `allDevices: true`, then the local sign-out. A change waiting in the queue is named in the
+  confirm (M5).
+
+### 9.2 Backend additions (each with its tests and the 404 matrix)
+
+1. **API-40.12 honours `Idempotency-Key`** (03 marks it Idem; the built endpoint reads none: the architect's MAJOR,
+   and the developer lesson of 2026-12-20), as API-03 says: a missing key is 400, the same key with another body 409
+   `idempotency_key_reused`, one in flight 409 `idempotency_in_progress`. The web's live-status control sends a new
+   key a tap in the same change, or it breaks.
+2. **An optional precondition on API-40.12's PUT and DELETE:** the branch read (API-40.7) and the branch list
+   (API-40.6b) return `liveStatusTag`, a strong tag over the live status row (or its absence); `If-Match:
+   "<liveStatusTag>"` is checked under the branch lock and a mismatch is 412 `version_conflict`. Only the queue sends
+   it; the web's taps and the phone's online taps send none (last tap wins, as today). This replaces §4.1's
+   read-then-write and its use of the phone clock (security S-2).
+3. **`GET /v1/provider/live-status-options`**: `{durationsHours, defaultHours, maxHours, isUntilClosingOffered}` from
+   `LiveStatusLimits`, which gains `DefaultHours` (2; DEC-054 item 2: never 24 h). The web reads it too, so both
+   offer one list (Q7).
+4. **The branch read for provider mode** returns `openNow` and `closesAt` (for "Until closing", UX M3) and a schedule
+   without `privateAddress` (security S-4): a provider-mode read, or a field set, that never decrypts the address. A
+   scanner test asserts no `privateAddress` or `addressLine*` in any response the app reads.
+5. **The claim read (API-40.21)** returns `respondBy`, `appealUntil` and `decisionFinal` (UX M4), and the reviewer's
+   note to the claimant as plain text (S-8).
+6. **MeDto `hasProviderOnboarding`** (9.1).
+
+### 9.3 The live-status queue (replaces §4.1)
+
+- **Store:** one key, `itsnearby.provider.liveStatusQueue`, holding `{v: 1, userId, entries[]}`, at most one entry a
+  branch: `{branchId, body (the exact first JSON body), idempotencyKey, liveStatusTag, queuedAt, notBefore}`. One
+  serial chain does every read and write of the key. `_adoptLocked` and `_forgetLocked` in `session.dart` delete it,
+  so every way a session ends or changes account (sign-out, sign-out of all devices, 401, another account) removes
+  it (S-3). Another user's or an unknown version's store is deleted unread; a corrupt one is deleted and reported
+  without its content (S-5).
+- **Sending:** one flight per branch. Triggers: after the session is restored, on resume, after any successful API
+  call, and the "Send now" button; never in the background, no connectivity package. An online tap for a branch
+  deletes its queued entry (compare-and-delete by key) before it is sent. Answers: 2xx deletes it and shows the
+  server's `expiresAt` ("Sent when you came back online: Busy until 6:30 PM", B2); 412 drops it with "The status was
+  changed elsewhere"; 429 and 503 keep it with `Retry-After` clamped to 1–300 s, stored as `notBefore`; 409
+  `idempotency_in_progress` keeps it, 409 `idempotency_key_reused` drops it; 401 ends the session (which deletes the queue); 403 `consent_required` keeps it
+  and opens the consent screen (S-6); 404 and other 4xx drop it with their copy (M5).
+- **Age (DEC-059 item 4, S-1):** an entry older than `Provider:LiveStatusQueue:AskAfterMinutes` (15) by the device
+  clock, or by the last server `Date` seen, asks "This change is from {time}. Send it now?" instead of sending.
+  A duration that has run out by either clock drops it.
+- **"Until closing"** can't be queued: it is disabled offline (it needs the server's `closesAt`).
+- **On screen (B2):** a queued change is never shown as the current status: a separate "Waiting to send" row with no
+  end time, "Send now" and "Cancel". The expiry timer runs from the server's `expiresAt` plus the measured offset
+  between the server's `Date` and the phone clock, is cancelled in `dispose()` and restarted on resume.
+- **The API client** gains a write method that takes a body, headers and a `CancelToken`, so a sign-out cancels a
+  send in flight.
+- Race tests: a tap while a send is in flight, two triggers at once, sign-out during a send, an account change
+  during a send, the store written by two chains.
+
+### 9.4 Screens (UX)
+
+- **Verification card (M1):** the business's dimension (SM-03, the web's `wp.overview.verification.*` states:
+  Verified, not Approved), overridden by the caller's open claim (INFO_REQUESTED "We need more information" with
+  "Reply"; an appealable REJECTED "Appeal"; DRAFT with no claim "Not submitted for verification yet", "Finish on
+  web").
+- **Every screen names the branch** (M2). **Hours editor (M6):** up to 3 ranges a day, Midnight = 24:00, an overnight
+  range echoed on the next day, emergency hours kept; API-40.10 replaces every kind, so the save sends back the kinds
+  the phone doesn't show unchanged (PO AC-m2.4). 2 h is preselected.
+- **Discards and sign-out (M5):** copy for each way a queued change is dropped; sign-out with a change waiting asks
+  first.
+- Copy: the UX review's table, keys `mpCommon*`, `mpToday*`, `mpStatus*`, `mpHours*`, `mpSpecial*`, `mpClaim*`,
+  `mpA11y*`. Kannada entries are drafts (DEC-031) and don't block a merge; a test pairs each ARB key with the web's
+  wording where the screen is the same.
+
+### 9.5 Security (the rest)
+
+- Dart models of provider answers are allowlists (S-4). No deep links into provider mode in ST-054 (S-7). Withdraw
+  has a confirm step (S-8).
+- **Evidence upload (S-9, DEC-059 item 5):** the presigned PUT carries no bearer token, https only; the picked file's
+  cached copy is deleted after the upload; a DOCUMENT photo's EXIF GPS is removed before upload, with a test on a
+  file that has it.
+- **Backup (S-10):** the manifest's `dataExtractionRules` and `fullBackupContent` exclude the secure-storage
+  preferences.
+
+### 9.6 Acceptance criteria and order
+
+The product owner's AC-W1..W3, AC-m1.1..10, AC-m2.1..12 and AC-m3.1..7 are the story's criteria, each cited by a test.
+AC-m1.2 and AC-m2.4 need tests that fail on §1–§8 as first written. Order: the backend additions (9.2) first, then m1,
+m2, m3; each slice is a PR.
