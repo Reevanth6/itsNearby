@@ -66,6 +66,32 @@ describe("the first of several signals", () => {
       });
     });
 
+    it("takes its listeners off the other signals once one aborts (CS-41)", () => {
+      withoutAny(() => {
+        const page = new AbortController();
+        const limit = new AbortController();
+        const removed = vi.spyOn(page.signal, "removeEventListener");
+
+        const signal = firstSignal([page.signal, limit.signal]);
+        limit.abort("timed out");
+        page.abort("page gone");
+
+        expect(removed).toHaveBeenCalledWith("abort", expect.any(Function));
+        expect(signal.reason).toBe("timed out");
+      });
+    });
+
+    it("takes off the listeners it added when a later signal is aborted already", () => {
+      withoutAny(() => {
+        const page = new AbortController();
+        const removed = vi.spyOn(page.signal, "removeEventListener");
+
+        firstSignal([page.signal, AbortSignal.abort("gone")]);
+
+        expect(removed).toHaveBeenCalledWith("abort", expect.any(Function));
+      });
+    });
+
     it("is aborted at once when a signal already is", () => {
       withoutAny(() => {
         const signal = firstSignal([AbortSignal.abort("gone"), new AbortController().signal]);

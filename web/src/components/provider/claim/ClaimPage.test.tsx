@@ -246,6 +246,20 @@ describe("a draft (AC-f3)", () => {
     expect(api.withdrawClaim).not.toHaveBeenCalled();
   });
 
+  it("a refused withdrawal keeps the sheet open and says why inside it", async () => {
+    await renderPage(aClaim());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Withdraw claim" })));
+    api.withdrawClaim.mockResolvedValue({ status: "offline" });
+    const sheet = screen.getByRole("dialog");
+    await act(async () => fireEvent.click(within(sheet).getByRole("button", { name: "Withdraw" })));
+    expect(screen.getByRole("dialog")).toBe(sheet);
+    expect(within(sheet).getByRole("alert")).toHaveTextContent("You're offline");
+    // Said once, in the sheet: the page behind it is inert.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await act(async () => fireEvent.click(within(sheet).getByRole("button", { name: /Keep/ })));
+    expect(screen.getByRole("alert")).toHaveTextContent("You're offline");
+  });
+
   it("drops an action's late answer once another person is signed in", async () => {
     const { rerender } = await renderPage(aClaim({ evidence: [bill, photo] }));
     let late: (outcome: ClaimsOutcome<Claim>) => void = () => {};

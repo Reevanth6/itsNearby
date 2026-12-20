@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   removeEvidence,
   type Claim,
@@ -30,10 +30,21 @@ type Props = { claim: Claim; onReload: () => void };
 
 export function EvidenceSection({ claim, onReload }: Props) {
   const { locale } = useProviderLocale();
-  const [removedCount, setRemovedCount] = useState(0);
+  // "File removed" is cleared by the next removal or upload, and said again after a removal, so it
+  // never stands beside a later "Added" (architect review of slice f; U49, U58).
+  const [removals, setRemovals] = useState(0);
+  const [isRemovedSaid, setIsRemovedSaid] = useState(false);
+  useEffect(() => {
+    if (removals > 0) setIsRemovedSaid(true);
+  }, [removals]);
   const isEditable = EDITABLE_STATUSES.has(claim.status);
   const removed = () => {
-    setRemovedCount((count) => count + 1);
+    setIsRemovedSaid(false);
+    setRemovals((count) => count + 1);
+    onReload();
+  };
+  const uploaded = () => {
+    setIsRemovedSaid(false);
     onReload();
   };
   return (
@@ -56,10 +67,10 @@ export function EvidenceSection({ claim, onReload }: Props) {
           ))}
         </ul>
       )}
-      <p role="status">{removedCount > 0 ? tp(locale, "wp.claim.evidence.removed") : ""}</p>
+      <p role="status">{isRemovedSaid ? tp(locale, "wp.claim.evidence.removed") : ""}</p>
       {isEditable &&
         (claim.evidence.length < MAX_EVIDENCE ? (
-          <EvidenceUpload claim={claim} onChanged={onReload} />
+          <EvidenceUpload claim={claim} onChanged={uploaded} />
         ) : (
           <p>{tp(locale, "wp.claim.evidence.full")}</p>
         ))}

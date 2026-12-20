@@ -181,7 +181,8 @@ export function WithdrawClaim({ claim, onActed, onReload }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <section aria-label={tp(locale, "wp.claim.withdraw")}>
-      <ClaimsRefusalLine refusal={action.refusal} onReload={onReload} />
+      {/* While the sheet is open its refusal is said inside it: the page behind is inert. */}
+      {!isOpen && <ClaimsRefusalLine refusal={action.refusal} onReload={onReload} />}
       <button type="button" disabled={!isOnline} onClick={() => setIsOpen(true)}>
         {tp(locale, "wp.claim.withdraw")}
       </button>
@@ -197,9 +198,13 @@ export function WithdrawClaim({ claim, onActed, onReload }: Props) {
         onConfirm={() => {
           void action
             .run((guard) => withdrawClaim(claim.id, key, guard))
-            .then(() => setIsOpen(false));
+            .then((isDone) => {
+              if (isDone) setIsOpen(false);
+            });
         }}
-      />
+      >
+        <ClaimsRefusalLine refusal={action.refusal} onReload={onReload} />
+      </ConfirmSheet>
     </section>
   );
 }

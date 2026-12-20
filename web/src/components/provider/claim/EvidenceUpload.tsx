@@ -291,6 +291,7 @@ type RowProps = {
 /** U33: one polite region says each stage; the percentage is shown, not read out at every step. */
 function UploadRow({ phase, onCancel, onRetry, onRefresh }: RowProps) {
   const { locale } = useProviderLocale();
+  const end = phase.kind === "ended" ? phase.end : null;
   return (
     <div>
       <p role="status">{statusLine(phase, locale)}</p>
@@ -313,8 +314,8 @@ function UploadRow({ phase, onCancel, onRetry, onRefresh }: RowProps) {
             {tp(locale, "wp.upload.retry")}
           </button>
         )}
-      {phase.kind === "ended" && phase.end.kind === "still-checking" && (
-        <button type="button" onClick={() => onRefresh((phase.end as { mediaId: string }).mediaId)}>
+      {end?.kind === "still-checking" && (
+        <button type="button" onClick={() => onRefresh(end.mediaId)}>
           {tp(locale, "wp.upload.refresh")}
         </button>
       )}

@@ -24,17 +24,24 @@ export function useClaimAction(onActed: (next: Claim) => void) {
   }, []);
 
   const guard = useCallGuard();
-  const run = async (call: (guard: CallGuard) => Promise<ClaimsOutcome<Claim>>) => {
-    if (isRunning.current) return;
+  /** Sends once at a time; true when the action was done, so a sheet can close on that alone. */
+  const run = async (
+    call: (guard: CallGuard) => Promise<ClaimsOutcome<Claim>>,
+  ): Promise<boolean> => {
+    if (isRunning.current) return false;
     isRunning.current = true;
     setIsSending(true);
     setRefusal(null);
     const outcome = await call(guard());
     isRunning.current = false;
-    if (!isMounted.current) return;
+    if (!isMounted.current) return false;
     setIsSending(false);
-    if (outcome.status === "found") onActed(outcome.value);
-    else setRefusal(outcome);
+    if (outcome.status === "found") {
+      onActed(outcome.value);
+      return true;
+    }
+    setRefusal(outcome);
+    return false;
   };
   return { isSending, refusal, run };
 }
@@ -45,6 +52,8 @@ export function useClaimAction(onActed: (next: Claim) => void) {
  */
 export function useAttemptKey(content: string): string {
   const [attempt, setAttempt] = useState(() => ({ content, key: randomId() }));
+  // Intentional: React's "state from the previous render" pattern. New content sets the next key
+  // during render, so the key sent is never the old content's; one re-render per changed content.
   if (attempt.content === content) return attempt.key;
   const next = { content, key: randomId() };
   setAttempt(next);

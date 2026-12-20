@@ -816,3 +816,15 @@ developer got wrong, and the check that would have caught it.
   signed-in person between the click and the send and sees nothing sent. *(security review of ST-053 slice f,
   S-48, 2026-12-20: only the upload chain had the guard, so a create during a token refresh could land in another
   person's account)*
+- **A fallback path frees what it adds, like the main path.** Check: for each `addEventListener` in a polyfill or
+  fallback branch, a test spies `removeEventListener` on a long-lived target and sees it called once the result
+  settles. *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20: `firstSignal`'s fallback left one
+  listener per call on the page's signal)*
+- **A dialog closes on success, not on any ending.** Check: for each `.then(() => close())` after an action, a
+  test makes the action refuse and sees the dialog still open, with the refusal inside it. *(architect hook
+  review of ST-053 slice f 5d777f1f, 2026-12-20: the withdraw sheet closed on a refusal, leaving the line behind
+  an inert page)*
+- **A status line is cleared by the next action, whichever control starts it.** Check: for each `role="status"`
+  line, a test runs a different action after it and sees the line go, and the same action twice and sees the line
+  cleared between (a MutationObserver's records). *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20:
+  "File removed" stayed beside a later "Added")*

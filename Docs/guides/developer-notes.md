@@ -880,6 +880,8 @@ Remove a story's section once its items are done.
   - **Open from the UX review (§32):** U61 waits for `appealable` on API-40.21's summary (slice c); the NITs U60
     (raw codes for unknown statuses), U62 (step 1's status region holds the list), U63 (copy) and U64 (focus after
     Upload, Cancel and Remove) are not taken. The KN copy stays DEC-031 drafts (ST-106).
+    Two architect NITs are not taken either: `useCallGuard`'s `useRef(new AbortController())` builds one unused
+    controller per render, and `EvidenceUpload`'s retry and refresh cast `lastRequest` (set by every send first).
 
 - **Slice f0 (design §28.4): the backend the claim wizard (slice f) needs.**
   - **Upload URLs are signed for `Adapters:ObjectStorage:PublicServiceUrl`** when it is set (compose:

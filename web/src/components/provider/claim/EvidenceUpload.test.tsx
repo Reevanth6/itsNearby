@@ -138,6 +138,38 @@ describe("the files list", () => {
     expect(onReload).toHaveBeenCalledOnce();
   });
 
+  it("clears File removed once an upload ends, and says it for the next removal", async () => {
+    api.removeEvidence.mockResolvedValue({ status: "found", value: true });
+    const upload = heldUpload(chain.uploadEvidence);
+    await renderSection(aClaim({ evidence: [anEvidence()] }));
+    const remove = () => screen.getByRole("button", { name: /^Remove / });
+    await act(async () => fireEvent.click(remove()));
+    expect(screen.getByText("File removed")).toBeVisible();
+    await fillAndSend();
+    await act(async () => upload.end({ kind: "added" }));
+    expect(screen.queryByText("File removed")).toBeNull();
+    await act(async () => fireEvent.click(remove()));
+    expect(screen.getByText("File removed")).toBeVisible();
+  });
+
+  it("clears File removed before a second removal says it, so it is announced again", async () => {
+    api.removeEvidence.mockResolvedValue({ status: "found", value: true });
+    await renderSection(aClaim({ evidence: [anEvidence(), anEvidence({ id: "evidence-2" })] }));
+    const region = screen.getAllByRole("status").find((item) => item.closest("li") === null);
+    const changes: string[] = [];
+    const observer = new MutationObserver((records) => {
+      const text = (nodes: NodeList) => [...nodes].map((node) => node.textContent).join("");
+      for (const record of records)
+        changes.push(`${text(record.removedNodes)}>${text(record.addedNodes)}`);
+    });
+    observer.observe(region as HTMLElement, { childList: true, subtree: true });
+    for (const button of screen.getAllByRole("button", { name: /^Remove / })) {
+      await act(async () => fireEvent.click(button));
+    }
+    observer.disconnect();
+    expect(changes).toEqual([">File removed", "File removed>", ">File removed"]);
+  });
+
   it("S-49: a refused removal (403) keeps the file and says so, never File removed", async () => {
     api.removeEvidence.mockResolvedValue({ status: "not-found" });
     await renderSection(aClaim({ evidence: [anEvidence()] }));
