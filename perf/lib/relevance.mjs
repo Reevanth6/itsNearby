@@ -16,6 +16,7 @@ export const corpusTags = [
   "filler",
   "compound",
   "brand",
+  "model",
   "category",
   "filter",
 ];

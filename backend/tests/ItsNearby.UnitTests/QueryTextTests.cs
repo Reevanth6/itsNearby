@@ -93,4 +93,20 @@ public sealed class QueryTextTests
     {
         Assert.Equal(expected, QueryText.IsKannada(character));
     }
+
+    [Theory]
+    [InlineData("9w", true)]
+    [InlineData("1200mm", true)]
+    [InlineData("1.5ton", true)]
+    [InlineData("32gb", true)]
+    [InlineData("150ah", false)]  // "ah" isn't a unit
+    [InlineData("hs1200", false)] // letters first: a model
+    [InlineData("1200", false)]   // no unit
+    [InlineData("mm", false)]     // no number
+    [InlineData("a1200mm", false)]
+    public void A_measure_is_a_number_followed_by_a_unit(string word, bool isMeasure)
+    {
+        // ST-060 design §23.14 item 4 (R2-2): a measure is never a model number.
+        Assert.Equal(isMeasure, QueryText.IsMeasure(word));
+    }
 }

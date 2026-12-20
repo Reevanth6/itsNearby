@@ -26,9 +26,20 @@ internal static partial class SearchPlanner
             Filters = query.Filters,
             StockWindows = vocabulary.StockWindows,
             DefaultStockWindow = vocabulary.Source.DefaultFreshness.StockFreshFor,
-            Now = now
+            Now = now,
+            ModelPrefixes = (interpretation?.ModelKeys ?? []).Select(PrefixPatternOf).ToList()
         };
     }
+
+    /// <summary>
+    /// B-8: a key as a <c>LIKE ... ESCAPE '\'</c> prefix. Compaction leaves no <c>\</c>, <c>%</c> or <c>_</c> in a
+    /// key, so the escapes are defence in depth; the key ends with <c>|</c>, so <c>hs1200</c> never matches
+    /// <c>hs12000</c>.
+    /// </summary>
+    internal static string PrefixPatternOf(string key) =>
+        key.Replace(@"\", @"\\", StringComparison.Ordinal)
+            .Replace("%", @"\%", StringComparison.Ordinal)
+            .Replace("_", @"\_", StringComparison.Ordinal) + "%";
 
     /// <summary>
     /// A product is searched (so a branch matching only by category "may sell" it, 01 §3.3): the query's intent is

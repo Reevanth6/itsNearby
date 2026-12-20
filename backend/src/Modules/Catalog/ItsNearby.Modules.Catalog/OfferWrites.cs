@@ -1,4 +1,5 @@
 using Dapper;
+using ItsNearby.Modules.Catalog.Contracts;
 using Npgsql;
 
 namespace ItsNearby.Modules.Catalog;

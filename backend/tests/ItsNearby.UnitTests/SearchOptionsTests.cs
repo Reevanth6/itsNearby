@@ -144,6 +144,15 @@ public sealed class SearchOptionsTests
             "Search:CoverageSpecificity:Tiers must be in ascending order of MaxAreaKm2."
         },
         { options => options.Match.Title = 1.1, "Search:Match:Title must be from 0 to 1." },
+        { options => options.Match.Identity = 1.1, "Search:Match:Identity must be from 0 to 1." },
+        { options => options.Match.Identity = 0.95, "Search:Match:Identity must be greater than Title." },
+        {
+            options => options.MaxModelCandidates = 0, "Search:MaxModelCandidates must be from 1 to RankCandidateLimit."
+        },
+        {
+            options => options.MaxModelCandidates = options.RankCandidateLimit + 1,
+            "Search:MaxModelCandidates must be from 1 to RankCandidateLimit."
+        },
         { options => options.Match.Browse = -1, "Search:Match:Browse must be from 0 to 1." },
         { options => options.Signals.VerifiedTrust = 2, "Search:Signals:VerifiedTrust must be from 0 to 1." },
         { options => options.Signals.RatingShare = -0.5, "Search:Signals:RatingShare must be from 0 to 1." },
@@ -261,6 +270,23 @@ public sealed class SearchOptionsTests
 
         Assert.Equal(0.9, coverage.GeoOf(20), 6);
         Assert.Equal(0.7, coverage.GeoOf(30), 6);
+    }
+
+    [Theory]
+    [InlineData(200, null, 50)]
+    [InlineData(20, null, 20)]
+    [InlineData(20, 5, 5)]
+    public void The_exact_model_limit_unset_follows_the_rank_limit(int rankLimit, int? configured, int expected)
+    {
+        // ST-060 design §23.14 item 5: a lower RankCandidateLimit must not leave an unset model limit above it.
+        var options = Options(change =>
+        {
+            (change.RankCandidateLimit, change.MaxModelCandidates) = (rankLimit, configured);
+            (change.Paging.SignedInMaxResults, change.Paging.GuestMaxResults) = (rankLimit, rankLimit);
+        });
+
+        options.EnsureValid();
+        Assert.Equal(expected, options.ModelCandidateLimit);
     }
 
     [Fact]

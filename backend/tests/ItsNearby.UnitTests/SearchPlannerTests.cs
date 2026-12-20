@@ -101,6 +101,35 @@ public sealed class SearchPlannerTests
     }
 
     [Fact]
+    public void A_brand_and_a_model_number_become_escaped_prefix_patterns()
+    {
+        // 07 SR-4, B-8: each key a LIKE prefix, its \, % and _ escaped (compaction leaves none; defence in depth).
+        var interpretation = TestVocabulary.Interpret("havels hs-1200") with
+        {
+            ModelKeys = ["havells|hs1200|", @"a\b%c_d|"]
+        };
+
+        var plan = SearchPlanner.PlanOf(interpretation, new SearchQuery { Q = interpretation.Raw }, Origin,
+            TestVocabulary.Prepared, Now);
+
+        Assert.Equal(["havells|hs1200|%", @"a\\b\%c\_d|%"], plan.ModelPrefixes);
+        Assert.True(plan.HasModelSearch);
+        Assert.Equal(["havells|hs1200|", "havels|hs1200|"], TestVocabulary.Interpret("havels hs-1200").ModelKeys);
+    }
+
+    [Fact]
+    public void Without_an_interpretation_or_offers_there_is_no_model_search()
+    {
+        var plan = SearchPlanner.PlanOf(null, new SearchQuery(), Origin, TestVocabulary.Prepared, Now);
+        var withModel = plan with { ModelPrefixes = ["havells|hs1200|%"] };
+
+        Assert.Empty(plan.ModelPrefixes);
+        Assert.False(plan.HasModelSearch);
+        Assert.False((withModel with { Filters = new SearchFilters { ResultKinds = [ResultKind.Provider] } })
+            .HasModelSearch);
+    }
+
+    [Fact]
     public void A_query_category_brings_the_categories_below_it_at_its_confidence()
     {
         var interpretation = new QueryInterpretation

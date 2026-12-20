@@ -40,6 +40,32 @@ public sealed class MetricsTests : IDisposable
     }
 
     [Fact]
+    public void The_exact_model_counter_starts_at_zero_for_every_outcome_and_key_count()
+    {
+        // ST-060 design §23.14 item 8 (R2-5): the keys label takes only 1, 2 and 3_or_more, however many keys ran.
+        var search = new SearchMetrics(metrics.Factory);
+        search.RecordZeros();
+        search.RecordExactModel(isHit: true, keyCount: 2);
+        search.RecordExactModel(isHit: false, keyCount: 10);
+
+        Assert.Equal(["hit/1", "hit/2", "hit/3_or_more", "miss/1", "miss/2", "miss/3_or_more"],
+            metrics.All(SearchMetrics.ExactModels).Where(measurement => measurement.Value == 0)
+                .Select(measurement => $"{measurement.Tags["outcome"]}/{measurement.Tags["keys"]}"));
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels,
+            (SearchMetrics.OutcomeTag, SearchMetrics.Hit), (SearchMetrics.KeysTag, "2")));
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels,
+            (SearchMetrics.OutcomeTag, SearchMetrics.Miss), (SearchMetrics.KeysTag, "3_or_more")));
+    }
+
+    [Fact]
+    public void A_search_without_a_key_is_not_an_exact_model_search_to_count()
+    {
+        var search = new SearchMetrics(metrics.Factory);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => search.RecordExactModel(isHit: false, keyCount: 0));
+    }
+
+    [Fact]
     public void Otp_counters_are_labelled_by_result_and_lower_case_channel_and_never_by_phone()
     {
         var otp = new OtpMetrics(metrics.Factory);

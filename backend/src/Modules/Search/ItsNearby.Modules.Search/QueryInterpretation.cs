@@ -92,6 +92,13 @@ public sealed record QueryInterpretation
     /// <summary>A brand the query names through a BRAND synonym (the catalog's brands come with ST-060).</summary>
     public InterpretedBrand? Brand { get; init; }
 
+    /// <summary>
+    /// 07 SR-4: the <c>brand|model|</c> starts of the identity keys of the offers the query names exactly (ST-060
+    /// design §23.14 item 4); empty without a brand or a model number. For retrieval and the interpretation sample, not
+    /// the response.
+    /// </summary>
+    public IReadOnlyList<string> ModelKeys { get; init; } = [];
+
     public required QueryIntent Intent { get; init; }
 
     public required double IntentConfidence { get; init; }
@@ -137,6 +144,14 @@ public sealed class SearchQueryOptions
     /// <summary>A name several localities share (two villages called Kannalli).</summary>
     public double AmbiguousPlaceFactor { get; set; } = 0.9;
 
+    /// <summary>The most model numbers worth a key are taken from a query.</summary>
+    public const int ModelKeysCeiling = 10;
+
+    /// <summary>
+    /// 07 SR-4, ST-060 design §23.14 item 4: the most brand and model keys a query's exact-model path looks up.
+    /// </summary>
+    public int MaxModelKeys { get; set; } = 3;
+
     /// <summary>The confidence of a match before any place factor.</summary>
     public double MatchScore(TermMatchStrength strength, double similarity) => strength switch
     {
@@ -153,6 +168,9 @@ public sealed class SearchQueryOptions
             if (value is <= 0 or > 1)
                 throw new InvalidOperationException($"{Section}:{name} must be above 0 and at most 1.");
         }
+        if (MaxModelKeys is < 1 or > ModelKeysCeiling)
+            throw new InvalidOperationException(
+                $"{Section}:{nameof(MaxModelKeys)} must be from 1 to {ModelKeysCeiling}.");
         if (MinSuggestionConfidence > MinConfidence)
             throw new InvalidOperationException(
                 $"{Section}:{nameof(MinSuggestionConfidence)} must be at most {nameof(MinConfidence)}.");

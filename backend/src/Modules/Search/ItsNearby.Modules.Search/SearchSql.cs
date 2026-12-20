@@ -203,6 +203,42 @@ internal static class SearchSql
         LIMIT @candidateLimit
         """;
 
+    /// <summary>
+    /// Where <see cref="ExactModelSql"/> matches a key: written out for each search by <see cref="WithModelPrefixes"/>.
+    /// </summary>
+    private const string ModelPrefixes = "<model prefixes>";
+
+    /// <summary>
+    /// 07 SR-4, ST-060 design §23.14 item 5 (B-8): the offers of the query's brand and model within the radius,
+    /// nearest first (a service area covering the origin as 0 m), from <c>ix_sd_identity_prefix</c> (0062): each key
+    /// is a constant <c>LIKE</c> prefix when the statement is planned, so a range of the index. Only offers carry an
+    /// identity key, so there is no kind condition (an <c>=</c> on <c>doc_kind</c> would bring in
+    /// <c>gx_sd_offer_point</c>, DEC-024). The visitor's category filter applies, never the categories the query
+    /// names. Read once a search at its widest radius; each ring takes its rows in memory (<see cref="ExactModels"/>).
+    /// </summary>
+    internal const string ExactModelSql = $"""
+        SELECT {CandidateColumns}, reach.storefront_meters AS storefrontMeters, reach.covers_origin AS coversOrigin,
+          CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END AS reach_meters
+        FROM search.search_documents d {Reach}
+        WHERE d.is_searchable AND d.identity_key IS NOT NULL AND {ModelPrefixes}
+          AND (cardinality(@filterCategoryIds::uuid[]) = 0 OR d.category_ids && @filterCategoryIds::uuid[])
+          AND {PassesFilters} AND {WithinRadius}
+        ORDER BY reach_meters, d.id
+        LIMIT @maxModelCandidates
+        """;
+
+    /// <summary>The parameter of each model key's condition, followed by its position.</summary>
+    internal const string ModelPrefixParameter = "modelPrefix";
+
+    /// <summary>
+    /// The SQL with <see cref="ModelPrefixes"/> written out, one <c>LIKE</c> a key OR-ed (a BitmapOr of index ranges):
+    /// <c>LIKE ANY(@array)</c> can't use the index. Npgsql prepares nothing (no <c>Max Auto Prepare</c>), so each
+    /// statement is planned with its values; a generic plan would lose the ranges, and a test fails if it is set.
+    /// </summary>
+    internal static string WithModelPrefixes(string sql, SearchPlan plan) =>
+        sql.Replace(ModelPrefixes, "(" + string.Join(" OR ", plan.ModelPrefixes.Select((_, position) =>
+            $@"d.identity_key LIKE @{ModelPrefixParameter}{position} ESCAPE '\'")) + ")", StringComparison.Ordinal);
+
     /// <summary>The parameter of each typed keyword's similarity condition, followed by its position.</summary>
     internal const string TypedKeywordParameter = "typedKeyword";
 

@@ -10,7 +10,9 @@ namespace ItsNearby.Modules.Search;
 /// <item><c>search_best_effort_skipped_total{work}</c>: a write or read search does without (history, a zero-result
 /// count, a searched name, an interpretation sample, the recents of suggestions);</item>
 /// <item><c>search_probe_fallbacks_total</c>: the radius probe ran out of time (07 SR-7);</item>
-/// <item><c>search_refused_total</c>: a search answered 503 as too busy (DEC-025 item 2).</item>
+/// <item><c>search_refused_total</c>: a search answered 503 as too busy (DEC-025 item 2);</item>
+/// <item><c>search_exact_model_total{outcome, keys}</c>: a search that looked up its brand and model (07 SR-4, ST-060
+/// design §23.14 item 8), <c>hit</c> when its answer holds one of those offers, by how many keys it looked up.</item>
 /// </list>
 /// Every series exists at 0 from the start (<see cref="MetricRegistration.AddInstrumentsAtStart{T}"/>).
 /// </summary>
@@ -20,11 +22,22 @@ public sealed class SearchMetrics : IStartsAtZero
     public const string BestEffortSkipped = "search_best_effort_skipped_total";
     public const string ProbeFallbacks = "search_probe_fallbacks_total";
     public const string Refused = "search_refused_total";
+    public const string ExactModels = "search_exact_model_total";
     public const string WorkTag = "work";
+    public const string OutcomeTag = "outcome";
+    public const string KeysTag = "keys";
+    public const string Hit = "hit";
+    public const string Miss = "miss";
+
+    /// <summary>
+    /// The <c>keys</c> values: 1, 2 and <c>3_or_more</c> (<c>Search:Query:MaxModelKeys</c> may be up to 10).
+    /// </summary>
+    private static readonly string[] KeyCounts = ["1", "2", "3_or_more"];
 
     private readonly Counter<long> _skipped;
     private readonly Counter<long> _probeFallbacks;
     private readonly Counter<long> _refused;
+    private readonly Counter<long> _exactModels;
 
     public SearchMetrics(IMeterFactory meters)
     {
@@ -35,6 +48,8 @@ public sealed class SearchMetrics : IStartsAtZero
             "Searches whose radius probe ran out of time and fell back to a fixed radius (07 SR-7).");
         _refused = meter.CreateCounter<long>(Refused, "{search}",
             "Searches refused as too busy (DEC-025).");
+        _exactModels = meter.CreateCounter<long>(ExactModels, "{search}",
+            "Searches that looked up a brand and model, by whether their answer holds one (07 SR-4).");
     }
 
     public void RecordZeros()
@@ -42,6 +57,11 @@ public sealed class SearchMetrics : IStartsAtZero
         foreach (var work in BestEffortWork.All) _skipped.Add(0, MetricTags.Of(WorkTag, work));
         _probeFallbacks.Add(0);
         _refused.Add(0);
+        foreach (var outcome in new[] { Hit, Miss })
+        {
+            foreach (var keys in KeyCounts)
+                _exactModels.Add(0, MetricTags.Of(OutcomeTag, outcome), MetricTags.Of(KeysTag, keys));
+        }
     }
 
     public void RecordSkipped(string work) => _skipped.Add(1, MetricTags.Of(WorkTag, work));
@@ -49,6 +69,16 @@ public sealed class SearchMetrics : IStartsAtZero
     public void RecordProbeFallback() => _probeFallbacks.Add(1);
 
     public void RecordRefused() => _refused.Add(1);
+
+    /// <summary>
+    /// A search that ran the exact-model path, with at least one key (no key means the path didn't run).
+    /// </summary>
+    public void RecordExactModel(bool isHit, int keyCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(keyCount, 1);
+        _exactModels.Add(1, MetricTags.Of(OutcomeTag, isHit ? Hit : Miss),
+            MetricTags.Of(KeysTag, KeyCounts[Math.Min(keyCount, KeyCounts.Length) - 1]));
+    }
 }
 
 /// <summary>The work <c>search_best_effort_skipped_total</c> counts.</summary>

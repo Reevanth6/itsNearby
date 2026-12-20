@@ -147,6 +147,18 @@ public static class QueryText
         return words;
     }
 
+    /// <summary>
+    /// A number followed by a unit of <see cref="Units"/>, typed joined ("9w", "1200mm") or joined by
+    /// <see cref="JoinUnits"/> ("1.5 ton"): a measure, never a model number (ST-060 design §23.14 item 4).
+    /// </summary>
+    public static bool IsMeasure(string word)
+    {
+        var unitStart = word.Length;
+        while (unitStart > 0 && char.IsAsciiLetter(word[unitStart - 1])) unitStart--;
+        return unitStart > 0 && unitStart < word.Length && ScriptOf(word[..unitStart]) == TokenScript.Number
+            && Units.Contains(word[unitStart..]);
+    }
+
     /// <summary>01 §3.2 step 2: punctuation stays only inside alphanumeric tokens (model numbers).</summary>
     private static IEnumerable<string> WordsOfModelNumberOrPhrase(string word) =>
         word.Any(char.IsAsciiDigit) ? [word] : word.Split(InnerPunctuation, StringSplitOptions.RemoveEmptyEntries);

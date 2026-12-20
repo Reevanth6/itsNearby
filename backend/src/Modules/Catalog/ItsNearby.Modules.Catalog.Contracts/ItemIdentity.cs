@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using ItsNearby.SharedKernel;
 
-namespace ItsNearby.Modules.Catalog;
+namespace ItsNearby.Modules.Catalog.Contracts;
 
 /// <summary>What identifies an item within a business (design §9.1, A-2).</summary>
 public sealed record ItemIdentityParts(
@@ -43,6 +43,18 @@ public static class ItemIdentity
         return brand.Length > 0 && model.Length > 0
             ? $"{brand}|{model}|{tail}"
             : $"{NamePrefix}{brand}|{Words(parts.Name)}|{tail}";
+    }
+
+    /// <summary>
+    /// 07 SR-4 (ST-060 design §23.14 item 2): the start every key of this brand and model has, <c>brand|model|</c>,
+    /// for search's exact-model path; null when either part has no letter or digit. Built by the same rule as
+    /// <see cref="KeyOf"/>, so the two can't drift apart.
+    /// </summary>
+    public static string? ModelPrefixOf(string? brand, string? model)
+    {
+        var compactBrand = Compact(brand);
+        var compactModel = Compact(model);
+        return compactBrand.Length > 0 && compactModel.Length > 0 ? $"{compactBrand}|{compactModel}|" : null;
     }
 
     /// <summary>Letters (with their marks) and digits only: spaces and punctuation go.</summary>

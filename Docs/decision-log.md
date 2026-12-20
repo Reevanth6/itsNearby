@@ -25,6 +25,31 @@ hardening line (CSP, nosniff).
 Affects: ST-053 slice f (web pages, `next.config.ts` or the middleware's headers), ReqSec/02 SCR-MP-02's states and
 the design's AC-f5, ST-054 (the Android twin uses the same line).
 Revisit when: slice c adds branches to the wizard; a later story adds an owner-only evidence viewer or analytics.
+## DEC-058 ST-060: a provider's own spelling of a brand is fixed later, in its own story   (2026-12-20)
+Status: APPROVED (by owner, "Fix later", the recommendation)
+Question: ST-060 design §23.14 item 11. A provider who types its brand another way ("Havells India") gets an
+identity key of that spelling, so the exact-model path misses its offer for "havells hs1200" (the text search still
+finds it). Fix it now, or later?
+Decision: Later, as ST-065. Until then such an offer is found by its words only. The fix keys a provider's brand by
+the BRAND synonym's canonical name when the brand is one, which changes stored identity keys and duplicate checks, so
+it needs its own design, a key migration and the corpus run.
+Rationale / citations: design §23.14 item 11; 07 SR-4; ST-060 slice 6 (PR #153); search-relevance accepted the limit
+in its review of the slice 6 design (SR-6).
+Affects: Catalog (identity keys, duplicate checks), Search (the exact-model path), backlog ST-065.
+Revisit when: the corpus or the zero-result report shows brand queries missing offers, or ST-065 starts.
+
+## DEC-057 ST-060: the BRAND vocabulary of migration 0064 is approved, "anchor" included   (2026-12-20)
+Status: APPROVED (by owner, "Keep Anchor", the recommendation)
+Question: ST-060 design §23.14 item 3. Migration 0064 seeds 61 BRAND synonyms (the relevance corpus's brands, the
+four priority clusters' common brands and their common misspellings). May it reach shared databases, and does
+"anchor", also an alias of the category "Magicians & anchors", stay a brand?
+Decision: The list is approved as merged in PR #153, and 0064 may reach any database. "anchor" stays a brand; event
+anchors are still found through their category. Later changes go through a new migration or the admin taxonomy
+editor (ST-081), as migrations are forward-only.
+Rationale / citations: design §23.14 item 3; `BrandVocabularySeedTests` (the collision list); SRCH-01.2 (brand
+suggestions); search-relevance's review of the slice 6 design (SR-1).
+Affects: Search (query understanding, suggestions, ST-037's searched-brand counts), the deploy runbook.
+Revisit when: the corpus run or the zero-result report shows "anchor" queries for event hosts going wrong.
 
 ## DEC-056 ST-053 b0b: the name a business had before its last approved rename is kept, for staff   (2026-12-19)
 Status: APPROVED (by owner, "Keep the last one", the recommendation)

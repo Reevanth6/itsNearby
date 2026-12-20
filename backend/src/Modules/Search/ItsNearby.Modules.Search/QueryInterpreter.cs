@@ -43,6 +43,7 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
             LocationSuggestion = place.Offered,
             PlaceChoice = place.ChoiceEffect,
             Brand = brand,
+            ModelKeys = ModelFinder.KeysOf(scan, phrases, place.OfferedWords),
             Intent = intent,
             IntentConfidence = intentConfidence
         };
@@ -63,7 +64,8 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         scan.NoteMatchedLocale(place.Locale);
         var isConfident = place.Location.Confidence >= scan.Options.MinConfidence;
         var isOfferTaken = !isConfident && choice?.OfferedLocalityId == place.Location.LocalityId;
-        if (!isConfident && !isOfferTaken) return new TakenPlace(null, place.Location, null);
+        if (!isConfident && !isOfferTaken)
+            return new TakenPlace(null, place.Location, null) { OfferedWords = place.Words };
         foreach (var words in place.Words) scan.Take(words);
         if (isOfferTaken) return new TakenPlace(place.Location, null, PlaceChoiceEffect.OfferTaken);
         return choice is { IsOff: true }
@@ -76,6 +78,9 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         InterpretedLocation? Applied, InterpretedLocation? Offered, PlaceChoiceEffect? ChoiceEffect)
     {
         public static readonly TakenPlace None = new(null, null, null);
+
+        /// <summary>The words of a place only offered: they stay keywords, but are never a model number.</summary>
+        public IReadOnlyList<TokenSpan> OfferedWords { get; init; } = [];
     }
 
     /// <summary>

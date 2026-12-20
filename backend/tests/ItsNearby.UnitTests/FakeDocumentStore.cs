@@ -11,6 +11,15 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
 {
     public List<SearchCandidate> Documents { get; set; } = [];
 
+    /// <summary>
+    /// What the exact-model path finds, at any distance: each with <see cref="SearchCandidate.StorefrontMeters"/> or
+    /// <see cref="SearchCandidate.CoversOrigin"/>, read nearest first within the radius as the Postgres store reads it.
+    /// </summary>
+    public List<SearchCandidate> ExactModelDocuments { get; set; } = [];
+
+    /// <summary>The radius of each exact-model read.</summary>
+    public List<int> ExactModelRadiiKm { get; } = [];
+
     /// <summary>The service's settings, for the cut and the caps.</summary>
     public SearchOptions Options { get; set; } = new();
 
@@ -62,6 +71,17 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
             return store.Within(radiusKm).OrderByDescending(document => document.DocKind == DocKinds.Offer)
                 .ThenByDescending(document => document.MatchScore).ThenBy(document => document.DistanceKm ?? 0)
                 .Take(store.Options.RankCandidateLimit).ToList();
+        }
+
+        public Task<IReadOnlyList<SearchCandidate>> FindExactModelsAsync(int radiusKm, CancellationToken ct)
+        {
+            store.ExactModelRadiiKm.Add(radiusKm);
+            IReadOnlyList<SearchCandidate> models = store.ExactModelDocuments
+                .Where(model => model.CoversOrigin || model.StorefrontMeters <= radiusKm * 1000.0)
+                .OrderBy(model => model.CoversOrigin ? 0 : model.StorefrontMeters)
+                .Take(store.Options.ModelCandidateLimit)
+                .ToList();
+            return Task.FromResult(models);
         }
 
         public async Task<IReadOnlyList<RingCount>> CountRingsAsync(IReadOnlyList<int> radiiKm, CancellationToken ct)

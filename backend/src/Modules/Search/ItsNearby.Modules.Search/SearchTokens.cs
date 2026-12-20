@@ -55,7 +55,9 @@ internal sealed record SearchState(SearchQuery Query, DateTimeOffset ExpiresAt);
 /// </summary>
 internal sealed class SearchTokens(SearchOptions options, IClock clock)
 {
-    private const string CursorPurpose = "itsnearby.search.cursor.v1";
+    // v2 (ST-060 design §23.14 item 7): a cursor holds its page's last score, and the scores changed (Match:Identity,
+    // Title 0.95), so an older cursor is refused rather than repeating or skipping results.
+    private const string CursorPurpose = "itsnearby.search.cursor.v2";
     private const string StatePurpose = "itsnearby.search.state.v1";
     private const char Separator = '.';
 

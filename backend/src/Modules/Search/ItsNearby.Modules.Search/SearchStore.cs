@@ -42,6 +42,15 @@ internal sealed record SearchPlan
     /// <summary>The moment validity and stock freshness are judged at.</summary>
     public required DateTimeOffset Now { get; init; }
 
+    /// <summary>
+    /// 07 SR-4: the <c>LIKE</c> patterns of the exact-model path, each a <c>brand|model|</c> key with <c>\</c>,
+    /// <c>%</c> and <c>_</c> escaped and <c>%</c> after it (B-8); empty when the query names no brand and model.
+    /// </summary>
+    public IReadOnlyList<string> ModelPrefixes { get; init; } = [];
+
+    /// <summary>The exact-model path runs: the query names a model, and offers may be shown.</summary>
+    public bool HasModelSearch => ModelPrefixes.Count > 0 && IncludesOffers;
+
     /// <summary>Nothing to match (a category browse, or a query of only a place): every document matches.</summary>
     public bool IsBrowse => Keywords.Count == 0 && Categories.Count == 0;
 
@@ -121,6 +130,12 @@ internal sealed record SearchCandidate
 
     /// <summary>Every keyword is in the title, brand or model: for a branch, its name was searched.</summary>
     public bool MatchesTitle { get; init; }
+
+    /// <summary>
+    /// The exact-model path's read only (<see cref="SearchSql.ExactModelSql"/>): how far the storefront is, at any
+    /// distance; null without one. Each ring works out <see cref="DistanceKm"/> from it (<see cref="ExactModels"/>).
+    /// </summary>
+    public double? StorefrontMeters { get; init; }
 }
 
 /// <summary>The search documents (07 SD-1); a fake in unit tests.</summary>
@@ -135,6 +150,12 @@ internal interface ISearchDocumentReader : IAsyncDisposable
 {
     /// <summary>The best <see cref="SearchOptions.RankCandidateLimit"/> matches within the radius, by match.</summary>
     Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct);
+
+    /// <summary>
+    /// 07 SR-4: at most <see cref="SearchOptions.ModelCandidateLimit"/> offers of the plan's model keys within the
+    /// radius, nearest first (<see cref="SearchSql.ExactModelSql"/>).
+    /// </summary>
+    Task<IReadOnlyList<SearchCandidate>> FindExactModelsAsync(int radiusKm, CancellationToken ct);
 
     /// <summary>
     /// The probe: the counts of these rings, smallest first, capped at <c>MinCount</c> and <c>MinExact</c>.
@@ -181,6 +202,26 @@ internal sealed class PostgresSearchDocumentReader(
         var candidates = await connection.QueryAsync<SearchCandidate>(new CommandDefinition(
             SearchSql.WithSimilarTitle(candidatesSql, plan), parameters, cancellationToken: ct));
         return candidates.ToList();
+    }
+
+    public async Task<IReadOnlyList<SearchCandidate>> FindExactModelsAsync(int radiusKm, CancellationToken ct) =>
+        (await connection.QueryAsync<SearchCandidate>(ExactModelsCommand(radiusKm, ct))).ToList();
+
+    /// <summary>The exact-model read as it is sent, so a test can see its plan (ST-060 design §23.14 item 9).</summary>
+    internal CommandDefinition ExactModelsCommand(int radiusKm, CancellationToken ct)
+    {
+        var parameters = ParametersOfPlan();
+        parameters.AddDynamicParams(new
+        {
+            radiusMeters = radiusKm * 1000.0,
+            maxModelCandidates = options.ModelCandidateLimit
+        });
+        for (var position = 0; position < plan.ModelPrefixes.Count; position++)
+        {
+            parameters.Add(SearchSql.ModelPrefixParameter + position, plan.ModelPrefixes[position]);
+        }
+        return new CommandDefinition(SearchSql.WithModelPrefixes(SearchSql.ExactModelSql, plan), parameters,
+            cancellationToken: ct);
     }
 
     /// <summary>
