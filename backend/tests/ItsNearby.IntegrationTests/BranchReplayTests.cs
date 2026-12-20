@@ -1,9 +1,13 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.IntegrationTests;
@@ -67,7 +71,7 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         // S-62: the client hangs up just as the answer's locality names are read, after the create committed. A
         // cold taxonomy snapshot waits for its reload with the token it is given, so a cancellable one throws there.
         await using var host = new ProviderApiTestHost(Database, null,
-            new TestHostOverrides(Geocoder: Geocoder, Services: HangUpOnTheFirstNamesRead));
+            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, hangsUp: true)));
         var owner = await host.SignInAsync();
         var businessId = await host.CreateDraftAsync(owner);
         var key = NewKey();
@@ -84,6 +88,50 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
             "SELECT count(*)::int FROM provider.branches WHERE business_id = @id",
             new { id = Guid.Parse(businessId) }));
     }
+
+    [Fact]
+    public async Task A_create_is_answered_and_stored_without_names_when_they_cannot_be_read_in_time()
+    {
+        // Architect review of c1: a stuck taxonomy reload after the commit must not hold the key IN_PROGRESS.
+        await using var host = new ProviderApiTestHost(Database, null,
+            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, hangsUp: false)));
+        var owner = await host.SignInAsync();
+        var businessId = await host.CreateDraftAsync(owner);
+        var key = NewKey();
+        var body = ServiceArea(businessId, Home());
+
+        var first = await CreatedAsync(await host.SendAsync(HttpMethod.Post, Branches, owner, body, key));
+        var replay = await host.SendAsync(HttpMethod.Post, Branches, owner, body, key);
+
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("locality").ValueKind);
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.True(replay.Headers.Contains("Idempotent-Replayed"));
+    }
+
+    [Fact]
+    public async Task Every_idem_endpoint_whose_answer_can_hold_a_private_address_stores_a_shape_for_replays()
+    {
+        // Architect review of c1 (DB-00.9, S-53): the next such endpoint can't leak by leaving the shape out.
+        await using var host = new ProviderApiTestHost(Database);
+        var endpoints = host.Auth.Services.GetRequiredService<EndpointDataSource>().Endpoints;
+
+        var unshaped = endpoints
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyKeyRequired>() is not null)
+            .Where(endpoint => endpoint.Metadata.OfType<IProducesResponseTypeMetadata>()
+                .Any(produced => produced.Type is { } type && CanHoldPrivateAddress(type, depth: 2)))
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is null)
+            .Select(endpoint => endpoint.DisplayName);
+        var shaped = endpoints.Count(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is not null);
+
+        Assert.Empty(unshaped);
+        Assert.Equal(2, shaped);
+    }
+
+    private static bool CanHoldPrivateAddress(Type type, int depth) =>
+        type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Any(property =>
+            property.Name == "PrivateAddress"
+            || (depth > 0 && property.PropertyType.Namespace?.StartsWith("ItsNearby", StringComparison.Ordinal) == true
+                && CanHoldPrivateAddress(property.PropertyType, depth - 1)));
 
     private static Dictionary<string, string> NewKey() => new() { ["Idempotency-Key"] = Guid.NewGuid().ToString() };
 
@@ -128,36 +176,38 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         }
     }
 
-    private static void HangUpOnTheFirstNamesRead(IServiceCollection services)
+    private static void Decorate(IServiceCollection services, bool hangsUp)
     {
         var registered = services.Single(service => service.ServiceType == typeof(ISearchVocabularySource));
         var implementation = registered.ImplementationType!;
         services.Remove(registered);
         services.AddSingleton(implementation);
         services.AddHttpContextAccessor();
-        services.AddSingleton<ISearchVocabularySource>(provider => new HangingUpVocabulary(
+        services.AddSingleton<ISearchVocabularySource>(provider => new FailingNamesVocabulary(
             (ISearchVocabularySource)provider.GetRequiredService(implementation),
-            provider.GetRequiredService<IHttpContextAccessor>()));
+            provider.GetRequiredService<IHttpContextAccessor>(), hangsUp));
     }
 
     /// <summary>
-    /// Hangs up the first branch create's request when its answer is named, and then reads as a cold snapshot does.
-    /// Only a POST to the branches path counts, so signing in and the draft business are untouched.
+    /// When the first branch create's answer is named: hangs its request up and then reads as a cold snapshot does
+    /// (<paramref name="hangsUp"/>), or waits as a stuck reload would until the token given ends. Only a POST to the
+    /// branches path counts, so signing in and the draft business are untouched.
     /// </summary>
-    private sealed class HangingUpVocabulary(ISearchVocabularySource inner, IHttpContextAccessor requests)
-        : ISearchVocabularySource
+    private sealed class FailingNamesVocabulary(ISearchVocabularySource inner, IHttpContextAccessor requests,
+        bool hangsUp) : ISearchVocabularySource
     {
-        private int hasHungUp;
+        private int hasFailed;
 
-        public Task<SearchVocabulary> GetAsync(CancellationToken ct)
+        public async Task<SearchVocabulary> GetAsync(CancellationToken ct)
         {
             if (requests.HttpContext is { Request.Method: "POST", Request.Path.Value: Branches } request
-                && Interlocked.Exchange(ref hasHungUp, 1) == 0)
+                && Interlocked.Exchange(ref hasFailed, 1) == 0)
             {
+                if (!hangsUp) await Task.Delay(Timeout.InfiniteTimeSpan, ct);
                 request.Abort();
                 ct.ThrowIfCancellationRequested();
             }
-            return inner.GetAsync(ct);
+            return await inner.GetAsync(ct);
         }
     }
 }

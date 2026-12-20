@@ -83,8 +83,8 @@ public static class BranchScheduleEndpoints
         var update = new BranchHoursUpdate(new BranchVersionedWrite(Caller(context), branchId, version), request);
         // ST-053 §33.8 M2: the same branch as API-40.7 reads, its localities named.
         return Respond(context,
-            await BranchEndpoints.Named(service.SetAsync(update, context.RequestAborted), vocabulary,
-                BranchEndpoints.AfterTheWrite),
+            await BranchEndpoints.NamedAfterTheWrite(service.SetAsync(update, context.RequestAborted), vocabulary,
+                context),
             branch => WithETag(context, branch.Version, Results.Ok(branch)));
     }
 

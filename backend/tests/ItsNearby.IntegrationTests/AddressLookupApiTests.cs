@@ -226,10 +226,11 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
     [Fact]
     public async Task A_look_up_says_how_many_are_left_counting_saves_and_none_past_the_limit()
     {
-        // ST-053 §33.8 (Q1, M4): `lookupsLeft` after each call; a location save takes one too.
+        // ST-053 §33.8 (Q1, M4): `lookupsLeft` after each call; a location save takes one too, a GPS one included
+        // (it checks the point against the address), as the web's countdown assumes (architect review of c1).
         await using var host = Host(new Dictionary<string, string?>
         {
-            ["ShopLocation:GeocodeRequestsPerUserPerDay"] = "3"
+            ["ShopLocation:GeocodeRequestsPerUserPerDay"] = "4"
         });
         var owner = await host.SignInAsUserAsync();
         var businessId = await host.CreateDraftAsync(owner.Token);
@@ -237,10 +238,12 @@ public sealed class AddressLookupApiTests(PostgresFixture database) : BranchApiT
 
         var first = await LookedUpAsync(await host.PostAsync(Lookup, owner.Token, Address()));
         await CreatedAsync(await host.PostAsync(Branches, owner.Token, Storefront(businessId, AddressOnly())));
+        await CreatedAsync(await host.PostAsync(Branches, owner.Token,
+            Storefront(businessId, Gps(AtTheShop), name: "Meera Tailoring Annex")));
         var last = await LookedUpAsync(await host.PostAsync(Lookup, owner.Token, Address()));
         var over = await host.PostAsync(Lookup, owner.Token, Address());
 
-        Assert.Equal((2, 0), (first.GetProperty("lookupsLeft").GetInt32(), last.GetProperty("lookupsLeft").GetInt32()));
+        Assert.Equal((3, 0), (first.GetProperty("lookupsLeft").GetInt32(), last.GetProperty("lookupsLeft").GetInt32()));
         await AssertProblemAsync(over, HttpStatusCode.TooManyRequests, "rate_limited");
     }
 

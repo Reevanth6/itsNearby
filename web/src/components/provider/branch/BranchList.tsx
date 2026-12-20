@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { CREATE_BRANCH_PERMISSION } from "@/lib/branches-api";
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary } from "@/lib/provider-api";
@@ -19,8 +20,6 @@ import { useBusinessBranches } from "./useBusinessBranches";
 // locality (never an address, LOC-05), publish verdict and live status. "Add branch" shows by
 // `permissions` (S-57, m4); the API decides either way. A table that reads as cards under 600 px.
 
-const CREATE_PERMISSION = "business.profile.edit";
-
 const COLUMNS = ["name", "status", "type", "locality", "ready", "live"] as const;
 
 export function BranchList() {
@@ -32,7 +31,7 @@ export function BranchList() {
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
-  const canAdd = business.permissions.includes(CREATE_PERMISSION);
+  const canAdd = business.permissions.includes(CREATE_BRANCH_PERMISSION);
   const read = branches.read;
   return (
     <>

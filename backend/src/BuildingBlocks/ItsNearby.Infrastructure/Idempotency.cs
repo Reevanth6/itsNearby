@@ -56,12 +56,13 @@ public static class Idempotency
 
     /// <summary>Marks an endpoint "Idem" (API-03.1).</summary>
     public static RouteHandlerBuilder RequireIdempotencyKey(this RouteHandlerBuilder endpoint) =>
-        endpoint.AddEndpointFilter<IdempotencyFilter>();
+        endpoint.WithMetadata(IdempotencyKeyRequired.Instance).AddEndpointFilter<IdempotencyFilter>();
 
     /// <summary>Marks an endpoint "Idem", storing <paramref name="storedShape"/> of its answer for replays.</summary>
     public static RouteHandlerBuilder RequireIdempotencyKey(this RouteHandlerBuilder endpoint,
         Func<object?, object?> storedShape) =>
-        endpoint.WithMetadata(new IdempotencyReplayShape(storedShape)).AddEndpointFilter<IdempotencyFilter>();
+        endpoint.WithMetadata(IdempotencyKeyRequired.Instance, new IdempotencyReplayShape(storedShape))
+            .AddEndpointFilter<IdempotencyFilter>();
 
     /// <summary>Lets the filter read the body after model binding has read it (only when the header is sent).</summary>
     public static IApplicationBuilder UseIdempotencyBuffering(this IApplicationBuilder app) =>
@@ -74,6 +75,19 @@ public static class Idempotency
 
 /// <summary>What an Idem endpoint stores of its answer for replays, when not the whole answer (S-53).</summary>
 public sealed record IdempotencyReplayShape(Func<object?, object?> Of);
+
+/// <summary>
+/// Marks an endpoint "Idem" in its metadata, so a test can list every endpoint whose answers are stored and check
+/// that one holding sealed data names its replay shape (architect review of ST-053 c1).
+/// </summary>
+public sealed class IdempotencyKeyRequired
+{
+    public static readonly IdempotencyKeyRequired Instance = new();
+
+    private IdempotencyKeyRequired()
+    {
+    }
+}
 
 internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock clock, IOptions<JsonOptions> json,
     IServiceProvider services) : IEndpointFilter

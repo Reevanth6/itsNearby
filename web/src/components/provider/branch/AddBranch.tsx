@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
+  CREATE_BRANCH_PERMISSION,
   createBranch,
   LOCATION_TYPES,
   STOREFRONT,
@@ -45,8 +46,6 @@ import { useBranchWrites } from "./useBranchWrites";
 // the API decides either way. One Idempotency-Key per body sent: a lost answer adds no second
 // branch, and a changed body (a new fix, the address instead) is a new attempt.
 
-const CREATE_PERMISSION = "business.profile.edit";
-
 export function AddBranch() {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
@@ -56,7 +55,7 @@ export function AddBranch() {
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
-  if (!business.permissions.includes(CREATE_PERMISSION)) {
+  if (!business.permissions.includes(CREATE_BRANCH_PERMISSION)) {
     return (
       <ProviderRefusalNotice
         refusal={{ status: "not-found" }}

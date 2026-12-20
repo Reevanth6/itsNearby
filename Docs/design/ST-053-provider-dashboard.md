@@ -3230,8 +3230,12 @@ What §33.10's c1 half became, and where the build departs from it.
    its writes name the branch's locality (`locality: {id, name}`, `BranchLocalityNames`), and service areas name
    theirs. The idempotency filter takes a stored shape (`IdempotencyReplayShape`); create and publish store theirs
    without `privateAddress` (S-53), tested through both endpoints by a replay that answers `privateAddress: null`
-   and a row that holds no address (`BranchReplayTests`). A write's answer names its localities without the
-   request's token, so a client that hangs up after the commit gets the replay, not a second write (S-62).
+   and a row that holds no address (`BranchReplayTests`). A replayed answer is partial (`privateAddress: null`),
+   so a client reads API-40.7 again; the web opens the branch page, which does. A write's answer names its
+   localities within 3 s of its own, not by the request's token, and goes unnamed past it, so a client that hangs
+   up after the commit gets the replay, not a second write (S-62), and a stuck taxonomy reload can't hold the key
+   (architect review). Every Idem endpoint whose answer can hold a private address must name a replay shape; a
+   test lists them from the endpoint metadata.
 2. **Pages.** `/provider/b/{id}/branches` (the list), `…/branches/new` (Add branch) and `…/branches/{branchId}` (the
    details), with "Branches" in the shell's menu. The list is a table that becomes cards under 600 px; 360 px has no
    sideways scroll (`e2e/provider-branches.spec.ts`). A stale "Live" shows `trust.notRecentlyConfirmed`. "Add
@@ -3270,4 +3274,6 @@ What §33.10's c1 half became, and where the build departs from it.
     0, the too-far fix, the refusal cleared on reload, no `lat` in a private-address save. The 360 px e2e was seen to
     fail with the cards' media query removed.
 12. **Security code review** (`Docs/security/reviews/ST-053.md`, slice c1): APPROVE WITH CHANGES, S-61 to S-64
-    LOW, all fixed in c1 as that file's "how each finding was handled" says.
+    LOW, all fixed in c1 as that file's "how each finding was handled" says. Architect hook review of the commit:
+    APPROVE WITH CHANGES; the two MINOR findings (an unbounded names read after a write, an opt-in replay shape)
+    and the duplicated permission NIT fixed in the next commit, the linear locality lookup NIT not taken.

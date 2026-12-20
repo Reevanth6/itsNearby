@@ -22,6 +22,9 @@ export const LOCATION_TYPES = [STOREFRONT, SERVICE_AREA_ONLY, HYBRID] as const;
 export const OWNER_GPS = "OWNER_GPS";
 export const GEOCODED_ADDRESS = "GEOCODED_ADDRESS";
 
+/** The permission API-40.6 needs to add a branch; the web shows "Add branch" by it (S-57, m4). */
+export const CREATE_BRANCH_PERMISSION = "business.profile.edit";
+
 /** A shop's public point and its address text (a storefront or hybrid branch only, LOC-05). */
 export type BranchLocation = { lat: number; lon: number; addressText: string | null };
 

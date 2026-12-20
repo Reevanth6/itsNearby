@@ -859,8 +859,12 @@ Remove a story's section once its items are done.
   - **The private address belongs to `SERVICE_AREA_ONLY` branches only**: no look-up, no point, never sent to
     API-40.6a (S-58). Replays of create and publish are stored without it (S-53, `WithoutPrivateAddress`), so a
     replayed answer has `privateAddress: null`; after a create the web opens the branch page, which reads API-40.7.
-    A write's answer names its localities with `CancellationToken.None` (S-62): anything awaited after an Idem
-    write commits must not take `RequestAborted`, or a hang-up frees the key and the retry writes again.
+    A write's answer names its localities within 3 s of its own (`BranchEndpoints.NamesAfterTheWrite`), not by
+    `RequestAborted`, and goes unnamed (`locality: null`, a warning logged) past it (S-62): anything awaited after
+    an Idem write commits must not fail, or the key is freed and the retry writes again.
+  - **A new Idem endpoint must be marked by `RequireIdempotencyKey`** (it adds `IdempotencyKeyRequired` to the
+    metadata). `BranchReplayTests` fails for any marked endpoint whose answer can hold a `PrivateAddress` and has
+    no replay shape, and counts the shaped ones (2): a new shaped endpoint changes that count.
   - **`lookupsLeft` counts location saves too** (API-40.6a's answer); the web takes one off after each save
     rather than asking again. `null` (an API without the field, one release) hides the line.
   - **`Permissions-Policy` is on every response** (`security-headers.ts`, S-60): geolocation for this origin only;
