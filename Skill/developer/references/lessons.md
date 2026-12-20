@@ -759,3 +759,13 @@ developer got wrong, and the check that would have caught it.
   clear (`ArgumentOutOfRangeException.ThrowIfLessThan`), with a test, rather than relying on one caller's `if`.
   *(architect review of ST-060 slice 6, 2026-12-20: `RecordExactModel` read `KeyCounts[-1]` for 0 keys, stopped
   only by `CandidateFinder`'s `HasModelSearch`)*
+- **A broken guard counts as caught only when the build passed.** Check: a mutation that writes `if (false)` (or any
+  constant condition) is caught by the compiler's unreachable-code error, not by a test; break a guard with a
+  condition the compiler can't fold (`claimId == Guid.Empty`, another user's id), and read the run's output for
+  `error CS` before calling it caught. *(ST-053 f0, 2026-12-20: three guards were first reported caught by a build
+  error; redone, one of them survived until its test used a name nothing else matched)*
+- **A check added in front of another leaves the other a test of its own.** Check: when a new guard runs before an
+  existing one (a probe before a lease, a status check before a lock), name the case where only the later one
+  fires, usually a race, and give it a test that holds the gap open with a database lock. *(full coverage gate of
+  ST-053 f0, 2026-12-20: S-40's probe left the create's lease refusal reachable only in a race, so one branch was
+  missed; a `DateTime?` that SQL could never send null was the other)*

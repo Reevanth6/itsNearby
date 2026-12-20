@@ -84,6 +84,8 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
             : Result<StoredEvidenceFile>.Ok(file);
     }
 
+    // Security ST-053 S-39: FOR SHARE keeps the claimant's removal (API-40.19b) waiting until this view commits, and
+    // makes this view wait for a removal in flight, which it then finds gone (404). The two never meet half-way.
     private static Task<ViewedEvidence?> FindAsync(ViewScope scope, EvidenceRef target, CancellationToken ct) =>
         scope.Connection.QuerySingleOrDefaultAsync<ViewedEvidence>(new CommandDefinition("""
             SELECT evidence.id, evidence.evidence_type AS evidenceType, evidence.media_asset_id AS mediaAssetId,
@@ -95,6 +97,7 @@ public sealed class EvidenceViewer(IDbConnectionFactory database, IStaffQueries 
             JOIN provider.claims claim ON claim.id = review.claim_id
             JOIN provider.claim_evidence evidence ON evidence.claim_id = claim.id
             WHERE review.id = @CaseId AND evidence.id = @EvidenceId
+            FOR SHARE OF evidence
             """, new { target.CaseId, target.EvidenceId }, scope.Transaction, cancellationToken: ct));
 
     private async Task<Error?> ProblemOfAsync(ViewScope scope, ViewedEvidence? evidence, bool isReference,

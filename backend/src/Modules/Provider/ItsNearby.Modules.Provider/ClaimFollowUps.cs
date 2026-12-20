@@ -18,18 +18,47 @@ public static class ClaimAppeals
     public const int MinimumReasonLength = 20;
     public const int MaximumReasonLength = 2000;
 
+    // The three parts of the rule, read alone by AppealClosedSql. Each reads the alias claim.
+    private const string WithinWindowSql =
+        "claim.decided_at > now() - make_interval(days => @appealWindowDays)";
+
+    private const string AppealUsedSql = """
+        EXISTS (SELECT 1 FROM provider.claim_appeals appeal
+                WHERE appeal.claim_id = claim.id
+                  AND (appeal.created_at >= claim.decided_at OR appeal.status = 'DENIED'))
+        """;
+
+    private const string BusinessVerifiedSql = """
+        EXISTS (SELECT 1 FROM provider.businesses claimed
+                WHERE claimed.id = claim.business_id AND claimed.verification_status = 'VERIFIED')
+        """;
+
     /// <summary>
     /// A REJECTED claim may be appealed once per rejection, within the window after its decision, while its business
     /// is not verified: once another claim has won, taking it over is an ownership transfer (D038), as for a new
     /// claim. Reads the alias <c>claim</c> and the parameter <c>@appealWindowDays</c>; the window uses the database
-    /// clock. The decision refuses an approval on a verified business too, for an appeal that raced the approval.
+    /// clock. The decision refuses an approval on a verified business too, for an appeal that raced the approval. A
+    /// denial leaves the claim REJECTED with a new decision time, but it ends that rejection's one appeal, so a denied
+    /// appeal closes appeals for good (BUG-019).
     /// </summary>
-    public const string IsAppealableSql = """
-        (claim.status = 'REJECTED' AND claim.decided_at > now() - make_interval(days => @appealWindowDays)
-         AND NOT EXISTS (SELECT 1 FROM provider.claim_appeals appeal
-                         WHERE appeal.claim_id = claim.id AND appeal.created_at >= claim.decided_at)
-         AND NOT EXISTS (SELECT 1 FROM provider.businesses claimed
-                         WHERE claimed.id = claim.business_id AND claimed.verification_status = 'VERIFIED'))
+    public const string IsAppealableSql = $"""
+        (claim.status = 'REJECTED' AND {WithinWindowSql} AND NOT {AppealUsedSql} AND NOT {BusinessVerifiedSql})
+        """;
+
+    /// <summary>
+    /// Why a REJECTED claim can't be appealed (ST-053 §28.4, UX U30), else null: the client can't work it out from
+    /// <c>appealable</c>. An appeal already made says most, then a verified business, then the window.
+    /// </summary>
+    public const string AppealClosedSql = $"""
+        CASE WHEN claim.status <> 'REJECTED' OR {IsAppealableSql} THEN NULL
+             WHEN {AppealUsedSql} THEN 'APPEALED'
+             WHEN {BusinessVerifiedSql} THEN 'BUSINESS_VERIFIED'
+             ELSE 'WINDOW_PASSED' END
+        """;
+
+    /// <summary>The last day to appeal an appealable claim (UX U36), on the database clock as the rule is.</summary>
+    public const string AppealBySql = $"""
+        CASE WHEN {IsAppealableSql} THEN claim.decided_at + make_interval(days => @appealWindowDays) END
         """;
 }
 

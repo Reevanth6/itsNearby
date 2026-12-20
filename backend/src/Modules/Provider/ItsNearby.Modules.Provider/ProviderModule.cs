@@ -22,7 +22,7 @@ public sealed class ProviderModule : IModule
             // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
             .AddFieldEncryptor(configuration)
             .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
-            .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>()
+            .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>().AddSingleton<ClaimEvidenceRemoval>()
             .AddSingleton<SitemapBranchStore>()
             .AddSingleton<VerificationQueue>().AddSingleton<VerificationCaseReader>()
             .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>()

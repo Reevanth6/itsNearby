@@ -2636,7 +2636,8 @@ What §28.4's f0 list became, and where it differs from the plan.
      attach.
 3. **S-30:** API-40.3's `409 duplicate_business_suspected` takes a lease of API-40.2's per-user limit before it
    lists candidates. When the limit is used up, it is `429 rate_limited`, the check's own answer. A create that finds
-   no candidates, or acknowledges them, takes no lease.
+   no candidates, or acknowledges them, takes no lease. Since S-40 (item 8), an unacknowledged create is refused
+   before its lookup once the limit is used up.
 4. **`ClaimDto` adds `respondBy`, `appealBy` and `appealClosedReason`** (U30, U36), all computed in SQL on the
    database clock, as the rules they describe are:
    - `respondBy` is the latest INFO_REQUESTED history time plus `InfoRequestDays`.
@@ -2659,3 +2660,15 @@ What §28.4's f0 list became, and where it differs from the plan.
      origin's preflight gets `403`.
 7. **ReqSec/03:** the rows for API-40.3, API-40.18, API-40.19b and API-40.21 are updated, and `EVIDENCE_REMOVED` is
    added to the audit list.
+8. **The security code review's fixes** (`Docs/security/reviews/ST-053.md`, S-39 to S-44):
+   - S-39: the removal locks the evidence row and then reads its views in a second statement, and the staff viewer
+     holds the row `FOR SHARE`. A view in flight therefore makes the removal wait and then refuse (409), and a
+     removal in flight makes the view wait and then answer 404.
+   - S-40: an unacknowledged create is refused with 429 before its lookup once the limit is used up, so the answer
+     no longer shows whether the name matched. An acknowledged create is still allowed. A check can still take the
+     last permit while a create's lookup runs; that create's candidates then find no lease, and it answers 429
+     (`DuplicateCheckLimitTests`, holding the lookup with a table lock).
+   - S-41: `PublicServiceUrl` must be https, except on loopback.
+   - S-43: local storage listens on loopback only.
+   - S-44: tests cover the claim and purged filters.
+   - S-42 (Spaces CORS) is on ST-084.

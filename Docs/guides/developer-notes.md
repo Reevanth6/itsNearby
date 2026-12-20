@@ -857,7 +857,12 @@ Remove a story's section once its items are done.
     request; a viewed item is kept (409). The request time is the database's, the attach time the app's: a test
     that compares them advances `TestClock` first (lessons).
   - **API-40.3's 409 with candidates takes a duplicate-check lease** (S-30), so 30 such creates an hour use up
-    API-40.2's limit too; a create that finds none takes no lease.
+    API-40.2's limit too; a create that finds none takes no lease. Once the limit is used up, every create without
+    `acknowledgeDuplicates` is 429, whatever its name (S-40): the wizard shows the wait, not "no match".
+  - **Removal and a staff view lock the evidence row** (S-39): the removal `FOR UPDATE`, the viewer `FOR SHARE`.
+    A new path that reads or deletes `claim_evidence` for a decision takes one of them too, or races these.
+  - **`PublicServiceUrl` must be https, or http on loopback** (S-41); local storage listens on `127.0.0.1:9000`
+    only (S-43), so another machine on the network can't reach it.
 
 - **Slice b (design §25): the web pages `/provider`, `/provider/b/{id}` and `…/profile`.**
   - **Provider copy goes through `tp()` (`web/src/lib/copy-provider.ts`), in both languages.**

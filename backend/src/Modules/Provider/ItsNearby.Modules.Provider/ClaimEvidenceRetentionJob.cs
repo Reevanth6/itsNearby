@@ -42,8 +42,10 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
 
     /// <remarks>
     /// The stamp's row locks are held through the purges below, which wait on claimant locks. That is safe while no
-    /// path updates claim_evidence under a claimant lock (attach only inserts). A future detach or replace that
-    /// does must not run under it, or this job and that path can deadlock (CS-45).
+    /// path writes a row the stamp may lock under a claimant lock (CS-45). Attach only inserts. The claimant's
+    /// removal (<see cref="ClaimEvidenceRemoval"/>) deletes under one, but only a DRAFT's rows or rows added since the
+    /// last information request: neither has a retention date or gets one, so the stamp never locks them. A path that
+    /// changes a decided claim's rows must not run under the claimant lock.
     /// </remarks>
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {
