@@ -3,35 +3,42 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { listClaims, type ClaimsOutcome, type ClaimSummary } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import { readMyBusinesses, type MyBusiness, type ProviderOutcome } from "@/lib/provider-api";
+import { ONBOARDING_PATH, verificationPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, PlainHeader, usePageTitle } from "./ProviderParts";
 import { DASHBOARD_PATH, ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
 import { businessPath, isKannadaName, listedName } from "./ProviderShell";
+import { hasOpenClaim, YourClaims } from "./YourClaims";
 
-// `/provider` (ST-053 slice b; design §17.3; AC-b1, AC-b2): no business → the way to create or
-// claim one (the app until slice f's wizard); one → straight to it; several → a list to choose
-// from. The chosen id goes only in the URL, never in storage.
+// `/provider` (ST-053 slices b and f; design §17.3, §27.2, §30 item 5, §30.1 item 8; AC-b1, AC-b2):
+// the person's claims and businesses, read together. One business and no open claim goes straight
+// to it; otherwise "Your claims" comes first, then the businesses, and the way to create or claim
+// one. The chosen id goes only in the URL, never in storage.
+
+type Reads = { businesses: ProviderOutcome<MyBusiness[]>; claims: ClaimsOutcome<ClaimSummary[]> };
 
 export function ProviderHome() {
   const { session } = useProviderLocale();
   const userId = session.user?.id ?? null;
-  const [read, setRead] = useState<ProviderOutcome<MyBusiness[]> | null>(null);
+  const [reads, setReads] = useState<Reads | null>(null);
   const [reloads, setReloads] = useState(0);
   const router = useRouter();
 
   useEffect(() => {
-    setRead(null);
+    setReads(null);
     if (userId === null) return;
     let isCurrent = true;
-    void readMyBusinesses().then((next) => {
+    void Promise.all([readMyBusinesses(), listClaims()]).then(([businesses, claims]) => {
       if (!isCurrent) return;
-      if (next.status === "found" && next.value.length === 1) {
-        router.replace(businessPath(next.value[0].id));
+      const isOnlyOne = businesses.status === "found" && businesses.value.length === 1;
+      if (isOnlyOne && claims.status === "found" && !hasOpenClaim(claims.value)) {
+        router.replace(businessPath(businesses.value[0].id));
         return;
       }
-      setRead(next);
+      setReads({ businesses, claims });
     });
     return () => {
       isCurrent = false;
@@ -43,58 +50,98 @@ export function ProviderHome() {
     <>
       <PlainHeader />
       <main className="provider">
-        <HomeBody read={userId === null ? "signed-out" : read} onRetry={reload} />
+        <HomeBody reads={userId === null ? "signed-out" : reads} onRetry={reload} />
       </main>
     </>
   );
 }
 
-function HomeBody(props: {
-  read: ProviderOutcome<MyBusiness[]> | "signed-out" | null;
-  onRetry: () => void;
-}) {
-  const { read } = props;
-  if (read === "signed-out") return <SignInLink returnTo={DASHBOARD_PATH} />;
-  if (read === null) return <LoadingState onRetry={props.onRetry} />;
-  if (read.status !== "found") {
+function HomeBody(props: { reads: Reads | "signed-out" | null; onRetry: () => void }) {
+  const { reads } = props;
+  if (reads === "signed-out") return <SignInLink returnTo={DASHBOARD_PATH} />;
+  if (reads === null) return <LoadingState onRetry={props.onRetry} />;
+  if (reads.businesses.status !== "found") {
     return (
-      <ProviderRefusalNotice refusal={read} returnTo={DASHBOARD_PATH} onRetry={props.onRetry} />
+      <ProviderRefusalNotice
+        refusal={reads.businesses}
+        returnTo={DASHBOARD_PATH}
+        onRetry={props.onRetry}
+      />
     );
   }
-  return read.value.length === 0 ? <NoBusiness /> : <Choose businesses={read.value} />;
-}
-
-function NoBusiness() {
-  const { locale } = useProviderLocale();
-  const heading = tp(locale, "wp.overview.noBusiness");
-  usePageTitle(tp(locale, "wp.shell.pageTitleHome", { page: heading }));
+  const businesses = reads.businesses.value;
+  // Unread claims may hide an open one, so then no business offers "Start verification".
+  const claims = reads.claims.status === "found" ? reads.claims.value : null;
   return (
     <>
-      <h1>{heading}</h1>
-      <p>{tp(locale, "wp.overview.noBusinessBody")}</p>
+      <Heading hasBusinesses={businesses.length > 0} />
+      <YourClaims read={reads.claims} onRetry={props.onRetry} />
+      {businesses.length > 0 && <Businesses businesses={businesses} claims={claims} />}
     </>
   );
 }
 
-function Choose({ businesses }: { businesses: MyBusiness[] }) {
+function Heading({ hasBusinesses }: { hasBusinesses: boolean }) {
   const { locale } = useProviderLocale();
-  const heading = tp(locale, "wp.shell.chooseBusiness");
+  const heading = tp(locale, hasBusinesses ? "wp.shell.chooseBusiness" : "wp.overview.noBusiness");
   usePageTitle(tp(locale, "wp.shell.pageTitleHome", { page: heading }));
   return (
     <>
       <h1>{heading}</h1>
-      <ul>
-        {businesses.map((business) => (
-          <li key={business.id}>
-            <Link
-              href={businessPath(business.id)}
-              lang={isKannadaName(business.nameKn, locale) ? "kn" : undefined}
-            >
-              {listedName(business, locale)}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {!hasBusinesses && <p>{tp(locale, "wp.overview.noBusinessBody")}</p>}
+      <p>
+        <Link href={ONBOARDING_PATH}>
+          {tp(locale, hasBusinesses ? "wp.home.addAnother" : "wp.overview.noBusiness")}
+        </Link>
+      </p>
     </>
+  );
+}
+
+/**
+ * The businesses, each a link; a draft the person created with no open claim offers "Start
+ * verification" (architect §28.1 minor), which goes to step 3 for it.
+ */
+function Businesses(props: { businesses: MyBusiness[]; claims: ClaimSummary[] | null }) {
+  const { businesses, claims } = props;
+  const { locale } = useProviderLocale();
+  const claimed = new Set(
+    (claims ?? []).filter((claim) => hasOpenClaim([claim])).map((claim) => claim.target.businessId),
+  );
+  return (
+    <section aria-labelledby="your-businesses">
+      <h2 id="your-businesses">{tp(locale, "wp.home.businesses")}</h2>
+      <ul>
+        {businesses.map((business) => {
+          const name = listedName(business, locale);
+          const canStart =
+            claims !== null &&
+            business.roles.includes("DRAFT_CREATOR") &&
+            business.verificationStatus === "UNVERIFIED" &&
+            !claimed.has(business.id);
+          return (
+            <li key={business.id}>
+              <Link
+                href={businessPath(business.id)}
+                lang={isKannadaName(business.nameKn, locale) ? "kn" : undefined}
+              >
+                {name}
+              </Link>
+              {canStart && (
+                <>
+                  {" "}
+                  <Link
+                    href={verificationPath(business.id)}
+                    aria-label={tp(locale, "wp.home.startLabel", { business: name })}
+                  >
+                    {tp(locale, "wp.home.startVerification")}
+                  </Link>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

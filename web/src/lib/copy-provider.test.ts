@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { englishClaims, kannadaClaims } from "./copy-claims";
 import { englishProvider, isProviderCopyKey, kannadaProvider, tp } from "./copy-provider";
 
 // ST-053 slice b (design §17.3): every provider string exists in English and Kannada (NFR-11.4),
@@ -10,13 +11,28 @@ const placeholders = (text: string) =>
   [...text.matchAll(/\{(\w+)[,}]/g)].map((match) => match[1]).sort();
 
 describe("the provider copy", () => {
-  it("has every key in both languages, with the same placeholders", () => {
-    expect(Object.keys(kannadaProvider).sort()).toEqual(Object.keys(englishProvider).sort());
-    for (const [key, english] of Object.entries(englishProvider)) {
-      const kannada = kannadaProvider[key as keyof typeof englishProvider];
+  it.each([
+    ["slice b's", englishProvider, kannadaProvider],
+    ["slice f's", englishClaims, kannadaClaims],
+  ])("has every one of %s keys in both languages, with the same placeholders", (_, en, kn) => {
+    const kannadaTable = kn as Record<string, string>;
+    expect(Object.keys(kannadaTable).sort()).toEqual(Object.keys(en).sort());
+    for (const [key, english] of Object.entries(en)) {
+      const kannada = kannadaTable[key];
       expect(kannada.trim(), key).not.toBe("");
       expect(new Set(placeholders(kannada)), key).toEqual(new Set(placeholders(english)));
     }
+  });
+
+  it("shares no key between the two tables, so neither hides the other's words", () => {
+    const shared = Object.keys(englishClaims).filter((key) => Object.hasOwn(englishProvider, key));
+    expect(shared).toEqual([]);
+  });
+
+  it("reads slice f's copy through tp() in both languages", () => {
+    expect(tp("en", "wp.upload.uploading", { percent: 40 })).toBe("Uploading 40%");
+    expect(tp("kn", "wp.claim.status.DRAFT")).toBe("ಇನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ");
+    expect(isProviderCopyKey("wp.claim.reason.MISMATCH")).toBe(true);
   });
 
   it("chooses the English plural by its number, and fills the rest", () => {
@@ -49,7 +65,7 @@ describe("the provider copy", () => {
 
   it("is the only place the provider pages' words are written", () => {
     const folder = join(process.cwd(), "src", "components", "provider");
-    const pages = readdirSync(folder).filter(
+    const pages = (readdirSync(folder, { recursive: true }) as string[]).filter(
       (file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"),
     );
     expect(pages.length).toBeGreaterThan(5);

@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProviderHomePage from "@/app/(console)/provider/page";
 import type { Session } from "@/lib/auth";
+import type { ClaimsOutcome, ClaimSummary } from "@/lib/claims-api";
 import type { MyBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { aClaimSummary } from "./claim-fixtures";
 import { aMyBusiness } from "./fixtures";
 import { ProviderLocaleProvider } from "./ProviderLocale";
 
@@ -25,6 +27,11 @@ const api = vi.hoisted(() => ({
   saveLanguage: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("@/lib/provider-api", () => api);
+
+const claimsApi = vi.hoisted(() => ({
+  listClaims: vi.fn<() => Promise<ClaimsOutcome<ClaimSummary[]>>>(),
+}));
+vi.mock("@/lib/claims-api", () => claimsApi);
 
 function signedIn(id = "user-1"): Session {
   return {
@@ -51,6 +58,7 @@ beforeEach(() => {
   auth.session = signedIn();
   router.replace.mockReset();
   api.readMyBusinesses.mockReset().mockResolvedValue({ status: "found", value: [] });
+  claimsApi.listClaims.mockReset().mockResolvedValue({ status: "found", value: [] });
 });
 
 describe("ProviderHome", () => {
@@ -148,5 +156,128 @@ describe("ProviderHome", () => {
     await act(async () => late({ status: "found", value: [aMyBusiness()] }));
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "Sign in to manage your business" })).toBeVisible();
+  });
+
+  it("§30 item 5: one business and an open claim stays home and lists it", async () => {
+    api.readMyBusinesses.mockResolvedValue({ status: "found", value: [aMyBusiness()] });
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [aClaimSummary({ status: "SUBMITTED" })],
+    });
+    await renderHome();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("link", { name: "Lakshmi Stores: Submitted – waiting for review" }),
+    ).toHaveAttribute("href", "/provider/claims/claim-1");
+  });
+
+  it("§30.1 item 8: one business and unread claims stays home and says so", async () => {
+    api.readMyBusinesses.mockResolvedValue({ status: "found", value: [aMyBusiness()] });
+    claimsApi.listClaims.mockResolvedValueOnce({ status: "unavailable" });
+    await renderHome();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load your claims.");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(router.replace).toHaveBeenCalledWith("/provider/b/business-1");
+  });
+
+  it("U45: lists INFO_REQUESTED first, then other open claims, then rejected", async () => {
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [
+        aClaimSummary({
+          id: "rejected",
+          status: "REJECTED",
+          target: { businessId: "r", name: "R" },
+        }),
+        aClaimSummary({ id: "old", status: "IN_REVIEW", target: { businessId: "o", name: "Old" } }),
+        aClaimSummary({ id: "done", status: "APPROVED", target: { businessId: "d", name: "D" } }),
+        aClaimSummary({
+          id: "new",
+          status: "SUBMITTED",
+          createdAt: "2026-12-19T05:00:00Z",
+          target: { businessId: "n", name: "New" },
+        }),
+        aClaimSummary({
+          id: "ask",
+          status: "INFO_REQUESTED",
+          target: { businessId: "a", name: "A" },
+        }),
+      ],
+    });
+    await renderHome();
+    const section = screen.getByRole("region", { name: "Your claims" });
+    const links = Array.from(section.querySelectorAll("a")).map((link) =>
+      link.getAttribute("href"),
+    );
+    expect(links).toEqual(["ask", "new", "old", "rejected"].map((id) => `/provider/claims/${id}`));
+  });
+
+  it("U57: a claim's business name is isolated, and marked Kannada when it is", async () => {
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [aClaimSummary({ target: { businessId: "k", name: "ಮೀರಾ ಟೈಲರ್ಸ್" } })],
+    });
+    await renderHome();
+    const name = screen.getByRole("region", { name: "Your claims" }).querySelector("bdi");
+    expect(name).toHaveTextContent("ಮೀರಾ ಟೈಲರ್ಸ್");
+    expect(name).toHaveAttribute("lang", "kn");
+  });
+
+  it("lists no claims section when the person has none to show", async () => {
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [aClaimSummary({ status: "WITHDRAWN" })],
+    });
+    await renderHome();
+    expect(screen.queryByRole("region", { name: "Your claims" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Create or claim your business" })).toHaveAttribute(
+      "href",
+      "/provider/onboarding",
+    );
+  });
+
+  it("§28.1: Start verification only for the person's draft with no open claim", async () => {
+    const draft = { roles: ["DRAFT_CREATOR"], verificationStatus: "UNVERIFIED" };
+    api.readMyBusinesses.mockResolvedValue({
+      status: "found",
+      value: [
+        aMyBusiness({ ...draft, id: "free", name: "Free" }),
+        aMyBusiness({ ...draft, id: "claimed", name: "Claimed" }),
+        aMyBusiness({ id: "owned", name: "Owned" }),
+        aMyBusiness({ roles: ["DRAFT_CREATOR"], id: "done", name: "Done" }),
+      ],
+    });
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [
+        aClaimSummary({ status: "IN_REVIEW", target: { businessId: "claimed", name: "Claimed" } }),
+        aClaimSummary({
+          id: "c-2",
+          status: "REJECTED",
+          target: { businessId: "free", name: "Free" },
+        }),
+      ],
+    });
+    await renderHome();
+    const starts = screen.getAllByRole("link", { name: /^Start verification for/ });
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toHaveAccessibleName("Start verification for Free");
+    expect(starts[0]).toHaveAttribute(
+      "href",
+      "/provider/onboarding?step=relationship&business=free",
+    );
+    expect(screen.getByRole("link", { name: "Create or claim another business" })).toBeVisible();
+  });
+
+  it("offers no Start verification when the claims couldn't be read", async () => {
+    const draft = { roles: ["DRAFT_CREATOR"], verificationStatus: "UNVERIFIED" };
+    api.readMyBusinesses.mockResolvedValue({
+      status: "found",
+      value: [aMyBusiness({ ...draft }), aMyBusiness({ id: "b-2", name: "Ravi" })],
+    });
+    claimsApi.listClaims.mockResolvedValue({ status: "offline" });
+    await renderHome();
+    expect(screen.queryByRole("link", { name: /^Start verification for/ })).toBeNull();
   });
 });

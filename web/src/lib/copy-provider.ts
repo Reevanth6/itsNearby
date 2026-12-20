@@ -1,3 +1,4 @@
+import { englishClaims, kannadaClaims, type ClaimsCopyKey } from "@/lib/copy-claims";
 import { format, type Locale } from "@/lib/i18n";
 
 // The provider dashboard's copy (ST-053 slice b; design §12, §20 U3/U5/U6, §21.4), as
@@ -111,12 +112,13 @@ export const englishProvider = {
     "Your changes weren't saved. Fix {count, plural, one {# field} other {# fields}}:",
 } as const;
 
-export type ProviderCopyKey = keyof typeof englishProvider;
+/** Slice b's keys and slice f's (copy-claims.ts). */
+export type ProviderCopyKey = keyof typeof englishProvider | ClaimsCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
 // (CS-31) back into one; this table is wrapped by hand.
 // prettier-ignore
-export const kannadaProvider: Record<ProviderCopyKey, string> = {
+export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.common.retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
   "wp.common.loadFailed": "ಇದನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "wp.common.offline": "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ – ಈಗ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲು ಆಗುವುದಿಲ್ಲ.",
@@ -230,13 +232,13 @@ export const kannadaProvider: Record<ProviderCopyKey, string> = {
 };
 
 const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
-  en: englishProvider,
-  kn: kannadaProvider,
+  en: { ...englishProvider, ...englishClaims },
+  kn: { ...kannadaProvider, ...kannadaClaims },
 };
 
 /** Whether a key built from an API value (a status, a role) is one this copy holds. */
 export function isProviderCopyKey(key: string): key is ProviderCopyKey {
-  return Object.hasOwn(englishProvider, key);
+  return Object.hasOwn(dictionaries.en, key);
 }
 
 /** `{name, plural, one {…} other {…}}`, with `#` for the number (ICU's two English forms). */
