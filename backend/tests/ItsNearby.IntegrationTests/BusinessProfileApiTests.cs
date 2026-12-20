@@ -256,6 +256,34 @@ public sealed class BusinessProfileApiTests(PostgresFixture database) : Business
         var problem = await ProviderApiTestHost.JsonAsync(response);
         Assert.Equal("contact_details_not_allowed", problem.GetProperty("code").GetString());
         Assert.StartsWith("description ", problem.GetProperty("detail").GetString());
+        // Slice b (AC-b7): errors[] names the field, so the web shows it under the description.
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateArray().ToList());
+        Assert.Equal(("description", "contact_details_not_allowed"),
+            (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()));
+        // Security review S-29: the answer doesn't repeat the stored number.
+        Assert.All(new[] { problem.GetProperty("detail"), error.GetProperty("message") }, text =>
+            Assert.DoesNotContain("９８４５０", text.GetString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_field_the_rules_refuse_is_named_in_errors()
+    {
+        // Slice b (AC-b7): a 400 names its field and code, as the 422 does.
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+
+        var response = await PatchAsync(host, ready.Owner.Token, ready.BusinessId,
+            await BusinessVersionAsync(ready.BusinessId), new { website = "http://meera.example.in" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ProviderApiTestHost.JsonAsync(response);
+        Assert.Equal("validation_failed", problem.GetProperty("code").GetString());
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateArray().ToList());
+        Assert.Equal(("website", "https_required"),
+            (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()));
+        // Security review S-29: the answer doesn't repeat the link that was sent.
+        Assert.All(new[] { problem.GetProperty("detail"), error.GetProperty("message") }, text =>
+            Assert.DoesNotContain("meera.example.in", text.GetString(), StringComparison.Ordinal));
     }
 
     [Fact]

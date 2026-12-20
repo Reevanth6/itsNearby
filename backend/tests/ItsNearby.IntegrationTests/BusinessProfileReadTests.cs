@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
@@ -17,6 +19,9 @@ public sealed class BusinessProfileReadTests(PostgresFixture database) : Busines
         await GrantAsync(manager.UserId, "BRANCH_MANAGER", ready.BusinessId.ToString(), ready.BranchId);
         await GrantAsync(manager.UserId, "CATALOG_EDITOR", ready.BusinessId.ToString(), ready.BranchId);
         var draftId = Guid.Parse(await host.CreateDraftAsync(manager.Token, "Zeta Repairs"));
+        // UX review U23: the Kannada dashboard names a business by its Kannada name.
+        await ExecuteAsync("UPDATE provider.businesses SET display_name_kn = 'ಆಶಾ ಸ್ಟೋರ್ಸ್' WHERE id = @id",
+            ready.BusinessId);
 
         var owners = await ListAsync(host, ready.Owner.Token);
         var managers = await ListAsync(host, manager.Token);
@@ -28,6 +33,8 @@ public sealed class BusinessProfileReadTests(PostgresFixture database) : Busines
         Assert.Equal((ready.BusinessId, "ACTIVE", 1), (owned.GetProperty("id").GetGuid(),
             owned.GetProperty("operationalStatus").GetString(), owned.GetProperty("branchCount").GetInt32()));
         Assert.Equal(["OWNER"], Strings(owned.GetProperty("roles")));
+        Assert.Equal("ಆಶಾ ಸ್ಟೋರ್ಸ್", owned.GetProperty("nameKn").GetString());
+        Assert.Equal(JsonValueKind.Null, managers[1].GetProperty("nameKn").ValueKind);
         Assert.Equal([ready.BusinessId, draftId], managers.Select(item => item.GetProperty("id").GetGuid()));
         Assert.Equal(["BRANCH_MANAGER", "CATALOG_EDITOR"], Strings(managers[0].GetProperty("roles")));
         Assert.Equal(["DRAFT_CREATOR"], Strings(managers[1].GetProperty("roles")));
@@ -97,7 +104,8 @@ public sealed class BusinessProfileReadTests(PostgresFixture database) : Busines
     [Fact]
     public async Task A_closed_business_reads_with_its_reason_and_reopening_date_and_its_branch_count()
     {
-        // Design §17.2: the GET gives the close sheet what it shows (0057's columns).
+        // Design §17.2: the GET gives the close sheet what it shows (0057's columns); UX review U13: the sheet counts
+        // the published branches, the ones customers can see, and neither count holds an archived branch.
         await using var host = Host();
         var ready = await ReadyBranchAsync(host);
         await ExecuteAsync("""
@@ -106,13 +114,22 @@ public sealed class BusinessProfileReadTests(PostgresFixture database) : Busines
             WHERE id = @id
             """, ready.BusinessId);
 
-        var business = await OkAsync(await host.SendAsync(HttpMethod.Get, BusinessPath(ready.BusinessId),
-            ready.Owner.Token));
+        var business = await ReadBusinessAsync();
+        await ExecuteAsync("UPDATE provider.branches SET status = 'PUBLISHED' WHERE id = @id", ready.BranchId);
+        var published = await ReadBusinessAsync();
+        await ExecuteAsync("UPDATE provider.branches SET archived_at = now() WHERE id = @id", ready.BranchId);
+        var archived = await ReadBusinessAsync();
 
         Assert.Equal(("TEMPORARILY_CLOSED", "RENOVATION", "2027-01-15", 1),
             (business.GetProperty("operationalStatus").GetString(),
                 business.GetProperty("operationalReasonCode").GetString(),
                 business.GetProperty("reopensOn").GetString(), business.GetProperty("branchCount").GetInt32()));
+        Assert.Equal([0, 1, 0], new[] { business, published, archived }
+            .Select(read => read.GetProperty("publishedBranchCount").GetInt32()));
+        Assert.Equal(0, archived.GetProperty("branchCount").GetInt32());
+
+        async Task<JsonElement> ReadBusinessAsync() => await OkAsync(await host.SendAsync(HttpMethod.Get,
+            BusinessPath(ready.BusinessId), ready.Owner.Token));
     }
 
     [Fact]

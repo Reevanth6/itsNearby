@@ -25,6 +25,7 @@ public sealed record ProviderBusinessDto(
     string? OperationalReasonCode,
     DateOnly? ReopensOn,
     int BranchCount,
+    int PublishedBranchCount,
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PendingNameDto? PendingName,

@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { aBusiness } from "./fixtures";
+import { canEdit, changesOf, keptEdits, problemText, valuesOf, withdrawal } from "./profile-form";
+
+// ST-053 slice b (§17.3, §20 U6, §21.4; AC-b5–AC-b7): what the profile form edits and sends.
+
+const pendingName = {
+  displayName: "Meera",
+  displayNameKn: null,
+  requestedAt: "2026-12-01T00:00:00Z",
+};
+
+describe("valuesOf", () => {
+  it("starts from the business, with empty text for what it lacks", () => {
+    expect(valuesOf(aBusiness())).toEqual({
+      displayName: "Meera Tailors",
+      displayNameKn: "",
+      description: "Blouses and alterations",
+      website: "",
+    });
+    expect(valuesOf(aBusiness({ description: null, website: "https://meera.in" }))).toMatchObject({
+      description: "",
+      website: "https://meera.in",
+    });
+  });
+
+  it("DEC-055: starts the names from a waiting rename", () => {
+    const business = aBusiness({
+      displayNameKn: "ಮೀರಾ ಟೈಲರ್ಸ್",
+      pendingName: { ...pendingName, displayNameKn: "ಮೀರಾ" },
+    });
+    expect(valuesOf(business)).toMatchObject({ displayName: "Meera", displayNameKn: "ಮೀರಾ" });
+  });
+});
+
+describe("changesOf and keptEdits", () => {
+  const start = valuesOf(aBusiness());
+
+  it("sends only what changed, and an emptied field as empty text", () => {
+    expect(changesOf(start, start)).toEqual({});
+    expect(changesOf(start, { ...start, description: "", website: "https://meera.in" })).toEqual({
+      description: "",
+      website: "https://meera.in",
+    });
+  });
+
+  it("keeps what was typed in a field that wasn't sent", () => {
+    const typed = { ...start, displayName: "Meera", description: "Typed meanwhile" };
+    const saved = { ...start, displayName: "Meera" };
+    expect(keptEdits(typed, saved, { displayName: "Meera" })).toEqual({
+      ...saved,
+      description: "Typed meanwhile",
+    });
+  });
+});
+
+describe("withdrawal", () => {
+  it("sends the public names back", () => {
+    expect(withdrawal(aBusiness({ pendingName }))).toEqual({
+      displayName: "Meera Tailors",
+      displayNameKn: "",
+    });
+    expect(withdrawal(aBusiness({ displayNameKn: "ಮೀರಾ ಟೈಲರ್ಸ್" }))).toEqual({
+      displayName: "Meera Tailors",
+      displayNameKn: "ಮೀರಾ ಟೈಲರ್ಸ್",
+    });
+  });
+});
+
+describe("canEdit", () => {
+  it.each([
+    [aBusiness(), true],
+    [aBusiness({ operationalStatus: "TEMPORARILY_CLOSED" }), true],
+    [aBusiness({ permissions: ["branch.create"] }), false],
+    [aBusiness({ operationalStatus: "SUSPENDED" }), false],
+    [aBusiness({ operationalStatus: "PERMANENTLY_CLOSED" }), false],
+  ])("AC-b9: decides from the permission and the state (%#)", (business, expected) => {
+    expect(canEdit(business)).toBe(expected);
+  });
+});
+
+describe("problemText", () => {
+  it.each([
+    [{ field: "description", code: "contact_details_not_allowed" }, "Remove phone numbers"],
+    [{ field: "description", code: "too_long" }, "Use at most 2000 characters."],
+    [{ field: "displayName", code: "too_long" }, "Use at most 120 characters."],
+    [{ field: "website", code: "too_long" }, "Check this field."],
+    [{ field: "categoryIds", code: "too_long" }, "Check this field."],
+    [{ field: "displayName", code: "too_short" }, "Use at least 2 characters."],
+    [{ field: "website", code: "https_required" }, "starts with https://"],
+    [{ field: "displayName", code: "invalid" }, "Check this field."],
+  ])("AC-b7: says %j in the form's words", (problem, says) => {
+    expect(problemText(problem, "en")).toContain(says);
+  });
+
+  it("speaks Kannada on a Kannada page", () => {
+    expect(problemText({ field: "displayName", code: "too_short" }, "kn")).toBe(
+      "ಕನಿಷ್ಠ 2 ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ.",
+    );
+  });
+});

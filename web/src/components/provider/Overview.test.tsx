@@ -1,0 +1,166 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import OverviewPage from "@/app/(console)/provider/b/[businessId]/page";
+import type { Session } from "@/lib/auth";
+import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { aBranch, aBusiness } from "./fixtures";
+import { ProviderLocaleProvider } from "./ProviderLocale";
+import { BusinessContext } from "./useProviderBusiness";
+
+// ST-053 slice b (SCR-WP-01; design §12, §17.3, §20 U3/U4; AC-b3, AC-b4): the overview.
+
+const auth = vi.hoisted(() => ({
+  session: { status: "unknown", user: null } as unknown,
+  restoreSession: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/lib/auth", () => ({
+  useSession: () => auth.session,
+  restoreSession: auth.restoreSession,
+}));
+vi.mock("next/navigation", () => ({ usePathname: () => "/provider/b/business-1" }));
+
+type ReadBranches = (id: string, locale: string) => Promise<ProviderOutcome<BranchSummary[]>>;
+const api = vi.hoisted(() => ({
+  readBusinessBranches: vi.fn<ReadBranches>(),
+  saveLanguage: vi.fn(() => Promise.resolve(true)),
+}));
+vi.mock("@/lib/provider-api", () => api);
+
+function signedIn(preferredLocale = "en"): Session {
+  return {
+    status: "signed-in",
+    user: { id: "user-1", phoneMasked: "+91******0001", displayName: null, preferredLocale },
+  };
+}
+
+const overview = (business: ProviderBusiness) => (
+  <ProviderLocaleProvider>
+    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+      <OverviewPage />
+    </BusinessContext.Provider>
+  </ProviderLocaleProvider>
+);
+
+async function renderOverview(business = aBusiness()) {
+  return act(async () => render(overview(business)));
+}
+
+beforeEach(() => {
+  auth.session = signedIn();
+  api.readBusinessBranches.mockReset().mockResolvedValue({ status: "found", value: [aBranch()] });
+});
+
+describe("Overview", () => {
+  it("shows the verification line, no attention rows, and the free-tier card always", async () => {
+    await renderOverview();
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Verification" })).toHaveTextContent(
+      "Verified – we've confirmed you run this business.",
+    );
+    expect(screen.getByRole("heading", { name: "Needs your attention (0)" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing needs your attention.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Your listing is free forever" })).toBeVisible();
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(api.readBusinessBranches).toHaveBeenCalledWith("business-1", "en");
+    expect(document.title).toBe("Overview – Meera Tailors – itsNearby");
+    expect(screen.queryByRole("link", { name: "Contact support" })).toBeNull();
+  });
+
+  it("U8: a withdrawn verification leads to support", async () => {
+    await renderOverview(aBusiness({ verificationStatus: "REVOKED" }));
+    expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute(
+      "href",
+      "/en/grievance",
+    );
+  });
+
+  it("U15: lists a status that ended within a day after the counted rows, uncounted", async () => {
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const twoDaysAgo = new Date(Date.now() - 48 * 3_600_000).toISOString();
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [
+        aBranch({ liveStatus: { status: "BUSY", expiresAt: hourAgo, isCurrent: false } }),
+        aBranch({
+          id: "branch-2",
+          name: "Indiranagar",
+          liveStatus: { status: "BUSY", expiresAt: twoDaysAgo, isCurrent: false },
+        }),
+      ],
+    });
+    await renderOverview();
+    expect(screen.getByRole("heading", { name: "Needs your attention (0)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Recently ended" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Jayanagar: Not recently confirmed (last: Busy, 1 hour ago)",
+    ]);
+  });
+
+  it("AC-b3: lists what needs attention across the branches", async () => {
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [
+        aBranch({ hasHours: false }),
+        aBranch({ id: "branch-2", name: "Indiranagar", locationReview: { reason: "MOVED_FAR" } }),
+      ],
+    });
+    await renderOverview();
+    expect(screen.getByRole("heading", { name: "Needs your attention (2)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Jayanagar: add opening hours",
+      "Indiranagar: waiting for our team to check the location",
+    ]);
+  });
+
+  it.each([
+    ["REJECTED", "Not approved."],
+    ["PENDING", "Being checked. This usually takes up to 3 working days."],
+    ["UNKNOWN_STATE", "UNKNOWN_STATE"],
+  ])("explains verification %s", async (verificationStatus, says) => {
+    await renderOverview(aBusiness({ verificationStatus }));
+    expect(screen.getByRole("region", { name: "Verification" })).toHaveTextContent(says);
+  });
+
+  it.each([
+    ["SUSPENDED", "Your business is suspended. Contact support."],
+    ["TEMPORARILY_CLOSED", "Temporarily closed"],
+    ["PERMANENTLY_CLOSED", "Marked permanently closed. Contact support to reopen."],
+  ])("says first that the business is %s", async (operationalStatus, says) => {
+    await renderOverview(aBusiness({ operationalStatus }));
+    expect(screen.getByRole("note")).toHaveTextContent(says);
+    const support = within(screen.getByRole("note")).queryByRole("link", {
+      name: "Contact support",
+    });
+    expect(support !== null).toBe(operationalStatus !== "TEMPORARILY_CLOSED");
+  });
+
+  it("says it is loading the branches, then offers a retry when they can't be read", async () => {
+    let answer: (outcome: ProviderOutcome<BranchSummary[]>) => void = () => {};
+    api.readBusinessBranches.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await renderOverview();
+    expect(document.querySelector('[aria-busy="true"] .provider-skeleton')).not.toBeNull();
+    await act(async () => answer({ status: "unavailable" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load this. Try again.");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    expect(screen.getByText("Nothing needs your attention.")).toBeInTheDocument();
+  });
+
+  it("AC-b10: a Kannada page reads the branches in Kannada, dropping the English", async () => {
+    let english: (outcome: ProviderOutcome<BranchSummary[]>) => void = () => {};
+    api.readBusinessBranches
+      .mockReturnValueOnce(new Promise((resolve) => (english = resolve)))
+      .mockResolvedValueOnce({
+        status: "found",
+        value: [aBranch({ nameKn: "ಜಯನಗರ", hasHours: false })],
+      });
+    const { rerender } = await renderOverview();
+    auth.session = signedIn("kn");
+    await act(async () => rerender(overview(aBusiness())));
+    expect(api.readBusinessBranches).toHaveBeenLastCalledWith("business-1", "kn");
+    await act(async () =>
+      english({ status: "found", value: [aBranch({ hasHours: false, name: "Late" })] }),
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "ಸಾರಾಂಶ" })).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent("ಜಯನಗರ: ತೆರೆಯುವ ಸಮಯ ಸೇರಿಸಿ");
+  });
+});

@@ -31,6 +31,8 @@ internal sealed record BusinessProfileRow
     public string? PendingDisplayNameKn { get; init; }
     public DateTime? NameReviewSince { get; init; }
     public int BranchCount { get; init; }
+    // The shops customers can see, for the closing sheet's count (ST-053 UX review U13).
+    public int PublishedBranchCount { get; init; }
     public int Version { get; init; }
 
     /// <summary>
@@ -56,10 +58,14 @@ internal sealed record BusinessProfileRow
                    business.name_review_since AS nameReviewSince,
                    (SELECT count(*) FROM provider.branches branch
                     WHERE branch.business_id = business.id AND branch.archived_at IS NULL)::int AS branchCount,
+                   (SELECT count(*) FROM provider.branches branch
+                    WHERE branch.business_id = business.id AND branch.archived_at IS NULL
+                      AND branch.status = @published)::int AS publishedBranchCount,
                    business.version
             FROM provider.businesses business
             WHERE business.id = @businessId AND business.archived_at IS NULL
-            """ + (transaction is null ? "" : " FOR NO KEY UPDATE OF business"), new { businessId }, transaction,
+            """ + (transaction is null ? "" : " FOR NO KEY UPDATE OF business"),
+            new { businessId, published = BranchStatuses.Published }, transaction,
             cancellationToken: ct));
 
     /// <summary>
@@ -89,7 +95,7 @@ internal sealed record BusinessProfileRow
     public ProviderBusinessDto ToDto(IReadOnlyList<string> roles, bool canEdit) => new(Id, DisplayName, DisplayNameKn,
         canEdit ? LegalName : null, PrimaryCategoryId, CategoryIds, Description, Website, VerificationStatus,
         PublicationStatus, ManagementStatus, OperationalStatus, OperationalReasonCode,
-        ReopensOn, BranchCount, roles,
+        ReopensOn, BranchCount, PublishedBranchCount, roles,
         canEdit ? [ProviderPermissions.BusinessProfileEdit] : [],
         // ck_business_name_review_together sets the time whenever a name waits.
         canEdit && Waiting() is { } waiting

@@ -593,3 +593,70 @@ main > button.secondary {
   transform: rotate(-30deg);
   text-shadow: 0 0 2px rgb(255 255 255 / 80%);
 }
+
+/* Kannada needs more room between lines for its conjuncts (UX-DS-11; ST-053 design §20 U2). */
+html:lang(kn) {
+  line-height: 1.6;
+}
+
+/* The provider dashboard (ST-053 slice b). The skip link shows when focused (WCAG 2.4.1). */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-link:focus {
+  position: static;
+}
+
+/* A page's shape before the session and its language are known: no words (design §20 U1). */
+.provider-skeleton {
+  min-height: 12rem;
+  border-radius: 8px;
+  background: var(--card);
+}
+
+/* Inside the viewport at 320 px, long Kannada words included (WCAG 1.4.10, UX §26 U21). */
+.confirm-sheet {
+  max-width: min(32rem, calc(100vw - 2rem));
+  overflow-wrap: anywhere;
+}
+
+/* Buttons that wrap rather than overflow at 320 px (design §12 M3). */
+.confirm-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* 48 px targets on every provider control, as on the rest of the site (UX-DS-13, UX §26 U12). */
+.provider button,
+.provider nav a,
+.provider-menu a,
+.provider input:not([type="radio"]),
+.provider select,
+.provider-header button,
+.provider-header select,
+.confirm-sheet button {
+  min-height: 48px;
+}
+
+.provider nav a,
+.provider-menu a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.provider label:has(> input[type="radio"]),
+.confirm-sheet label:has(> input[type="radio"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+}
+
+.provider input[type="radio"],
+.confirm-sheet input[type="radio"] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}

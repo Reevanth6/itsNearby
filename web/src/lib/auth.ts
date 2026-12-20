@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { apiBaseUrl } from "@/lib/api";
+import { ApiError, problemOf } from "@/lib/api-problem";
 import type { Locale } from "@/lib/i18n";
 import { randomId } from "@/lib/random-id";
 import { timeoutSignal } from "@/lib/timeout";
@@ -30,17 +31,7 @@ type Access = { accessToken: string; accessExpiresAt: string; user: SessionUser 
 
 type TabMessage = { type: "signed-in"; access: Access } | { type: "signed-out" };
 
-/** An API problem (03 §4.2). `status` 0 with code `network` means the API could not be reached. */
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly retryAfterSeconds: number | null,
-  ) {
-    super(code);
-    this.name = "ApiError";
-  }
-}
+export { ApiError, type FieldProblem } from "@/lib/api-problem";
 
 /** The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in form collects them. */
 const REQUIRED_CONSENTS = ["TERMS", "PRIVACY", "AGE_18_PLUS"] as const;
@@ -172,18 +163,6 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
   return response;
 }
 
-async function problemOf(response: Response): Promise<ApiError> {
-  const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
-  let code = "unknown";
-  try {
-    const body = (await response.json()) as { code?: unknown };
-    if (typeof body.code === "string") code = body.code;
-  } catch {
-    // Not problem+json (a proxy error page): keep "unknown".
-  }
-  return new ApiError(response.status, code, Number.isNaN(retryAfter) ? null : retryAfter);
-}
-
 async function withToken(path: string, options: CallOptions = {}): Promise<Response> {
   const token = await accessToken();
   if (token === null) throw new ApiError(401, "unauthenticated", null);
@@ -218,10 +197,10 @@ export async function postAsGuestOrUser(
   });
 }
 
-/** A signed-in change: a DELETE, or a PUT or POST with a JSON body (and a step-up token). */
+/** A signed-in change: a DELETE, or a PUT, PATCH or POST with a JSON body (and a step-up token). */
 export function sendWithSession(
   path: string,
-  method: "DELETE" | "PUT" | "POST",
+  method: "DELETE" | "PUT" | "PATCH" | "POST",
   body?: unknown,
   headers?: Record<string, string>,
 ): Promise<Response> {
