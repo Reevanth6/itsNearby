@@ -838,6 +838,26 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-054 Android provider mode (design reviewed, DEC-059; backend additions on `st-054-backend`, 2026-12-20)
+
+- **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
+  d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
+  `ProviderDashboardWriteTestBase.SetLiveAsync`, which adds one. The DELETE takes none (a second clear clears
+  nothing).
+- **The live-status tag is the raw row's `set_at`** (`LiveStatusTags`), also for a listing nobody manages, whose
+  status the reads hide. Only the provider's set and clear write `branch_live_status` today. An EXPIRED sweep
+  (ARC-04.8, dropped by ST-053 §14) would change the tag and turn every queued change for that branch into a 412:
+  decide that case with the sweep.
+- **`If-Match` on API-40.12 is optional and only the phone's queue sends it.** Online taps, on the web and the phone,
+  send none, so the last tap wins as before (architect F3).
+- **`/me` and every sign-in answer run one or two more reads** for `hasProviderOnboarding`: an indexed claim check,
+  then the draft creator's rule (`ProviderScope.CreatedOpenDraftAsync`, which asks Identity about owners).
+- **Tests:** `AuthTestHost.SendSignedInAsync` adds headers without validation, so a test can send a malformed one;
+  `ClaimSteps` holds the submitted-claim and decision steps the claim tests share.
+- **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,
+  `GET /v1/provider/branches/{id}/schedule`, MeDto `hasProviderOnboarding` (ARC-07.7.1) and ClaimDto's
+  `respondBy`, `appealUntil` and `decisionFinal`.
+
 ### ST-053 provider dashboard (slices a1, a2, b0a and b0b built, b on `st-053-slice-b`, 2026-12-19)
 
 - **Slice b (design §25): the web pages `/provider`, `/provider/b/{id}` and `…/profile`.**

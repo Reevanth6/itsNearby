@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -40,9 +41,20 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
     /// invitations (DEC-020, ST-102); business roles arrive with provider claims (ST-050), and only those give
     /// provider access (ARC-07.7: the mode switch).
     /// </summary>
-    public static MeDto ToMe(UserRow user, IReadOnlyList<RoleDto> roles) =>
+    public static MeDto ToMe(UserRow user, IReadOnlyList<RoleDto> roles, bool isProviderOnboarding) =>
         new(user.Id, PhoneNumbers.Mask(user.Phone), user.DisplayName, user.PreferredLocale, roles,
-            HasProviderAccess: roles.Any(role => BusinessRoles.All.Contains(role.Role)));
+            HasProviderAccess: roles.Any(role => BusinessRoles.All.Contains(role.Role)), isProviderOnboarding);
+
+    /// <summary>
+    /// MeDto from the user's roles and Provider's onboarding answer (ARC-07.7.1, through Provider.Contracts:
+    /// ARC-02.1), read on the caller's connection and transaction.
+    /// </summary>
+    public static async Task<MeDto> MeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        UserRow user, IProviderOnboarding onboarding, CancellationToken ct)
+    {
+        var roles = await RolesAsync(connection, transaction, user.Id, ct);
+        return ToMe(user, roles, await onboarding.IsOnboardingAsync(connection, user.Id, ct));
+    }
 
     /// <summary>The user's ACTIVE role assignments, in a stable order.</summary>
     public static async Task<IReadOnlyList<RoleDto>> RolesAsync(NpgsqlConnection connection,

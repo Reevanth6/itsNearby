@@ -754,3 +754,7 @@ developer got wrong, and the check that would have caught it.
   leans on (Idem, If-Match, a field, a limit), the design cites the file and line that does it, read for this
   design, not the requirement's table. *(architect review of the ST-054 design, 2026-12-20: the draft said API-40.12
   honours an Idempotency-Key; 03 marks it so, but the built endpoint reads no key)*
+- **A file put back after a deliberate break is newer than the build that broke it.** Check: a break-and-test script
+  touches each restored file (`os.utime`) and ends with a `--no-incremental` build, and the new tests pass on that
+  build before any result is trusted. *(ST-054 backend, 2026-12-20: `shutil.move` restored files with their older
+  time, MSBuild kept the broken binaries, and the later checks and a test run ran on them)*

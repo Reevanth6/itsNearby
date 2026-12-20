@@ -28,7 +28,8 @@ public sealed class BranchListApiTests(PostgresFixture database) : ProviderDashb
         Assert.Equal([storefrontId, ready.BranchId], items.Select(item => item.GetProperty("id").GetGuid()));
         Assert.All(items, item => Assert.Equal(
         [
-            "hasHours", "id", "liveStatus", "localityName", "locationReview", "locationType", "name", "nameKn",
+            "hasHours", "id", "liveStatus", "liveStatusTag", "localityName", "locationReview", "locationType", "name",
+            "nameKn",
             "publishBlockers", "status", "version"
         ], NamesOf(item)));
         var listed = items[0];

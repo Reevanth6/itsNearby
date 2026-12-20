@@ -210,7 +210,13 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
                    claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt,
                    CASE WHEN claim.status = 'REJECTED' THEN claim.decision_note END AS decisionNote,
                    CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END AS infoRequested,
-                   {ClaimAppeals.IsAppealableSql} AS appealable
+                   {ClaimAppeals.IsAppealableSql} AS appealable,
+                   CASE WHEN claim.status = 'INFO_REQUESTED' THEN
+                     (SELECT max(asked.occurred_at) FROM provider.claim_status_history asked
+                      WHERE asked.claim_id = claim.id AND asked.to_status = 'INFO_REQUESTED')
+                     + make_interval(days => @infoRequestDays) END AS respondBy,
+                   CASE WHEN {ClaimAppeals.IsAppealableSql}
+                     THEN claim.decided_at + make_interval(days => @appealWindowDays) END AS appealUntil
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.id = @claimId AND claim.claimant_user_id = @caller;
@@ -227,7 +233,10 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             JOIN provider.claims claim ON claim.id = evidence.claim_id
             WHERE evidence.claim_id = @claimId AND claim.claimant_user_id = @caller
             ORDER BY evidence.created_at, evidence.id;
-            """, new { claimId, caller, appealWindowDays = review.AppealWindowDays }, cancellationToken: ct));
+            """, new
+        {
+            claimId, caller, appealWindowDays = review.AppealWindowDays, infoRequestDays = review.InfoRequestDays
+        }, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
             .Select(row => new ClaimHistoryDto(row.Status, Utc(row.At))).ToList();
@@ -238,7 +247,9 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
             new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
-            claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable, history,
+            claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable,
+            UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealUntil),
+            DecisionFinal: claim.Status == ClaimStatuses.Rejected && !claim.Appealable, history,
             Utc(claim.CreatedAt));
     }
 
@@ -247,7 +258,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
         string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? DecisionNote,
-        string? InfoRequested, bool Appealable);
+        string? InfoRequested, bool Appealable, DateTime? RespondBy, DateTime? AppealUntil);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt);
@@ -259,6 +270,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
     // Npgsql reads timestamptz as a UTC DateTime.
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+    private static DateTimeOffset? UtcOrNull(DateTime? value) => value is { } moment ? Utc(moment) : null;
 
     private sealed record ClaimantScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller);
 

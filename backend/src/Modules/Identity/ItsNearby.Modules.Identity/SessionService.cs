@@ -1,6 +1,7 @@
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
@@ -13,7 +14,8 @@ public sealed record SessionClient(string ClientType, string? DeviceId, byte[]? 
 /// means it was stolen or replayed, so the whole family is revoked (T-02 account takeover).
 /// </summary>
 public sealed class SessionService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
-    AccessTokens accessTokens, SessionOptions options, IAuditLog audit, IAuditActors actors)
+    AccessTokens accessTokens, SessionOptions options, IAuditLog audit, IAuditActors actors,
+    IProviderOnboarding onboarding)
 {
     private const string RotatedReason = "ROTATED";
     private const string ReuseReason = "REFRESH_REUSE";
@@ -166,9 +168,9 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             staffSeenAt = seed.StaffSeenAt
         }, scope.Transaction, cancellationToken: ct));
 
-        var roles = await UserAccounts.RolesAsync(scope.Connection, scope.Transaction, seed.User.Id, ct);
         return new SignedIn(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt,
-            UserAccounts.ToMe(seed.User, roles), seed.IsNewUser);
+            await UserAccounts.MeAsync(scope.Connection, scope.Transaction, seed.User, onboarding, ct),
+            seed.IsNewUser);
     }
 
     /// <summary>

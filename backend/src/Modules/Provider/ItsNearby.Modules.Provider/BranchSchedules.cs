@@ -14,15 +14,19 @@ public sealed record ProviderSpecialHoursDto(Guid Id, DateOnly DateFrom, DateOnl
 public sealed record BranchLiveStatusDto(string Status, DateTimeOffset SetAt, DateTimeOffset ExpiresAt,
     bool IsCurrent);
 
-/// <summary>What the hours, special-hours and live-status editors start from (ST-053 §14, architect F8).</summary>
+/// <summary>
+/// What the hours, special-hours and live-status editors start from (ST-053 §14, architect F8), with the live-status
+/// tag a queued change sends back (ST-054 design §9.2 item 2).
+/// </summary>
 public sealed record BranchSchedule(IReadOnlyList<RegularHoursDto> RegularHours,
-    IReadOnlyList<ProviderSpecialHoursDto> SpecialHours, BranchLiveStatusDto? LiveStatus);
+    IReadOnlyList<ProviderSpecialHoursDto> SpecialHours, BranchLiveStatusDto? LiveStatus, string LiveStatusTag);
 
 /// <summary>
 /// API-40.7's read of a branch's hours, special hours and live status, in one round trip (ST-053 design §14,
 /// architect F8). Special hours start today in Asia/Kolkata: a past row is history, not something to edit. The live
 /// status follows the profile's rule (<see cref="ProfileBuilder.LiveStatus"/>): none for a listing nobody manages
-/// (D037); <c>set_by</c> and the note are never read. Times are read as <c>interval</c>, which holds 24:00.
+/// (D037), though its tag is the raw row's; <c>set_by</c> and the note are never read. Times are read as
+/// <c>interval</c>, which holds 24:00.
 /// </summary>
 public static class BranchSchedules
 {
@@ -57,7 +61,8 @@ public static class BranchSchedules
             .ToList();
         var special = (await results.ReadAsync<SpecialHoursEditRow>()).Select(row => row.ToDto()).ToList();
         var liveStatus = await results.ReadSingleOrDefaultAsync<LiveStatusEditRow>();
-        return new BranchSchedule(regular, special, LiveStatusOf(liveStatus, now));
+        return new BranchSchedule(regular, special, LiveStatusOf(liveStatus, now),
+            LiveStatusTags.Of(liveStatus?.SetAt));
     }
 
     private static BranchLiveStatusDto? LiveStatusOf(LiveStatusEditRow? row, DateTimeOffset now)

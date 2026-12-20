@@ -117,8 +117,9 @@ internal sealed class AuthTestHost : IAsyncDisposable
         if (accessToken is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         if (body is not null) request.Content = JsonContent.Create(body);
+        // Without validation, so a test can send a header the API must refuse (an unquoted If-Match).
         foreach (var (name, value) in headers ?? new Dictionary<string, string>())
-            request.Headers.Add(name, value);
+            Assert.True(request.Headers.TryAddWithoutValidation(name, value), name);
         return Client.SendAsync(request);
     }
 

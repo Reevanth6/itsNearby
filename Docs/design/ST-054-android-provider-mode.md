@@ -242,3 +242,21 @@ and this section differ, this section holds; where this section is silent, the r
 The product owner's AC-W1..W3, AC-m1.1..10, AC-m2.1..12 and AC-m3.1..7 are the story's criteria, each cited by a test.
 AC-m1.2 and AC-m2.4 need tests that fail on §1–§8 as first written. Order: the backend additions (9.2) first, then m1,
 m2, m3; each slice is a PR.
+
+### 9.7 As built: the backend additions (branch `st-054-backend`, 2026-12-20)
+
+- Items 1 and 2: `LiveStatusTags` (the tag, from the raw row's `set_at`, or `none`; `If-Match` parsed as one quoted
+  tag, else 400), checked in `LiveStatusService.LockAsync` under the branch lock and before the business's state, so a
+  stale queued change is told 412 even when the business has since closed. The tag is in API-40.12's answer
+  (`tag`), API-40.7 and API-40.6b (`liveStatusTag`) and the schedule read.
+- Item 3: `GET /v1/provider/live-status-options` from `ProviderDashboardOptions`: `DefaultHours` unset follows the
+  durations (2 h when offered, else the first), and `Provider:LiveStatusQueue:AskAfterMinutes` (15, at most the cap)
+  is `queuedChangeAskAfterMinutes`.
+- Item 4: `GET /v1/provider/branches/{id}/schedule` (`BranchScheduleReadService`), for whoever may set the live
+  status; one repeatable-read snapshot on the database's clock; `isOpenNow` from yesterday's and today's hours,
+  `untilClosingEndsAt` as a set would store it; the version as ETag; no address or point.
+- Items 5 and 6: ClaimDto's `respondBy`, `appealUntil`, `decisionFinal`; MeDto `hasProviderOnboarding` through
+  `IProviderOnboarding` (Provider.Contracts), in `/me` and in every sign-in and refresh answer.
+- Tests: `LiveStatusTagsTests`, `LiveStatusRulesTests`, `LiveStatusPreconditionTests`, `BranchScheduleApiTests`,
+  `ProviderOnboardingTests`.
+

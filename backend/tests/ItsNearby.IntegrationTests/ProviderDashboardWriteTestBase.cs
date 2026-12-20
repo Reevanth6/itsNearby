@@ -34,12 +34,30 @@ public abstract class ProviderDashboardWriteTestBase(PostgresFixture database) :
     protected static object Closed(DateOnly from, DateOnly to, string? note = null) =>
         new { dateFrom = $"{from:yyyy-MM-dd}", dateTo = $"{to:yyyy-MM-dd}", kind = "CLOSED", note };
 
+    /// <summary>
+    /// API-40.12 PUT with a fresh Idempotency-Key (ST-054 design §9.2 item 1), and the extra headers given (If-Match).
+    /// </summary>
     private protected static Task<HttpResponseMessage> SetLiveAsync(ProviderApiTestHost host, string token,
-        Guid branchId, object body) => host.SendAsync(HttpMethod.Put, LiveStatusPath(branchId), token, body);
+        Guid branchId, object body, IReadOnlyDictionary<string, string>? headers = null)
+    {
+        var sent = new Dictionary<string, string>(headers ?? new Dictionary<string, string>())
+        {
+            ["Idempotency-Key"] = Guid.NewGuid().ToString()
+        };
+        return host.SendAsync(HttpMethod.Put, LiveStatusPath(branchId), token, body, sent);
+    }
 
     private protected static Task<HttpResponseMessage> SetOperationalAsync(ProviderApiTestHost host, string token,
         Guid businessId, int version, object body) =>
         host.SendAsync(HttpMethod.Post, OperationalStatusPath(businessId), token, body, IfMatch(version));
+
+    /// <summary>A ready branch of a business someone manages (D037), as a claim approval leaves it.</summary>
+    private protected async Task<ReadyBranch> ManagedBranchAsync(ProviderApiTestHost host)
+    {
+        var ready = await ReadyBranchAsync(host);
+        await SetManagementAsync(ready.BusinessId, "MANAGED");
+        return ready;
+    }
 
     protected async Task<int> BusinessVersionAsync(Guid businessId) =>
         await ScalarAsync<int>("SELECT version FROM provider.businesses WHERE id = @id", businessId);

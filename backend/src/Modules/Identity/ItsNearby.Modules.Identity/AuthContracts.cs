@@ -32,9 +32,13 @@ public sealed record LogoutRequest(bool? AllDevices)
 /// <summary>A role in MeDto (API-10.7). Explicit allowlist (ARC-02.5); filled from role assignments (ST-011).</summary>
 public sealed record RoleDto(string Role, Guid? BusinessId, Guid? BranchId, IReadOnlyList<string> Permissions);
 
-/// <summary>MeDto (API-10.7): the phone only masked, never phone_e164 (ARC-02.5).</summary>
+/// <summary>
+/// MeDto (API-10.7): the phone only masked, never phone_e164 (ARC-02.5). <see cref="HasProviderOnboarding"/> is
+/// ARC-07.7.1 (DEC-059 item 3): the user created an open draft or holds an open claim, so the apps open provider mode
+/// for them too; which business or claim is never said here (security review ST-054).
+/// </summary>
 public sealed record MeDto(Guid Id, string PhoneMasked, string? DisplayName, string PreferredLocale,
-    IReadOnlyList<RoleDto> Roles, bool HasProviderAccess);
+    IReadOnlyList<RoleDto> Roles, bool HasProviderAccess, bool HasProviderOnboarding);
 
 /// <summary>
 /// API-10.3 and API-10.4 200 body. RefreshToken is null for web clients: theirs is in the refresh cookie (DEC-009).

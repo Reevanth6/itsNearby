@@ -92,6 +92,10 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 /// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
 /// (design §6). A rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
 /// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
+/// The dates come from the server's settings, so no client hard-codes them (ST-054 design §9.2 item 5, UX M4):
+/// <see cref="RespondBy"/>, while information is requested, is when the claim expires unanswered;
+/// <see cref="AppealUntil"/>, while it is appealable, is when the appeal window closes; <see cref="DecisionFinal"/> is
+/// a rejection that can't be appealed (the window has passed, it was appealed, or another claim won).
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -105,6 +109,9 @@ public sealed record ClaimDto(
     string? DecisionNote,
     string? InfoRequested,
     bool Appealable,
+    DateTimeOffset? RespondBy,
+    DateTimeOffset? AppealUntil,
+    bool DecisionFinal,
     IReadOnlyList<ClaimHistoryDto> History,
     DateTimeOffset CreatedAt);
 
