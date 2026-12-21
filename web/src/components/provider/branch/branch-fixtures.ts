@@ -1,6 +1,7 @@
 import type { ProviderBranch } from "@/lib/branches-api";
 
-// ST-053 slice c1: an API-40.7 branch as the tests start from: a shop with its location.
+// ST-053 slices c1, c2: an API-40.7 branch as the tests start from: a shop with its location and
+// one phone.
 
 export function aProviderBranch(overrides: Partial<ProviderBranch> = {}): ProviderBranch {
   return {
@@ -19,6 +20,8 @@ export function aProviderBranch(overrides: Partial<ProviderBranch> = {}): Provid
     isLocationApproximate: true,
     locationReview: null,
     privateAddress: null,
+    serviceAreas: [],
+    contacts: [{ kind: "PHONE", value: "+919876543210", isPrimary: true, isPublic: true }],
     version: 3,
     ...overrides,
   };

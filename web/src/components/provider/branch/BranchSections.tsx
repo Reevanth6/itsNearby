@@ -27,8 +27,8 @@ import { useBranchSection } from "./useBranchSection";
 import type { BranchWrites } from "./useBranchWrites";
 
 // SCR-WP-06's sections that slice c1 builds (ST-053; design §12, §33.3): the name, the type (fixed
-// once added), a shop's location and a service-area provider's private address. Each saves at
-// the page's latest version (architect m1, Q2).
+// once added), a shop's location and a service-area provider's private address; and the props
+// and the form every section shares (c2's too). Each saves at the page's latest version (m1, Q2).
 
 export type SectionProps = {
   branch: ProviderBranch;
@@ -36,7 +36,11 @@ export type SectionProps = {
   reloads: number;
   /** Sends the section's changes at the page's latest version. */
   update: (changes: BranchChanges, guard: CallGuard) => ReturnType<typeof updateBranch>;
+  /** The branch's id and the page's latest version, for c2's writes (m1). */
+  current: () => Pick<ProviderBranch, "id" | "version">;
   onSaved: (next: ProviderBranch) => void;
+  /** Takes the part of the branch a c2 save answers (its areas or contacts, and the version). */
+  amend: (changes: Partial<ProviderBranch>) => void;
   onReload: () => void;
 };
 
@@ -187,7 +191,7 @@ function useAddressSection(props: SectionProps, name: string) {
 type Section = ReturnType<typeof useBranchSection<NameValues>>;
 
 /** A section's `h2` and its form, with the save button and its lines (U58). */
-function SectionForm(props: {
+export function SectionForm(props: {
   id: string;
   title: ProviderCopyKey;
   section: Pick<Section, "form" | "isStale" | "isSaved" | "isSending" | "hasChanges">;

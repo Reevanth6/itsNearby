@@ -935,3 +935,23 @@ developer got wrong, and the check that would have caught it.
 - **Code that moves takes its regression tests with it.** Check: when a test file or a test is deleted with the code
   it covered, search the deleted tests' names for review IDs (`S-n`, `BUG-nnn`) and write each again against the new
   code, seen failing. *(same review, S-17: m1 S-2's test went with `QuickStatusNotifier`)*
+- **A client component imports nothing that reaches the server.** Check: after adding an import to a
+  `"use client"` file (or a module it imports), run `rm -rf .next && pnpm build` before the e2e; Vitest passes a
+  client import of `next/headers` (through `server-api`), and only `next build` refuses it. Keep what a client needs
+  in a module with no server import, as `lib/profile-names.ts`. *(ST-053 c2, 2026-12-21: `PreviewSection` imported
+  the name helpers from `profile-api`, and the build failed after the unit suite passed)*
+- **A web page that keeps an Idem write's answer knows what a replay leaves out.** Check: for each Idem endpoint
+  whose replay is shaped (S-53's `WithoutPrivateAddress`), the page that takes its answer keeps the fields the shape
+  drops from its own read, or reads again, and a test hands it the replayed shape. *(security review of ST-053 c2,
+  S-65, 2026-12-21: a replayed publish emptied the page's private address)*
+- **A scan for leaked fields judges by what the page knows, not by what the body says.** Check: a check that a body
+  holds no private field takes its rules (the branch's type, the caller) from the page's own read, refuses a body
+  that disagrees with it, and matches key names in any case and under their usual synonyms (`latitude`,
+  `addressLine1`). *(same review, S-66)*
+- **A refusal read as "maybe already done" names the codes that can mean it.** Check: a path that turns a
+  refusal into a re-read (a 412, "not published") matches the status and the API's code for that one case, and a
+  test sends another refusal of the same status (`forbidden`) and sees it said as it came, with no read. *(architect
+  hook review of ST-053 c2, 2026-12-21: every refused hide said "changed by someone else")*
+- **A cast a comment defends becomes a check.** Check: no `as` on a state or an answer that "can't be" another shape;
+  narrow it, and when the other shape is unreachable from the UI, put the narrowing in a small exported function
+  with its own unit test, so the 100 % gate still holds. *(same review: `amend`'s `as { value: ProviderBranch }`)*

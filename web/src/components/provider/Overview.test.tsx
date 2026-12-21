@@ -120,6 +120,26 @@ describe("Overview", () => {
     ]);
   });
 
+  it("ST-053 c2: links each attention row to its branch's page", async () => {
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [
+        aBranch({ hasHours: false }),
+        aBranch({ id: "branch 2", name: "Indiranagar", hasHours: false }),
+      ],
+    });
+    await renderOverview();
+    expect(screen.getByRole("link", { name: "Jayanagar: add opening hours" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1",
+    );
+    // The id is part of a path, so it is encoded (S-57: the page checks it is this business's).
+    expect(screen.getByRole("link", { name: "Indiranagar: add opening hours" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch%202",
+    );
+  });
+
   it.each([
     ["REJECTED", "Not approved."],
     ["PENDING", "Being checked. This usually takes up to 3 working days."],

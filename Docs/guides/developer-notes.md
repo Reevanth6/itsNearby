@@ -939,8 +939,18 @@ Remove a story's section once its items are done.
   the signatures allow); MINOR `mobile/lib/core/provider/provider_api.dart:44` `myClaims` stops after 10 pages
   without saying so (log or report the cap); NIT `LiveStatusTags.cs:73` uses `version_conflict` for the tag's 412
   (check API-01.3's table).
+- **Open for ST-054, from the same hook reviewing main's ST-054 m2a code in ST-053 c2's merge (2026-12-21), not
+  fixed there:** MINOR `provider_api.dart:89` `sendQueued` resends a queued tap with its key plus an `If-Match`
+  from before the change; confirm API-40.12 answers a replay before it checks the precondition, or the phone drops
+  its own change as "changed elsewhere". MINOR `app_kn.arb:254`: `mpStatus*` (11 keys), `mpA11y*` (3),
+  `mpCommonDismiss` and `mpTodayWaitingCount` have no Kannada (AC-m2.12; add them or record the gap for
+  ux-localization). MINOR `provider_models.dart:117` reads `liveStatusTag` with `as String`, so a backend without it
+  fails Today's whole list (a contract test, or deploy the backend first). NITs: `_tooManyRequestsStatus` defined
+  three times; `schedule.untilClosingEndsAt!` in `live_status_screen.dart:121` (bind it with a pattern).
+  Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
+  runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
+### ST-053 provider dashboard (slices a1 to f and c1 merged; c2 on `st-053-slice-c2`, 2026-12-21)
 
 - **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
   not fixed there:**
@@ -986,8 +996,36 @@ Remove a story's section once its items are done.
     the error; the customer site doesn't pass it.
   - **Test files:** `BranchPage.test.tsx` (page and name) and `BranchPage.location.test.tsx` share
     `branch-test-kit.tsx`; each must repeat the `vi.mock` block, which can't be shared.
-  - **c2 still to come:** service area, contacts, publish/unpublish/archive with S-53's publish half, the preview,
-    and the overview's links to a branch.
+
+- **Slice c2 (design §35): service area, contacts, publish/unpublish/archive, the preview, overview links.**
+  - **A client component must not import `@/lib/profile-api`**: it reaches `server-api` and `next/headers`, which
+    Vitest accepts and `next build` refuses. The name helpers a client needs live in `lib/profile-names.ts`
+    (`namesOf`, `categoryName`, `isBusinessClosed`), re-exported by `profile-api`. After moving an import, run
+    `rm -rf .next && pnpm build` before the e2e.
+  - **The KN copy tables are `// prettier-ignore`**, wrapped by hand to stay within 100 columns; keep the ignore
+    when editing them.
+  - **`useBusinessBranches` keeps its last answer** while it reloads the same business and language (it re-reads on
+    the branch version, its `revision` argument), so the switcher doesn't empty after each save.
+  - **The publish Idempotency-Key is kept per branch version**: a retry after a lost answer reuses it, and a new
+    version gets a new one. A hide that gets a 412 or a refusal reads the branch again (HIDDEN counts as done); an
+    archive that gets a 404, or a 412 then a 404 on the read, counts as done (m5).
+  - **The preview refuses itself** when the raw answer holds a private address field or a point it may not hold,
+    or names another location type than API-40.7's (`privateFieldsOf`, S-55, S-66); the point rule follows the
+    page's type, never the body's. It logs the field paths, never their values. A new field in `PublicBranchDto`
+    is not drawn until `previewOf` lists it, and one named like an address or a point (`address*`, `latitude`,
+    `geom`…) refuses the preview: rename it or change the pattern.
+  - **A publish answer keeps the page's private address** (S-65): a replayed one holds none (S-53).
+  - **`locality_boundary_missing` names its locality in English only**, so the web shows a generic line without
+    the name (§35 item 8); a KN name in the problem's details would let it say which.
+  - **Test files:** area, contacts, publish, manage and preview each have their own `BranchPage.*.test.tsx`;
+    `standInForDialogs()` in `branch-test-kit.tsx` stands in for `showModal`, and a test must call `cleanup()`
+    before dropping the stand-ins.
+  - **Publish, hide and archive show by `business.profile.edit`** (`PUBLISH_PERMISSION = CREATE_BRANCH_PERMISSION`,
+    the permission API-40.13 and 40.14 check today). If the API gives publishing its own permission, change it here
+    too (an architect follow-up, 2026-12-21).
+  - **Two architect NITs not taken** (2026-12-21): `LocalityList.add` casts `LocalitySearch`'s choice and the
+    sheet's confirm casts `reason`; narrowing either would add a branch no user can reach (the search offers only
+    localities; the button is disabled with no reason) against the 100 % gate.
 
 
 - **Slice f (design §31): the web's claim wizard, claim page and CSP.**

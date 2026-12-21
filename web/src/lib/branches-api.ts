@@ -45,6 +45,22 @@ export type PrivateAddress = {
   pincode: string;
 };
 
+/**
+ * An area a branch serves, as API-40.7 and 40.8 read it back: never a centre or a shape (LOC-05).
+ * A radius names the locality it is drawn around; a drawn POLYGON has neither (§33.8 M1).
+ */
+export type ServiceArea = {
+  kind: string;
+  radiusKm: number | null;
+  localityIds: string[] | null;
+  aroundLocalityId: string | null;
+  localities?: LocalityName[] | null;
+  aroundLocality?: LocalityName | null;
+};
+
+/** A contact as its owner reads it back, with whether customers see it (ST-041 S-5). */
+export type BranchContact = { kind: string; value: string; isPrimary: boolean; isPublic: boolean };
+
 /** API-40.7: a branch as the people who run it see it; only the fields these pages use. */
 export type ProviderBranch = {
   id: string;
@@ -63,6 +79,8 @@ export type ProviderBranch = {
   isLocationApproximate: boolean;
   locationReview: LocationReview | null;
   privateAddress: PrivateAddress | null;
+  serviceAreas: ServiceArea[];
+  contacts: BranchContact[];
   version: number;
 };
 
@@ -211,11 +229,11 @@ export function branchRefusalOf(error: unknown): BranchRefusal {
   }
 }
 
-function branchPath(branchId: string): string {
+export function branchPath(branchId: string): string {
   return `${BRANCHES}/${encodeURIComponent(branchId)}`;
 }
 
-async function attempt<T>(call: () => Promise<T>): Promise<BranchOutcome<T>> {
+export async function attempt<T>(call: () => Promise<T>): Promise<BranchOutcome<T>> {
   try {
     return { status: "found", value: await call() };
   } catch (error) {
@@ -224,19 +242,19 @@ async function attempt<T>(call: () => Promise<T>): Promise<BranchOutcome<T>> {
 }
 
 /** An answer of another shape is a fault, not a refusal: warned of, shown unavailable (CS-17). */
-function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
+export function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Branch answer could not be read");
   throw new Error("Unexpected branch answer");
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-const isText = (value: unknown): value is string => typeof value === "string";
-const isTextOrNull = (value: unknown): boolean => value === null || isText(value);
-const isNumber = (value: unknown): value is number =>
+export const isText = (value: unknown): value is string => typeof value === "string";
+export const isTextOrNull = (value: unknown): boolean => value === null || isText(value);
+export const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
 function isPoint(value: unknown): value is { lat: number; lon: number } {
@@ -247,7 +265,7 @@ function isLocation(value: unknown): boolean {
   return value === null || (isPoint(value) && isTextOrNull((value as BranchLocation).addressText));
 }
 
-function isLocality(value: unknown): boolean {
+export function isLocality(value: unknown): boolean {
   return (
     value === null ||
     (isObject(value) && isText(value.id) && isText(value.name) && isTextOrNull(value.nameKn))
@@ -272,7 +290,38 @@ function isPrivateAddress(value: unknown): boolean {
   );
 }
 
-function isProviderBranch(value: unknown): value is ProviderBranch {
+const isList = (value: unknown, isItem: (item: unknown) => boolean): boolean =>
+  Array.isArray(value) && value.every(isItem);
+
+function isServiceArea(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isText(value.kind) &&
+    (value.radiusKm === null || isNumber(value.radiusKm)) &&
+    (value.localityIds === null || isList(value.localityIds, isText)) &&
+    isTextOrNull(value.aroundLocalityId) &&
+    (value.localities === undefined ||
+      value.localities === null ||
+      isList(value.localities, isLocality)) &&
+    (value.aroundLocality === undefined || isLocality(value.aroundLocality))
+  );
+}
+
+export function isContact(value: unknown): value is BranchContact {
+  return (
+    isObject(value) &&
+    isText(value.kind) &&
+    isText(value.value) &&
+    typeof value.isPrimary === "boolean" &&
+    typeof value.isPublic === "boolean"
+  );
+}
+
+export function isServiceAreaList(value: unknown): value is ServiceArea[] {
+  return isList(value, isServiceArea);
+}
+
+export function isProviderBranch(value: unknown): value is ProviderBranch {
   return (
     isObject(value) &&
     ["id", "businessId", "name", "locationType", "status"].every((key) => isText(value[key])) &&
@@ -285,7 +334,9 @@ function isProviderBranch(value: unknown): value is ProviderBranch {
     isLocation(value.publicLocation) &&
     (value.locality === undefined || isLocality(value.locality)) &&
     isReview(value.locationReview) &&
-    isPrivateAddress(value.privateAddress)
+    isPrivateAddress(value.privateAddress) &&
+    isServiceAreaList(value.serviceAreas) &&
+    isList(value.contacts, isContact)
   );
 }
 

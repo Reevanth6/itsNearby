@@ -3277,3 +3277,47 @@ What §33.10's c1 half became, and where the build departs from it.
     LOW, all fixed in c1 as that file's "how each finding was handled" says. Architect hook review of the commit:
     APPROVE WITH CHANGES; the two MINOR findings (an unbounded names read after a write, an opt-in replay shape)
     and the duplicated permission NIT fixed in the next commit, the linear locality lookup NIT not taken.
+
+## 35. Slice c2 as built (2026-12-21)
+
+1. **Service area** (§33.10 item 6, M1). `ServiceAreaSection` (`#branch-area`) sets a branch's service area as a
+   radius and a list of localities (API-40.8). The page checks each area first (`areaProblems` in
+   `branch-settings-form.ts`), as the API's 400s name no field. A branch whose areas were drawn elsewhere shows
+   "Drawn area"; saving over it first asks in a `ConfirmSheet` (M1), and Keep sends nothing. When the answer
+   says the public summary was trimmed, a note says so.
+2. **Contacts** (S-59). `ContactsSection` (`#branch-contacts`): phones (`^(\+91[6-9][0-9]{9}|\+9180[0-9]{8})$`),
+   which one is WhatsApp (it must be one of the phones), and an email with its own "show to customers" box.
+   The email always carries `isPublic`, and a changed address is not public until the owner ticks the box again;
+   phones carry none, as API-40.9 refuses a private phone. Removing the WhatsApp phone clears the choice.
+3. **Publish** (§33.10 item 7, m2). `PublishSection` (`#branch-publish`) publishes with an Idempotency-Key kept
+   per branch version, so a retry after a lost answer reuses it and a new version gets a new one. A 422 lists its
+   checks; each links to the section that fixes it, or to the business or profile page for the business's own
+   checks; an unknown code reads "Something else needs fixing".
+4. **Unpublish and archive** (m5). `ManageSection` (`#branch-manage`) asks for a reason in a sheet. A hide that
+   gets a 412 or a refusal reads the branch again, and a branch already HIDDEN counts as done. An archive that gets
+   a 404, or a 412 followed by a 404 on the read, counts as done and opens the branches list.
+5. **Preview** (§33.10 item 8, S-54, S-55, M3). `PreviewSection` (`#branch-preview`) reads
+   `GET …/public-preview` (§14) keyed by person, branch and locale, again after each saved version, and
+   aborts a late answer (m6). Only the allowlist in `previewOf` is drawn, and contacts are plain text, not links
+   (S-54). `privateFieldsOf` walks the raw answer: a private address field, or a point on a `SERVICE_AREA_ONLY`
+   branch, refuses the whole preview and logs the field paths only (S-55).
+6. **Overview** (§33.10 item 8). Each attention row links to its branch (`branchPath`).
+7. **Shared pieces.** `useBusinessBranches` re-reads on the branch version and keeps its last answer while
+   reloading the same business and language, so the switcher doesn't flicker. The name helpers moved from
+   `profile-api.ts` to `profile-names.ts`, which a client component can import (`profile-api` reaches
+   `next/headers`, and only `next build` says so).
+8. **Departure.** The API's `locality_boundary_missing` refusal names the locality in English only, so the web
+   shows a generic line without the name.
+9. **Copy** in `copy-branch-settings.ts` (`wp.area`, `wp.contacts`, `wp.publish`, `wp.preview`); KN DEC-031 drafts.
+10. **Tests.** Web unit suite at 100 % line and branch coverage (2,638 tests); e2e 160 passed. Every new test
+    was broken and seen to fail (22 cases: S-55's private keys and the LOC-05 point, the allowlist, S-59's
+    untick, M1, the m1 versions, m5's hide and archive, the key per version, the m2 links, m6, S-54's plain
+    contacts, the overview link and others). The e2e "AC-c8, AC-c6" was seen to fail with line 1 drawn in the
+    preview.
+11. **Security code review** (`Docs/security/reviews/ST-053.md`, slice c2): APPROVE WITH CHANGES, S-65 and S-66
+    LOW, both fixed in c2: a publish answer keeps the page's private address (a replay holds none), and the preview
+    takes the branch's location type from API-40.7, refuses a body naming another, and scans a wider set of keys.
+    The area sheet now stays open on a refusal and says it there.
+12. **Architect hook review** of the commit: APPROVE WITH CHANGES. Both MINOR findings fixed in the next commit:
+    a refused hide reads the branch again only for a 412 or "not published", and `amend` is the tested function
+    `amended`, which leaves a read that holds no branch as it is. The two cast NITs are not taken (developer notes).

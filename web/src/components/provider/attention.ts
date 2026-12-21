@@ -3,8 +3,8 @@ import type { Locale } from "@/lib/i18n";
 import type { BranchSummary } from "@/lib/provider-api";
 
 // The overview's "Needs your attention" list (ST-053 slice b; design §12 SCR-WP-01, §17.3, §20
-// U4; AC-b3, AC-b4), from API-40.6b alone. Each row is plain text with the branch's name until
-// slice c's branch pages exist to link to.
+// U4; AC-b3, AC-b4), from API-40.6b alone. Each row names its branch, and the overview links it to
+// the branch's page (slice c2, §33.2).
 
 const MINUTE_MS = 60_000;
 const HOUR_MINUTES = 60;
