@@ -942,6 +942,16 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
 
+- **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
+  not fixed there:**
+  - MAJOR `BranchEndpoints.cs:241`: `VocabularyAfterTheWriteAsync` catches only the bound's
+    `OperationCanceledException`. Any other failure while localities are named after the commit (a taxonomy reload
+    that throws) frees the Idempotency-Key, so the client's retry creates a second branch and a second sealed
+    address, which S-62 says can't happen. Catch everything but the request's own abort, log a warning, answer
+    unnamed, and test a vocabulary that throws on the first POST with the retry replayed and one branch row.
+  - MINOR `AddressLookup.cs:15`: `GeocodedAddressDto` has two `<summary>` elements; merge them, keeping S-2's
+    sentence.
+  - NIT `BranchReplayTests.cs:131`: assert on the shaped endpoints' names, not their count.
 - **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**
   - **The branch API's 400s name no field**, so the web checks each field itself first (`branch/branch-form.ts`,
     mirroring `BranchFieldRules`: name 2–120, `nameKn` ≤ 120, each line ≤ 120, pincode `^56[02][0-9]{3}$`). A
