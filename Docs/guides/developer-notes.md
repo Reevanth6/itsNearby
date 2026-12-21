@@ -978,6 +978,14 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f and c1 merged; c2 on `st-053-slice-c2`, 2026-12-21)
 
+- **Open for ST-053, from the architect hook reviewing main's c2 code in ST-054 m2b's merge (3832ab53, 2026-12-21),
+  not fixed there:** MINOR `branch-settings-form.ts` `contactValuesOf`: a saved WHATSAPP number that matches no
+  PHONE row reads as none, so the next contacts save deletes it unsaid (keep it as a choice or say so, with a
+  test); MINOR `BranchPublication.tsx` `afterRefusal`/`archive` call `onSaved` inside `writes.run`'s callback, out
+  of its late-answer drop (return the branch in the outcome, or test the 412 path after unmount); MINOR
+  `ServiceAreaSection.tsx` `add` casts `choice as LocalityChoice` and `localityId as string` unchecked (narrow on
+  `source === "LOCALITY"`); MINOR `PreviewSection.tsx` casts `wp.preview.contact.${kind}` to `ProviderCopyKey`
+  (use `isProviderCopyKey` with the raw kind as fallback).
 - **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
   not fixed there:**
   - MAJOR `BranchEndpoints.cs:241`: `VocabularyAfterTheWriteAsync` catches only the bound's
