@@ -843,6 +843,22 @@ Remove a story's section once its items are done.
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a and m2b1 merged, #157, #161, #164 and #167; m2b2 on `st-054-m2b2`, 2026-12-21)
 
+- **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21), not fixed
+  there:**
+  - MINOR `hours_screen.dart` `_showSummary`: the post-frame callback calls `_scroll.jumpTo(0)` and
+    `_summaryFocus.requestFocus()` without `if (!mounted || !_scroll.hasClients) return;`; the same `hasClients`
+    guard belongs on the `jumpTo` in `_reReadAfterConflict`.
+  - MINOR `hours_screen.dart` `_reReadAfterConflict`: after a 412 it reads the schedule but doesn't invalidate
+    `branchScheduleProvider` and `branchesProvider`, so Today stays stale (the special-hours form's
+    `_reReadAfterOverlap` does).
+  - MINOR `hours_screen.dart` `build` → `_adopt`: `build` sets state as a side effect, safe only through the
+    `_draft == null` guard; adopt the first `AsyncData` with `listenManual` in `initState`, or say why it is safe.
+  - NIT: the HTTP status constants are declared in `hours_screen.dart`, `special_checks.dart` and `special_text.dart`
+    (move them beside `ApiProblem`); `special_days_screen.dart` imports `undoDuration` and `LoadFailed` from the
+    hours feature (move them to a shared provider file).
+  - Follow-ups: the Undo of a delete makes a new key on each tap, so a retry after an unclear answer can add the row
+    twice (note it with S-68); confirm that the hours tiles' `maySetLiveStatus` gate is meant to be the hours-edit
+    permission (ST-053 a1 gives both to the same roles).
 - **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
   `mobile/lib/core/provider/`).
   - **Provider mode opens on `isProviderModeAvailableProvider`** (`hasProviderAccess || hasProviderOnboarding`),
