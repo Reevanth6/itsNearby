@@ -3798,3 +3798,87 @@ The backend slice DEC-062 put before the web (§38.10).
    is read (S-85). Each new guard was broken and caught (the commit lists them).
 5. **Security code review** (Docs/security/reviews/ST-053.md, "Slice e0 code review"): APPROVE WITH CHANGES; S-83
    and S-85 fixed here; S-84 (one `<bdi>` per field on the customer card) is slice e1's, with `offerPriceText`.
+
+## 40. Slice e1 as built (web: the catalog list, 2026-12-22)
+
+SCR-WP-09 at `/provider/b/{businessId}/branches/{branchId}/catalog`, as §38.10 planned it, except where item 9 says.
+
+1. **The gate (D-E7, S-57, S-77).** `CatalogPage` reads API-40.6b's list for the route's business and takes
+   API-40.4's business from the shell; a branch missing from the list is "not found", and so is the offers' own 404.
+   The catalog reads only 40.6b, API-50.3/50.5 and `GET /v1/categories/{id}`: never API-40.7 or the schedule (the
+   e2e checks every request). The branch page and the hours page link to the catalog; the branch list sends a person
+   whose roles don't open a branch's page (a catalog editor) to the catalog instead, and the branch page's 404 for a
+   branch 40.6b lists offers "Manage this branch's products and services".
+2. **Rights come from API-40.4's `roles`, not its `permissions`** (`catalog-access.ts`). The plan said
+   `permissions`, but 40.4 lists only `business.profile.edit` there. The roles map to `ProviderScope`'s grants:
+   OWNER, BRANCH_MANAGER, CATALOG_EDITOR and DRAFT_CREATOR may change the catalog of the branches 40.6b lists for
+   them; only OWNER publishes (a draft creator and the branch roles read "Only the business owner can publish",
+   never a disabled button, E-UX8); a role the page doesn't know (ST-102's) sees the list read only. A verified and
+   managed business is needed for confirm and publish; an unmanaged one offers pause and delete and a banner (D-E6).
+   The API decides every write; the rules are display.
+3. **The client** (`lib/offers-api.ts`): API-50.3 to 50.8, each answer copied field by field and shape-checked
+   (`isProviderOffer` and `offerOf`, in `lib/offers-shape.ts`). The `If-Match` version is the body's `version` (S-75; a replay has no `ETag` and CORS hides
+   it anyway). `offerRefusalOf` adds `blocked` (a 422 `invalid_state_transition` with `errors[]`), a 409 with
+   fields as `invalid`, and 413 `too-large` to the branch pages' mapping. The create and update calls are in the
+   client for e2, untested by any page yet.
+4. **The list** (`useOfferList`): 50 a page, newest first, "Show more" by the cursor (disabled while on its way); a
+   row seen on two pages is shown once (D-E18: rows by an index of ids). A re-read reads as many pages as are shown,
+   so the list keeps its place, and keeps the rows until the answer comes; a re-read refused as not found or
+   signed out replaces them. Each read takes a ticket and only the latest one's answer is kept, so another filter
+   drops a read or a "Show more" on its way (D-E11). The list reads again when the tab gets focus, never while a
+   write is on its way (D-E10).
+5. **Filters** (`catalog-filter.ts`, `CatalogFilters`): status, needs confirming (price, stock or service details;
+   hidden for an unmanaged business), category (only the business's own `categoryIds`, S-81) and stock, in the URL
+   as `status`, `needs`, `category` and `stock`; any other value in the URL is dropped, never sent. The search text
+   (`q`, at most 60, the API's limit) and the cursor stay in state (S-78). One form in a `<details>`, applied by its
+   Search button, never by a change of a select (WCAG 3.2.2; E-UX15); "Clear filters" on the filtered-empty state.
+6. **Rows** (`OfferRow`): a table with a caption "Newest first", cards under 600 px (the branch list's CSS). The
+   title, brand, model, unit and category name each sit in their own `<bdi>` (S-76, S-84); the price is
+   `offerPriceText`'s, shared with the customer card (§38.10 e1, E-UX1, E-UX2), with the MRP and minimum hours as
+   notes; each value's freshness in the provider's words beside it, with the full time after it (E-UX4, E-UX17).
+   Category names are read once per id and language for the page's life (`useCategoryNames`, D-E8); a hidden one
+   reads "Category no longer available", and a hidden, directory-only or restricted one offers no publish.
+7. **Row actions** (`useOfferActions`, `catalog-writes.ts`): "Price still correct" (only when the price isn't
+   FRESH), "Details still correct" for a service, stock by a `<select>` and "Save stock" (never on change), and
+   under "More for {title}" publish or pause and delete, delete after a `ConfirmSheet` ("Keep it" first). One write
+   at a time across the list (`useBranchWrites`). Each attempt carries the version shown and, for a confirm, a new
+   key and its body; an answer that never came (offline, 5xx, 429, `idempotency_in_progress`) keeps the attempt
+   with the row's notice, and only that notice's "Try again" sends it again, unchanged (S-75); a new version of the
+   row drops both. A fresh answer replaces the row; a replay, a 412 or another refusal reads the offer again (404
+   removes the row); a publish or pause whose re-read shows the status asked for, and a delete answered 404, count
+   as done (D-E10). A blocked publish lists its checks in words (D-E12); `business_unmanaged`, a reused key, a 413
+   and a field error read as refusals, never as saved. Focus after a write: the row's title when the row stays,
+   its notice when there is one, else the page's title; one status region says what was done (E-UX5).
+8. **Not drawn:** no API `message` or `detail`, no SKU in the list, no stock quantity (S-78).
+9. **Deferred to e2 (its editor routes):** "Change price", "Renew" for an ended offer, the title as the edit link
+   and "Add" (§38.10 e1 named the first two; they open the editor). An ended offer says how it shows again in words
+   until then (E-UX11's links are e2's).
+10. **Tests:** unit (`offers-api.test.ts`, `catalog-categories.test.ts`, `catalog-rules.test.ts`), page tests
+    through the route (`CatalogPage.test.tsx`: gate, rows, banners, filters; `CatalogPage.reads.test.tsx`: Show
+    more, re-reads and names; `CatalogPage.actions.test.tsx`: the confirms, stock and answers;
+    `CatalogPage.status.test.tsx`: publish, pause, delete and what a row offers; `CatalogPage.a11y.test.tsx`: the
+    review fixes below), the branch list, overview, branch page and hours page links, and
+    `e2e/provider-catalog.spec.ts` at 360 px (an owner's confirm, stock and filter; a catalog editor's way in; the
+    private address nowhere; the SKU, quantity, search text and keys in no storage, URL or log; no request to 40.7
+    or the schedule; every offers answer `no-store`). 100 % lines and branches; each guard broken and caught (the
+    commit lists them).
+11. **After the reviews (2026-12-22).** The security code review (`Docs/security/reviews/ST-053.md`, S-86 to S-90)
+    and the UX review both answered APPROVE WITH CHANGES; every MAJOR and MINOR is fixed in the same commit:
+    - a person without a branch role never reads API-40.7: the overview's attention rows and the branch page send
+      them to the catalog, and a listed branch says what they can do there instead of "not found" (S-86);
+    - every title inside a sentence is in its own `<bdi>` (`Titled`: the More summary, the stock label, the delete
+      sheet and the status), with `lang` when it isn't the page's language; the document title wraps the branch
+      and the business in U+2068 and U+2069 (S-87);
+    - choosing another stock drops a lost stock save's Try again (S-88); rows of another branch are dropped (S-89);
+    - stale stock says customers see "Stock not recently confirmed" (the customer key itself), the Kannada uses the
+      customer site's verb and stock words, and the time in brackets after a stale or ended value says "last
+      confirmed";
+    - "Saving…" while a write is on its way; the count the filters found is said once read; focus goes to the
+      list's title after Clear filters and to the first new row after Show more; each row button is described by
+      its title;
+    - "Not sure" is no longer a stock to save; the delete sheet offers pause only for a published offer; the
+      unmanaged banner has one text for "not verified" and one for "not managed"; "Minimum 1 hour"; the
+      Kannada starting price reads "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}" on the customer card too;
+    - not taken: an ended offer may still say "Ended" in its price, stock and status (UX NIT), and a catalog
+      editor's branch link keeps the branch's name as its text (UX NIT); S-90 (attributes copied by their
+      definitions) is e2's.

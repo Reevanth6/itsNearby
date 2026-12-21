@@ -16,7 +16,8 @@ import {
 import { tp } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
 import { branchName } from "../attention";
-import { branchesPath, branchHoursPath, branchPath, branchStatusPath } from "../paths";
+import { canOpenBranch } from "../catalog/catalog-access";
+import { branchesPath, branchHoursPath, branchPath, branchStatusPath, catalogPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
@@ -44,16 +45,60 @@ import { useBusinessBranches } from "./useBusinessBranches";
 
 export function BranchPage({ branchId }: { branchId: string }) {
   const { business } = useBusiness();
+  // S-86: a person with only the catalog never asks API-40.7 for a page it would refuse.
+  if (!canOpenBranch(business)) return <CatalogInstead branchId={branchId} />;
+  return <BranchReadPage branchId={branchId} />;
+}
+
+function BranchReadPage({ branchId }: { branchId: string }) {
+  const { business } = useBusiness();
   const pathname = usePathname();
   const branch = useBranchRead(branchId);
   if (branch.read === null) return <LoadingState onRetry={branch.reload} />;
   const read = branch.read;
   if (read.status !== "found" || read.value.businessId !== business.id) {
     const refusal = read.status === "found" ? { status: "not-found" as const } : read;
-    return <ProviderRefusalNotice refusal={refusal} returnTo={pathname} onRetry={branch.reload} />;
+    const notice = (
+      <ProviderRefusalNotice refusal={refusal} returnTo={pathname} onRetry={branch.reload} />
+    );
+    if (refusal.status !== "not-found") return notice;
+    return <CatalogInstead branchId={branchId} notice={notice} />;
   }
   // A new tree for another branch: nothing typed or fixed for one is kept for the next (m6).
   return <BranchDetails key={read.value.id} {...branch} branch={read.value} />;
+}
+
+/**
+ * A branch the caller can't open but 40.6b lists: a catalog editor's (slice e1, the architect's
+ * answer to §38.7 Q3). It says what the person can do there instead of "not found" (UX review
+ * 21). After a 404, `notice` shows until the list is read; with no branch role, loading does.
+ */
+function CatalogInstead({ branchId, notice }: { branchId: string; notice?: React.ReactNode }) {
+  const { locale } = useProviderLocale();
+  const { business } = useBusiness();
+  const pathname = usePathname();
+  const branches = useBusinessBranches(business.id, locale);
+  const read = branches.read;
+  if (read === null) return notice ?? <LoadingState onRetry={branches.reload} />;
+  const isListed = read.status === "found" && read.value.some((item) => item.id === branchId);
+  if (!isListed)
+    return (
+      notice ?? (
+        <ProviderRefusalNotice
+          refusal={read.status === "found" ? { status: "not-found" } : read}
+          returnTo={pathname}
+          onRetry={branches.reload}
+        />
+      )
+    );
+  return (
+    <>
+      <p>{tp(locale, "wp.catalog.catalogOnly")}</p>
+      <p>
+        <Link href={catalogPath(business.id, branchId)}>{tp(locale, "wp.catalog.manage")}</Link>
+      </p>
+    </>
+  );
 }
 
 type BranchRead = ReturnType<typeof useBranchRead>;
@@ -98,6 +143,10 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
         {" · "}
         <Link href={branchStatusPath(branch.businessId, branch.id)}>
           {tp(locale, "wp.branch.statusLink")}
+        </Link>
+        {" · "}
+        <Link href={catalogPath(branch.businessId, branch.id)}>
+          {tp(locale, "wp.catalog.link")}
         </Link>
       </nav>
       <NameSection {...sectionProps} />

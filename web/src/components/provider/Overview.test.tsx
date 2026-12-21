@@ -140,6 +140,18 @@ describe("Overview", () => {
     );
   });
 
+  it("ST-053 e1: an editor's attention rows open the catalog (S-86)", async () => {
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch({ hasHours: false })],
+    });
+    await renderOverview(aBusiness({ roles: ["CATALOG_EDITOR"], permissions: [] }));
+    expect(screen.getByRole("link", { name: "Jayanagar: add opening hours" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1/catalog",
+    );
+  });
+
   it.each([
     ["REJECTED", "Not approved."],
     ["PENDING", "Being checked. This usually takes up to 3 working days."],

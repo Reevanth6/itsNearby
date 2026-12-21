@@ -47,6 +47,9 @@ describe("an answer as 03 §4.7 says", () => {
           price: {
             type: "FIXED",
             amountInr: 1899,
+            maxAmountInr: null,
+            unit: null,
+            minHours: null,
             confirmedAt: "2026-12-09T08:00:00Z",
             freshness: "FRESH",
           },
@@ -132,6 +135,42 @@ describe("an answer as 03 §4.7 says", () => {
       confirmedAt: null,
       freshness: "STALE",
     });
+  });
+
+  it("reads a range's top, the provider's unit and the minimum hours (ST-060 §13.6)", () => {
+    const range = offerCard({
+      price: {
+        type: "STARTING_AT",
+        amount: 299,
+        maxAmount: 999,
+        unit: "month",
+        freshness: "AGING",
+      },
+    });
+    const hourly = offerCard({
+      price: { type: "HOURLY", amount: 400, minHours: 2, freshness: "FRESH" },
+    });
+
+    expect(searchPageOf(searchAnswer([range, hourly]))?.cards.map((card) => card.price)).toEqual([
+      {
+        type: "STARTING_AT",
+        amountInr: 299,
+        maxAmountInr: 999,
+        unit: "month",
+        minHours: null,
+        confirmedAt: null,
+        freshness: "AGING",
+      },
+      {
+        type: "HOURLY",
+        amountInr: 400,
+        maxAmountInr: null,
+        unit: null,
+        minHours: 2,
+        confirmedAt: null,
+        freshness: "FRESH",
+      },
+    ]);
   });
 
   it("shows no figure for a quote, whatever amount came with it (01 §5.2)", () => {
@@ -251,6 +290,18 @@ describe("one odd card is left out, and the rest are shown", () => {
       offerCard({ price: { type: "HOURLY", amount: null, freshness: "FRESH" } }),
     ],
     ["a negative amount", offerCard({ price: { type: "FIXED", amount: -1, freshness: "FRESH" } })],
+    [
+      "a range's top that is not a number",
+      offerCard({ price: { type: "STARTING_AT", amount: 1, maxAmount: "9", freshness: "FRESH" } }),
+    ],
+    [
+      "a unit that is not text",
+      offerCard({ price: { type: "FIXED", amount: 1, unit: 7, freshness: "FRESH" } }),
+    ],
+    [
+      "minimum hours below none",
+      offerCard({ price: { type: "HOURLY", amount: 1, minHours: -1, freshness: "FRESH" } }),
+    ],
     [
       "a price with unknown freshness",
       offerCard({ price: { type: "FIXED", amount: 10, freshness: "NEW" } }),

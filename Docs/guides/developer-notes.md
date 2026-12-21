@@ -1067,13 +1067,49 @@ Remove a story's section once its items are done.
     filter value the list doesn't know is a 400 field error, never an empty list.
   - **One rule says which characters a shown text may hold**: SharedKernel's `VisibleText`, used by Catalog's
     texts and display names. Use it for any new public text (ST-081's enum label editor, reviews), not a regex.
-  - **Open, from the security code review (S-84):** the customer card joins brand, model and category names into
-    one string and the price with its unit, so right-to-left letters can reorder what is beside them. Slice e1
-    gives each field its own `<bdi>`; the Flutter card needs the same (ST-054's customer mode).
+  - **Open, from the security code review (S-84), for Flutter only:** the web card gives each provider text its
+    own `<bdi>` since slice e1; the Flutter card still joins brand, model and category names into one string and
+    the price with its unit, and needs the same (ST-054's customer mode).
   - **Every editor and tool here can write a `\u` escape as the character itself** (lessons.md): build escapes
     from `chr(92)` in a script, and run the self-check, which lists added lines holding hidden characters.
   - **Architect NIT not taken (aa81cf0e):** `OfferListFilterTests` asserts lists in newest-first order without
     saying so; a change to the sort will fail it as if a filter had moved.
+
+- **Slice e1 (design §40): the catalog list on the web.**
+  - **The catalog's rights come from API-40.4's `roles`, not `permissions`**: 40.4 lists only
+    `business.profile.edit` in `permissions` (`BusinessProfileRow.ToDto`), so `catalog.offer.edit` and
+    `branch.profile.edit` are never there. `catalog-access.ts` maps the roles as `ProviderScope.Grants` does; when
+    ST-102 adds `permissions[]` overrides, or 40.4 starts listing branch permissions, change it there.
+  - **Roles are the business's, not the branch's**: 40.6b lists only the branches a role is held on, so a catalog
+    editor reaches only their own branch's catalog, but the page can't tell a branch manager of branch A from one of
+    B on a page both can see (ST-086's per-branch roles in 40.6b).
+  - **Not built in e1, waiting for e2's editor routes**: "Change price", "Renew" for an ended offer, the title as
+    the edit link and "Add". `createOffer` and `updateOffer` are in `offers-api.ts`, unit-tested, with no page yet.
+  - **A focus re-read reads every page shown** (up to 20 of 50 for a full branch), one after another, so the list
+    keeps its place; it is skipped while a write is on its way.
+  - **A write's "Try again" is kept with the row's notice** (`useOfferActions`), with the attempt's key, body and
+    version (S-75); a new version of the row drops it. Never move the key to a ref, storage or the URL.
+  - **Page tests fake only `Date`** (`vi.useFakeTimers({ toFake: ["Date"] })`): freshness words depend on the day,
+    and the page's own timers (the slow-loading notice) stay real.
+  - **React drops a state update after unmount**, so `useCategoryNames` has no "is mounted" guard; a test of one
+    can't fail (removed in e1).
+  - **The `trust.*` copy moved to `lib/copy-trust.ts`** (i18n.ts had reached 400 lines), spread into both
+    dictionaries like `copy-profile.ts`; add a new trust or price word there. The offer's shape checks are in
+    `lib/offers-shape.ts`, beside the calls in `offers-api.ts`.
+  - **A title in catalog copy goes through `Titled`** (a `<bdi>`, S-87), and the status region holds a `Said`
+    (a key, its numbers and the offer's name), never a joined string. Plain text such as `document.title` uses
+    `isolated` (U+2068, U+2069). The earlier provider pages' document titles still join the branch and business
+    names unisolated (security S-87 noted the pattern); isolate them when those pages are next changed.
+  - **The Kannada catalog copy now uses the customer site's words**: `ದೃಢೀಕರಿಸ…` for "confirmed" and the
+    `card.stock.*` stock words. `trust.priceStartingAt` in Kannada became "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}", on the customer
+    card too. Whether English "On order" means "available to order" or "restock ordered" is open for the
+    product owner (OD-07); both sites follow the answer.
+  - **For e2 (security S-90):** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested
+    objects; when the editor draws attributes, copy them by the category's definitions.
+  - **A provider page has two `role="status"` regions** in a browser: the shell's language notice and the page's
+    own. A page test renders the page alone, so it sees one; an e2e scopes the query (`.catalog-status`).
+  - **`SpecialList.test.tsx` (slice d) holds a literal U+202E** in a string; the self-check lists only added lines,
+    so it passes, but an edit to that line should write it as an escape.
 
 - **ST-053 follow-ups (branch `st-053-followups`, 2026-12-21): the architect hook's open findings on main's c1, c2
   and d code, fixed.**

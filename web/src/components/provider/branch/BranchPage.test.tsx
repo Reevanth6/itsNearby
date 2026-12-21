@@ -80,9 +80,9 @@ vi.mock("@/components/location/LocalitySearch", () => ({
   ),
 }));
 
-const page = () => (
+const page = (business = aBusiness()) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -90,11 +90,12 @@ const page = () => (
 
 async function renderPage(
   branch: ProviderBranch | BranchOutcome<ProviderBranch> = aProviderBranch(),
+  business = aBusiness(),
 ) {
   api.readBranch.mockResolvedValue(
     "status" in branch && !("id" in branch) ? branch : found(branch as ProviderBranch),
   );
-  return act(async () => render(page()));
+  return act(async () => render(page(business)));
 }
 
 const fixed = (accuracyM: number) => fixedAt(12.931_234_5, 77.581_234_5, accuracyM);
@@ -150,9 +151,69 @@ describe("the branch page", () => {
       "href",
       `${base}/status`,
     );
+    expect(within(more).getByRole("link", { name: "Products and services" })).toHaveAttribute(
+      "href",
+      `${base}/catalog`,
+    );
+  });
+
+  it("ST-053 e1: a branch it can't open but the list holds offers its catalog (S-77)", async () => {
+    await renderPage({ status: "not-found" });
+    expect(
+      screen.getByRole("link", { name: "Manage this branch's products and services" }),
+    ).toHaveAttribute("href", "/provider/b/business-1/branches/branch-1/catalog");
+    // UX review 21: what the person can do there, not "not found" above it.
+    expect(screen.getByText(/^You can manage this branch's products and services/)).toBeVisible();
+    expect(screen.queryByText(/We can't find this page/)).toBeNull();
+  });
+
+  describe("ST-053 e1, a catalog editor (S-86)", () => {
+    const editor = aBusiness({ roles: ["CATALOG_EDITOR"], permissions: [] });
+
+    it("never reads 40.7, and offers the listed branch's catalog", async () => {
+      await renderPage(aProviderBranch(), editor);
+      expect(api.readBranch).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("link", { name: "Manage this branch's products and services" }),
+      ).toHaveAttribute("href", "/provider/b/business-1/branches/branch-1/catalog");
+    });
+
+    it("says a branch the list doesn't hold is not found", async () => {
+      list.readBusinessBranches.mockResolvedValue({ status: "found", value: [] });
+      await renderPage(aProviderBranch(), editor);
+      expect(screen.getByText(/We can't find this page/)).toBeVisible();
+      expect(api.readBranch).not.toHaveBeenCalled();
+    });
+
+    it("says a list it couldn't read, and waits for one on its way", async () => {
+      list.readBusinessBranches.mockResolvedValue({ status: "unavailable" });
+      const { unmount } = await renderPage(aProviderBranch(), editor);
+      expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+      expect(screen.queryByText(/We can't find this page/)).toBeNull();
+      unmount();
+      list.readBusinessBranches.mockReturnValue(new Promise(() => {}));
+      await renderPage(aProviderBranch(), editor);
+      expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    });
+  });
+
+  it("ST-053 e1: a branch neither it nor the list holds offers no catalog", async () => {
+    list.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch({ id: "b2" })],
+    });
+    await renderPage({ status: "not-found" });
+    expect(screen.queryByRole("link", { name: /products and services/ })).toBeNull();
+  });
+
+  it("ST-053 e1: offers no catalog while it can't read the list", async () => {
+    list.readBusinessBranches.mockResolvedValue({ status: "unavailable" });
+    await renderPage({ status: "not-found" });
+    expect(screen.queryByRole("link", { name: /products and services/ })).toBeNull();
   });
 
   it("S-57: a branch of another business is not found under this one", async () => {
+    list.readBusinessBranches.mockResolvedValue({ status: "found", value: [] });
     await renderPage(aProviderBranch({ businessId: "business-2" }));
     expect(
       screen.getByText("We can't find this page, or you don't have access to it."),

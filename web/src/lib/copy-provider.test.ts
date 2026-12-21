@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { englishBranchHours, kannadaBranchHours } from "./copy-branch-hours";
 import { englishBranchSettings, kannadaBranchSettings } from "./copy-branch-settings";
 import { englishBranches, kannadaBranches } from "./copy-branches";
+import { englishCatalog, kannadaCatalog } from "./copy-catalog";
 import { englishClaims, kannadaClaims } from "./copy-claims";
 import { englishProvider, isProviderCopyKey, kannadaProvider, tp } from "./copy-provider";
 
@@ -20,6 +21,7 @@ describe("the provider copy", () => {
     ["slice c's", englishBranches, kannadaBranches],
     ["slice c2's", englishBranchSettings, kannadaBranchSettings],
     ["slice d's", englishBranchHours, kannadaBranchHours],
+    ["slice e1's", englishCatalog, kannadaCatalog],
   ])("has every one of %s keys in both languages, with the same placeholders", (_, en, kn) => {
     const kannadaTable = kn as Record<string, string>;
     expect(Object.keys(kannadaTable).sort()).toEqual(Object.keys(en).sort());
@@ -37,6 +39,7 @@ describe("the provider copy", () => {
       englishBranches,
       englishBranchSettings,
       englishBranchHours,
+      englishCatalog,
     ].map(Object.keys);
     const keys = tables.flat();
     expect(new Set(keys).size).toBe(keys.length);

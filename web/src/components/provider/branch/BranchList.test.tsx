@@ -124,6 +124,23 @@ describe("BranchList", () => {
     expect(within(first!).getAllByRole("cell")[3]).toHaveAttribute("data-label", "Locality");
   });
 
+  it("ST-053 e1: a catalog editor's rows open the catalog, never the branch (S-77)", async () => {
+    const editor = aBusiness({ roles: ["CATALOG_EDITOR"], permissions: ["catalog.offer.edit"] });
+    await renderList([aBranch()], editor);
+    expect(screen.getByRole("link", { name: "Jayanagar" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1/catalog",
+    );
+  });
+
+  it("ST-053 e1: a branch manager's rows open the branch's page", async () => {
+    await renderList([aBranch()], MANAGER);
+    expect(screen.getByRole("link", { name: "Jayanagar" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1",
+    );
+  });
+
   it("AC-c1: a branch manager sees no Add branch, and says when they manage none", async () => {
     await renderList([], MANAGER);
     expect(screen.queryByRole("link", { name: "Add branch" })).toBeNull();
