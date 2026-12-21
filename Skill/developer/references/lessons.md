@@ -967,6 +967,10 @@ developer got wrong, and the check that would have caught it.
   into a form, list the saved shapes the form has no place for (a WhatsApp number that is none of the phones) and
   give each a test that sees the form say it, and what the next save sends. *(architect hook review of main's c2
   code, 2026-12-21: such a number read as none, so the next contacts save deleted it)*
+- **A character allowed inside a text is not a text on its own.** Check: for each character a rule lets through
+  that shows nothing or nothing alone (a joiner, a mark, a dot), a test sends a value made only of it and sees it
+  refused. *(architect hook review of main's ST-053 e0 code, 2026-12-21: a price unit of U+200C alone passed and
+  showed as an empty unit)*
 - **A notice about a field is that field's description.** Check: each message shown beside a form field (a
   warning, a note, an error) has an id the field names in `aria-describedby`, and its test reads it with
   `toHaveAccessibleDescription`, not from the section's text. *(architect hook review of 50a525b4, 2026-12-21: the

@@ -850,6 +850,11 @@ Remove a story's section once its items are done.
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1 and m2b2 merged, #157, #161, #164, #167 and #168; m3a on `st-054-m3`, 2026-12-21)
 
+- **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,
+  2026-12-21), not fixed there:** MINOR `app_kn.arb:391,394`: `mpClaimTypeExisting` and `mpClaimChanged` call a
+  claim "ಹಕ್ಕು" where every other claim string says "ಕ್ಲೇಮ್"; use "ಕ್ಲೇಮ್" as the web's KN terms do, and have the UX
+  review confirm (AC-m3.7). NIT `claim_screen.dart:73`, `appeal_screen.dart:86`: the live region's `Text(_result)`
+  is built while empty, leaving an empty semantics node; build it only when `_result.isNotEmpty` (UX N6).
 - **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21), not fixed
   there:**
   - MINOR `hours_screen.dart` `_showSummary`: the post-frame callback calls `_scroll.jumpTo(0)` and
@@ -1041,12 +1046,9 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f, c1, c2 and d merged; e0 on `st-053-slice-e0`, 2026-12-21)
 
-- **Open for ST-053, from the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21), not fixed
-  there:**
-  - MINOR `OfferFieldRules.cs` `UnitRegex`: U+200C and U+200D are accepted anywhere, so a unit of joiners only
-    (`priceUnitKn` = U+200C) passes and shows as an empty unit (S-3, S-83). Require a letter or digit (a lookahead
-    such as `(?=.*[\p{L}\p{Nd}])`) and add a unit test for a joiner-only unit.
-  - NIT `VisibleText.cs`: the joiners as `const string`s instead of `((char)...).ToString()` on each call.
+- **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
+  joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
+  a unit now needs a letter or digit, and `OfferInputTests` refuses U+200C, U+200C U+200D and "./-" as units.
   - Follow-ups: an admin editor for `attribute_definitions.enum_values` must write `enum_labels_en` and
     `enum_labels_kn` in the same statement, or the new CHECKs answer 500; the `stockStatus` and `categoryId`
     predicates have no index of their own (fine while a list is one branch's).
