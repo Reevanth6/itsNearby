@@ -27,11 +27,13 @@ vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
 }));
+// The URL's filters as the test sets them: router.replace changes nothing until it does.
+const route = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ branchId: "branch-1" }),
   usePathname: () => "/provider/b/business-1/branches/branch-1/catalog",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => route.params,
 }));
 const list = vi.hoisted(() => ({
   readBusinessBranches:
@@ -87,6 +89,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   restoreDialogs = standInForDialogs();
   auth.session = signedIn();
+  route.params = new URLSearchParams();
   list.readBusinessBranches.mockReset().mockResolvedValue({ status: "found", value: [aBranch()] });
   api.readOffers.mockReset().mockResolvedValue(aPage([anOffer(), aService()]));
   api.readOffer.mockReset();
@@ -152,6 +155,17 @@ describe("what the status says, and where focus goes (UX review 5, 16, 17, 18; S
     api.readOffers.mockResolvedValueOnce(aPage([]));
     await search("none");
     expect(status()).toHaveTextContent("Nothing here matches these filters.");
+  });
+
+  it("says the asked filter's count, not the last one's, as the URL catches up", async () => {
+    await renderRoute(anOwner());
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "DRAFT" } });
+    await click("Search");
+    expect(status()).toHaveTextContent("");
+    api.readOffers.mockResolvedValueOnce(aPage([aService({ status: "DRAFT" })]));
+    route.params = new URLSearchParams("status=DRAFT");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(status()).toHaveTextContent("1 item shown");
   });
 
   it("says nothing of a count when the filters' read fails; the refusal says itself", async () => {

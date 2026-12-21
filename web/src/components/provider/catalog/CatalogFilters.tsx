@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
-import type { OfferFilter } from "@/lib/offers-api";
+import { OFFER_QUERY_MAX_LENGTH, type OfferFilter } from "@/lib/offers-api";
 import { filterChoicesOf, hasFilter, type FilterChoices, type UrlFilter } from "./catalog-filter";
 import { codeWords, statusWords, stockWords } from "./catalog-text";
 import type { CategoryLookup } from "./useCategoryNames";
@@ -18,9 +18,6 @@ type Props = {
   categoryName: CategoryLookup;
   onApply: (filter: OfferFilter) => void;
 };
-
-/** API-50.3 refuses a longer search (OfferService.MaxQueryLength). */
-const MAX_QUERY_LENGTH = 60;
 
 type Choice = { key: keyof UrlFilter; label: ProviderCopyKey };
 
@@ -99,7 +96,7 @@ export function CatalogFilters({ filter, choices, categoryName, onApply }: Props
           <input
             id={`${id}-q`}
             type="search"
-            maxLength={MAX_QUERY_LENGTH}
+            maxLength={OFFER_QUERY_MAX_LENGTH}
             autoComplete="off"
             value={draft.q ?? ""}
             onChange={(event) => setDraft({ ...draft, q: event.target.value })}

@@ -144,6 +144,18 @@ describe("Show more and re-reads (D-E10, D-E11)", () => {
     expect(screen.getAllByRole("rowheader")).toHaveLength(2);
   });
 
+  it("holds Show more back while a re-read is on its way (architect hook)", async () => {
+    const reread = later<OfferOutcome<OfferPage>>();
+    api.readOffers.mockResolvedValueOnce(aPage([anOffer()], "c2"));
+    api.readOffers.mockReturnValueOnce(reread.promise);
+    await renderRoute(anOwner());
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(screen.getByRole("button", { name: "Show more" })).toBeDisabled();
+    await act(async () => reread.settle(aPage([anOffer({ title: "Table fan" })], "c2")));
+    expect(screen.getByRole("button", { name: "Show more" })).toBeEnabled();
+    expect(rowTitle("Table fan")).toBeVisible();
+  });
+
   it("drops a Show more answer that comes after a re-read began", async () => {
     const next = later<OfferOutcome<OfferPage>>();
     api.readOffers.mockResolvedValueOnce(aPage([anOffer()], "c2"));

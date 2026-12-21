@@ -67,7 +67,8 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
   const list = useOfferList(summary.id, filter);
   const actions = useOfferActions(list, locale);
   const [deleting, setDeleting] = useState<ProviderOffer | null>(null);
-  const [isAsked, setIsAsked] = useState(false);
+  // The filter whose count the status region is waiting to say (UX review 5).
+  const [asked, setAsked] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const rows = list.read?.status === "found" ? list.read.offers : [];
   const categoryName = useCategoryNames(
@@ -88,12 +89,12 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
     list.reload();
   });
 
-  useListResult(isAsked, list, actions, () => setIsAsked(false));
+  useListResult({ asked, shown: askedOf(filter), list, say: actions.say, onSaid: setAsked });
 
   const apply = (next: OfferFilter) => {
     // UX review 5: what the filters found is said once the list is read for them.
     actions.say(null);
-    setIsAsked(true);
+    setAsked(askedOf(next));
     setQ(next.q);
     router.replace(`${pathname}${queryOfFilter(next)}`, { scroll: false });
   };
@@ -268,26 +269,37 @@ function useFocusOnShown(read: OfferList["read"]) {
   return firstNew;
 }
 
-/** Says how many rows the filters found, once they are read (4.1.3); a refusal says itself. */
-function useListResult(
-  isAsked: boolean,
-  list: OfferList,
-  actions: OfferActions,
-  onSaid: () => void,
-) {
+/** A filter as the page and the URL hold it: the URL's choices and the search kept apart. */
+const askedOf = (filter: OfferFilter) => `${queryOfFilter(filter)}|${filter.q ?? ""}`;
+
+type ListResult = {
+  /** The filter asked for, until its count is said; null when nothing waits. */
+  asked: string | null;
+  /** The filter the list is read for now: the URL's may still be the last one's. */
+  shown: string;
+  list: OfferList;
+  say: OfferActions["say"];
+  onSaid: (asked: null) => void;
+};
+
+/**
+ * Says how many rows the filters found (4.1.3), once the list is read for the filter asked:
+ * until the URL holds it, the list is still the last filter's. A refusal says itself.
+ */
+function useListResult({ asked, shown, list, say, onSaid }: ListResult) {
   const read = list.read;
   const hasMore = list.showMore !== null;
   useEffect(() => {
-    if (!isAsked || read === null) return;
-    onSaid();
+    if (asked === null || asked !== shown || read === null) return;
+    onSaid(null);
     if (read.status !== "found") return;
     const count = read.offers.length;
     const said: Said =
       count === 0
         ? { key: "wp.catalog.emptyFiltered" }
         : { key: hasMore ? "wp.catalog.shownMore" : "wp.catalog.shown", values: { count } };
-    actions.say(said);
-  });
+    say(said);
+  }, [asked, shown, read, hasMore, say, onSaid]);
 }
 
 /** Calls `onFocus` when the person comes back to the tab (D-E10). */

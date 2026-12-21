@@ -54,13 +54,13 @@ export const rowOf = (title: string) => {
   return within(header.parentElement!);
 };
 
-/** A promise and the function that settles it, for an answer that comes later. */
 /** A row's title in its header; the same name in a label, a menu or the status isn't a row. */
 export const rowTitle = (name: string) =>
   screen
     .queryAllByRole("rowheader")
     .find((header) => header.querySelector("bdi")?.textContent === name) ?? null;
 
+/** A promise and the function that settles it, for an answer that comes later. */
 export function later<T>() {
   let settle!: (value: T) => void;
   const promise = new Promise<T>((resolve) => {

@@ -100,6 +100,8 @@ export function useOfferList(branchId: string, filter: OfferFilter): OfferList {
     ticket.current += 1;
     const mine = ticket.current;
     const { filter: asked, takeGuard: guardOf, pages } = latest.current;
+    // Show more waits for the rows this read brings (architect hook, d0ec8558).
+    setMore({ key, state: "loading" });
     void readPages(branchId, asked, pages, guardOf()).then((outcome) => {
       if (ticket.current !== mine) return;
       setMore(null);

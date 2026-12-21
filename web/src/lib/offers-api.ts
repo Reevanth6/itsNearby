@@ -15,6 +15,9 @@ export const OFFER_PAGE_SIZE = 50;
 export const DRAFT = "DRAFT";
 export const PUBLISHED = "PUBLISHED";
 export const PAUSED = "PAUSED";
+/** API-50.3 refuses a longer search (OfferService.MaxQueryLength). */
+export const OFFER_QUERY_MAX_LENGTH = 60;
+
 export const EXPIRED = "EXPIRED";
 export const SUSPENDED = "SUSPENDED";
 /** The statuses the list filters by, in the order the page offers them. */

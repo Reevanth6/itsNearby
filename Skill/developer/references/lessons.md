@@ -1099,3 +1099,11 @@ developer got wrong, and the check that would have caught it.
 - **A number in copy takes its plural.** Check: `grep -n "{[a-z]*} [a-z]*s\b"` on the copy files lists each
   number before a plural noun; each has a form for one (`tp`'s plural, or a second key for `t`) and a test with 1.
   *(UX review of ST-053 e1, 2026-12-22: "Minimum 1 hours" on the customer card)*
+- **A result is said for the request asked, once that request's own answer is in.** Check: each status that
+  announces what a navigation found compares the key it waits for with the key of the data it reads; a test mocks
+  `router.replace` so the URL stays behind, and expects nothing said until the URL and the read catch up.
+  *(architect hook on ST-053 e1 d0ec8558, 2026-12-22: a select-only filter said the last filter's count)*
+- **An append waits for the read that replaces the rows it appends to.** Check: for each list with a full re-read
+  and an append (Show more), name which drops which; a test starts the re-read, presses the append, and finds it
+  held back or the re-read's rows kept. *(same review: Show more dropped a focus re-read and added its page to
+  stale rows)*
