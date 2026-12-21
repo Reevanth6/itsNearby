@@ -29,3 +29,13 @@ export function newBranchPath(businessId: string): string {
 export function branchPath(businessId: string, branchId: string): string {
   return `${branchesPath(businessId)}/${encodeURIComponent(branchId)}`;
 }
+
+/** SCR-WP-07, a branch's hours, holidays and special hours (slice d). */
+export function branchHoursPath(businessId: string, branchId: string): string {
+  return `${branchPath(businessId, branchId)}/hours`;
+}
+
+/** SCR-WP-08, a branch's live status (slice d). */
+export function branchStatusPath(businessId: string, branchId: string): string {
+  return `${branchPath(businessId, branchId)}/status`;
+}

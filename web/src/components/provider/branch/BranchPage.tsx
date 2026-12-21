@@ -16,7 +16,7 @@ import {
 import { tp } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
 import { branchName } from "../attention";
-import { branchesPath, branchPath } from "../paths";
+import { branchesPath, branchHoursPath, branchPath, branchStatusPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
@@ -91,6 +91,15 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
     <>
       <BranchSwitcher branch={branch} items={list ?? []} />
       <h1 lang={isKannadaName(branch.nameKn, locale) ? "kn" : undefined}>{name}</h1>
+      <nav aria-label={tp(locale, "wp.branch.moreLabel")}>
+        <Link href={branchHoursPath(branch.businessId, branch.id)}>
+          {tp(locale, "wp.branch.hoursLink")}
+        </Link>
+        {" · "}
+        <Link href={branchStatusPath(branch.businessId, branch.id)}>
+          {tp(locale, "wp.branch.statusLink")}
+        </Link>
+      </nav>
       <NameSection {...sectionProps} />
       <TypeSection branch={branch} />
       {hasPublicPoint(branch.locationType) && <LocationSection {...sectionProps} />}
