@@ -124,9 +124,9 @@ public static class AppealClosedReasons
     public const string WindowPassed = "WINDOW_PASSED";
 }
 
-/// <summary>A claim in the claimant's list (API-40.21).</summary>
+/// <summary>A claim in the claimant's list (API-40.21); <c>Appealable</c> as the claim's read says (UX U61).</summary>
 public sealed record ClaimSummaryDto(Guid Id, string Status, string ClaimType, ClaimTargetDto Target,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt, bool Appealable);
 
 /// <summary>
 /// The evidence a submission needs (API-40.20 default, A-02/OD-09 PROVISIONAL, DEC-032): one document and one

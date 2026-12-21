@@ -115,7 +115,11 @@ public sealed record ProviderBranchDto(
     IReadOnlyList<ProviderSpecialHoursDto> SpecialHours,
     BranchLiveStatusDto? LiveStatus,
     string LiveStatusTag,
-    int Version);
+    int Version,
+    LocalityNameDto? Locality = null);
+
+/// <summary>A locality by id with its names, so the editor can show a saved choice (ST-053 §33.8 M2).</summary>
+public sealed record LocalityNameDto(Guid Id, string Name, string? NameKn);
 
 /// <summary>The 01 §4.4 shop-location limits ("ShopLocation"), provisional, with the branch limit (OD-12).</summary>
 public sealed class ShopLocationOptions

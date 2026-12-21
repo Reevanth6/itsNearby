@@ -179,6 +179,43 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
     }
 
     [Fact]
+    public async Task The_claims_list_says_appealable_as_the_claims_read_does()
+    {
+        // ST-053 slice c (UX U61): home lists a rejection only while it can be appealed, from API-40.21's summary.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        var submitted = await ListedAppealableAsync(host, claimant, claimId);
+        await DecideAsync(claimId, "REJECTED", "The licence names another shop.");
+        var rejected = await ListedAppealableAsync(host, claimant, claimId);
+        await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason });
+        await DecideAsync(claimId, "REJECTED", "Still another shop.", decidedAgo: TimeSpan.FromMinutes(5));
+        var denied = await ListedAppealableAsync(host, claimant, claimId);
+
+        Assert.Equal((false, true, false), (submitted, rejected, denied));
+        Assert.Equal(denied, (await ReadAsync(host, claimant, claimId)).GetProperty("appealable").GetBoolean());
+    }
+
+    [Fact]
+    public async Task The_claims_list_is_not_appealable_once_the_window_has_passed()
+    {
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "The licence names another shop.", decidedAgo: TimeSpan.FromDays(31));
+
+        Assert.False(await ListedAppealableAsync(host, claimant, claimId));
+    }
+
+    private static async Task<bool> ListedAppealableAsync(ProviderApiTestHost host, string caller, string claimId)
+    {
+        var page = await ProviderApiTestHost.JsonAsync(
+            await host.SendAsync(HttpMethod.Get, "/v1/provider/claims", caller));
+        return page.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetString() == claimId).GetProperty("appealable").GetBoolean();
+    }
+
+    [Fact]
     public async Task An_appeal_counts_toward_the_open_claim_limit()
     {
         await using var host = new ProviderApiTestHost(database);

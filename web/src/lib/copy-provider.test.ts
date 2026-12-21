@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { englishBranches, kannadaBranches } from "./copy-branches";
 import { englishClaims, kannadaClaims } from "./copy-claims";
 import { englishProvider, isProviderCopyKey, kannadaProvider, tp } from "./copy-provider";
 
@@ -14,6 +15,7 @@ describe("the provider copy", () => {
   it.each([
     ["slice b's", englishProvider, kannadaProvider],
     ["slice f's", englishClaims, kannadaClaims],
+    ["slice c's", englishBranches, kannadaBranches],
   ])("has every one of %s keys in both languages, with the same placeholders", (_, en, kn) => {
     const kannadaTable = kn as Record<string, string>;
     expect(Object.keys(kannadaTable).sort()).toEqual(Object.keys(en).sort());
@@ -24,15 +26,22 @@ describe("the provider copy", () => {
     }
   });
 
-  it("shares no key between the two tables, so neither hides the other's words", () => {
-    const shared = Object.keys(englishClaims).filter((key) => Object.hasOwn(englishProvider, key));
-    expect(shared).toEqual([]);
+  it("shares no key between the tables, so none hides another's words", () => {
+    const tables = [englishProvider, englishClaims, englishBranches].map(Object.keys);
+    const keys = tables.flat();
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it("reads slice f's copy through tp() in both languages", () => {
     expect(tp("en", "wp.upload.uploading", { percent: 40 })).toBe("Uploading 40%");
     expect(tp("kn", "wp.claim.status.DRAFT")).toBe("ಇನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ");
     expect(isProviderCopyKey("wp.claim.reason.MISMATCH")).toBe(true);
+  });
+
+  it("reads slice c's copy through tp() in both languages", () => {
+    expect(tp("en", "wp.branch.lookupsLeft", { count: 4 })).toBe("4 address checks left today");
+    expect(tp("kn", "wp.branches.title")).toBe("ಶಾಖೆಗಳು");
+    expect(isProviderCopyKey("wp.branches.status.HIDDEN")).toBe(true);
   });
 
   it("chooses the English plural by its number, and fills the rest", () => {

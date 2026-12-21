@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { MyBusiness, ProviderBusiness } from "@/lib/provider-api";
+import { branchesPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LanguageSwitch, LoadingState, PlainHeader } from "./ProviderParts";
 import { ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
@@ -13,8 +14,9 @@ import { BusinessContext, useShellReads } from "./useProviderBusiness";
 
 // The frame of a business's pages (ST-053 slice b; design §12 "Shell", §17.3): a skip link; a
 // header with the business switcher, the role badge and the language switch; the business menu;
-// and the page. The business id lives only in the URL (AC-b2). The branch switcher and "View
-// public listing" come with slice c. The `provider` class gives every control a 48 px target (U12).
+// and the page. The business id lives only in the URL (AC-b2). A branch's page has its own
+// switcher (slice c1); "View public listing" comes with slice c2. The `provider` class gives every
+// control a 48 px target (U12).
 
 const MAIN_ID = "provider-main";
 
@@ -183,6 +185,7 @@ function BusinessMenu({ businessId, pathname }: { businessId: string; pathname: 
   const items = [
     { href: businessPath(businessId), label: tp(locale, "wp.shell.overview") },
     { href: profilePath(businessId), label: tp(locale, "wp.profile.title") },
+    { href: branchesPath(businessId), label: tp(locale, "wp.branches.title") },
   ];
   return (
     <nav className="provider-menu" aria-label={tp(locale, "wp.shell.menu")}>

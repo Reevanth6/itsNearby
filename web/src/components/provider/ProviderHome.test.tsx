@@ -181,14 +181,20 @@ describe("ProviderHome", () => {
     expect(router.replace).toHaveBeenCalledWith("/provider/b/business-1");
   });
 
-  it("U45: lists INFO_REQUESTED first, then other open claims, then rejected", async () => {
+  it("U45, U61: lists INFO_REQUESTED, other open claims, then those still appealable", async () => {
     claimsApi.listClaims.mockResolvedValue({
       status: "found",
       value: [
         aClaimSummary({
           id: "rejected",
           status: "REJECTED",
+          appealable: true,
           target: { businessId: "r", name: "R" },
+        }),
+        aClaimSummary({
+          id: "past-appeal",
+          status: "REJECTED",
+          target: { businessId: "p", name: "P" },
         }),
         aClaimSummary({ id: "old", status: "IN_REVIEW", target: { businessId: "o", name: "Old" } }),
         aClaimSummary({ id: "done", status: "APPROVED", target: { businessId: "d", name: "D" } }),

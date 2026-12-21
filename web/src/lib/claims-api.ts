@@ -60,7 +60,11 @@ export type Claim = {
   createdAt: string;
 };
 
-export type ClaimSummary = Pick<Claim, "id" | "status" | "claimType" | "target" | "createdAt">;
+/** API-40.21's item; `appealable` from the read's own rule (§33.1), false from the previous API. */
+export type ClaimSummary = Pick<
+  Claim,
+  "id" | "status" | "claimType" | "target" | "createdAt" | "appealable"
+>;
 
 export type NewClaim = { businessId: string; relationship: string; note: string | null };
 
@@ -128,7 +132,8 @@ export function createClaim(
 export function listClaims(): Promise<ClaimsOutcome<ClaimSummary[]>> {
   return attempt(async () => {
     const path = `${PROVIDER}/claims?${new URLSearchParams({ limit: String(CLAIM_LIST_LIMIT) })}`;
-    return shaped(await (await getWithSession(path)).json(), isClaimList).items;
+    const items = shaped(await (await getWithSession(path)).json(), isClaimList).items;
+    return items.map((item) => ({ ...item, appealable: item.appealable === true }));
   });
 }
 
@@ -352,7 +357,8 @@ function isSummary(value: unknown): value is ClaimSummary {
   return (
     isObject(value) &&
     hasTexts(value, ["id", "status", "claimType", "createdAt"]) &&
-    isTarget(value.target)
+    isTarget(value.target) &&
+    (value.appealable === undefined || typeof value.appealable === "boolean")
   );
 }
 

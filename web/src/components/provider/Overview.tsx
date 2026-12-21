@@ -6,13 +6,9 @@ import { useEffect, useState } from "react";
 import { listClaims, type ClaimSummary } from "@/lib/claims-api";
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
-import {
-  readBusinessBranches,
-  type BranchSummary,
-  type ProviderBusiness,
-  type ProviderOutcome,
-} from "@/lib/provider-api";
+import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { attentionOf, recentlyEndedOf } from "./attention";
+import { useBusinessBranches } from "./branch/useBusinessBranches";
 import { claimPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
@@ -27,7 +23,7 @@ import { useBusiness } from "./useProviderBusiness";
 export function Overview() {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
-  const branches = useBranches(business.id, locale);
+  const branches = useBusinessBranches(business.id, locale);
   const claim = useLatestClaim(business.id);
   const heading = tp(locale, "wp.shell.overview");
   usePageTitle(
@@ -157,24 +153,4 @@ function useLatestClaim(businessId: string): ClaimSummary | null {
     };
   }, [businessId]);
   return claim;
-}
-
-/**
- * API-40.6b for the overview, read again for another business or language. The shell unmounts the
- * page at a sign-out or another sign-in, which drops an answer still on its way.
- */
-function useBranches(businessId: string, locale: Locale) {
-  const [read, setRead] = useState<ProviderOutcome<BranchSummary[]> | null>(null);
-  const [reloads, setReloads] = useState(0);
-  useEffect(() => {
-    setRead(null);
-    let isCurrent = true;
-    void readBusinessBranches(businessId, locale).then((next) => {
-      if (isCurrent) setRead(next);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [businessId, locale, reloads]);
-  return { read, reload: () => setReloads((count) => count + 1) };
 }

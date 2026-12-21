@@ -12,7 +12,8 @@ public sealed record GeocodedPointDto(double Lat, double Lon);
 /// API-40.6a's answer: where the address probably is, for the owner to confirm. It is a preview only: a save never
 /// takes a geocoded point from the client, it geocodes the address itself (security review ST-051 S-2).
 /// </summary>
-public sealed record GeocodedAddressDto(GeocodedPointDto Point, double Confidence, string Source);
+/// <summary>API-40.6a's answer; <c>LookupsLeft</c> counts saves of a location too (ST-053 §33.8 M4).</summary>
+public sealed record GeocodedAddressDto(GeocodedPointDto Point, double Confidence, string Source, int LookupsLeft);
 
 /// <summary>An address to look up, checked: trimmed lines, a Bengaluru pincode and a locality id.</summary>
 public sealed record AddressLookupQuery(string Line1, string? Landmark, Guid LocalityId, string Pincode)
@@ -82,15 +83,17 @@ public sealed class AddressLookup(IDbConnectionFactory database, ProviderScope s
             return Result<GeocodedAddressDto>.Fail(
                 ProviderErrors.GeocodeLimitReached(options.GeocodeRequestsPerUserPerDay));
         if (!geocode.IsAvailable) return Result<GeocodedAddressDto>.Fail(ProviderErrors.GeocoderUnavailable);
-        if (geocode.Point is not { } point) return Answer(new GeoPoint(locality.Lat, locality.Lon), confidence: 0);
+        if (geocode.Point is not { } point)
+            return Answer(new GeoPoint(locality.Lat, locality.Lon), confidence: 0, geocode.CallsLeft);
         bool isInLocality;
         await using (var connection = await database.OpenAsync(ct))
             isInLocality = await LocationChecks.IsInLocalityAsync(connection, point, locality.Id, options, ct);
         return Answer(point,
-            isInLocality ? geocode.Confidence : Math.Min(geocode.Confidence, options.OutsideLocalityConfidence));
+            isInLocality ? geocode.Confidence : Math.Min(geocode.Confidence, options.OutsideLocalityConfidence),
+            geocode.CallsLeft);
     }
 
-    private static Result<GeocodedAddressDto> Answer(GeoPoint point, double confidence) =>
+    private static Result<GeocodedAddressDto> Answer(GeoPoint point, double confidence, int lookupsLeft) =>
         Result<GeocodedAddressDto>.Ok(new GeocodedAddressDto(new GeocodedPointDto(point.Lat, point.Lon), confidence,
-            LocationSources.GeocodedAddress));
+            LocationSources.GeocodedAddress, lookupsLeft));
 }

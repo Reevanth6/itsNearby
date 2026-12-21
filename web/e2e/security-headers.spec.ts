@@ -29,6 +29,16 @@ test("a customer page refuses framing and sniffing, with the static policy", asy
   expect(headers["content-security-policy"]).toContain("script-src 'self' 'unsafe-inline'");
 });
 
+test("S-60: every page allows location for itself only, and no camera or payments", async ({
+  page,
+}) => {
+  const policy = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
+  for (const path of ["/en", "/provider"]) {
+    const response = await page.goto(path);
+    expect(response?.headers()["permissions-policy"], path).toBe(policy);
+  }
+});
+
 test("S-45, S-52: each page has one policy, a console path in any letter case too", async ({
   page,
 }) => {

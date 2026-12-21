@@ -702,3 +702,52 @@ html:lang(kn) {
   gap: 1rem;
   font-weight: 700;
 }
+
+/* SCR-WP-05 (ST-053 slice c1): the branch table, which reads as cards under 600 px, each cell
+   named by its column (the cells carry the name in data-label, in the page's language). */
+.branch-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+}
+
+.branch-table th,
+.branch-table td {
+  padding: 0.5rem;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid #ddd;
+}
+
+.branch-table td a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+@media (max-width: 599px) {
+  .branch-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .branch-table tr {
+    display: block;
+    padding-block: 0.5rem;
+    border-block-end: 1px solid #ddd;
+  }
+
+  .branch-table td {
+    display: block;
+    padding: 0.25rem 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .branch-table td::before {
+    content: attr(data-label) ": ";
+    font-weight: 700;
+  }
+}

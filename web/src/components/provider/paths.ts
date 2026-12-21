@@ -1,4 +1,4 @@
-// The provider pages' paths that slice f links between (ST-053 slice f; design §27.2).
+// The provider pages' paths that slices f and c link between (ST-053; design §27.2, §33.2).
 
 /** Home: the person's businesses and claims. */
 export const PROVIDER_HOME_PATH = "/provider";
@@ -13,4 +13,19 @@ export function claimPath(claimId: string): string {
 export function verificationPath(businessId: string): string {
   const query = new URLSearchParams({ step: "relationship", business: businessId });
   return `${ONBOARDING_PATH}?${query}`;
+}
+
+/** SCR-WP-05, the business's branches (slice c1). */
+export function branchesPath(businessId: string): string {
+  return `/provider/b/${encodeURIComponent(businessId)}/branches`;
+}
+
+/** "Add branch": an owner's new draft branch (slice c1). */
+export function newBranchPath(businessId: string): string {
+  return `${branchesPath(businessId)}/new`;
+}
+
+/** SCR-WP-06, one branch's details, under the business it belongs to (security S-57). */
+export function branchPath(businessId: string, branchId: string): string {
+  return `${branchesPath(businessId)}/${encodeURIComponent(branchId)}`;
 }

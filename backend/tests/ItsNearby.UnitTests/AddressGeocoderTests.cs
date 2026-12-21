@@ -30,14 +30,14 @@ public sealed class AddressGeocoderTests
         }
     }
 
-    private sealed class FixedQuota(bool isWithinLimit) : IGeocodeQuota
+    private sealed class FixedQuota(bool isWithinLimit, int callsLeft = 7) : IGeocodeQuota
     {
         public List<Guid> Takers { get; } = [];
 
-        public Task<bool> TryTakeAsync(Guid userId, CancellationToken ct)
+        public Task<GeocodeAllowance> TryTakeAsync(Guid userId, CancellationToken ct)
         {
             Takers.Add(userId);
-            return Task.FromResult(isWithinLimit);
+            return Task.FromResult(new GeocodeAllowance(isWithinLimit, isWithinLimit ? callsLeft : 0));
         }
     }
 
@@ -55,7 +55,7 @@ public sealed class AddressGeocoderTests
         var geocode = await new AddressGeocoder(geocoder, new FixedQuota(isWithinLimit: true), logger)
             .GeocodeAsync(ShopAddress, CancellationToken.None);
 
-        Assert.Equal(AddressGeocode.Unavailable, geocode);
+        Assert.Equal(AddressGeocode.Unavailable with { CallsLeft = 7 }, geocode);
         Assert.Equal([new LoggedEntry(Microsoft.Extensions.Logging.LogLevel.Warning,
                 $"The geocoder failed for locality {Koramangala.Id}: HttpRequestException 502", HasException: false)],
             logger.Entries);
@@ -70,7 +70,7 @@ public sealed class AddressGeocoderTests
 
         var geocode = await GeocoderOf(geocoder, quota).GeocodeAsync(ShopAddress, CancellationToken.None);
 
-        Assert.Equal(new AddressGeocode(true, new GeoPoint(12.93, 77.62), Confidence: 0.9), geocode);
+        Assert.Equal(new AddressGeocode(true, new GeoPoint(12.93, 77.62), Confidence: 0.9, CallsLeft: 7), geocode);
         Assert.Equal("12, 80 Feet Road, Koramangala, 560034, Bengaluru", Assert.Single(geocoder.Texts));
         Assert.Equal(Caller, Assert.Single(quota.Takers));
     }
@@ -83,7 +83,7 @@ public sealed class AddressGeocoderTests
         var geocode = await GeocoderOf(geocoder).GeocodeAsync(ShopAddress with { Pincode = null },
             CancellationToken.None);
 
-        Assert.Equal(new AddressGeocode(true, null), geocode);
+        Assert.Equal(new AddressGeocode(true, null, CallsLeft: 7), geocode);
         Assert.Equal("12, 80 Feet Road, Koramangala, Bengaluru", Assert.Single(geocoder.Texts));
     }
 
@@ -107,7 +107,7 @@ public sealed class AddressGeocoderTests
 
         var geocode = await GeocoderOf(geocoder).GeocodeAsync(ShopAddress, CancellationToken.None);
 
-        Assert.Same(AddressGeocode.Unavailable, geocode);
+        Assert.Equal(AddressGeocode.Unavailable with { CallsLeft = 7 }, geocode);
         Assert.False(geocode.IsOverLimit);
     }
 

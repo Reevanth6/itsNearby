@@ -1,0 +1,229 @@
+"use client";
+
+import type { CallGuard } from "@/lib/auth";
+import {
+  updateBranch,
+  type BranchChanges,
+  type ProviderBranch,
+  type ShopLocationInput,
+} from "@/lib/branches-api";
+import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { useProviderLocale } from "../ProviderLocale";
+import { AddressFields } from "./AddressFields";
+import {
+  addressProblems,
+  addressValuesOf,
+  isSameAddress,
+  nameProblems,
+  nameValuesOf,
+  privateAddressOf,
+  type AddressValues,
+  type NameValues,
+} from "./branch-form";
+import { BranchRefusalLine } from "./BranchRefusalLine";
+import { NameFields } from "./NameFields";
+import { ShopLocation } from "./ShopLocation";
+import { useBranchSection } from "./useBranchSection";
+import type { BranchWrites } from "./useBranchWrites";
+
+// SCR-WP-06's sections that slice c1 builds (ST-053; design §12, §33.3): the name, the type (fixed
+// once added), a shop's location and a service-area provider's private address. Each saves at
+// the page's latest version (architect m1, Q2).
+
+export type SectionProps = {
+  branch: ProviderBranch;
+  writes: BranchWrites;
+  reloads: number;
+  /** Sends the section's changes at the page's latest version. */
+  update: (changes: BranchChanges, guard: CallGuard) => ReturnType<typeof updateBranch>;
+  onSaved: (next: ProviderBranch) => void;
+  onReload: () => void;
+};
+
+export function NameSection(props: SectionProps) {
+  const { locale } = useProviderLocale();
+  const section = useBranchSection<NameValues>({
+    ...props,
+    section: "name",
+    saved: nameValuesOf(props.branch),
+    isSame: (first, second) => first.name === second.name && first.nameKn === second.nameKn,
+  });
+  const save = () => {
+    if (!section.check(nameProblems(section.values, locale))) return;
+    const { name, nameKn } = section.values;
+    void section.send((guard) => props.update({ name: name.trim(), nameKn: nameKn.trim() }, guard));
+  };
+  return (
+    <SectionForm id="branch-name" title="wp.branch.nameTitle" section={section} onSave={save}>
+      <NameFields
+        values={section.values}
+        problems={section.problems}
+        isDisabled={section.isSending}
+        onChange={(next) => section.change(next)}
+      />
+      <BranchRefusalLine refusal={section.refusal} onReload={props.onReload} />
+    </SectionForm>
+  );
+}
+
+export function TypeSection({ branch }: { branch: ProviderBranch }) {
+  const { locale } = useProviderLocale();
+  return (
+    <section aria-labelledby="branch-type">
+      <h2 id="branch-type">{tp(locale, "wp.branch.typeTitle")}</h2>
+      <p>{tp(locale, `wp.branch.type.${branch.locationType}` as ProviderCopyKey)}</p>
+      <p>{tp(locale, "wp.branch.typeFixed")}</p>
+    </section>
+  );
+}
+
+/** A shop's location (AC-c2, AC-c3, AC-c10): what customers see now, and a new one to save. */
+export function LocationSection(props: SectionProps) {
+  const { locale } = useProviderLocale();
+  const section = useAddressSection(props, "location");
+  const save = (location: ShopLocationInput) => {
+    const { locality, pincode } = section.values;
+    const changes = {
+      publicLocation: location,
+      localityId: (locality as { id: string }).id,
+      pincode: pincode.trim(),
+    };
+    return section.send((guard) => props.update(changes, guard));
+  };
+  return (
+    <section aria-labelledby="branch-location">
+      <h2 id="branch-location">{tp(locale, "wp.branch.locationTitle")}</h2>
+      <SavedLocation branch={props.branch} />
+      <form ref={section.form} noValidate onSubmit={(event) => event.preventDefault()}>
+        <StaleLine isStale={section.isStale} />
+        <AddressFields
+          kind="shop"
+          values={section.values}
+          problems={section.problems}
+          isDisabled={section.isSending}
+          onChange={(field, value) => section.change({ ...section.values, [field]: value })}
+        />
+        <ShopLocation
+          values={section.values}
+          checkAddress={() => section.check(addressProblems(section.values, locale))}
+          save={save}
+          writes={props.writes}
+          saveLabel="wp.branch.saveLocation"
+          reloads={props.reloads}
+          onReload={props.onReload}
+        />
+        <SavedLine isSaved={section.isSaved} />
+      </form>
+    </section>
+  );
+}
+
+/** What customers see now, and a location waiting for staff (AC-c10, m7: the save's answer). */
+function SavedLocation({ branch }: { branch: ProviderBranch }) {
+  const { locale } = useProviderLocale();
+  const addressText = branch.publicLocation?.addressText ?? null;
+  const pending = branch.locationReview?.pending?.addressText ?? null;
+  return (
+    <>
+      <p>
+        {addressText === null
+          ? tp(locale, "wp.branch.noLocation")
+          : tp(locale, "wp.branch.current", { address: addressText })}
+      </p>
+      {branch.isLocationApproximate && <p>{tp(locale, "wp.branch.approximate")}</p>}
+      {branch.locationReview !== null && (
+        <div role="note">
+          <p>{tp(locale, "wp.branch.locationWaiting")}</p>
+          {pending !== null && (
+            <p>{tp(locale, "wp.branch.pendingAddress", { address: pending })}</p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A service-area provider's own address (S-58): private, never looked up, no point sent. */
+export function PrivateAddressSection(props: SectionProps) {
+  const { locale } = useProviderLocale();
+  const section = useAddressSection(props, "private");
+  const save = () => {
+    if (!section.check(addressProblems(section.values, locale))) return;
+    const changes = {
+      privateAddress: privateAddressOf(section.values),
+      localityId: (section.values.locality as { id: string }).id,
+    };
+    void section.send((guard) => props.update(changes, guard));
+  };
+  return (
+    <SectionForm id="branch-private" title="wp.branch.privateTitle" section={section} onSave={save}>
+      <p>
+        <span aria-hidden="true">🔒 </span>
+        {tp(locale, "wp.branch.privateAddress")}
+      </p>
+      <p>{tp(locale, "wp.branch.privateHint")}</p>
+      <AddressFields
+        kind="private"
+        values={section.values}
+        problems={section.problems}
+        isDisabled={section.isSending}
+        onChange={(field, value) => section.change({ ...section.values, [field]: value })}
+      />
+      <BranchRefusalLine refusal={section.refusal} onReload={props.onReload} />
+    </SectionForm>
+  );
+}
+
+function useAddressSection(props: SectionProps, name: string) {
+  const { locale } = useProviderLocale();
+  return useBranchSection<AddressValues>({
+    ...props,
+    section: name,
+    saved: addressValuesOf(props.branch, locale),
+    isSame: isSameAddress,
+  });
+}
+
+type Section = ReturnType<typeof useBranchSection<NameValues>>;
+
+/** A section's `h2` and its form, with the save button and its lines (U58). */
+function SectionForm(props: {
+  id: string;
+  title: ProviderCopyKey;
+  section: Pick<Section, "form" | "isStale" | "isSaved" | "isSending" | "hasChanges">;
+  onSave: () => void;
+  children: React.ReactNode;
+}) {
+  const { locale } = useProviderLocale();
+  const { section } = props;
+  return (
+    <section aria-labelledby={props.id}>
+      <h2 id={props.id}>{tp(locale, props.title)}</h2>
+      <form
+        ref={section.form}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.onSave();
+        }}
+      >
+        <StaleLine isStale={section.isStale} />
+        {props.children}
+        <button type="submit" disabled={!section.hasChanges || section.isSending}>
+          {tp(locale, "wp.common.save")}
+        </button>
+        <SavedLine isSaved={section.isSaved} />
+      </form>
+    </section>
+  );
+}
+
+function StaleLine({ isStale }: { isStale: boolean }) {
+  const { locale } = useProviderLocale();
+  return isStale ? <p role="alert">{tp(locale, "wp.branch.changedElsewhere")}</p> : null;
+}
+
+function SavedLine({ isSaved }: { isSaved: boolean }) {
+  const { locale } = useProviderLocale();
+  return <p role="status">{isSaved ? tp(locale, "wp.common.saved") : ""}</p>;
+}
