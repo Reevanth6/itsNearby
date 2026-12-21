@@ -13,6 +13,7 @@ class ProviderClaim {
     required this.relationship,
     required this.businessId,
     required this.businessName,
+    required this.requiredEvidence,
     required this.evidence,
     required this.history,
     this.decisionReasonCode,
@@ -33,6 +34,10 @@ class ProviderClaim {
       relationship: json['relationship'] as String,
       businessId: target['businessId'] as String,
       businessName: target['name'] as String,
+      requiredEvidence: [
+        for (final group in json['requiredEvidence'] as List<dynamic>)
+          RequiredEvidence.fromJson(group as Map<String, dynamic>),
+      ],
       evidence: [
         for (final item in json['evidence'] as List<dynamic>)
           ClaimEvidence.fromJson(item as Map<String, dynamic>),
@@ -63,6 +68,10 @@ class ProviderClaim {
   final String relationship;
   final String businessId;
   final String businessName;
+
+  /// The kinds of evidence a submission needs, each met by any one of its types, in the API's
+  /// order: the documents, then the storefront photo.
+  final List<RequiredEvidence> requiredEvidence;
   final List<ClaimEvidence> evidence;
 
   /// The statuses the claim reached, oldest first.
@@ -84,6 +93,39 @@ class ProviderClaim {
 
   /// Why a rejection can't be appealed: APPEALED, BUSINESS_VERIFIED or WINDOW_PASSED.
   final String? appealClosedReason;
+
+  /// The evidence types a file may be attached as: the documents, then the photo (UX U33).
+  List<String> get attachableTypes => [for (final group in requiredEvidence) ...group.anyOf];
+
+  /// The files added since the latest information request, which a reply sends (API-40.22; the
+  /// web's `isRemovable`). Empty unless the claim is INFO_REQUESTED.
+  List<String> get filesSinceRequest {
+    if (status != 'INFO_REQUESTED') return const [];
+    final requestedAt = [
+      for (final step in history)
+        if (step.status == 'INFO_REQUESTED') step.at,
+    ];
+    if (requestedAt.isEmpty) return const [];
+    final latest = requestedAt.reduce((last, at) => at.isAfter(last) ? at : last);
+    return [
+      for (final item in evidence)
+        if (item.createdAt.isAfter(latest)) item.id,
+    ];
+  }
+}
+
+/// One kind of evidence a submission needs (API-40.21 `requiredEvidence[]`): any one of [anyOf].
+class RequiredEvidence {
+  const RequiredEvidence({required this.kind, required this.anyOf});
+
+  factory RequiredEvidence.fromJson(Map<String, dynamic> json) => RequiredEvidence(
+    kind: json['kind'] as String,
+    anyOf: [for (final type in json['anyOf'] as List<dynamic>) type as String],
+  );
+
+  /// DOCUMENT or PRESENCE.
+  final String kind;
+  final List<String> anyOf;
 }
 
 /// One evidence item as the claimant sees it: its type and the review's status, never the file.
@@ -93,6 +135,7 @@ class ClaimEvidence {
     required this.evidenceType,
     required this.status,
     required this.hasReference,
+    required this.createdAt,
   });
 
   factory ClaimEvidence.fromJson(Map<String, dynamic> json) => ClaimEvidence(
@@ -100,6 +143,7 @@ class ClaimEvidence {
     evidenceType: json['evidenceType'] as String,
     status: json['status'] as String,
     hasReference: json['hasReference'] as bool,
+    createdAt: DateTime.parse(json['createdAt'] as String),
   );
 
   final String id;
@@ -110,6 +154,9 @@ class ClaimEvidence {
 
   /// A GSTIN was given with it; the GSTIN itself is never read back.
   final bool hasReference;
+
+  /// When it was attached: a reply sends those attached since the request.
+  final DateTime createdAt;
 }
 
 /// A status a claim reached, and when (API-40.21 `history[]`).

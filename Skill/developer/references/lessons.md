@@ -1050,3 +1050,28 @@ developer got wrong, and the check that would have caught it.
   `features/provider/common/` with a comment that names no single screen. *(architect hook review of ST-054 m3a's
   fix, 2026-12-21: the claim and special-days screens took `LoadFailed` from the hours editor, whose comment still
   said "a schedule read")*
+- **A guard is checked after every await that crosses the network, not only where a step starts.** Check: in a
+  chain that sends for an account, list each `await` of a call and put the guard after it, before the next send;
+  a run that a screen keeps for later takes its account once, when the screen starts, and the screen cancels it
+  when the account changes; a test changes the account inside each call's answer. *(security review of ST-054 m3b,
+  S-18, 2026-12-21: the PUT and the complete call ran after a switch while the ticket's answer was on its way)*
+- **A file error is reported without its path.** Check: each catch around a file the user picked or named reports
+  through one helper that empties the path (`PickCache._reportWithoutPath`), and a test throws an error holding a
+  document's name and finds it in no report; the path holds the document's own name (ARC-09.1).
+  *(same review, S-19)*
+- **A run's bookkeeping happens whatever the run throws.** Check: where state says "busy" (a stage, a token, a
+  kept file), the call it waits on sits in a `try` whose catch of `Object` reports it and ends the run like a
+  failure; a test makes the call throw an `Error` and finds the form usable again. *(architect hook review of
+  ST-054 m3b, 2026-12-21: an error the chain didn't read left the form busy for good and the copy undeleted)*
+- **A child that tells its parent "busy" says "not busy" when it goes.** Check: for each `onBusy`-style
+  callback, a test removes the child mid-run (the screen's state moves on) and finds the parent's buttons on;
+  the parent's callback checks `mounted`. *(same review)*
+- **Try again starts at the step that failed.** Check: for each step a retry repeats, ask whether the server
+  already holds what an earlier step made (a completed upload, a used ticket); if so, keep its id and resume
+  there, and a test fails only the last step and counts the earlier calls. *(same review: an attach that failed
+  sent the whole file again under a used ticket)*
+- **A new Android plugin is proven by CI's APK build before the PR is called ready.** Check: after adding a Flutter
+  plugin with Android code, push the branch early and wait for CI's `mobile` job (its debug and release APK steps)
+  before calling the PR ready; the workstation has no Android SDK, and the tests never compile or lint a plugin's
+  Android sources. *(CI on ST-054 m3b, PR #172, 2026-12-21: AGP 9's lint crashed on `image_picker_android` under JDK
+  17, as it calls Java 21's `List.removeLast`; CI moved to JDK 21)*

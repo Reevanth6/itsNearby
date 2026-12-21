@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api_client.dart';
 import 'core/app_mode.dart';
+import 'core/provider/pick_cache.dart';
 import 'core/session.dart';
 import 'features/customer/customer_home_screen.dart';
 import 'features/provider/status/live_status_changes.dart';
@@ -44,6 +45,8 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
     // ID-02: a returning user is signed in again from the stored session (ST-014).
     // Failures end in the guest view (restore()).
     unawaited(ref.read(sessionProvider.notifier).restore());
+    // A claim file a killed process left in the cache (ST-054 m3b, S-9). It never throws.
+    unawaited(ref.read(pickCacheProvider).sweep());
   }
 
   @override

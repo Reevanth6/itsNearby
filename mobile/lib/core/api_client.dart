@@ -14,6 +14,17 @@ const developmentWebBaseUrl = 'http://10.0.2.2:3000';
 /// build time with `--dart-define=WEB_BASE_URL=...`.
 const webBaseUrl = String.fromEnvironment('WEB_BASE_URL', defaultValue: developmentWebBaseUrl);
 
+/// Local-development store for claim files (the compose MinIO), reached from the emulator through
+/// `adb reverse tcp:9000 tcp:9000`: the upload URL is signed for its host (design ST-054 §9.8).
+const developmentEvidenceUploadOrigin = 'http://localhost:9000';
+
+/// The one store a claim file may be PUT to (security S-9, ST-053 S-31), set at build time with
+/// `--dart-define=EVIDENCE_UPLOAD_ORIGIN=https://...`.
+const evidenceUploadOrigin = String.fromEnvironment(
+  'EVIDENCE_UPLOAD_ORIGIN',
+  defaultValue: developmentEvidenceUploadOrigin,
+);
+
 const _connectTimeout = Duration(seconds: 5);
 const _receiveTimeout = Duration(seconds: 10);
 
@@ -22,16 +33,21 @@ const _retryBackoffStep = Duration(seconds: 1);
 const _serverErrorStatus = 500;
 const _unavailableStatus = 503;
 
-/// Release builds must use an HTTPS API and web site; otherwise they would silently call a
-/// developer machine or send traffic in clear text (architect review ST-005, CS-17, NFR-08 TLS
-/// everywhere).
+/// Release builds must use an HTTPS API, web site and evidence store; otherwise they would
+/// silently call a developer machine or send traffic in clear text (architect review ST-005,
+/// CS-17, NFR-08 TLS everywhere).
 void ensureReleaseConfiguration({
   required bool isReleaseBuild,
   String apiUrl = apiBaseUrl,
   String webUrl = webBaseUrl,
+  String uploadOrigin = evidenceUploadOrigin,
 }) {
   if (!isReleaseBuild) return;
-  for (final (name, url) in [('API_BASE_URL', apiUrl), ('WEB_BASE_URL', webUrl)]) {
+  for (final (name, url) in [
+    ('API_BASE_URL', apiUrl),
+    ('WEB_BASE_URL', webUrl),
+    ('EVIDENCE_UPLOAD_ORIGIN', uploadOrigin),
+  ]) {
     if (Uri.tryParse(url)?.scheme != 'https') {
       throw StateError('Release build needs --dart-define=$name=https://... (got "$url")');
     }

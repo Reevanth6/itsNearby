@@ -11,6 +11,7 @@ import 'api_reach.dart';
 import 'clock.dart';
 import 'error_reporting.dart';
 import 'provider/live_status_queue.dart';
+import 'provider/pick_cache.dart';
 import 'search/last_results.dart';
 import 'session_store.dart';
 
@@ -267,8 +268,9 @@ class SessionNotifier extends Notifier<Session> {
     // app ended in between can't show them under the new session (ST-036 S-4).
     if (previous != null && previous.id != signedIn.user.id) {
       await ref.read(lastResultsProvider).forgetAccountResults();
-      // The last account's queued live-status changes are never sent as the new one's (S-3).
+      // Its queued live-status changes and picked claim files go too (S-3, S-9).
       await ref.read(liveStatusQueueProvider).forget();
+      await ref.read(pickCacheProvider).sweep();
     }
     await _store.writeRefreshToken(signedIn.refreshToken);
     // Once the session is kept: an account the Keystore refused never owns the queue.
@@ -298,9 +300,10 @@ class SessionNotifier extends Notifier<Session> {
     // awaited: a guest's start must not wait for a Keystore read, and a start without a session
     // repeats it.
     unawaited(ref.read(lastResultsProvider).forgetAccountResults());
-    // Awaited: no change queued for this session may be left for the next one (design ST-054
-    // §9.3, S-3). It never throws.
+    // Awaited: no change queued nor claim file picked in this session may be left for the next
+    // one (design ST-054 §9.3, §9.8; S-3, S-9). Neither throws.
     await ref.read(liveStatusQueueProvider).forget();
+    await ref.read(pickCacheProvider).sweep();
     state = const GuestSession();
   }
 

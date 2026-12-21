@@ -96,9 +96,8 @@ void main() {
   });
 
   testWidgets(
-    "INFO_REQUESTED: the request, the team's note, until when, and Reply on the web (AC-m3.2)",
+    "INFO_REQUESTED: the request, the team's note, until when, the files and the reply (AC-m3.2)",
     (tester) async {
-      final opened = mockUrlLauncher();
       await openClaimScreen(
         tester,
         claim: claimDetailJson(
@@ -115,13 +114,14 @@ void main() {
       expect(find.text('Reply by Dec 31, 2026.'), findsOneWidget);
       expect(find.text('Message from our team'), findsOneWidget);
       expect(find.text('Send a bill with the shop name.'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsOneWidget);
-      expect(find.bySemanticsLabel('Reply. Opens in your browser'), findsOneWidget);
-      expectFullWidthAction(tester, find.widgetWithText(OutlinedButton, 'Withdraw claim'));
-      expectFullWidthAction(tester, find.widgetWithText(OutlinedButton, 'Reply'));
-
-      await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Reply'));
-      expect(opened, ['$webBaseUrl/provider/claims/claim-1']);
+      expect(find.text('Add more evidence'), findsOneWidget);
+      final withdraw = find.widgetWithText(OutlinedButton, 'Withdraw claim');
+      await tester.scrollUntilVisible(withdraw, 200, scrollable: find.byType(Scrollable).first);
+      expect(find.widgetWithText(FilledButton, 'Send to our team'), findsOneWidget);
+      expect(withdraw, findsOneWidget);
+      // m3a's web Reply is gone: the phone replies itself.
+      expect(find.bySemanticsLabel('Reply. Opens in your browser'), findsNothing);
+      expectFullWidthAction(tester, withdraw);
     },
   );
 
@@ -302,14 +302,4 @@ void main() {
       isNot(lookupAppLocalizations(const Locale('en')).mpClaimStatusRejected),
     );
   });
-}
-
-/// UX M1: each action is the list's width inside its padding, and at least 48 dp tall as drawn
-/// (its Material), not only as tapped: the tap target is padded to 48 dp whatever its look.
-void expectFullWidthAction(WidgetTester tester, Finder action) {
-  final size = tester.getSize(find.descendant(of: action, matching: find.byType(Material)).first);
-  expect(size.height, greaterThanOrEqualTo(48));
-  final list = find.byType(ListView);
-  final padding = tester.widget<ListView>(list).padding!.horizontal;
-  expect(size.width, tester.getSize(list).width - padding);
 }

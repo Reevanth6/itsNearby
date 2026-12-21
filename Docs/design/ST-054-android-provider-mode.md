@@ -266,3 +266,90 @@ m2, m3; each slice is a PR.
 - Tests: `LiveStatusTagsTests`, `LiveStatusRulesTests`, `LiveStatusPreconditionTests`, `BranchScheduleApiTests`,
   `ProviderOnboardingTests`.
 
+
+### 9.8 m3b: evidence and the reply (SCR-MP-03; PO AC-m3.2; security S-9; DEC-060 item 5; 2026-12-21)
+
+Builds "Add more evidence" and "Send to our team" for an INFO_REQUESTED claim, in place of m3a's "Reply" on the
+web. The chain is the web's (`upload-chain.ts`, ST-053 design §27.3, §28.1 A3 to A8; security ST-053 S-31, S-34 to
+S-36, S-51), in Dart.
+
+**What is shared, and who reaches it**
+- **Two new plugins, both the Flutter team's:** `file_selector` (a PDF, JPG or PNG from the phone's files, through
+  Android's document picker: no storage permission) and `image_picker` (a photo from the camera or the gallery,
+  through the system photo picker: no media permission). `crypto` (also the Dart team's, already in the lock file
+  through Dio's tree) for the SHA-256. `file_picker`, a third party's, was ruled out: same job, wider supply chain.
+  `flutter pub outdated` and the advisories are checked when they are added (S-9's release check).
+- **The picked file's copy** lives in the app's cache, where both plugins put it: `{cacheDir}/{uuid}/{name}` for a
+  file or a gallery photo, `{cacheDir}/{uuid}{n}.jpg` for a camera photo (read in their sources). The chain reads it
+  once, then deletes it, and a `{uuid}/` copy's directory, on every ending (sent, refused, failed, cancelled, the
+  screen left). At sign-out, an account switch and app start (a killed process leaves a copy while signed in), a
+  sweep deletes only what the plugins name: a cache directory named by a UUID, and a cache file whose name starts
+  with a UUID and ends `.jpg`, `.jpeg` or `.png`; anything else in the cache stays (S-9 "local copies"; architect
+  m3b review). Nothing goes to the gallery or shared storage.
+- **The upload's own HTTP client:** a plain `Dio` made for the PUT, with no interceptors, so it can't carry the
+  session's bearer token (S-9). It sends only the ticket's headers, never follows a redirect, and is closed when the
+  chain ends. The ticket's URL must be on the build's upload origin (`--dart-define=EVIDENCE_UPLOAD_ORIGIN`,
+  default `http://localhost:9000`, the compose store, reached from the emulator through `adb reverse tcp:9000
+  tcp:9000`, since the URL is signed for its host). It must be https unless loopback, and a release build refuses
+  to start without an https origin (`ensureReleaseConfiguration`). The URL is never logged or reported. The PUT
+  has `followRedirects: false`, `maxRedirects: 0` and a `validateStatus` that takes every status (the chain reads
+  it); a cancel closes the client with `force: true`.
+- **The chain's state is the screen's alone:** one upload at a time, in memory, held by the claim screen's state
+  and cancelled when it goes (a `CancelToken` for the requests, a cancellable wait for the polls, CS-42). Each step
+  checks that the account that started it is still signed in (`providerAccountProvider`); otherwise it stops and
+  sends nothing more. A screen left mid-chain loses the file's key, so picking it again spends one more of the
+  day's uploads, as on the web when its page closes (accepted).
+
+**The chain, per picked file**
+1. **On the phone:** the type (PDF, JPG or PNG; a storefront photo only JPG or PNG) and the size (1 byte to 10 MB),
+   from the bytes' signature, not the file name (S-9, S-35). The limit of 5 files on a claim counts the claim's
+   files (the add button says "Up to 5 files"). The `mimeType`, `sizeBytes` and SHA-256 sent are all taken from the
+   bytes sent, after step 2; the strip is deterministic, so a retry under the same key sends the same body (S-51).
+2. **A DOCUMENT photo's location is removed** (DEC-060 item 5), in place, so no offset moves and the orientation
+   stays. In a JPEG's EXIF, for each GPS entry whose value is longer than 4 bytes (latitude and longitude are three
+   RATIONALs each), the `count × size` bytes at its offset are zeroed, bounds-checked; then the entries are zeroed
+   and the count set to 0. Every APP1 that isn't `Exif\0\0` (standard and extended XMP, which can hold GPS too) is
+   dropped, as is APP13 (Photoshop's IPTC block, which can name a place), and a file with two Exif APP1 segments is
+   refused. A PNG's `eXIf` chunk and every text chunk (`iTXt`, which carries XMP, `tEXt` and `zTXt`) are dropped. A
+   JPEG or PNG that can't be walked to its end, or whose offsets fall outside it, is refused on the phone, as the
+   server's scan would block it. The test's fixture has a known latitude, and its rational bytes appear nowhere in
+   the output.
+   A storefront photo is not stripped: its geotag is evidence (PROV-02.2, S-8). It arrives from the camera when the
+   camera app writes GPS; a gallery pick may come without it (Android's system photo picker, which image_picker
+   uses from Android 16 on, removes a gallery image's location). Losing it costs evidence, not privacy: every other
+   type is stripped on the phone. So a
+   storefront photo offers the camera first, and no pick passes `imageQuality`, `maxWidth` or `maxHeight` (they
+   re-encode). The geotag band is optional on the server.
+3. **API-60.1** with `purpose` CLAIM_EVIDENCE, the business, the type and size, and `rightsAttestation` true only
+   from the box the person ticked (S-32). One Idempotency-Key per picked file, so a retry after a lost answer gets
+   the same ticket and doesn't spend another of the day's uploads (S-51).
+4. **The PUT** of the very bytes that were hashed, with progress ("Uploading 40%"). Its timeout is 30 s plus 25 kB
+   a second, as on the web. A 403, or a ticket past `expiresAt`, asks for one new ticket with a new key (A3); any
+   other failure ends with "connection lost".
+5. **API-60.2** with the SHA-256, then **API-60.3** at 1 s, 2 s, 4 s, then every 5 s, for 2 minutes at most (A8):
+   READY goes on; BLOCKED says "This file couldn't be used. Choose another file." (never "virus"); after 2 minutes
+   "Still checking" with Refresh.
+6. **API-40.19** attaches it, with a GSTIN only for a GST certificate. A 409 or 422 means the claim changed: it is
+   read again (as m3a).
+
+**The reply (API-40.22)**
+- "Send to our team" sends the note and the files added since the request: the evidence whose `createdAt` is after
+  the latest INFO_REQUESTED step in `history`, as the web's `isRemovable` (so `ClaimEvidence` reads `createdAt`). The API requires a note of 1 to 1000 characters after trimming, so the phone does too,
+  although the UX table calls it optional (the server decides; noted for ux-localization). It is off while a file
+  is on its way, and offline.
+- It takes no key: the state change refuses a second reply (S-8). After a lost answer the claim is read again, and
+  an IN_REVIEW claim means it went.
+
+**Not on the phone:** removing a file once attached (API-40.19b; the web has it), and evidence in an appeal (the
+appeal stays the reason only, as m3a built). A PDF's embedded images are sent as they are (DEC-060 item 5 names a
+DOCUMENT photo); whether to clean them is a follow-up for security-privacy and the product owner. A HEIC pick is
+refused with "Only PDF, JPG or PNG files."
+
+**Architect review (2026-12-21): APPROVE WITH CHANGES** (`ST-054-review-architect.md`, m3b): the sign-out sweep, the
+GPS values outside the IFD, the APP1 rule, the storefront geotag's source, the bytes sent and the PUT options are
+folded in above.
+
+**Measured by** the tests: each chain ending, the account switch mid-chain, the PUT without `Authorization` and
+with only the ticket's headers, a redirect refused, an untrusted origin refused, the cache file gone after each
+ending, the sweep's cache with one of each kind and an unrelated file that survives, the GPS strip on fixtures with
+GPS in EXIF (its rational bytes gone), XMP and PNG `eXIf`, and the 100 % gate.
