@@ -1,5 +1,6 @@
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ItsNearby.Modules.Catalog;
 
@@ -12,27 +13,54 @@ public static class BusinessStates
 }
 
 /// <summary>
-/// API-50.3's query: <c>status</c>, <c>freshness</c>, <c>q</c>, <c>cursor</c>, <c>limit</c> (design §9.2).
+/// API-50.3's query (design §9.2; DEC-062): <c>status</c>, <c>freshness</c>, <c>q</c>, <c>cursor</c>, <c>limit</c>,
+/// <c>categoryId</c> and <c>stockStatus</c>, each as sent.
 /// </summary>
-public sealed record OfferListFilter(string? Status, string? Freshness, string? Query, string? Cursor, int? Limit);
+public sealed record OfferListFilter(string? Status, string? Freshness, string? Query, string? Cursor, int? Limit)
+{
+    public string? CategoryId { get; init; }
+    public string? StockStatus { get; init; }
+
+    /// <summary>
+    /// Whether the SQL needs each category's windows and stock rule: the freshness filter compares against them, and
+    /// <c>stockStatus=UNKNOWN</c> lists an unset stock only where <see cref="OfferDtos"/> shows one.
+    /// </summary>
+    public bool NeedsWindows => Freshness is not null || StockStatus is not null;
+}
+
+/// <summary>API-50.3's query string as the endpoint binds it, each value as sent.</summary>
+public sealed record OfferListQueryString(
+    [FromQuery(Name = "status")] string? Status,
+    [FromQuery(Name = "freshness")] string? Freshness,
+    [FromQuery(Name = "q")] string? Query,
+    [FromQuery(Name = "cursor")] string? Cursor,
+    [FromQuery(Name = "limit")] int? Limit,
+    [FromQuery(Name = "categoryId")] string? CategoryId,
+    [FromQuery(Name = "stockStatus")] string? StockStatus)
+{
+    public OfferListFilter Filter =>
+        new(Status, Freshness, Query, Cursor, Limit) { CategoryId = CategoryId, StockStatus = StockStatus };
+}
 
 /// <summary>
 /// The checks of a list's filters and of a body's shape, and the windows of the freshness filter (design §9.2).
 /// </summary>
 public static class OfferListFilters
 {
-    private static readonly string[] FreshnessFilters =
-        [OfferFreshnessFilters.StalePrice, OfferFreshnessFilters.StaleStock];
-
     public static List<FieldError> Check(OfferListFilter filter, int maxQueryLength)
     {
         var check = new List<FieldError>();
         if (filter.Status is { } status && !OfferStatuses.Listable.Contains(status))
             check.Add(new FieldError("status", FieldCodes.Invalid, "Not a status an offer can be listed in."));
-        if (filter.Freshness is { } freshness && !FreshnessFilters.Contains(freshness))
-            check.Add(new FieldError("freshness", FieldCodes.Invalid, "Use STALE_PRICE or STALE_STOCK."));
+        if (filter.Freshness is { } freshness && !OfferFreshnessFilters.All.Contains(freshness))
+            check.Add(new FieldError("freshness", FieldCodes.Invalid,
+                "Use STALE_PRICE, STALE_STOCK or STALE_DETAILS."));
         if (filter.Query is { } query && (query.Trim().Length == 0 || query.Length > maxQueryLength))
             check.Add(new FieldError("q", FieldCodes.Invalid, $"Search with 1 to {maxQueryLength} characters."));
+        if (filter.CategoryId is { } categoryId && !Guid.TryParse(categoryId, out _))
+            check.Add(new FieldError("categoryId", FieldCodes.Invalid, "Not a category id."));
+        if (filter.StockStatus is { } stockStatus && !StockStatuses.All.Contains(stockStatus))
+            check.Add(new FieldError("stockStatus", FieldCodes.Invalid, "Not a stock status."));
         return check;
     }
 
@@ -54,8 +82,8 @@ public static class OfferListFilters
         var windows = rules.Select(rule => rule?.Freshness ?? book.DefaultFreshness).ToList();
         return new CategoryWindows([.. categoryIds], [.. windows.Select(window => window.PriceFreshFor)],
             [.. windows.Select(window => window.StockFreshFor)],
-            [.. rules.Select(rule => rule?.IsStockTracked == true)], book.DefaultFreshness.PriceFreshFor,
-            book.DefaultFreshness.StockFreshFor);
+            [.. windows.Select(window => window.ServiceDetailsFreshFor)],
+            [.. rules.Select(rule => rule?.IsStockTracked == true)], book.DefaultFreshness);
     }
 
     /// <summary>

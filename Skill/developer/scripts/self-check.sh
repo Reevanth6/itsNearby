@@ -2,6 +2,7 @@
 # The part of the developer's self-check before review that a machine can do. It lists, for the current change:
 #   - CS-31: added lines over 120 characters (C#, SQL) or 100 (TypeScript, Dart);
 #   - CS-10: source files the change made longer that are now over 400 lines;
+#   - added lines holding a hidden control or bidi character (write it as an escape);
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
 #     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
@@ -92,6 +93,25 @@ grown_long_files() {
   done
 }
 
+# Prints "path:line: hidden character" for each added line holding a control or bidi character, a zero-width space
+# or a byte-order mark (lessons.md, "A tool can write an escape as the character itself"). Such a character changes
+# how the code reads without showing itself; write it as an escape, a backslash, u and its code. The Kannada joiners U+200C and U+200D
+# are left out: Kannada copy needs them. $@ = pathspecs.
+hidden_characters_added() {
+  {
+    git diff --no-color --no-ext-diff -U0 "$start" -- "$@"
+    git ls-files --others --exclude-standard -z -- "$@" | while IFS= read -r -d '' new_file; do
+      git diff --no-color --no-ext-diff --no-index -U0 /dev/null "$new_file" || true
+    done
+  } | awk '
+    /^diff --git / { in_header = 1; next }
+    in_header && /^\+\+\+ / { file = substr($0, 7); next }
+    /^@@ / { in_header = 0; split($3, added, ","); line = substr(added[1], 2) + 0; next }
+    !in_header && /^\+/ { text = substr($0, 2); sub(/\r$/, "", text); printf "%s:%d:%s\n", file, line, text; line++ }
+  ' | grep -P '^[^:]*:[0-9]+:.*[\x{00}-\x{08}\x{0B}\x{0C}\x{0E}-\x{1F}\x{7F}-\x{9F}\x{200B}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}]' \
+    | sed -E 's/^([^:]*:[0-9]+):.*/\1: hidden control or bidi character/' || true
+}
+
 # Prints "path:line: text" for each added C# line that compares a setting with another setting (`X <= Other`).
 settings_bounded_by_settings() {
   {
@@ -119,6 +139,7 @@ long_lines="$(
   long_added_lines "$narrow_line_limit" '*.ts' '*.tsx' '*.dart'
 )"
 long_files="$(grown_long_files "$file_line_limit" '*.cs' '*.ts' '*.tsx' '*.dart')"
+hidden_characters="$(hidden_characters_added '*.cs' '*.sql' '*.ts' '*.tsx' '*.dart' '*.sh' '*.py')"
 
 if [[ -n "$long_lines" ]]; then
   echo "$long_lines"
@@ -134,7 +155,13 @@ if [[ -n "$bounded_settings" ]]; then
   echo "$bounded_settings"
   echo "self-check: $(wc -l <<<"$bounded_settings" | tr -d ' ') added rule(s) bound a setting by another; confirm"     "each has a default that follows the other, with a unit test (not counted as a failure)." >&2
 fi
-if [[ -n "$long_lines" || -n "$long_files" ]]; then
+if [[ -n "$hidden_characters" ]]; then
+  echo "$hidden_characters"
+  echo "self-check: $(wc -l <<<"$hidden_characters" | tr -d ' ') added line(s) hold a hidden control or bidi" \
+    "character; write each as an escape." >&2
+fi
+if [[ -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" ]]; then
   exit 1
 fi
-echo "self-check: no added line is over the CS-31 limit and no file grew past the CS-10 limit."
+echo "self-check: no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
+  "holds a hidden character."

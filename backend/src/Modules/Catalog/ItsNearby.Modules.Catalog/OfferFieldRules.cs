@@ -51,8 +51,10 @@ public static partial class OfferFieldRules
 
     public static readonly TextRule TitleOverride = new("titleOverride", 2, 150);
     public static readonly TextRule TitleOverrideKn = new("titleOverrideKn", 2, 150);
-    public static readonly TextRule Description = new("description", 1, 2000, LinkRule.NoChatLinks);
-    public static readonly TextRule DescriptionKn = new("descriptionKn", 1, 2000, LinkRule.NoChatLinks);
+    public static readonly TextRule Description =
+        new("description", 1, 2000, LinkRule.NoChatLinks, AllowsLineBreaks: true);
+    public static readonly TextRule DescriptionKn =
+        new("descriptionKn", 1, 2000, LinkRule.NoChatLinks, AllowsLineBreaks: true);
     public static readonly TextRule PriceUnit = new("priceUnit", 1, 20);
     public static readonly TextRule PriceUnitKn = new("priceUnitKn", 1, 20);
     public static readonly TextRule ItemName = new("newItem.name", 2, 150);
@@ -117,8 +119,8 @@ public static partial class OfferFieldRules
     }
 
     /// <summary>
-    /// 08 G-1: 1–20 characters of letters (any script), digits, spaces and <c>. / - ²</c>; not digits only; and the
-    /// text rules (no phone, email or link).
+    /// 08 G-1: 1–20 characters of letters (any script), digits, spaces, <c>. / - ²</c> and the Kannada joiners;
+    /// not digits only; and the text rules (no phone, email or link).
     /// </summary>
     private static Field<string?> Unit(Field<string?> unit, TextRule rule, FieldCheck check)
     {
@@ -158,6 +160,6 @@ public static partial class OfferFieldRules
     [GeneratedRegex(@"^[0-9]{8,14}\z")]
     private static partial Regex GtinRegex();
 
-    [GeneratedRegex(@"^[\p{L}\p{M}\p{Nd} ./²-]+\z")]
+    [GeneratedRegex(@"^[\p{L}\p{M}\p{Nd} ./²\u200C\u200D-]+\z")]
     private static partial Regex UnitRegex();
 }

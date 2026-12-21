@@ -974,3 +974,12 @@ developer got wrong, and the check that would have caught it.
   from a sibling (the hours and status pages), grep the sibling for `lang=` and the title's ending and repeat both,
   each with its test. *(same review: the status page's name lacked `lang="kn"`; the weekly-hours tests found both
   titles without " – itsNearby")*
+- **A tool can write an escape as the character itself.** Check: `bash Skill/developer/scripts/self-check.sh` lists
+  every added line holding a control or bidi character, a zero-width space or a byte-order mark; write each as an
+  escape, from a script that builds it (`chr(92) + "u202E"`), and run `file` on any file sed touched (Git Bash
+  `sed -i` turns CRLF into LF). *(ST-053 e0, 2026-12-21: the Edit tool wrote the `\u200E`, `\u202A`–`\u202E` and
+  `\u2066`–`\u2069` of a new regex and its tests as the invisible characters, which is the "Trojan source" risk the
+  rule exists to refuse; four mutations then found no pattern to break)*
+- **A mutation that doesn't compile caught nothing.** Check: the mutation script tells a build error from a failed
+  test and reports it apart; replace a condition with one the compiler can't fold (`text.Length < 0`), never with
+  `false`. *(ST-053 e0, 2026-12-21: two "caught" were CS0162 unreachable-code errors)*

@@ -128,8 +128,9 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
     }
 
     /// <summary>
-    /// API-50.3: a branch's offers, newest first, filtered (design §9.2). The <c>freshness</c> filter runs in SQL on a
-    /// page's rows, with the windows of the branch's categories, read first (security code review C-7).
+    /// API-50.3: a branch's offers, newest first, filtered (design §9.2; DEC-062). The <c>freshness</c> and
+    /// <c>stockStatus</c> filters run in SQL on a page's rows, with the windows and stock rules of the branch's
+    /// categories, read first (security code review C-7).
     /// </summary>
     public async Task<Result<Page<ProviderOfferDto>>> ListAsync(Guid caller, Guid branchId, OfferListFilter filter,
         CancellationToken ct)
@@ -142,11 +143,14 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
         if (!query.IsSuccess) return Result<Page<ProviderOfferDto>>.Fail(query.Error);
 
         var context = await FreshnessContextAsync(branch, ct);
-        var freshness = filter.Freshness is { } named
-            ? new FreshnessQuery(named, context.Now, context.IsManaged,
-                OfferListFilters.WindowsOf(await OfferRows.CategoriesAsync(connection, branchId, ct), context.Rules))
+        var windows = filter.NeedsWindows
+            ? OfferListFilters.WindowsOf(await OfferRows.CategoriesAsync(connection, branchId, ct), context.Rules)
             : null;
-        var rows = await OfferRows.ListAsync(connection, query.Value with { Freshness = freshness }, ct);
+        var freshness = filter.Freshness is { } named
+            ? new FreshnessQuery(named, context.Now, context.IsManaged)
+            : null;
+        var rows = await OfferRows.ListAsync(connection,
+            query.Value with { Freshness = freshness, Windows = windows }, ct);
         var items = rows.Take(pageSize).Select(row => OfferDtos.From(row, context)).ToList();
         return Result<Page<ProviderOfferDto>>.Ok(new Page<ProviderOfferDto>(items,
             rows.Count > pageSize ? items[^1].Id.ToString() : null));
@@ -265,7 +269,11 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
         return errors.Count > 0
             ? Result<OfferListQuery>.Fail(CatalogErrors.Invalid(errors))
             : Result<OfferListQuery>.Ok(new OfferListQuery(branchId, filter.Status,
-                filter.Query is { } text ? OfferListFilters.ContainsPattern(text) : null, before, take));
+                filter.Query is { } text ? OfferListFilters.ContainsPattern(text) : null, before, take)
+            {
+                CategoryId = filter.CategoryId is { } categoryId ? Guid.Parse(categoryId) : null,
+                StockStatus = filter.StockStatus
+            });
     }
 
     private async Task<FreshnessContext> FreshnessContextAsync(CatalogBranch branch, CancellationToken ct) =>

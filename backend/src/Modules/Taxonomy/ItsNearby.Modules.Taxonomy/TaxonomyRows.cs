@@ -69,6 +69,12 @@ public sealed record AttributeRow
     public required string DataType { get; init; }
     public string? Unit { get; init; }
     public string[]? EnumValues { get; init; }
+
+    /// <summary>
+    /// DEC-062 (migration 0065): one label per code, in the codes' order; null when none is recorded.
+    /// </summary>
+    public string[]? EnumLabelsEn { get; init; }
+    public string[]? EnumLabelsKn { get; init; }
     public bool IsRequired { get; init; }
     public bool IsIdentity { get; init; }
     public required string LabelEn { get; init; }

@@ -19,15 +19,20 @@ public enum LinkRule
     NoChatLinks
 }
 
-/// <summary>A public text field's limits: the field's name in <c>errors[]</c>, its lengths and its link rule.</summary>
-public sealed record TextRule(string Field, int MinLength, int MaxLength, LinkRule Links = LinkRule.NoLinks);
+/// <summary>
+/// A public text field's limits: the field's name in <c>errors[]</c>, its lengths, its link rule, and whether it may
+/// hold line breaks (descriptions only, DEC-062).
+/// </summary>
+public sealed record TextRule(string Field, int MinLength, int MaxLength, LinkRule Links = LinkRule.NoLinks,
+    bool AllowsLineBreaks = false);
 
 /// <summary>
 /// The checks every provider-typed public text gets (DEC-032, S-3): NFKC and trimmed first, so a full-width or
 /// compatibility spelling counts as what it is; then its length (UTF-16 code units, as every API length here); then
-/// no phone or email (<see cref="ContactText"/>) and no link by its <see cref="LinkRule"/>. A guest sees these texts
-/// before the sign-in gate for contacts (ADR-12). Each field is checked on its own: a number split across two fields
-/// passes, which S-3 notes and accepts.
+/// no phone or email (<see cref="ContactText"/>) and no link by its <see cref="LinkRule"/> (read across the
+/// Kannada joiners), the more telling refusal first; then only characters <see cref="VisibleText"/> allows
+/// (DEC-062, S-83). A guest sees these texts before the sign-in gate for contacts (ADR-12). Each field is checked
+/// on its own: a number split across two fields passes, which S-3 notes and accepts.
 /// </summary>
 public static partial class OfferTexts
 {
@@ -41,8 +46,10 @@ public static partial class OfferTexts
             return normalised.Length == 0 ? FieldCodes.Required : FieldCodes.TooShort;
         if (normalised.Length > rule.MaxLength) return FieldCodes.TooLong;
         if (ContactText.HasContactDetails(normalised)) return FieldCodes.ContactDetailsNotAllowed;
-        var hasLink = rule.Links == LinkRule.NoLinks ? HasLink(normalised) : HasChatLink(normalised);
-        return hasLink ? FieldCodes.LinkNotAllowed : null;
+        var linkText = VisibleText.WithoutJoiners(normalised);
+        var hasLink = rule.Links == LinkRule.NoLinks ? HasLink(linkText) : HasChatLink(linkText);
+        if (hasLink) return FieldCodes.LinkNotAllowed;
+        return VisibleText.IsAllowed(normalised, rule.AllowsLineBreaks) ? null : FieldCodes.Invalid;
     }
 
     /// <summary>URL-shaped text: a scheme, <c>www.</c>, or a dotted domain with a common top-level domain.</summary>

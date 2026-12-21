@@ -950,7 +950,26 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f, c1 and c2 merged; d on `st-053-slice-d`, 2026-12-21)
+### ST-053 provider dashboard (slices a1 to f, c1, c2 and d merged; e0 on `st-053-slice-e0`, 2026-12-21)
+
+- **Slice e0 (design §39, DEC-062): the catalog list's filters, enum labels and the control-character rule.**
+  - **A stored text that holds a control or bidi character is refused when it is sent again**: rows written
+    before e0 are not rewritten, and only the keys a PATCH sends are checked. The editor (e2) must send only
+    the groups that changed (D-E2), or the owner can't save an unrelated change.
+  - **Enum labels are found by position**: one label per code, in the codes' order. The CHECK catches a
+    different count, not a reorder, so a change to `enum_values` (ST-081's taxonomy edit) must rewrite both
+    label arrays in the same statement.
+  - **The Kannada enum labels in 0065 are drafts** awaiting the ux-localization review; a correction is a new
+    migration.
+  - **`stockStatus=UNKNOWN` also lists a tracked product with no status set**, as the answer shows it; a
+    filter value the list doesn't know is a 400 field error, never an empty list.
+  - **One rule says which characters a shown text may hold**: SharedKernel's `VisibleText`, used by Catalog's
+    texts and display names. Use it for any new public text (ST-081's enum label editor, reviews), not a regex.
+  - **Open, from the security code review (S-84):** the customer card joins brand, model and category names into
+    one string and the price with its unit, so right-to-left letters can reorder what is beside them. Slice e1
+    gives each field its own `<bdi>`; the Flutter card needs the same (ST-054's customer mode).
+  - **Every editor and tool here can write a `\u` escape as the character itself** (lessons.md): build escapes
+    from `chr(92)` in a script, and run the self-check, which lists added lines holding hidden characters.
 
 - **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
   not fixed there:**

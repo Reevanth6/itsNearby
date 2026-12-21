@@ -31,7 +31,9 @@ public static class PriceTypes
 /// <summary>The <c>offers.stock_status</c> values (01 §5.3).</summary>
 public static class StockStatuses
 {
-    public static readonly string[] All = ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK", "ON_ORDER", "UNKNOWN"];
+    public const string Unknown = "UNKNOWN";
+
+    public static readonly string[] All = ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK", "ON_ORDER", Unknown];
 }
 
 /// <summary>The <c>catalog_items.kind</c> values (03 §3.4); a category's MIXED takes either.</summary>
@@ -48,11 +50,17 @@ public static class CatalogSources
     public const string Manual = "MANUAL";
 }
 
-/// <summary>API-50.3 list filters on freshness (design §9.2): the price, or the stock, is not FRESH.</summary>
+/// <summary>
+/// API-50.3 list filters on freshness (design §9.2; DEC-062): the price, the stock, or a service's details are not
+/// FRESH.
+/// </summary>
 public static class OfferFreshnessFilters
 {
     public const string StalePrice = "STALE_PRICE";
     public const string StaleStock = "STALE_STOCK";
+    public const string StaleDetails = "STALE_DETAILS";
+
+    public static readonly string[] All = [StalePrice, StaleStock, StaleDetails];
 }
 
 /// <summary>
