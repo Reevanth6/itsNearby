@@ -939,6 +939,16 @@ Remove a story's section once its items are done.
   the signatures allow); MINOR `mobile/lib/core/provider/provider_api.dart:44` `myClaims` stops after 10 pages
   without saying so (log or report the cap); NIT `LiveStatusTags.cs:73` uses `version_conflict` for the tag's 412
   (check API-01.3's table).
+- **Open for ST-054, from the same hook reviewing main's ST-054 m2a code in ST-053 c2's merge (2026-12-21), not
+  fixed there:** MINOR `provider_api.dart:89` `sendQueued` resends a queued tap with its key plus an `If-Match`
+  from before the change; confirm API-40.12 answers a replay before it checks the precondition, or the phone drops
+  its own change as "changed elsewhere". MINOR `app_kn.arb:254`: `mpStatus*` (11 keys), `mpA11y*` (3),
+  `mpCommonDismiss` and `mpTodayWaitingCount` have no Kannada (AC-m2.12; add them or record the gap for
+  ux-localization). MINOR `provider_models.dart:117` reads `liveStatusTag` with `as String`, so a backend without it
+  fails Today's whole list (a contract test, or deploy the backend first). NITs: `_tooManyRequestsStatus` defined
+  three times; `schedule.untilClosingEndsAt!` in `live_status_screen.dart:121` (bind it with a pattern).
+  Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
+  runs the live-status notifier for signed-in providers.
 
 ### ST-053 provider dashboard (slices a1 to f and c1 merged; c2 on `st-053-slice-c2`, 2026-12-21)
 
