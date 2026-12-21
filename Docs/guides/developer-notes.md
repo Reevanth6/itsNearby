@@ -1041,6 +1041,15 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f, c1, c2 and d merged; e0 on `st-053-slice-e0`, 2026-12-21)
 
+- **Open for ST-053, from the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21), not fixed
+  there:**
+  - MINOR `OfferFieldRules.cs` `UnitRegex`: U+200C and U+200D are accepted anywhere, so a unit of joiners only
+    (`priceUnitKn` = U+200C) passes and shows as an empty unit (S-3, S-83). Require a letter or digit (a lookahead
+    such as `(?=.*[\p{L}\p{Nd}])`) and add a unit test for a joiner-only unit.
+  - NIT `VisibleText.cs`: the joiners as `const string`s instead of `((char)...).ToString()` on each call.
+  - Follow-ups: an admin editor for `attribute_definitions.enum_values` must write `enum_labels_en` and
+    `enum_labels_kn` in the same statement, or the new CHECKs answer 500; the `stockStatus` and `categoryId`
+    predicates have no index of their own (fine while a list is one branch's).
 - **Slice e0 (design §39, DEC-062): the catalog list's filters, enum labels and the control-character rule.**
   - **A stored text that holds a control or bidi character is refused when it is sent again**: rows written
     before e0 are not rewritten, and only the keys a PATCH sends are checked. The editor (e2) must send only
