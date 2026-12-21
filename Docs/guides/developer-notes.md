@@ -1049,6 +1049,8 @@ Remove a story's section once its items are done.
 - **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
   joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
   a unit now needs a letter or digit, and `OfferInputTests` refuses U+200C, U+200C U+200D and "./-" as units.
+  Architect NIT not taken (8c34a442): `VisibleText`'s `NonJoinerText`/`JoinerText` repeat the code points of
+  `ZeroWidthNonJoiner`/`ZeroWidthJoiner` and sit after the method; move them beside those with the next code change.
   - Follow-ups: an admin editor for `attribute_definitions.enum_values` must write `enum_labels_en` and
     `enum_labels_kn` in the same statement, or the new CHECKs answer 500; the `stockStatus` and `categoryId`
     predicates have no index of their own (fine while a list is one branch's).
