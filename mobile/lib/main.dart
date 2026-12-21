@@ -10,6 +10,7 @@ import 'core/api_client.dart';
 import 'core/app_mode.dart';
 import 'core/session.dart';
 import 'features/customer/customer_home_screen.dart';
+import 'features/provider/status/live_status_changes.dart';
 import 'features/provider/today/today_screen.dart';
 import 'l10n/generated/app_localizations.dart';
 
@@ -48,6 +49,9 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
   @override
   Widget build(BuildContext context) {
     final mode = ref.watch(appModeProvider);
+    // Built from the start in both modes, so changes queued offline go out after the session is
+    // restored, also when the app opens in customer mode (design ST-054 §9.3).
+    ref.listen(liveStatusChangesProvider, (_, _) {});
     return MaterialApp(
       // SRCH-06.1: the screens and the results' place come back after Android ends the app.
       restorationScopeId: 'app',

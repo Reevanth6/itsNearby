@@ -97,6 +97,7 @@ class BranchSummary {
     required this.hasHours,
     required this.isLocationWaiting,
     required this.liveStatus,
+    required this.liveStatusTag,
   });
 
   factory BranchSummary.fromJson(Map<String, dynamic> json) => BranchSummary(
@@ -113,6 +114,7 @@ class BranchSummary {
       null => null,
       final Object live => BranchLiveStatus.fromJson(live as Map<String, dynamic>),
     },
+    liveStatusTag: json['liveStatusTag'] as String,
   );
 
   final String id;
@@ -128,6 +130,54 @@ class BranchSummary {
   final bool hasHours;
   final bool isLocationWaiting;
   final BranchLiveStatus? liveStatus;
+
+  /// The tag of the status as read (design §9.2 item 2): a change queued over it sends it as
+  /// `If-Match`, so it is refused if the status changed meanwhile. Compared, never parsed.
+  final String liveStatusTag;
+
+  String nameIn(String languageCode) => languageCode == 'kn' ? nameKn ?? name : name;
+}
+
+/// `GET /v1/provider/branches/{id}/schedule` (design §9.2 item 4), the part SCR-MP-04's live
+/// status reads: no address and no point (security S-4). The hours are m2b's.
+class BranchSchedule {
+  const BranchSchedule({
+    required this.branchId,
+    required this.name,
+    required this.nameKn,
+    required this.liveStatus,
+    required this.liveStatusTag,
+    required this.isOpenNow,
+    required this.untilClosingEndsAt,
+  });
+
+  factory BranchSchedule.fromJson(Map<String, dynamic> json) => BranchSchedule(
+    branchId: json['branchId'] as String,
+    name: json['name'] as String,
+    nameKn: json['nameKn'] as String?,
+    liveStatus: switch (json['liveStatus']) {
+      null => null,
+      final Object live => BranchLiveStatus.fromJson(live as Map<String, dynamic>),
+    },
+    liveStatusTag: json['liveStatusTag'] as String,
+    isOpenNow: json['isOpenNow'] as bool?,
+    untilClosingEndsAt: switch (json['untilClosingEndsAt']) {
+      null => null,
+      final Object time => DateTime.parse(time as String),
+    },
+  );
+
+  final String branchId;
+  final String name;
+  final String? nameKn;
+  final BranchLiveStatus? liveStatus;
+  final String liveStatusTag;
+
+  /// Null when the branch has no hours.
+  final bool? isOpenNow;
+
+  /// When "Until closing" would end, as a set would store it; null when it can't be chosen.
+  final DateTime? untilClosingEndsAt;
 
   String nameIn(String languageCode) => languageCode == 'kn' ? nameKn ?? name : name;
 }
@@ -154,7 +204,11 @@ class ClaimSummary {
 
 /// `GET /v1/provider/live-status-options` (ST-054 design §9.2 item 3): what API-40.12 takes.
 class LiveStatusOptions {
-  const LiveStatusOptions({required this.durationsHours, required this.defaultHours});
+  const LiveStatusOptions({
+    required this.durationsHours,
+    required this.defaultHours,
+    required this.askAfterMinutes,
+  });
 
   factory LiveStatusOptions.fromJson(Map<String, dynamic> json) {
     final durations = (json['durationsHours'] as List<dynamic>).cast<int>();
@@ -163,13 +217,20 @@ class LiveStatusOptions {
     if (!durations.contains(defaultHours)) {
       throw const FormatException('defaultHours is not one of durationsHours');
     }
-    return LiveStatusOptions(durationsHours: durations, defaultHours: defaultHours);
+    return LiveStatusOptions(
+      durationsHours: durations,
+      defaultHours: defaultHours,
+      askAfterMinutes: json['queuedChangeAskAfterMinutes'] as int,
+    );
   }
 
   final List<int> durationsHours;
 
   /// The duration a quick tap on Today uses (2 h unless set, UX M6).
   final int defaultHours;
+
+  /// How old a queued change may get before the phone asks first (DEC-060 item 4).
+  final int askAfterMinutes;
 }
 
 /// API-40.12's answer: the status as saved, with the server's own end time.

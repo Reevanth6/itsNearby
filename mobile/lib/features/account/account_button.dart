@@ -7,6 +7,7 @@ import '../../core/error_reporting.dart';
 import '../../core/provider/web_pages.dart';
 import '../../core/session.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../provider/status/live_status_changes.dart';
 import 'sign_in_screen.dart';
 
 /// The account entry in both modes' app bars until the Account screen exists (SCR-MC-15): "Sign
@@ -68,54 +69,53 @@ class AccountButton extends ConsumerWidget {
         // R0: onboarding is the web's (DEC-060 item 1; the Android wizard is ST-108).
         await openInBrowser(context, ProviderWebPages.onboarding());
       case _AccountAction.signOut:
-        await _signOut(context, ref, allDevices: false);
       case _AccountAction.signOutEverywhere:
+        final allDevices = action == _AccountAction.signOutEverywhere;
+        // Taken before the confirm opens: this widget may be gone once it closes.
         final session = ref.read(sessionProvider.notifier);
         final messenger = ScaffoldMessenger.of(context);
         final failure = AppLocalizations.of(context).genericError;
-        if (await _confirmEverywhere(context)) {
-          await _signOutWith(session, messenger, failure, allDevices: true);
+        final waitingCount = ref
+            .read(liveStatusChangesProvider)
+            .values
+            .where((changes) => changes.waiting != null)
+            .length;
+        // UX M5: a change still waiting to be sent is named before it is discarded.
+        final mustConfirm = allDevices || waitingCount > 0;
+        if (!mustConfirm ||
+            await _confirm(context, allDevices: allDevices, waitingCount: waitingCount)) {
+          await _signOutWith(session, messenger, failure, allDevices: allDevices);
         }
     }
   }
 
-  /// DEC-060 item 6: a confirm step first; "Cancel" is the first choice and the safe one.
-  static Future<bool> _confirmEverywhere(BuildContext context) async {
+  /// DEC-060 item 6 and UX M5: a confirm step first; the safe choice comes first and has focus.
+  static Future<bool> _confirm(
+    BuildContext context, {
+    required bool allDevices,
+    required int waitingCount,
+  }) async {
     final strings = AppLocalizations.of(context);
+    final pending = waitingCount > 0 ? strings.mpStatusSignOutPending(waitingCount) : null;
     final isConfirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(strings.signOutEverywhereTitle),
-        content: Text(strings.signOutEverywhereBody),
+        title: allDevices ? Text(strings.signOutEverywhereTitle) : null,
+        content: Text([if (allDevices) strings.signOutEverywhereBody, ?pending].join('\n\n')),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(strings.cancel),
+            child: Text(allDevices ? strings.cancel : strings.mpStatusStaySignedIn),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(strings.signOutEverywhereConfirm),
+            child: Text(allDevices ? strings.signOutEverywhereConfirm : strings.signOut),
           ),
         ],
       ),
     );
     return isConfirmed ?? false;
-  }
-
-  /// When the Keystore refuses to delete the session, it stays signed in (so "Sign out" stays and
-  /// can be tried again); the user is told it didn't work, and the failure is reported (CS-17).
-  static Future<void> _signOut(
-    BuildContext context,
-    WidgetRef ref, {
-    required bool allDevices,
-  }) async {
-    await _signOutWith(
-      ref.read(sessionProvider.notifier),
-      ScaffoldMessenger.of(context),
-      AppLocalizations.of(context).genericError,
-      allDevices: allDevices,
-    );
   }
 
   /// When the Keystore refuses to delete the session, it stays signed in (so the menu stays and

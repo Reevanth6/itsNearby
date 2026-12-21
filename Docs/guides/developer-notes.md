@@ -841,7 +841,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend merged; m1 on `st-054-m1`, 2026-12-20)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend and m1 merged, #157 and #161; m2a on `st-054-m2`, 2026-12-21)
 
 - **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
   `mobile/lib/core/provider/`).
@@ -857,8 +857,6 @@ Remove a story's section once its items are done.
     first current status's end; "Recently ended" dropping after 24 h waits for the next rebuild.
   - **`myClaims` reads API-40.21 to its end** (up to 10 pages of 50): the list has no status filter, so an open
     claim can sit behind closed ones. A status filter on API-40.21 would make this one page.
-  - **m1 sends a live status online only** (the queue is m2): a tap offline says "You're offline. Connect to the
-    internet and try again." The tap's duration is `live-status-options`' `defaultHours`.
   - **Kannada is deferred** (owner, 2026-12-13): keys with a draft in the UX review's copy table have it in
     `app_kn.arb`; the rest (the account menu, `mpCommonNetwork`, `mpCommonOpensInBrowser`, `mpTodayCloseBusiness`,
     `mpShellBranchNoLocality`, the relative times) fall back to English. The web's `nav.signOutEverywhere.*` are the
@@ -871,6 +869,42 @@ Remove a story's section once its items are done.
     another list, so use `ensureVisible` or `dragUntilVisible` on the `ListView`.
   - **In a fresh checkout, run `flutter pub get` before `dart format`:** without the package config the formatter
     can't read `analysis_options.yaml`'s 100-column width and rewraps every file at 80.
+
+- **m2a: live status on SCR-MP-04 and the offline queue** (`mobile/lib/features/provider/status/`,
+  `mobile/lib/core/provider/live_status_queue.dart`, `mobile/lib/core/api_reach.dart`; design §9.3, UX B2, M3, M5).
+  - **The queue is one secure-storage key**, `itsnearby.provider.liveStatusQueue`, holding `{v: 1, userId, entries}`
+    with one change a branch. `LiveStatusQueue` runs every operation in turn. Only the account the session last
+    adopted (`ownedBy`, in `_adoptLocked`) may change it, and nobody after a `forget` until the next adoption; a read
+    never makes anyone the owner (architect hook review, 2026-12-21). Without that, a tap that failed to connect during a
+    sign-out (after the removal was asked for, before the session turned guest) was written after the removal
+    (found 2026-12-21; `live_status_queue_test` "after a forget" and `live_status_changes_queue_test` "during a sign-out").
+  - **What stops a gone account's work** (`LiveStatusChangesNotifier`): each build has a `_Run` (account, cancel
+    token). When the account changes, the old build's `onDispose` cancels its token at once, before the lazy rebuild,
+    so no send of the old run starts or ends; `_update` shows nothing for a gone run; the queue takes no write. Guards
+    before each send were removed, because breaking them failed no test: the cancel already stopped the send. Passes
+    may overlap: each reads a branch as it gets to it and skips one with a send on its way.
+  - **Resume and the end of a Retry-After wait don't start a pass themselves:** they read the live-status options,
+    and that answer starts it, so the "ask first" and "ran out" checks use a fresh `Date` (security S-16: a phone
+    clock set back would otherwise move both clocks back). The notifier reads the offset from `apiReachProvider`,
+    not `serverClockProvider`, which is computed again only after the answer's notification.
+  - **A queued change keeps the options' `askAfterMinutes`**, because the options can't be read offline.
+  - **Every answer counts as "the API was reached"** (`apiReachProvider`, also an error status) and starts a pass. A
+    network failure marks the app offline; a cancel reports nothing. `serverClockProvider` is the phone's clock plus
+    the offset from the last answer's `Date` header (UX N3); Today and SCR-MP-04 rebuild on it when a status ends.
+  - **SCR-MP-04 opens only from Today's "Change"**, with the options Today loaded, so it has no options states.
+  - **Tests:** `live_status_changes_support.dart`'s `HeldStorage` holds the queue's reads and writes, and
+    `consentsWithdrawn()` ends the account (a 403 `consent_required` on another call) without touching the queue.
+  - **A sign-in as another user that the Keystore refuses** leaves the last user signed in, with their queue already
+    forgotten and no owner: their later offline taps show as waiting but aren't stored, so they are lost on a restart.
+    Rare (the Keystore refuses a write); a fix would give the queue back to the last user when the write fails.
+  - **The server-clock offset is taken from every answer's `Date`,** also a 4xx a proxy may have made. The architect
+    suggested taking it only from the API's own answers, or ignoring an offset over about a day (as `_lifetimeOf`
+    caps a lifetime). Not done in m2a.
+  - **The HTTP status constants are repeated** in `session.dart`, `today_text.dart`, `status_text.dart` and
+    `live_status_changes.dart` (architect NIT, not taken in m2a): a shared `core/http_status.dart` would hold them.
+  - **Open for m2b:** hours and special days (AC-m2.4 to AC-m2.7, AC-m2.10); "Set status" from Today's "Recently
+    ended" rows is not built. `mpStatusSignOutPending` and the m2a keys without a UX draft fall back to English
+    (Kannada deferred).
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
@@ -893,10 +927,6 @@ Remove a story's section once its items are done.
   caller's transaction: the claim check on `ix_claims_claimant (claimant_user_id, status)`, then the creator's drafts
   on `ix_business_created_by` (at most `MaximumDrafts`), then, only when there are drafts, Identity's owner check on
   them (`ProviderScope.CreatedOpenDraftAsync`). All indexed (architect hook review, 2026-12-20).
-- **`_withToken` reads the account before `accessToken()` returns** (`session.dart`, before m1). If another account
-  finishes signing in during that await, the first attempt goes out with the new account's token, and a
-  `consent_required` answer marks the old account. The S-1 fix covers only the retry after a 401. Fix it in m2 by
-  checking `_accountId` again once the token is known (architect hook review, 2026-12-21).
 - **Tests:** `AuthTestHost.SendSignedInAsync` adds headers without validation, so a test can send a malformed one;
   `ClaimSteps` holds the submitted-claim and decision steps the claim tests share.
 - **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,
@@ -912,6 +942,16 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
 
+- **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
+  not fixed there:**
+  - MAJOR `BranchEndpoints.cs:241`: `VocabularyAfterTheWriteAsync` catches only the bound's
+    `OperationCanceledException`. Any other failure while localities are named after the commit (a taxonomy reload
+    that throws) frees the Idempotency-Key, so the client's retry creates a second branch and a second sealed
+    address, which S-62 says can't happen. Catch everything but the request's own abort, log a warning, answer
+    unnamed, and test a vocabulary that throws on the first POST with the retry replayed and one branch row.
+  - MINOR `AddressLookup.cs:15`: `GeocodedAddressDto` has two `<summary>` elements; merge them, keeping S-2's
+    sentence.
+  - NIT `BranchReplayTests.cs:131`: assert on the shaped endpoints' names, not their count.
 - **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**
   - **The branch API's 400s name no field**, so the web checks each field itself first (`branch/branch-form.ts`,
     mirroring `BranchFieldRules`: name 2–120, `nameKn` ≤ 120, each line ≤ 120, pincode `^56[02][0-9]{3}$`). A

@@ -1,10 +1,15 @@
 import 'dart:math';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../random_id.dart';
 import '../session.dart';
+import 'live_status_queue.dart';
 import 'provider_models.dart';
+
+/// API-40.12's body for a status that lasts until the branch closes (DEC-054 item 2).
+const _untilClosing = 'CLOSING';
 
 /// API-40.21's largest page.
 const _claimPageLimit = 50;
@@ -14,7 +19,7 @@ const _claimPageLimit = 50;
 /// claims, far above what one person makes; PROV-01.3 caps the open ones).
 const _maxClaimPages = 10;
 
-/// The provider API calls provider mode makes (ST-054 m1), as the signed-in user. Each one fails
+/// The provider API calls provider mode makes (ST-054 m1, m2), as the signed-in user. Each fails
 /// with an `ApiProblem`, also for an answer it can't read.
 class ProviderApi {
   ProviderApi(this._session, {Random? random}) : _random = random ?? Random.secure();
@@ -55,17 +60,54 @@ class ProviderApi {
   Future<LiveStatusOptions> liveStatusOptions() =>
       _session.readSignedIn('/v1/provider/live-status-options', LiveStatusOptions.fromJson);
 
-  /// API-40.12: sets [status] on [branchId] for [hours], with a new `Idempotency-Key` for this tap
-  /// (API-03), so a retry the session makes after a 401 can't set it twice. Online only in m1: a
-  /// tap while offline fails with the network problem (the queue is m2, design §9.3).
-  Future<SavedLiveStatus> setLiveStatus(String branchId, String status, int hours) =>
+  /// The schedule read of [branchId] (design §9.2 item 4): its live status, tag and open-now.
+  Future<BranchSchedule> branchSchedule(String branchId) =>
+      _session.readSignedIn('${_branchPath(branchId)}/schedule', BranchSchedule.fromJson);
+
+  /// A new `Idempotency-Key` (API-03): one per tap, kept by a change that is queued.
+  String newIdempotencyKey() => randomUuid(_random);
+
+  /// API-40.12 for a tap made online: [status] on [branchId] for [hours], or until closing when
+  /// [hours] is null. No `If-Match`: the last tap wins, as on the web (architect F3). A retry the
+  /// session makes after a 401 sends the same [idempotencyKey], so it can't set it twice.
+  Future<SavedLiveStatus> setLiveStatus(
+    String branchId,
+    String status,
+    int? hours, {
+    required String idempotencyKey,
+    CancelToken? cancelToken,
+  }) => _session.writeSignedIn(
+    'PUT',
+    _liveStatusPath(branchId),
+    SavedLiveStatus.fromJson,
+    body: {'status': status, if (hours == null) 'until': _untilClosing else 'durationHours': hours},
+    headers: {'Idempotency-Key': idempotencyKey},
+    cancelToken: cancelToken,
+  );
+
+  /// API-40.12 for a queued change: its first body and key, over the status it was tapped on
+  /// (`If-Match`, design §9.3), so a status changed meanwhile answers 412.
+  Future<SavedLiveStatus> sendQueued(QueuedLiveStatus change, {CancelToken? cancelToken}) =>
       _session.writeSignedIn(
         'PUT',
-        '/v1/provider/branches/${Uri.encodeComponent(branchId)}/live-status',
+        _liveStatusPath(change.branchId),
         SavedLiveStatus.fromJson,
-        body: {'status': status, 'durationHours': hours},
-        headers: {'Idempotency-Key': randomUuid(_random)},
+        body: change.body,
+        headers: {
+          'Idempotency-Key': change.idempotencyKey,
+          'If-Match': '"${change.liveStatusTag}"',
+        },
+        cancelToken: cancelToken,
       );
+
+  /// API-40.12's DELETE: the branch has no live status after it.
+  Future<void> clearLiveStatus(String branchId, {CancelToken? cancelToken}) =>
+      _session.sendSignedIn('DELETE', _liveStatusPath(branchId), cancelToken: cancelToken);
+
+  static String _branchPath(String branchId) =>
+      '/v1/provider/branches/${Uri.encodeComponent(branchId)}';
+
+  static String _liveStatusPath(String branchId) => '${_branchPath(branchId)}/live-status';
 
   static List<T> _items<T>(Map<String, dynamic> json, T Function(Map<String, dynamic>) read) => [
     for (final item in json['items'] as List<dynamic>) read(item as Map<String, dynamic>),

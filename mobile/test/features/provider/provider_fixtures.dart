@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:itsnearby/core/provider/live_status_queue.dart';
 import 'package:itsnearby/core/provider/provider_models.dart';
 
 // Provider-mode test data (ST-054 m1): the models, and the API's JSON for the same things.
@@ -37,6 +40,7 @@ BranchSummary branch({
   bool hasHours = true,
   bool isLocationWaiting = false,
   BranchLiveStatus? liveStatus,
+  String liveStatusTag = 'none',
 }) => BranchSummary(
   id: id,
   name: 'Indiranagar',
@@ -47,6 +51,7 @@ BranchSummary branch({
   hasHours: hasHours,
   isLocationWaiting: isLocationWaiting,
   liveStatus: liveStatus,
+  liveStatusTag: liveStatusTag,
 );
 
 Map<String, Object?> businessJson({
@@ -77,6 +82,7 @@ Map<String, Object?> branchJson({
   bool hasHours = true,
   Object? locationReview,
   Map<String, Object?>? liveStatus,
+  String liveStatusTag = 'none',
 }) => {
   'id': id,
   'name': name,
@@ -87,6 +93,7 @@ Map<String, Object?> branchJson({
   'hasHours': hasHours,
   'locationReview': locationReview,
   'liveStatus': liveStatus,
+  'liveStatusTag': liveStatusTag,
 };
 
 Map<String, Object?> claimJson({
@@ -102,4 +109,57 @@ Map<String, Object?> claimJson({
 const optionsJson = {
   'durationsHours': [1, 2, 4],
   'defaultHours': 2,
+  'maxHours': 12,
+  'isUntilClosingOffered': true,
+  'queuedChangeAskAfterMinutes': 15,
 };
+
+/// The schedule read (design §9.2 item 4) of an open branch, unless told otherwise.
+Map<String, Object?> scheduleJson({
+  String branchId = 'branch-1',
+  String name = 'Indiranagar',
+  String? nameKn,
+  Map<String, Object?>? liveStatus,
+  String liveStatusTag = 'none',
+  bool? isOpenNow = true,
+  String? untilClosingEndsAt = '2026-12-20T15:30:00Z',
+}) => {
+  'branchId': branchId,
+  'name': name,
+  'nameKn': nameKn,
+  'version': 3,
+  'regularHours': <Object>[],
+  'specialHours': <Object>[],
+  'liveStatus': liveStatus,
+  'liveStatusTag': liveStatusTag,
+  'isOpenNow': isOpenNow,
+  'untilClosingEndsAt': untilClosingEndsAt,
+};
+
+/// A change queued offline (design §9.3) for branch-1, tapped at [queuedAt].
+QueuedLiveStatus queuedChange({
+  String branchId = 'branch-1',
+  String status = 'BUSY',
+  int durationHours = 2,
+  String idempotencyKey = 'key-1',
+  String liveStatusTag = 'none',
+  DateTime? queuedAt,
+  int askAfterMinutes = 15,
+  DateTime? notBefore,
+}) => QueuedLiveStatus(
+  branchId: branchId,
+  status: status,
+  durationHours: durationHours,
+  idempotencyKey: idempotencyKey,
+  liveStatusTag: liveStatusTag,
+  queuedAt: queuedAt ?? DateTime.utc(2026, 12, 20, 6, 30),
+  askAfterMinutes: askAfterMinutes,
+  notBefore: notBefore,
+);
+
+/// The queue as the store writes it, for [userId].
+String storedQueue(List<QueuedLiveStatus> entries, {String userId = 'user-1'}) => jsonEncode({
+  'v': 1,
+  'userId': userId,
+  'entries': [for (final entry in entries) entry.toJson()],
+});

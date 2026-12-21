@@ -3,19 +3,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../status/live_status_changes.dart';
+import '../status/live_status_screen.dart';
+import '../status/status_buttons.dart';
+import '../status/status_panels.dart';
+import '../status/status_text.dart';
 import 'today_providers.dart';
 import 'today_rules.dart';
 import 'today_text.dart';
 
-const _statuses = [
-  (code: 'AVAILABLE', icon: Icons.check_circle_outline),
-  (code: 'BUSY', icon: Icons.hourglass_empty),
-  (code: 'UNAVAILABLE', icon: Icons.do_not_disturb_on_outlined),
-];
-
-/// SCR-MP-01's live-status quick control (UX M2): the current line, three buttons that set the
-/// status for the default duration, and the result. Online only in m1; the queue and the full
-/// screen (SCR-MP-04) are m2. Shown only to a role that may set it (`maySetLiveStatus`).
+/// SCR-MP-01's live-status quick control (UX SCR-MP-01, M2, B2): the current line, three buttons
+/// that set the status for the default duration, a waiting change and the result, and "Change",
+/// which opens SCR-MP-04. A tap offline is queued (AC-m2.8). Shown only to a role that may set it
+/// (`maySetLiveStatus`).
 class LiveStatusControl extends ConsumerWidget {
   const LiveStatusControl({
     super.key,
@@ -28,7 +28,8 @@ class LiveStatusControl extends ConsumerWidget {
   final MyBusiness business;
   final BranchSummary branch;
 
-  /// The moment the screen was built for; Today builds again when a status ends.
+  /// The moment the screen was built for, on the server's clock; Today builds again when a status
+  /// ends.
   final DateTime now;
 
   /// The branch is gone or no longer the caller's (AC-m1.8).
@@ -37,14 +38,16 @@ class LiveStatusControl extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
-    final quick = ref.watch(quickStatusProvider(branch.id));
+    final changes = ref.watch(
+      liveStatusChangesProvider.select((all) => all[branch.id] ?? const BranchChanges()),
+    );
     final options = ref.watch(liveStatusOptionsProvider);
-    ref.listen(quickStatusProvider(branch.id), (_, next) {
-      if (next is QuickStatusFailed && isNoAccess(next.problem)) onNoAccess();
+    ref.listen(liveStatusChangesProvider.select((all) => all[branch.id]?.result), (_, next) {
+      if (next is ChangeFailed && isNoAccess(next.problem)) onNoAccess();
     });
     final block = liveStatusBlockOf(business, branch);
-    final defaultHours = options.value?.defaultHours;
     final branchName = branch.nameIn(Localizations.localeOf(context).languageCode);
+    final result = changes.result;
 
     return Card(
       child: Padding(
@@ -59,88 +62,105 @@ class LiveStatusControl extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
+            if (changes.notice case final notice?)
+              DropNoticeBanner(branchId: branch.id, branchName: branchName, notice: notice),
             const SizedBox(height: 8),
-            Text(_currentLine(strings, branch.liveStatus, now)),
+            Text(currentLineOf(strings, branch.liveStatus, now)),
+            if (changes.waiting case final waiting?)
+              PendingChangeRow(waiting: waiting, isSending: changes.isSending),
             const SizedBox(height: 8),
             if (block != null)
-              Text(_blockText(strings, block))
+              Text(blockTextOf(strings, block))
             else ...[
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final status in _statuses)
-                    _StatusButton(
-                      label: statusLabel(strings, status.code),
+                  for (final status in liveStatuses)
+                    StatusButton(
+                      status: status.code,
                       icon: status.icon,
-                      isSelected: _isCurrent(branch.liveStatus, status.code, now),
-                      isSending: quick is QuickStatusSending && quick.status == status.code,
-                      onPressed: defaultHours == null || quick is QuickStatusSending
-                          ? null
-                          : () => ref
-                                .read(quickStatusProvider(branch.id).notifier)
-                                .set(status.code, defaultHours),
+                      choice: _choiceOf(strings, options.value),
+                      isCurrent:
+                          changes.waiting == null &&
+                          isCurrentStatus(branch.liveStatus, status.code, now),
+                      isWaiting: changes.waiting?.status == status.code,
+                      isSending: result is ChangeSending && result.status == status.code,
+                      onPressed: switch (options.value) {
+                        final value? when !changes.isSending =>
+                          () => ref.read(liveStatusChangesProvider.notifier).tap((
+                            branchId: branch.id,
+                            status: status.code,
+                            hours: value.defaultHours,
+                            liveStatusTag: branch.liveStatusTag,
+                            askAfterMinutes: value.askAfterMinutes,
+                          )),
+                        _ => null,
+                      },
                     ),
                 ],
               ),
               const SizedBox(height: 8),
-              _DurationLine(options: options, now: now),
+              _DurationLine(
+                options: options,
+                now: now,
+                onChange: (value) => _openScreen(context, value),
+              ),
             ],
-            Semantics(container: true, liveRegion: true, child: Text(_resultLine(strings, quick))),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(resultTextOf(strings, result, now)),
+            ),
           ],
         ),
       ),
     );
   }
 
-  static bool _isCurrent(BranchLiveStatus? live, String status, DateTime now) =>
-      live != null && live.status == status && isLiveNow(live, now);
-
-  static String _currentLine(AppLocalizations strings, BranchLiveStatus? live, DateTime now) {
-    if (live == null) return strings.mpStatusNone;
-    final status = statusLabel(strings, live.status);
-    final time = clockTimeOf(strings, live.expiresAt);
-    // INV-06: an ended status is never read as current.
-    return isLiveNow(live, now)
-        ? strings.mpStatusUntil(status, time)
-        : strings.mpStatusExpired(status, time);
-  }
-
-  static String _blockText(AppLocalizations strings, LiveStatusBlock block) => switch (block) {
-    LiveStatusBlock.suspended => strings.mpTodaySuspended,
-    LiveStatusBlock.closedBusiness => strings.mpStatusClosedBusiness,
-    LiveStatusBlock.draftBranch => strings.mpStatusDraftBranch,
-  };
-
-  static String _resultLine(AppLocalizations strings, QuickStatus quick) => switch (quick) {
-    QuickStatusIdle() => '',
-    QuickStatusSending() => strings.mpStatusSetting,
-    // After the tap every line uses the server's end time (UX SCR-MP-04).
-    QuickStatusSaved(:final saved) => strings.mpStatusSet(
-      statusLabel(strings, saved.status),
-      clockTimeOf(strings, saved.expiresAt),
+  String _choiceOf(AppLocalizations strings, LiveStatusOptions? options) => switch (options) {
+    final value? => strings.mpStatusHours(
+      value.defaultHours,
+      endTimeOf(strings, now.add(Duration(hours: value.defaultHours)), now),
     ),
-    QuickStatusFailed(:final problem) => changeProblemText(strings, problem),
+    null => '',
   };
+
+  void _openScreen(BuildContext context, LiveStatusOptions options) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => LiveStatusScreen(branch: branch, options: options),
+    ),
+  );
 }
 
-/// What a tap sets: "2 hours – until 6:30 PM", an estimate from the phone's clock until the server
-/// answers.
+/// What a tap sets: "2 hours – until 6:30 PM · Change", an estimate from the server's clock as
+/// the phone knows it, until the server answers (UX SCR-MP-01).
 class _DurationLine extends ConsumerWidget {
-  const _DurationLine({required this.options, required this.now});
+  const _DurationLine({required this.options, required this.now, required this.onChange});
 
   final AsyncValue<LiveStatusOptions> options;
   final DateTime now;
+  final void Function(LiveStatusOptions options) onChange;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     return switch (options) {
-      AsyncData(:final value) => Text(
-        strings.mpStatusHours(
-          value.defaultHours,
-          clockTimeOf(strings, now.add(Duration(hours: value.defaultHours))),
-        ),
+      AsyncData(:final value) => Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            strings.mpStatusHours(
+              value.defaultHours,
+              endTimeOf(strings, now.add(Duration(hours: value.defaultHours)), now),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => onChange(value),
+            child: Text(strings.mpStatusChange),
+          ),
+        ],
       ),
       AsyncError() => Row(
         children: [
@@ -153,48 +173,5 @@ class _DurationLine extends ConsumerWidget {
       ),
       _ => const SizedBox.shrink(),
     };
-  }
-}
-
-class _StatusButton extends StatelessWidget {
-  const _StatusButton({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.isSending,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final bool isSending;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final iconWidget = isSending
-        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-        : Icon(icon);
-    const minimumSize = Size(48, 48);
-    // One node: TalkBack reads the button and whether it is the current status.
-    return MergeSemantics(
-      child: Semantics(
-        selected: isSelected,
-        child: isSelected
-            ? FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: minimumSize),
-                onPressed: onPressed,
-                icon: iconWidget,
-                label: Text(label),
-              )
-            : OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: minimumSize),
-                onPressed: onPressed,
-                icon: iconWidget,
-                label: Text(label),
-              ),
-      ),
-    );
   }
 }
