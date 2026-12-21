@@ -3318,3 +3318,6 @@ What §33.10's c1 half became, and where the build departs from it.
     LOW, both fixed in c2: a publish answer keeps the page's private address (a replay holds none), and the preview
     takes the branch's location type from API-40.7, refuses a body naming another, and scans a wider set of keys.
     The area sheet now stays open on a refusal and says it there.
+12. **Architect hook review** of the commit: APPROVE WITH CHANGES. Both MINOR findings fixed in the next commit:
+    a refused hide reads the branch again only for a 412 or "not published", and `amend` is the tested function
+    `amended`, which leaves a read that holds no branch as it is. The two cast NITs are not taken (developer notes).

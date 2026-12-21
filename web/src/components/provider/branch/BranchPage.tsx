@@ -112,7 +112,7 @@ function useBranchRead(branchId: string) {
   const { session } = useProviderLocale();
   const userId = session.user?.id ?? null;
   const key = `${userId}:${branchId}`;
-  const [read, setRead] = useState<{ key: string; outcome: BranchOutcome<ProviderBranch> }>();
+  const [read, setRead] = useState<ReadState>();
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
     // Signed out: the shell shows the sign-in, and nothing is read for the last person.
@@ -132,14 +132,24 @@ function useBranchRead(branchId: string) {
     reload: () => setReloads((count) => count + 1),
     replace: (next: ProviderBranch) => setRead({ key, outcome: { status: "found", value: next } }),
     // A save that answers part of the branch (c2's areas, contacts) changes only that part.
-    amend: (changes: Partial<ProviderBranch>) =>
-      setRead((last) => {
-        // Only a mounted details tree saves (useBranchWrites drops a late answer), and it is
-        // mounted only on this key's branch, so the last read is that branch.
-        const { value } = last?.outcome as { value: ProviderBranch };
-        return { key, outcome: { status: "found", value: { ...value, ...changes } } };
-      }),
+    amend: (changes: Partial<ProviderBranch>) => setRead((last) => amended(last, key, changes)),
   };
+}
+
+type ReadState = { key: string; outcome: BranchOutcome<ProviderBranch> };
+
+/**
+ * The last read with part of the branch changed. Only a mounted details tree saves (a late answer
+ * is dropped), on this key's branch, so the last read is that branch's; anything else is left as
+ * it is, never half built.
+ */
+export function amended(
+  last: ReadState | undefined,
+  key: string,
+  changes: Partial<ProviderBranch>,
+): ReadState | undefined {
+  if (last?.key !== key || last.outcome.status !== "found") return last;
+  return { key, outcome: { status: "found", value: { ...last.outcome.value, ...changes } } };
 }
 
 /**

@@ -186,6 +186,16 @@ describe("hiding (AC-c9)", () => {
     expect(within(publishing()).getByText("Now: Hidden from customers")).toBeVisible();
   });
 
+  it("m5: another refusal is said as it came, with no read again", async () => {
+    settings.unpublishBranch.mockResolvedValue({ status: "refused", code: "forbidden" });
+    await renderPage(published());
+    await click("Hide from customers", manage());
+    await act(async () => within(sheet()).getByRole("radio", { name: "Another reason" }).click());
+    await click("Hide branch", sheet());
+    expect(within(sheet()).getByRole("alert")).not.toHaveTextContent(/changed by someone else/);
+    expect(api.readBranch).toHaveBeenCalledTimes(1);
+  });
+
   it("m5: after a 412, a branch still published shows the latest and says so", async () => {
     settings.unpublishBranch.mockResolvedValue({ status: "conflict" });
     await renderPage(published());

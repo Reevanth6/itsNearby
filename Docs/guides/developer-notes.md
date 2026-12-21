@@ -970,6 +970,12 @@ Remove a story's section once its items are done.
   - **Test files:** area, contacts, publish, manage and preview each have their own `BranchPage.*.test.tsx`;
     `standInForDialogs()` in `branch-test-kit.tsx` stands in for `showModal`, and a test must call `cleanup()`
     before dropping the stand-ins.
+  - **Publish, hide and archive show by `business.profile.edit`** (`PUBLISH_PERMISSION = CREATE_BRANCH_PERMISSION`,
+    the permission API-40.13 and 40.14 check today). If the API gives publishing its own permission, change it here
+    too (an architect follow-up, 2026-12-21).
+  - **Two architect NITs not taken** (2026-12-21): `LocalityList.add` casts `LocalitySearch`'s choice and the
+    sheet's confirm casts `reason`; narrowing either would add a branch no user can reach (the search offers only
+    localities; the button is disabled with no reason) against the 100 % gate.
 
 
 - **Slice f (design §31): the web's claim wizard, claim page and CSP.**

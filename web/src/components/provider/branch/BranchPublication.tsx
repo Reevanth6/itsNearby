@@ -39,6 +39,8 @@ const PUBLISHED = "PUBLISHED";
 const PUBLISHABLE = ["DRAFT", "HIDDEN"];
 const HIDDEN = "HIDDEN";
 const HOURS_MISSING = "hours_missing";
+/** API-40.14's refusal of a hide on a branch that isn't published (`BranchNotPublished`). */
+const NOT_PUBLISHED = "invalid_state_transition";
 
 type PublicationProps = SectionProps & { summary: BranchSummary | null };
 
@@ -184,7 +186,7 @@ export function ManageSection(props: SectionProps) {
   const hide = async (code: string) => {
     const outcome = await props.writes.run("hide", (guard) =>
       unpublishBranch(props.current(), code, guard).then((sent) =>
-        sent.status === "conflict" || sent.status === "refused" ? afterRefusal(sent, guard) : sent,
+        isMaybeDone(sent) ? afterRefusal(sent, guard) : sent,
       ),
     );
     if (outcome === null) return;
@@ -193,6 +195,10 @@ export function ManageSection(props: SectionProps) {
     setSheet(null);
     setIsHidden(true);
   };
+  // Only a 412 or "not published" may mean someone else hid it first; any other refusal (a
+  // permission, a suspended business) is said as it came.
+  const isMaybeDone = (sent: BranchOutcome<unknown>): sent is BranchRefusal =>
+    sent.status === "conflict" || (sent.status === "refused" && sent.code === NOT_PUBLISHED);
   // A hide that a reload shows done is done; any other state is the conflict it was.
   const afterRefusal = async (
     sent: BranchRefusal,

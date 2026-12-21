@@ -917,3 +917,10 @@ developer got wrong, and the check that would have caught it.
   holds no private field takes its rules (the branch's type, the caller) from the page's own read, refuses a body
   that disagrees with it, and matches key names in any case and under their usual synonyms (`latitude`,
   `addressLine1`). *(same review, S-66)*
+- **A refusal read as "maybe already done" names the codes that can mean it.** Check: a path that turns a
+  refusal into a re-read (a 412, "not published") matches the status and the API's code for that one case, and a
+  test sends another refusal of the same status (`forbidden`) and sees it said as it came, with no read. *(architect
+  hook review of ST-053 c2, 2026-12-21: every refused hide said "changed by someone else")*
+- **A cast a comment defends becomes a check.** Check: no `as` on a state or an answer that "can't be" another shape;
+  narrow it, and when the other shape is unreachable from the UI, put the narrowing in a small exported function
+  with its own unit test, so the 100 % gate still holds. *(same review: `amend`'s `as { value: ProviderBranch }`)*
