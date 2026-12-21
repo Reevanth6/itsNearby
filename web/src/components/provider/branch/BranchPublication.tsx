@@ -161,6 +161,12 @@ function statusLabel(status: string, locale: Parameters<typeof tp>[0]): string {
 type Sheet = "hide" | "archive" | null;
 
 /**
+ * The branch a 412's reload found, shown only once the write's answer is taken: a reload that
+ * lands after the page went is dropped with it (architect review of main's c2 code).
+ */
+type Reloaded = { branch: ProviderBranch | null };
+
+/**
  * Hide or archive (AC-c9): each asks in a sheet with DEC-051's reasons, and closes only when the
  * write is done, its refusal said inside it. Neither write is idempotent (m5): a 412, or a hide
  * refused as not published, reads the branch again, and one that is already hidden (or archived,
@@ -184,12 +190,14 @@ export function ManageSection(props: SectionProps) {
   };
   const reread = (guard: CallGuard) => readBranch(branch.id, guard);
   const hide = async (code: string) => {
+    const reloaded: Reloaded = { branch: null };
     const outcome = await props.writes.run("hide", (guard) =>
       unpublishBranch(props.current(), code, guard).then((sent) =>
-        isMaybeDone(sent) ? afterRefusal(sent, guard) : sent,
+        isMaybeDone(sent) ? afterRefusal(sent, reloaded, guard) : sent,
       ),
     );
     if (outcome === null) return;
+    if (reloaded.branch !== null) props.onSaved(reloaded.branch);
     if (outcome.status !== "found") return setRefusal(outcome);
     props.onSaved(outcome.value.branch);
     setSheet(null);
@@ -202,25 +210,28 @@ export function ManageSection(props: SectionProps) {
   // A hide that a reload shows done is done; any other state is the conflict it was.
   const afterRefusal = async (
     sent: BranchRefusal,
+    reloaded: Reloaded,
     guard: CallGuard,
   ): Promise<BranchOutcome<{ branch: ProviderBranch }>> => {
     const latest = await reread(guard);
     if (latest.status !== "found") return sent;
     if (latest.value.status === HIDDEN) return { status: "found", value: { branch: latest.value } };
-    props.onSaved(latest.value);
+    reloaded.branch = latest.value;
     return { status: "conflict" };
   };
   const archive = async (code: string) => {
+    const reloaded: Reloaded = { branch: null };
     const outcome = await props.writes.run("archive", async (guard) => {
       const sent = await archiveBranch(props.current(), code, guard);
       if (sent.status !== "conflict") return sent;
       const latest = await reread(guard);
       if (latest.status !== "found") return latest;
       // Someone else's change in between: the page shows it, and the sheet says so.
-      props.onSaved(latest.value);
+      reloaded.branch = latest.value;
       return sent;
     });
     if (outcome === null) return;
+    if (reloaded.branch !== null) props.onSaved(reloaded.branch);
     // 204, or 404: the branch is gone either way, so its page is too.
     if (outcome.status === "found" || outcome.status === "not-found") {
       router.push(branchesPath(business.id));

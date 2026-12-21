@@ -24,9 +24,9 @@ vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
 }));
-const route = vi.hoisted(() => ({ push: vi.fn() }));
+const route = vi.hoisted(() => ({ params: { branchId: "branch-1" }, push: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useParams: () => ({ branchId: "branch-1" }),
+  useParams: () => route.params,
   usePathname: () => "/provider/b/business-1/branches/branch-1",
   useRouter: () => ({ push: route.push }),
 }));
@@ -109,6 +109,7 @@ beforeEach(() => {
   auth.session = signedIn();
   business = aBusiness();
   dropDialogs = standInForDialogs();
+  route.params = { branchId: "branch-1" };
   route.push.mockReset();
   list.readBusinessBranches.mockReset().mockResolvedValue({ status: "found", value: [summary()] });
   api.readBranch.mockReset();
@@ -129,6 +130,13 @@ afterEach(() => {
   cleanup();
   dropDialogs();
 });
+
+/** A promise answered when the test says. */
+const later = <T,>() => {
+  let answer: (value: T) => void = () => {};
+  const promise = new Promise<T>((resolve) => (answer = resolve));
+  return { promise, answer: (value: T) => answer(value) };
+};
 
 describe("hiding (AC-c9)", () => {
   it("asks why, sends the reason, and closes only once hidden", async () => {
@@ -223,12 +231,6 @@ describe("hiding (AC-c9)", () => {
 });
 
 describe("an answer after the page went (m6)", () => {
-  const later = <T,>() => {
-    let answer: (value: T) => void = () => {};
-    const promise = new Promise<T>((resolve) => (answer = resolve));
-    return { promise, answer: (value: T) => answer(value) };
-  };
-
   it("is dropped for publish, hide and archive", async () => {
     const publish = later<BranchOutcome<Publication>>();
     settings.publishBranch.mockReturnValue(publish.promise);
@@ -255,6 +257,46 @@ describe("an answer after the page went (m6)", () => {
     third.unmount();
     await act(async () => archived.answer({ status: "found", value: null }));
     expect(route.push).not.toHaveBeenCalled();
+  });
+});
+
+describe("a 412's reload that lands after a move to another branch", () => {
+  // Architect review of main's c2 code: the reload is shown only once the write's answer is
+  // taken, so a late one never replaces the next branch's read with the last one's.
+  const reloadLater = () => {
+    const reload = later<BranchOutcome<ProviderBranch>>();
+    api.readBranch.mockReturnValueOnce(reload.promise);
+    return reload;
+  };
+  const moveToBranchTwo = async (view: ReturnType<typeof render>) => {
+    api.readBranch.mockResolvedValue(found(aProviderBranch({ id: "branch-2", name: "Two" })));
+    route.params = { branchId: "branch-2" };
+    await act(async () => view.rerender(page()));
+  };
+  const changed = () => found(aProviderBranch({ name: "Jayanagar East", version: 8 }));
+
+  it("is dropped after a hide", async () => {
+    settings.unpublishBranch.mockResolvedValue({ status: "conflict" });
+    const view = await renderPage(published());
+    const reload = reloadLater();
+    await click("Hide from customers", manage());
+    await act(async () => within(sheet()).getByRole("radio", { name: "Another reason" }).click());
+    await click("Hide branch", sheet());
+    await moveToBranchTwo(view);
+    await act(async () => reload.answer(changed()));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Two");
+  });
+
+  it("is dropped after an archive", async () => {
+    settings.archiveBranch.mockResolvedValue({ status: "conflict" });
+    const view = await renderPage(aProviderBranch());
+    const reload = reloadLater();
+    await click("Archive branch", manage());
+    await act(async () => within(sheet()).getByRole("radio", { name: "Added twice" }).click());
+    await click("Archive for good", sheet());
+    await moveToBranchTwo(view);
+    await act(async () => reload.answer(changed()));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Two");
   });
 });
 

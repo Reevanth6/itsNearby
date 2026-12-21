@@ -160,6 +160,6 @@ public static partial class OfferFieldRules
     [GeneratedRegex(@"^[0-9]{8,14}\z")]
     private static partial Regex GtinRegex();
 
-    [GeneratedRegex(@"^[\p{L}\p{M}\p{Nd} ./²\u200C\u200D-]+\z")]
+    [GeneratedRegex(@"^(?=.*[\p{L}\p{Nd}])[\p{L}\p{M}\p{Nd} ./²\u200C\u200D-]+\z")]
     private static partial Regex UnitRegex();
 }

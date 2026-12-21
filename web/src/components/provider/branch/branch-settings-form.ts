@@ -11,6 +11,7 @@ import {
 import { SERVICE_AREA_ONLY, type ProviderBranch } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
+import type { Choice } from "@/lib/location";
 import type { Problems } from "./branch-form";
 
 // A branch's service area and contacts as the forms hold them, and their checks (ST-053 slice c2;
@@ -34,6 +35,15 @@ const COUNTRY_CODE = "+91";
 export type AreaLocality = { id: string; name: string | null };
 
 export type AreaValues = { radiusKm: string; localities: AreaLocality[] };
+
+/**
+ * A search's choice as an area locality: only a locality's choice with its id is one, so any
+ * other is null rather than cast (architect review of main's c2 code).
+ */
+export function areaLocalityOf(choice: Choice): AreaLocality | null {
+  if (choice.source !== "LOCALITY" || choice.localityId === null) return null;
+  return { id: choice.localityId, name: choice.label };
+}
 
 /** The branch's areas as the form starts from; a drawn one is kept only by not saving (M1). */
 export function areaValuesOf(branch: Pick<ProviderBranch, "serviceAreas">, locale: Locale) {
@@ -114,6 +124,18 @@ export function contactValuesOf(branch: Pick<ProviderBranch, "contacts">): Conta
     email: email?.value ?? "",
     isEmailPublic: email?.isPublic ?? false,
   };
+}
+
+/**
+ * A saved WhatsApp number that is none of the saved phones, as typed, else null. API-40.9 refuses
+ * such a set, so the form can't keep it as a choice: it says so, as the next save removes it
+ * (architect review of main's c2 code).
+ */
+export function unmatchedWhatsAppOf(branch: Pick<ProviderBranch, "contacts">): string | null {
+  const whatsApp = branch.contacts.find((contact) => contact.kind === WHATSAPP);
+  const isAPhone = (value: string) =>
+    branch.contacts.some((contact) => contact.kind === PHONE && contact.value === value);
+  return whatsApp === undefined || isAPhone(whatsApp.value) ? null : typedPhoneOf(whatsApp.value);
 }
 
 function typedPhoneOf(value: string): string {

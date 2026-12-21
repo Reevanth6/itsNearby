@@ -41,6 +41,9 @@ export const englishBranchSettings = {
   "wp.contacts.removePhone": "Remove phone number {number}",
   "wp.contacts.whatsApp": "WhatsApp number",
   "wp.contacts.whatsAppNone": "No WhatsApp",
+  "wp.contacts.whatsAppUnmatched":
+    "Your saved WhatsApp number {number} isn't one of these phones. To keep it, add it as a " +
+    "phone and choose it here; a save without it removes it.",
   "wp.contacts.email": "Email (optional)",
   "wp.contacts.emailPublic": "Show this email to customers",
   "wp.contacts.error.phone": "Enter a 10-digit mobile number or a Bengaluru landline.",
@@ -140,6 +143,10 @@ export const kannadaBranchSettings: Record<BranchSettingsCopyKey, string> = {
   "wp.contacts.removePhone": "ಫೋನ್ ಸಂಖ್ಯೆ {number} ತೆಗೆದುಹಾಕಿ",
   "wp.contacts.whatsApp": "ವಾಟ್ಸ್‌ಆ್ಯಪ್ ಸಂಖ್ಯೆ",
   "wp.contacts.whatsAppNone": "ವಾಟ್ಸ್‌ಆ್ಯಪ್ ಇಲ್ಲ",
+  "wp.contacts.whatsAppUnmatched":
+    "ನೀವು ಉಳಿಸಿದ ವಾಟ್ಸ್‌ಆ್ಯಪ್ ಸಂಖ್ಯೆ {number} ಈ ಫೋನ್‌ಗಳಲ್ಲಿ ಇಲ್ಲ. " +
+    "ಅದನ್ನು ಉಳಿಸಲು ಫೋನ್ ಆಗಿ ಸೇರಿಸಿ ಇಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಿ; " +
+    "ಅದಿಲ್ಲದೆ ಉಳಿಸಿದರೆ ಅದು ತೆಗೆದುಹಾಕಲ್ಪಡುತ್ತದೆ.",
   "wp.contacts.email": "ಇಮೇಲ್ (ಐಚ್ಛಿಕ)",
   "wp.contacts.emailPublic": "ಈ ಇಮೇಲ್ ಅನ್ನು ಗ್ರಾಹಕರಿಗೆ ತೋರಿಸಿ",
   "wp.contacts.error.phone": "10 ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಅಥವಾ ಬೆಂಗಳೂರಿನ ಲ್ಯಾಂಡ್‌ಲೈನ್ ನಮೂದಿಸಿ.",

@@ -299,6 +299,7 @@ describe("saving a kind's week", () => {
     await choose("Monday", "Closed");
     const service = day("Monday", "Service hours");
     await act(async () => fireEvent.click(within(service).getByLabelText("Open 24 hours")));
+    await click("Copy Monday to Tuesday–Friday", region());
     await act(async () => fireEvent.click(saveButton()));
     expect(saveButton()).toBeDisabled();
     expect(saveButton()).toHaveAttribute("aria-busy", "true");
@@ -306,6 +307,8 @@ describe("saving a kind's week", () => {
     expect(
       within(region()).getByRole("button", { name: "Copy Monday to all days" }),
     ).toBeDisabled();
+    // An Undo mid-save would write a draft the save's answer then drops (architect, main's d code).
+    expect(within(region()).getByRole("button", { name: "Undo" })).toBeDisabled();
     await act(async () => fireEvent.click(saveButton("Service hours")));
     expect(api.setHours).toHaveBeenCalledTimes(1);
     await act(async () =>

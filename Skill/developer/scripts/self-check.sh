@@ -134,6 +134,31 @@ settings_bounded_by_settings() {
   '
 }
 
+# Prints "path:line: text" for each added line of web code, tests left out, that casts with `as` (lessons.md, "A cast
+# a comment defends becomes a check"): narrow the value, or build it so the compiler checks it (`satisfies`).
+# `as const` is left out.
+casts_added() {
+  {
+    git diff --no-color --no-ext-diff -U0 "$start" -- 'web/src/*.ts' 'web/src/*.tsx' \
+      ':!*.test.ts' ':!*.test.tsx'
+    git ls-files --others --exclude-standard -z -- 'web/src/*.ts' 'web/src/*.tsx' ':!*.test.ts' ':!*.test.tsx' \
+      | while IFS= read -r -d '' new_file; do
+        git diff --no-color --no-ext-diff --no-index -U0 /dev/null "$new_file" || true
+      done
+  } | awk '
+    /^diff --git / { in_header = 1; next }
+    in_header && /^\+\+\+ / { file = substr($0, 7); next }
+    /^@@ / { in_header = 0; split($3, added, ","); line = substr(added[1], 2) + 0; next }
+    !in_header && /^\+/ {
+      text = substr($0, 2)
+      sub(/\r$/, "", text)
+      sub(/^ +/, "", text)
+      if (text ~ / as (string|number|unknown|never|[A-Z][A-Za-z]*)([^A-Za-z]|$)/) printf "%s:%d: %s\n", file, line, text
+      line++
+    }
+  '
+}
+
 long_lines="$(
   long_added_lines "$wide_line_limit" '*.cs' '*.sql'
   long_added_lines "$narrow_line_limit" '*.ts' '*.tsx' '*.dart'
@@ -154,6 +179,12 @@ bounded_settings="$(settings_bounded_by_settings)"
 if [[ -n "$bounded_settings" ]]; then
   echo "$bounded_settings"
   echo "self-check: $(wc -l <<<"$bounded_settings" | tr -d ' ') added rule(s) bound a setting by another; confirm"     "each has a default that follows the other, with a unit test (not counted as a failure)." >&2
+fi
+casts="$(casts_added)"
+if [[ -n "$casts" ]]; then
+  echo "$casts"
+  echo "self-check: $(wc -l <<<"$casts" | tr -d ' ') added web line(s) cast with \"as\"; narrow each value or" \
+    "check it with \"satisfies\" (not counted as a failure)." >&2
 fi
 if [[ -n "$hidden_characters" ]]; then
   echo "$hidden_characters"
