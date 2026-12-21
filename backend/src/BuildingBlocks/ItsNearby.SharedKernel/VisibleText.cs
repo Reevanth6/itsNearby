@@ -69,6 +69,8 @@ public static class VisibleText
     /// "shop" U+200D ".com" must still read as a domain (security review ST-053 S-83).
     /// </summary>
     public static string WithoutJoiners(string text) =>
-        text.Replace(((char)ZeroWidthNonJoiner).ToString(), "", StringComparison.Ordinal)
-            .Replace(((char)ZeroWidthJoiner).ToString(), "", StringComparison.Ordinal);
+        text.Replace(NonJoinerText, "", StringComparison.Ordinal).Replace(JoinerText, "", StringComparison.Ordinal);
+
+    private const string NonJoinerText = "\u200C";
+    private const string JoinerText = "\u200D";
 }

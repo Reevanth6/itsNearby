@@ -9,6 +9,7 @@ import type { Choice } from "@/lib/location";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { useProviderLocale } from "../ProviderLocale";
 import {
+  areaLocalityOf,
   areaProblems,
   areasOf,
   areaValuesOf,
@@ -27,8 +28,6 @@ import { useBranchSection } from "./useBranchSection";
 // Where a service-area or hybrid branch works (ST-053 slice c2; AC-c5; design §33.3, §33.10 item
 // 6): a distance around its locality, localities chosen with the customer site's search, or both.
 // A drawn area (the app's) can't be edited here; a save replaces it, so it asks first (M1).
-
-type LocalityChoice = Extract<Choice, { source: "LOCALITY" }>;
 
 export function ServiceAreaSection(props: SectionProps) {
   const { locale } = useProviderLocale();
@@ -138,11 +137,9 @@ function LocalityList(props: {
   const errorId = `${useId()}-error`;
   const { localities, problem } = props;
   const add = (choice: Choice) => {
-    // LocalitySearch's choice is always a locality's, with its id and name.
-    const locality = choice as LocalityChoice;
-    const id = locality.localityId as string;
-    if (localities.some((chosen) => chosen.id === id)) return;
-    props.onChange([...localities, { id, name: locality.label }]);
+    const locality = areaLocalityOf(choice);
+    if (locality === null || localities.some((chosen) => chosen.id === locality.id)) return;
+    props.onChange([...localities, locality]);
   };
   return (
     <fieldset>

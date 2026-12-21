@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ServiceArea } from "@/lib/branches-api";
+import type { Choice } from "@/lib/location";
 import {
+  areaLocalityOf,
   areaProblems,
   areasOf,
   areaValuesOf,
@@ -93,6 +95,32 @@ describe("the service area's values", () => {
     expect(isSameArea(one, { radiusKm: " 5", localities: [{ id: "a", name: null }] })).toBe(true);
     expect(isSameArea(one, { ...one, radiusKm: "6" })).toBe(false);
     expect(isSameArea(one, { ...one, localities: [] })).toBe(false);
+  });
+});
+
+describe("a search's choice as an area locality", () => {
+  const base = { point: { lat: 12.93, lon: 77.62 }, chosenAt: "2026-12-21T10:00:00Z" };
+  it("takes a locality's choice with its id and name", () => {
+    const choice: Choice = {
+      ...base,
+      source: "LOCALITY",
+      localityId: "loc-2",
+      label: "Koramangala",
+    };
+    expect(areaLocalityOf(choice)).toEqual({ id: "loc-2", name: "Koramangala" });
+  });
+
+  it("takes no other choice, and no locality without an id", () => {
+    const current: Choice = {
+      ...base,
+      source: "CURRENT",
+      localityId: "loc-2",
+      isApproximate: false,
+      isInServiceRegion: true,
+    };
+    expect(areaLocalityOf(current)).toBeNull();
+    const unnamed: Choice = { ...base, source: "LOCALITY", localityId: null, label: "Somewhere" };
+    expect(areaLocalityOf(unnamed)).toBeNull();
   });
 });
 

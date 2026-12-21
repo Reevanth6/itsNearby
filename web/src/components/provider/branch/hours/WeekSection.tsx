@@ -168,6 +168,7 @@ export function WeekSection(props: Props) {
             {tp(locale, copied.label)}{" "}
             <button
               type="button"
+              disabled={isSending}
               onClick={() => {
                 change(copied.before);
                 setCopied(null);

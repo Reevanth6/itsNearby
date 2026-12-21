@@ -241,16 +241,29 @@ public static class BranchEndpoints
         using var bound = new CancellationTokenSource(NamesAfterTheWrite);
         try
         {
+            // Only the bound's token, never RequestAborted: the catch below would take the client's abort too.
             return await vocabulary.GetAsync(bound.Token);
         }
         catch (OperationCanceledException) when (bound.IsCancellationRequested)
         {
-            context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(BranchEndpoints))
-                .LogWarning("The localities of a committed branch write were not named within {Seconds} s; "
-                    + "it was answered without their names.", NamesAfterTheWrite.TotalSeconds);
+            Logger(context).LogWarning("The localities of a committed branch write were not named within {Seconds} s; "
+                + "it was answered without their names.", NamesAfterTheWrite.TotalSeconds);
+            return null;
+        }
+        catch (Exception exception)
+        {
+            // Architect review of main's c1 code: any other failure here (a taxonomy reload that throws, a cancel
+            // from inside the source) would free the key just the same, so the committed write is answered unnamed
+            // rather than written again (S-62). The request's own abort never reaches here: the read takes only
+            // the bound's token.
+            Logger(context).LogWarning(exception, "The localities of a committed branch write could not be named; "
+                + "it was answered without their names.");
             return null;
         }
     }
+
+    private static ILogger Logger(HttpContext context) =>
+        context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(BranchEndpoints));
 
     private static int? VersionRead(HttpContext context) =>
         ProviderEndpoints.VersionOf(context.Request.Headers.IfMatch.ToString());

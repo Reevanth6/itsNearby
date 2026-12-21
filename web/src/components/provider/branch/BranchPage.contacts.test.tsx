@@ -211,6 +211,28 @@ describe("the contacts", () => {
     ]);
   });
 
+  it("says a saved WhatsApp that is none of the phones, which the next save removes", async () => {
+    // Architect review of main's c2 code: API-40.9 refuses it as a choice, so it is said instead.
+    const whatsApp: BranchContact = { ...phone("+918012345678"), kind: "WHATSAPP" };
+    await renderPage(aProviderBranch({ contacts: [phone("+919876543210"), whatsApp] }));
+    expect(field("WhatsApp number")).toHaveValue("");
+    expect(field("WhatsApp number")).toHaveAccessibleDescription(
+      /^Your saved WhatsApp number 8012345678 isn't one of these phones\./,
+    );
+    type("Phone number 1", "9876500000");
+    await click("Save", contacts());
+    expect(settings.setContacts.mock.calls[0]![1]).toEqual([
+      { kind: "PHONE", value: "+919876500000", isPrimary: true },
+    ]);
+  });
+
+  it("says nothing of a WhatsApp number that is one of the phones", async () => {
+    const whatsApp: BranchContact = { ...phone("+919876543210"), kind: "WHATSAPP" };
+    await renderPage(aProviderBranch({ contacts: [phone("+919876543210"), whatsApp] }));
+    expect(contacts()).not.toHaveTextContent("Your saved WhatsApp number");
+    expect(field("WhatsApp number")).not.toHaveAttribute("aria-describedby");
+  });
+
   it("refuses a number that isn't one, focusing it, and sends nothing", async () => {
     await renderPage(aProviderBranch());
     type("Phone number 1", "12345");

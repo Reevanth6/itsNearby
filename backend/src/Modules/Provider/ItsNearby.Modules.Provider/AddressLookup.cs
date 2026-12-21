@@ -11,8 +11,8 @@ public sealed record GeocodedPointDto(double Lat, double Lon);
 /// <summary>
 /// API-40.6a's answer: where the address probably is, for the owner to confirm. It is a preview only: a save never
 /// takes a geocoded point from the client, it geocodes the address itself (security review ST-051 S-2).
+/// <c>LookupsLeft</c> counts saves of a location too (ST-053 §33.8 M4).
 /// </summary>
-/// <summary>API-40.6a's answer; <c>LookupsLeft</c> counts saves of a location too (ST-053 §33.8 M4).</summary>
 public sealed record GeocodedAddressDto(GeocodedPointDto Point, double Confidence, string Source, int LookupsLeft);
 
 /// <summary>An address to look up, checked: trimmed lines, a Bengaluru pincode and a locality id.</summary>

@@ -850,6 +850,11 @@ Remove a story's section once its items are done.
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1 and m2b2 merged, #157, #161, #164, #167 and #168; m3a on `st-054-m3`, 2026-12-21)
 
+- **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,
+  2026-12-21), not fixed there:** MINOR `app_kn.arb:391,394`: `mpClaimTypeExisting` and `mpClaimChanged` call a
+  claim "ಹಕ್ಕು" where every other claim string says "ಕ್ಲೇಮ್"; use "ಕ್ಲೇಮ್" as the web's KN terms do, and have the UX
+  review confirm (AC-m3.7). NIT `claim_screen.dart:73`, `appeal_screen.dart:86`: the live region's `Text(_result)`
+  is built while empty, leaving an empty semantics node; build it only when `_result.isNotEmpty` (UX N6).
 - **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21), not fixed
   there:**
   - MINOR `hours_screen.dart` `_showSummary`: the post-frame callback calls `_scroll.jumpTo(0)` and
@@ -1041,12 +1046,11 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f, c1, c2 and d merged; e0 on `st-053-slice-e0`, 2026-12-21)
 
-- **Open for ST-053, from the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21), not fixed
-  there:**
-  - MINOR `OfferFieldRules.cs` `UnitRegex`: U+200C and U+200D are accepted anywhere, so a unit of joiners only
-    (`priceUnitKn` = U+200C) passes and shows as an empty unit (S-3, S-83). Require a letter or digit (a lookahead
-    such as `(?=.*[\p{L}\p{Nd}])`) and add a unit test for a joiner-only unit.
-  - NIT `VisibleText.cs`: the joiners as `const string`s instead of `((char)...).ToString()` on each call.
+- **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
+  joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
+  a unit now needs a letter or digit, and `OfferInputTests` refuses U+200C, U+200C U+200D and "./-" as units.
+  Architect NIT not taken (8c34a442): `VisibleText`'s `NonJoinerText`/`JoinerText` repeat the code points of
+  `ZeroWidthNonJoiner`/`ZeroWidthJoiner` and sit after the method; move them beside those with the next code change.
   - Follow-ups: an admin editor for `attribute_definitions.enum_values` must write `enum_labels_en` and
     `enum_labels_kn` in the same statement, or the new CHECKs answer 500; the `stockStatus` and `categoryId`
     predicates have no index of their own (fine while a list is one branch's).
@@ -1071,28 +1075,22 @@ Remove a story's section once its items are done.
   - **Architect NIT not taken (aa81cf0e):** `OfferListFilterTests` asserts lists in newest-first order without
     saying so; a change to the sort will fail it as if a filter had moved.
 
-- **Open for ST-053, from the architect hook reviewing main's d code in ST-054 m2b's second merge (2026-12-21), not
-  fixed there:** MINOR `WeekSection.tsx:166`: the copy notice's Undo stays enabled during that kind's save, so an
-  Undo mid-save writes a draft the save's answer then drops (`disabled={isSending}` as on the copy buttons, and a
-  line in the "one write at a time" test).
-- **Open for ST-053, from the architect hook reviewing main's c2 code in ST-054 m2b's merge (3832ab53, 2026-12-21),
-  not fixed there:** MINOR `branch-settings-form.ts` `contactValuesOf`: a saved WHATSAPP number that matches no
-  PHONE row reads as none, so the next contacts save deletes it unsaid (keep it as a choice or say so, with a
-  test); MINOR `BranchPublication.tsx` `afterRefusal`/`archive` call `onSaved` inside `writes.run`'s callback, out
-  of its late-answer drop (return the branch in the outcome, or test the 412 path after unmount); MINOR
-  `ServiceAreaSection.tsx` `add` casts `choice as LocalityChoice` and `localityId as string` unchecked (narrow on
-  `source === "LOCALITY"`); MINOR `PreviewSection.tsx` casts `wp.preview.contact.${kind}` to `ProviderCopyKey`
-  (use `isProviderCopyKey` with the raw kind as fallback).
-- **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
-  not fixed there:**
-  - MAJOR `BranchEndpoints.cs:241`: `VocabularyAfterTheWriteAsync` catches only the bound's
-    `OperationCanceledException`. Any other failure while localities are named after the commit (a taxonomy reload
-    that throws) frees the Idempotency-Key, so the client's retry creates a second branch and a second sealed
-    address, which S-62 says can't happen. Catch everything but the request's own abort, log a warning, answer
-    unnamed, and test a vocabulary that throws on the first POST with the retry replayed and one branch row.
-  - MINOR `AddressLookup.cs:15`: `GeocodedAddressDto` has two `<summary>` elements; merge them, keeping S-2's
-    sentence.
-  - NIT `BranchReplayTests.cs:131`: assert on the shaped endpoints' names, not their count.
+- **ST-053 follow-ups (branch `st-053-followups`, 2026-12-21): the architect hook's open findings on main's c1, c2
+  and d code, fixed.**
+  - After a branch create or publish commits, any failure while its localities are named (a cancel past the
+    bound, a reload that throws, a cancel from inside the source) answers the write unnamed and logs a warning,
+    so the key is stored and a retry is replayed (S-62; `BranchReplayTests`).
+  - A saved WhatsApp number that is none of the phones is said under the WhatsApp choice
+    (`wp.contacts.whatsAppUnmatched`): API-40.9 refuses it as a choice, so the next save removes it. Its Kannada
+    copy is a draft for the UX review, with the other KN drafts.
+  - The preview's contact labels are a `satisfies` map: a new contact kind fails the build there, and the
+    preview's reader (`CONTACT_KINDS`) drops a kind it doesn't know before it gets there.
+  - Tests: a person's sign-in remounts the whole branch page, so a late-answer test of the details moves to another
+    branch instead (`BranchPage.manage.test.tsx`).
+  - The self-check now lists each added web cast (`as`), tests and `as const` left out, without failing.
+  - Architect follow-up not taken here (50a525b4): `unmatchedWhatsAppOf` compares stored values exactly, which holds
+    while API-40.9 stores E.164; compare normalised numbers if it ever stores looser forms. The UX review should
+    check the KN `wp.contacts.whatsAppUnmatched` (its passive ending may read stiffly).
 - **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**
   - **The branch API's 400s name no field**, so the web checks each field itself first (`branch/branch-form.ts`,
     mirroring `BranchFieldRules`: name 2–120, `nameKn` ≤ 120, each line ≤ 120, pincode `^56[02][0-9]{3}$`). A
