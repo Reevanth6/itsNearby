@@ -45,16 +45,20 @@ public sealed class OfferListFilterTests(PostgresFixture database) : OfferApiTes
         var inStock = await CreatedOfferAsync(host, branch.Owner.Token,
             await FanAsync(branch.BranchId, name: "Bajaj fan", brand: "Bajaj", model: "Maxima"));
         var dance = await CreatedOfferAsync(host, branch.Owner.Token, await DanceClassAsync(branch.BranchId));
-        // Pharmacy tracks no stock (0015 Q3): an offer there with no stock has none in its answer. A service never
-        // has stock in an answer, whatever its row holds (OfferDtos).
+        var storedUntracked = await CreatedOfferAsync(host, branch.Owner.Token,
+            await FanAsync(branch.BranchId, name: "Orient fan", brand: "Orient", model: "Apex"));
+        // Pharmacy tracks no stock (0015 Q3): an offer there with no stock has none in its answer, and one that keeps
+        // a stored status shows it (OfferDtos), so IN_STOCK lists it too. A service never has stock in an answer,
+        // whatever its row holds.
         await ExecuteAsync("""
             UPDATE catalog.offers SET stock_status = 'UNKNOWN' WHERE id IN (@saidUnknown, @dance);
             UPDATE catalog.offers SET stock_status = NULL WHERE id IN (@unset, @untracked);
             UPDATE catalog.catalog_items SET category_id = (SELECT id FROM taxonomy.categories WHERE slug = 'pharmacy')
-            WHERE id = (SELECT catalog_item_id FROM catalog.offers WHERE id = @untracked);
+            WHERE id IN (SELECT catalog_item_id FROM catalog.offers WHERE id IN (@untracked, @storedUntracked));
             """, new
         {
-            saidUnknown = Id(saidUnknown), dance = Id(dance), unset = Id(unset), untracked = Id(untracked)
+            saidUnknown = Id(saidUnknown), dance = Id(dance), unset = Id(unset), untracked = Id(untracked),
+            storedUntracked = Id(storedUntracked)
         });
 
         var unknown = await ListAsync(host, branch, "stockStatus=UNKNOWN");
@@ -64,10 +68,12 @@ public sealed class OfferListFilterTests(PostgresFixture database) : OfferApiTes
         Assert.Equal([Id(unset), Id(saidUnknown)], Ids(unknown));
         Assert.Equal([JsonValueKind.Null, JsonValueKind.String], unknown.GetProperty("items").EnumerateArray()
             .Select(offer => offer.GetProperty("stock").GetProperty("status").ValueKind));
-        Assert.Equal([Id(inStock)], listedInStock);
+        Assert.Equal([Id(storedUntracked), Id(inStock)], listedInStock);
         Assert.Empty(outOfStock);
         Assert.Equal(JsonValueKind.Null, (await OfferAsync(host, branch.Owner.Token, Id(untracked)))
             .GetProperty("stock").ValueKind);
+        Assert.Equal("IN_STOCK", (await OfferAsync(host, branch.Owner.Token, Id(storedUntracked)))
+            .GetProperty("stock").GetProperty("status").GetString());
     }
 
     [Fact]

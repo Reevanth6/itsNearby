@@ -135,8 +135,8 @@ public static class TaxonomyEndpoints
 
     private static AttributeDefinitionItem AttributeOf(AttributeRow attribute, string locale) =>
         new(attribute.Key, attribute.DataType, attribute.Unit, attribute.EnumValues, attribute.IsRequired,
-            attribute.IsIdentity, Localized(locale, attribute.LabelEn, attribute.LabelKn), EnumOptionsOf(attribute,
-                locale));
+            attribute.IsIdentity, Localized(locale, attribute.LabelEn, attribute.LabelKn),
+            EnumOptionsOf(attribute, locale));
 
     /// <summary>
     /// Each code with its label (DEC-062): the Kannada one when asked for and recorded, else the English one, else

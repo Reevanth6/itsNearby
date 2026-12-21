@@ -160,7 +160,9 @@ public static class OfferRows
     /// here, so a page reads only its own rows (C-7). It states <see cref="Taxonomy.Contracts.OfferFreshness"/>'s
     /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; for stock, only
     /// an offer that has stock as <see cref="OfferDtos"/> shows it; for service details, only a service.
-    /// <c>stockStatus</c> lists an offer whose answer shows that stock, an unset one as UNKNOWN (DEC-062).
+    /// <c>stockStatus</c> lists an offer whose answer shows that stock: a product's stored status in any category, as
+    /// <see cref="OfferDtos"/> shows it even where the category tracks none, and an unset one as UNKNOWN where it
+    /// does (DEC-062).
     /// <c>OfferListTests</c> pins that both agree at the window's exact end. Change both together.
     /// </summary>
     public static Task<IReadOnlyList<OfferRow>> ListAsync(NpgsqlConnection connection, OfferListQuery query,

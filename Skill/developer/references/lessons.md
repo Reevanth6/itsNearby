@@ -983,3 +983,8 @@ developer got wrong, and the check that would have caught it.
 - **A mutation that doesn't compile caught nothing.** Check: the mutation script tells a build error from a failed
   test and reports it apart; replace a condition with one the compiler can't fold (`text.Length < 0`), never with
   `false`. *(ST-053 e0, 2026-12-21: two "caught" were CS0162 unreachable-code errors)*
+- **A filter that says "what the answer shows" has a case for each branch of the answer's rule.** Check: for each
+  list filter that mirrors a DTO's rule, list the rule's branches (here: a service, a tracked category, an untracked
+  one with a stored value, one without) and give each a row in the filter's test with its answer read beside it.
+  *(architect hook review of ST-053 e0, 2026-12-21: an untracked category's stored stock had no case, so the claim
+  went unproven)*

@@ -42,7 +42,8 @@ public static class VisibleText
     ];
 
     /// <summary>
-    /// Whether this character may be shown; a line break only when <paramref name="allowsLineBreaks"/>.
+    /// Whether this character may be shown; a line break only when <paramref name="allowsLineBreaks"/>. A line feed
+    /// and a carriage return are each allowed alone: a lone CR reads as a line break, as in old Mac text.
     /// </summary>
     public static bool IsAllowed(Rune rune, bool allowsLineBreaks = false) => Rune.GetUnicodeCategory(rune) switch
     {
