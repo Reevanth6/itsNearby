@@ -283,6 +283,24 @@ public sealed class OfferRulesTests
             null, null), 60).Select(error => error.Field));
         Assert.Empty(OfferListFilters.Check(new OfferListFilter(null, "STALE_PRICE", "fan", null, null), 60));
         Assert.Empty(OfferListFilters.Check(new OfferListFilter(null, null, null, null, null), 60));
+        // DEC-062: one category by its id, one stock status, and the service-details freshness.
+        Assert.Equal(["categoryId", "stockStatus"], OfferListFilters.Check(new OfferListFilter(null, null, null,
+            null, null)
+        { CategoryId = "fans", StockStatus = "in_stock" }, 60).Select(error => error.Field));
+        Assert.Empty(OfferListFilters.Check(new OfferListFilter(null, "STALE_DETAILS", null, null, null)
+        {
+            CategoryId = Guid.NewGuid().ToString(), StockStatus = "UNKNOWN"
+        }, 60));
+        Assert.Equal([false, true, true], new[]
+        {
+            new OfferListFilter("DRAFT", null, "fan", null, 5) { CategoryId = Guid.NewGuid().ToString() },
+            new OfferListFilter(null, "STALE_PRICE", null, null, null),
+            new OfferListFilter(null, null, null, null, null) { StockStatus = "IN_STOCK" }
+        }.Select(filter => filter.NeedsWindows));
+        Assert.Equal(new OfferListFilter("DRAFT", "STALE_STOCK", "fan", "c", 5)
+        {
+            CategoryId = "id", StockStatus = "IN_STOCK"
+        }, new OfferListQueryString("DRAFT", "STALE_STOCK", "fan", "c", 5, "id", "IN_STOCK").Filter);
         Assert.Equal(@"%50\% off \_x\\y%", OfferListFilters.ContainsPattern(@" 50% off _x\y "));
     }
 

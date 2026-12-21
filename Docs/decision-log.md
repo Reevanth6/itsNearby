@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-062 ST-053 slice e: a backend slice first for the catalog list's filters, enum labels and bidi controls   (2026-12-21)
+Status: APPROVED (by owner)
+Question: SCR-WP-09 (02) names category and stock filters and column sort that API-50.3 doesn't have; enum attribute values have no labels (`GET /v1/categories/{id}` returns codes only); and Catalog's text rules let bidi and control characters through (ST-053 security plan review S-76). Build around the gaps in the web, or close them in the backend first? And does the editor plus "Price still correct" meet 02's "inline edit price"; what does a CATALOG_EDITOR see?
+Decision:
+1. **A small backend slice, e0, before the web.** API-50.3 gains `categoryId` (one category, by its id) and `stockStatus` (one of 01 §5.3's values; `UNKNOWN` also lists a product whose stock is shown but not set), and `freshness` gains `STALE_DETAILS` (a service whose details are not FRESH). All additive. Sort stays newest first only.
+2. **Enum labels.** `taxonomy.attribute_definitions` gains `enum_labels_en` and `enum_labels_kn` (one label per code, in the codes' order); `GET /v1/categories/{id}` returns each attribute's `enumOptions` (`value`, `label` in the asked language, null when none is recorded) beside `enumValues`. The seeded codes get EN and KN labels; the KN labels are drafts for the ux-localization review.
+3. **Catalog's text rules refuse control and bidi characters**: C0 and C1 controls (a line break only in a description), U+202A–U+202E, U+2066–U+2069, U+200E, U+200F, and (security code review S-83) every other format, line or paragraph separator and blank-looking character, by the rule display names already follow (`VisibleText`), with the code `invalid`. U+200C and U+200D (Kannada's joiners) stay allowed, and the link checks read across them. Stored rows are not rewritten: the web shows every provider text in `<bdi>`.
+4. **Q2:** 02's "inline edit price" is met by the editor plus each card's "Price still correct" and a "Change price" link to the editor at the price.
+5. **Q3:** a person who holds only CATALOG_EDITOR on a branch sees its catalog; the branch page's other sections stay theirs to refuse.
+Rationale / citations: owner's answers of 2026-12-21; ST-053 design §38.7, §38.8 (D-E16), §38.9 (E-UX6); security review ST-053 S-76; 02 SCR-WP-09/10; 01 §5.3.
+Affects: ST-060's API-50.3 and Catalog's text rules (ST-053 slice e0), Taxonomy's category detail, migration 0065; ST-053 slices e1 and e2.
+Revisit when: a branch holds enough offers that newest first stops being enough (sort), or ST-086 aligns 02 and 03 with this.
+
 ## DEC-061 Messaging channel for OTP, alerts and marketing: WhatsApp Business API at launch; SMS with DLT deferred   (2026-12-20)
 Status: APPROVED (by owner)
 Question: Which channel carries OTP, transactional alerts and marketing messages at launch, given that SMS in India needs DLT registration (weeks, about ₹5,000) and that WhatsApp needs no DLT or GST? This is the vendor and DLT choice that launch item C6 and OD-05 left open.

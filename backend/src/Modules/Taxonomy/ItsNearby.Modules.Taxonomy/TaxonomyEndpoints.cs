@@ -135,7 +135,17 @@ public static class TaxonomyEndpoints
 
     private static AttributeDefinitionItem AttributeOf(AttributeRow attribute, string locale) =>
         new(attribute.Key, attribute.DataType, attribute.Unit, attribute.EnumValues, attribute.IsRequired,
-            attribute.IsIdentity, Localized(locale, attribute.LabelEn, attribute.LabelKn));
+            attribute.IsIdentity, Localized(locale, attribute.LabelEn, attribute.LabelKn),
+            EnumOptionsOf(attribute, locale));
+
+    /// <summary>
+    /// Each code with its label (DEC-062): the Kannada one when asked for and recorded, else the English one, else
+    /// null. The migration's CHECK keeps one label per code, so a label is found by the code's position.
+    /// </summary>
+    private static IReadOnlyList<EnumOption>? EnumOptionsOf(AttributeRow attribute, string locale) =>
+        attribute.EnumValues?.Select((code, position) => new EnumOption(code, Localized(locale,
+            attribute.EnumLabelsEn?.ElementAtOrDefault(position),
+            attribute.EnumLabelsKn?.ElementAtOrDefault(position)))).ToList();
 
     private static string NameOf(CategoryRow row, string locale) => Localized(locale, row.NameEn, row.NameKn);
 

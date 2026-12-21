@@ -214,6 +214,63 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Every_seeded_code_has_an_english_and_a_kannada_label_shown_in_its_language()
+    {
+        // DEC-062 (migration 0065): no ENUM attribute of the launch catalog is left without labels.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var unlabelled = await connection.ExecuteScalarAsync<long>("""
+            SELECT count(*) FROM taxonomy.attribute_definitions
+            WHERE data_type = 'ENUM' AND (enum_labels_en IS NULL OR enum_labels_kn IS NULL
+                  OR '' = ANY(enum_labels_en) OR '' = ANY(enum_labels_kn))
+            """);
+        await using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var english = await JsonOfAsync(await client.GetAsync($"/v1/categories/{IdOf(SilkSarees)}"));
+        var kannada = await JsonOfAsync(await client.GetAsync($"/v1/categories/{IdOf(Bharatanatyam)}?lang=kn"));
+
+        Assert.Equal(0L, unlabelled);
+        Assert.Equal(("COTTON_SILK", "Cotton silk"), OptionOf(english, "fabric", 2));
+        Assert.Equal(("ONE_TO_ONE", "ವೈಯಕ್ತಿಕ"), OptionOf(kannada, "mode", 1));
+    }
+
+    [Fact]
+    public async Task An_attribute_s_labels_are_one_per_code()
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refusal = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync("""
+            UPDATE taxonomy.attribute_definitions SET enum_labels_kn = '{ಗುಂಪು}' WHERE key = 'mode'
+            """, transaction: transaction));
+
+        Assert.Equal((Npgsql.PostgresErrorCodes.CheckViolation, "ck_attribute_enum_labels_kn"),
+            (refusal.SqlState, refusal.ConstraintName));
+    }
+
+    [Fact]
+    public async Task An_attribute_without_codes_takes_no_labels()
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        var refusal = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => connection.ExecuteAsync("""
+            UPDATE taxonomy.attribute_definitions SET enum_labels_en = '{Silk}' WHERE key = 'weave'
+            """, transaction: transaction));
+
+        Assert.Equal((Npgsql.PostgresErrorCodes.CheckViolation, "ck_attribute_enum_labels_en"),
+            (refusal.SqlState, refusal.ConstraintName));
+    }
+
+    private static (string?, string?) OptionOf(JsonElement category, string key, int position)
+    {
+        var option = category.GetProperty("attributes").EnumerateArray()
+            .Single(attribute => attribute.GetProperty("key").GetString() == key)
+            .GetProperty("enumOptions")[position];
+        return (option.GetProperty("value").GetString(), option.GetProperty("label").GetString());
+    }
+
+    [Fact]
     public async Task Groceries_stock_and_class_fees_have_the_08_section_2_freshness_windows()
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();

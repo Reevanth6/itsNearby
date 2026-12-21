@@ -167,10 +167,10 @@ public static class OfferEndpoints
         return await next(invocation);
     }
 
-    private static async Task<IResult> ListAsync(Guid branchId, string? status, string? freshness, string? q,
-        string? cursor, int? limit, HttpContext context, OfferService service) =>
-        Respond(context, await service.ListAsync(Caller(context), branchId,
-            new OfferListFilter(status, freshness, q, cursor, limit), context.RequestAborted), Results.Ok);
+    private static async Task<IResult> ListAsync(Guid branchId, [AsParameters] OfferListQueryString query,
+        HttpContext context, OfferService service) =>
+        Respond(context, await service.ListAsync(Caller(context), branchId, query.Filter, context.RequestAborted),
+            Results.Ok);
 
     internal static async Task<IResult> CreateAsync(HttpContext context, OfferService service) =>
         TryItem<JsonElement>(context, BodyItem, out var body)

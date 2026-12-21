@@ -3512,3 +3512,289 @@ finding needs the owner, and none asks for backend work. What changes in §36.1 
     status page marks a Kannada name `lang="kn"`, the bulk add says "Showing the first 50 of your N other
     branches" when cut, and D-A9's re-read passes on the hours only. The refusal codes are one set of constants in
     `branch-hours-api.ts`; the range-key NIT is not taken (developer notes).
+
+## 38. Slice e plan: the catalog list and the offer editor on the web (2026-12-21)
+
+Scope from §9 Q2 as DEC-054 approved it: SCR-WP-09 and SCR-WP-10 over ST-060 slices 1–4 (all merged), nothing
+those slices don't deliver. Out of R0, by DEC-054 and the R0 cut rule: "From template" and "Import file" (ST-202,
+ST-201), photos (ST-203), promotions and their filter (ST-061), "Duplicate to branches" (API-50.11 exists, but
+ST-060 slice 5 is after R0 by DEC-052 item 8), bulk reconfirm and the freshness centre (ST-062), Export CSV
+(DEC-054 item 9).
+
+### 38.1 Routes and reads
+
+1. `/provider/b/{businessId}/branches/{branchId}/catalog` (SCR-WP-09), `…/catalog/new` and
+   `…/catalog/{offerId}` (SCR-WP-10), under the business shell. The branch page and the hours page link to it.
+   A branch missing from API-40.6b's list for the route's business is "not found" (S-57), as in slice d.
+2. The list reads API-50.3 `GET /v1/provider/branches/{branchId}/offers` (50 a page, "Show more" by cursor). The
+   editor reads `GET /v1/provider/offers/{offerId}` (its `ETag` is the version; `version` is in the body too), and the
+   category with `GET /v1/categories/{id}` (the effective profile and attribute definitions) in the page language.
+   An offer whose `branchId` isn't the route's branch is "not found" (no cross-branch editing through the URL).
+3. Each answer is copied field by field to what the page draws, as `branch-hours-api.ts` does.
+
+### 38.2 The list (SCR-WP-09; AC-e3 to AC-e6)
+
+4. A table, cards under 600 px (as the branches list): title (with brand and model), category, price as customers
+   will read it (`₹2,499`, `Starting from ₹299`, `₹400 / hour`, `Price on request`), stock, the freshness of price
+   and stock (or service details) in words, and status.
+5. Filters: **status** (draft, published, paused, expired, suspended), **needs reconfirming** (price or stock not
+   FRESH, the API's `freshness=STALE_PRICE|STALE_STOCK`) and a search box (`q`, title, brand, model or SKU). **Category
+   and stock-state filters are not in API-50.3**; see §38.7 question 1. Column sort: newest first only (the API's
+   order); see question 1.
+6. Row actions, each at the offer's version: **Still correct** for the price and for stock or the service details
+   (API-50.6 confirm, Idempotency-Key kept until an answer, `If-Match` so nobody confirms values they didn't see);
+   **stock** changed in the row (confirm with `STOCK` and the new `stockStatus`); **publish**, **pause** and
+   **delete** (API-50.8, `If-Match`; delete asks first). "Inline edit price" is the editor: a price is a whole (§9.3),
+   and a one-field box can't show which fields go with a type.
+7. Empty state: "Add your first product or service" with **Manual** only (AC-e3).
+8. Publish refused (422 `invalid_state_transition`) lists its checks in words (`stock_missing`,
+   `price_type_not_allowed`, `category_not_available`, `valid_until_passed`, `price_not_recently_confirmed`,
+   `owner_required`); `business_unmanaged` and SUSPENDED say why. A draft creator (no OWNER) sees publish disabled
+   with the reason (ST-060 S-2), as the API refuses it.
+
+### 38.3 The editor (SCR-WP-10; AC-e1, AC-e2, AC-e7 to AC-e11)
+
+9. **Category first** (the existing `CategoryPicker` search, one leaf), then the form shaped by its profile:
+   - kind from the category (MIXED: the provider chooses product or service); a directory-only or restricted
+     category says it takes no offers and offers nothing to save (`category_directory_only`, `category_restricted`);
+   - price type: the profile's `allowedPriceTypes` ∩ the kind's (HOURLY services only), AC-e1; QUOTE hides every
+     amount; STARTING_AT adds "up to" (above the amount); FIXED and STARTING_AT take a unit (1–20, + Kannada) and
+     FIXED products an MRP (not below the amount); HOURLY takes minimum hours (1–24);
+   - stock (status and an optional quantity, "only you see this") only for a product in a stock-tracked category;
+   - class batches (days, start and end, age group, level, a note) only for a service whose category allows them,
+     at most 10, "information only – customers can't book" (INV-01);
+   - attributes from the category's definitions (text, number with its unit, yes/no, one of the enum values),
+     required ones marked; identity attributes say they decide which product it is.
+10. Name (2–150, + Kannada), brand (≤ 60), model (≤ 80), description (≤ 2000, + Kannada), SKU (`[A-Za-z0-9._/-]`, 1–64),
+    "valid until" (today to 365 days). The page checks what ST-060's rules check (lengths, the amount ceiling
+    10,000,000.00 and two decimals, the unit's characters, contact text is the API's) before sending, and maps the
+    API's `errors[]` field codes to their fields (AC-e2: every §19 and §23.5 code has EN and KN copy).
+11. **Create** (API-50.4, `newItem`; an Idempotency-Key per attempt, kept with the exact body until a definite
+    answer, as slice d) as a draft, or "Save and publish" (`publish: true`; a 422 creates nothing and lists the
+    checks). **Edit** (API-50.5) sends only the groups the provider changed (price, stock, service details, names,
+    identity), each group whole, with `If-Match`; a 412 reads the offer again and keeps the draft, flagging fields
+    changed elsewhere (as D-A1). A change of kind is refused by the API: the kind is read-only on edit.
+12. **Confirmation stamps** (CAT-06, AC-e9): each group shows "Price confirmed 3 days ago" and its freshness
+    (FRESH, AGING "may have changed", STALE, UNKNOWN "never confirmed", EXPIRED). Saving a changed price stamps only
+    the price; "Still correct" next to each group confirms it without a change (API-50.6). Nothing stamps a group the
+    provider didn't change or confirm.
+13. Business not MANAGED: confirm is refused (`business_unmanaged`); the page says so and offers no "Still correct".
+    SUSPENDED offers open read-only with the reason (the API refuses their edits).
+
+### 38.4 Shared, at the same moment, on failure
+
+14. Writes through `useBranchWrites` (one at a time, the page's guard, late answers dropped); keys in refs only;
+    drafts in component state only, dropped on unmount and on another person (S-56). Two tabs: the version makes
+    the second save a 412. The list re-reads the row it changed (by its answer) and keeps its place; after a 412 it
+    reads the page again.
+15. A 429 (`RateLimits:ProviderWritesPerUserPerMinute`, 120) says when to try again; `offer_limit_reached` (1,000)
+    and `item_limit_reached` (5,000) say the limit; offline: "Couldn't save – try again", nothing queued.
+16. Copy in a new `copy-catalog.ts` (`wp.catalog.*`, `wp.offer.*`), EN and KN (DEC-031 drafts); amounts through
+    `Intl.NumberFormat('en-IN', INR)` (lakh grouping). No analytics event (no web event client yet).
+
+### 38.5 Tests and size
+
+17. Unit: the price rules per type and kind, the field checks, the errors[] mapping, the groups changed, the
+    freshness words. Page tests for every AC and review ID; one e2e per page at 360 px against the scripted API,
+    scanning the DOM, storage, URL and console for a branch's private address. 100 % lines and branches; each new
+    test seen to fail. About 3,000 lines with tests; split into e1 (list, row actions, editor create) and e2 (edit,
+    stamps, batches, attributes) if a PR passes 2,500 lines.
+
+### 38.6 Acceptance criteria added for slice e
+
+- **AC-e4** Given a branch with offers, then each row shows its price as customers will read it, its stock and its
+  freshness in words, and its status; QUOTE shows no number.
+- **AC-e5** Given an offer whose price is AGING, when the provider taps "Still correct" for the price, then API-50.6
+  confirms PRICE at the version read and the row shows "Confirmed today".
+- **AC-e6** Given a product in a stock-tracked category, when the provider changes its stock in the row, then the
+  stock is confirmed with the new status and the price stamp is untouched.
+- **AC-e7** Given a product in a category that doesn't track stock, then the editor has no stock fields.
+- **AC-e8** Given a service in a category that allows batches, then the editor offers up to 10 batches and says
+  they are information only.
+- **AC-e9** Given an edit that changes only the description of a product, then neither the price nor the stock
+  stamp moves.
+- **AC-e10** Given a publish refused for `stock_missing`, then the reason links to the stock field.
+- **AC-e11** Given a stale edit (412), then the page reads the offer again, keeps what was typed and says which
+  fields changed elsewhere.
+
+### 38.7 Questions for the review
+
+1. SCR-WP-09's category and stock filters and column sort have no API. (a) Add `categoryId` and `stockStatus`
+   filters and `sort=title|updated` to API-50.3 (additive, a backend change in this slice, bounded by the 1,000 rows
+   a branch); (b) read every page (at most 20 of 50) and filter and sort in the browser; or (c) leave them out of
+   R0 with a note for ST-086. The plan leans to (a) for the filters and (c) for sort.
+2. Is "inline edit price" (02) met by the editor plus the row's "Still correct", given the price is a whole?
+3. Should the catalog editor role (CATALOG_EDITOR) see the branch page's other sections, or only the catalog?
+   Today the shell lists the branches a role is held on; the branch page's sections check their own permissions.
+
+### 38.8 Architect review of §38 (2026-12-21): APPROVE WITH CHANGES
+
+Every endpoint, filter, status and publish code the plan names exists, except: the category name is not in
+`ProviderOfferDto`, the freshness filter takes one value, `business_unmanaged` refuses more than confirm, and the web
+can't read the `ETag` (CORS exposes only `Retry-After`, the correlation header and `Idempotent-Replayed`).
+
+- **D-E1 MAJOR, the body per group.** A PATCH's `newItem.*` finds or creates another item (409 `catalogItemId`,
+  422 `item_limit_reached`). Price: all seven keys (`priceType, priceAmount, priceMaxAmount, priceUnit, priceUnitKn,
+  priceMinHours, mrpAmount`), the ones a type doesn't take as `null`. Stock: `stockStatus, stockQuantity`. The name
+  on edit is `titleOverride`/`titleOverrideKn` (`null` when it equals the item's), never `newItem.name`; on create
+  `newItem.name`/`nameKn`. Description: `description`/`descriptionKn`. Offer attributes: the whole non-identity
+  object. Identity: `newItem.{brand, model, gtin, attributes}` (identity keys), said to make it "a different product
+  here". Category and kind read-only on edit. `sku`, `validUntil` alone stamp nothing.
+- **D-E2 MAJOR, stamps follow keys present.** An unchanged group's keys are absent, never `null`; "changed" is a
+  normalised comparison with the base read (trimmed, `""` = `null`, amounts as two-decimal strings, attributes by
+  sorted keys, batches in order). For a service, description, attributes and batches stamp the service details as
+  one group, and the page says so (AC-e9b). The page's price table equals `OfferRules`: MRP on every non-QUOTE
+  product price, a unit for FIXED and STARTING_AT only, a Kannada unit only with an English one.
+- **D-E3 MAJOR, rebase after a 412.** The re-read becomes the base; untouched groups take the server's values;
+  touched groups keep what was typed and are flagged only when their server value moved; a touched group now equal
+  to the draft counts as saved (a lost PATCH answer).
+- **D-E4 MAJOR, versions.** The version is the body's `version`. PATCH, confirm, publish and pause answer the whole
+  DTO; publishing a PUBLISHED offer and pausing a PAUSED one answer as they are; DELETE 204. A replay
+  (`Idempotent-Replayed: true`) is the first answer, maybe older: read the offer before the next write. Chains take
+  each answer's version ("Save and publish" on edit is PATCH then publish).
+- **D-E5 MAJOR, the create key.** Kept with the exact bytes until a definite answer; after none, only "Try again"
+  (same key and bytes) or "Discard" (a fresh list read), the form locked. 409 on `catalogItemId` or `sku` mapped to
+  the field. Confirm keys one per (offer, body) attempt, same rule.
+- **D-E6 MAJOR, an unmanaged business.** Create, PATCH, publish and confirm are refused (`business_unmanaged`); pause
+  and delete stay. The draft creator gets `owner_required` on publish and on create with `publish: true`: hide "Save
+  and publish" too. Unmanaged prices and stock all read STALE: hide the reconfirm filters there. SUSPENDED:
+  read-only, delete refused too.
+- **D-E7 MAJOR, the gate.** Not `ScheduleGate`: a CATALOG_EDITOR gets 404 from the schedule and API-40.7. The gate is
+  40.6b's list for the route's business (S-57), API-40.4 for the management status, and the offer's own 404.
+- **D-E8 MAJOR, category names.** Read each distinct category id of the loaded rows once (`GET /v1/categories/{id}`,
+  a page-lifetime map by id and language, late answers dropped; 404 "Category no longer available"). An offer whose
+  category is hidden, directory-only or restricted opens read-only with the reason (pause, delete, confirm only).
+- **D-E9 MAJOR, the split by layer.** e1: the API client, every write and error mapping, the price wording, the
+  list, filters, "Show more" and the row actions. e2: the editor, create and edit, price rules, stock, batches,
+  attributes, groups and the rebase.
+- **D-E10 MINOR** Replace a row from its answer; after a 412 or a refusal read that offer (404 removes the row); a
+  row no longer matching the filter stays until the next read; a retried delete answered 404, and a publish or pause
+  whose re-read shows the target status, count as done; the expiry job moves versions too; re-read on focus.
+- **D-E11 MINOR** Two filters, "Price needs confirming" (`STALE_PRICE`) and "Stock needs confirming" (`STALE_STOCK`);
+  `limit=50`; `q` trimmed, never blank; a filter change resets the cursor and drops a "Show more" on its way.
+- **D-E12 MINOR** `invalid_state_transition` is three things (publish blocked with `errors[]`, SUSPENDED, not
+  pausable); publish errors land on `status`, `categoryId`, `priceType`, `stockStatus`, `validUntil`, `price`. An
+  EXPIRED row gets **Renew**: the editor at the date, then "Still correct" for the price, then publish (AC-e12).
+- **D-E13 MINOR** Copy for every `FieldCodes` value (`required`, `invalid`, `too_short`, `too_long`, `too_many`,
+  `out_of_range`, `link_not_allowed`, `read_only`, `only_one`, `unknown_attribute`, `identity_attribute`,
+  `not_identity_attribute`, `kind_not_allowed`, `stock_not_tracked`, `stock_not_applicable_to_service`), 409
+  `conflict`, 413; the paths `newItem.*`, `attributes.<key>`, `newItem.attributes.<key>`, `batches[n].*`.
+- **D-E14 MINOR** "Valid until" sends the end of the chosen day in IST (`…T23:59:59+05:30`), within
+  `Catalog:MaxValidityDays` (365) from a page constant; `null` clears.
+- **D-E15 MINOR** `CategoryPicker` is onboarding's: extract its search, add a single choice; "a leaf" is the page's
+  own rule.
+- **D-E16 MINOR** Enum attribute values have no labels: web copy for the seeded batch codes, the code made readable
+  otherwise; labels in `GET /v1/categories/{id}` for ST-086.
+- **D-E17 MINOR** One price wording: extend `result-text.ts priceText` to ST-060 §4's table rather than a second
+  formatter.
+- **D-E18 NIT** Rows by an index of ids. **D-E19 NIT** Amounts parsed from the string and compared as two-decimal
+  strings.
+
+Answers: **Q1** (c) for all three in slice e (DEC-054's scope); if the PO wants the filters in R0, a small backend
+slice of its own. **Q2** yes, with a "Change price" row link that opens the editor at the price (the reason is cost:
+the API would take an amount-only PATCH). **Q3** the catalog only: a CATALOG_EDITOR-only person's branch rows link to
+the catalog; a branch page 404 for a branch in 40.6b's list offers "Manage this branch's catalog". Follow-ups:
+ST-086 enum labels, per-branch roles in 40.6b; ST-062 a service-details filter.
+
+### 38.9 UX review of §38 (2026-12-21): APPROVE WITH CHANGES
+
+- **E-UX1 BLOCKER** The customer card drops the unit, the range and the minimum hours (`search-answer.ts priceOf`,
+  `result-text.ts priceText`), so "₹1,500 / month" reads "₹1,500". Slice e is the first screen where providers enter
+  a unit: extend the card in this slice, one formatter for both (with D-E17).
+- **E-UX2 MAJOR** Price words come from the `trust.price*` tokens ("Starting at ₹{amount}", "₹{amount}/hour", "Price
+  on enquiry"), one shared `offerPriceText(locale, price)` returning `{shown, spoken}`; new tokens
+  `trust.priceRange`, `trust.pricePerUnit`, `trust.minHours`, `trust.mrp` recorded for 02 §1.1 (ST-086).
+- **E-UX3 MAJOR** "Published" isn't "customers can see it": a banner when the branch isn't public, or the business
+  isn't managed.
+- **E-UX4 MAJOR** Each value's freshness beside it; provider wording per state (FRESH "Confirmed {time}", AGING
+  "Confirmed {time} – check it's still right", STALE "Not recently confirmed – customers see this too", UNKNOWN
+  "Never confirmed", EXPIRED "Ended on {date} – customers don't see it"); stale stock never a plain "In stock"; stock
+  UNKNOWN reads "Not sure"; absolute time beside the relative one.
+- **E-UX5 MAJOR** Each card: title as the edit link, status, price with "Price still correct" only when not FRESH,
+  stock with a `<select>` and "Save stock" (never on change), "More for {title}" as `<details>` with publish or pause
+  and delete; delete in a `ConfirmSheet` ("Keep it" first, says it's permanent, offers pause); defined focus after
+  each action; one status region for the list, refusals in the row.
+- **E-UX6 MAJOR** Enum attribute values are codes (`COTTON_SILK`); labels need a backend change, until then a
+  humanised code, never the raw one.
+- **E-UX7 MAJOR** Each group a fieldset with its stamp and "Still correct"; "Saving confirms only what you changed";
+  the result names what was confirmed.
+- **E-UX8 MAJOR** An error summary that takes focus and links each field; codes for fields not on screen and
+  top-level codes in it too; the draft creator sees text ("Only the business owner can publish…"), not a disabled
+  button.
+- **E-UX9 MAJOR** A single-leaf picker with the path, the business's own categories first; directory-only and
+  restricted said at once; a category change keeps typed values and says what no longer applies.
+- **E-UX10 MAJOR** Filters (not `q`, S-78) in the URL; the editor returns there with "Saved {title}."
+- **E-UX11 MAJOR** An EXPIRED offer says how to show it again, with links to the three steps.
+- **MINOR** E-UX12 explain only expected hidden fields; E-UX13 amounts as `inputmode="decimal"`, lakh grouping and
+  Kannada digits accepted, two decimals shown; E-UX14 `<caption>`, `th scope="row"`, "Newest first"; E-UX15 one
+  "Needs confirming" select, filters in a `<details>` on a phone, a Search button, a filtered-empty state; E-UX16
+  `lang="kn"` inputs and hints; E-UX17 "Confirmed just now"; E-UX18 customer AGING wording (ST-035/ST-042); E-UX19
+  warn before leaving unsaved; E-UX20 document conflicts for ST-086 (follow ST-060); E-UX21 "Add another in
+  {category}". NITs E-UX22, E-UX23.
+- Answers: Q1 (a) for the category and stock filters plus `freshness=STALE_DETAILS`, (c) for sort; Q2 yes, with a
+  "Change price" link; Q3 the catalog, with other sections read-only summaries. The review's EN copy table and KN
+  drafts are the starting point for `copy-catalog.ts`.
+
+### 38.10 The plan after the reviews (binding)
+
+The owner chose a backend slice first and both API gaps fixed in it (DEC-062). Slice e is three slices, each with its
+own reviews, tests to 100 % and PR:
+
+- **e0, backend** (ST-060 follow-up). API-50.3's `categoryId`, `stockStatus` and `freshness=STALE_DETAILS`, in the
+  list's SQL beside the price and stock filters, with the same windows (C-7); invalid values are 422 field errors,
+  never an empty list. Migration 0065: `enum_labels_en`, `enum_labels_kn` on `taxonomy.attribute_definitions`, a
+  CHECK that each has one label per code, and labels for the seeded codes; `enumOptions` in the category detail.
+  Catalog's text rules refuse C0/C1 controls (line breaks only in descriptions) and the bidi controls, never
+  U+200C/U+200D (S-76). The OpenAPI snapshot moves with them.
+- **e1, web: the list.** The offers API client with every write and its error mapping (D-E4, D-E5, D-E10, D-E12,
+  D-E13; S-75 one key per attempt); the catalog gate (D-E7: 40.6b, API-40.4, the offer's 404; never 40.7 or the
+  schedule, S-77); the shared `offerPriceText` (E-UX1, E-UX2, D-E17) used by the customer card too, with one
+  `<bdi>` per provider field there (S-84); the list with
+  its filters in the URL except `q` (E-UX10, S-78), "Show more", category names per distinct id (D-E8), freshness
+  wording per state (E-UX4), the not-public banner (E-UX3) and each card's actions (E-UX5: "Price still correct",
+  "Save stock", publish or pause, delete in a `ConfirmSheet`, "Change price", "Renew" for an EXPIRED offer).
+- **e2, web: the editor.** Create and edit (D-E1 bodies per group, D-E2 stamps by keys present, D-E3 the rebase after
+  a 412, D-E5 the create key, D-E6 unmanaged and owner-only publish, D-E14 valid until), the single-leaf picker
+  (D-E15, E-UX9), groups as fieldsets with their stamps (E-UX7), the error summary (E-UX8), enum labels from
+  `enumOptions` (E-UX6), the address hint (S-79), the expired path (E-UX11, AC-e12).
+
+Every provider text is drawn in `<bdi>` (S-76); no API message is drawn (S-78); the e2e checks no request reaches
+40.7 or the schedule and each answer is `no-store` (S-82).
+
+## 39. Slice e0 as built (backend, 2026-12-21)
+
+The backend slice DEC-062 put before the web (§38.10).
+
+1. **API-50.3's filters.** `categoryId` (one category, exact; not a uuid is a 400 field error) and `stockStatus`
+   (01 §5.3's values) combine with `status`, `q` and `freshness`. `stockStatus` lists what the answer shows: only a
+   product, by its stored status, and `UNKNOWN` also takes a product of a stock-tracked category with no status set
+   (a service's row, or an untracked category's empty stock, never matches). `freshness=STALE_DETAILS` lists
+   services whose details are not FRESH by the category's service-details window (the default 90 days today), all
+   of them for an unmanaged business. The windows and the stock rule come from Taxonomy's snapshot, read when
+   `freshness` or `stockStatus` is asked for (`OfferListFilter.NeedsWindows`), and are passed to the SQL per
+   category, as C-7 built for price and stock. The endpoint binds its query string as one record
+   (`OfferListQueryString`).
+2. **Enum labels.** Migration 0065 adds `enum_labels_en` and `enum_labels_kn` to `taxonomy.attribute_definitions`,
+   each NULL or one label per code (`ck_attribute_enum_labels_en`, `_kn`), and labels the launch catalog's codes
+   (fabric, origin, occasion, age group, level, mode) where the codes are still 0015's. `GET /v1/categories/{id}`
+   adds `enumOptions: [{value, label}]` beside `enumValues` (null for an attribute without codes): Kannada when asked
+   for and recorded, else English, else null. The Kannada labels are drafts for the ux-localization review.
+3. **Text rules.** `OfferTexts.CodeOf` refuses, with `invalid`, every character SharedKernel's `VisibleText`
+   refuses, checked per Rune: controls, line and paragraph separators, every format character (the bidi controls,
+   U+061C, U+200B, U+00AD, U+FEFF, tag characters above U+FFFF) and blank-looking characters, the rule display
+   names followed (now `MeService` calls the same helper; security code review S-83). It runs after the length,
+   contact and link checks (a phone split by a line break still reads `contact_details_not_allowed`), and the link
+   checks read the text without U+200C and U+200D, which stay allowed, so "shop" ZWJ ".com" is a link.
+   Descriptions (`TextRule.AllowsLineBreaks`) keep line feeds and carriage returns; a tab is refused everywhere. A
+   unit may hold the joiners. Every Catalog text goes through it: titles, names, brand, model, descriptions, units,
+   attribute texts and batch notes, and the copy (API-50.11) checks its sources again; SKU and GTIN already had
+   their own patterns. The label CHECKs take labels only beside codes.
+4. **Tests.** Unit: `OfferInputTests` (each control, each range's ends, the joiners, line breaks by field, every
+   field kind) and `OfferRulesTests` (the new filter checks, `NeedsWindows`, the query string). Integration:
+   `OfferListFilterTests` (category, stock with UNKNOWN, details at the window's exact end, unmanaged, field
+   errors), `OfferStatusRulesTests` (the details windows), `TaxonomyApiTests` (`enumOptions` and its fallbacks) and
+   `LaunchCatalogTests` (every seeded code labelled; both CHECKs), `IdentityTests` (a name refuses a line break).
+   `OfferListFilterTests` also pins the filters to the caller's branch and answers a stranger 404 before any filter
+   is read (S-85). Each new guard was broken and caught (the commit lists them).
+5. **Security code review** (Docs/security/reviews/ST-053.md, "Slice e0 code review"): APPROVE WITH CHANGES; S-83
+   and S-85 fixed here; S-84 (one `<bdi>` per field on the customer card) is slice e1's, with `offerPriceText`.

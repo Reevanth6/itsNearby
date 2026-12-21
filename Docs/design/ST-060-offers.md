@@ -317,9 +317,14 @@ updatedAt }`, freshness in FRESH | AGING | STALE | UNKNOWN | EXPIRED (§7).
 
 List: newest first (`ORDER BY id DESC`, UUIDv7), cursor on the id, `limit` ≤ 50 (API-01.4); REMOVED never listed;
 `status` filters one status; `q` (1–60) matches the title, brand, model or SKU (ILIKE over the branch's at most
-1,000 rows; the cap bounds it); `freshness=STALE_PRICE|STALE_STOCK` lists offers whose price, or stock, is not FRESH
-(AGING, STALE, UNKNOWN or EXPIRED: what the provider should reconfirm). The windows come from Taxonomy's snapshot
-and are passed to the query as parameters per category; no Catalog SQL reads Taxonomy's tables (ARC-02.3).
+1,000 rows; the cap bounds it); `freshness=STALE_PRICE|STALE_STOCK|STALE_DETAILS` lists offers whose price, stock,
+or (a service's) details are not FRESH (AGING, STALE, UNKNOWN or EXPIRED: what the provider should reconfirm). The
+windows come from Taxonomy's snapshot and are passed to the query as parameters per category; no Catalog SQL reads
+Taxonomy's tables (ARC-02.3). Added by ST-053 slice e0 (DEC-062): `categoryId` lists one category, and
+`stockStatus` one stock status as the answer shows it (`UNKNOWN` also lists a product of a stock-tracked category
+with no stock set); an unknown value of either is a 400 field error. Since DEC-062 the text rules also refuse what
+SharedKernel's `VisibleText` refuses (controls, separators, format and blank-looking characters; line breaks pass in
+descriptions; the Kannada joiners pass, and the link checks read across them), after the contact and link checks.
 
 ### 9.3 Patch (API-50.5)
 

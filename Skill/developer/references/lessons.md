@@ -994,6 +994,20 @@ developer got wrong, and the check that would have caught it.
   `-`. Write such characters as escapes (`'\u0085'`), and write a script that holds backslashes to a file rather
   than through a shell heredoc, which can turn them into the characters. *(same review: raw C0, DEL and C1
   characters in the S-74 test made git store it as binary, so it couldn't be reviewed)*
+- **A tool can write an escape as the character itself.** Check: `bash Skill/developer/scripts/self-check.sh` lists
+  every added line holding a control or bidi character, a zero-width space or a byte-order mark; write each as an
+  escape, from a script that builds it (`chr(92) + "u202E"`), and run `file` on any file sed touched (Git Bash
+  `sed -i` turns CRLF into LF). *(ST-053 e0, 2026-12-21: the Edit tool wrote the `\u200E`, `\u202A`–`\u202E` and
+  `\u2066`–`\u2069` of a new regex and its tests as the invisible characters, which is the "Trojan source" risk the
+  rule exists to refuse; four mutations then found no pattern to break)*
+- **A mutation that doesn't compile caught nothing.** Check: the mutation script tells a build error from a failed
+  test and reports it apart; replace a condition with one the compiler can't fold (`text.Length < 0`), never with
+  `false`. *(ST-053 e0, 2026-12-21: two "caught" were CS0162 unreachable-code errors)*
+- **A filter that says "what the answer shows" has a case for each branch of the answer's rule.** Check: for each
+  list filter that mirrors a DTO's rule, list the rule's branches (here: a service, a tracked category, an untracked
+  one with a stored value, one without) and give each a row in the filter's test with its answer read beside it.
+  *(architect hook review of ST-053 e0, 2026-12-21: an untracked category's stored stock had no case, so the claim
+  went unproven)*
 - **A shared message is read on the screen that reuses it.** Check: for each common string (`mpCommon*`,
   `wp.common.*`) a new screen shows, read its English for a noun of the screen it was written for ("this
   branch"); if it has one, give the new screen its own key (copy the web's wording and draft when there is one),
