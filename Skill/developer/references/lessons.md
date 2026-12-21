@@ -1075,3 +1075,11 @@ developer got wrong, and the check that would have caught it.
   before calling the PR ready; the workstation has no Android SDK, and the tests never compile or lint a plugin's
   Android sources. *(CI on ST-054 m3b, PR #172, 2026-12-21: AGP 9's lint crashed on `image_picker_android` under JDK
   17, as it calls Java 21's `List.removeLast`; CI moved to JDK 21)*
+- **A post-frame callback checks `mounted` first.** Check: `grep -rn "addPostFrameCallback" mobile/lib` and read each
+  callback: one that touches the state's controllers or focus nodes starts with `if (!mounted) return;`, and a test
+  ends the screen in the next frame with `tester.pumpWidget(const SizedBox())` (a route removed by the navigator is
+  still mounted in that frame, so removing it proves nothing). *(architect hook review of main's ST-054 m2b code,
+  2026-12-21: the hours summary's callback jumped a disposed scroll controller)*
+- **A refused save refreshes what a successful one does.** Check: for each screen whose save invalidates other
+  providers, its conflict path (412) invalidates the same ones, and a test reads the other screen after the
+  conflict. *(same review: after a 412, Today kept the old hours)*

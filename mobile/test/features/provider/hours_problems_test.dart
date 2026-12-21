@@ -102,6 +102,19 @@ void main() {
       expect(inDay(2, find.text(clock('This overlaps Monday 9:00 PM–2:00 AM.'))), findsOneWidget);
     });
 
+    testWidgets('a summary for a screen gone in the next frame does nothing', (tester) async {
+      await openHours(tester, regularHours: [_opening]);
+      // A range with no times: a problem, so Save shows the summary after this frame.
+      await tapIn(tester, 1, find.widgetWithText(TextButton, 'Add hours for Monday'));
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      // The next frame unmounts the screen before the summary's callback runs.
+      await tester.pumpWidget(const SizedBox());
+
+      expect(find.byType(HoursErrorSummary), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets("the API's refusals of ranges say Check this field; an edit clears them", (
       tester,
     ) async {
