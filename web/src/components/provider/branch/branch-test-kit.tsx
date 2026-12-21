@@ -5,7 +5,7 @@ import type { BranchOutcome, ProviderBranch } from "@/lib/branches-api";
 import type { ShopFixOutcome } from "@/lib/shop-fix";
 import { aProviderBranch } from "./branch-fixtures";
 
-// ST-053 slice c1: what the branch pages' tests share (CS-10 split them by section).
+// ST-053 slices c1, c2: what the branch pages' tests share (CS-10 split them by section).
 
 /** Matches the call guard of the person the tests sign in by default. */
 export const PERSON = expect.objectContaining({ userId: "user-1" });
@@ -46,3 +46,17 @@ export const serviceArea = () =>
     locationSource: null,
     privateAddress: { line1: "2nd Cross", line2: null, landmark: null, pincode: "560034" },
   });
+
+/** jsdom has the <dialog> but not its modal behaviour: stand in for the browser's (c2's sheets). */
+export function standInForDialogs(): () => void {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+  return () => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  };
+}

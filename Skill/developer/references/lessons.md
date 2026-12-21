@@ -904,3 +904,16 @@ developer got wrong, and the check that would have caught it.
   name, make each locator `exact: true`, and run the E2E specs of every page that shows the new control before
   pushing; Playwright's `name` matches a substring, Testing Library's doesn't. *(CI on ST-054 m1, PR #161,
   2026-12-21: the sign-in E2E failed on both projects)*
+- **A client component imports nothing that reaches the server.** Check: after adding an import to a
+  `"use client"` file (or a module it imports), run `rm -rf .next && pnpm build` before the e2e; Vitest passes a
+  client import of `next/headers` (through `server-api`), and only `next build` refuses it. Keep what a client needs
+  in a module with no server import, as `lib/profile-names.ts`. *(ST-053 c2, 2026-12-21: `PreviewSection` imported
+  the name helpers from `profile-api`, and the build failed after the unit suite passed)*
+- **A web page that keeps an Idem write's answer knows what a replay leaves out.** Check: for each Idem endpoint
+  whose replay is shaped (S-53's `WithoutPrivateAddress`), the page that takes its answer keeps the fields the shape
+  drops from its own read, or reads again, and a test hands it the replayed shape. *(security review of ST-053 c2,
+  S-65, 2026-12-21: a replayed publish emptied the page's private address)*
+- **A scan for leaked fields judges by what the page knows, not by what the body says.** Check: a check that a body
+  holds no private field takes its rules (the branch's type, the caller) from the page's own read, refuses a body
+  that disagrees with it, and matches key names in any case and under their usual synonyms (`latitude`,
+  `addressLine1`). *(same review, S-66)*

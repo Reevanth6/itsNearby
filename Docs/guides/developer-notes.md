@@ -910,7 +910,7 @@ Remove a story's section once its items are done.
   without saying so (log or report the cap); NIT `LiveStatusTags.cs:73` uses `version_conflict` for the tag's 412
   (check API-01.3's table).
 
-### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
+### ST-053 provider dashboard (slices a1 to f and c1 merged; c2 on `st-053-slice-c2`, 2026-12-21)
 
 - **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**
   - **The branch API's 400s name no field**, so the web checks each field itself first (`branch/branch-form.ts`,
@@ -946,8 +946,30 @@ Remove a story's section once its items are done.
     the error; the customer site doesn't pass it.
   - **Test files:** `BranchPage.test.tsx` (page and name) and `BranchPage.location.test.tsx` share
     `branch-test-kit.tsx`; each must repeat the `vi.mock` block, which can't be shared.
-  - **c2 still to come:** service area, contacts, publish/unpublish/archive with S-53's publish half, the preview,
-    and the overview's links to a branch.
+
+- **Slice c2 (design §35): service area, contacts, publish/unpublish/archive, the preview, overview links.**
+  - **A client component must not import `@/lib/profile-api`**: it reaches `server-api` and `next/headers`, which
+    Vitest accepts and `next build` refuses. The name helpers a client needs live in `lib/profile-names.ts`
+    (`namesOf`, `categoryName`, `isBusinessClosed`), re-exported by `profile-api`. After moving an import, run
+    `rm -rf .next && pnpm build` before the e2e.
+  - **The KN copy tables are `// prettier-ignore`**, wrapped by hand to stay within 100 columns; keep the ignore
+    when editing them.
+  - **`useBusinessBranches` keeps its last answer** while it reloads the same business and language (it re-reads on
+    the branch version, its `revision` argument), so the switcher doesn't empty after each save.
+  - **The publish Idempotency-Key is kept per branch version**: a retry after a lost answer reuses it, and a new
+    version gets a new one. A hide that gets a 412 or a refusal reads the branch again (HIDDEN counts as done); an
+    archive that gets a 404, or a 412 then a 404 on the read, counts as done (m5).
+  - **The preview refuses itself** when the raw answer holds a private address field or a point it may not hold,
+    or names another location type than API-40.7's (`privateFieldsOf`, S-55, S-66); the point rule follows the
+    page's type, never the body's. It logs the field paths, never their values. A new field in `PublicBranchDto`
+    is not drawn until `previewOf` lists it, and one named like an address or a point (`address*`, `latitude`,
+    `geom`…) refuses the preview: rename it or change the pattern.
+  - **A publish answer keeps the page's private address** (S-65): a replayed one holds none (S-53).
+  - **`locality_boundary_missing` names its locality in English only**, so the web shows a generic line without
+    the name (§35 item 8); a KN name in the problem's details would let it say which.
+  - **Test files:** area, contacts, publish, manage and preview each have their own `BranchPage.*.test.tsx`;
+    `standInForDialogs()` in `branch-test-kit.tsx` stands in for `showModal`, and a test must call `cleanup()`
+    before dropping the stand-ins.
 
 
 - **Slice f (design §31): the web's claim wizard, claim page and CSP.**

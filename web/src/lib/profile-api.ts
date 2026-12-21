@@ -64,25 +64,6 @@ export function getPublicBranch(id: string, locale: Locale): Promise<Lookup<Publ
   });
 }
 
-/** The branch's and the business's names in the page language (UX-I18N-03): Kannada when given. */
-export function namesOf(
-  branch: PublicBranch,
-  locale: Locale,
-): { name: string; businessName: string } {
-  return locale === "kn"
-    ? {
-        name: branch.nameKn ?? branch.name,
-        businessName: branch.businessNameKn ?? branch.businessName,
-      }
-    : { name: branch.name, businessName: branch.businessName };
-}
-
-/** A category's name in the page language. */
-export function categoryName(category: PublicBranch["categories"][number], locale: Locale): string {
-  return locale === "kn" ? (category.nameKn ?? category.name) : category.name;
-}
-
-/** 01 §4.6: a temporarily or permanently closed business is closed whatever its hours. */
-export function isBusinessClosed(branch: Pick<PublicBranch, "operationalStatus">): boolean {
-  return branch.operationalStatus !== "OPERATIONAL";
-}
+// The names and the closed state live apart from this file's server read, so client components
+// (the provider's preview, ST-053 c2) can use them; they are re-exported here for the pages.
+export { categoryName, isBusinessClosed, namesOf } from "@/lib/profile-names";

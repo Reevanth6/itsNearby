@@ -8,12 +8,12 @@ import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { hasProblems, serverProblems, type Problems } from "./branch-form";
 import type { BranchWrites } from "./useBranchWrites";
 
-// One section of a branch's details (ST-053 slice c1; design §33.3, §33.10 item 4): what was typed
+// One section of a branch's details (ST-053 c1, c2; design §33.3, §33.10 item 4): what was typed
 // over the saved values, its problems, why its save did nothing, and whether it was saved. A
 // reload after someone else's change replaces a section nobody is editing and flags one that is
 // (architect m8), which keeps what was typed (§14).
 
-type Options<V> = {
+type Options<V, A> = {
   section: string;
   /** The branch's values for this section, as last read or saved. */
   saved: V;
@@ -21,10 +21,11 @@ type Options<V> = {
   reloads: number;
   isSame: (first: V, second: V) => boolean;
   writes: BranchWrites;
-  onSaved: (next: ProviderBranch) => void;
+  /** Takes a save's answer: the branch, or the part of it the save names (c2's areas, contacts). */
+  onSaved: (answer: A) => void;
 };
 
-export function useBranchSection<V>(options: Options<V>) {
+export function useBranchSection<V, A = ProviderBranch>(options: Options<V, A>) {
   const { locale } = useProviderLocale();
   const [draft, setDraft] = useState<V | null>(null);
   const [isStale, setIsStale] = useState(false);
@@ -56,8 +57,8 @@ export function useBranchSection<V>(options: Options<V>) {
   };
 
   const send = async (
-    call: (guard: CallGuard) => Promise<BranchOutcome<ProviderBranch>>,
-  ): Promise<BranchOutcome<ProviderBranch> | null> => {
+    call: (guard: CallGuard) => Promise<BranchOutcome<A>>,
+  ): Promise<BranchOutcome<A> | null> => {
     setIsSaved(false);
     setRefusal(null);
     const outcome = await options.writes.run(options.section, call);

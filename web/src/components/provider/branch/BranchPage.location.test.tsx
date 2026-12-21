@@ -64,6 +64,8 @@ const api = vi.hoisted(() => ({
       (question: AddressQuestion, guard: CallGuard) => Promise<BranchOutcome<GeocodedAddress>>
     >(),
 }));
+// The preview reads on its own (BranchPage.preview.test.tsx); here it never answers.
+vi.mock("@/lib/branch-preview-api", () => ({ readPreview: () => new Promise(() => {}) }));
 vi.mock("@/lib/branches-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/branches-api")>()),
   ...api,
@@ -139,7 +141,7 @@ describe("the location", () => {
         locationReview: { reason: "MOVED_FAR", pending: { addressText: "40, 9th Block" } },
       }),
     );
-    expect(screen.getByRole("note")).toHaveTextContent(
+    expect(within(section("Location")).getByRole("note")).toHaveTextContent(
       "Waiting for our team to check this location. Customers still see the previous location.",
     );
     expect(screen.getByText("Waiting to be checked: 40, 9th Block")).toBeVisible();
@@ -150,7 +152,8 @@ describe("the location", () => {
     await renderPage(
       aProviderBranch({ locationReview: { reason: "GPS_UNCHECKED", pending: null } }),
     );
-    expect(within(screen.getByRole("note")).getAllByRole("paragraph")).toHaveLength(1);
+    const note = within(section("Location")).getByRole("note");
+    expect(within(note).getAllByRole("paragraph")).toHaveLength(1);
   });
 
   it("AC-c2, m7: saves the fix with the address, shows the answer, drops the point", async () => {
@@ -273,7 +276,7 @@ describe("the location", () => {
     gps.takeShopFix.mockResolvedValue(fixed(8));
     await renderPage(aProviderBranch({ locationType: "HYBRID" }));
     await click("Change locality");
-    await click("Choose Koramangala");
+    await click("Choose Koramangala", section("Location"));
     type("Pincode", "560034");
     await click("I'm at my shop now – use my location");
     await click("Save location");
@@ -288,7 +291,16 @@ describe("the private address", () => {
   it("S-58: shows it private, and saves it with no look-up and no point", async () => {
     await renderPage(serviceArea());
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Name", "Type", "Your address"]);
+    expect(headings).toEqual([
+      "Name",
+      "Type",
+      "Your address",
+      "Areas you serve",
+      "Contacts",
+      "Before you publish",
+      "What customers will see",
+      "Hide or archive",
+    ]);
     expect(screen.getByText("Private – never shown to customers")).toBeVisible();
     expect(screen.getByLabelText("House or flat number, building and street")).toHaveValue(
       "2nd Cross",

@@ -1,9 +1,10 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { ScriptedApi, signedIn, type Call } from "./scripted-api";
 
-// ST-053 slice c1 (design §33.5): the branch list at a phone's width, and "Add branch" from a GPS
-// fix, on the built site against the scripted API. The location is a faked one (security Q4: no
-// real point in a trace).
+// ST-053 slices c1, c2 (design §33.5): the branch list at a phone's width, "Add branch" from a
+// GPS fix, a refused publish listing its checks, and a service-area branch's preview with no
+// address, on the built site against the scripted API. The location is a faked one (security Q4:
+// no real point in a trace).
 
 const BUSINESS_ID = "0193b000-0000-7000-8000-0000000000b1";
 const BRANCH_ID = "0193b000-0000-7000-8000-0000000000c1";
@@ -61,6 +62,8 @@ const created = {
   isLocationApproximate: false,
   locationReview: null,
   privateAddress: null,
+  serviceAreas: [],
+  contacts: [],
   version: 1,
 };
 
@@ -174,4 +177,95 @@ test("AC-c2: an owner adds a shop from the phone's GPS, asked for only on the ta
     expect(where).not.toContain(SHOP.latitude.toFixed(3));
     expect(where).not.toContain(SHOP.longitude.toFixed(3));
   }
+});
+
+const PRIVATE_LINE = "14, 2nd Cross, Ejipura";
+const PRIVATE_PINCODE = "560047";
+
+const serviceBranch = {
+  ...created,
+  id: "b-2",
+  name: "Koramangala Home Services and Repairs",
+  locationType: "SERVICE_AREA_ONLY",
+  publicLocation: null,
+  pincode: null,
+  locationSource: null,
+  locationAccuracyM: null,
+  privateAddress: { line1: PRIVATE_LINE, line2: null, landmark: null, pincode: PRIVATE_PINCODE },
+  serviceAreas: [],
+  contacts: [],
+};
+
+/** API-21.1's shape for the preview: localities and a radius, no point and no address (LOC-05). */
+const serviceAreaPreview = {
+  id: "b-2",
+  businessId: BUSINESS_ID,
+  slug: "koramangala-home-services",
+  name: "Koramangala Home Services and Repairs",
+  nameKn: null,
+  businessName: "Lakshmi Stores",
+  businessNameKn: null,
+  description: null,
+  categories: [],
+  locationType: "SERVICE_AREA_ONLY",
+  serviceArea: { summary: "Koramangala", localityNames: ["Koramangala"], approxRadiusKm: 5 },
+  contacts: [],
+  contactAccess: "AVAILABLE",
+  directionsAvailable: false,
+  hours: { regular: [], special: [], openNow: null, nextChange: null },
+  isVerifiedProvider: true,
+  verifiedAt: null,
+  managementStatus: "MANAGED",
+  operationalStatus: "OPERATIONAL",
+  ratingSummary: { avg: null, count: 0, histogram: [] },
+  media: [],
+  offersPreview: [],
+  lastUpdatedAt: "2026-12-21T08:00:00Z",
+};
+
+test("AC-c8, AC-c6: a refused publish lists its checks; the preview shows no address", async ({
+  context,
+}) => {
+  const api = await signedInOwner(context);
+  api
+    .on("GET /v1/provider/branches/b-2", () => ({ status: 200, body: serviceBranch }))
+    .on("GET /v1/provider/branches/b-2/public-preview", () => ({
+      status: 200,
+      body: serviceAreaPreview,
+    }))
+    .on("POST /v1/provider/branches/b-2/publish", () => ({
+      status: 422,
+      body: {
+        status: 422,
+        code: "invalid_state_transition",
+        errors: [
+          { field: "contacts", code: "public_phone_missing", message: "Add a phone." },
+          { field: "serviceAreas", code: "service_area_missing", message: "Set the areas." },
+        ],
+      },
+    }));
+  const page = await context.newPage();
+  await page.goto(`/provider/b/${BUSINESS_ID}/branches/b-2`);
+
+  const publishing = page.getByRole("region", { name: "Before you publish" });
+  await publishing.getByRole("button", { name: "Publish branch" }).click();
+  const refusal = publishing.getByRole("alert");
+  await expect(refusal).toContainText("This branch can't be published yet:");
+  await expect(refusal.getByRole("link")).toHaveText([
+    "Add a phone number customers can call.",
+    "Set the areas you serve.",
+  ]);
+  await expect(publishing.getByText("Now: Draft – not published")).toBeVisible();
+  const [publish] = api.callsTo("POST", "/v1/provider/branches/b-2/publish") as Call[];
+  expect(publish.headers["if-match"]).toBe('"1"');
+  expect(publish.headers["idempotency-key"]).toMatch(/\S{8,}/);
+
+  const preview = page.getByRole("region", { name: "What customers will see" });
+  await expect(preview.getByText("Serves: Koramangala")).toBeVisible();
+  await expect(
+    preview.getByText("Customers never see your address: only the areas you serve."),
+  ).toBeVisible();
+  await expect(preview).not.toContainText(PRIVATE_LINE);
+  await expect(preview).not.toContainText(PRIVATE_PINCODE);
+  await expect(preview.getByRole("link")).toHaveCount(0);
 });

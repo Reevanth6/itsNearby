@@ -56,6 +56,8 @@ const api = vi.hoisted(() => ({
       (question: AddressQuestion, guard: CallGuard) => Promise<BranchOutcome<GeocodedAddress>>
     >(),
 }));
+// The preview reads on its own (BranchPage.preview.test.tsx); here it never answers.
+vi.mock("@/lib/branch-preview-api", () => ({ readPreview: () => new Promise(() => {}) }));
 vi.mock("@/lib/branches-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/branches-api")>()),
   ...api,
@@ -121,7 +123,16 @@ describe("the branch page", () => {
       "/provider/b/business-1/branches",
     );
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Name", "Type", "Location"]);
+    // A shop serves no areas (API-40.8 refuses them); c2's sections follow c1's.
+    expect(headings).toEqual([
+      "Name",
+      "Type",
+      "Location",
+      "Contacts",
+      "Before you publish",
+      "What customers will see",
+      "Hide or archive",
+    ]);
     expect(within(section("Type")).getByText("Shop – customers visit")).toBeVisible();
     // A shop has no private address (S-58).
     expect(screen.queryByText("Private – never shown to customers")).toBeNull();

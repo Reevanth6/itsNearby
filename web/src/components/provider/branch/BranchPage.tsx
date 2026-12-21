@@ -7,6 +7,7 @@ import type { CallGuard } from "@/lib/auth";
 import {
   readBranch,
   SERVICE_AREA_ONLY,
+  STOREFRONT,
   updateBranch,
   type BranchChanges,
   type BranchOutcome,
@@ -22,6 +23,7 @@ import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
 import { useBusiness } from "../useProviderBusiness";
 import { hasPublicPoint } from "./branch-form";
+import { ManageSection, PublishSection } from "./BranchPublication";
 import {
   LocationSection,
   NameSection,
@@ -29,12 +31,16 @@ import {
   TypeSection,
   type SectionProps,
 } from "./BranchSections";
+import { ContactsSection } from "./ContactsSection";
+import { PreviewSection } from "./PreviewSection";
+import { ServiceAreaSection } from "./ServiceAreaSection";
 import { useBranchWrites } from "./useBranchWrites";
 import { useBusinessBranches } from "./useBusinessBranches";
 
-// SCR-WP-06, a branch's details (ST-053 slice c1; design §12, §33.3, §33.10 item 4). The branch is
-// read for its person and id, and a late answer dropped (architect m6, S-56). A branch of another
-// business than the route's is not found (S-57): API-40.7 takes no business id.
+// SCR-WP-06, a branch's details (ST-053 slices c1, c2; design §12, §33.3, §33.10 items 4, 6–8).
+// The branch is read for its person and id, and a late answer dropped (architect m6, S-56). A
+// branch of another business than the route's is not found (S-57): API-40.7 takes no business id.
+// API-40.6b is read again for each new version, so the checklist follows every save (m2).
 
 export function BranchPage({ branchId }: { branchId: string }) {
   const { business } = useBusiness();
@@ -57,6 +63,9 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
   const { business } = useBusiness();
   const { branch } = props;
   const writes = useBranchWrites();
+  const branches = useBusinessBranches(business.id, locale, branch.version);
+  const list = branches.read?.status === "found" ? branches.read.value : null;
+  const summary = list?.find((item) => item.id === branch.id) ?? null;
   // The latest version, so a section saved after another never sends a stale one (m1).
   const version = useRef(branch.version);
   useEffect(() => {
@@ -72,18 +81,25 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
     reloads: props.reloads,
     update: (changes: BranchChanges, guard: CallGuard) =>
       updateBranch({ id: branch.id, version: version.current }, changes, guard),
+    current: () => ({ id: branch.id, version: version.current }),
     // The answer's version reaches the ref in the effect above, before the next tap.
     onSaved: props.replace,
+    amend: props.amend,
     onReload: props.reload,
   };
   return (
     <>
-      <BranchSwitcher branch={branch} />
+      <BranchSwitcher branch={branch} items={list ?? []} />
       <h1 lang={isKannadaName(branch.nameKn, locale) ? "kn" : undefined}>{name}</h1>
       <NameSection {...sectionProps} />
       <TypeSection branch={branch} />
       {hasPublicPoint(branch.locationType) && <LocationSection {...sectionProps} />}
       {branch.locationType === SERVICE_AREA_ONLY && <PrivateAddressSection {...sectionProps} />}
+      {branch.locationType !== STOREFRONT && <ServiceAreaSection {...sectionProps} />}
+      <ContactsSection {...sectionProps} />
+      <PublishSection {...sectionProps} summary={summary} />
+      <PreviewSection branch={branch} person={props.person} onReload={props.reload} />
+      <ManageSection {...sectionProps} />
     </>
   );
 }
@@ -110,9 +126,19 @@ function useBranchRead(branchId: string) {
   }, [branchId, userId, key, reloads]);
   return {
     read: read?.key === key ? read.outcome : null,
+    /** Whom the branch was read for: the details show only a read, so never "" there. */
+    person: userId ?? "",
     reloads,
     reload: () => setReloads((count) => count + 1),
     replace: (next: ProviderBranch) => setRead({ key, outcome: { status: "found", value: next } }),
+    // A save that answers part of the branch (c2's areas, contacts) changes only that part.
+    amend: (changes: Partial<ProviderBranch>) =>
+      setRead((last) => {
+        // Only a mounted details tree saves (useBranchWrites drops a late answer), and it is
+        // mounted only on this key's branch, so the last read is that branch.
+        const { value } = last?.outcome as { value: ProviderBranch };
+        return { key, outcome: { status: "found", value: { ...value, ...changes } } };
+      }),
   };
 }
 
@@ -120,13 +146,11 @@ function useBranchRead(branchId: string) {
  * The caller's other branches of this business (API-40.6b), to move between; it moves only on
  * "Open" (WCAG 3.2.2, as the business switcher). Without the list the page still works.
  */
-function BranchSwitcher({ branch }: { branch: ProviderBranch }) {
+function BranchSwitcher({ branch, items }: { branch: ProviderBranch; items: BranchSummary[] }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const router = useRouter();
-  const branches = useBusinessBranches(business.id, locale).read;
   const [chosen, setChosen] = useState(branch.id);
-  const items: BranchSummary[] = branches?.status === "found" ? branches.value : [];
   return (
     <nav aria-label={tp(locale, "wp.branches.title")}>
       <p>
