@@ -181,14 +181,17 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
   }
 
   /// [sent] is the form as Add sent it: an edit made while the add was on its way doesn't move
-  /// the refusal.
+  /// the refusal. A field that the form no longer shows (times, after a switch to Closed) has its
+  /// refusal said under Add, so it is seen.
   Future<void> _onRefused(SpecialDraft sent, ApiProblem problem) async {
     if (isOverlap(problem)) return _reReadAfterOverlap(sent.toEntry());
-    if (refusalOf(problem, sent) case (final field, final refusal)) {
+    if (refusalOf(problem, sent) case (final field, final refusal) when _isShown(field)) {
       return setState(() => _refusals = {field: refusal});
     }
     setState(() => _result = failureTextOf(AppLocalizations.of(context), problem));
   }
+
+  bool _isShown(SpecialField field) => field != SpecialField.times || _draft.hasTimes;
 
   /// A row the list didn't show yet (added elsewhere): read the rows again to name it.
   Future<void> _reReadAfterOverlap(SpecialHoursEntry entry) async {

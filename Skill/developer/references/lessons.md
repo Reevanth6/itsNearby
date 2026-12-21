@@ -984,9 +984,11 @@ developer got wrong, and the check that would have caught it.
 - **A refusal is shown on a field the user can see, or under the button.** Check: for each mapping of an API's
   `errors[].field` to a form field, list the fields the form hides in some state (times for a closure, a section
   switched off) and the ones it has no field for; each goes under the submit button as the general refusal, with a
-  test that sends it in that state and finds the text. Map the refusal from the form as it was sent, not as it is
-  when the answer comes. *(architect hook review of ST-054 m2b2, 2026-12-21: an unknown field or a closure's
-  `opensAt` went to the hidden times, so Add did nothing visible)*
+  test that sends it in that state and finds the text. Map the refusal from the form as it was sent, and show it
+  on that field only if the form still shows it when the answer comes; a test edits the form while the request is
+  held, both ways (a field shown since, a field hidden since). *(architect hook reviews of ST-054 m2b2,
+  2026-12-21: an unknown field or a closure's `opensAt` went to the hidden times, so Add did nothing visible; then
+  times sent and hidden by a switch to Closed before the refusal came)*
 - **A test file is text.** Check: after writing test data with control or invisible characters through a script,
   `grep -cP '[\x00-\x08\x0b-\x1f\x7f]'` on the file finds nothing and `git diff --numstat` shows numbers, not
   `-`. Write such characters as escapes (`'\u0085'`), and write a script that holds backslashes to a file rather

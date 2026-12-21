@@ -72,6 +72,25 @@ void main() {
       expect(find.text('Check this field.'), findsNothing);
     });
 
+    testWidgets('a refusal of times hidden since it was sent is said under Add', (tester) async {
+      final times = FakeTimePicks()
+        ..add(10)
+        ..add(14);
+      final answer = Completer<Object?>();
+      await openWithDates(tester, times: times, answer: () => answer.future);
+      await chooseKind(tester, 'Special hours');
+      await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Opens'));
+      await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Closes'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pump();
+
+      await chooseKind(tester, 'Closed');
+      answer.complete(fieldRefusal('opensAt'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("This couldn't be added. Check the details."), findsOneWidget);
+    });
+
     testWidgets('an edit clears a refusal; the checks run again on Add', (tester) async {
       await openWithDates(tester, answer: () => fieldRefusal('note'));
       await submit(tester);
