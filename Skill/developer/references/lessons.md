@@ -899,3 +899,11 @@ developer got wrong, and the check that would have caught it.
   guard is untestable, write down each failure path it could change (a store write that throws, a second account)
   and try a test for each; only when every one passes both ways is the claim made, and the paths are named. *(architect
   re-review of ST-054 m2a, 2026-12-21: a refused Keystore write did tell the two orders of `ownedBy` apart)*
+- **A check that uses the server's clock as last seen gets a fresh answer before it acts on its own.** Check: for
+  each decision taken on a timer or on resume with "the server's time" (an offset from an earlier answer), a test
+  sets the phone's clock back after that answer and expects the decision to wait for a new one; and code that runs
+  inside a provider's change notification reads the changed state itself, not a provider derived from it.
+  *(security review of ST-054 m2a, S-16, 2026-12-21: a change older than 15 minutes went without asking)*
+- **Code that moves takes its regression tests with it.** Check: when a test file or a test is deleted with the code
+  it covered, search the deleted tests' names for review IDs (`S-n`, `BUG-nnn`) and write each again against the new
+  code, seen failing. *(same review, S-17: m1 S-2's test went with `QuickStatusNotifier`)*

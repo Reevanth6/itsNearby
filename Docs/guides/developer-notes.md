@@ -883,6 +883,10 @@ Remove a story's section once its items are done.
     so no send of the old run starts or ends; `_update` shows nothing for a gone run; the queue takes no write. Guards
     before each send were removed, because breaking them failed no test: the cancel already stopped the send. Passes
     may overlap: each reads a branch as it gets to it and skips one with a send on its way.
+  - **Resume and the end of a Retry-After wait don't start a pass themselves:** they read the live-status options,
+    and that answer starts it, so the "ask first" and "ran out" checks use a fresh `Date` (security S-16: a phone
+    clock set back would otherwise move both clocks back). The notifier reads the offset from `apiReachProvider`,
+    not `serverClockProvider`, which is computed again only after the answer's notification.
   - **A queued change keeps the options' `askAfterMinutes`**, because the options can't be read offline.
   - **Every answer counts as "the API was reached"** (`apiReachProvider`, also an error status) and starts a pass. A
     network failure marks the app offline; a cancel reports nothing. `serverClockProvider` is the phone's clock plus

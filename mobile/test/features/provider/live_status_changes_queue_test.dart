@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show HttpDate;
 
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_test/flutter_test.dart';
@@ -110,6 +111,24 @@ void main() {
       expect(api.requestsTo(liveStatusPath()), hasLength(2));
       expect(storage.kept, isNull);
     });
+
+    test('whose wait ends after the clock was set back is asked about first (S-16)', () async {
+      storage.kept = storedQueue([queuedChange(queuedAt: todayNow)]);
+      api.answers[liveStatusPath()] = (_) => problem(429, 'rate_limited', retryAfterSeconds: 1);
+      await signIn();
+      api.answers[liveStatusPath()] = (_) => saved;
+      // The phone's clock is set back while it waits: 90 minutes have passed by the API's.
+      final serverTime = todayNow.add(const Duration(minutes: 90));
+      api.answers[optionsPath] = (_) => FakeResponse(200, optionsJson, {
+        'date': [HttpDate.format(serverTime)],
+      });
+
+      now = now.add(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await pumpEventQueue();
+
+      expect(api.requestsTo(liveStatusPath()), hasLength(1), reason: 'only the first send');
+    });
   });
 
   group('the triggers', () {
@@ -166,6 +185,26 @@ void main() {
       expect(storage.kept, isNull);
     });
 
+    test('a phone clock set back since the last answer still asks first (S-16)', () async {
+      api.answers[liveStatusPath()] = offline;
+      await signIn();
+      await changes().tap(tapOf('BUSY'));
+      api.answers[liveStatusPath()] = (_) => saved;
+      // 90 minutes pass, and the phone's clock is set back to the tap: only the API's Date knows.
+      final serverTime = todayNow.add(const Duration(minutes: 90));
+      api.answers[optionsPath] = (_) => FakeResponse(200, optionsJson, {
+        'date': [HttpDate.format(serverTime)],
+      });
+
+      WidgetsBinding.instance
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+
+      expect(api.requestsTo(liveStatusPath()), hasLength(1), reason: 'only the offline tap');
+      expect(changes().needsAsking(branch1().waiting!), isTrue);
+    });
+
     test('a guest has nothing to send', () async {
       storage.kept = storedQueue([queuedChange()]);
       await changes().tap(tapOf('BUSY'));
@@ -214,6 +253,29 @@ void main() {
 
       expect(container.read(liveStatusChangesProvider), isEmpty);
     });
+  });
+
+  group('an online tap answered after another account signed in shows nothing (m1 S-2)', () {
+    for (final (name, answerOf) in [
+      ('saved', () => saved),
+      ('refused', () => problem(429, 'rate_limited', retryAfterSeconds: 60)),
+    ]) {
+      test(name, () async {
+        await signIn();
+        final answer = Completer<Object?>();
+        api.answers[liveStatusPath()] = (_) => answer.future;
+        final tap = changes().tap(tapOf('BUSY'));
+        await pumpEventQueue();
+
+        await signIn(userId: 'user-2');
+        answer.complete(answerOf());
+        await tap;
+        await pumpEventQueue();
+
+        expect(container.read(liveStatusChangesProvider), isEmpty);
+        expect(storage.kept, isNull);
+      });
+    }
   });
 
   group('the account goes while the queue is read or written (S-2)', () {

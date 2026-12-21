@@ -12,31 +12,11 @@ import '../../../core/provider/live_status_queue.dart';
 import '../../../core/provider/provider_api.dart';
 import '../today/today_providers.dart';
 import 'live_status_change_state.dart';
+import 'live_status_refusals.dart';
 
 export 'live_status_change_state.dart';
 
-// API-40.12's answers a queued change acts on (design §9.3).
-const _unauthorizedStatus = 401;
-const _forbiddenStatus = 403;
-const _notFoundStatus = 404;
-const _conflictStatus = 409;
-const _preconditionFailedStatus = 412;
 const _tooManyRequestsStatus = 429;
-const _unavailableStatus = 503;
-const _serverErrorStatus = 500;
-const _okStatus = 200;
-const _multipleChoicesStatus = 300;
-const _consentRequiredCode = 'consent_required';
-const _idempotencyInProgressCode = 'idempotency_in_progress';
-
-/// A `Retry-After` is clamped to this range before a queued change waits for it (design §9.3).
-const _shortestWait = Duration(seconds: 1);
-const _longestWait = Duration(seconds: 300);
-
-/// How long a queued change waits after an answer that may pass but names no wait (a 5xx, a 409
-/// in progress, a 401 the session got past): long enough that the answers it gets can't start a
-/// loop of sends (each answer starts a pass).
-const _waitWithoutRetryAfter = Duration(seconds: 30);
 
 /// The signed-in account's live-status changes, every branch's (ST-054 m2, design §9.3, UX B2 and
 /// M5). A tap is sent at once; one that can't reach the API is queued with its `Idempotency-Key`
@@ -56,7 +36,7 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
   Map<String, BranchChanges> build() {
     final account = ref.watch(providerAccountProvider);
     final cancel = CancelToken();
-    final lifecycle = AppLifecycleListener(onResume: _schedulePass);
+    final lifecycle = AppLifecycleListener(onResume: _askForAnswer);
     ref
       ..listen(apiReachProvider.select((reach) => reach.answeredCount), (_, _) => _schedulePass())
       ..onDispose(() {
@@ -186,6 +166,19 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
     );
   }
 
+  /// On resume and when a wait ends, a pass starts from a fresh answer, never from the clocks
+  /// alone: a phone clock set back since the last answer would also set back the server's as last
+  /// seen, and an old change would go without asking (security ST-054 S-16). The options read is
+  /// cheap; its answer, of any status, starts the pass (the listener above), and no answer sends
+  /// nothing.
+  void _askForAnswer() {
+    if (_run == null) return;
+    unawaited(_api.liveStatusOptions().then<void>((_) {}, onError: _ignoreProblem));
+  }
+
+  /// What the read said is not used; only that the API answered, which `apiReachProvider` saw.
+  static void _ignoreProblem(Object problem) {}
+
   /// Sends what is due. Passes may overlap: each reads every branch as it reaches it, and a branch
   /// with a send on its way is passed over, so one change is never sent twice at once (§9.3).
   void _schedulePass() {
@@ -223,7 +216,9 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
   bool _hasRunOut(QueuedLiveStatus waiting) =>
       waiting.hasRunOutAt(_now()) || waiting.hasRunOutAt(_serverNow());
 
-  DateTime _serverNow() => ref.read(serverClockProvider)();
+  /// The offset is read from the reach itself: a pass starts inside the answer's notification,
+  /// before `serverClockProvider` has been computed again with that answer's `Date` (S-16).
+  DateTime _serverNow() => _now().add(ref.read(apiReachProvider).serverOffset);
 
   /// A pass when the first `Retry-After` wait ends.
   void _scheduleRetry() {
@@ -235,7 +230,7 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
     ];
     if (waits.isEmpty) return;
     waits.sort();
-    _retryTimer = Timer(waits.first.difference(now), _schedulePass);
+    _retryTimer = Timer(waits.first.difference(now), _askForAnswer);
   }
 
   Future<void> _send(_Run run, QueuedLiveStatus waiting) async {
@@ -259,27 +254,15 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
   /// dropped with its notice.
   Future<void> _afterRefusal(_Run run, QueuedLiveStatus waiting, ApiProblem problem) async {
     final status = problem.status;
-    final drop = switch (status) {
-      _preconditionFailedStatus => DroppedChangedElsewhere(waiting.status),
-      _notFoundStatus => DroppedNoAccess(waiting.status),
-      _forbiddenStatus when problem.code != _consentRequiredCode => DroppedNoAccess(waiting.status),
-      _conflictStatus when problem.code != _idempotencyInProgressCode => DroppedRefused(
-        waiting.status,
-        problem,
-      ),
-      // The same key is still being handled: its answer comes to a later send.
-      _conflictStatus => null,
-      _ when _isFinal(status) => DroppedRefused(waiting.status, problem),
-      _ => null,
-    };
+    final drop = dropFor(waiting, problem);
     if (drop != null) return _drop(run, waiting, drop);
-    if (_isSuccess(status)) return _setButUnread(run, waiting);
+    if (isSuccessStatus(status)) return _setButUnread(run, waiting);
     // Not reached (offline, cancelled): kept as it is, for the next answer to start a pass.
     if (status == 0) {
       _update(run, waiting.branchId, (changes) => changes.withResult(const ChangeIdle()));
       return;
     }
-    final later = waiting.waitingUntil(_now().add(_waitAfter(problem)));
+    final later = waiting.waitingUntil(_now().add(waitAfter(problem)));
     await _queue.replace(run.account, later);
     final failed = ChangeFailed(
       problem,
@@ -298,26 +281,6 @@ class LiveStatusChangesNotifier extends Notifier<Map<String, BranchChanges>> {
     (changes) => changes.withResult(const ChangeIdle()),
     isReadAgain: true,
   );
-
-  static bool _isSuccess(int status) => status >= _okStatus && status < _multipleChoicesStatus;
-
-  /// A 4xx other than those a change waits through (401, consent, 409 in progress, 429).
-  static bool _isFinal(int status) =>
-      status >= 400 &&
-      status < _serverErrorStatus &&
-      status != _unauthorizedStatus &&
-      status != _forbiddenStatus &&
-      status != _tooManyRequestsStatus;
-
-  static Duration _waitAfter(ApiProblem problem) {
-    final retryAfter = problem.retryAfterSeconds;
-    final isLimited =
-        problem.status == _tooManyRequestsStatus || problem.status == _unavailableStatus;
-    if (!isLimited || retryAfter == null) return _waitWithoutRetryAfter;
-    final wait = Duration(seconds: retryAfter);
-    if (wait < _shortestWait) return _shortestWait;
-    return wait > _longestWait ? _longestWait : wait;
-  }
 
   Future<void> _drop(_Run run, QueuedLiveStatus waiting, DropNotice notice) => _removeThen(
     run,
