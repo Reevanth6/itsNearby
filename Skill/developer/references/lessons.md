@@ -955,3 +955,22 @@ developer got wrong, and the check that would have caught it.
 - **A cast a comment defends becomes a check.** Check: no `as` on a state or an answer that "can't be" another shape;
   narrow it, and when the other shape is unreachable from the UI, put the narrowing in a small exported function
   with its own unit test, so the 100 % gate still holds. *(same review: `amend`'s `as { value: ProviderBranch }`)*
+- **A retry sends what the page shows now, or isn't offered.** Check: for each "Try again" kept from an earlier
+  attempt, a test changes the form after that attempt and expects the retry gone (or sending the new values), so an
+  old body is never sent under a new key. *(security review of ST-053 d, S-73, 2026-12-21: a retry published the
+  note from before an edit)*
+- **A page's mirror of a server rule takes the server's character set, and its test names the edges.** Check: for
+  each pattern copied from a server validator (control characters, phones), a test sends the first and last
+  character of every range the server refuses, and one just outside, against the page's check. *(same review,
+  S-74: U+0080–U+009F passed the page and drew the wrong refusal)*
+- **A comment that says what the API answers is checked against the handler.** Check: for each client comment
+  naming a status code or an outcome ("a started row is 409"), open the endpoint's service and quote the line
+  that answers it; when a review doubts one, the handler decides, and the comment cites it. *(architect hook review
+  of ST-053 d, 2026-12-21: `removeSpecialHours` said a started row was refused, while the API ends it early)*
+- **A list cut to a limit says it was cut.** Check: each `slice(0, MAX)` on something the user chooses from has a
+  test with more than MAX and a line naming how many were left out. *(same review: other branches capped at 50
+  silently)*
+- **A page's rules for one screen hold on its sibling.** Check: when a new page copies a heading, a title or a name
+  from a sibling (the hours and status pages), grep the sibling for `lang=` and the title's ending and repeat both,
+  each with its test. *(same review: the status page's name lacked `lang="kn"`; the weekly-hours tests found both
+  titles without " – itsNearby")*

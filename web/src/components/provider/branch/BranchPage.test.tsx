@@ -138,6 +138,20 @@ describe("the branch page", () => {
     expect(screen.queryByText("Private – never shown to customers")).toBeNull();
   });
 
+  it("ST-053 d: links to the branch's hours and its live status", async () => {
+    await renderPage();
+    const more = screen.getByRole("navigation", { name: "This branch's hours and status" });
+    const base = "/provider/b/business-1/branches/branch-1";
+    expect(within(more).getByRole("link", { name: "Hours and holidays" })).toHaveAttribute(
+      "href",
+      `${base}/hours`,
+    );
+    expect(within(more).getByRole("link", { name: "Live status" })).toHaveAttribute(
+      "href",
+      `${base}/status`,
+    );
+  });
+
   it("S-57: a branch of another business is not found under this one", async () => {
     await renderPage(aProviderBranch({ businessId: "business-2" }));
     expect(

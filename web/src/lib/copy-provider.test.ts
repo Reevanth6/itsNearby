@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { englishBranchHours, kannadaBranchHours } from "./copy-branch-hours";
 import { englishBranchSettings, kannadaBranchSettings } from "./copy-branch-settings";
 import { englishBranches, kannadaBranches } from "./copy-branches";
 import { englishClaims, kannadaClaims } from "./copy-claims";
@@ -18,6 +19,7 @@ describe("the provider copy", () => {
     ["slice f's", englishClaims, kannadaClaims],
     ["slice c's", englishBranches, kannadaBranches],
     ["slice c2's", englishBranchSettings, kannadaBranchSettings],
+    ["slice d's", englishBranchHours, kannadaBranchHours],
   ])("has every one of %s keys in both languages, with the same placeholders", (_, en, kn) => {
     const kannadaTable = kn as Record<string, string>;
     expect(Object.keys(kannadaTable).sort()).toEqual(Object.keys(en).sort());
@@ -29,9 +31,13 @@ describe("the provider copy", () => {
   });
 
   it("shares no key between the tables, so none hides another's words", () => {
-    const tables = [englishProvider, englishClaims, englishBranches, englishBranchSettings].map(
-      Object.keys,
-    );
+    const tables = [
+      englishProvider,
+      englishClaims,
+      englishBranches,
+      englishBranchSettings,
+      englishBranchHours,
+    ].map(Object.keys);
     const keys = tables.flat();
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -46,6 +52,14 @@ describe("the provider copy", () => {
     expect(tp("en", "wp.branch.lookupsLeft", { count: 4 })).toBe("4 address checks left today");
     expect(tp("kn", "wp.branches.title")).toBe("ಶಾಖೆಗಳು");
     expect(isProviderCopyKey("wp.branches.status.HIDDEN")).toBe(true);
+  });
+
+  it("reads slice d's copy through tp() in both languages", () => {
+    expect(tp("en", "wp.status.hours", { count: 2, time: "6:00 pm" })).toBe(
+      "2 hours (until about 6:00 pm)",
+    );
+    expect(tp("kn", "wp.hours.kind.OPENING")).toBe("ತೆರೆಯುವ ಸಮಯ");
+    expect(isProviderCopyKey("wp.special.kind.EMERGENCY_ONLY")).toBe(true);
   });
 
   it("chooses the English plural by its number, and fills the rest", () => {
