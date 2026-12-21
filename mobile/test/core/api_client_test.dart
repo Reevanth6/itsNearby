@@ -10,6 +10,7 @@ void main() {
   group('release configuration (CS-17, NFR-08)', () {
     const httpsApi = 'https://api.itsnearby.example';
     const httpsWeb = 'https://itsnearby.example';
+    const httpsStore = 'https://media.itsnearby.example';
 
     for (final (description, apiUrl) in [
       ('the development default', developmentApiBaseUrl),
@@ -18,7 +19,12 @@ void main() {
     ]) {
       test('a release build with $description for the API refuses to start', () {
         expect(
-          () => ensureReleaseConfiguration(isReleaseBuild: true, apiUrl: apiUrl, webUrl: httpsWeb),
+          () => ensureReleaseConfiguration(
+            isReleaseBuild: true,
+            apiUrl: apiUrl,
+            webUrl: httpsWeb,
+            uploadOrigin: httpsStore,
+          ),
           throwsA(isA<StateError>().having((e) => e.message, 'message', contains('API_BASE_URL'))),
         );
       });
@@ -32,8 +38,12 @@ void main() {
         'a release build with $description for the web site refuses to start (LEG-04 links)',
         () {
           expect(
-            () =>
-                ensureReleaseConfiguration(isReleaseBuild: true, apiUrl: httpsApi, webUrl: webUrl),
+            () => ensureReleaseConfiguration(
+              isReleaseBuild: true,
+              apiUrl: httpsApi,
+              webUrl: webUrl,
+              uploadOrigin: httpsStore,
+            ),
             throwsA(
               isA<StateError>().having((e) => e.message, 'message', contains('WEB_BASE_URL')),
             ),
@@ -42,9 +52,37 @@ void main() {
       );
     }
 
-    test('a release build with an HTTPS API and web site starts', () {
+    for (final (description, uploadOrigin) in [
+      ('the development default', developmentEvidenceUploadOrigin),
+      ('plain http', 'http://media.itsnearby.example'),
+    ]) {
+      test('a release build with $description for the evidence store refuses to start (S-9)', () {
+        expect(
+          () => ensureReleaseConfiguration(
+            isReleaseBuild: true,
+            apiUrl: httpsApi,
+            webUrl: httpsWeb,
+            uploadOrigin: uploadOrigin,
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('EVIDENCE_UPLOAD_ORIGIN'),
+            ),
+          ),
+        );
+      });
+    }
+
+    test('a release build with an HTTPS API, web site and evidence store starts', () {
       expect(
-        () => ensureReleaseConfiguration(isReleaseBuild: true, apiUrl: httpsApi, webUrl: httpsWeb),
+        () => ensureReleaseConfiguration(
+          isReleaseBuild: true,
+          apiUrl: httpsApi,
+          webUrl: httpsWeb,
+          uploadOrigin: httpsStore,
+        ),
         returnsNormally,
       );
     });

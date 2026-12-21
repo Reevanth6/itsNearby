@@ -162,3 +162,54 @@ Files cited:
 - D:\Reevanth\Workspace\itsNearby-6-st060s6\mobile\lib\core\app_mode.dart
 - D:\Reevanth\Workspace\itsNearby-6-st060s6\mobile\lib\core\location\location_store.dart
 - D:\Reevanth\Workspace\itsNearby-6-st060s6\mobile\lib\core\error_reporting.dart
+
+## m3b design review: evidence and the reply (§9.8, 2026-12-21)
+
+**Verdict: APPROVE WITH CHANGES.**
+
+The chain follows the web's (S-31, S-34 to S-36, S-51), with the right separations: a PUT client without the
+session's interceptors, an origin check with a release guard, one key per picked file, and polls capped at 2
+minutes. The new plugins are the Flutter team's and need no storage or media permission. What I traced:
+- **Resources:** 1 Dio per chain, 1 `CancelToken`, 1 cancellable wait, 1 cache copy per pick, up to two 10 MB byte
+  buffers (read, then stripped). No lock, no transaction, nothing shared across processes; the server decides the
+  five-file limit and the state.
+- **Plugins, read in their sources:** `file_selector_android` and `image_picker_android` copy a pick to
+  `{cacheDir}/{uuid}/{name}`. `image_picker`'s camera writes `{cacheDir}/{uuid}{n}.jpg`, and records its path in its
+  own SharedPreferences for lost-data recovery. Android's photo picker redacts a gallery image's location.
+
+**Findings**
+- **[MAJOR] §9.8 "local copies": the sign-out clean-up isn't specified.** Both plugins write into the app's whole
+  cache directory, so "empty the plugins' cache folders" would delete other users of the cache or miss files.
+  → On each ending, delete the returned file and, for a `{uuid}/` copy, its directory. At sign-out, an account
+  switch and app start (a killed process leaves a copy while still signed in), delete only the cache entries the
+  plugins name: a directory named by a UUID, and a file whose name starts with a UUID and ends `.jpg`, `.jpeg` or
+  `.png`. A test uses a cache with one of each and an unrelated file, which survives. (S-9, CS-41)
+- **[MAJOR] §9.8 step 2: zeroing the GPS IFD's entries leaves the coordinates.** Latitude and longitude are three
+  RATIONALs each (24 bytes), stored outside the IFD at the offset the entry holds. Zeroing only the entries and the
+  count leaves those bytes for any reader that scans for them. → For each GPS entry whose value is longer than 4
+  bytes, zero the `count × size` bytes at its offset (bounds-checked; out of range = unwalkable = refused); then
+  zero the entries and set the count to 0. The test's fixture has a known latitude, and asserts its rational bytes
+  appear nowhere in the output. (DEC-060 item 5)
+- **[MINOR] §9.8 step 2: "XMP segments are dropped" needs its rule.** → Drop every APP1 that isn't `Exif\0\0`
+  (standard and extended XMP). Refuse a file with two Exif APP1 segments rather than pick one. (DEC-060 item 5)
+- **[MINOR] §9.8 step 2: the storefront photo's geotag holds only for the camera.** A gallery pick through
+  Android's photo picker arrives without location, so "keeps its geotag" is true only for a camera capture, and only
+  when the camera app writes GPS. → Say so. Offer the camera first for a storefront photo, and never pass
+  `imageQuality`, `maxWidth` or `maxHeight` (they re-encode). The geotag band is optional on the server (S-8), so
+  nothing breaks. (PROV-02.2)
+- **[MINOR] §9.8 step 1: what is sent must come from the bytes sent.** The strip changes the size. → The
+  `mimeType` (from the signature), `sizeBytes` and SHA-256 are all taken from the stripped bytes; a retry with the
+  same key then sends the same body, since the strip is deterministic. (S-51)
+- **[MINOR] §9.8 "the chain's state": a screen left mid-chain loses the file's key.** Picking it again asks for a
+  new ticket, spending one more of the day's uploads. → Accept and state it (the web does the same when its page
+  closes).
+- **[NIT] §9.8: PUT details.** → `followRedirects: false`, `validateStatus` that accepts every status (the chain
+  reads it), `maxRedirects: 0`, and `close(force: true)` on a cancel.
+
+**Follow-ups (non-blocking)**
+- A PDF from a scanner app can hold JPEGs with GPS. DEC-060 item 5 covers a DOCUMENT *photo*; whether a PDF's
+  embedded images are cleaned is for security-privacy and the product owner.
+- A gallery pick in HEIC is refused with "Only PDF, JPG or PNG files." Converting it would mean a re-encode; leave
+  it for UX to word if it comes up on devices.
+- Polling while the API is unreachable keeps going to the 2-minute cap, then shows "Still checking" and Refresh: a
+  bounded loop (architect lesson on polls).

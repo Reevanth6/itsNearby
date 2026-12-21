@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-063 Claim evidence PDFs keep their embedded images and metadata in R0   (2026-12-22)
+Status: APPROVED (by owner)
+Question: A PDF uploaded as claim evidence can hold a camera photo with its EXIF GPS, or XMP with a place; neither
+the phone nor the server's `MetadataStripper` cleans PDFs (security review ST-054 m3b, S-21). Clean them, or send
+them as they are?
+Decision: For R0, claim evidence PDFs go to the verification team with their embedded images and metadata as they
+are, from Android and the web. Photos keep the rules of DEC-060 item 5 (a DOCUMENT photo's location removed on the
+phone; a storefront photo's geotag kept).
+Rationale / citations: owner, 2026-12-22. Security S-21: the document's own text already shows the address; only
+the verification team sees evidence (OPS-01, access logged); a PDF parser on the phone or in the scan would widen the
+malware path's attack surface. ST-054 design §9.8 ("Not on the phone").
+Affects: ST-054 m3b (mobile upload), ST-050 / ST-053 (web upload), Media's `MetadataStripper`; no code change.
+Revisit when: a moderator tool shows PDF metadata, providers often upload photo-PDFs, or a privacy review asks.
+
 ## DEC-062 ST-053 slice e: a backend slice first for the catalog list's filters, enum labels and bidi controls   (2026-12-21)
 Status: APPROVED (by owner)
 Question: SCR-WP-09 (02) names category and stock filters and column sort that API-50.3 doesn't have; enum attribute values have no labels (`GET /v1/categories/{id}` returns codes only); and Catalog's text rules let bidi and control characters through (ST-053 security plan review S-76). Build around the gaps in the web, or close them in the backend first? And does the editor plus "Price still correct" meet 02's "inline edit price"; what does a CATALOG_EDITOR see?

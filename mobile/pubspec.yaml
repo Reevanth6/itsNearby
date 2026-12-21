@@ -22,6 +22,10 @@ dependencies:
   url_launcher: ^6.3.3            # Call / Directions deep links (ADR-06, ADR-12)
   intl: ^0.20.3
   share_plus: ^13.3.1             # the profile's Share sheet (DEC-044)
+  file_selector: ^1.1.0           # a claim's evidence file, through the document picker (ST-054 m3b, S-9)
+  image_picker: ^1.2.4            # a claim's photo, from the camera or the system photo picker (ST-054 m3b)
+  crypto: ^3.0.6                  # the evidence file's SHA-256 for API-60.2 (S-31)
+  path_provider: ^2.1.5           # the app's cache, where the pickers' copies are swept (ST-054 m3b, S-9)
 
 dev_dependencies:
   flutter_test:
@@ -29,6 +33,9 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The pickers' platform sides, faked in tests (ST-054 m3b); already in the tree through the plugins.
+  file_selector_platform_interface: ^2.7.0
+  image_picker_platform_interface: ^2.11.2
 
 flutter:
   generate: true  # English + Kannada strings from lib/l10n/*.arb (D013)

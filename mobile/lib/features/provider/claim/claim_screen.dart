@@ -11,9 +11,11 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../common/load_failed.dart';
 import '../status/status_panels.dart';
 import '../today/today_providers.dart';
+import 'add_evidence.dart';
 import 'appeal_screen.dart';
 import 'claim_sections.dart';
 import 'claim_text.dart';
+import 'reply_form.dart';
 
 const _unprocessableStatus = 422;
 const _invalidTransitionCode = 'invalid_state_transition';
@@ -25,10 +27,10 @@ final _actionStyle = ButtonStyle(minimumSize: WidgetStateProperty.all(const Size
 /// its key again (security ST-053 S-68).
 typedef _Withdrawal = ({String fromStatus, String idempotencyKey});
 
-/// SCR-MP-03, the caller's claim (ST-054 m3a; UX SCR-MP-03; PO AC-m3.1, AC-m3.3 to AC-m3.6): who
+/// SCR-MP-03, the caller's claim (ST-054 m3a, m3b; UX SCR-MP-03; PO AC-m3.1 to AC-m3.6): who
 /// claims what, where it stands and what happened, the files and their review, and the action the
-/// status allows: withdraw, appeal, "Go to Today", or the web for what the phone doesn't do yet
-/// (finishing a draft, replying to a request: m3b). Nothing is queued offline.
+/// status allows: add evidence and reply to a request, withdraw, appeal, "Go to Today", or the web
+/// for what the phone doesn't do (finishing a draft). Nothing is queued offline.
 class ClaimScreen extends ConsumerStatefulWidget {
   const ClaimScreen({super.key, required this.claimId});
 
@@ -40,6 +42,7 @@ class ClaimScreen extends ConsumerStatefulWidget {
 
 class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   var _isSending = false;
+  var _isUploading = false;
   _Withdrawal? _lastWithdrawal;
 
   /// The last action's line (UX N6: in the screen, announced).
@@ -91,8 +94,22 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     final canAppeal = claim.status == 'REJECTED' && claim.isAppealable;
     return [
       switch (claim.status) {
-        'DRAFT' => _WebButton(label: strings.mpTodayFinishOnWeb, page: _claimPage),
-        'INFO_REQUESTED' => _WebButton(label: strings.mpTodayReply, page: _claimPage),
+        'DRAFT' => _WebButton(label: strings.mpTodayFinishOnWeb, page: _draftPage),
+        'INFO_REQUESTED' => _InfoRequested(
+          addEvidence: AddEvidence(
+            claim: claim,
+            onReRead: _reReadWithToday,
+            onBusy: (isBusy) {
+              if (mounted) setState(() => _isUploading = isBusy);
+            },
+          ),
+          reply: ReplyForm(
+            claim: claim,
+            isUploading: _isUploading,
+            onSent: () => _onChanged(strings.mpClaimSent),
+            onReRead: _reReadWithToday,
+          ),
+        ),
         'APPROVED' => FilledButton(
           style: _actionStyle,
           onPressed: _goToToday,
@@ -113,14 +130,14 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       if (canWithdraw)
         OutlinedButton(
           style: _actionStyle,
-          onPressed: canSend ? () => _confirmWithdraw(claim) : null,
+          onPressed: canSend && !_isUploading ? () => _confirmWithdraw(claim) : null,
           child: Text(strings.mpClaimWithdraw),
         ),
       if (isOffline && (canAppeal || canWithdraw)) Text(strings.mpCommonNeedsConnection),
     ];
   }
 
-  Uri get _claimPage => ProviderWebPages.claim(widget.claimId);
+  Uri get _draftPage => ProviderWebPages.claim(widget.claimId);
 
   void _reRead() => ref.invalidate(claimProvider(widget.claimId));
 
@@ -128,6 +145,11 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   /// last claim leaves the no-business state on the next start).
   void _onChanged(String result) {
     setState(() => _result = result);
+    _reReadWithToday();
+  }
+
+  /// A form below said what happened, beside its buttons: the claim and Today are read again.
+  void _reReadWithToday() {
     _reRead();
     ref
       ..invalidate(myClaimsProvider)
@@ -239,5 +261,19 @@ class _WebButton extends StatelessWidget {
       label: Text(label),
       onPressed: () => openInBrowser(context, page),
     ),
+  );
+}
+
+/// INFO_REQUESTED's two parts: the files first, then the reply that sends them (UX SCR-MP-03 m3).
+class _InfoRequested extends StatelessWidget {
+  const _InfoRequested({required this.addEvidence, required this.reply});
+
+  final Widget addEvidence;
+  final Widget reply;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [addEvidence, const SizedBox(height: 24), reply],
   );
 }

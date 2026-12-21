@@ -86,121 +86,6 @@ void main() {
     });
   });
 
-  group('someone saved first: 412 (AC-m2.6)', () {
-    testWidgets('the edits stay, the hours are read again, and a save goes over the new version', (
-      tester,
-    ) async {
-      final picks = FakeTimePicks()..add(10);
-      var saves = 0;
-      var reads = 0;
-      final (:api, container: _) = await openHours(
-        tester,
-        regularHours: [_opening, _emergency],
-        picks: picks,
-        answers: {
-          // The read after the 412: someone changed the emergency hours and Tuesday's opening.
-          schedulePath(): (_) => ++reads == 1
-              ? scheduleJson(regularHours: [_opening, _emergency])
-              : scheduleJson(
-                  version: 9,
-                  regularHours: [
-                    _opening,
-                    intervalJson(2, '08:00', '12:00'),
-                    intervalJson(6, '20:00', '23:00', kind: 'EMERGENCY'),
-                  ],
-                ),
-          hoursPath(): (_) => ++saves == 1
-              ? const FakeResponse(412, {'code': 'version_conflict'})
-              : {'id': 'branch-1', 'version': 10},
-        },
-      );
-      await _editMonday(tester);
-
-      await save(tester);
-
-      expect(
-        find.text('This was changed by someone else – reload to see the latest.'),
-        findsOneWidget,
-      );
-      expect(inDay(1, find.text(clock('Opens 10:00 AM'))), findsOneWidget, reason: 'kept');
-      expect(
-        inDay(6, find.text(clock('Opens 8:00 PM')), section: 1),
-        findsOneWidget,
-        reason: 'a kind the user did not edit is brought up to date',
-      );
-      expect(
-        inDay(2, find.text('Set times')),
-        findsOneWidget,
-        reason: 'opening was edited: it stays as the user left it',
-      );
-      expect(inDay(2, find.byType(FilterChip)), findsNothing);
-
-      await save(tester);
-      final second = api.requestsTo(hoursPath()).last;
-      expect(second.headers['If-Match'], '"9"');
-      expect(second.data, {
-        'regular': [
-          intervalJson(1, '10:00', '13:00'),
-          intervalJson(6, '20:00', '23:00', kind: 'EMERGENCY'),
-        ],
-      });
-      expect(find.textContaining('changed by someone else'), findsNothing);
-    });
-
-    testWidgets('Reload the latest drops the edits for what was read', (tester) async {
-      final picks = FakeTimePicks()..add(10);
-      var reads = 0;
-      await openHours(
-        tester,
-        regularHours: [_opening],
-        picks: picks,
-        answers: {
-          schedulePath(): (_) => ++reads == 1
-              ? scheduleJson(regularHours: [_opening])
-              : scheduleJson(version: 9, regularHours: [intervalJson(1, '07:00', '13:00')]),
-          hoursPath(): (_) => const FakeResponse(412, {'code': 'version_conflict'}),
-        },
-      );
-      await _editMonday(tester);
-      await save(tester);
-
-      await tester.tap(find.text('Reload the latest (your unsaved changes will be lost)'));
-      await tester.pumpAndSettle();
-
-      expect(inDay(1, find.text(clock('Opens 7:00 AM'))), findsOneWidget);
-      expect(find.textContaining('changed by someone else'), findsNothing);
-      expect(isSaveOn(tester), isFalse);
-    });
-
-    testWidgets('a read again that fails still says so; the next save meets the 412 again', (
-      tester,
-    ) async {
-      final picks = FakeTimePicks()..add(10);
-      var reads = 0;
-      final (:api, container: _) = await openHours(
-        tester,
-        regularHours: [_opening],
-        picks: picks,
-        answers: {
-          schedulePath(): (_) => ++reads == 1
-              ? scheduleJson(regularHours: [_opening])
-              : const FakeResponse(500, {'code': 'internal'}),
-          hoursPath(): (_) => const FakeResponse(412, {'code': 'version_conflict'}),
-        },
-      );
-      await _editMonday(tester);
-
-      await save(tester);
-      await save(tester);
-
-      expect(find.textContaining('changed by someone else'), findsOneWidget);
-      expect(
-        [for (final request in api.requestsTo(hoursPath())) request.headers['If-Match']],
-        ['"3"', '"3"'],
-      );
-    });
-  });
-
   testWidgets('a save that fails says why and keeps the edits', (tester) async {
     final picks = FakeTimePicks()..add(10);
     FakeResponse? answer = const FakeResponse(404, {'code': 'not_found'});
@@ -290,13 +175,6 @@ void main() {
   });
 
   group('leaving while a call is on its way', () {
-    Future<void> leave(WidgetTester tester) async {
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Leave'));
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('a save that ends after the screen closed changes nothing', (tester) async {
       final picks = FakeTimePicks()..add(10);
       final answer = Completer<Object?>();

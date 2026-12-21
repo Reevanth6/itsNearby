@@ -1107,3 +1107,40 @@ developer got wrong, and the check that would have caught it.
   and an append (Show more), name which drops which; a test starts the re-read, presses the append, and finds it
   held back or the re-read's rows kept. *(same review: Show more dropped a focus re-read and added its page to
   stale rows)*
+- **A guard is checked after every await that crosses the network, not only where a step starts.** Check: in a
+  chain that sends for an account, list each `await` of a call and put the guard after it, before the next send;
+  a run that a screen keeps for later takes its account once, when the screen starts, and the screen cancels it
+  when the account changes; a test changes the account inside each call's answer. *(security review of ST-054 m3b,
+  S-18, 2026-12-21: the PUT and the complete call ran after a switch while the ticket's answer was on its way)*
+- **A file error is reported without its path.** Check: each catch around a file the user picked or named reports
+  through one helper that empties the path (`PickCache._reportWithoutPath`), and a test throws an error holding a
+  document's name and finds it in no report; the path holds the document's own name (ARC-09.1).
+  *(same review, S-19)*
+- **A run's bookkeeping happens whatever the run throws.** Check: where state says "busy" (a stage, a token, a
+  kept file), the call it waits on sits in a `try` whose catch of `Object` reports it and ends the run like a
+  failure; a test makes the call throw an `Error` and finds the form usable again. *(architect hook review of
+  ST-054 m3b, 2026-12-21: an error the chain didn't read left the form busy for good and the copy undeleted)*
+- **A child that tells its parent "busy" says "not busy" when it goes.** Check: for each `onBusy`-style
+  callback, a test removes the child mid-run (the screen's state moves on) and finds the parent's buttons on;
+  the parent's callback checks `mounted`. *(same review)*
+- **Try again starts at the step that failed.** Check: for each step a retry repeats, ask whether the server
+  already holds what an earlier step made (a completed upload, a used ticket); if so, keep its id and resume
+  there, and a test fails only the last step and counts the earlier calls. *(same review: an attach that failed
+  sent the whole file again under a used ticket)*
+- **A new Android plugin is proven by CI's APK build before the PR is called ready.** Check: after adding a Flutter
+  plugin with Android code, push the branch early and wait for CI's `mobile` job (its debug and release APK steps)
+  before calling the PR ready; the workstation has no Android SDK, and the tests never compile or lint a plugin's
+  Android sources. *(CI on ST-054 m3b, PR #172, 2026-12-21: AGP 9's lint crashed on `image_picker_android` under JDK
+  17, as it calls Java 21's `List.removeLast`; CI moved to JDK 21)*
+- **A post-frame callback checks `mounted` first.** Check: `grep -rn "addPostFrameCallback" mobile/lib` and read each
+  callback: one that touches the state's controllers or focus nodes starts with `if (!mounted) return;`, and a test
+  ends the screen in the next frame with `tester.pumpWidget(const SizedBox())` (a route removed by the navigator is
+  still mounted in that frame, so removing it proves nothing). *(architect hook review of main's ST-054 m2b code,
+  2026-12-21: the hours summary's callback jumped a disposed scroll controller)*
+- **A refused save refreshes what a successful one does.** Check: for each screen whose save invalidates other
+  providers, its conflict path (412) invalidates the same ones, and a test reads the other screen after the
+  conflict. *(same review: after a 412, Today kept the old hours)*
+- **A screen that watches a provider reads through it, never beside it.** Check: where a screen both watches a
+  provider and calls the API for the same thing, it uses `await ref.refresh(provider.future)` instead, and a test
+  counts the requests the refresh sends (one). *(architect hook review of the ST-054 m2b fixes, 2026-12-22:
+  invalidating the watched schedule beside the screen's own read sent two GETs a 412, in either order)*

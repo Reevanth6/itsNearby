@@ -201,8 +201,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # no job pushes; keep the token out of .git/config
+      # 21: AGP 9's lint calls Java 21 APIs and crashed on image_picker_android under 17 (ST-054 m3b).
+      # The app's bytecode stays at 17 (android/app/build.gradle.kts).
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
       # Pinned so a new stable release can't change analyzer or framework behaviour under us.
       - id: flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -276,8 +278,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false } # no job pushes; keep the token out of .git/config
+      # 21: AGP 9's lint calls Java 21 APIs and crashed on image_picker_android under 17 (ST-054 m3b).
+      # The app's bytecode stays at 17 (android/app/build.gradle.kts).
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
       - id: flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: 3.50.1, channel: stable, cache: true }
