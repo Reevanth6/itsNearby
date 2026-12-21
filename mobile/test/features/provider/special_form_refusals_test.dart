@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/provider/special/special_form_screen.dart';
@@ -46,6 +48,28 @@ void main() {
       await submit(tester);
 
       expect(find.text('Check this field.'), findsOneWidget);
+    });
+
+    testWidgets('a refusal of a field the form does not show is said under Add', (tester) async {
+      await openWithDates(tester, answer: () => fieldRefusal('kind'));
+
+      await submit(tester);
+
+      expect(find.text("This couldn't be added. Check the details."), findsOneWidget);
+    });
+
+    testWidgets('a refusal goes where the form was when it was sent', (tester) async {
+      final answer = Completer<Object?>();
+      await openWithDates(tester, answer: () => answer.future);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pump();
+
+      await chooseKind(tester, 'Special hours');
+      answer.complete(fieldRefusal('opensAt'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("This couldn't be added. Check the details."), findsOneWidget);
+      expect(find.text('Check this field.'), findsNothing);
     });
 
     testWidgets('an edit clears a refusal; the checks run again on Add', (tester) async {

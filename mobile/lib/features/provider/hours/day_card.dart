@@ -184,9 +184,9 @@ class _RangeRow extends ConsumerWidget {
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TimeButton(
+              LabelledValueButton(
                 label: strings.mpHoursOpens,
-                time: from,
+                value: from,
                 onPressed: () => _pick(
                   context,
                   ref,
@@ -194,9 +194,9 @@ class _RangeRow extends ConsumerWidget {
                   (time) => TimeRange(opensAt: time, closesAt: closesAt),
                 ),
               ),
-              TimeButton(
+              LabelledValueButton(
                 label: strings.mpHoursCloses,
-                time: to,
+                value: to,
                 onPressed: () => _pick(
                   context,
                   ref,
@@ -245,19 +245,24 @@ Future<String?> pickTimeText(BuildContext context, WidgetRef ref, String? curren
   return picked == null ? null : _textOf(picked);
 }
 
-/// A 48 dp button that names a time, and the time once there is one.
-class TimeButton extends StatelessWidget {
-  const TimeButton({super.key, required this.label, required this.time, required this.onPressed});
+/// A 48 dp button with its label, and its value (a time, a date) once there is one.
+class LabelledValueButton extends StatelessWidget {
+  const LabelledValueButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onPressed,
+  });
 
   final String label;
-  final String time;
+  final String value;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
     style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
     onPressed: onPressed,
-    child: Text(time.isEmpty ? label : '$label $time'),
+    child: Text(value.isEmpty ? label : '$label $value'),
   );
 }
 

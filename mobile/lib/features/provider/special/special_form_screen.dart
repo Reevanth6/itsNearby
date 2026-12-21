@@ -159,9 +159,10 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
       _refusals = const {};
       _result = '';
     });
-    if (problemsOfDraft(_draft, _rows).isNotEmpty) return;
+    final draft = _draft;
+    if (problemsOfDraft(draft, _rows).isNotEmpty) return;
     final api = ref.read(providerApiProvider);
-    final entry = _draft.toEntry();
+    final entry = draft.toEntry();
     final sent = switch (_lastSent) {
       final _SentAdd last when last.entry == entry => last,
       _ => (entry: entry, idempotencyKey: api.newIdempotencyKey()),
@@ -173,15 +174,17 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
       if (mounted) Navigator.pop(context, true);
     } on ApiProblem catch (problem) {
       if (!mayStillBeAdded(problem)) _lastSent = null;
-      if (mounted) await _onRefused(entry, problem);
+      if (mounted) await _onRefused(draft, problem);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
   }
 
-  Future<void> _onRefused(SpecialHoursEntry entry, ApiProblem problem) async {
-    if (isOverlap(problem)) return _reReadAfterOverlap(entry);
-    if (refusalOf(problem) case (final field, final refusal)) {
+  /// [sent] is the form as Add sent it: an edit made while the add was on its way doesn't move
+  /// the refusal.
+  Future<void> _onRefused(SpecialDraft sent, ApiProblem problem) async {
+    if (isOverlap(problem)) return _reReadAfterOverlap(sent.toEntry());
+    if (refusalOf(problem, sent) case (final field, final refusal)) {
       return setState(() => _refusals = {field: refusal});
     }
     setState(() => _result = failureTextOf(AppLocalizations.of(context), problem));
@@ -191,18 +194,20 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
   Future<void> _reReadAfterOverlap(SpecialHoursEntry entry) async {
     // The list reads again too, whichever way this ends.
     ref.invalidate(branchScheduleProvider(widget.branch.id));
+    List<SpecialHoursEntry>? latestRows;
     try {
       final latest = await ref.read(providerApiProvider).branchSchedule(widget.branch.id);
-      _rows = [for (final row in latest.specialHours) row.entry];
+      latestRows = [for (final row in latest.specialHours) row.entry];
     } on ApiProblem {
       // The rows as they were: the overlap is then named without its dates.
     }
     if (!mounted) return;
-    setState(
-      () => _refusals = {
+    setState(() {
+      _rows = latestRows ?? _rows;
+      _refusals = {
         SpecialField.dates: OverlapsEntry(overlapOf(entry.dateFrom, entry.dateTo, _rows)),
-      },
-    );
+      };
+    });
   }
 }
 
@@ -225,12 +230,16 @@ class _DatesField extends StatelessWidget {
         Wrap(
           spacing: 8,
           children: [
-            TimeButton(
+            LabelledValueButton(
               label: strings.mpSpecialFrom,
-              time: textOf(draft.dateFrom),
+              value: textOf(draft.dateFrom),
               onPressed: onPick,
             ),
-            TimeButton(label: strings.mpSpecialTo, time: textOf(draft.dateTo), onPressed: onPick),
+            LabelledValueButton(
+              label: strings.mpSpecialTo,
+              value: textOf(draft.dateTo),
+              onPressed: onPick,
+            ),
           ],
         ),
         if (problem != null) Semantics(liveRegion: true, child: ProblemText(text: problem)),
@@ -297,14 +306,14 @@ class _TimesField extends ConsumerWidget {
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TimeButton(
+            LabelledValueButton(
               label: strings.mpHoursOpens,
-              time: opensAt == null ? '' : timeTextOf(strings, opensAt),
+              value: opensAt == null ? '' : timeTextOf(strings, opensAt),
               onPressed: () => pick(opensAt, (time) => onChanged(time, closesAt)),
             ),
-            TimeButton(
+            LabelledValueButton(
               label: strings.mpHoursCloses,
-              time: closesAt == null ? '' : timeTextOf(strings, closesAt),
+              value: closesAt == null ? '' : timeTextOf(strings, closesAt),
               onPressed: () => pick(closesAt, (time) => onChanged(opensAt, time)),
             ),
             FilterChip(

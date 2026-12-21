@@ -937,14 +937,15 @@ Remove a story's section once its items are done.
   - **Today is Bengaluru's, from the server's clock** (`indiaDateOf(serverClockProvider)`): the picker's first day
     and whether a row has started. A row that began before today is ended early by the DELETE (DEC-054), so it says
     "Today is back to your usual hours" and has no Undo; one that starts today is deleted, with Undo. Undo is a new
-    add with its own key, as on the web.
+    add with its own key, as on the web: the SnackBar closes after one tap, so there is no retry to share a key
+    with (architect, m2b2). Don't make it reuse the deleted row's key.
   - **The form's key is kept with its exact body** (`_lastSent`, security ST-053 S-68) until a definite answer: no
     answer, an unreadable one, a 5xx, a 429 and a 409 `idempotency_in_progress` keep it, so Add again can't add the
     row twice; an edit makes a new body and a new key. The key lives only as long as the form.
   - **The checks before an add are `SpecialHoursRules`' in Dart** (`special_checks.dart`): dates, times for any kind
     but CLOSED and different, no control character in the note, and an overlap with the rows listed. The picker
     keeps the dates between today and 365 days ahead; the API's 400 on `dateFrom` or `dateTo` (a form left open past
-    midnight) is shown on the dates. A 409 `conflict` reads the rows again to name the one met.
+    midnight) is shown on the dates; one on a field the form doesn't show (the kind, times for a closure) under Add. A 409 `conflict` reads the rows again to name the one met.
   - **The date picker is `dateRangePickProvider`** (`showDateRangePicker`), which the tests replace with
     `FakeDatePicks`; one test opens the real picker. The time buttons and `pickTimeText` are the weekly editor's.
   - **The UX spec's kind names** ("Closed all day / Different hours / Emergencies only") differ from the web's keys

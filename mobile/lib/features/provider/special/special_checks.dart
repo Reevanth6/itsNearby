@@ -164,15 +164,17 @@ Map<SpecialField, SpecialProblem> problemsOfDraft(
   return problems;
 }
 
-/// The field a 400 or a 422 names, with its problem; null when it names none the form shows.
-(SpecialField, SpecialProblem)? refusalOf(ApiProblem problem) {
+/// The field a 400 or a 422 names, with its problem; null when the field isn't on the form [sent]
+/// was sent from (a kind, or times for a closure), so the refusal is said under Add instead.
+(SpecialField, SpecialProblem)? refusalOf(ApiProblem problem, SpecialDraft sent) {
   if (problem.code == _contactDetailsCode) return (SpecialField.note, const NoteHasContacts());
   if (problem.status != _badRequestStatus || problem.errors.isEmpty) return null;
   return switch (problem.errors.first.field) {
     'dateFrom' => (SpecialField.dates, const PastDate()),
     'dateTo' => (SpecialField.dates, const TooFarDate()),
     'note' => (SpecialField.note, const RefusedField()),
-    _ => (SpecialField.times, const RefusedField()),
+    'opensAt' || 'closesAt' when sent.hasTimes => (SpecialField.times, const RefusedField()),
+    _ => null,
   };
 }
 
