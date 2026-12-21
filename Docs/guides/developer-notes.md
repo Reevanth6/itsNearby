@@ -856,7 +856,7 @@ Remove a story's section once its items are done.
   review confirm (AC-m3.7). NIT `claim_screen.dart:73`, `appeal_screen.dart:86`: the live region's `Text(_result)`
   is built while empty, leaving an empty semantics node; build it only when `_result.isNotEmpty` (UX N6).
 - **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21).** Its three
-  MINORs are fixed on `st-054-m2b-fixes` (2026-12-22): a 412 has Today read the hours again; the summary's
+  MINORs are fixed on `st-054-m2b-fixes` (PR #173, 2026-12-22): a 412 has Today read the hours again; the summary's
   post-frame callback returns once the screen is gone; `build`'s first-read adoption says why it is safe. The
   `hasClients` guards it also asked for were not added: a save's answer reaches the screen only while it is mounted,
   with the editor's scroll view shown, so the guard could never be false. Still open:
