@@ -841,7 +841,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1 and m2a merged, #157, #161 and #164; m2b1 on `st-054-m2b`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a and m2b1 merged, #157, #161, #164 and #167; m2b2 on `st-054-m2b2`, 2026-12-21)
 
 - **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
   `mobile/lib/core/provider/`).
@@ -929,8 +929,27 @@ Remove a story's section once its items are done.
   - **The editor has its own `ScaffoldMessenger`,** so the copy's Undo goes with the route however it is removed
     (Back, Leave, a route replaced), and a new copy replaces the last Undo without touching any other screen's
     SnackBar. The app's messenger outlives every route, and can't be changed from `dispose`.
-  - **Open for m2b2:** special days (AC-m2.7, the rest of AC-m2.10). The schedule read's `specialHours` isn't read
-    yet.
+- **m2b2: holidays and special hours** (`mobile/lib/features/provider/special/`; PO AC-m2.7, AC-m2.10's special
+  hours; 2026-12-21).
+  - **Reached from Today's "Holidays and special hours" row,** under "Opening hours", for the same people. The list
+    is the schedule read's `specialHours` (the API lists rows ending today or later, so a wholly past row has no
+    Delete). Add opens a form screen that pops `true` once the row is added; the list then reads again.
+  - **Today is Bengaluru's, from the server's clock** (`indiaDateOf(serverClockProvider)`): the picker's first day
+    and whether a row has started. A row that began before today is ended early by the DELETE (DEC-054), so it says
+    "Today is back to your usual hours" and has no Undo; one that starts today is deleted, with Undo. Undo is a new
+    add with its own key, as on the web.
+  - **The form's key is kept with its exact body** (`_lastSent`, security ST-053 S-68) until a definite answer: no
+    answer, an unreadable one, a 5xx, a 429 and a 409 `idempotency_in_progress` keep it, so Add again can't add the
+    row twice; an edit makes a new body and a new key. The key lives only as long as the form.
+  - **The checks before an add are `SpecialHoursRules`' in Dart** (`special_checks.dart`): dates, times for any kind
+    but CLOSED and different, no control character in the note, and an overlap with the rows listed. The picker
+    keeps the dates between today and 365 days ahead; the API's 400 on `dateFrom` or `dateTo` (a form left open past
+    midnight) is shown on the dates. A 409 `conflict` reads the rows again to name the one met.
+  - **The date picker is `dateRangePickProvider`** (`showDateRangePicker`), which the tests replace with
+    `FakeDatePicks`; one test opens the real picker. The time buttons and `pickTimeText` are the weekly editor's.
+  - **The UX spec's kind names** ("Closed all day / Different hours / Emergencies only") differ from the web's keys
+    the phone copied (Closed / Special hours / Emergency service only), which have Kannada drafts; the UX spec's
+    "Also add to other branches" is not on the phone (N5).
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
