@@ -1,4 +1,5 @@
 using Dapper;
+using ItsNearby.Modules.Taxonomy.Contracts;
 using Npgsql;
 
 namespace ItsNearby.Modules.Catalog;
@@ -52,21 +53,31 @@ public sealed record OfferRow
 /// <summary>Which offers of a branch a list reads (design §9.2), a page of <c>Take</c> rows.</summary>
 public sealed record OfferListQuery(Guid BranchId, string? Status, string? TextPattern, Guid? Before, int Take)
 {
-    /// <summary>The <c>freshness</c> filter with the windows it compares against; null for none.</summary>
+    /// <summary>The one category to list (DEC-062); null for all.</summary>
+    public Guid? CategoryId { get; init; }
+
+    /// <summary>The one stock status to list (DEC-062); null for all.</summary>
+    public string? StockStatus { get; init; }
+
+    /// <summary>The <c>freshness</c> filter with the moment and state it compares against; null for none.</summary>
     public FreshnessQuery? Freshness { get; init; }
+
+    /// <summary>The windows the freshness and stock filters read; null when neither is asked for.</summary>
+    public CategoryWindows? Windows { get; init; }
 }
 
 /// <summary>
-/// The freshness filter in SQL (security code review C-7): the filter, the moment, the business's state, and each
-/// category's windows and stock rule (Taxonomy's snapshot, passed in: no Catalog SQL reads Taxonomy's tables,
-/// ARC-02.3). A category missing from the lists reads the default windows and no stock tracking, as
-/// <see cref="OfferDtos"/> reads a category that is no longer visible.
+/// The freshness filter in SQL (security code review C-7): the filter, the moment, the business's state.
 /// </summary>
-public sealed record FreshnessQuery(string Filter, DateTimeOffset Now, bool IsManaged, CategoryWindows Windows);
+public sealed record FreshnessQuery(string Filter, DateTimeOffset Now, bool IsManaged);
 
-/// <summary>Per category: its id, price and stock windows, and whether it tracks stock; then the defaults.</summary>
+/// <summary>
+/// Per category: its id, its price, stock and service-details windows, and whether it tracks stock (Taxonomy's
+/// snapshot, passed in: no Catalog SQL reads Taxonomy's tables, ARC-02.3); then the defaults. A category missing from
+/// the lists reads the defaults and no stock tracking, as <see cref="OfferDtos"/> reads one no longer visible.
+/// </summary>
 public sealed record CategoryWindows(Guid[] CategoryIds, TimeSpan[] PriceWindows, TimeSpan[] StockWindows,
-    bool[] AreStockTracked, TimeSpan DefaultPriceWindow, TimeSpan DefaultStockWindow);
+    TimeSpan[] ServiceDetailsWindows, bool[] AreStockTracked, CategoryFreshness Defaults);
 
 /// <summary>
 /// The reads of <c>catalog.offers</c> and <c>catalog.catalog_items</c> (ST-060 slice 1). Catalog's own tables only
@@ -147,23 +158,32 @@ public static class OfferRows
     /// <summary>
     /// A page of a branch's offers, newest first (UUIDv7 ids), never REMOVED. The <c>freshness</c> filter is applied
     /// here, so a page reads only its own rows (C-7). It states <see cref="Taxonomy.Contracts.OfferFreshness"/>'s
-    /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; and for stock,
-    /// only an offer that has stock as <see cref="OfferDtos"/> shows it. <c>OfferListTests</c> pins that both agree
-    /// at the window's exact end. Change both together.
+    /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; for stock, only
+    /// an offer that has stock as <see cref="OfferDtos"/> shows it; for service details, only a service.
+    /// <c>stockStatus</c> lists an offer whose answer shows that stock: a product's stored status in any category, as
+    /// <see cref="OfferDtos"/> shows it even where the category tracks none, and an unset one as UNKNOWN where it
+    /// does (DEC-062).
+    /// <c>OfferListTests</c> pins that both agree at the window's exact end. Change both together.
     /// </summary>
     public static Task<IReadOnlyList<OfferRow>> ListAsync(NpgsqlConnection connection, OfferListQuery query,
         CancellationToken ct)
     {
         var freshness = query.Freshness;
-        var windows = freshness?.Windows;
+        var windows = query.Windows;
         return QueryAsync(connection, new CommandDefinition(SelectOffer + $"""
              LEFT JOIN unnest(@categoryIds::uuid[], @priceWindows::interval[], @stockWindows::interval[],
-                              @areStockTracked::boolean[])
-               AS window_of (category_id, price_window, stock_window, is_stock_tracked)
+                              @detailsWindows::interval[], @areStockTracked::boolean[])
+               AS window_of (category_id, price_window, stock_window, details_window, is_stock_tracked)
                ON window_of.category_id = item.category_id
              WHERE offer.branch_id = @BranchId AND offer.status <> '{OfferStatuses.Removed}'
                AND (@Status::text IS NULL OR offer.status = @Status)
                AND (@before::uuid IS NULL OR offer.id < @before)
+               AND (@CategoryId::uuid IS NULL OR item.category_id = @CategoryId)
+               AND (@StockStatus::text IS NULL
+                    OR (item.kind = '{ItemKinds.Product}'
+                        AND (offer.stock_status = @StockStatus
+                             OR (@StockStatus = '{StockStatuses.Unknown}' AND offer.stock_status IS NULL
+                                 AND coalesce(window_of.is_stock_tracked, false)))))
                AND (@TextPattern::text IS NULL
                     OR coalesce(offer.title_override, item.canonical_name) ILIKE @TextPattern ESCAPE '\'
                     OR coalesce(offer.title_override_kn, item.canonical_name_kn) ILIKE @TextPattern ESCAPE '\'
@@ -181,16 +201,24 @@ public static class OfferRows
                         AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
                              OR offer.stock_confirmed_at IS NULL
                              OR offer.stock_confirmed_at < @now::timestamptz
-                                - coalesce(window_of.stock_window, @defaultStockWindow::interval))))
+                                - coalesce(window_of.stock_window, @defaultStockWindow::interval)))
+                    OR (@filter = '{OfferFreshnessFilters.StaleDetails}'
+                        AND item.kind = '{ItemKinds.Service}'
+                        AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
+                             OR offer.service_details_confirmed_at IS NULL
+                             OR offer.service_details_confirmed_at < @now::timestamptz
+                                - coalesce(window_of.details_window, @defaultDetailsWindow::interval))))
              ORDER BY offer.id DESC
              LIMIT @Take
             """, new
         {
-            query.BranchId, query.Status, query.TextPattern, before = query.Before, query.Take,
-            filter = freshness?.Filter, now = freshness?.Now, isManaged = freshness?.IsManaged ?? true,
-            categoryIds = windows?.CategoryIds ?? [], priceWindows = windows?.PriceWindows ?? [],
-            stockWindows = windows?.StockWindows ?? [], areStockTracked = windows?.AreStockTracked ?? [],
-            defaultPriceWindow = windows?.DefaultPriceWindow, defaultStockWindow = windows?.DefaultStockWindow
+            query.BranchId, query.Status, query.TextPattern, before = query.Before, query.Take, query.CategoryId,
+            query.StockStatus, filter = freshness?.Filter, now = freshness?.Now,
+            isManaged = freshness?.IsManaged ?? true, categoryIds = windows?.CategoryIds ?? [],
+            priceWindows = windows?.PriceWindows ?? [], stockWindows = windows?.StockWindows ?? [],
+            detailsWindows = windows?.ServiceDetailsWindows ?? [], areStockTracked = windows?.AreStockTracked ?? [],
+            defaultPriceWindow = windows?.Defaults.PriceFreshFor, defaultStockWindow = windows?.Defaults.StockFreshFor,
+            defaultDetailsWindow = windows?.Defaults.ServiceDetailsFreshFor
         }, cancellationToken: ct));
     }
 

@@ -203,7 +203,7 @@ public sealed class OfferStatusRulesTests
     {
         var visible = Rules(isStockTracked: true) with
         {
-            Freshness = new CategoryFreshness(TimeSpan.FromDays(90), TimeSpan.FromDays(2), TimeSpan.FromDays(90))
+            Freshness = new CategoryFreshness(TimeSpan.FromDays(90), TimeSpan.FromDays(2), TimeSpan.FromDays(60))
         };
         var hidden = Guid.NewGuid();
         var book = new CategoryRuleBook(id => id == visible.CategoryId ? visible : null, Windows);
@@ -213,9 +213,9 @@ public sealed class OfferStatusRulesTests
         Assert.Equal([visible.CategoryId, hidden], windows.CategoryIds);
         Assert.Equal([TimeSpan.FromDays(90), TimeSpan.FromDays(30)], windows.PriceWindows);
         Assert.Equal([TimeSpan.FromDays(2), TimeSpan.FromHours(72)], windows.StockWindows);
+        Assert.Equal([TimeSpan.FromDays(60), TimeSpan.FromDays(90)], windows.ServiceDetailsWindows);
         Assert.Equal([true, false], windows.AreStockTracked);
-        Assert.Equal((TimeSpan.FromDays(30), TimeSpan.FromHours(72)),
-            (windows.DefaultPriceWindow, windows.DefaultStockWindow));
+        Assert.Equal(Windows, windows.Defaults);
     }
 
     [Fact]

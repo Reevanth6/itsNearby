@@ -1,8 +1,8 @@
-using System.Globalization;
 using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Provider.Contracts;
+using ItsNearby.SharedKernel;
 using Npgsql;
 
 namespace ItsNearby.Modules.Identity;
@@ -15,30 +15,6 @@ public sealed class MeService(IDbConnectionFactory database, IProviderOnboarding
 {
     public const int MaxDisplayNameLength = 60;
     private static readonly string[] Locales = ["en", "kn"];
-    private const int ZeroWidthNonJoiner = 0x200C;
-    private const int ZeroWidthJoiner = 0x200D;
-
-    /// <summary>
-    /// Unicode Default_Ignorable_Code_Point characters outside the Format category, plus blank-looking characters.
-    /// Renderers draw them as nothing (even unassigned ones), so they can hide data after a letter, or make a name
-    /// look empty (Trim() doesn't remove them). U+FE0E/U+FE0F stay allowed for emoji presentation.
-    /// </summary>
-    private static readonly (int First, int Last)[] InvisibleOrBlank =
-    [
-        (0x034F, 0x034F), // combining grapheme joiner
-        (0x115F, 0x1160), // Hangul choseong and jungseong fillers
-        (0x17B4, 0x17B5), // Khmer inherent vowels
-        (0x180B, 0x180F), // Mongolian free variation selectors
-        (0x2065, 0x2065), // reserved, default ignorable
-        (0x2800, 0x2800), // braille pattern blank
-        (0x3164, 0x3164), // Hangul filler
-        (0xFE00, 0xFE0D), // variation selectors 1–14
-        (0xFFA0, 0xFFA0), // halfwidth Hangul filler
-        (0xFFF0, 0xFFF8), // reserved, default ignorable
-        (0x16FE4, 0x16FE4), // Khitan filler
-        (0xE0000, 0xE0FFF) // plane 14: tags, variation selectors supplement, reserved
-    ];
-
     // Both statements need a live session (not logged out) and an active user, like every account endpoint.
     private const string LiveCaller = """
         u.id = @userId AND u.status = @active AND s.id = @sessionId AND s.user_id = u.id AND s.revoked_at IS NULL
@@ -115,16 +91,7 @@ public sealed class MeService(IDbConnectionFactory database, IProviderOnboarding
 
     /// <summary>
     /// Security review S-3 (Docs/security/reviews/ST-011-ST-012.md): a name shown to others (reviews) must read as
-    /// what it is. Refused: control characters, line and paragraph separators (U+2028, U+2029), invisible formatting
-    /// characters such as a right-to-left override (U+202E) or a zero-width space (U+200B), and the characters in
-    /// <see cref="InvisibleOrBlank"/>. Checked per Unicode scalar (Rune), so characters outside the BMP can't slip
-    /// through as surrogate pairs. The zero-width non-joiner and joiner (U+200C, U+200D) stay allowed: Kannada
-    /// spelling needs them (D013).
+    /// what it is, by the rule every shown text follows (<see cref="VisibleText"/>), with no line break.
     /// </summary>
-    public static bool IsAllowedInName(Rune rune) => Rune.GetUnicodeCategory(rune) switch
-    {
-        UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => false,
-        UnicodeCategory.Format => rune.Value is ZeroWidthNonJoiner or ZeroWidthJoiner,
-        _ => !InvisibleOrBlank.Any(range => rune.Value >= range.First && rune.Value <= range.Last)
-    };
+    public static bool IsAllowedInName(Rune rune) => VisibleText.IsAllowed(rune);
 }

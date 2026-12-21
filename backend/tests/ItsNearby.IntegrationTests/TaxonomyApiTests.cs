@@ -10,7 +10,7 @@ namespace ItsNearby.IntegrationTests;
 /// inherited behaviour profile, and the in-memory cache (ARC-01.4), against the migrated database.
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class TaxonomyApiTests(PostgresFixture database)
+public sealed partial class TaxonomyApiTests(PostgresFixture database)
 {
     private const string PlumbingId = "0193b000-0000-7000-8000-000000000011";
     private const string FansId = "0193b000-0000-7000-8000-000000000021";
@@ -242,9 +242,15 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
             Assert.True(profile.GetProperty("isDirectoryOnly").GetBoolean());
             var attributes = child.GetProperty("attributes").EnumerateArray().ToList();
             // The root's definitions in key order; the child's licence_no replaces the root's in place.
-            Assert.Equal(["branch_count", "licence_no"],
+            Assert.Equal(["branch_count", "licence_no", "seat_type"],
                 attributes.Select(item => item.GetProperty("key").GetString()));
             Assert.Equal(["SMALL", "LARGE"], StringsOf(attributes[0].GetProperty("enumValues")));
+            // DEC-062: each code with its label, Kannada when recorded, else English, else null; none for TEXT.
+            Assert.Equal([("SMALL", "Small"), ("LARGE", "Large"), ("AISLE", "ಬದಿ"), ("WINDOW", "ಕಿಟಕಿ")],
+                new[] { attributes[0], attributes[2] }.SelectMany(item => item.GetProperty("enumOptions")
+                    .EnumerateArray().Select(option => (option.GetProperty("value").GetString(),
+                        option.GetProperty("label").GetString()))));
+            Assert.Equal(JsonValueKind.Null, attributes[1].GetProperty("enumOptions").ValueKind);
             Assert.Equal("ಪರವಾನಗಿ ಸಂಖ್ಯೆ (ಶಾಖೆ)", attributes[1].GetProperty("label").GetString());
             Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode); // inactive
             var finance = clusters.Single(item => item.GetProperty("code").GetString() == "FINANCE");
@@ -351,50 +357,4 @@ public sealed class TaxonomyApiTests(PostgresFixture database)
         connection.ExecuteAsync(
             "UPDATE taxonomy.category_translations SET name = @name WHERE category_id = @id::uuid AND locale = 'en'",
             new { name, id = PlumbingId });
-
-    private async Task CreateTestTreeAsync()
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("""
-            INSERT INTO taxonomy.categories (id, parent_id, slug, kind, cluster, depth, path, sort_order, is_active)
-            VALUES (@root, NULL, 'zz-test-agents', 'SERVICE', 'FINANCE', 0, '/zz-test-agents/', 9000, true),
-                   (@child, @root, 'zz-test-agent-branch', 'SERVICE', 'FINANCE', 1,
-                    '/zz-test-agents/zz-test-agent-branch/', 1, true),
-                   (@hidden, @root, 'zz-test-hidden', 'SERVICE', 'FINANCE', 1, '/zz-test-agents/zz-test-hidden/', 2,
-                    false);
-            INSERT INTO taxonomy.category_translations (category_id, locale, name, description)
-            VALUES (@root, 'en', 'Test agents', NULL), (@child, 'en', 'Test agent branch', 'Test detail'),
-                   (@child, 'kn', 'ಪರೀಕ್ಷಾ ಶಾಖೆ', 'ಪರೀಕ್ಷೆ ವಿವರ'), (@hidden, 'en', 'Hidden', NULL);
-            INSERT INTO taxonomy.category_profiles (id, category_id, required_credential, allowed_price_types,
-                is_directory_only)
-            VALUES (@profile, @child, 'RERA', '{}', true);
-            INSERT INTO taxonomy.attribute_definitions (id, category_id, key, data_type, enum_values, label_en,
-                label_kn)
-            VALUES (@rootLicence, @root, 'licence_no', 'TEXT', NULL, 'Licence number', 'ಪರವಾನಗಿ ಸಂಖ್ಯೆ'),
-                   (@rootSize, @root, 'branch_count', 'ENUM', '{SMALL,LARGE}', 'Size', NULL),
-                   (@childLicence, @child, 'licence_no', 'TEXT', NULL, 'Branch licence number',
-                    'ಪರವಾನಗಿ ಸಂಖ್ಯೆ (ಶಾಖೆ)');
-            """, new
-        {
-            root = TestRootId,
-            child = TestChildId,
-            hidden = TestHiddenId,
-            profile = Guid.Parse("0193f000-0000-7000-8000-000000000011"),
-            rootLicence = Guid.Parse("0193f000-0000-7000-8000-000000000021"),
-            rootSize = Guid.Parse("0193f000-0000-7000-8000-000000000022"),
-            childLicence = Guid.Parse("0193f000-0000-7000-8000-000000000023")
-        });
-    }
-
-    private async Task DeleteTestTreeAsync()
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("""
-            DELETE FROM taxonomy.attribute_definitions WHERE category_id = ANY (@ids);
-            DELETE FROM taxonomy.category_profiles WHERE category_id = ANY (@ids);
-            DELETE FROM taxonomy.category_translations WHERE category_id = ANY (@ids);
-            DELETE FROM taxonomy.categories WHERE parent_id = ANY (@ids);
-            DELETE FROM taxonomy.categories WHERE id = ANY (@ids);
-            """, new { ids = new[] { TestRootId, TestChildId, TestHiddenId } });
-    }
 }

@@ -41,7 +41,8 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
         FROM taxonomy.category_profiles;
 
         SELECT category_id AS categoryId, key, data_type AS dataType, unit, enum_values AS enumValues,
-               is_required AS isRequired, is_identity AS isIdentity, label_en AS labelEn, label_kn AS labelKn
+               enum_labels_en AS enumLabelsEn, enum_labels_kn AS enumLabelsKn, is_required AS isRequired,
+               is_identity AS isIdentity, label_en AS labelEn, label_kn AS labelKn
         FROM taxonomy.attribute_definitions;
 
         SELECT id, name_en AS nameEn, name_kn AS nameKn, slug::text AS slug, aliases, ST_Y(centroid::geometry) AS lat,

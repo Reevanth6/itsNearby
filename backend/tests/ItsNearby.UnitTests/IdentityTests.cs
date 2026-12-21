@@ -262,6 +262,9 @@ public sealed class IdentityTests
     [InlineData(0x200D, true)] // zero-width joiner (Kannada spelling)
     [InlineData(0x1F600, true)] // an emoji above U+FFFF is visible text
     [InlineData(0x0007, false)] // control
+    [InlineData(0x000A, false)] // line feed: a name is one line (VisibleText's line breaks are for descriptions)
+    [InlineData(0x000D, false)] // carriage return
+    [InlineData(0x061C, false)] // Arabic letter mark
     [InlineData(0x2028, false)] // line separator
     [InlineData(0x2029, false)] // paragraph separator
     [InlineData(0x202E, false)] // right-to-left override

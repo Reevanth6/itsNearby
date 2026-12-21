@@ -31,7 +31,10 @@ public sealed record CategoryProfile(
 /// <summary>A category in a breadcrumb.</summary>
 public sealed record CategoryReference(Guid Id, string Slug, string Name);
 
-/// <summary>An attribute an offer in this category can carry, labelled in the requested language.</summary>
+/// <summary>
+/// An attribute an offer in this category can carry, labelled in the requested language. <see cref="EnumOptions"/>
+/// is <see cref="EnumValues"/> with their labels (DEC-062), null when the attribute has no codes.
+/// </summary>
 public sealed record AttributeDefinitionItem(
     string Key,
     string DataType,
@@ -39,7 +42,11 @@ public sealed record AttributeDefinitionItem(
     IReadOnlyList<string>? EnumValues,
     bool IsRequired,
     bool IsIdentity,
-    string Label);
+    string Label,
+    IReadOnlyList<EnumOption>? EnumOptions);
+
+/// <summary>An ENUM attribute's code and its label in the requested language; null when none is recorded.</summary>
+public sealed record EnumOption(string Value, string? Label);
 
 /// <summary>
 /// DEC-010 `GET /v1/categories/{id}`: the category, its breadcrumb, effective profile and attributes.

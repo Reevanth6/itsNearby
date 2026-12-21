@@ -168,6 +168,93 @@ public sealed class OfferInputTests
     }
 
     [Theory]
+    [InlineData("Fan\u202E001", true, true)]
+    [InlineData("Fan\u202A1", true, true)]
+    [InlineData("Fan\u2066x\u2069", true, true)]
+    [InlineData("Fan\u200Ex", true, true)]
+    [InlineData("Fan\u200Fx", true, true)]
+    [InlineData("Fan\u0000x", true, true)]
+    [InlineData("Fan\u0007x", true, true)]
+    [InlineData("Fan\tx", true, true)]
+    [InlineData("Fan\u007Fx", true, true)]
+    [InlineData("Fan\u0085x", true, true)]
+    [InlineData("Fan\u009Fx", true, true)]
+    [InlineData("Fan\nx", true, false)]
+    [InlineData("Fan\r\nx", true, false)]
+    [InlineData("ಕನ್\u200Cನಡ ಫ್ಯಾನ್\u200D", false, false)]
+    [InlineData("Fan\u061Cx", true, true)]
+    [InlineData("Fan\u2028x", true, true)]
+    [InlineData("Fan\u2029x", true, true)]
+    [InlineData("Fan\u200Bx", true, true)]
+    [InlineData("Fan\u2060x", true, true)]
+    [InlineData("Fan\u00ADx", true, true)]
+    [InlineData("Fan\uFEFFx", true, true)]
+    [InlineData("Fan\u180Ex", true, true)]
+    [InlineData("Fan\u2065x", true, true)]
+    [InlineData("Fan\u3164x", true, true)]
+    [InlineData("Fan\uDB40\uDC41x", true, true)]
+    [InlineData("Fan\u202Fx\u2010y", false, false)]
+    public void Texts_refuse_control_and_bidi_characters_and_descriptions_keep_line_breaks(string text,
+        bool isTitleRefused, bool isDescriptionRefused)
+    {
+        // DEC-062, security reviews ST-053 S-76 and S-83: every control, separator, format and blank-looking
+        // character is refused, outside the BMP too; U+200C and U+200D (Kannada's joiners) pass.
+        var codes = FieldCodesOf(new { titleOverride = text, description = text, titleOverrideKn = text });
+
+        Assert.Equal(isTitleRefused ? "invalid" : null, codes.GetValueOrDefault("titleOverride"));
+        Assert.Equal(isTitleRefused ? "invalid" : null, codes.GetValueOrDefault("titleOverrideKn"));
+        Assert.Equal(isDescriptionRefused ? "invalid" : null, codes.GetValueOrDefault("description"));
+    }
+
+    [Theory]
+    [InlineData("shop\u200D.com")]
+    [InlineData("t\u200C.me/handle")]
+    [InlineData("wa\u200D.me/1")]
+    public void A_link_split_by_a_kannada_joiner_is_still_a_link(string link)
+    {
+        // Security review ST-053 S-83: the joiners are allowed, so the link checks read across them.
+        var codes = FieldCodesOf(new { titleOverride = $"Fan {link}", description = $"Fan {link}" });
+
+        Assert.Equal("link_not_allowed", codes["titleOverride"]);
+        Assert.Equal(link.Contains("shop") ? null : "link_not_allowed", codes.GetValueOrDefault("description"));
+    }
+
+    [Fact]
+    public void A_unit_may_hold_a_kannada_joiner()
+    {
+        Assert.Empty(FieldCodesOf(new { priceUnitKn = "ಕೆ\u200Cಜಿ", priceUnit = "per\u200Dkg" }));
+    }
+
+    [Fact]
+    public void Units_attribute_texts_batch_notes_and_new_items_refuse_a_bidi_control_too()
+    {
+        const string reordered = "Silk\u202Eesuoh";
+        var check = new FieldCheck(new CatalogOptions(), Now);
+        var rules = new ItsNearby.Modules.Taxonomy.Contracts.CategoryRules(Guid.NewGuid(), "SERVICE", ["FIXED"], false,
+            false, false, true, [new("weave", "TEXT", null, false, false)],
+            new(TimeSpan.FromDays(30), TimeSpan.FromDays(3), TimeSpan.FromDays(90)));
+
+        var codes = Codes(OfferFieldRules.Check(Create(new
+        {
+            priceUnit = reordered, descriptionKn = reordered,
+            newItem = new { name = reordered, nameKn = reordered, brand = reordered, model = reordered }
+        }), check));
+        var attributeCheck = new FieldCheck(new CatalogOptions(), Now);
+        AttributeRules.Check(Body(new { weave = reordered }), AttributeOwner.Offer, rules, attributeCheck);
+        var batchCheck = new FieldCheck(new CatalogOptions(), Now);
+        BatchRules.Read(Body(new[] { new { days = new[] { "MON" }, startTime = "09:00", endTime = "10:00",
+            note = reordered } }), batchCheck);
+
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["priceUnit"] = "invalid", ["descriptionKn"] = "invalid", ["newItem.name"] = "invalid",
+            ["newItem.nameKn"] = "invalid", ["newItem.brand"] = "invalid", ["newItem.model"] = "invalid"
+        }, codes);
+        Assert.Equal("invalid", attributeCheck.Errors.Single().Code);
+        Assert.Equal("invalid", batchCheck.Errors.Single().Code);
+    }
+
+    [Theory]
     [InlineData("98450 12345")]
     [InlineData("98450_12345")]
     [InlineData("98450\u200B12345")]
