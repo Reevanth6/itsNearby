@@ -241,6 +241,7 @@ public static class BranchEndpoints
         using var bound = new CancellationTokenSource(NamesAfterTheWrite);
         try
         {
+            // Only the bound's token, never RequestAborted: the catch below would take the client's abort too.
             return await vocabulary.GetAsync(bound.Token);
         }
         catch (OperationCanceledException) when (bound.IsCancellationRequested)

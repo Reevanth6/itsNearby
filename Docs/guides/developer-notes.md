@@ -1048,6 +1048,9 @@ Remove a story's section once its items are done.
   - Tests: a person's sign-in remounts the whole branch page, so a late-answer test of the details moves to another
     branch instead (`BranchPage.manage.test.tsx`).
   - The self-check now lists each added web cast (`as`), tests and `as const` left out, without failing.
+  - Architect follow-up not taken here (50a525b4): `unmatchedWhatsAppOf` compares stored values exactly, which holds
+    while API-40.9 stores E.164; compare normalised numbers if it ever stores looser forms. The UX review should
+    check the KN `wp.contacts.whatsAppUnmatched` (its passive ending may read stiffly).
 - **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**
   - **The branch API's 400s name no field**, so the web checks each field itself first (`branch/branch-form.ts`,
     mirroring `BranchFieldRules`: name 2–120, `nameKn` ≤ 120, each line ≤ 120, pincode `^56[02][0-9]{3}$`). A

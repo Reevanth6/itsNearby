@@ -216,8 +216,8 @@ describe("the contacts", () => {
     const whatsApp: BranchContact = { ...phone("+918012345678"), kind: "WHATSAPP" };
     await renderPage(aProviderBranch({ contacts: [phone("+919876543210"), whatsApp] }));
     expect(field("WhatsApp number")).toHaveValue("");
-    expect(contacts()).toHaveTextContent(
-      "Your saved WhatsApp number 8012345678 isn't one of these phones.",
+    expect(field("WhatsApp number")).toHaveAccessibleDescription(
+      /^Your saved WhatsApp number 8012345678 isn't one of these phones\./,
     );
     type("Phone number 1", "9876500000");
     await click("Save", contacts());
@@ -230,6 +230,7 @@ describe("the contacts", () => {
     const whatsApp: BranchContact = { ...phone("+919876543210"), kind: "WHATSAPP" };
     await renderPage(aProviderBranch({ contacts: [phone("+919876543210"), whatsApp] }));
     expect(contacts()).not.toHaveTextContent("Your saved WhatsApp number");
+    expect(field("WhatsApp number")).not.toHaveAttribute("aria-describedby");
   });
 
   it("refuses a number that isn't one, focusing it, and sends nothing", async () => {

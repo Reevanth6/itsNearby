@@ -967,6 +967,10 @@ developer got wrong, and the check that would have caught it.
   into a form, list the saved shapes the form has no place for (a WhatsApp number that is none of the phones) and
   give each a test that sees the form say it, and what the next save sends. *(architect hook review of main's c2
   code, 2026-12-21: such a number read as none, so the next contacts save deleted it)*
+- **A notice about a field is that field's description.** Check: each message shown beside a form field (a
+  warning, a note, an error) has an id the field names in `aria-describedby`, and its test reads it with
+  `toHaveAccessibleDescription`, not from the section's text. *(architect hook review of 50a525b4, 2026-12-21: the
+  unmatched WhatsApp notice was a bare paragraph, so a screen reader on the choice never said it)*
 - **A write's effects on the page come after its late-answer drop.** Check: nothing inside the callback given to
   `writes.run` (or any guard that drops a late answer) changes the page's state; it returns what it found, and the
   caller applies it once `run` gives an answer. A test moves away mid-write and sees the next page kept. *(architect

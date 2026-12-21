@@ -42,6 +42,8 @@ export function ContactsSection(props: SectionProps) {
     void section.send((guard) => setContacts(props.current(), contacts, guard));
   };
   const isDisabled = section.isSending;
+  const unmatched = unmatchedWhatsAppOf(props.branch);
+  const unmatchedId = useId();
   return (
     <SectionForm id="branch-contacts" title="wp.contacts.title" section={section} onSave={save}>
       <p>{tp(locale, "wp.contacts.hint")}</p>
@@ -51,8 +53,13 @@ export function ContactsSection(props: SectionProps) {
         isDisabled={isDisabled}
         onChange={section.change}
       />
-      <WhatsAppChoice values={values} isDisabled={isDisabled} onChange={section.change} />
-      <UnmatchedWhatsApp number={unmatchedWhatsAppOf(props.branch)} />
+      <WhatsAppChoice
+        values={values}
+        isDisabled={isDisabled}
+        describedBy={unmatched === null ? undefined : unmatchedId}
+        onChange={section.change}
+      />
+      <UnmatchedWhatsApp id={unmatchedId} number={unmatched} />
       <TextInput
         label="wp.contacts.email"
         value={values.email}
@@ -147,15 +154,19 @@ function PhoneList(props: PartProps & { problems: Partial<Record<string, string>
   );
 }
 
-/** The saved WhatsApp number the choice can't hold, said before a save removes it. */
-function UnmatchedWhatsApp({ number }: { number: string | null }) {
+/**
+ * The saved WhatsApp number the choice can't hold, said before a save removes it; the choice is
+ * described by it, so a screen reader says it there (WCAG 1.3.1).
+ */
+function UnmatchedWhatsApp({ id, number }: { id: string; number: string | null }) {
   const { locale } = useProviderLocale();
   if (number === null) return null;
-  return <p>{tp(locale, "wp.contacts.whatsAppUnmatched", { number })}</p>;
+  return <p id={id}>{tp(locale, "wp.contacts.whatsAppUnmatched", { number })}</p>;
 }
 
 /** WhatsApp as one of the phones, or none (API-40.9: it must be one of them). */
-function WhatsAppChoice({ values, isDisabled, onChange }: PartProps) {
+function WhatsAppChoice(props: PartProps & { describedBy: string | undefined }) {
+  const { values, isDisabled, onChange } = props;
   const { locale } = useProviderLocale();
   const id = useId();
   return (
@@ -165,6 +176,7 @@ function WhatsAppChoice({ values, isDisabled, onChange }: PartProps) {
         id={id}
         value={values.whatsApp === null ? "" : String(values.whatsApp)}
         disabled={isDisabled}
+        aria-describedby={props.describedBy}
         onChange={(event) =>
           onChange({
             ...values,
