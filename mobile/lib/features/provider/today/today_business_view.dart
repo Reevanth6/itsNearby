@@ -8,6 +8,8 @@ import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../hours/hours_screen.dart';
+import '../special/special_days_screen.dart';
 import '../status/status_panels.dart';
 import 'attention_list.dart';
 import 'live_status_control.dart';
@@ -116,13 +118,34 @@ class _BranchPart extends ConsumerWidget {
         if (branch == null && isManager) Text(strings.mpTodayManagerNoBranches),
         if (branch != null) ...[
           _BranchSwitcher(branches: value, branch: branch),
-          if (maySetLiveStatus(business))
+          if (maySetLiveStatus(business)) ...[
             LiveStatusControl(
               business: business,
               branch: branch,
               now: now,
               onNoAccess: () => _onNoAccess(context),
             ),
+            // ST-054 m2b: the people who may set a status may edit the hours (ST-053 slice a1).
+            ListTile(
+              minTileHeight: 48,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule),
+              title: Text(strings.hoursTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => HoursScreen(branch: branch))),
+            ),
+            ListTile(
+              minTileHeight: 48,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_busy),
+              title: Text(strings.hoursSpecial),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => SpecialDaysScreen(branch: branch))),
+            ),
+          ],
         ],
         const SizedBox(height: 8),
         AttentionList(business: business, branches: value, verification: verification, now: now),

@@ -123,17 +123,39 @@ Map<String, Object?> scheduleJson({
   String liveStatusTag = 'none',
   bool? isOpenNow = true,
   String? untilClosingEndsAt = '2026-12-20T15:30:00Z',
+  int version = 3,
+  List<Map<String, Object>> regularHours = const [],
+  List<Map<String, Object?>> specialHours = const [],
 }) => {
   'branchId': branchId,
   'name': name,
   'nameKn': nameKn,
-  'version': 3,
-  'regularHours': <Object>[],
-  'specialHours': <Object>[],
+  'version': version,
+  'regularHours': regularHours,
+  'specialHours': specialHours,
   'liveStatus': liveStatus,
   'liveStatusTag': liveStatusTag,
   'isOpenNow': isOpenNow,
   'untilClosingEndsAt': untilClosingEndsAt,
+};
+
+/// A special-hours row as API-40.7 lists it; closed all day unless [kind] says otherwise.
+Map<String, Object?> specialJson(
+  String id,
+  String dateFrom, {
+  String? dateTo,
+  String kind = 'CLOSED',
+  String? opensAt,
+  String? closesAt,
+  String? note,
+}) => {
+  'id': id,
+  'dateFrom': dateFrom,
+  'dateTo': dateTo ?? dateFrom,
+  'kind': kind,
+  'opensAt': opensAt,
+  'closesAt': closesAt,
+  'note': note,
 };
 
 /// A change queued offline (design §9.3) for branch-1, tapped at [queuedAt].
@@ -163,3 +185,11 @@ String storedQueue(List<QueuedLiveStatus> entries, {String userId = 'user-1'}) =
   'userId': userId,
   'entries': [for (final entry in entries) entry.toJson()],
 });
+
+/// One weekly interval as API-40.10 sends and takes it.
+Map<String, Object> intervalJson(
+  int dayOfWeek,
+  String opensAt,
+  String closesAt, {
+  String kind = 'OPENING',
+}) => {'scheduleKind': kind, 'dayOfWeek': dayOfWeek, 'opensAt': opensAt, 'closesAt': closesAt};

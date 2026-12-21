@@ -974,6 +974,26 @@ developer got wrong, and the check that would have caught it.
   from a sibling (the hours and status pages), grep the sibling for `lang=` and the title's ending and repeat both,
   each with its test. *(same review: the status page's name lacked `lang="kn"`; the weekly-hours tests found both
   titles without " – itsNearby")*
+- **A callback that outlives its screen goes when the screen goes.** Check: for each SnackBar action, timer or
+  listener a `State` hands to something longer-lived (the app's `ScaffoldMessenger`, a provider), give it an owner
+  with the screen's lifetime (a SnackBar on the screen's own `ScaffoldMessenger`, a timer cancelled in `dispose`)
+  rather than cleaning up on one way out, and test each way out: Back with and without edits, a route replaced.
+  *(architect hook reviews of ST-054 m2b1, 2026-12-21: the copy's 10 s Undo stayed on Today and would have called
+  `setState` on a disposed editor; the first fix cleaned up on the pop, then cleared the app messenger's current
+  SnackBar, which may be another screen's)*
+- **A refusal is shown on a field the user can see, or under the button.** Check: for each mapping of an API's
+  `errors[].field` to a form field, list the fields the form hides in some state (times for a closure, a section
+  switched off) and the ones it has no field for; each goes under the submit button as the general refusal, with a
+  test that sends it in that state and finds the text. Map the refusal from the form as it was sent, and show it
+  on that field only if the form still shows it when the answer comes; a test edits the form while the request is
+  held, both ways (a field shown since, a field hidden since). *(architect hook reviews of ST-054 m2b2,
+  2026-12-21: an unknown field or a closure's `opensAt` went to the hidden times, so Add did nothing visible; then
+  times sent and hidden by a switch to Closed before the refusal came)*
+- **A test file is text.** Check: after writing test data with control or invisible characters through a script,
+  `grep -cP '[\x00-\x08\x0b-\x1f\x7f]'` on the file finds nothing and `git diff --numstat` shows numbers, not
+  `-`. Write such characters as escapes (`'\u0085'`), and write a script that holds backslashes to a file rather
+  than through a shell heredoc, which can turn them into the characters. *(same review: raw C0, DEL and C1
+  characters in the S-74 test made git store it as binary, so it couldn't be reviewed)*
 - **A tool can write an escape as the character itself.** Check: `bash Skill/developer/scripts/self-check.sh` lists
   every added line holding a control or bidi character, a zero-width space or a byte-order mark; write each as an
   escape, from a script that builds it (`chr(92) + "u202E"`), and run `file` on any file sed touched (Git Bash
