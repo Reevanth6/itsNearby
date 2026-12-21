@@ -973,6 +973,9 @@ Remove a story's section once its items are done.
     claim has changed". The appeal screen pops `AppealOutcome.sent` or `.changed`.
   - **The claim screen invalidates `myClaimsProvider` and `myBusinessesProvider`;** Today under it reads them again
     once it is back in view (section 3: Riverpod pauses a hidden route's providers; tests use `leaveToToday`).
+  - **Two screens keep their own `_LoadFailed`** (`status/live_status_screen.dart`, `today/today_screen.dart`:
+    no-access and offline variants) beside the shared `common/load_failed.dart`. Whether they join it is open
+    (architect follow-up on m3a, 2026-12-21).
   - **The appeal's limits are the server's** (`appealMinLength` 20, `appealMaxLength` 2000, after trimming);
     the counter is `mpClaimCharacters`.
 
