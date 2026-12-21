@@ -1104,6 +1104,9 @@ Remove a story's section once its items are done.
     `card.stock.*` stock words. `trust.priceStartingAt` in Kannada became "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}", on the customer
     card too, so ST-106's fluent reader must review it there as well. Whether English "On order" means "available to order" or "restock ordered" is open for the
     product owner (OD-07); both sites follow the answer.
+  - **Architect NITs not taken on 2f0288ac** (no code commit for NITs alone): move `OFFER_QUERY_MAX_LENGTH`
+    beside `OFFER_PAGE_SIZE` in `offers-api.ts`, and `useListResult`'s `onSaid` may take no argument; take both
+    with e2's next change to those files.
   - **For e2 (security S-90):** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested
     objects; when the editor draws attributes, copy them by the category's definitions.
   - **A provider page has two `role="status"` regions** in a browser: the shell's language notice and the page's
