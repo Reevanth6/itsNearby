@@ -1028,15 +1028,15 @@ Remove a story's section once its items are done.
     optional: for ux-localization. The reply sends the files whose `createdAt` is after the latest INFO_REQUESTED
     step (`ProviderClaim.filesSinceRequest`). Each form says "This claim has changed" in its own line, beside its
     buttons; the screen's line is at the top of a long list.
-  - **Not built:** removing a file (API-40.19b), files in an appeal, and cleaning a PDF's embedded images (a
-    follow-up for security-privacy and the product owner). A screen left mid-upload loses the file's key, so the
+  - **Not built:** removing a file (API-40.19b), files in an appeal, and cleaning a PDF's embedded images (not
+    in R0, DEC-063). A screen left mid-upload loses the file's key, so the
     same pick again spends one more of the day's 20 uploads.
   - **CI builds Android with JDK 21** (`ci.yml`, both mobile jobs): AGP 9's release lint calls Java 21 APIs and
     crashed on `image_picker_android` under 17. The app's bytecode stays at 17. The Windows workstation has no
     Android SDK (`flutter doctor`), so an APK is built only on CI: a plugin with Android code is proven there.
   - **An account change stops the form's upload** (security S-18): `AddEvidence` binds the account when it starts
-    and listens to `providerAccountProvider`; a switch cancels the run and forgets the kept copy. Open for the
-    owner: S-21, a PDF's embedded images and XMP sent as they are, to accept and record for R0.
+    and listens to `providerAccountProvider`; a switch cancels the run and forgets the kept copy. A PDF goes with
+    its embedded images and metadata as it is, accepted for R0 (DEC-063, security S-21).
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
