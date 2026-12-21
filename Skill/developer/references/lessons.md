@@ -936,9 +936,9 @@ developer got wrong, and the check that would have caught it.
   it covered, search the deleted tests' names for review IDs (`S-n`, `BUG-nnn`) and write each again against the new
   code, seen failing. *(same review, S-17: m1 S-2's test went with `QuickStatusNotifier`)*
 - **A callback that outlives its screen goes when the screen goes.** Check: for each SnackBar action, timer or
-  listener a `State` hands to something longer-lived (the app's `ScaffoldMessenger`, a provider), find where it is
-  removed when the route is popped (not in `dispose`, where the messenger can't be changed), that it removes its
-  own item and not whatever is current, and that the callback itself checks `mounted` for a route removed without
-  a pop. Test each: leave with and without edits, a second item shown, a route replaced. *(architect hook reviews of
-  ST-054 m2b1, 2026-12-21: the copy's 10 s Undo stayed on Today and would have called `setState` on a disposed
-  editor; the first fix removed the messenger's current SnackBar and relied on the pop alone)*
+  listener a `State` hands to something longer-lived (the app's `ScaffoldMessenger`, a provider), give it an owner
+  with the screen's lifetime (a SnackBar on the screen's own `ScaffoldMessenger`, a timer cancelled in `dispose`)
+  rather than cleaning up on one way out, and test each way out: Back with and without edits, a route replaced.
+  *(architect hook reviews of ST-054 m2b1, 2026-12-21: the copy's 10 s Undo stayed on Today and would have called
+  `setState` on a disposed editor; the first fix cleaned up on the pop, then cleared the app messenger's current
+  SnackBar, which may be another screen's)*

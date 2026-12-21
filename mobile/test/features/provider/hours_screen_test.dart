@@ -253,7 +253,7 @@ void main() {
     expect(find.text('Undo'), findsNothing, reason: 'no older Undo queued behind it');
   });
 
-  testWidgets('an Undo left by a route removed without a pop does nothing', (tester) async {
+  testWidgets('a route removed without a pop takes its Undo with it', (tester) async {
     await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
     await tester.tap(find.text("Copy Monday's hours to every day"));
     await tester.pumpAndSettle();
@@ -266,10 +266,8 @@ void main() {
         );
     await tester.pumpAndSettle();
     expect(find.byType(HoursScreen), findsNothing);
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
+    expect(find.text('elsewhere'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
   });
 
   testWidgets('at 200 % text the choice is a list of radio buttons (UX SCR-MP-04)', (tester) async {
