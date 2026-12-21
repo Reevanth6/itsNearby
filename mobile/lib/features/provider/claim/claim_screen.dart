@@ -103,7 +103,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
           claim: claim,
           isBlocked: _isUploading || _isSending,
           onBusy: (isBusy) => setState(() => _isRemoving = isBusy),
-          onReRead: _reReadWithToday,
+          onReRead: _reReadAndWait,
         ),
         const SizedBox(height: 16),
         ClaimTimeline(history: claim.history),
@@ -180,6 +180,17 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     ref
       ..invalidate(myClaimsProvider)
       ..invalidate(myBusinessesProvider);
+  }
+
+  /// As [_reReadWithToday], ending once the claim's read does, whichever way it ends (a failed read
+  /// shows on the screen).
+  Future<void> _reReadAndWait() async {
+    _reReadWithToday();
+    try {
+      await ref.read(claimProvider(widget.claimId).future);
+    } on ApiProblem {
+      return;
+    }
   }
 
   /// APPROVED: the business is the caller's now; Today reads it again.

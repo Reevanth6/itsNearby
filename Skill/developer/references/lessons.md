@@ -1100,3 +1100,7 @@ developer got wrong, and the check that would have caught it.
   `implements`, run `flutter analyze` on the whole package (`lib` and `test`), not `flutter analyze lib`. *(ST-054
   m3c, 2026-12-22: `FakeEvidenceApi` lacked `removeEvidence`, and the full run lost the chain's tests to a
   compile error)*
+- **An action that re-reads stays busy until the re-read lands.** Check: where a child's action ends by asking the
+  screen to read again and then turns other buttons back on, the callback returns a `Future` the child awaits
+  before it says it is done, and a test holds the re-read and finds the other buttons still off. *(architect hook
+  review of ST-054 m3c, 2026-12-22: after a removal Send came back on while the claim still listed the file)*

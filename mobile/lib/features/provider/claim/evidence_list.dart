@@ -14,7 +14,8 @@ import 'claim_text.dart';
 /// its way, a withdrawal sent) or offline. [onBusy] tells the screen a removal is on its way, so
 /// its reply never names the file. The list says "File removed" in its own line, under its title
 /// (the screen's line is out of sight here), and a refusal under its file; [onReRead] reads the
-/// claim again once a file went, when the claim changed, or when the answer was lost.
+/// claim again once a file went, when the claim changed, or when the answer was lost, and the
+/// removal stays on its way until that read ends, so a reply never sends a file already gone.
 class EvidenceList extends ConsumerStatefulWidget {
   const EvidenceList({
     super.key,
@@ -27,7 +28,7 @@ class EvidenceList extends ConsumerStatefulWidget {
   final ProviderClaim claim;
   final bool isBlocked;
   final ValueChanged<bool> onBusy;
-  final VoidCallback onReRead;
+  final Future<void> Function() onReRead;
 
   @override
   ConsumerState<EvidenceList> createState() => _EvidenceListState();
@@ -97,9 +98,9 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
       await ref.read(evidenceApiProvider).removeEvidence(widget.claim.id, item.id);
       if (!mounted) return;
       setState(() => _result = AppLocalizations.of(context).mpClaimRemoved);
-      widget.onReRead();
+      await widget.onReRead();
     } on ApiProblem catch (problem) {
-      if (mounted) _onRefused(item, problem);
+      if (mounted) await _onRefused(item, problem);
     } finally {
       if (mounted) {
         setState(() => _removingId = null);
@@ -110,7 +111,7 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
 
   /// A 409: the team has seen it. A 422: the claim moved on. Anything else as it came. Each says
   /// why under the file; a 422 or a lost answer reads the claim again, so a file that went goes.
-  void _onRefused(ClaimEvidence item, ApiProblem problem) {
+  Future<void> _onRefused(ClaimEvidence item, ApiProblem problem) async {
     final strings = AppLocalizations.of(context);
     final isChanged = problem.status == _unprocessableStatus;
     final text = switch (problem.status) {
@@ -119,7 +120,7 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
       _ => claimFailureTextOf(strings, problem),
     };
     setState(() => _refusal = (evidenceId: item.id, text: text));
-    if (isChanged || problem.mayHaveHappened) widget.onReRead();
+    if (isChanged || problem.mayHaveHappened) await widget.onReRead();
   }
 }
 

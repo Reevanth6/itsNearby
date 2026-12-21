@@ -1037,6 +1037,9 @@ Remove a story's section once its items are done.
 - **m3c: removing a file** (`mobile/lib/features/provider/claim/evidence_list.dart`; API-40.19b; design §9.9;
   DEC-064; 2026-12-22). The list moved out of `claim_sections.dart` and became stateful: it holds the removal's id,
   its "File removed" line and a refusal; the screen only learns a removal is on its way (Send and Withdraw wait).
+  - **A removal stays on its way until the claim's re-read ends** (`onReRead` returns a `Future`), so Send can't
+    reply with a file already gone. A re-read that fails keeps the old claim on the screen, as every failed re-read
+    does; a reply naming the removed file is then refused (422) and read again.
   - **The claim screen's files are below the forms in a lazy `ListView`**, so a test of them sets a tall surface
     (`claim_evidence_removal_test.dart`'s `_open`), or the rows aren't built.
   - **No confirmation before Remove**, as on the web; a mis-tap costs one of the day's 20 uploads to put it back.

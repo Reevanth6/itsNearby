@@ -102,6 +102,57 @@ void main() {
     expect(_remove, findsNothing);
   });
 
+  testWidgets('after a removal, Send waits until the claim is read again (no file already gone)', (
+    tester,
+  ) async {
+    final reRead = Completer<Object?>();
+    var isGone = false;
+    await _open(
+      tester,
+      answer: (_) => isGone ? reRead.future : requestedClaim(),
+      answers: {
+        removePath(): (_) {
+          isGone = true;
+          return const FakeResponse(204);
+        },
+      },
+    );
+
+    await tester.pumpAndSettle();
+    await tester.tap(_remove);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('File removed'), findsOneWidget);
+    expect(_isOn(tester, _send), isFalse, reason: 'the claim still lists the file');
+    expect(_isOn(tester, _withdraw), isFalse);
+    reRead.complete(requestedClaim(isSinceGone: true));
+    await tester.pumpAndSettle();
+    expect(_isOn(tester, _send), isTrue);
+    expect(_remove, findsNothing);
+  });
+
+  testWidgets('a re-read that fails after a removal still ends the removal', (tester) async {
+    var isGone = false;
+    await _open(
+      tester,
+      answer: (_) => isGone ? const FakeResponse(500, {'code': 'internal'}) : requestedClaim(),
+      answers: {
+        removePath(): (_) {
+          isGone = true;
+          return const FakeResponse(204);
+        },
+      },
+    );
+
+    await tapAndSettle(tester, _remove);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('File removed'), findsOneWidget);
+    expect(find.textContaining('went wrong'), findsNothing, reason: 'the removal itself was fine');
+    expect(_isOn(tester, _send), isTrue, reason: 'a reply to a file gone is refused and re-read');
+  });
+
   testWidgets('a file the team has seen (409) says so under it and reads nothing again', (
     tester,
   ) async {
@@ -138,6 +189,32 @@ void main() {
 
     expect(find.text("This claim has changed. Here's the latest."), findsOneWidget);
     expect(claimReads(app), readsBefore + 1);
+  });
+
+  testWidgets('after a 422, Send waits too until the claim is read again', (tester) async {
+    final reRead = Completer<Object?>();
+    var isRefused = false;
+    await _open(
+      tester,
+      answer: (_) => isRefused ? reRead.future : requestedClaim(),
+      answers: {
+        removePath(): (_) {
+          isRefused = true;
+          return const FakeResponse(422, {'code': 'invalid_state_transition'});
+        },
+      },
+    );
+
+    await tester.pumpAndSettle();
+    await tester.tap(_remove);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text("This claim has changed. Here's the latest."), findsOneWidget);
+    expect(_isOn(tester, _send), isFalse);
+    reRead.complete(requestedClaim());
+    await tester.pumpAndSettle();
+    expect(_isOn(tester, _send), isTrue);
   });
 
   testWidgets('a lost answer says so and reads the claim again: a file that went goes', (
