@@ -56,7 +56,35 @@ const newBranch: NewBranch = {
   pincode: "560011",
 };
 
+const radius = {
+  kind: "RADIUS",
+  radiusKm: 5,
+  localityIds: null,
+  aroundLocalityId: "loc-1",
+  aroundLocality: { id: "loc-1", name: "Jayanagar", nameKn: null },
+};
+const listed = {
+  kind: "LOCALITIES",
+  radiusKm: null,
+  localityIds: ["loc-2"],
+  aroundLocalityId: null,
+  localities: [{ id: "loc-2", name: "Koramangala", nameKn: "ಕೋರಮಂಗಲ" }],
+};
+const phone = { kind: "PHONE", value: "+919876543210", isPrimary: true, isPublic: true };
+
 describe("the branch's read and writes", () => {
+  it("ST-053 c2: reads a branch's areas, named or not, and its contacts", async () => {
+    const drawn = { kind: "POLYGON", radiusKm: null, localityIds: null, aroundLocalityId: null };
+    const unnamed = { ...listed, localities: null, aroundLocality: null };
+    const email = { kind: "EMAIL", value: "a@b.in", isPrimary: true, isPublic: false };
+    const branch = aProviderBranch({
+      serviceAreas: [radius, unnamed, drawn],
+      contacts: [phone, email],
+    });
+    auth.getWithSession.mockResolvedValue(json(branch));
+    expect(await readBranch("b", guard)).toEqual({ status: "found", value: branch });
+  });
+
   it("S-56: reads a branch by its escaped id with the page's guard", async () => {
     auth.getWithSession.mockResolvedValue(json(aProviderBranch()));
     expect(await readBranch("a/b", guard)).toEqual({ status: "found", value: aProviderBranch() });
@@ -161,6 +189,38 @@ describe("the branch's read and writes", () => {
     [
       "a private address without line 1",
       { ...aProviderBranch(), privateAddress: { pincode: "5" } },
+    ],
+    ["no service areas (c2)", { ...aProviderBranch(), serviceAreas: undefined }],
+    ["no contacts (c2)", { ...aProviderBranch(), contacts: null }],
+    ["an area that isn't one", { ...aProviderBranch(), serviceAreas: [1] }],
+    ["an area without a kind", { ...aProviderBranch(), serviceAreas: [{ ...radius, kind: 1 }] }],
+    ["a radius of text", { ...aProviderBranch(), serviceAreas: [{ ...radius, radiusKm: "5" }] }],
+    [
+      "locality ids of numbers",
+      { ...aProviderBranch(), serviceAreas: [{ ...listed, localityIds: [1] }] },
+    ],
+    [
+      "a centre id of a number",
+      { ...aProviderBranch(), serviceAreas: [{ ...radius, aroundLocalityId: 1 }] },
+    ],
+    [
+      "named localities unnamed",
+      { ...aProviderBranch(), serviceAreas: [{ ...listed, localities: [{ id: "l" }] }] },
+    ],
+    [
+      "a centre unnamed",
+      { ...aProviderBranch(), serviceAreas: [{ ...radius, aroundLocality: { id: "l" } }] },
+    ],
+    ["a contact that isn't one", { ...aProviderBranch(), contacts: ["+919876543210"] }],
+    ["a contact without a kind", { ...aProviderBranch(), contacts: [{ ...phone, kind: null }] }],
+    ["a contact without a value", { ...aProviderBranch(), contacts: [{ ...phone, value: 9 }] }],
+    [
+      "a contact with no primary flag",
+      { ...aProviderBranch(), contacts: [{ ...phone, isPrimary: "y" }] },
+    ],
+    [
+      "a contact with no public flag",
+      { ...aProviderBranch(), contacts: [{ ...phone, isPublic: undefined }] },
     ],
   ])("warns of and refuses a branch that is %s", async (_, body) => {
     auth.getWithSession.mockResolvedValue(json(body));

@@ -9,7 +9,7 @@ import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { attentionOf, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
-import { claimPath } from "./paths";
+import { branchPath, claimPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
@@ -94,6 +94,7 @@ function Attention(props: {
   onRetry: () => void;
 }) {
   const { locale } = useProviderLocale();
+  const { business } = useBusiness();
   const pathname = usePathname();
   const { branches } = props;
   if (branches === null) return <LoadingState onRetry={props.onRetry} />;
@@ -102,7 +103,11 @@ function Attention(props: {
   }
   const now = new Date();
   const rows = branches.value.flatMap((branch) =>
-    attentionOf(branch, locale).map((text) => ({ key: `${branch.id}:${text}`, text })),
+    attentionOf(branch, locale).map((text) => ({
+      key: `${branch.id}:${text}`,
+      text,
+      href: branchPath(business.id, branch.id),
+    })),
   );
   const recent = branches.value.flatMap((branch) => {
     const text = recentlyEndedOf(branch, now, locale);
@@ -116,7 +121,9 @@ function Attention(props: {
       ) : (
         <ul>
           {rows.map((row) => (
-            <li key={row.key}>{row.text}</li>
+            <li key={row.key}>
+              <Link href={row.href}>{row.text}</Link>
+            </li>
           ))}
         </ul>
       )}

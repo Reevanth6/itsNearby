@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { englishBranchSettings, kannadaBranchSettings } from "./copy-branch-settings";
 import { englishBranches, kannadaBranches } from "./copy-branches";
 import { englishClaims, kannadaClaims } from "./copy-claims";
 import { englishProvider, isProviderCopyKey, kannadaProvider, tp } from "./copy-provider";
@@ -16,6 +17,7 @@ describe("the provider copy", () => {
     ["slice b's", englishProvider, kannadaProvider],
     ["slice f's", englishClaims, kannadaClaims],
     ["slice c's", englishBranches, kannadaBranches],
+    ["slice c2's", englishBranchSettings, kannadaBranchSettings],
   ])("has every one of %s keys in both languages, with the same placeholders", (_, en, kn) => {
     const kannadaTable = kn as Record<string, string>;
     expect(Object.keys(kannadaTable).sort()).toEqual(Object.keys(en).sort());
@@ -27,7 +29,9 @@ describe("the provider copy", () => {
   });
 
   it("shares no key between the tables, so none hides another's words", () => {
-    const tables = [englishProvider, englishClaims, englishBranches].map(Object.keys);
+    const tables = [englishProvider, englishClaims, englishBranches, englishBranchSettings].map(
+      Object.keys,
+    );
     const keys = tables.flat();
     expect(new Set(keys).size).toBe(keys.length);
   });

@@ -158,10 +158,12 @@ export function serverProblems(fields: readonly FieldProblem[], locale: Locale):
   return problems;
 }
 
-// 01 §4.4, §33.3: the location refusals the API names by code.
+// 01 §4.4, §33.3: the location and service-area refusals the API names by code. A missing
+// boundary's message names the locality in English only, so the line here names none (§35).
 const REFUSAL_LINES: Readonly<Record<string, ProviderCopyKey>> = {
   location_accuracy_too_low: "wp.branch.gpsTooFar",
   coverage_outside_service_region: "wp.branch.outsideRegion",
+  locality_boundary_missing: "wp.area.boundaryMissing",
   branch_limit_reached: "wp.branch.limitReached",
 };
 
