@@ -1070,3 +1070,8 @@ developer got wrong, and the check that would have caught it.
   already holds what an earlier step made (a completed upload, a used ticket); if so, keep its id and resume
   there, and a test fails only the last step and counts the earlier calls. *(same review: an attach that failed
   sent the whole file again under a used ticket)*
+- **A new Android plugin is proven by CI's APK build before the PR is called ready.** Check: after adding a Flutter
+  plugin with Android code, push the branch early and wait for CI's `mobile` job (its debug and release APK steps)
+  before calling the PR ready; the workstation has no Android SDK, and the tests never compile or lint a plugin's
+  Android sources. *(CI on ST-054 m3b, PR #172, 2026-12-21: AGP 9's lint crashed on `image_picker_android` under JDK
+  17, as it calls Java 21's `List.removeLast`; CI moved to JDK 21)*
