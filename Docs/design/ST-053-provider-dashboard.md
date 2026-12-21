@@ -3321,3 +3321,188 @@ What §33.10's c1 half became, and where the build departs from it.
 12. **Architect hook review** of the commit: APPROVE WITH CHANGES. Both MINOR findings fixed in the next commit:
     a refused hide reads the branch again only for a 412 or "not published", and `amend` is the tested function
     `amended`, which leaves a read that holds no branch as it is. The two cast NITs are not taken (developer notes).
+
+## 36. Slice d plan: hours, holidays and live status on the web (2026-12-21)
+
+SCR-WP-07 and SCR-WP-08 (02 §8, "as in MP-04, plus Apply to all branches"), AC-d1 to AC-d14 (§13), the UX spec
+of §12 (M6, M7, M8, N4, N9 to N11, q7, q12). Web only: API-40.10, 40.11, 40.12, the schedule read and the
+live-status options are built (slices a1, a2; ST-054 backend). No backend change is planned.
+
+### 36.1 Routes and reads
+
+1. `/provider/b/{businessId}/branches/{branchId}/hours` (SCR-WP-07) and `…/status` (SCR-WP-08), linked from the
+   branch page (a "Hours and holidays" and a "Live status" link under the heading). Both sit under the console
+   layout, so they remount on a person change (S-56, as c1), and both show "not found" when the branch's
+   `businessId` isn't the shell's business (S-57).
+2. The hours page reads API-40.7 (version, `regularHours`, `specialHours` from today on), keyed by person and
+   branch as the branch page is; the status page reads `GET …/schedule` (version, `liveStatus` with `isCurrent`,
+   `liveStatusTag`, `isOpenNow`, `untilClosingEndsAt`) and `GET /v1/provider/live-status-options` once.
+
+### 36.2 Weekly hours (AC-d1 to AC-d5, M6)
+
+3. One section per kind: Opening always; Service and Emergency when the branch has any, else an "Add service
+   hours" / "Add emergency hours" button. Per day a `fieldset` with the weekday as `legend` and a radio group:
+   Closed / Open at set times / Open 24 hours (saved as 00:00–24:00, read back as 24 hours). Up to 3 ranges a day,
+   each two native time inputs with an echo ("9:00 AM – 2:00 AM next day", `hours-text.ts`), Remove, and "Add
+   hours for {day}" disabled at 3 with its hint. "Copy Monday's hours to Tuesday–Friday" and "…to all days", each
+   followed by a status line with Undo.
+4. Save is per kind. API-40.10 replaces the whole schedule, so the body is the edited kind's draft plus the other
+   kinds as last read (never another kind's unsaved draft), with `If-Match` of the version read; the answer is a
+   whole `ProviderBranchDto` and replaces the read (its version, as c1's m1). 412 keeps the draft with the c1
+   banner and "Reload the latest".
+5. Checked on the page first, mirroring `BranchHoursRules` (a rule changed in one must change in the other): an
+   incomplete range, the same open and close, more than 3 a day, and overlaps within a kind on the week's circle
+   (an overnight part counts against the next day, Sunday's into Monday; touching ranges don't overlap). An error
+   summary takes focus; each range has `aria-invalid` and its error. A 400's `errors[]` (`regular[i]`) maps back to
+   the range sent at index i (the body keeps an index → range map), so AC-d4 holds even if the page's check misses.
+
+### 36.3 Holidays and special hours (AC-d6 to AC-d8, N4, N10, q12)
+
+6. The list is API-40.7's `specialHours` (today on). Delete (API-40.11 DELETE) is offered only for a row that
+   starts today or later; one that started before today is history (the API's 409), shown without Delete. A delete
+   shows "Removed" with Undo, which adds the same row again with a new key.
+7. Add: from and to dates (to ≤ `MaxDaysAhead` days ahead, read as 365 in copy), kind (Closed all day / Different
+   hours / Emergencies only), times unless closed, "Note for customers (optional)" (≤ 200, the hint not to type a
+   phone number; `contact_details_not_allowed` maps to the note). POST with an Idempotency-Key kept per branch and
+   per form content, so a retry after a lost answer never adds twice and a changed form is a new key.
+8. "Also add to other branches": a checkbox revealing API-40.6b's other branches of this business, all ticked,
+   with name and locality. 40.6b lists only the branches the caller holds a role on (a manager sees theirs, AC-d8);
+   a branch they may not edit answers 404 and is reported as "you can't edit this branch". The current branch is
+   sent first and reported apart; the others one at a time (≤ 50, q12's client loop, architect §10). The result is
+   a `role="status"` summary with focus on its heading: "Added to all {n} branches" / "Added to {done} of {total}
+   branches" with each failure and its reason (409 overlap with a link to that branch's hours page, 404 no access,
+   network or 5xx couldn't reach), and "Try again for these" re-sends only the retryable ones with their own keys.
+
+### 36.4 Live status (AC-d9 to AC-d13, M7, N11, q7)
+
+9. The current line: active, "{status} until {time}"; none, "No status set. Customers see only your hours.";
+   expired, the `trust.notRecentlyConfirmed` treatment "Not recently confirmed (last: {status}, {time})". A timer
+   set at the server's `expiresAt` flips the line to expired and unpresses the button without a read (M7); the page
+   reads again on window focus.
+10. "For how long?": the options' durations (1, 2 default, 4 h) each with its end time from the page's clock (an
+    estimate; the line after a set uses the server's `expiresAt`), and "Until closing ({time})" from
+    `untilClosingEndsAt`, disabled with its reason when null (AC-d10). Never 24 h (q7).
+11. Three large buttons (Available, Busy, Unavailable), `aria-pressed` only on the current one while current. A tap
+    sends API-40.12 PUT with `If-Match` of the read's `liveStatusTag` and an Idempotency-Key kept per (tag, status,
+    duration) until an answer, so a retry after a lost answer replays (the API answers a replay before the
+    precondition); the answer's `tag` replaces the read's. Clear sends DELETE with the tag. 412 reads the schedule
+    again and says it changed elsewhere; 429 says when to try again (Retry-After); 422 maps "not open now" and "not
+    shown"; offline: "Couldn't save – try again", nothing queued (AC-d13).
+12. Disabled with the reason (N11): a business that is temporarily closed or not managed, a branch that isn't
+    published, and the browser offline. AC-d12's "not offered" for an unmanaged business: the controls are
+    replaced by the reason.
+
+### 36.5 Shared, at the same moment, on failure
+
+13. State kept on the client: the drafts, the version, the tag and the keys, each in component state only (no
+    storage), dropped on unmount; another person signing in remounts the page (S-56). Writes go through
+    `useBranchWrites` (one at a time, the page's guard, late answers dropped). The bulk loop stops when the page
+    unmounts (the guard aborts) and reports the rest as not sent.
+14. Two tabs: the version (hours) and the tag (status) make the second save a 412; special hours have no version,
+    so two adds of overlapping dates get one 409 (the API's lock), reported as "already has".
+15. Copy in a new `copy-branch-hours.ts` (`wp.hours.*`, `wp.status.*`), EN and KN (DEC-031 drafts), times through
+    `hours-text.ts` (N9). No analytics event: the web has no event client yet (N8 stays for the analytics story).
+
+### 36.6 Tests and size
+
+16. Unit: the hours checks (each rule, overnight, Sunday into Monday, touching), the body for one kind, the
+    `errors[]` mapping, the key per branch and content, the status's end times and expiry timer. Page tests for
+    every AC, each review ID, the 412 and late answers. One e2e per page on the built site. 100 % lines and
+    branches; each new test seen to fail.
+17. About 2,000 lines of code and tests, one PR.
+
+### 36.7 Questions for the review
+
+- Is per-kind Save with the other kinds sent as last read right, or one Save for all kinds?
+- Is the Undo of a delete (a new POST) acceptable, given it can fail on a limit or an overlap added meanwhile?
+- Does the bulk add need anything beyond 40.6b's list and the per-branch 404 to stay inside the caller's branches?
+
+### 36.8 Plan reviews (2026-12-21) and the plan after them (binding for slice d)
+
+Architect: APPROVE WITH CHANGES, D-A1 to D-A4 MAJOR, D-A5 to D-A10 MINOR, D-A11 NIT. Security
+(`Docs/security/reviews/ST-053.md`, slice d plan): APPROVE WITH CHANGES, S-67 and S-68 MEDIUM, S-69 to S-72 LOW. No
+finding needs the owner, and none asks for backend work. What changes in §36.1 to §36.5:
+
+1. **Reads (D-A10, S-69).** Both pages read `GET …/schedule`, not API-40.7: the same version and roles, and no
+   address. The schedule names no business, so S-57 is checked against API-40.6b for the route's business: a
+   branch not in that list is "not found". The list also gives the branch's status (N11) and the bulk targets. The
+   hours PUT's answer (a whole `ProviderBranchDto`) is projected to the hours before it reaches state.
+2. **The version after a holiday write (D-A1).** API-40.11's POST and DELETE move the branch version, which CORS
+   doesn't let the web read (the `ETag`), so each such write to this branch reads the schedule again. A kind's draft
+   is flagged as changed elsewhere only when its saved ranges differ from the ones the draft started from.
+3. **Lost hours answer (D-A9).** A 412 on an hours save reads the schedule again; when the kind's ranges equal the
+   draft, it was saved and says so.
+4. **Delete and end early (D-A2, S-72).** A row from today or later: "Delete", then Undo (a new POST, new key; a
+   refusal is said by the row). A row that has started: "End early" (the API sets its end to yesterday), no Undo. A
+   retried delete answered 404 or 409 counts as done.
+5. **Special-hours keys (D-A4, S-68).** A random key per branch per attempt, never from the content, kept with
+   the exact row sent until a definite answer: dropped on any 2xx or 4xx, kept on a network failure, a 5xx, a 429
+   or `idempotency_in_progress`; "Try again" reuses a branch's unanswered key; a changed form drops every key.
+6. **The bulk loop (D-A5, D-A6, S-67, S-70).** One `run` and one guard for the whole loop, checked before each
+   send. Targets only from 40.6b's answer for the route's business, without the current branch, deduplicated,
+   at most 50; the button names the count. The current branch goes first; when it is refused for anything but
+   "couldn't reach" (an invalid or public-note refusal would hit every branch alike), nothing more is sent. 409s
+   by code: `conflict` is "already has", `idempotency_in_progress` retryable, `idempotency_key_reused` "couldn't
+   save"; 422 `special_hours_limit_reached` named. A 429 or 401 stops the loop and the rest are "not sent". "Try
+   again for these" re-sends the unreached, the not sent and the overlaps (AC-d7: a clash removed meanwhile can
+   then succeed); no access is not retried.
+7. **The note (S-71).** A single-line input, `maxLength` 200; the hint and refusal name phone numbers, emails and
+   line breaks. Notes are shown inside `<bdi>`, never logged. Backend follow-up for ST-086: refuse format
+   characters (`Cf`) too.
+8. **Live status (D-A3, D-A7, D-A8, D-A11, S-67).** A Clear reads the schedule again (its tag changes, and 204
+   brings none). Clear stays while a status exists even when setting is blocked. The expiry timer runs from the
+   answer's arrival plus `expiresAt − setAt` after a set, from `expiresAt` after a read; it is reset on each answer
+   and cleared on unmount; the page reads again on focus and on `visibilitychange`. A 429 says "try again within
+   {n} minutes" from Retry-After (an upper bound), never a clock time; a 409 in progress says to try again in a
+   moment. "Until closing" says "closed now" when `isOpenNow` is false and "no opening hours" when null. The
+   expired line reads "Not recently confirmed (last: {status}, set {n} h ago)".
+9. **Tests added by the reviews:** a holiday add then an hours save (no 412); Clear then Set (no 412); add, delete,
+   add again (a new key); a lost answer then a retry (the same key); a 429 on branch 3 of 5 (nothing to 4 and 5); a
+   refused note on the current branch (nothing to the others); a person change mid-loop; the three 409s; an id
+   outside the list never sent; end early (no Undo); a U+202E note isolated; and the e2e scan of both routes'
+   DOM, storage, URL and console for the private address.
+
+## 37. Slice d as built (2026-12-21)
+
+1. **Reads** (§36.8 item 1). `ScheduleGate` reads `GET …/schedule` (no address, S-69) and API-40.6b for the
+   route's business; a branch missing from the list is not found (S-57). `useKeyedRead` keys each read by person
+   and branch and drops a late answer (S-56, m6). Every answer is copied field by field in `branch-hours-api.ts`.
+2. **Weekly hours** (AC-d1 to AC-d5, M6). `/provider/b/{id}/branches/{branchId}/hours`: one `WeekSection` per kind
+   (opening always; service and emergency when present or added), each day a fieldset with closed, 24 hours or up
+   to 3 ranges, an overnight close echoed as "next day" and `24:00` shown as `00:00` (N9). Copy Monday to
+   Tuesday–Friday or to all days, with Undo. `weekProblems` mirrors `BranchHoursRules` on the week circle; the
+   error summary takes focus, and the API's `errors[]` land on their range (`apiProblems`). Save sends this kind's
+   draft and the other kinds as read, with the version read; a 412 reads again and counts as saved when the kind
+   held (D-A9). A draft is flagged as changed elsewhere only when its saved ranges moved (D-A1).
+3. **Holidays and special hours** (AC-d6 to AC-d8). `SpecialList` deletes a coming row with Undo (a new POST and
+   key) or ends a started one early with none (D-A2); a 404 or a `conflict` 409 on delete counts as done. Each
+   holiday write reads the schedule again for the version it moved (D-A1). Notes are shown in `<bdi>` (S-71).
+4. **Adding to several branches** (§36.8 items 5 and 6). `SpecialAddForm` offers this branch's other branches
+   from 40.6b's list, all ticked, at most 50 (S-70); the button names the count. `addToBranches` sends in one
+   write with one guard, this branch first, checks the guard before each send, and stops on a 429, a sign-out or
+   a refusal of this branch other than "couldn't reach" (S-67). Keys are random per branch and attempt, kept with
+   the exact body until a definite answer (D-A4, S-68). The results report this branch apart, the others in
+   summary, a View link for overlaps and "Try again" for the unreached, the not sent and the overlaps.
+5. **Live status** (AC-d9 to AC-d13, M7, N11, q7). `/provider/b/{id}/branches/{branchId}/status`: the current,
+   none or "not recently confirmed (last: {status}, set {n} h ago)" line; 1, 2 or 4 hours with their end times,
+   the options' default chosen, and "Until closing ({time})" disabled with "closed now" or "no opening hours".
+   Available, Busy and Unavailable are `aria-pressed` only while current. A set sends `If-Match` on the tag read
+   and a key kept per (tag, change) until an answer; a Clear, a 412 and a 422 read the schedule again (D-A3).
+   `useLiveClock` times the end from the answer's arrival plus `expiresAt − setAt` (D-A8), ticks each minute for
+   the end times, reads again on focus and `visibilitychange` (not while a write is on its way) and follows
+   `online`/`offline`. Setting is blocked with the reason for an unmanaged or closed business, an unpublished
+   branch and the browser offline; Clear stays while a status exists (D-A7). A 429 says "within {time}".
+6. **Branch page.** Links to "Hours and holidays" and "Live status" under the name.
+7. **Copy** in `copy-branch-hours.ts` (`wp.hours`, `wp.special`, `wp.status`, `wp.branch.*Link`); the status
+   names reuse `wp.status.AVAILABLE`, `BUSY` and `UNAVAILABLE`. KN DEC-031 drafts. `TextInput` takes `type`,
+   `min`, `max` and `maxLength`.
+8. **Tests.** Web unit suite at 100 % line and branch coverage (2,890 tests); e2e 164 passed, among them
+   `provider-hours.spec.ts` (each page at 360 px, with the private address scanned for in the DOM, storage, URL
+   and console). Every new test was broken and seen to fail (109 cases across the API, the form rules, the
+   bulk loop, the keys, both pages and the clock); the status e2e failed with the re-read after Clear removed.
+9. **Found while testing.** A set followed by a read that showed no status drew the raw "Customers now see"
+   template; the line is now empty. The two page titles lacked " – itsNearby".
+10. **Follow-up for ST-086** (S-71): refuse format characters (`Cf`) in notes on the API.
+11. **Security code review** (`Docs/security/reviews/ST-053.md`, slice d): APPROVE WITH CHANGES, S-73 and S-74 LOW,
+    both fixed in d: a form change takes back "Try again" with the keys, and the note refuses C1 controls as the API
+    does, with a hint naming emails and line breaks.

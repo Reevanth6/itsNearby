@@ -17,6 +17,11 @@ export function TextInput(props: {
   problem: string | undefined;
   isDisabled: boolean;
   inputMode?: "numeric" | "decimal" | "tel" | "email";
+  /** A native date or time picker (slice d); text otherwise. */
+  type?: "date" | "time";
+  min?: string;
+  max?: string;
+  maxLength?: number;
   lang?: "kn";
   onChange: (value: string) => void;
 }) {
@@ -34,7 +39,10 @@ export function TextInput(props: {
       {props.hint !== undefined && <p id={hintId}>{props.hint}</p>}
       <input
         id={id}
-        type="text"
+        type={props.type ?? "text"}
+        min={props.min}
+        max={props.max}
+        maxLength={props.maxLength}
         value={props.value}
         inputMode={props.inputMode}
         lang={props.lang}

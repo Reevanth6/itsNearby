@@ -1,4 +1,9 @@
 import {
+  englishBranchHours,
+  kannadaBranchHours,
+  type BranchHoursCopyKey,
+} from "@/lib/copy-branch-hours";
+import {
   englishBranchSettings,
   kannadaBranchSettings,
   type BranchSettingsCopyKey,
@@ -120,7 +125,11 @@ export const englishProvider = {
 
 /** Slice b's keys, slice f's (copy-claims.ts) and slice c's (copy-branches.ts, c2's file). */
 export type ProviderCopyKey =
-  keyof typeof englishProvider | ClaimsCopyKey | BranchesCopyKey | BranchSettingsCopyKey;
+  | keyof typeof englishProvider
+  | ClaimsCopyKey
+  | BranchesCopyKey
+  | BranchSettingsCopyKey
+  | BranchHoursCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
 // (CS-31) back into one; this table is wrapped by hand.
@@ -239,8 +248,20 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
 };
 
 const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
-  en: { ...englishProvider, ...englishClaims, ...englishBranches, ...englishBranchSettings },
-  kn: { ...kannadaProvider, ...kannadaClaims, ...kannadaBranches, ...kannadaBranchSettings },
+  en: {
+    ...englishProvider,
+    ...englishClaims,
+    ...englishBranches,
+    ...englishBranchSettings,
+    ...englishBranchHours,
+  },
+  kn: {
+    ...kannadaProvider,
+    ...kannadaClaims,
+    ...kannadaBranches,
+    ...kannadaBranchSettings,
+    ...kannadaBranchHours,
+  },
 };
 
 /** Whether a key built from an API value (a status, a role) is one this copy holds. */

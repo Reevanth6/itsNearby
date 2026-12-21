@@ -950,7 +950,7 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f and c1 merged; c2 on `st-053-slice-c2`, 2026-12-21)
+### ST-053 provider dashboard (slices a1 to f, c1 and c2 merged; d on `st-053-slice-d`, 2026-12-21)
 
 - **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
   not fixed there:**
@@ -1027,6 +1027,42 @@ Remove a story's section once its items are done.
     sheet's confirm casts `reason`; narrowing either would add a branch no user can reach (the search offers only
     localities; the button is disabled with no reason) against the 100 % gate.
 
+
+- **Slice d (design §37): weekly hours, holidays and special hours, and live status.**
+  - **Both pages read `GET …/schedule`, never API-40.7** (S-69): it holds no address. The schedule names no
+    business, so `ScheduleGate` checks the branch against API-40.6b for the route's business (S-57); a branch
+    missing there is "not found". Every answer is copied field by field (`branch-hours-api.ts`), so a field the
+    API adds never reaches the page until it is listed.
+  - **API-40.11's POST and DELETE move the branch version, and CORS doesn't expose `ETag`**, so after each
+    holiday write to this branch the page reads the schedule again (D-A1). A kind's hours draft is called
+    "changed elsewhere" only when its saved ranges differ from the ones it started from.
+  - **The hours PUT has no Idempotency-Key**: a 412 reads the schedule again, and if the kind's ranges equal the
+    draft it was saved by a lost answer (D-A9). `weekProblems` in `hours-form.ts` mirrors `BranchHoursRules` (the
+    week as a circle, `24:00`, overnight into the next day, 3 ranges a day); change both together.
+  - **Special-hours keys are random per branch per attempt, never derived from the content** (D-A4, S-68), kept
+    with the exact body until a definite answer: dropped on any 2xx or 4xx, kept on offline, 5xx, 429 and
+    `idempotency_in_progress`. A changed form drops every key. A row that has started is "End early" (the API
+    ends it yesterday), not "Delete", and has no Undo.
+  - **The bulk add is one write and one guard for the whole loop** (`special-add.ts`): the current branch first,
+    then at most 50 others from 40.6b's list. It stops on a 429 or a sign-out, and after the current branch is
+    refused for anything but "couldn't reach" (the same note would be refused everywhere).
+  - **The live-status tag after a Clear is unknown** (204 brings none), so a Clear, a 412 and a 422 read the
+    schedule again (D-A3). A set keeps its key per (tag, status, length) until an answer. The expiry timer runs
+    from the answer's arrival plus `expiresAt − setAt` after a set (D-A8), so a device clock that is off doesn't
+    end it early or late; the page reads again on focus and `visibilitychange`, but not while a write is on its way.
+  - **Setting is blocked, with the reason, for an unmanaged or closed business, an unpublished branch and the
+    browser offline** (`blockReasonOf`); Clear stays while a status exists (D-A7). Retry-After on 40.12 is an
+    upper bound (3600), so the line says "within".
+  - **Notes are shown inside `<bdi>`**, never logged (S-71). Backend follow-up for ST-086: refuse format
+    characters (`Cf`, e.g. U+202E) in notes too; today only control characters and contact details are refused.
+  - **Copy** is in `copy-branch-hours.ts` (`wp.hours`, `wp.special`, `wp.status`); the status labels reuse the
+    existing `wp.status.AVAILABLE`/`BUSY`/`UNAVAILABLE`. `TextInput` takes `type` (`date`/`time`), `min`, `max`
+    and `maxLength`.
+  - **No analytics event yet** (N8): the web has no event client; the analytics story adds it.
+  - **Known edges, accepted** (security review of d, outside security): a first delete answered 404 counts as
+    done; on "Try again" the stop-after-a-refusal rule follows the first target resent, which is the current branch
+    only when it is among them; a language switch remounts the page, dropping drafts and ending a bulk add under
+    way (rows not yet sent are not sent).
 
 - **Slice f (design §31): the web's claim wizard, claim page and CSP.**
   - **`NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGIN` is fixed at build** (default `http://localhost:9000`, the compose store).
