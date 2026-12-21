@@ -369,6 +369,13 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - **Two lists on one screen:** `scrollUntilVisible` refuses a screen with two `Scrollable`s (Results has the radius
   chips beside the list): pass `scrollable:`. For a lazy list of hundreds of cards, jump its controller to
   `maxScrollExtent` until the end is built (`results_screen_test.dart`, the 1,000 cap).
+- **Stopping a background `flutter test --coverage` doesn't stop the run** (Windows, Git Bash, 2026-12-21, ST-054
+  m3a). Ending the shell that started it leaves `flutter test` and its testers running; a second run started then
+  writes the same `coverage/lcov.info`, and to the same log if it was given one. Both reach the gate, so failures
+  and uncovered branches of the earlier code show up in the later run. Wait for a run to end (or find it in the task
+  list and end its `flutter_tester` processes) before starting another, and give each run its own log file.
+- **Riverpod 3 pauses a hidden route's providers.** Invalidating a provider that only a screen under the current
+  route watches does not read it again until that screen is in view; a test that counts its reads goes back first.
 - **Keep a fake answer under 50 KB in widget tests.** Dio decodes a larger JSON body in a background isolate, which
   never finishes under the test's fake clock: the screen stays on its skeletons. Serve many cards as pages (the
   1,000-cap test sends 50 pages of 20) (ST-036, 2026-12-12).
@@ -841,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a and m2b1 merged, #157, #161, #164 and #167; m2b2 on `st-054-m2b2`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1 and m2b2 merged, #157, #161, #164, #167 and #168; m3a on `st-054-m3`, 2026-12-21)
 
 - **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21), not fixed
   there:**
@@ -854,8 +861,8 @@ Remove a story's section once its items are done.
   - MINOR `hours_screen.dart` `build` → `_adopt`: `build` sets state as a side effect, safe only through the
     `_draft == null` guard; adopt the first `AsyncData` with `listenManual` in `initState`, or say why it is safe.
   - NIT: the HTTP status constants are declared in `hours_screen.dart`, `special_checks.dart` and `special_text.dart`
-    (move them beside `ApiProblem`); `special_days_screen.dart` imports `undoDuration` and `LoadFailed` from the
-    hours feature (move them to a shared provider file).
+    (move them beside `ApiProblem`); `special_days_screen.dart` imports `undoDuration` from the hours feature
+    (move it to a shared provider file; `LoadFailed` moved to `features/provider/common/` in m3a).
   - Follow-ups: the Undo of a delete makes a new key on each tap, so a retry after an unclear answer can add the row
     twice (note it with S-68); confirm that the hours tiles' `maySetLiveStatus` gate is meant to be the hours-edit
     permission (ST-053 a1 gives both to the same roles).
@@ -967,6 +974,26 @@ Remove a story's section once its items are done.
   - **The UX spec's kind names** ("Closed all day / Different hours / Emergencies only") differ from the web's keys
     the phone copied (Closed / Special hours / Emergency service only), which have Kannada drafts; the UX spec's
     "Also add to other branches" is not on the phone (N5).
+- **m3a: claim status** (`mobile/lib/features/provider/claim/`; SCR-MP-03; PO AC-m3.1, AC-m3.3, AC-m3.4, AC-m3.6,
+  AC-m3.7; 2026-12-21).
+  - **Reached from Today:** the verification card's Reply (INFO_REQUESTED), See details (REJECTED, and now a claim
+    being checked, so it can be withdrawn: `BeingChecked` carries the caller's claim id) and the attention list's
+    claim row. `openClaim` pushes `ClaimScreen`; the screen reads `claimProvider(claimId)`.
+  - **Finishing a draft and replying to a request still open the web** (`/provider/claims/{id}`): files and the
+    in-app reply are m3b, which needs the security review of uploads (S-9) first.
+  - **AC-m3.5 (CONFLICT_REVIEW) is not built:** the claim read has no conflict flag, and SM-02 has no such status,
+    so the phone shows an unknown status as sent, with no action. It needs an API field before it can be shown.
+  - **Withdraw and appeal keep their key until a definite answer** (`ApiProblem.mayHaveHappened`, S-68), which
+    special days now share: a withdrawal's key goes with the status it was sent from, an appeal's with its trimmed
+    reason. A 422, or a 409 to a withdrawal, means someone acted first: the claim is read again and says "This
+    claim has changed". The appeal screen pops `AppealOutcome.sent` or `.changed`.
+  - **The claim screen invalidates `myClaimsProvider` and `myBusinessesProvider`;** Today under it reads them again
+    once it is back in view (section 3: Riverpod pauses a hidden route's providers; tests use `leaveToToday`).
+  - **Two screens keep their own `_LoadFailed`** (`status/live_status_screen.dart`, `today/today_screen.dart`:
+    no-access and offline variants) beside the shared `common/load_failed.dart`. Whether they join it is open
+    (architect follow-up on m3a, 2026-12-21).
+  - **The appeal's limits are the server's** (`appealMinLength` 20, `appealMaxLength` 2000, after trimming);
+    the counter is `mpClaimCharacters`.
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
@@ -1014,6 +1041,15 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f, c1, c2 and d merged; e0 on `st-053-slice-e0`, 2026-12-21)
 
+- **Open for ST-053, from the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21), not fixed
+  there:**
+  - MINOR `OfferFieldRules.cs` `UnitRegex`: U+200C and U+200D are accepted anywhere, so a unit of joiners only
+    (`priceUnitKn` = U+200C) passes and shows as an empty unit (S-3, S-83). Require a letter or digit (a lookahead
+    such as `(?=.*[\p{L}\p{Nd}])`) and add a unit test for a joiner-only unit.
+  - NIT `VisibleText.cs`: the joiners as `const string`s instead of `((char)...).ToString()` on each call.
+  - Follow-ups: an admin editor for `attribute_definitions.enum_values` must write `enum_labels_en` and
+    `enum_labels_kn` in the same statement, or the new CHECKs answer 500; the `stockStatus` and `categoryId`
+    predicates have no index of their own (fine while a list is one branch's).
 - **Slice e0 (design §39, DEC-062): the catalog list's filters, enum labels and the control-character rule.**
   - **A stored text that holds a control or bidi character is refused when it is sent again**: rows written
     before e0 are not rewritten, and only the keys a PATCH sends are checked. The editor (e2) must send only

@@ -4,13 +4,14 @@ import '../../../core/browser.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../claim/claim_screen.dart';
 import 'today_rules.dart';
 import 'today_text.dart';
 
 /// SCR-MP-01's "Needs your attention ({count})" (AC-m1.6, AC-m1.7), in the web's order: the rows
 /// to fix (the count), then a claim waiting on the caller, then "Recently ended", which the
-/// heading doesn't count (web N6). The hours screen is m2, so "add opening hours" and a waiting
-/// location are information only in m1; a row that opens the web says so to TalkBack.
+/// heading doesn't count (web N6). The claim row opens SCR-MP-03 (m3a). "Add opening hours" and a
+/// waiting location are information only; a row that opens the web says so to TalkBack.
 class AttentionList extends StatelessWidget {
   const AttentionList({
     super.key,
@@ -50,10 +51,13 @@ class AttentionList extends StatelessWidget {
         if (count == 0) Text(strings.mpTodayAttentionNone),
         for (final item in items) _itemRow(context, strings, item, languageCode),
         if (claimInfo != null)
-          _WebRow(
-            icon: Icons.mark_email_unread_outlined,
-            text: strings.mpTodayAttentionClaimInfo(business.nameIn(languageCode)),
-            page: ProviderWebPages.claim(claimInfo),
+          ListTile(
+            minTileHeight: 48,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: Text(strings.mpTodayAttentionClaimInfo(business.nameIn(languageCode))),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openClaim(context, claimInfo),
           ),
         if (recentlyEnded.isNotEmpty) ...[
           const SizedBox(height: 8),
