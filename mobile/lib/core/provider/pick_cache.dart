@@ -47,7 +47,7 @@ class PickCache {
         if (await parent.exists()) await parent.delete(recursive: true);
       }
     } on Exception catch (error, stack) {
-      _reportWithoutPath(error, stack, 'while deleting a picked file');
+      reportWithoutPath(error, stack, 'while deleting a picked file');
     }
   }
 
@@ -66,13 +66,13 @@ class PickCache {
       }
     } on Exception catch (error, stack) {
       // A refused or missing cache: nothing of the session's is readable there either.
-      _reportWithoutPath(error, stack, 'while sweeping picked files');
+      reportWithoutPath(error, stack, 'while sweeping picked files');
     }
   }
 
   /// A file error's path holds the picked document's own name (security S-19, ARC-09.1): only
   /// its message and the system's error are reported.
-  static void _reportWithoutPath(Exception error, StackTrace stack, String context) => reportError(
+  static void reportWithoutPath(Object error, StackTrace stack, String context) => reportError(
     error is FileSystemException ? FileSystemException(error.message, '', error.osError) : error,
     stack,
     context,

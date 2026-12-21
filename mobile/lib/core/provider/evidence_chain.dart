@@ -46,9 +46,13 @@ final class UploadStillChecking extends UploadEnd {
 }
 
 final class UploadRefused extends UploadEnd {
-  const UploadRefused(this.problem);
+  const UploadRefused(this.problem, {this.mediaId});
 
   final UploadProblem problem;
+
+  /// Set when only the attach failed: the file is in the store, so Try again attaches it rather
+  /// than sending it again under a ticket already used (architect m3b review, S-51).
+  final String? mediaId;
 }
 
 /// The claim isn't what the screen shows (a 404, 409 or 422 on the attach): it is read again.
@@ -299,7 +303,10 @@ class EvidenceChain {
       // what the screen shows; it is read again and says what it now holds (§27.3).
       return switch (problem.status) {
         _conflictStatus || _unprocessableStatus || _notFoundStatus => const UploadClaimChanged(),
-        _ => _Ended.of(problem).end,
+        _ => switch (_Ended.of(problem).end) {
+          UploadRefused(:final problem) => UploadRefused(problem, mediaId: mediaId),
+          final end => end,
+        },
       };
     }
   }

@@ -99,7 +99,9 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
           addEvidence: AddEvidence(
             claim: claim,
             onReRead: _reReadWithToday,
-            onBusy: (isBusy) => setState(() => _isUploading = isBusy),
+            onBusy: (isBusy) {
+              if (mounted) setState(() => _isUploading = isBusy);
+            },
           ),
           reply: ReplyForm(
             claim: claim,

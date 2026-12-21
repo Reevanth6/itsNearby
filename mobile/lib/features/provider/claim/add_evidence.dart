@@ -63,6 +63,12 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
 
   @override
   void dispose() {
+    // Gone mid-run (the claim moved on): the screen's busy flag is cleared after this frame, as a
+    // parent can't be rebuilt while its tree is torn down (architect m3b review).
+    if (_uploads.isBusy) {
+      final onBusy = widget.onBusy;
+      WidgetsBinding.instance.addPostFrameCallback((_) => onBusy(false));
+    }
     _account.close();
     _uploads
       ..removeListener(_onUploadsChanged)

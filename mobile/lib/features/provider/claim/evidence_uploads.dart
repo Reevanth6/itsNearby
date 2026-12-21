@@ -34,7 +34,9 @@ class EvidenceUploads extends ChangeNotifier {
   /// A lost answer or a failure that may pass: Try again sends the same copy under the same key, so
   /// a ticket the API already gave comes back (S-51).
   bool get canRetry => _retryable != null;
-  EvidenceUpload? _retryable;
+
+  /// With a media id when only the attach failed: the copy is gone and Try again attaches.
+  ({EvidenceUpload request, String? mediaId})? _retryable;
 
   /// The scan took longer than A8's limit: Refresh asks again for the file already in the store.
   bool get canRefresh => _checking != null;
@@ -53,16 +55,17 @@ class EvidenceUploads extends ChangeNotifier {
 
   /// Sends the kept copy again, with its key.
   Future<UploadEnd> retry() {
-    final request = _retryable!;
+    final (:request, :mediaId) = _retryable!;
     _retryable = null;
-    return _run(request, (chain) => chain.upload(request));
+    if (mediaId == null) return _run(request, (chain) => chain.upload(request));
+    return _run(request, (chain) => chain.resume(request, mediaId), storedMediaId: mediaId);
   }
 
   /// Asks again whether the file in the store is ready, then attaches it.
   Future<UploadEnd> refresh() {
     final (:request, :mediaId) = _checking!;
     _checking = null;
-    return _run(request, (chain) => chain.resume(request, mediaId));
+    return _run(request, (chain) => chain.resume(request, mediaId), storedMediaId: mediaId);
   }
 
   /// Stops the run on its way; it ends as cancelled.
@@ -77,33 +80,48 @@ class EvidenceUploads extends ChangeNotifier {
     if (!_isDisposed) notifyListeners();
   }
 
+  /// [storedMediaId] is set for a run that starts from a file already in the store, whose copy is
+  /// gone.
   Future<UploadEnd> _run(
     EvidenceUpload request,
-    Future<UploadEnd> Function(EvidenceChain chain) work,
-  ) async {
+    Future<UploadEnd> Function(EvidenceChain chain) work, {
+    String? storedMediaId,
+  }) async {
     final cancelToken = _cancelToken = CancelToken();
     _lastEnd = null;
     _show(UploadStage.preparing, 0);
-    final end = await work(makeChain(cancelToken, _show));
+    UploadEnd end;
+    try {
+      end = await work(makeChain(cancelToken, _show));
+    } on Object catch (error, stack) {
+      // An error no step reads (a bug, a plugin's): reported without the copy's path, and the run
+      // still ends, so the form is usable again and the copy is kept or deleted (CS-12, CS-41).
+      PickCache.reportWithoutPath(error, stack, 'while sending a claim file');
+      end = const UploadRefused(UploadProblem.failed);
+    }
     _cancelToken = null;
-    await _keepOrForget(request, end);
+    await _keepOrForget(request, end, hasCopy: storedMediaId == null);
     _stage = null;
     _lastEnd = end;
     if (!_isDisposed) notifyListeners();
     return end;
   }
 
-  Future<void> _keepOrForget(EvidenceUpload request, UploadEnd end) async {
+  /// Keeps what a Try again or Refresh needs; the copy stays only for a Try again that sends it.
+  Future<void> _keepOrForget(EvidenceUpload request, UploadEnd end, {required bool hasCopy}) async {
     switch (end) {
-      case UploadRefused(problem: UploadProblem.connectionLost || UploadProblem.failed)
+      case UploadRefused(
+            problem: UploadProblem.connectionLost || UploadProblem.failed,
+            :final mediaId,
+          )
           when !_isDisposed:
-        _retryable = request;
+        _retryable = (request: request, mediaId: mediaId);
+        if (mediaId == null) return;
       case UploadStillChecking(:final mediaId) when !_isDisposed:
         _checking = (request: request, mediaId: mediaId);
-        await pickCache.forget(request.path);
       default:
-        await pickCache.forget(request.path);
     }
+    if (hasCopy) await pickCache.forget(request.path);
   }
 
   void _show(UploadStage stage, int percent) {
@@ -116,7 +134,8 @@ class EvidenceUploads extends ChangeNotifier {
     final kept = _retryable;
     _retryable = null;
     _checking = null;
-    if (kept != null) await pickCache.forget(kept.path);
+    // A copy kept with a media id was deleted already.
+    if (kept != null && kept.mediaId == null) await pickCache.forget(kept.request.path);
   }
 
   @override

@@ -1031,3 +1031,14 @@ developer got wrong, and the check that would have caught it.
   through one helper that empties the path (`PickCache._reportWithoutPath`), and a test throws an error holding a
   document's name and finds it in no report; the path holds the document's own name (ARC-09.1).
   *(same review, S-19)*
+- **A run's bookkeeping happens whatever the run throws.** Check: where state says "busy" (a stage, a token, a
+  kept file), the call it waits on sits in a `try` whose catch of `Object` reports it and ends the run like a
+  failure; a test makes the call throw an `Error` and finds the form usable again. *(architect hook review of
+  ST-054 m3b, 2026-12-21: an error the chain didn't read left the form busy for good and the copy undeleted)*
+- **A child that tells its parent "busy" says "not busy" when it goes.** Check: for each `onBusy`-style
+  callback, a test removes the child mid-run (the screen's state moves on) and finds the parent's buttons on;
+  the parent's callback checks `mounted`. *(same review)*
+- **Try again starts at the step that failed.** Check: for each step a retry repeats, ask whether the server
+  already holds what an earlier step made (a completed upload, a used ticket); if so, keep its id and resume
+  there, and a test fails only the last step and counts the earlier calls. *(same review: an attach that failed
+  sent the whole file again under a used ticket)*
