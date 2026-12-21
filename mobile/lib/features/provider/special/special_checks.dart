@@ -18,11 +18,8 @@ const maxNoteLength = 200;
 const _badRequestStatus = 400;
 const _conflictStatus = 409;
 const _unprocessableStatus = 422;
-const _tooManyRequestsStatus = 429;
-const _firstServerErrorStatus = 500;
 const _contactDetailsCode = 'contact_details_not_allowed';
 const _limitCode = 'special_hours_limit_reached';
-const _inProgressCode = 'idempotency_in_progress';
 const _overlapCode = 'conflict';
 
 /// A control character, as the API's `char.IsControl` refuses in the note: C0, DEL and C1
@@ -187,11 +184,6 @@ bool isOverlap(ApiProblem problem) =>
 bool isLimitReached(ApiProblem problem) =>
     problem.status == _unprocessableStatus && problem.code == _limitCode;
 
-/// Whether the add may have happened or may still happen (security ST-053 S-68): no answer, an
-/// answer the phone couldn't read, a 5xx, a 429 or a send still in progress. Its key is then kept
-/// with its body, so trying again can't add the row twice.
-bool mayStillBeAdded(ApiProblem problem) =>
-    problem.status == 0 ||
-    problem.status >= _firstServerErrorStatus ||
-    problem.status == _tooManyRequestsStatus ||
-    problem.code == _inProgressCode;
+/// Whether the add may have happened or may still happen: its key is then kept with its body, so
+/// trying again can't add the row twice (security ST-053 S-68).
+bool mayStillBeAdded(ApiProblem problem) => problem.mayHaveHappened;

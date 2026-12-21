@@ -55,6 +55,20 @@ class ApiProblem implements Exception {
     _ => const [],
   };
 
+  /// Whether an Idem write that met this problem may have been done, or may still be (security
+  /// ST-053 S-68): no answer, an answer the phone couldn't read, a 5xx, a 429 or a send still in
+  /// progress. A retry of it then sends the same Idempotency-Key with the same body, so it can't
+  /// happen twice; any other answer is definite, and the next attempt takes a new key.
+  bool get mayHaveHappened =>
+      status == 0 ||
+      status >= _firstServerErrorStatus ||
+      status == _tooManyRequestsStatus ||
+      code == _inProgressCode;
+
+  static const _firstServerErrorStatus = 500;
+  static const _tooManyRequestsStatus = 429;
+  static const _inProgressCode = 'idempotency_in_progress';
+
   @override
   String toString() => 'ApiProblem($status, $code)';
 }

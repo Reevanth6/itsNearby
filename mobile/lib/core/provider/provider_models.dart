@@ -4,6 +4,8 @@
 /// another type, fails to read (`readAnswer` turns that into an `ApiProblem`).
 library;
 
+export 'claim_models.dart';
+
 /// A role a caller holds on a business (API-40.1 `roles`, ARC-07.7). Unknown roles are dropped:
 /// they grant nothing the phone knows how to show.
 enum BusinessRole { owner, branchManager, catalogEditor }

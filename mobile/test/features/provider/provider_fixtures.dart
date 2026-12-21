@@ -193,3 +193,56 @@ Map<String, Object> intervalJson(
   String closesAt, {
   String kind = 'OPENING',
 }) => {'scheduleKind': kind, 'dayOfWeek': dayOfWeek, 'opensAt': opensAt, 'closesAt': closesAt};
+
+/// API-40.21's claim read (SCR-MP-03), a claim of an existing listing in review unless told
+/// otherwise. [history] is oldest first, as the API sends it.
+Map<String, Object?> claimDetailJson({
+  String id = 'claim-1',
+  String status = 'IN_REVIEW',
+  String claimType = 'CLAIM_EXISTING',
+  String relationship = 'OWNER',
+  List<Map<String, Object?>> evidence = const [],
+  List<Map<String, Object?>>? history,
+  String? decisionReasonCode,
+  String? decisionNote,
+  String? infoRequested,
+  bool isAppealable = false,
+  String? respondBy,
+  String? appealBy,
+  String? appealClosedReason,
+}) => {
+  'id': id,
+  'status': status,
+  'claimType': claimType,
+  'relationship': relationship,
+  'target': {'businessId': 'business-1', 'name': 'Ravi Stores'},
+  'requiredEvidence': ['GST_CERTIFICATE'],
+  'evidence': evidence,
+  'decisionReasonCode': decisionReasonCode,
+  'decisionNote': decisionNote,
+  'infoRequested': infoRequested,
+  'appealable': isAppealable,
+  'respondBy': respondBy,
+  'appealBy': appealBy,
+  'appealClosedReason': appealClosedReason,
+  'history':
+      history ??
+      [
+        {'status': 'SUBMITTED', 'at': '2026-12-18T04:30:00Z'},
+        {'status': status, 'at': '2026-12-19T11:33:00Z'},
+      ],
+  'createdAt': '2026-12-18T04:00:00Z',
+};
+
+Map<String, Object?> evidenceJson({
+  String id = 'evidence-1',
+  String evidenceType = 'GST_CERTIFICATE',
+  String status = 'SUBMITTED',
+  bool hasReference = false,
+}) => {
+  'id': id,
+  'evidenceType': evidenceType,
+  'status': status,
+  'hasReference': hasReference,
+  'createdAt': '2026-12-18T04:10:00Z',
+};

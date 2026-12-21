@@ -10,7 +10,10 @@ void main() {
 
     test('follows the business when the caller has no claim on it', () {
       expect(verificationOf(unverified, null), isA<NotSubmitted>());
-      expect(verificationOf(business(verificationStatus: 'PENDING'), null), isA<BeingChecked>());
+      expect(
+        verificationOf(business(verificationStatus: 'PENDING'), null),
+        isA<BeingChecked>().having((state) => state.claimId, 'claimId', isNull),
+      );
       expect(verificationOf(business(), null), isA<Verified>());
       expect(verificationOf(business(verificationStatus: 'REVOKED'), null), isA<Revoked>());
       expect(
@@ -35,7 +38,7 @@ void main() {
       for (final status in ['SUBMITTED', 'IN_REVIEW', 'APPEALED']) {
         expect(
           verificationOf(unverified, claim(status: status)),
-          isA<BeingChecked>(),
+          isA<BeingChecked>().having((state) => state.claimId, 'claimId', 'claim-1'),
           reason: status,
         );
       }

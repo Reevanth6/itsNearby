@@ -20,8 +20,12 @@ final class NotSubmitted extends Verification {
   const NotSubmitted();
 }
 
+/// Sent and waiting on the team; [claimId] is the caller's open claim, which they can open to
+/// follow or withdraw (AC-m3.4), or null when the business is pending without one.
 final class BeingChecked extends Verification {
-  const BeingChecked();
+  const BeingChecked([this.claimId]);
+
+  final String? claimId;
 }
 
 /// The caller's claim waits on their answer: "Reply" (SM-02 INFO_REQUESTED).
@@ -72,7 +76,7 @@ Verification verificationOf(MyBusiness business, ClaimSummary? claim) {
       case 'REJECTED':
         return NotApproved(claim!.id);
       case final claimStatus when _openClaimStatuses.contains(claimStatus):
-        return const BeingChecked();
+        return BeingChecked(claim!.id);
     }
   }
   return switch (status) {

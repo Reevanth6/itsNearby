@@ -56,6 +56,34 @@ class ProviderApi {
     return claims;
   }
 
+  /// API-40.21's item: one of the caller's claims; 404 when it isn't theirs.
+  Future<ProviderClaim> claim(String claimId) =>
+      _session.readSignedIn(_claimPath(claimId), ProviderClaim.fromJson);
+
+  /// SM-02's withdrawal by the claimant (Idem): the same [idempotencyKey] on a retry of the same
+  /// attempt, so a lost answer is never a second withdrawal.
+  Future<ProviderClaim> withdrawClaim(String claimId, {required String idempotencyKey}) =>
+      _session.writeSignedIn(
+        'POST',
+        '${_claimPath(claimId)}/withdraw',
+        ProviderClaim.fromJson,
+        body: const <String, Object>{},
+        headers: {'Idempotency-Key': idempotencyKey},
+      );
+
+  /// API-40.23 (Idem): an appeal of a rejection with its [reason] (PROV-03.2).
+  Future<ProviderClaim> appealClaim(
+    String claimId,
+    String reason, {
+    required String idempotencyKey,
+  }) => _session.writeSignedIn(
+    'POST',
+    '${_claimPath(claimId)}/appeals',
+    ProviderClaim.fromJson,
+    body: {'reason': reason},
+    headers: {'Idempotency-Key': idempotencyKey},
+  );
+
   /// The durations API-40.12 takes, and the one a quick tap uses.
   Future<LiveStatusOptions> liveStatusOptions() =>
       _session.readSignedIn('/v1/provider/live-status-options', LiveStatusOptions.fromJson);
@@ -140,6 +168,8 @@ class ProviderApi {
 
   static String _branchPath(String branchId) =>
       '/v1/provider/branches/${Uri.encodeComponent(branchId)}';
+
+  static String _claimPath(String claimId) => '/v1/provider/claims/${Uri.encodeComponent(claimId)}';
 
   static String _specialHoursPath(String branchId) => '${_branchPath(branchId)}/special-hours';
 
