@@ -369,6 +369,13 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - **Two lists on one screen:** `scrollUntilVisible` refuses a screen with two `Scrollable`s (Results has the radius
   chips beside the list): pass `scrollable:`. For a lazy list of hundreds of cards, jump its controller to
   `maxScrollExtent` until the end is built (`results_screen_test.dart`, the 1,000 cap).
+- **Stopping a background `flutter test --coverage` doesn't stop the run** (Windows, Git Bash, 2026-12-21, ST-054
+  m3a). Ending the shell that started it leaves `flutter test` and its testers running; a second run started then
+  writes the same `coverage/lcov.info`, and to the same log if it was given one. Both reach the gate, so failures
+  and uncovered branches of the earlier code show up in the later run. Wait for a run to end (or find it in the task
+  list and end its `flutter_tester` processes) before starting another, and give each run its own log file.
+- **Riverpod 3 pauses a hidden route's providers.** Invalidating a provider that only a screen under the current
+  route watches does not read it again until that screen is in view; a test that counts its reads goes back first.
 - **Keep a fake answer under 50 KB in widget tests.** Dio decodes a larger JSON body in a background isolate, which
   never finishes under the test's fake clock: the screen stays on its skeletons. Serve many cards as pages (the
   1,000-cap test sends 50 pages of 20) (ST-036, 2026-12-12).
@@ -841,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a and m2b1 merged, #157, #161, #164 and #167; m2b2 on `st-054-m2b2`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1 and m2b2 merged, #157, #161, #164, #167 and #168; m3a on `st-054-m3`, 2026-12-21)
 
 - **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
   `mobile/lib/core/provider/`).
@@ -951,6 +958,23 @@ Remove a story's section once its items are done.
   - **The UX spec's kind names** ("Closed all day / Different hours / Emergencies only") differ from the web's keys
     the phone copied (Closed / Special hours / Emergency service only), which have Kannada drafts; the UX spec's
     "Also add to other branches" is not on the phone (N5).
+- **m3a: claim status** (`mobile/lib/features/provider/claim/`; SCR-MP-03; PO AC-m3.1, AC-m3.3, AC-m3.4, AC-m3.6,
+  AC-m3.7; 2026-12-21).
+  - **Reached from Today:** the verification card's Reply (INFO_REQUESTED), See details (REJECTED, and now a claim
+    being checked, so it can be withdrawn: `BeingChecked` carries the caller's claim id) and the attention list's
+    claim row. `openClaim` pushes `ClaimScreen`; the screen reads `claimProvider(claimId)`.
+  - **Finishing a draft and replying to a request still open the web** (`/provider/claims/{id}`): files and the
+    in-app reply are m3b, which needs the security review of uploads (S-9) first.
+  - **AC-m3.5 (CONFLICT_REVIEW) is not built:** the claim read has no conflict flag, and SM-02 has no such status,
+    so the phone shows an unknown status as sent, with no action. It needs an API field before it can be shown.
+  - **Withdraw and appeal keep their key until a definite answer** (`ApiProblem.mayHaveHappened`, S-68), which
+    special days now share: a withdrawal's key goes with the status it was sent from, an appeal's with its trimmed
+    reason. A 422, or a 409 to a withdrawal, means someone acted first: the claim is read again and says "This
+    claim has changed". The appeal screen pops `AppealOutcome.sent` or `.changed`.
+  - **The claim screen invalidates `myClaimsProvider` and `myBusinessesProvider`;** Today under it reads them again
+    once it is back in view (section 3: Riverpod pauses a hidden route's providers; tests use `leaveToToday`).
+  - **The appeal's limits are the server's** (`appealMinLength` 20, `appealMaxLength` 2000, after trimming);
+    the counter is `mpClaimCharacters`.
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through

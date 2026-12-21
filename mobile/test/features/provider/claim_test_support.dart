@@ -1,0 +1,69 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/api_reach.dart';
+import 'package:itsnearby/features/provider/claim/claim_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/test_app.dart';
+import 'provider_fixtures.dart';
+import 'today_test_support.dart';
+
+// Opening SCR-MP-03 (ST-054 m3a) over Today, for a claim the test answers with.
+
+String claimPath([String claimId = 'claim-1']) => '/v1/provider/claims/$claimId';
+
+String withdrawPath([String claimId = 'claim-1']) => '${claimPath(claimId)}/withdraw';
+
+String appealsPath([String claimId = 'claim-1']) => '${claimPath(claimId)}/appeals';
+
+/// Today, then SCR-MP-03 for claim-1, which [claim] answers (a claim in review by default).
+Future<TodayApp> openClaimScreen(
+  WidgetTester tester, {
+  Map<String, Object?>? claim,
+  FutureOr<Object?> Function(RequestOptions request)? answer,
+  Map<String, FutureOr<Object?> Function(RequestOptions request)> answers = const {},
+  Locale locale = const Locale('en'),
+}) async {
+  final app = await openToday(
+    tester,
+    locale: locale,
+    answers: {claimPath(): answer ?? (_) => claim ?? claimDetailJson(), ...answers},
+  );
+  openClaim(tester.element(find.byType(Scaffold).first), 'claim-1');
+  await tester.pumpAndSettle();
+  return app;
+}
+
+/// The claim's reads, in order.
+int claimReads(TodayApp app) =>
+    app.api.requestsTo(claimPath()).where((request) => request.method == 'GET').length;
+
+List<Object?> keysSentTo(TodayApp app, String path) => [
+  for (final request in app.api.requestsTo(path)) request.headers['Idempotency-Key'],
+];
+
+Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+/// Withdraw, then the dialog's Withdraw.
+Future<void> withdraw(WidgetTester tester) async {
+  await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Withdraw claim'));
+  await tester.tap(find.widgetWithText(TextButton, 'Withdraw'));
+  await tester.pumpAndSettle();
+}
+
+/// "409 conflict", for a test's name.
+String refusalName(FakeResponse refusal) =>
+    '${refusal.statusCode} ${(refusal.body! as Map<String, Object?>)['code']}';
+
+void goOffline(TodayApp app) => app.container.read(apiReachProvider.notifier).unreachable();
+
+/// Leaves every screen above Today, as a back press from each would.
+void leaveToToday(WidgetTester tester) =>
+    tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((route) => route.isFirst);

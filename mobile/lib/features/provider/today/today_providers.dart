@@ -23,6 +23,12 @@ final myClaimsProvider = FutureProvider.autoDispose<List<ClaimSummary>>((ref) {
   return ref.watch(providerApiProvider).myClaims();
 });
 
+/// SCR-MP-03's claim (ST-054 m3), for the signed-in account only.
+final claimProvider = FutureProvider.autoDispose.family<ProviderClaim, String>((ref, claimId) {
+  ref.watch(providerAccountProvider);
+  return ref.watch(providerApiProvider).claim(claimId);
+});
+
 final liveStatusOptionsProvider = FutureProvider.autoDispose<LiveStatusOptions>((ref) {
   ref.watch(providerAccountProvider);
   return ref.watch(providerApiProvider).liveStatusOptions();
