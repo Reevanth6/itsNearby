@@ -123,12 +123,14 @@ Map<String, Object?> scheduleJson({
   String liveStatusTag = 'none',
   bool? isOpenNow = true,
   String? untilClosingEndsAt = '2026-12-20T15:30:00Z',
+  int version = 3,
+  List<Map<String, Object>> regularHours = const [],
 }) => {
   'branchId': branchId,
   'name': name,
   'nameKn': nameKn,
-  'version': 3,
-  'regularHours': <Object>[],
+  'version': version,
+  'regularHours': regularHours,
   'specialHours': <Object>[],
   'liveStatus': liveStatus,
   'liveStatusTag': liveStatusTag,
@@ -163,3 +165,11 @@ String storedQueue(List<QueuedLiveStatus> entries, {String userId = 'user-1'}) =
   'userId': userId,
   'entries': [for (final entry in entries) entry.toJson()],
 });
+
+/// One weekly interval as API-40.10 sends and takes it.
+Map<String, Object> intervalJson(
+  int dayOfWeek,
+  String opensAt,
+  String closesAt, {
+  String kind = 'OPENING',
+}) => {'scheduleKind': kind, 'dayOfWeek': dayOfWeek, 'opensAt': opensAt, 'closesAt': closesAt};

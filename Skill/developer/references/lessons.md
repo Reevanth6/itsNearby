@@ -974,3 +974,10 @@ developer got wrong, and the check that would have caught it.
   from a sibling (the hours and status pages), grep the sibling for `lang=` and the title's ending and repeat both,
   each with its test. *(same review: the status page's name lacked `lang="kn"`; the weekly-hours tests found both
   titles without " – itsNearby")*
+- **A callback that outlives its screen goes when the screen goes.** Check: for each SnackBar action, timer or
+  listener a `State` hands to something longer-lived (the app's `ScaffoldMessenger`, a provider), give it an owner
+  with the screen's lifetime (a SnackBar on the screen's own `ScaffoldMessenger`, a timer cancelled in `dispose`)
+  rather than cleaning up on one way out, and test each way out: Back with and without edits, a route replaced.
+  *(architect hook reviews of ST-054 m2b1, 2026-12-21: the copy's 10 s Undo stayed on Today and would have called
+  `setState` on a disposed editor; the first fix cleaned up on the pop, then cleared the app messenger's current
+  SnackBar, which may be another screen's)*

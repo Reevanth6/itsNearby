@@ -193,6 +193,35 @@ void main() {
     });
   });
 
+  group("API-40.10's weekly hours", () {
+    const path = '/v1/provider/branches/branch-1/hours';
+
+    test('every interval is sent over the version read, and the new version is read', () async {
+      api.answers[path] = (_) => {'id': 'branch-1', 'version': 8};
+
+      final version = await provider.setHours('branch-1', 7, const [
+        WeeklyInterval(scheduleKind: 'OPENING', dayOfWeek: 1, opensAt: '09:00', closesAt: '13:00'),
+        WeeklyInterval(
+          scheduleKind: 'EMERGENCY',
+          dayOfWeek: 7,
+          opensAt: '22:00',
+          closesAt: '02:00',
+        ),
+      ]);
+
+      final request = api.requestsTo(path).single;
+      expect(request.method, 'PUT');
+      expect(request.headers['If-Match'], '"7"');
+      expect(request.data, {
+        'regular': [
+          intervalJson(1, '09:00', '13:00'),
+          intervalJson(7, '22:00', '02:00', kind: 'EMERGENCY'),
+        ],
+      });
+      expect(version, 8);
+    });
+  });
+
   group('the schedule read (design §9.2 item 4)', () {
     const path = '/v1/provider/branches/branch-1/schedule';
 
@@ -205,6 +234,8 @@ void main() {
           'isCurrent': true,
         },
         liveStatusTag: 'sAbC',
+        version: 5,
+        regularHours: [intervalJson(2, '21:00', '24:00', kind: 'SERVICE')],
       );
 
       final schedule = await provider.branchSchedule('branch-1');
@@ -215,6 +246,12 @@ void main() {
       expect(schedule.liveStatusTag, 'sAbC');
       expect(schedule.isOpenNow, isTrue);
       expect(schedule.untilClosingEndsAt, DateTime.utc(2026, 12, 20, 15, 30));
+      expect(schedule.version, 5);
+      final interval = schedule.regularHours.single;
+      expect(
+        (interval.scheduleKind, interval.dayOfWeek, interval.opensAt, interval.closesAt),
+        ('SERVICE', 2, '21:00', '24:00'),
+      );
     });
 
     test('a branch closed now, or without hours, has no "Until closing"', () async {

@@ -64,6 +64,20 @@ class ProviderApi {
   Future<BranchSchedule> branchSchedule(String branchId) =>
       _session.readSignedIn('${_branchPath(branchId)}/schedule', BranchSchedule.fromJson);
 
+  /// API-40.10: [intervals] replace every kind of [branchId]'s weekly hours, over [version] as
+  /// read (`If-Match`), so a change made elsewhere since answers 412. Gives the branch's new
+  /// version.
+  Future<int> setHours(String branchId, int version, List<WeeklyInterval> intervals) =>
+      _session.writeSignedIn(
+        'PUT',
+        '${_branchPath(branchId)}/hours',
+        (json) => json['version'] as int,
+        body: {
+          'regular': [for (final interval in intervals) interval.toJson()],
+        },
+        headers: {'If-Match': '"$version"'},
+      );
+
   /// A new `Idempotency-Key` (API-03): one per tap, kept by a change that is queued.
   String newIdempotencyKey() => randomUuid(_random);
 

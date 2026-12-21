@@ -841,7 +841,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend and m1 merged, #157 and #161; m2a on `st-054-m2`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1 and m2a merged, #157, #161 and #164; m2b1 on `st-054-m2b`, 2026-12-21)
 
 - **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
   `mobile/lib/core/provider/`).
@@ -900,11 +900,37 @@ Remove a story's section once its items are done.
   - **The server-clock offset is taken from every answer's `Date`,** also a 4xx a proxy may have made. The architect
     suggested taking it only from the API's own answers, or ignoring an offset over about a day (as `_lifetimeOf`
     caps a lifetime). Not done in m2a.
-  - **The HTTP status constants are repeated** in `session.dart`, `today_text.dart`, `status_text.dart` and
-    `live_status_changes.dart` (architect NIT, not taken in m2a): a shared `core/http_status.dart` would hold them.
-  - **Open for m2b:** hours and special days (AC-m2.4 to AC-m2.7, AC-m2.10); "Set status" from Today's "Recently
-    ended" rows is not built. `mpStatusSignOutPending` and the m2a keys without a UX draft fall back to English
-    (Kannada deferred).
+  - **The HTTP status constants are repeated** in `session.dart`, `today_text.dart`, `status_text.dart`,
+    `live_status_changes.dart` and m2b's `hours_screen.dart` (architect NIT, not taken in m2a): a shared
+    `core/http_status.dart` would hold them.
+  - **Open:** "Set status" from Today's "Recently ended" rows is not built. `mpStatusSignOutPending` and the m2a keys
+    without a UX draft fall back to English (Kannada deferred).
+- **m2b1: the weekly hours editor** (`mobile/lib/features/provider/hours/`; PO AC-m2.4 to AC-m2.6, AC-m2.10's hours).
+  - **Reached from Today's "Opening hours" row**, shown to whoever may set a status (`maySetLiveStatus`: the people
+    API-40.7b lets read the schedule). It reads the schedule read's `version` and `regularHours`.
+  - **One Save sends every kind** (API-40.10 replaces them all), the ones not edited as read (AC-m2.4). The UX spec
+    has a Save per kind; one PUT for all is the same request with one button, and no kind's edits wait unsent. A
+    kind with every day closed saves as none, so the emergency switch on and off again leaves nothing to save.
+  - **A 412 keeps the edits and reads again** (AC-m2.6): a kind the user didn't edit takes the new read, an edited
+    one stays as typed, and the next Save goes over the new version. "Reload the latest" drops the edits. A read
+    again that fails leaves the old version, so the next Save meets the 412 and reads again.
+  - **The checks before a save are `BranchHoursRules` in Dart** (`hours_checks.dart`): same times, incomplete,
+    overlap on the week's circle (an overnight range against the next morning, Sunday's against Monday's). A rule
+    changed in one must change in the other. The API's 400 `errors[]` (`ApiProblem.errors`, read as field and code
+    only) mark the range it names `regular[i]` in the order the draft sent: "Check this field."
+  - **The time picker is `timePickProvider`** (`showTimePicker`), which the widget tests replace with
+    `FakeTimePicks`; one test opens the real picker. Midnight is a chip that sets the close to `24:00`.
+  - **Tests are slow with nested `find.descendant`:** a finder in a finder in a `DayCard` took 3.5 minutes for one
+    tap. `hours_test_support.dart`'s `inDay` and `tapIn` nest once; pass them a plain finder.
+  - **After a 412, a kind the user edited is saved as they left it,** so another person's change in that kind is
+    overwritten by the second Save; the banner says someone changed it, but not what (architect follow-up on
+    m2b1, 2026-12-21). AC-m2.6 says "Review and save again"; whether the editor should show what changed in an
+    edited kind is for the product owner and UX to decide.
+  - **The editor has its own `ScaffoldMessenger`,** so the copy's Undo goes with the route however it is removed
+    (Back, Leave, a route replaced), and a new copy replaces the last Undo without touching any other screen's
+    SnackBar. The app's messenger outlives every route, and can't be changed from `dispose`.
+  - **Open for m2b2:** special days (AC-m2.7, the rest of AC-m2.10). The schedule read's `specialHours` isn't read
+    yet.
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
@@ -952,6 +978,18 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f, c1 and c2 merged; d on `st-053-slice-d`, 2026-12-21)
 
+- **Open for ST-053, from the architect hook reviewing main's d code in ST-054 m2b's second merge (2026-12-21), not
+  fixed there:** MINOR `WeekSection.tsx:166`: the copy notice's Undo stays enabled during that kind's save, so an
+  Undo mid-save writes a draft the save's answer then drops (`disabled={isSending}` as on the copy buttons, and a
+  line in the "one write at a time" test).
+- **Open for ST-053, from the architect hook reviewing main's c2 code in ST-054 m2b's merge (3832ab53, 2026-12-21),
+  not fixed there:** MINOR `branch-settings-form.ts` `contactValuesOf`: a saved WHATSAPP number that matches no
+  PHONE row reads as none, so the next contacts save deletes it unsaid (keep it as a choice or say so, with a
+  test); MINOR `BranchPublication.tsx` `afterRefusal`/`archive` call `onSaved` inside `writes.run`'s callback, out
+  of its late-answer drop (return the branch in the outcome, or test the 412 path after unmount); MINOR
+  `ServiceAreaSection.tsx` `add` casts `choice as LocalityChoice` and `localityId as string` unchecked (narrow on
+  `source === "LOCALITY"`); MINOR `PreviewSection.tsx` casts `wp.preview.contact.${kind}` to `ProviderCopyKey`
+  (use `isProviderCopyKey` with the raw kind as fallback).
 - **Open for ST-053, from the architect hook reviewing main's c1 code in ST-054 m2a's merge (99be8f6c, 2026-12-21),
   not fixed there:**
   - MAJOR `BranchEndpoints.cs:241`: `VocabularyAfterTheWriteAsync` catches only the bound's
