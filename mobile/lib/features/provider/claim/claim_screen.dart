@@ -8,7 +8,7 @@ import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../hours/hours_sections.dart' show LoadFailed;
+import '../common/load_failed.dart';
 import '../status/status_panels.dart';
 import '../today/today_providers.dart';
 import 'appeal_screen.dart';

@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/api_problem.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../today/today_text.dart';
 import 'day_card.dart';
 import 'hours_checks.dart';
 import 'hours_draft.dart';
@@ -173,36 +171,6 @@ class SaveBar extends StatelessWidget {
             if (isOffline) Text(strings.mpCommonNeedsConnection),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// A schedule read that failed: why, and Try again.
-class LoadFailed extends StatelessWidget {
-  const LoadFailed({super.key, required this.problem, required this.onRetry, this.noAccessText});
-
-  final Object? problem;
-  final VoidCallback onRetry;
-
-  /// What a 403 or 404 says, when the screen's thing isn't a branch (a claim).
-  final String? noAccessText;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final problem = this.problem;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            problem is ApiProblem && isNoAccess(problem)
-                ? noAccessText ?? strings.mpCommonNoAccess
-                : strings.mpCommonLoadFailed,
-          ),
-          TextButton(onPressed: onRetry, child: Text(strings.tryAgain)),
-        ],
       ),
     );
   }

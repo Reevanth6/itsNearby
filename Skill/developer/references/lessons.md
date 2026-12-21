@@ -1003,3 +1003,8 @@ developer got wrong, and the check that would have caught it.
   the button widget, which Flutter pads to 48 dp for taps whatever it looks like; break the style and see the test
   fail. Give a screen's actions one shared style, so a new one can't be left out. *(same review: Send appeal and
   Go to Today were 40 dp tall beside 48 dp Withdraw; the first size test passed without the fix)*
+- **A widget a second feature needs moves to a shared folder first.** Check: `grep -rn "import '\.\./[a-z]*/.*show"
+  mobile/lib/features` lists no widget one feature takes from another's files; a shared one lives in
+  `features/provider/common/` with a comment that names no single screen. *(architect hook review of ST-054 m3a's
+  fix, 2026-12-21: the claim and special-days screens took `LoadFailed` from the hours editor, whose comment still
+  said "a schedule read")*

@@ -304,10 +304,12 @@ void main() {
   });
 }
 
-/// UX M1: each action is the list's width, inside its 16 dp padding, and at least 48 dp tall as
-/// drawn (its Material), not only as tapped: the tap target is padded to 48 dp whatever its look.
+/// UX M1: each action is the list's width inside its padding, and at least 48 dp tall as drawn
+/// (its Material), not only as tapped: the tap target is padded to 48 dp whatever its look.
 void expectFullWidthAction(WidgetTester tester, Finder action) {
   final size = tester.getSize(find.descendant(of: action, matching: find.byType(Material)).first);
   expect(size.height, greaterThanOrEqualTo(48));
-  expect(size.width, tester.getSize(find.byType(ListView)).width - 32);
+  final list = find.byType(ListView);
+  final padding = tester.widget<ListView>(list).padding!.horizontal;
+  expect(size.width, tester.getSize(list).width - padding);
 }
