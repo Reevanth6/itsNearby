@@ -691,8 +691,11 @@ developer got wrong, and the check that would have caught it.
 - **A web test of a changed state renders again, into a receiver that is still there.** Check: each `rerender` in
   a component test gets a newly built element (`rerender(tree())`, never a constant), and each "drops a late answer"
   test leaves mounted whatever the answer would have changed, then asserts its old value. Break the guard and watch
-  the test fail. *(self-check of ST-053 slice b, 2026-12-19: a late-save test re-rendered a constant element and two
-  late-answer tests unmounted the whole tree, so none of the three tested what it named)*
+  the test fail. A branch page's details are dropped, and the page kept, by a move to another branch; a person's
+  sign-in remounts the whole page. *(self-check of ST-053 slice b, 2026-12-19: a late-save test re-rendered a
+  constant element and two late-answer tests unmounted the whole tree, so none of the three tested what it named;
+  ST-053 follow-ups, 2026-12-21: a late-reload test switched the person, which remounted the page, and passed with
+  the old code until a mutation showed it)*
 - **A new web screen meets the screen checklist in every state, not only when loaded.** Check: for each state
   (signed out, loading, slow, refused, empty, loaded) a test or a look at 320 px confirms a header with the language
   switch, its own `<title>`, a skeleton rather than a word while loading, 48 px targets (`globals.css`), and no
@@ -838,8 +841,10 @@ developer got wrong, and the check that would have caught it.
 - **After an Idem write commits, the answer is stored whatever happens on the way to it.** Check: in each Idem
   handler, every await after the write's service call takes a bounded token of its own (not `RequestAborted`,
   and not `CancellationToken.None`, which can wait for ever) and falls back to a smaller answer when the bound
-  ends; one test hangs the request up after the commit and one makes the read stuck, and each sees the retry
-  with the same key replayed, not written again. *(security review of ST-053 slice c1, S-62, 2026-12-20: naming
+  ends, and on any other failure of that read (a throw, a cancel from inside it); one test hangs the request up
+  after the commit, one makes the read stuck and one makes it throw, and each sees the retry with the same key
+  replayed, not written again. *(architect hook review of main's c1 code, 2026-12-21: only the bound's cancel was
+  caught, so a taxonomy reload that threw freed the key; security review of ST-053 slice c1, S-62, 2026-12-20: naming
   the localities with `RequestAborted` freed the key on a hang-up, so a retry made a second branch; architect
   hook review of 49fa32c7, 2026-12-21: the first fix, `CancellationToken.None`, could hold the key IN_PROGRESS
   behind a stuck reload)*
@@ -954,7 +959,22 @@ developer got wrong, and the check that would have caught it.
   hook review of ST-053 c2, 2026-12-21: every refused hide said "changed by someone else")*
 - **A cast a comment defends becomes a check.** Check: no `as` on a state or an answer that "can't be" another shape;
   narrow it, and when the other shape is unreachable from the UI, put the narrowing in a small exported function
-  with its own unit test, so the 100 % gate still holds. *(same review: `amend`'s `as { value: ProviderBranch }`)*
+  with its own unit test, so the 100 % gate still holds; a key built from a closed union is a `satisfies` map, which
+  the build checks. `bash Skill/developer/scripts/self-check.sh` lists each added web cast. *(same review: `amend`'s
+  `as { value: ProviderBranch }`; architect hook review of main's c2 code, 2026-12-21, a repeat: a search choice cast
+  to a locality's and a contact kind cast to a copy key)*
+- **A saved value the form can't hold is said, never dropped unsaid.** Check: for each field that reads saved data
+  into a form, list the saved shapes the form has no place for (a WhatsApp number that is none of the phones) and
+  give each a test that sees the form say it, and what the next save sends. *(architect hook review of main's c2
+  code, 2026-12-21: such a number read as none, so the next contacts save deleted it)*
+- **A write's effects on the page come after its late-answer drop.** Check: nothing inside the callback given to
+  `writes.run` (or any guard that drops a late answer) changes the page's state; it returns what it found, and the
+  caller applies it once `run` gives an answer. A test moves away mid-write and sees the next page kept. *(architect
+  hook review of main's c2 code, 2026-12-21: a 412's reload called `onSaved` inside the callback, past the drop)*
+- **While a section saves, every control that changes its draft is disabled.** Check: list each button and field
+  that writes the section's draft, a notice's Undo included, and the "one write at a time" test asserts each
+  disabled while the save is held. *(architect hook review of main's d code, 2026-12-21: the copy notice's Undo
+  stayed enabled, so its draft was dropped by the save's answer)*
 - **A retry sends what the page shows now, or isn't offered.** Check: for each "Try again" kept from an earlier
   attempt, a test changes the form after that attempt and expects the retry gone (or sending the new values), so an
   old body is never sent under a new key. *(security review of ST-053 d, S-73, 2026-12-21: a retry published the

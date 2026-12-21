@@ -66,6 +66,16 @@ function PreviewCard({ preview }: { preview: BranchPreview }) {
   );
 }
 
+/**
+ * Each kind's label, checked when built rather than cast (architect review of main's c2 code): the
+ * preview's reader keeps only these kinds (`CONTACT_KINDS`), so a new one fails the build here.
+ */
+const CONTACT_LABELS = {
+  PHONE: "wp.preview.contact.PHONE",
+  WHATSAPP: "wp.preview.contact.WHATSAPP",
+  EMAIL: "wp.preview.contact.EMAIL",
+} as const satisfies Record<BranchPreview["contacts"][number]["kind"], ProviderCopyKey>;
+
 /** The public contacts as text only (S-54): what customers would see, never a link. */
 function PreviewContacts({ contacts }: { contacts: BranchPreview["contacts"] }) {
   const { locale } = useProviderLocale();
@@ -78,7 +88,7 @@ function PreviewContacts({ contacts }: { contacts: BranchPreview["contacts"] }) 
         <ul>
           {contacts.map((contact) => (
             <li key={`${contact.kind}:${contact.value}`}>
-              {tp(locale, `wp.preview.contact.${contact.kind}` as ProviderCopyKey)}: {contact.value}
+              {tp(locale, CONTACT_LABELS[contact.kind])}: {contact.value}
             </li>
           ))}
         </ul>

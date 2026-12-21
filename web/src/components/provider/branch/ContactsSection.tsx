@@ -14,6 +14,7 @@ import {
   withEmail,
   withoutPhone,
   withPhoneAdded,
+  unmatchedWhatsAppOf,
   type ContactValues,
 } from "./branch-settings-form";
 import { BranchRefusalLine } from "./BranchRefusalLine";
@@ -51,6 +52,7 @@ export function ContactsSection(props: SectionProps) {
         onChange={section.change}
       />
       <WhatsAppChoice values={values} isDisabled={isDisabled} onChange={section.change} />
+      <UnmatchedWhatsApp number={unmatchedWhatsAppOf(props.branch)} />
       <TextInput
         label="wp.contacts.email"
         value={values.email}
@@ -143,6 +145,13 @@ function PhoneList(props: PartProps & { problems: Partial<Record<string, string>
       )}
     </>
   );
+}
+
+/** The saved WhatsApp number the choice can't hold, said before a save removes it. */
+function UnmatchedWhatsApp({ number }: { number: string | null }) {
+  const { locale } = useProviderLocale();
+  if (number === null) return null;
+  return <p>{tp(locale, "wp.contacts.whatsAppUnmatched", { number })}</p>;
 }
 
 /** WhatsApp as one of the phones, or none (API-40.9: it must be one of them). */

@@ -71,7 +71,7 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         // S-62: the client hangs up just as the answer's locality names are read, after the create committed. A
         // cold taxonomy snapshot waits for its reload with the token it is given, so a cancellable one throws there.
         await using var host = new ProviderApiTestHost(Database, null,
-            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, hangsUp: true)));
+            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, NamesFailure.HangsUp)));
         var owner = await host.SignInAsync();
         var businessId = await host.CreateDraftAsync(owner);
         var key = NewKey();
@@ -94,7 +94,7 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
     {
         // Architect review of c1: a stuck taxonomy reload after the commit must not hold the key IN_PROGRESS.
         await using var host = new ProviderApiTestHost(Database, null,
-            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, hangsUp: false)));
+            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, NamesFailure.Stuck)));
         var owner = await host.SignInAsync();
         var businessId = await host.CreateDraftAsync(owner);
         var key = NewKey();
@@ -106,6 +106,33 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         Assert.Equal(JsonValueKind.Null, first.GetProperty("locality").ValueKind);
         Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
         Assert.True(replay.Headers.Contains("Idempotent-Replayed"));
+    }
+
+    [Theory]
+    [InlineData(NamesFailure.Throws)]
+    [InlineData(NamesFailure.CancelsInside)]
+    public async Task A_create_whose_names_fail_after_the_commit_is_answered_unnamed_and_replayed(
+        NamesFailure failure)
+    {
+        // Architect review of main's c1 code (S-62): a taxonomy reload that throws, or a cancel that is not the
+        // bound's, must not free the key, or the retry would make a second branch and a second sealed address.
+        await using var host = new ProviderApiTestHost(Database, null,
+            new TestHostOverrides(Geocoder: Geocoder, Services: services => Decorate(services, failure)));
+        var owner = await host.SignInAsync();
+        var businessId = await host.CreateDraftAsync(owner);
+        var key = NewKey();
+        var body = ServiceArea(businessId, Home());
+
+        var first = await CreatedAsync(await host.SendAsync(HttpMethod.Post, Branches, owner, body, key));
+        var retry = await host.SendAsync(HttpMethod.Post, Branches, owner, body, key);
+
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("locality").ValueKind);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        Assert.True(retry.Headers.Contains("Idempotent-Replayed"));
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        Assert.Equal(1, await connection.ExecuteScalarAsync<int>(
+            "SELECT count(*)::int FROM provider.branches WHERE business_id = @id",
+            new { id = Guid.Parse(businessId) }));
     }
 
     [Fact]
@@ -128,12 +155,13 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
                 .Any(produced => produced.Type is { } type && CanHoldPrivateAddress(type, depth: 2)))
             .Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is null)
             .Select(endpoint => endpoint.DisplayName);
-        var shaped = endpoints.Count(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is not null);
+        var shaped = endpoints.Where(endpoint => endpoint.Metadata.GetMetadata<IdempotencyReplayShape>() is not null)
+            .Select(endpoint => ((RouteEndpoint)endpoint).RoutePattern.RawText).Order(StringComparer.Ordinal);
 
         Assert.NotEmpty(idem);
         Assert.Empty(undeclared);
         Assert.Empty(unshaped);
-        Assert.Equal(2, shaped);
+        Assert.Equal(["/v1/provider/branches/", "/v1/provider/branches/{branchId:guid}/publish"], shaped);
     }
 
     private static bool CanHoldPrivateAddress(Type type, int depth) =>
@@ -185,7 +213,23 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         }
     }
 
-    private static void Decorate(IServiceCollection services, bool hangsUp)
+    /// <summary>How the first branch create's names fail after its commit.</summary>
+    public enum NamesFailure
+    {
+        /// <summary>The client hangs up, then the names are read as a cold snapshot reads them.</summary>
+        HangsUp,
+
+        /// <summary>The read waits, as a stuck reload would, until the token given ends.</summary>
+        Stuck,
+
+        /// <summary>The read throws, as a failing reload would.</summary>
+        Throws,
+
+        /// <summary>The read is cancelled by something other than the bound.</summary>
+        CancelsInside
+    }
+
+    private static void Decorate(IServiceCollection services, NamesFailure failure)
     {
         var registered = services.Single(service => service.ServiceType == typeof(ISearchVocabularySource));
         var implementation = registered.ImplementationType!;
@@ -194,16 +238,15 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
         services.AddHttpContextAccessor();
         services.AddSingleton<ISearchVocabularySource>(provider => new FailingNamesVocabulary(
             (ISearchVocabularySource)provider.GetRequiredService(implementation),
-            provider.GetRequiredService<IHttpContextAccessor>(), hangsUp));
+            provider.GetRequiredService<IHttpContextAccessor>(), failure));
     }
 
     /// <summary>
-    /// When the first branch create's answer is named: hangs its request up and then reads as a cold snapshot does
-    /// (<paramref name="hangsUp"/>), or waits as a stuck reload would until the token given ends. Only a POST to the
+    /// When the first branch create's answer is named, fails by <see cref="NamesFailure"/>. Only a POST to the
     /// branches path counts, so signing in and the draft business are untouched.
     /// </summary>
     private sealed class FailingNamesVocabulary(ISearchVocabularySource inner, IHttpContextAccessor requests,
-        bool hangsUp) : ISearchVocabularySource
+        NamesFailure failure) : ISearchVocabularySource
     {
         private int hasFailed;
 
@@ -212,7 +255,16 @@ public sealed class BranchReplayTests(PostgresFixture database) : BranchPublicat
             if (requests.HttpContext is { Request.Method: "POST", Request.Path.Value: Branches } request
                 && Interlocked.Exchange(ref hasFailed, 1) == 0)
             {
-                if (!hangsUp) await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                switch (failure)
+                {
+                    case NamesFailure.Throws:
+                        throw new InvalidOperationException("The taxonomy reload failed.");
+                    case NamesFailure.CancelsInside:
+                        throw new OperationCanceledException("A source's own timeout.");
+                    case NamesFailure.Stuck:
+                        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                        break;
+                }
                 request.Abort();
                 ct.ThrowIfCancellationRequested();
             }
