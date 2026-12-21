@@ -130,10 +130,7 @@ void main() {
   });
 
   for (final (answer, text) in [
-    (
-      () => problem(404, 'not_found'),
-      "We can't find this branch, or you don't have access to it any more.",
-    ),
+    (() => problem(404, 'not_found'), "We can't find this page, or you don't have access to it."),
     (() => problem(429, 'rate_limited'), 'Too many changes. Try again later.'),
     (() => problem(500, 'internal'), 'Something went wrong. Try again.'),
     // Same statuses, other codes: said as they came, not read as "changed".

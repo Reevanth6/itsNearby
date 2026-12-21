@@ -117,6 +117,8 @@ void main() {
       expect(find.text('Send a bill with the shop name.'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsOneWidget);
       expect(find.bySemanticsLabel('Reply. Opens in your browser'), findsOneWidget);
+      expectFullWidthAction(tester, find.widgetWithText(OutlinedButton, 'Withdraw claim'));
+      expectFullWidthAction(tester, find.widgetWithText(OutlinedButton, 'Reply'));
 
       await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Reply'));
       expect(opened, ['$webBaseUrl/provider/claims/claim-1']);
@@ -184,6 +186,7 @@ void main() {
       expect(find.text('Status: Approved – you\'re verified'), findsOneWidget);
       expect(find.text("We've confirmed you run this business."), findsOneWidget);
       expect(find.textContaining('no shop location'), findsNothing);
+      expectFullWidthAction(tester, find.widgetWithText(FilledButton, 'Go to Today'));
       final businessReads = app.api.requestsTo(businessesPath).length;
       final claimsReads = app.api.requestsTo(claimsPath).length;
 
@@ -223,6 +226,7 @@ void main() {
       expect(find.text('The address is in another area.'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Send appeal'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsNothing);
+      expectFullWidthAction(tester, find.widgetWithText(FilledButton, 'Send appeal'));
     });
 
     for (final (reason, line) in [
@@ -266,10 +270,7 @@ void main() {
         answer: (_) => ++answers == 1 ? problem(404, 'not_found') : claimDetailJson(),
       );
 
-      expect(
-        find.text("We can't find this branch, or you don't have access to it any more."),
-        findsOneWidget,
-      );
+      expect(find.text("We can't find this page, or you don't have access to it."), findsOneWidget);
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Status: Being reviewed'), findsOneWidget);
@@ -301,4 +302,12 @@ void main() {
       isNot(lookupAppLocalizations(const Locale('en')).mpClaimStatusRejected),
     );
   });
+}
+
+/// UX M1: each action is the list's width, inside its 16 dp padding, and at least 48 dp tall as
+/// drawn (its Material), not only as tapped: the tap target is padded to 48 dp whatever its look.
+void expectFullWidthAction(WidgetTester tester, Finder action) {
+  final size = tester.getSize(find.descendant(of: action, matching: find.byType(Material)).first);
+  expect(size.height, greaterThanOrEqualTo(48));
+  expect(size.width, tester.getSize(find.byType(ListView)).width - 32);
 }

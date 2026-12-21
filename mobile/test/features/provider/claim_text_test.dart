@@ -99,7 +99,8 @@ void main() {
   });
 
   test('AC-m3.6: a refusal that changed nothing says why', () {
-    expect(claimFailureTextOf(en, const ApiProblem(404, 'not_found')), en.mpCommonNoAccess);
+    expect(claimFailureTextOf(en, const ApiProblem(404, 'not_found')), en.mpClaimNoAccess);
+    expect(en.mpClaimNoAccess, isNot(contains('branch')));
     expect(claimFailureTextOf(en, ApiProblem.network), en.mpCommonNetwork);
     expect(claimFailureTextOf(en, const ApiProblem(429, 'rate_limited')), en.mpCommonTryLater);
     expect(claimFailureTextOf(en, const ApiProblem(500, 'internal')), en.genericError);

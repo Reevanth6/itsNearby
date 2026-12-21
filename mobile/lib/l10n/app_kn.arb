@@ -331,7 +331,6 @@
   "mpClaimReviewTime": "ಸಾಮಾನ್ಯವಾಗಿ 3 ಕೆಲಸದ ದಿನಗಳಲ್ಲಿ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ಅಲ್ಲಿಯವರೆಗೆ ನಿಮ್ಮ ಪಟ್ಟಿ ಬದಲಾಗುವುದಿಲ್ಲ.",
   "mpClaimEvidenceTitle": "ನಿಮ್ಮ ದಾಖಲೆಗಳು",
   "mpClaimEvidenceNone": "ಇನ್ನೂ ಯಾವ ಫೈಲ್ ಸೇರಿಸಿಲ್ಲ.",
-  "mpClaimEvidenceAdded": "{status}, {date}",
   "mpClaimSent": "ಕಳುಹಿಸಲಾಗಿದೆ",
   "mpClaimWithdrawn": "ಕ್ಲೇಮ್ ಹಿಂಪಡೆಯಲಾಗಿದೆ",
   "mpClaimReplyBy": "{date} ರೊಳಗೆ ಉತ್ತರಿಸಿ.",
@@ -393,5 +392,6 @@
   "mpClaimGoToToday": "‘ಇಂದು’ ಪುಟಕ್ಕೆ ಹೋಗಿ",
   "mpClaimChanged": "ಈ ಹಕ್ಕಿನಲ್ಲಿ ಬದಲಾವಣೆಯಾಗಿದೆ. ಇತ್ತೀಚಿನದು ಇಲ್ಲಿದೆ.",
   "mpClaimGstinAdded": "GSTIN ಸೇರಿಸಲಾಗಿದೆ",
-  "mpClaimPageTitle": "ನಿಮ್ಮ ಕ್ಲೇಮ್"
+  "mpClaimPageTitle": "ನಿಮ್ಮ ಕ್ಲೇಮ್",
+  "mpClaimNoAccess": "ಈ ಪುಟ ಸಿಗುತ್ತಿಲ್ಲ, ಅಥವಾ ಇದನ್ನು ನೋಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ."
 }

@@ -18,7 +18,7 @@ class ProviderClaim {
     this.decisionReasonCode,
     this.decisionNote,
     this.infoRequested,
-    this.isAppealable = false,
+    required this.isAppealable,
     this.respondBy,
     this.appealBy,
     this.appealClosedReason,

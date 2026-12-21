@@ -84,7 +84,7 @@ String claimDateTimeText(AppLocalizations strings, DateTime moment) {
 
 /// What a refused claim action says when the claim didn't change (AC-m3.6).
 String claimFailureTextOf(AppLocalizations strings, ApiProblem problem) {
-  if (isNoAccess(problem)) return strings.mpCommonNoAccess;
+  if (isNoAccess(problem)) return strings.mpClaimNoAccess;
   if (problem == ApiProblem.network) return strings.mpCommonNetwork;
   if (problem.status == _tooManyRequestsStatus) return strings.mpCommonTryLater;
   return strings.genericError;

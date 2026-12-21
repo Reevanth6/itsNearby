@@ -180,10 +180,13 @@ class SaveBar extends StatelessWidget {
 
 /// A schedule read that failed: why, and Try again.
 class LoadFailed extends StatelessWidget {
-  const LoadFailed({super.key, required this.problem, required this.onRetry});
+  const LoadFailed({super.key, required this.problem, required this.onRetry, this.noAccessText});
 
   final Object? problem;
   final VoidCallback onRetry;
+
+  /// What a 403 or 404 says, when the screen's thing isn't a branch (a claim).
+  final String? noAccessText;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +198,7 @@ class LoadFailed extends StatelessWidget {
         children: [
           Text(
             problem is ApiProblem && isNoAccess(problem)
-                ? strings.mpCommonNoAccess
+                ? noAccessText ?? strings.mpCommonNoAccess
                 : strings.mpCommonLoadFailed,
           ),
           TextButton(onPressed: onRetry, child: Text(strings.tryAgain)),

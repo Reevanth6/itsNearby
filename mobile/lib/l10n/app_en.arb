@@ -777,8 +777,6 @@
   "@mpClaimEvidenceTitle": {"description":"SCR-MP-03 (= wp.claim.evidence.title)."},
   "mpClaimEvidenceNone": "No files added yet.",
   "@mpClaimEvidenceNone": {"description":"SCR-MP-03 (= wp.claim.evidence.none)."},
-  "mpClaimEvidenceAdded": "{status}, {date}",
-  "@mpClaimEvidenceAdded": {"description":"SCR-MP-03 (= wp.claim.evidence.added).","placeholders":{"status":{"type":"String"},"date":{"type":"String"}}},
   "mpClaimSent": "Sent",
   "@mpClaimSent": {"description":"SCR-MP-03 (= wp.claim.sent)."},
   "mpClaimWithdrawn": "Claim withdrawn",
@@ -902,5 +900,7 @@
   "mpClaimGstinAdded": "GSTIN added",
   "@mpClaimGstinAdded": {"description":"SCR-MP-03 (UX table, ST-054)."},
   "mpClaimPageTitle": "Your claim",
-  "@mpClaimPageTitle": {"description":"SCR-MP-03's app bar (= wp.claim.pageTitle)."}
+  "@mpClaimPageTitle": {"description":"SCR-MP-03's app bar (= wp.claim.pageTitle)."},
+  "mpClaimNoAccess": "We can't find this page, or you don't have access to it.",
+  "@mpClaimNoAccess": {"description":"SCR-MP-03: a 403 or 404 on the claim (AC-m3.6; = wp.common.noAccess)."}
 }

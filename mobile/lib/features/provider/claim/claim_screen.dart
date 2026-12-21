@@ -18,6 +18,9 @@ import 'claim_text.dart';
 const _unprocessableStatus = 422;
 const _invalidTransitionCode = 'invalid_state_transition';
 
+/// Every action on the screen is full width and at least 48 dp tall (UX M1).
+final _actionStyle = ButtonStyle(minimumSize: WidgetStateProperty.all(const Size.fromHeight(48)));
+
 /// The withdrawal last sent, with the status it was sent from: a retry of the same attempt sends
 /// its key again (security ST-053 S-68).
 typedef _Withdrawal = ({String fromStatus, String idempotencyKey});
@@ -50,7 +53,11 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       appBar: AppBar(title: Text(strings.mpClaimPageTitle)),
       body: switch (claim.value) {
         final ProviderClaim claim => _view(strings, claim),
-        null when claim.hasError => LoadFailed(problem: claim.error, onRetry: _reRead),
+        null when claim.hasError => LoadFailed(
+          problem: claim.error,
+          onRetry: _reRead,
+          noAccessText: strings.mpClaimNoAccess,
+        ),
         null => const Center(child: CircularProgressIndicator()),
       },
     );
@@ -86,7 +93,11 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       switch (claim.status) {
         'DRAFT' => _WebButton(label: strings.mpTodayFinishOnWeb, page: _claimPage),
         'INFO_REQUESTED' => _WebButton(label: strings.mpTodayReply, page: _claimPage),
-        'APPROVED' => FilledButton(onPressed: _goToToday, child: Text(strings.mpClaimGoToToday)),
+        'APPROVED' => FilledButton(
+          style: _actionStyle,
+          onPressed: _goToToday,
+          child: Text(strings.mpClaimGoToToday),
+        ),
         'WITHDRAWN' || 'EXPIRED' || 'REVOKED' => _WebButton(
           label: strings.mpClaimStartAgain,
           page: ProviderWebPages.onboarding(),
@@ -95,12 +106,13 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       },
       if (canAppeal)
         FilledButton(
+          style: _actionStyle,
           onPressed: canSend ? () => _appeal(claim) : null,
           child: Text(strings.mpClaimAppeal),
         ),
       if (canWithdraw)
         OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          style: _actionStyle,
           onPressed: canSend ? () => _confirmWithdraw(claim) : null,
           child: Text(strings.mpClaimWithdraw),
         ),
@@ -222,7 +234,7 @@ class _WebButton extends StatelessWidget {
     excludeSemantics: true,
     button: true,
     child: OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      style: _actionStyle,
       icon: const Icon(Icons.open_in_new),
       label: Text(label),
       onPressed: () => openInBrowser(context, page),

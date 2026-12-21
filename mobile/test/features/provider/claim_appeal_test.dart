@@ -154,10 +154,7 @@ void main() {
       'You have 3 open claims. Withdraw one, or wait for a decision.',
     ),
     (() => problem(400, 'validation_failed'), 'Write at least 20 characters.'),
-    (
-      () => problem(404, 'not_found'),
-      "We can't find this branch, or you don't have access to it any more.",
-    ),
+    (() => problem(404, 'not_found'), "We can't find this page, or you don't have access to it."),
     (() => problem(429, 'rate_limited'), 'Too many changes. Try again later.'),
     // Same statuses, other codes: said as they came.
     (() => problem(409, 'idempotency_in_progress'), 'Something went wrong. Try again.'),

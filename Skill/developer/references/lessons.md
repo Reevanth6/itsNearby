@@ -994,3 +994,12 @@ developer got wrong, and the check that would have caught it.
   `-`. Write such characters as escapes (`'\u0085'`), and write a script that holds backslashes to a file rather
   than through a shell heredoc, which can turn them into the characters. *(same review: raw C0, DEL and C1
   characters in the S-74 test made git store it as binary, so it couldn't be reviewed)*
+- **A shared message is read on the screen that reuses it.** Check: for each common string (`mpCommon*`,
+  `wp.common.*`) a new screen shows, read its English for a noun of the screen it was written for ("this
+  branch"); if it has one, give the new screen its own key (copy the web's wording and draft when there is one),
+  and a test asserts the new screen's text without that noun. *(architect hook review of ST-054 m3a, 2026-12-21:
+  a claim nobody could see said "We can't find this branch")*
+- **A size test measures what is drawn.** Check: a test of a button's 48 dp height measures its `Material`, not
+  the button widget, which Flutter pads to 48 dp for taps whatever it looks like; break the style and see the test
+  fail. Give a screen's actions one shared style, so a new one can't be left out. *(same review: Send appeal and
+  Go to Today were 40 dp tall beside 48 dp Withdraw; the first size test passed without the fix)*
