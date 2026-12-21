@@ -82,7 +82,7 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
           appBar: AppBar(title: Text(branchName)),
           body: switch (_draft) {
             final HoursDraft draft => _editor(draft),
-            null when schedule.hasError => _LoadFailed(
+            null when schedule.hasError => LoadFailed(
               problem: schedule.error,
               onRetry: () => ref.invalidate(branchScheduleProvider(widget.branch.id)),
             ),
@@ -295,30 +295,4 @@ String _failureTextOf(AppLocalizations strings, ApiProblem problem) {
   if (problem == ApiProblem.network) return strings.mpCommonNetwork;
   if (problem.status == _tooManyRequestsStatus) return strings.mpCommonTryLater;
   return strings.genericError;
-}
-
-class _LoadFailed extends StatelessWidget {
-  const _LoadFailed({required this.problem, required this.onRetry});
-
-  final Object? problem;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final problem = this.problem;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            problem is ApiProblem && isNoAccess(problem)
-                ? strings.mpCommonNoAccess
-                : strings.mpCommonLoadFailed,
-          ),
-          TextButton(onPressed: onRetry, child: Text(strings.tryAgain)),
-        ],
-      ),
-    );
-  }
 }

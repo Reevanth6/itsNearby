@@ -9,6 +9,7 @@ import '../../../core/provider/web_pages.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../hours/hours_screen.dart';
+import '../special/special_days_screen.dart';
 import '../status/status_panels.dart';
 import 'attention_list.dart';
 import 'live_status_control.dart';
@@ -134,6 +135,15 @@ class _BranchPart extends ConsumerWidget {
               onTap: () =>
                   Navigator.of(context)
                       .push(MaterialPageRoute<void>(builder: (_) => HoursScreen(branch: branch))),
+            ),
+            ListTile(
+              minTileHeight: 48,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event_busy),
+              title: Text(strings.hoursSpecial),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => SpecialDaysScreen(branch: branch))),
             ),
           ],
         ],

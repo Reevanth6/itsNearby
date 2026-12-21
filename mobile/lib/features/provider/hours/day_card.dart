@@ -63,7 +63,7 @@ class DayCard extends StatelessWidget {
             ),
             _ChoicePicker(day: day, onChanged: onChanged),
             if (day.choice == DayChoice.allDay && problems[allDayKey] != null)
-              _ProblemText(
+              ProblemText(
                 key: keyOf(allDayKey),
                 text: problemTextOf(strings, allDayKey, problems[allDayKey]!),
               ),
@@ -184,9 +184,9 @@ class _RangeRow extends ConsumerWidget {
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _TimeButton(
+              LabelledValueButton(
                 label: strings.mpHoursOpens,
-                time: from,
+                value: from,
                 onPressed: () => _pick(
                   context,
                   ref,
@@ -194,9 +194,9 @@ class _RangeRow extends ConsumerWidget {
                   (time) => TimeRange(opensAt: time, closesAt: closesAt),
                 ),
               ),
-              _TimeButton(
+              LabelledValueButton(
                 label: strings.mpHoursCloses,
-                time: to,
+                value: to,
                 onPressed: () => _pick(
                   context,
                   ref,
@@ -219,7 +219,7 @@ class _RangeRow extends ConsumerWidget {
             ],
           ),
           if (echo != null && isOvernight(range)) ExcludeSemantics(child: Text(echo)),
-          if (problemText != null) ExcludeSemantics(child: _ProblemText(text: problemText)),
+          if (problemText != null) ExcludeSemantics(child: ProblemText(text: problemText)),
         ],
       ),
     );
@@ -231,30 +231,44 @@ class _RangeRow extends ConsumerWidget {
     String? current,
     TimeRange Function(String time) rangeWith,
   ) async {
-    final initial = current == null || current == midnightClose ? _firstPick : _timeOf(current);
-    final picked = await ref.read(timePickProvider)(context, initial);
+    final picked = await pickTimeText(context, ref, current);
     if (picked == null) return;
-    onChanged(rangeWith(_textOf(picked)));
+    onChanged(rangeWith(picked));
   }
 }
 
-class _TimeButton extends StatelessWidget {
-  const _TimeButton({required this.label, required this.time, required this.onPressed});
+/// A time picked from [current], or from 9:00 when there is none yet, as "HH:mm"; null when the
+/// picker is cancelled.
+Future<String?> pickTimeText(BuildContext context, WidgetRef ref, String? current) async {
+  final initial = current == null || current == midnightClose ? _firstPick : _timeOf(current);
+  final picked = await ref.read(timePickProvider)(context, initial);
+  return picked == null ? null : _textOf(picked);
+}
+
+/// A 48 dp button with its label, and its value (a time, a date) once there is one.
+class LabelledValueButton extends StatelessWidget {
+  const LabelledValueButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onPressed,
+  });
 
   final String label;
-  final String time;
+  final String value;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
     style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
     onPressed: onPressed,
-    child: Text(time.isEmpty ? label : '$label $time'),
+    child: Text(value.isEmpty ? label : '$label $value'),
   );
 }
 
-class _ProblemText extends StatelessWidget {
-  const _ProblemText({super.key, required this.text});
+/// A field's error, in the error colour.
+class ProblemText extends StatelessWidget {
+  const ProblemText({super.key, required this.text});
 
   final String text;
 

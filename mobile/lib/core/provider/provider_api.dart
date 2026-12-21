@@ -78,6 +78,26 @@ class ProviderApi {
         headers: {'If-Match': '"$version"'},
       );
 
+  /// API-40.11's add: [entry] on [branchId]. A retry of the same [entry] after an answer that
+  /// wasn't definite sends the same [idempotencyKey], so it can't be added twice (S-68).
+  Future<ProviderSpecialHours> addSpecialHours(
+    String branchId,
+    SpecialHoursEntry entry, {
+    required String idempotencyKey,
+  }) => _session.writeSignedIn(
+    'POST',
+    _specialHoursPath(branchId),
+    ProviderSpecialHours.fromJson,
+    body: entry.toJson(),
+    headers: {'Idempotency-Key': idempotencyKey},
+  );
+
+  /// API-40.11's delete: a row that has started is ended yesterday instead (DEC-054).
+  Future<void> removeSpecialHours(String branchId, String specialHoursId) => _session.sendSignedIn(
+    'DELETE',
+    '${_specialHoursPath(branchId)}/${Uri.encodeComponent(specialHoursId)}',
+  );
+
   /// A new `Idempotency-Key` (API-03): one per tap, kept by a change that is queued.
   String newIdempotencyKey() => randomUuid(_random);
 
@@ -120,6 +140,8 @@ class ProviderApi {
 
   static String _branchPath(String branchId) =>
       '/v1/provider/branches/${Uri.encodeComponent(branchId)}';
+
+  static String _specialHoursPath(String branchId) => '${_branchPath(branchId)}/special-hours';
 
   static String _liveStatusPath(String branchId) => '${_branchPath(branchId)}/live-status';
 
