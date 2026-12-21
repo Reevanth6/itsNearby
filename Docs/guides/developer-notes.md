@@ -1063,6 +1063,11 @@ Remove a story's section once its items are done.
     done; on "Try again" the stop-after-a-refusal rule follows the first target resent, which is the current branch
     only when it is among them; a language switch remounts the page, dropping drafts and ending a bulk add under
     way (rows not yet sent are not sent).
+  - **From the architect hook on d (2026-12-21), not taken:** NIT `DayFieldset` keys ranges by index, so removing a
+    middle range moves focus to the next row (the inputs are controlled, so no value is lost); a stable id per range
+    is for the UX pass. Follow-ups: `useLiveClock` reads `navigator.onLine` in its initializer, safe because
+    `ScheduleGate` renders only after a client read; a shared case list run against `BranchHoursRules` and
+    `SpecialHoursRules` and the web's copies would catch a rule changed on one side; the new KN keys join ST-106.
 
 - **Slice f (design §31): the web's claim wizard, claim page and CSP.**
   - **`NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGIN` is fixed at build** (default `http://localhost:9000`, the compose store).

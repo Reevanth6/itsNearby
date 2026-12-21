@@ -50,6 +50,8 @@ type Props = {
   current: Target;
   /** API-40.6b's other branches of this business (S-70), or none while it is read. */
   others: readonly Target[];
+  /** How many other branches there are; more than shown when cut to 50. */
+  otherCount: number;
   today: string;
   writes: BranchWrites;
   refresh: (guard: CallGuard) => Promise<void>;
@@ -158,6 +160,7 @@ export function SpecialAddForm(props: Props) {
       {props.others.length > 0 && (
         <OtherBranches
           others={props.others}
+          otherCount={props.otherCount}
           isForOthers={isForOthers}
           unticked={unticked}
           isDisabled={isSending}
@@ -184,6 +187,7 @@ export function SpecialAddForm(props: Props) {
 
 function OtherBranches(props: {
   others: readonly Target[];
+  otherCount: number;
   isForOthers: boolean;
   unticked: ReadonlySet<string>;
   isDisabled: boolean;
@@ -210,6 +214,14 @@ function OtherBranches(props: {
       {props.isForOthers && (
         <fieldset>
           <legend>{tp(locale, "wp.special.othersLegend")}</legend>
+          {props.otherCount > props.others.length && (
+            <p>
+              {tp(locale, "wp.special.othersCut", {
+                shown: props.others.length,
+                total: props.otherCount,
+              })}
+            </p>
+          )}
           {props.others.map((other) => (
             <label key={other.id}>
               <input

@@ -1,5 +1,6 @@
 "use client";
 
+import { IN_PROGRESS_CODE, NOT_ALLOWED_CODE } from "@/lib/branch-hours-api";
 import type { BranchRefusal } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
 import { useProviderLocale } from "../../ProviderLocale";
@@ -9,9 +10,6 @@ import { BranchRefusalLine } from "../BranchRefusalLine";
 // Why a live-status change did nothing (ST-053 slice d; design §36.8 item 8; AC-d11, AC-d13).
 // A 412 or a 422 has already been followed by a fresh read, so the line says what happened and
 // the page shows what is true now.
-
-const NOT_ALLOWED = "invalid_state_transition";
-const IN_PROGRESS = "idempotency_in_progress";
 
 export function StatusRefusal(props: { refusal: BranchRefusal | null; onReload: () => void }) {
   const { locale } = useProviderLocale();
@@ -32,9 +30,9 @@ export function StatusRefusal(props: { refusal: BranchRefusal | null; onReload: 
         </p>
       );
     case "refused":
-      if (refusal.code === NOT_ALLOWED)
+      if (refusal.code === NOT_ALLOWED_CODE)
         return <p role="alert">{tp(locale, "wp.status.error.notAllowed")}</p>;
-      if (refusal.code === IN_PROGRESS)
+      if (refusal.code === IN_PROGRESS_CODE)
         return <p role="alert">{tp(locale, "wp.status.error.inProgress")}</p>;
       break;
   }

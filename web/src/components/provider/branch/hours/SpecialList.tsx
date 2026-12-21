@@ -2,7 +2,12 @@
 
 import { useRef, useState } from "react";
 import type { CallGuard } from "@/lib/auth";
-import { addSpecialHours, removeSpecialHours, type SpecialHoursRow } from "@/lib/branch-hours-api";
+import {
+  addSpecialHours,
+  OVERLAP_CODE,
+  removeSpecialHours,
+  type SpecialHoursRow,
+} from "@/lib/branch-hours-api";
 import type { BranchOutcome, BranchRefusal } from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { dateText } from "@/lib/hours-text";
@@ -24,8 +29,6 @@ export const KIND_LABELS: Readonly<Record<string, ProviderCopyKey>> = {
   SPECIAL_HOURS: "wp.special.kind.SPECIAL_HOURS",
   EMERGENCY_ONLY: "wp.special.kind.EMERGENCY_ONLY",
 };
-
-const CONFLICT = "conflict";
 
 type Props = {
   branchId: string;
@@ -57,11 +60,11 @@ export function SpecialList(props: Props) {
     const started = hasStarted(row, props.today);
     const outcome = await props.writes.run("special", async (guard) => {
       const sent = await removeSpecialHours(branchId, row.id, guard);
-      // A retry of a delete whose answer was lost: gone (404) or already ended (409) is done.
+      // A retry whose answer was lost: deleted (404), or ended early and now wholly past (409).
       const isDone =
         sent.status === "found" ||
         sent.status === "not-found" ||
-        (sent.status === "refused" && sent.code === CONFLICT);
+        (sent.status === "refused" && sent.code === OVERLAP_CODE);
       if (!isDone) return sent;
       await props.refresh(guard);
       return { status: "found" as const, value: null };
@@ -163,7 +166,7 @@ export function datesText(locale: Locale, row: Pick<SpecialHoursRow, "dateFrom" 
 function SpecialRefusal(props: { refusal: BranchRefusal | null; onReload: () => void }) {
   const { locale } = useProviderLocale();
   const { refusal } = props;
-  if (refusal?.status === "refused" && refusal.code === CONFLICT)
+  if (refusal?.status === "refused" && refusal.code === OVERLAP_CODE)
     return <p role="alert">{tp(locale, "wp.special.result.overlap")}</p>;
   if (refusal?.status === "refused" && refusal.code === "special_hours_limit_reached")
     return <p role="alert">{tp(locale, "wp.special.result.limit")}</p>;

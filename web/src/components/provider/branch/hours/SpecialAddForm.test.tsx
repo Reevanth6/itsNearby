@@ -64,19 +64,20 @@ const ROW = {
   note: null,
 };
 
-const form = (writes: BranchWrites = stubWrites(), others = OTHERS) =>
+const form = (writes: BranchWrites = stubWrites(), others = OTHERS, otherCount = others.length) =>
   inShell(
     <SpecialAddForm
       current={CURRENT}
       others={others}
+      otherCount={otherCount}
       today={TODAY}
       writes={writes}
       refresh={refresh}
     />,
   );
 
-const show = (writes?: BranchWrites, others?: typeof OTHERS) =>
-  act(async () => render(form(writes, others)));
+const show = (writes?: BranchWrites, others?: typeof OTHERS, otherCount?: number) =>
+  act(async () => render(form(writes, others, otherCount)));
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 const fillDates = () => {
@@ -218,6 +219,12 @@ describe("adding to this branch", () => {
 describe("adding to other branches too (AC-d7, AC-d8, q12)", () => {
   const chooseOthers = () =>
     fireEvent.click(screen.getByRole("checkbox", { name: "Your other branches" }));
+
+  it("says when the other branches were cut to the first 50 (S-70)", async () => {
+    await show(undefined, OTHERS, 52);
+    chooseOthers();
+    expect(screen.getByText("Showing the first 2 of your 52 other branches.")).toBeVisible();
+  });
 
   it("ticks every other branch once chosen, and names the count on the button", async () => {
     await show();

@@ -6,7 +6,9 @@ import { useRef, useState } from "react";
 import type { CallGuard } from "@/lib/auth";
 import {
   clearLiveStatus,
+  IN_PROGRESS_CODE,
   LIVE_STATUSES,
+  NOT_ALLOWED_CODE,
   readLiveStatusOptions,
   readSchedule,
   setLiveStatus,
@@ -23,7 +25,7 @@ import { branchPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
 import { usePageTitle } from "../../ProviderParts";
 import { ProviderRefusalNotice } from "../../ProviderRefusalNotice";
-import { businessName } from "../../ProviderShell";
+import { businessName, isKannadaName } from "../../ProviderShell";
 import { useBusiness } from "../../useProviderBusiness";
 import { useBranchWrites } from "../useBranchWrites";
 import { ScheduleGate, type Gated } from "./ScheduleGate";
@@ -39,8 +41,6 @@ import { useLiveClock } from "./useLiveClock";
 
 const UNTIL_CLOSING = "closing";
 const HOUR_MS = 3_600_000;
-const NOT_ALLOWED = "invalid_state_transition";
-const IN_PROGRESS = "idempotency_in_progress";
 const OPTIONS = "options";
 
 type Length = number | typeof UNTIL_CLOSING;
@@ -113,7 +113,10 @@ function StatusDetails({ schedule, summary, reads }: Gated) {
     const key = keys.current.keyFor(read.liveStatusTag, JSON.stringify(asked));
     const outcome = await writes.run("status", async (guard) => {
       const sent = await setLiveStatus(read, asked, key, guard);
-      if (sent.status === "conflict" || (sent.status === "refused" && sent.code === NOT_ALLOWED))
+      if (
+        sent.status === "conflict" ||
+        (sent.status === "refused" && sent.code === NOT_ALLOWED_CODE)
+      )
         await reread(guard);
       return sent;
     });
@@ -145,7 +148,8 @@ function StatusDetails({ schedule, summary, reads }: Gated) {
         </Link>
       </p>
       <h1>
-        {tp(locale, "wp.status.title")}: <span>{name}</span>
+        {tp(locale, "wp.status.title")}:{" "}
+        <span lang={isKannadaName(summary.nameKn, locale) ? "kn" : undefined}>{name}</span>
       </h1>
       <CurrentLine locale={locale} schedule={schedule} line={line} now={clock.now} />
       {blocked !== null ? (
@@ -213,7 +217,7 @@ function isUnanswered(outcome: BranchOutcome<unknown>): boolean {
     outcome.status === "offline" ||
     outcome.status === "unavailable" ||
     outcome.status === "rate-limited" ||
-    (outcome.status === "refused" && outcome.code === IN_PROGRESS)
+    (outcome.status === "refused" && outcome.code === IN_PROGRESS_CODE)
   );
 }
 

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
 import type { BranchSchedule, HoursAnswer, RegularHours } from "@/lib/branch-hours-api";
@@ -149,6 +149,16 @@ describe("the hours page", () => {
     expect(region("Opening hours")).toBeVisible();
     expect(screen.queryByRole("region", { name: "Service hours" })).toBeNull();
     expect(region("Holidays and special hours")).toBeVisible();
+  });
+
+  it("offers at most 50 other branches, and says how many there are (S-70)", async () => {
+    const many = Array.from({ length: 52 }, (_, index) =>
+      aBranch({ id: index === 0 ? "branch-1" : `other-${index}`, name: `Branch ${index}` }),
+    );
+    list.readBusinessBranches.mockResolvedValue({ status: "found", value: [...many, many[3]!] });
+    await renderPage();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Your other branches" }));
+    expect(screen.getByText("Showing the first 50 of your 51 other branches.")).toBeVisible();
   });
 
   it("marks a Kannada name as Kannada on a Kannada page", async () => {

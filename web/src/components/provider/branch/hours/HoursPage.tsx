@@ -113,6 +113,7 @@ function HoursDetails({ schedule, summary, branches, reads }: Gated) {
         <SpecialAddForm
           current={current}
           others={others}
+          otherCount={new Set(branches.map((branch) => branch.id)).size - 1}
           today={today}
           writes={writes}
           refresh={refresh}

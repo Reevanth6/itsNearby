@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
 import type { BranchSchedule, LiveStatusOptions } from "@/lib/branch-hours-api";
@@ -146,6 +146,17 @@ describe("the live-status page", () => {
     expect(radio(/^1 hour/)).toBeChecked();
     await later(60_000);
     expect(radio(`1 hour (until about ${at(NOW + 60_000 + HOUR_MS)})`)).toBeChecked();
+  });
+
+  it("marks a Kannada name as Kannada on a Kannada page (NFR-11)", async () => {
+    auth.session = signedIn("kn");
+    list.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch({ nameKn: "ಜಯನಗರ" })],
+    });
+    await renderPage();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(within(heading).getByText("ಜಯನಗರ")).toHaveAttribute("lang", "kn");
   });
 
   it("M7: shows a current status pressed, with when it ends", async () => {

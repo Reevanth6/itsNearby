@@ -18,7 +18,10 @@ import {
 // ST-053 slice d (design §36.3, §36.8 items 5 and 6; AC-d7, AC-d8; architect D-A4, D-A5;
 // security S-67, S-68, S-70): adding a holiday to this branch and others, one at a time.
 
-vi.mock("@/lib/branch-hours-api", () => ({ addSpecialHours: vi.fn() }));
+vi.mock("@/lib/branch-hours-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/branch-hours-api")>()),
+  addSpecialHours: vi.fn(),
+}));
 let keyCount = 0;
 vi.mock("@/lib/random-id", () => ({ randomId: () => `key-${++keyCount}` }));
 

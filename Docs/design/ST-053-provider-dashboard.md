@@ -3496,7 +3496,7 @@ finding needs the owner, and none asks for backend work. What changes in §36.1 
 7. **Copy** in `copy-branch-hours.ts` (`wp.hours`, `wp.special`, `wp.status`, `wp.branch.*Link`); the status
    names reuse `wp.status.AVAILABLE`, `BUSY` and `UNAVAILABLE`. KN DEC-031 drafts. `TextInput` takes `type`,
    `min`, `max` and `maxLength`.
-8. **Tests.** Web unit suite at 100 % line and branch coverage (2,890 tests); e2e 164 passed, among them
+8. **Tests.** Web unit suite at 100 % line and branch coverage (2,893 tests); e2e 164 passed, among them
    `provider-hours.spec.ts` (each page at 360 px, with the private address scanned for in the DOM, storage, URL
    and console). Every new test was broken and seen to fail (109 cases across the API, the form rules, the
    bulk loop, the keys, both pages and the clock); the status e2e failed with the re-read after Clear removed.
@@ -3506,3 +3506,9 @@ finding needs the owner, and none asks for backend work. What changes in §36.1 
 11. **Security code review** (`Docs/security/reviews/ST-053.md`, slice d): APPROVE WITH CHANGES, S-73 and S-74 LOW,
     both fixed in d: a form change takes back "Try again" with the keys, and the note refuses C1 controls as the API
     does, with a hint naming emails and line breaks.
+12. **Architect hook review** of the commit: APPROVE WITH CHANGES. The MAJOR was a client comment, not the code:
+    API-40.11 ends a started row early (204) and refuses only a row wholly past (409), which a retried "End early"
+    finds, so counting that 409 as done is right; the comment now says so. MINORs fixed in the next commit: the
+    status page marks a Kannada name `lang="kn"`, the bulk add says "Showing the first 50 of your N other
+    branches" when cut, and D-A9's re-read passes on the hours only. The refusal codes are one set of constants in
+    `branch-hours-api.ts`; the range-key NIT is not taken (developer notes).

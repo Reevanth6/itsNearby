@@ -31,6 +31,11 @@ export const BUSY = "BUSY";
 export const UNAVAILABLE = "UNAVAILABLE";
 export const LIVE_STATUSES = [AVAILABLE, BUSY, UNAVAILABLE] as const;
 
+/** The refusal codes these pages act on (03 §4.2). */
+export const OVERLAP_CODE = "conflict";
+export const NOT_ALLOWED_CODE = "invalid_state_transition";
+export const IN_PROGRESS_CODE = "idempotency_in_progress";
+
 /** One weekly range, as API-40.10 takes it and API-40.7 reads it back. */
 export type RegularHours = {
   scheduleKind: string;
@@ -121,7 +126,11 @@ export function addSpecialHours(
   });
 }
 
-/** API-40.11 DELETE: 204; a row that has started is the branch's history (409). */
+/**
+ * API-40.11 DELETE: 204. A row that has started is ended early (its end set to yesterday, the days
+ * before kept as history); only a row wholly past is refused (409 `conflict`), which is what a
+ * retried "End early" finds (`SpecialHoursService`).
+ */
 export function removeSpecialHours(
   branchId: string,
   rowId: string,

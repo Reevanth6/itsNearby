@@ -105,7 +105,9 @@ export function WeekSection(props: Props) {
       // D-A9: no key on this PUT, so a retry after a lost answer is a 412; a read says if it held.
       const latest = await readSchedule(props.current().id, guard);
       if (latest.status !== "found") return sent;
-      if (isSameWeek(weekOf(latest.value.regularHours, kind), week)) return latest;
+      const { version, regularHours, specialHours } = latest.value;
+      const held = { status: "found" as const, value: { version, regularHours, specialHours } };
+      if (isSameWeek(weekOf(regularHours, kind), week)) return held;
       props.onSaved(latest.value);
       return sent;
     });

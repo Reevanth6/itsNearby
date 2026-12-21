@@ -1,5 +1,10 @@
 import type { CallGuard } from "@/lib/auth";
-import { addSpecialHours, type NewSpecialHours } from "@/lib/branch-hours-api";
+import {
+  addSpecialHours,
+  IN_PROGRESS_CODE,
+  OVERLAP_CODE,
+  type NewSpecialHours,
+} from "@/lib/branch-hours-api";
 import type { BranchOutcome } from "@/lib/branches-api";
 import { randomId } from "@/lib/random-id";
 
@@ -9,8 +14,6 @@ import { randomId } from "@/lib/random-id";
 
 /** q12: a client loop is fine up to this many branches (architect §10). */
 export const MAX_OTHER_BRANCHES = 50;
-
-const IN_PROGRESS = "idempotency_in_progress";
 
 /** What an add to one branch came to, as the result list says it. */
 export type AddResult =
@@ -51,7 +54,7 @@ function isUnanswered(outcome: BranchOutcome<unknown>): boolean {
     case "rate-limited":
       return true;
     case "refused":
-      return outcome.code === IN_PROGRESS;
+      return outcome.code === IN_PROGRESS_CODE;
     default:
       return false;
   }
@@ -80,9 +83,9 @@ export function addResultOf(outcome: BranchOutcome<unknown>): AddResult {
 }
 
 function refusalResultOf(code: string): AddResult {
-  if (code === "conflict") return "overlap";
+  if (code === OVERLAP_CODE) return "overlap";
   if (code === "special_hours_limit_reached") return "limit";
-  return code === IN_PROGRESS ? "unreached" : "refused";
+  return code === IN_PROGRESS_CODE ? "unreached" : "refused";
 }
 
 /** Worth "Try again": the rest would be refused the same way (AC-d7: an overlap may be gone). */
