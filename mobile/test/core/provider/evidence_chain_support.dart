@@ -79,6 +79,9 @@ class FakeEvidenceApi implements EvidenceApi {
   }
 
   @override
+  Future<void> removeEvidence(String claimId, String evidenceId) => throw UnimplementedError();
+
+  @override
   Future<ProviderClaim> respond(String claimId, String note, List<String> evidenceIds) =>
       throw UnimplementedError();
 }

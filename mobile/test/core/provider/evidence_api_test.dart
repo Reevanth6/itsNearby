@@ -11,7 +11,7 @@ import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
 
 // The calls that take a claim file to the claim, and the reply (ST-054 m3b, design §9.8;
-// API-60.1 to API-60.3, API-40.19, API-40.22).
+// API-60.1 to API-60.3, API-40.19, API-40.19b, API-40.22).
 
 Map<String, Object?> ticketJson({String method = 'PUT'}) => {
   'mediaId': 'media-1',
@@ -143,6 +143,39 @@ void main() {
     });
     expect(request.headers.containsKey('Idempotency-Key'), isFalse);
     expect(claim.status, 'IN_REVIEW');
+  });
+
+  group('API-40.19b (m3c, design §9.9)', () {
+    const path = '/v1/provider/claims/claim-1/evidence/evidence%2F2';
+
+    test('removes the file, the id as one path segment, with no key', () async {
+      api.answers[path] = (_) => const FakeResponse(204);
+
+      await evidence.removeEvidence('claim-1', 'evidence/2');
+
+      final request = api.requestsTo(path).single;
+      expect(request.method, 'DELETE');
+      expect(request.headers.containsKey('Idempotency-Key'), isFalse);
+    });
+
+    test('a 404 is removed too: a repeat after a lost answer finds it gone', () async {
+      api.answers[path] = (_) => const FakeResponse(404, {'code': 'not_found'});
+
+      await evidence.removeEvidence('claim-1', 'evidence/2');
+
+      expect(api.requestsTo(path), hasLength(1));
+    });
+
+    for (final status in [403, 409, 422]) {
+      test('a $status is a refusal (S-49)', () async {
+        api.answers[path] = (_) => FakeResponse(status, const {'code': 'refused'});
+
+        await expectLater(
+          evidence.removeEvidence('claim-1', 'evidence/2'),
+          throwsA(isA<ApiProblem>().having((problem) => problem.status, 'status', status)),
+        );
+      });
+    }
   });
 
   group('the claim read for m3b', () {

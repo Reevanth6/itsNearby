@@ -71,15 +71,6 @@ class EvidenceUploads extends ChangeNotifier {
   /// Stops the run on its way; it ends as cancelled.
   void cancel() => _cancelToken?.cancel();
 
-  /// Another account, or none, is signed in (security S-18): the run on its way stops and a
-  /// copy kept for Try again or Refresh goes, so nothing of the last account's is sent as the next.
-  void leaveAccount() {
-    cancel();
-    unawaited(_forgetKept());
-    _lastEnd = null;
-    if (!_isDisposed) notifyListeners();
-  }
-
   /// [storedMediaId] is set for a run that starts from a file already in the store, whose copy is
   /// gone.
   Future<UploadEnd> _run(

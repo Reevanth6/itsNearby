@@ -1087,3 +1087,16 @@ developer got wrong, and the check that would have caught it.
   provider and calls the API for the same thing, it uses `await ref.refresh(provider.future)` instead, and a test
   counts the requests the refresh sends (one). *(architect hook review of the ST-054 m2b fixes, 2026-12-22:
   invalidating the watched schedule beside the screen's own read sent two GETs a 412, in either order)*
+- **A screen that shows one account's data closes when the account changes.** Check: each screen pushed above
+  provider mode's Today that reads account data listens to `providerAccountProvider` and pops to the first route;
+  Riverpod 3's `AsyncValue.value` keeps the last account's data through the reload, and its 401 or 404. A test
+  signs another account in while the screen is open and finds it gone. *(security review of ST-054 m3c, S-22 and
+  S-23, 2026-12-22: the claim screen kept the last account's claim, its Remove buttons included)*
+- **A stateful widget in a `ListView` whose earlier children come and go has a key.** Check: for each stateful child
+  of a `ListView(children: …)` after a conditional child, give it a `ValueKey`, and a test inserts the condition
+  mid-action and finds the action's ending. *(same review, S-24: "Needs a connection" coming in above the file
+  list gave it a new state, and Send stayed off)*
+- **A changed interface is analysed with its fakes.** Check: after adding a member to a class that tests
+  `implements`, run `flutter analyze` on the whole package (`lib` and `test`), not `flutter analyze lib`. *(ST-054
+  m3c, 2026-12-22: `FakeEvidenceApi` lacked `removeEvidence`, and the full run lost the chain's tests to a
+  compile error)*

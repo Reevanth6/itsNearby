@@ -353,3 +353,31 @@ folded in above.
 with only the ticket's headers, a redirect refused, an untrusted origin refused, the cache file gone after each
 ending, the sweep's cache with one of each kind and an unrelated file that survives, the GPS strip on fixtures with
 GPS in EXIF (its rational bytes gone), XMP and PNG `eXIf`, and the 100 % gate.
+
+### 9.9 m3c: removing a file (SCR-MP-03; API-40.19b; DEC-064; 2026-12-22)
+
+The web's removal (ST-053 slice f, `EvidenceSection.tsx`), on the phone. Files in an appeal are ST-093 (DEC-064).
+
+- **Which files:** while the claim is INFO_REQUESTED, each file added after the latest request (the files the reply
+  sends, `ProviderClaim.filesSinceRequest`, the web's `isRemovable`). A DRAFT's files are removed on the web, where
+  the draft is finished. The API decides again.
+- **The row:** "Remove" beside the file, labelled "Remove {type}" for TalkBack, 48 dp; no confirmation, as on the
+  web (UX reviewed there). One removal at a time; Remove is off offline, while a file is on its way, while one is
+  removed, and while a withdrawal is sent. While a removal is on its way, Send and Withdraw are off, so a reply
+  never names a file being removed. A removal tapped while a reply is on its way meets a claim already IN_REVIEW:
+  the API's 422 reads it again.
+- **The call:** `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}` through the session (token, account check,
+  no key). 204 and 404 both mean removed: a repeat after a lost answer finds it gone (the web, §28.1); a 403 is a
+  refusal (security S-49).
+- **Endings:** removed: "File removed" in the list's own line, under its title (the screen's line is out of sight
+  there, as m3b found for the forms), and the claim and Today are read again. 409: "This file can't be removed now –
+  our team has already seen it." under the row. 422 (the claim moved on): "This claim has changed" under the row,
+  and it is read again. Anything else: the claim failure line under the row; a lost answer reads the claim again,
+  so a file that went disappears. A screen gone before the answer changes nothing.
+- **Copy:** the web's EN and KN (`wp.claim.evidence.remove`, `removeLabel`, `removed`, `removeSeen`).
+- **Shared state:** none new. The removal's id, its line and its refusal live in the list's state
+  (`evidence_list.dart`); the screen learns only that a removal is on its way. Disposal: nothing to dispose; the answer is dropped once unmounted.
+
+**Measured by** the tests: Remove shown only for files since the request; each ending; Send and Withdraw off while
+it runs; offline off; a lost answer re-reading; a gone screen; the 100 % gate. Security review before merge (it
+touches claim evidence).
