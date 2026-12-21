@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { BranchRefusal } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
 import type { ProviderRefusal } from "@/lib/provider-api";
 import { signInHref } from "@/lib/returnTo";
@@ -11,7 +12,7 @@ import { useProviderLocale } from "./ProviderLocale";
 
 export const DASHBOARD_PATH = "/provider";
 
-type Props = { refusal: ProviderRefusal; returnTo: string; onRetry: () => void };
+type Props = { refusal: ProviderRefusal | BranchRefusal; returnTo: string; onRetry: () => void };
 
 export function ProviderRefusalNotice({ refusal, returnTo, onRetry }: Props) {
   const { locale } = useProviderLocale();

@@ -31,8 +31,12 @@ public sealed class BranchServiceAreaApiTests(PostgresFixture database) : Branch
         var area = Assert.Single(areas.GetProperty("areas").EnumerateArray());
         Assert.Equal(("RADIUS", 3.0, Koramangala), (area.GetProperty("kind").GetString(),
             area.GetProperty("radiusKm").GetDouble(), area.GetProperty("aroundLocalityId").GetString()));
-        Assert.Equal(["kind", "radiusKm", "localityIds", "aroundLocalityId"],
+        Assert.Equal(["kind", "radiusKm", "localityIds", "aroundLocalityId", "localities", "aroundLocality"],
             area.EnumerateObject().Select(property => property.Name));
+        // ST-053 §33.8 M2: the locality is named, so the editor can say "around Koramangala".
+        Assert.Equal((Koramangala, "Koramangala"), (area.GetProperty("aroundLocality").GetProperty("id").GetString(),
+            area.GetProperty("aroundLocality").GetProperty("name").GetString()));
+        Assert.Equal("Koramangala", read.GetProperty("locality").GetProperty("name").GetString());
         Assert.False(areas.GetProperty("generalizedSummary").GetProperty("trimmed").GetBoolean());
         Assert.InRange(areas.GetProperty("generalizedSummary").GetProperty("areaKm2").GetDouble(), 27.5, 28.5);
         Assert.Equal(area.GetRawText(), Assert.Single(read.GetProperty("serviceAreas").EnumerateArray()).GetRawText());

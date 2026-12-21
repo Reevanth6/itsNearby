@@ -106,18 +106,22 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         var pageSize = Math.Clamp(limit ?? DefaultPageSize, 1, MaximumPageSize);
 
         await using var connection = await database.OpenAsync(ct);
-        var rows = (await connection.QueryAsync<SummaryRow>(new CommandDefinition("""
+        // `appealable` as the claim's read has it, so home lists only rejections that can still be appealed
+        // (ST-053 slice c, UX U61).
+        var rows = (await connection.QueryAsync<SummaryRow>(new CommandDefinition($"""
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.business_id AS businessId,
-                   business.display_name AS businessName, claim.created_at AS createdAt
+                   business.display_name AS businessName, claim.created_at AS createdAt,
+                   {ClaimAppeals.IsAppealableSql} AS appealable
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.claimant_user_id = @caller AND (@before::uuid IS NULL OR claim.id < @before)
             ORDER BY claim.id DESC
             LIMIT @take
-            """, new { caller, before, take = pageSize + 1 }, cancellationToken: ct))).ToList();
+            """, new { caller, before, take = pageSize + 1, appealWindowDays = review.AppealWindowDays },
+            cancellationToken: ct))).ToList();
 
         var items = rows.Take(pageSize).Select(row => new ClaimSummaryDto(row.Id, row.Status, row.ClaimType,
-            new ClaimTargetDto(row.BusinessId, row.BusinessName), Utc(row.CreatedAt))).ToList();
+            new ClaimTargetDto(row.BusinessId, row.BusinessName), Utc(row.CreatedAt), row.Appealable)).ToList();
         var next = rows.Count > pageSize ? items[^1].Id.ToString() : null;
         return Result<Page<ClaimSummaryDto>>.Ok(new Page<ClaimSummaryDto>(items, next));
     }
@@ -262,7 +266,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         string? InfoRequested, bool Appealable, DateTime? AppealBy, string? AppealClosedReason, DateTime? RespondBy);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
-        DateTime CreatedAt);
+        DateTime CreatedAt, bool Appealable);
 
     private sealed record HistoryRow(string Status, DateTime At);
 

@@ -124,11 +124,15 @@ describe("trusted origins (S-41, §30.1 item 4)", () => {
 });
 
 describe("the headers every response gets", () => {
-  it("refuses framing and sniffing, and keeps the Referer to the origin", () => {
+  it("refuses framing and sniffing, keeps the Referer and location to the origin", () => {
     expect(commonHeaders()).toEqual([
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "X-Content-Type-Options", value: "nosniff" },
+      {
+        key: "Permissions-Policy",
+        value: "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
+      },
     ]);
   });
 });

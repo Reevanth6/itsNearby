@@ -1,3 +1,4 @@
+import { englishBranches, kannadaBranches, type BranchesCopyKey } from "@/lib/copy-branches";
 import { englishClaims, kannadaClaims, type ClaimsCopyKey } from "@/lib/copy-claims";
 import { format, type Locale } from "@/lib/i18n";
 
@@ -112,8 +113,8 @@ export const englishProvider = {
     "Your changes weren't saved. Fix {count, plural, one {# field} other {# fields}}:",
 } as const;
 
-/** Slice b's keys and slice f's (copy-claims.ts). */
-export type ProviderCopyKey = keyof typeof englishProvider | ClaimsCopyKey;
+/** Slice b's keys, slice f's (copy-claims.ts) and slice c's (copy-branches.ts). */
+export type ProviderCopyKey = keyof typeof englishProvider | ClaimsCopyKey | BranchesCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
 // (CS-31) back into one; this table is wrapped by hand.
@@ -232,8 +233,8 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
 };
 
 const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
-  en: { ...englishProvider, ...englishClaims },
-  kn: { ...kannadaProvider, ...kannadaClaims },
+  en: { ...englishProvider, ...englishClaims, ...englishBranches },
+  kn: { ...kannadaProvider, ...kannadaClaims, ...kannadaBranches },
 };
 
 /** Whether a key built from an API value (a status, a role) is one this copy holds. */

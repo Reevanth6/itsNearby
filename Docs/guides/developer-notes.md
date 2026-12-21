@@ -902,8 +902,53 @@ Remove a story's section once its items are done.
 - **For ST-086 (03):** API-40.12 Idem with `liveStatusTag`/If-Match, `GET /v1/provider/live-status-options`,
   `GET /v1/provider/branches/{id}/schedule`, MeDto `hasProviderOnboarding` (ARC-07.7.1, with APPEALED). The claim's
   dates are ST-053 f0's `respondBy`, `appealBy` and `appealClosedReason`, which ST-054's m3 reads (design §9.2 item 5).
+- **Open for ST-054, from the architect hook reviewing main's ST-054 code in ST-053 c1's merges (2026-12-21), not
+  fixed there:** MINOR `ProviderOnboarding.cs:25` casts the contract's `DbConnection`/`DbTransaction?` to Npgsql
+  types unchecked (fail early with a clear message, or take the contract types as `IProviderRoles` does); MINOR
+  `BranchScheduleRead.cs:39-42` passes `null` for the transaction while the `snapshot` one is open (pass it where
+  the signatures allow); MINOR `mobile/lib/core/provider/provider_api.dart:44` `myClaims` stops after 10 pages
+  without saying so (log or report the cap); NIT `LiveStatusTags.cs:73` uses `version_conflict` for the tag's 412
+  (check API-01.3's table).
 
-### ST-053 provider dashboard (slices a1 to f0 merged, f0 in PR #156; f on `st-053-slice-f`, 2026-12-20)
+### ST-053 provider dashboard (slices a1 to f merged; c1 on `st-053-slice-c1`, 2026-12-20)
+
+- **Slice c1 (design §34): the branch list, Add branch, and the details' name, location and private address.**
+  - **The branch API's 400s name no field**, so the web checks each field itself first (`branch/branch-form.ts`,
+    mirroring `BranchFieldRules`: name 2–120, `nameKn` ≤ 120, each line ≤ 120, pincode `^56[02][0-9]{3}$`). A
+    rule changed in one must be changed in the other; the only 400 the web maps to a field is
+    `publicLocation.addressText` (to line 1).
+  - **A storefront save needs `localityId`, `pincode` and `addressText` even with `OWNER_GPS`**; `""` clears
+    `nameKn` (PATCH merges with the current values).
+  - **The GPS point is kept at full precision only in the form's state** (`lib/shop-fix.ts`, apart from
+    `lib/location.ts`, which rounds for search): it goes into the POST/PATCH body and nowhere else, and is dropped
+    after the save and on unmount (S-58). `accuracyM` is `Math.ceil`, so 99.2 m is 100 m and still allowed.
+  - **Every provider page remounts when another person signs in** (`ProviderLocaleProvider` keys its children by
+    user id). That is what drops a GPS fix or a draft taken by the person before (S-56); a guard taken at the
+    tap would always equal the one at the save, so there is none.
+  - **The private address belongs to `SERVICE_AREA_ONLY` branches only**: no look-up, no point, never sent to
+    API-40.6a (S-58). Replays of create and publish are stored without it (S-53, `WithoutPrivateAddress`), so a
+    replayed answer has `privateAddress: null`; after a create the web opens the branch page, which reads API-40.7.
+    A write's answer names its localities within 3 s of its own (`BranchEndpoints.NamesAfterTheWrite`), not by
+    `RequestAborted`, and goes unnamed (`locality: null`, a warning logged) past it (S-62): anything awaited after
+    an Idem write commits must not fail, or the key is freed and the retry writes again.
+  - **A new Idem endpoint must be marked by `RequireIdempotencyKey`** (it adds `IdempotencyKeyRequired` to the
+    metadata). `BranchReplayTests` fails for any marked endpoint whose answer can hold a `PrivateAddress` and has
+    no replay shape, and counts the shaped ones (2): a new shaped endpoint changes that count. It also fails for
+    a marked endpoint that declares no 2xx answer (`.Produces<T>()`, or `.Produces(204)` for none). The
+    stuck-read test waits the whole 3 s bound (an architect NIT, not taken: the bound is a constant).
+  - **`lookupsLeft` counts location saves too** (API-40.6a's answer); the web takes one off after each save
+    rather than asking again. `null` (an API without the field, one release) hides the line.
+  - **`Permissions-Policy` is on every response** (`security-headers.ts`, S-60): geolocation for this origin only;
+    camera, microphone, payment and USB for none. A feature that needs one of those must change it there.
+  - **The list is a table that becomes cards under 600 px** (`.branch-table` in `globals.css`, each cell's
+    `data-label` drawn by `::before`); `e2e/provider-branches.spec.ts` checks 360 px has no sideways scroll.
+  - **`LocalitySearch` takes an optional `errorId`**, which marks its input `aria-invalid` and describes it by
+    the error; the customer site doesn't pass it.
+  - **Test files:** `BranchPage.test.tsx` (page and name) and `BranchPage.location.test.tsx` share
+    `branch-test-kit.tsx`; each must repeat the `vi.mock` block, which can't be shared.
+  - **c2 still to come:** service area, contacts, publish/unpublish/archive with S-53's publish half, the preview,
+    and the overview's links to a branch.
+
 
 - **Slice f (design §31): the web's claim wizard, claim page and CSP.**
   - **`NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGIN` is fixed at build** (default `http://localhost:9000`, the compose store).
@@ -918,7 +963,7 @@ Remove a story's section once its items are done.
     ignore letter case (`headers()` matches `/Provider` too), so the matcher lists each console path as a
     character class in any case and `isConsolePath` is `/i` (security S-45). Only the admin case page
     (`isEvidenceViewerPath`, `/admin/verification/{id}`) allows `object-src blob:` and `frame-ancestors 'self'`
-    for the PDF viewer (S-46, pending the owner under DEC-059); browsers then ignore its `X-Frame-Options`.
+    for the PDF viewer (S-46, accepted by the owner under DEC-059); browsers then ignore its `X-Frame-Options`.
     `e2e/security-headers.spec.ts` checks one policy per response, a nonce on every script, hydration, the blob
     PDF and the `connect-src` block.
   - **A new third-party origin (analytics, a map tile host, fonts) is refused by `connect-src` / `img-src`** until
@@ -936,10 +981,10 @@ Remove a story's section once its items are done.
     hop to another origin and a `responseURL` other than the URL sent counts as failed. Only 200 is success.
   - **The claim page and the wizard key their state by the signed-in user**, so a sign-out or another person
     unmounts them; unmounting aborts the upload and its poll.
-  - **Decided while building, not in ReqSec:** home also lists REJECTED claims (API-40.21's summary has no
-    `appealable`, so the claim's page says whether it can be appealed), and there is no withdraw while APPEALED
-    (SM-02 has no APPEALED→WITHDRAWN move, though §27.2 listed it).
-  - **Open from the UX review (§32):** U61 waits for `appealable` on API-40.21's summary (slice c); the NITs U60
+  - **Decided while building, not in ReqSec:** there is no withdraw while APPEALED (SM-02 has no
+    APPEALED→WITHDRAWN move, though §27.2 listed it). Home lists a REJECTED claim only while it is `appealable`
+    (slice c1, U61).
+  - **Open from the UX review (§32):** the NITs U60
     (raw codes for unknown statuses), U62 (step 1's status region holds the list), U63 (copy) and U64 (focus after
     Upload, Cancel and Remove) are not taken. The KN copy stays DEC-031 drafts (ST-106).
     Two architect NITs are not taken either: `useCallGuard`'s `useRef(new AbortController())` builds one unused

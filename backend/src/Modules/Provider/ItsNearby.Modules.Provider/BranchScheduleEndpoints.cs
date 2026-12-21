@@ -1,5 +1,6 @@
 using System.Globalization;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -118,11 +119,14 @@ public static class BranchScheduleEndpoints
 
     // API-01.3, architect §10 q5: the weekly hours are part of the branch, at the branch version the caller read.
     private static async Task<IResult> SetHoursAsync(Guid branchId, SetBranchHoursRequest request,
-        HttpContext context, BranchHoursService service)
+        HttpContext context, BranchHoursService service, ISearchVocabularySource vocabulary)
     {
         if (VersionRead(context) is not { } version) return PreconditionRequired(context);
         var update = new BranchHoursUpdate(new BranchVersionedWrite(Caller(context), branchId, version), request);
-        return Respond(context, await service.SetAsync(update, context.RequestAborted),
+        // ST-053 §33.8 M2: the same branch as API-40.7 reads, its localities named.
+        return Respond(context,
+            await BranchEndpoints.NamedAfterTheWrite(service.SetAsync(update, context.RequestAborted), vocabulary,
+                context),
             branch => WithETag(context, branch.Version, Results.Ok(branch)));
     }
 

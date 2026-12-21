@@ -13,7 +13,7 @@ const DAY_HOURS = 24;
 const RECENT_MS = DAY_HOURS * HOUR_MINUTES * MINUTE_MS;
 
 /** A branch's name in the page's language, with the English one as the fallback. */
-export function branchName(branch: BranchSummary, locale: Locale): string {
+export function branchName(branch: Pick<BranchSummary, "name" | "nameKn">, locale: Locale): string {
   return locale === "kn" && branch.nameKn !== null ? branch.nameKn : branch.name;
 }
 

@@ -27,7 +27,9 @@ namespace ItsNearby.Infrastructure;
 /// neither (no connection address, only in tests) is a wiring bug.
 /// A replay carries the stored status and JSON value only: response headers (Location, ETag) are not replayed, and
 /// a non-JSON body (Results.Text, a bare string) does not round-trip. An Idem endpoint that needs either extends
-/// the stored entry first.
+/// the stored entry first. An endpoint whose answer holds what must not sit in this table (a private address,
+/// DB-00.9) names the shape stored for replays (<see cref="IdempotencyReplayShape"/>; ST-053 security S-53): the
+/// first answer is sent whole, a replay gets the stored shape.
 /// </summary>
 public static class Idempotency
 {
@@ -54,7 +56,13 @@ public static class Idempotency
 
     /// <summary>Marks an endpoint "Idem" (API-03.1).</summary>
     public static RouteHandlerBuilder RequireIdempotencyKey(this RouteHandlerBuilder endpoint) =>
-        endpoint.AddEndpointFilter<IdempotencyFilter>();
+        endpoint.WithMetadata(IdempotencyKeyRequired.Instance).AddEndpointFilter<IdempotencyFilter>();
+
+    /// <summary>Marks an endpoint "Idem", storing <paramref name="storedShape"/> of its answer for replays.</summary>
+    public static RouteHandlerBuilder RequireIdempotencyKey(this RouteHandlerBuilder endpoint,
+        Func<object?, object?> storedShape) =>
+        endpoint.WithMetadata(IdempotencyKeyRequired.Instance, new IdempotencyReplayShape(storedShape))
+            .AddEndpointFilter<IdempotencyFilter>();
 
     /// <summary>Lets the filter read the body after model binding has read it (only when the header is sent).</summary>
     public static IApplicationBuilder UseIdempotencyBuffering(this IApplicationBuilder app) =>
@@ -63,6 +71,22 @@ public static class Idempotency
             if (context.Request.Headers.ContainsKey(KeyHeader)) context.Request.EnableBuffering();
             await next(context);
         });
+}
+
+/// <summary>What an Idem endpoint stores of its answer for replays, when not the whole answer (S-53).</summary>
+public sealed record IdempotencyReplayShape(Func<object?, object?> Of);
+
+/// <summary>
+/// Marks an endpoint "Idem" in its metadata, so a test can list every endpoint whose answers are stored and check
+/// that one holding sealed data names its replay shape (architect review of ST-053 c1).
+/// </summary>
+public sealed class IdempotencyKeyRequired
+{
+    public static readonly IdempotencyKeyRequired Instance = new();
+
+    private IdempotencyKeyRequired()
+    {
+    }
 }
 
 internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock clock, IOptions<JsonOptions> json,
@@ -89,7 +113,8 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
         try
         {
             var result = await next(invocation);
-            isStored = await TryStoreAsync(entry, result);
+            var shape = context.GetEndpoint()?.Metadata.GetMetadata<IdempotencyReplayShape>();
+            isStored = await TryStoreAsync(entry, result, shape);
             return result;
         }
         finally
@@ -159,7 +184,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
     /// e.g. 204). A handler may also return a plain object, which ASP.NET sends as 200 JSON. Not cancellable: the
     /// action is done, and a client that hung up will retry with the same key and must get this answer.
     /// </summary>
-    private async Task<bool> TryStoreAsync(IdempotencyEntry entry, object? result)
+    private async Task<bool> TryStoreAsync(IdempotencyEntry entry, object? result, IdempotencyReplayShape? shape)
     {
         var (status, hasBody, value) = result switch
         {
@@ -168,7 +193,8 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
             _ => (StatusCodes.Status200OK, true, result)
         };
         if (status / 100 != 2) return false;
-        var body = hasBody ? JsonSerializer.Serialize(value, json.Value.SerializerOptions) : null;
+        var stored = shape is null ? value : shape.Of(value);
+        var body = hasBody ? JsonSerializer.Serialize(stored, json.Value.SerializerOptions) : null;
         await using var connection = await database.OpenAsync(CancellationToken.None);
         await connection.ExecuteAsync(new CommandDefinition($"""
             UPDATE platform.idempotency_keys

@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CREATE_BRANCH_PERMISSION } from "@/lib/branches-api";
+import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { t, type Locale } from "@/lib/i18n";
+import type { BranchSummary } from "@/lib/provider-api";
+import { branchName } from "../attention";
+import { branchPath, newBranchPath } from "../paths";
+import { useProviderLocale } from "../ProviderLocale";
+import { LoadingState, usePageTitle } from "../ProviderParts";
+import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
+import { businessName, isKannadaName } from "../ProviderShell";
+import { useBusiness } from "../useProviderBusiness";
+import { useBusinessBranches } from "./useBusinessBranches";
+
+// SCR-WP-05, the business's branches (ST-053 slice c1; design §12, §33.2; AC-c1): the caller's
+// visible branches (an owner all, a branch manager their own), each with its status, type,
+// locality (never an address, LOC-05), publish verdict and live status. "Add branch" shows by
+// `permissions` (S-57, m4); the API decides either way. A table that reads as cards under 600 px.
+
+const COLUMNS = ["name", "status", "type", "locality", "ready", "live"] as const;
+
+export function BranchList() {
+  const { locale } = useProviderLocale();
+  const { business } = useBusiness();
+  const pathname = usePathname();
+  const branches = useBusinessBranches(business.id, locale);
+  const heading = tp(locale, "wp.branches.title");
+  usePageTitle(
+    tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
+  );
+  const canAdd = business.permissions.includes(CREATE_BRANCH_PERMISSION);
+  const read = branches.read;
+  return (
+    <>
+      <h1>{heading}</h1>
+      {canAdd && (
+        <p>
+          <Link href={newBranchPath(business.id)}>{tp(locale, "wp.branches.add")}</Link>
+        </p>
+      )}
+      {read === null && <LoadingState onRetry={branches.reload} />}
+      {read !== null && read.status !== "found" && (
+        <ProviderRefusalNotice refusal={read} returnTo={pathname} onRetry={branches.reload} />
+      )}
+      {read?.status === "found" && read.value.length === 0 && (
+        <p>{tp(locale, canAdd ? "wp.branches.empty" : "wp.branches.emptyManager")}</p>
+      )}
+      {read?.status === "found" && read.value.length > 0 && <BranchTable branches={read.value} />}
+    </>
+  );
+}
+
+function BranchTable({ branches }: { branches: BranchSummary[] }) {
+  const { locale } = useProviderLocale();
+  const { business } = useBusiness();
+  const label = (column: (typeof COLUMNS)[number]) =>
+    tp(locale, `wp.branches.column.${column}` as ProviderCopyKey);
+  // Explicit roles: the narrow screens' CSS shows rows as cards, which drops a table's own.
+  return (
+    <table className="branch-table" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          {COLUMNS.map((column) => (
+            <th key={column} role="columnheader" scope="col">
+              {label(column)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {branches.map((branch) => (
+          <tr key={branch.id} role="row">
+            <td role="cell" data-label={label("name")}>
+              <Link
+                href={branchPath(business.id, branch.id)}
+                lang={isKannadaName(branch.nameKn, locale) ? "kn" : undefined}
+              >
+                {branchName(branch, locale)}
+              </Link>
+            </td>
+            <td role="cell" data-label={label("status")}>
+              {codeText(`wp.branches.status.${branch.status}`, branch.status, locale)}
+            </td>
+            <td role="cell" data-label={label("type")}>
+              {codeText(`wp.branch.type.${branch.locationType}`, branch.locationType, locale)}
+            </td>
+            <td role="cell" data-label={label("locality")}>
+              {branch.localityName ?? tp(locale, "wp.branches.noLocality")}
+            </td>
+            <td role="cell" data-label={label("ready")}>
+              {tp(
+                locale,
+                branch.publishBlockers.length === 0 ? "wp.branches.ready" : "wp.branches.notReady",
+              )}
+            </td>
+            <td role="cell" data-label={label("live")}>
+              {liveText(branch, locale)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** A code's words; one this page doesn't know is shown as sent, never dropped. */
+function codeText(key: string, code: string, locale: Locale): string {
+  return isProviderCopyKey(key) ? tp(locale, key) : code;
+}
+
+/** The live status while it is current; an ended one is "Not recently confirmed" (INV-06). */
+function liveText(branch: BranchSummary, locale: Locale): string {
+  const live = branch.liveStatus;
+  if (live === null) return tp(locale, "wp.branches.liveNone");
+  if (!live.isCurrent) return t(locale, "trust.notRecentlyConfirmed");
+  return codeText(`wp.status.${live.status}`, live.status, locale);
+}

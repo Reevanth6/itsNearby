@@ -9,15 +9,18 @@ import { claimPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 
 // Home's "Your claims" (ST-053 slice f; design §27.2, §28.1, §28.3 U45, §30.1 item 8): the open
-// claims, INFO_REQUESTED first because it waits on the person, then rejected ones, which may still
-// be appealed (the list doesn't say, so the claim's page does). Newest first within each.
+// claims, INFO_REQUESTED first because it waits on the person, then rejected ones while they can
+// still be appealed (UX U61, §33.1). Newest first within each.
 
 /** The claims home lists, in its order. */
 export function listedClaims(claims: readonly ClaimSummary[]): ClaimSummary[] {
   const rank = (claim: ClaimSummary) =>
     claim.status === "INFO_REQUESTED" ? 0 : OPEN_STATUSES.has(claim.status) ? 1 : 2;
   return claims
-    .filter((claim) => OPEN_STATUSES.has(claim.status) || claim.status === "REJECTED")
+    .filter(
+      (claim) =>
+        OPEN_STATUSES.has(claim.status) || (claim.status === "REJECTED" && claim.appealable),
+    )
     .sort(
       (first, second) =>
         rank(first) - rank(second) || second.createdAt.localeCompare(first.createdAt),
