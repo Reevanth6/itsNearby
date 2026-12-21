@@ -978,6 +978,10 @@ Remove a story's section once its items are done.
 
 ### ST-053 provider dashboard (slices a1 to f, c1 and c2 merged; d on `st-053-slice-d`, 2026-12-21)
 
+- **Open for ST-053, from the architect hook reviewing main's d code in ST-054 m2b's second merge (2026-12-21), not
+  fixed there:** MINOR `WeekSection.tsx:166`: the copy notice's Undo stays enabled during that kind's save, so an
+  Undo mid-save writes a draft the save's answer then drops (`disabled={isSending}` as on the copy buttons, and a
+  line in the "one write at a time" test).
 - **Open for ST-053, from the architect hook reviewing main's c2 code in ST-054 m2b's merge (3832ab53, 2026-12-21),
   not fixed there:** MINOR `branch-settings-form.ts` `contactValuesOf`: a saved WHATSAPP number that matches no
   PHONE row reads as none, so the next contacts save deletes it unsaid (keep it as a choice or say so, with a
