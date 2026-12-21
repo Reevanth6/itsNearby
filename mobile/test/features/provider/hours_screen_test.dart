@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/provider/hours/day_card.dart';
 import 'package:itsnearby/features/provider/hours/hours_draft.dart';
+import 'package:itsnearby/features/provider/hours/hours_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'hours_test_support.dart';
@@ -202,6 +203,24 @@ void main() {
       findsOneWidget,
     );
     expect(inDay(7, find.text(clock('Opens 9:00 AM'))), findsOneWidget);
+  });
+
+  testWidgets("a copy's Undo goes with the screen: none is left on Today (architect review)", (
+    tester,
+  ) async {
+    await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
+    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HoursScreen), findsNothing);
+    expect(find.text('Undo'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('at 200 % text the choice is a list of radio buttons (UX SCR-MP-04)', (tester) async {

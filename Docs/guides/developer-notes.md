@@ -922,6 +922,12 @@ Remove a story's section once its items are done.
     `FakeTimePicks`; one test opens the real picker. Midnight is a chip that sets the close to `24:00`.
   - **Tests are slow with nested `find.descendant`:** a finder in a finder in a `DayCard` took 3.5 minutes for one
     tap. `hours_test_support.dart`'s `inDay` and `tapIn` nest once; pass them a plain finder.
+  - **After a 412, a kind the user edited is saved as they left it,** so another person's change in that kind is
+    overwritten by the second Save; the banner says someone changed it, but not what (architect follow-up on
+    m2b1, 2026-12-21). AC-m2.6 says "Review and save again"; whether the editor should show what changed in an
+    edited kind is for the product owner and UX to decide.
+  - **The copy's Undo SnackBar is removed when the editor is popped** (`_onLeft`), as the app's messenger outlives
+    the screen; it can't be done in `dispose`, where the messenger is locked.
   - **Open for m2b2:** special days (AC-m2.7, the rest of AC-m2.10). The schedule read's `specialHours` isn't read
     yet.
 

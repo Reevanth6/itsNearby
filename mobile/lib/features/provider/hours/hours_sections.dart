@@ -26,7 +26,7 @@ class KindSection extends StatelessWidget {
   final Map<RangeKey, RangeProblem> problems;
   final GlobalKey Function(RangeKey key) keyOf;
   final void Function(int dayOfWeek, DayDraft day) onDayChanged;
-  final ValueChanged<List<int>> onCopy;
+  final ValueChanged<CopyTarget> onCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -42,11 +42,11 @@ class KindSection extends StatelessWidget {
           ),
           if (kind == emergencyKind) Text(strings.mpHoursEmergencyHint),
           TextButton(
-            onPressed: () => onCopy(weekdaysAfterMonday),
+            onPressed: () => onCopy(CopyTarget.weekdays),
             child: Text(strings.mpHoursCopyWeekdays),
           ),
           TextButton(
-            onPressed: () => onCopy(everyDayAfterMonday),
+            onPressed: () => onCopy(CopyTarget.everyDay),
             child: Text(strings.mpHoursCopyAll),
           ),
           for (final day in weekDays)

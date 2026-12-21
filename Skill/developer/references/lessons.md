@@ -935,3 +935,8 @@ developer got wrong, and the check that would have caught it.
 - **Code that moves takes its regression tests with it.** Check: when a test file or a test is deleted with the code
   it covered, search the deleted tests' names for review IDs (`S-n`, `BUG-nnn`) and write each again against the new
   code, seen failing. *(same review, S-17: m1 S-2's test went with `QuickStatusNotifier`)*
+- **A callback that outlives its screen goes when the screen goes.** Check: for each SnackBar action, timer or
+  listener a `State` hands to something longer-lived (the app's `ScaffoldMessenger`, a provider), find where it is
+  removed when the route is popped (not in `dispose`, where the messenger can't be changed), and test: start it,
+  leave the screen, and expect it gone with no exception. *(architect hook review of ST-054 m2b1, 2026-12-21: the
+  copy's 10 s Undo stayed on Today and would have called `setState` on a disposed editor)*

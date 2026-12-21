@@ -50,6 +50,9 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
   Map<RangeKey, RangeProblem> _refusals = const {};
   var _isChangedElsewhere = false;
 
+  /// Where a copy's Undo was shown; it goes with the screen.
+  ScaffoldMessengerState? _undoMessenger;
+
   /// The last save's line (UX N6: in the screen, announced, not only a SnackBar).
   String _result = '';
 
@@ -71,7 +74,7 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
     final branchName = schedule.value?.nameIn(languageCode) ?? widget.branch.nameIn(languageCode);
     return PopScope(
       canPop: !_isEdited,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : _askToLeave(),
+      onPopInvokedWithResult: (didPop, _) => didPop ? _onLeft() : _askToLeave(),
       child: Scaffold(
         appBar: AppBar(title: Text(branchName)),
         body: switch (_draft) {
@@ -112,7 +115,7 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
               problems: problems,
               keyOf: _keyOf,
               onDayChanged: (dayOfWeek, day) => _edit(draft.withDay(kind, dayOfWeek, day)),
-              onCopy: (days) => _copy(kind, days),
+              onCopy: (target) => _copy(kind, target),
             ),
           EmergencySwitch(
             hasEmergency: draft.kinds.containsKey(emergencyKind),
@@ -146,13 +149,14 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
   });
 
   /// UX SCR-MP-04 copying: "Copied to {days}" with Undo, which puts back the kind as it was.
-  void _copy(String kind, List<int> days) {
+  void _copy(String kind, CopyTarget target) {
     final before = _draft!;
-    _edit(before.withMondayCopiedTo(kind, days));
+    _edit(before.withMondayCopiedTo(kind, target));
     final strings = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
+    _undoMessenger = ScaffoldMessenger.of(context);
+    _undoMessenger!.showSnackBar(
       SnackBar(
-        content: Text(strings.mpHoursCopied(copiedDaysOf(strings, days))),
+        content: Text(strings.mpHoursCopied(copiedDaysOf(strings, target))),
         duration: undoDuration,
         action: SnackBarAction(
           label: strings.mpCommonUndo,
@@ -254,6 +258,10 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
       Scrollable.ensureVisible(context);
     }
   }
+
+  /// The app's messenger outlives the screen: an Undo left on Today would edit a gone draft.
+  /// Not in `dispose`, where the messenger can't be changed.
+  void _onLeft() => _undoMessenger?.removeCurrentSnackBar();
 
   Future<void> _askToLeave() async {
     final strings = AppLocalizations.of(context);

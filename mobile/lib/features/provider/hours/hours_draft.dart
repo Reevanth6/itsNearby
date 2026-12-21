@@ -22,11 +22,16 @@ const maxRangesPerDay = 3;
 /// ISO days, Monday first.
 const weekDays = [1, 2, 3, 4, 5, 6, 7];
 
-/// "Copy Monday's hours to Tuesday–Friday" (UX SCR-MP-04).
-const weekdaysAfterMonday = [2, 3, 4, 5];
-
+/// Where Monday's hours are copied (UX SCR-MP-04): "Copy Monday's hours to Tuesday–Friday" or
 /// "…to every day".
-const everyDayAfterMonday = [2, 3, 4, 5, 6, 7];
+enum CopyTarget {
+  weekdays([2, 3, 4, 5]),
+  everyDay([2, 3, 4, 5, 6, 7]);
+
+  const CopyTarget(this.days);
+
+  final List<int> days;
+}
 
 final _closedWeek = List<DayDraft>.unmodifiable([for (final _ in weekDays) DayDraft.closed]);
 
@@ -123,8 +128,9 @@ class HoursDraft {
   /// The kind removed: a save deletes its intervals (the emergency hours switched off).
   HoursDraft withoutKind(String kind) => HoursDraft._({...kinds}..remove(kind));
 
-  /// Monday's day of [kind] on each of [days] (UX SCR-MP-04 copying).
-  HoursDraft withMondayCopiedTo(String kind, List<int> days) {
+  /// Monday's day of [kind] on each day of [target] (UX SCR-MP-04 copying).
+  HoursDraft withMondayCopiedTo(String kind, CopyTarget target) {
+    final days = target.days;
     final monday = daysOf(kind).first;
     return _withKind(kind, [
       for (final day in weekDays) days.contains(day) ? monday : daysOf(kind)[day - 1],

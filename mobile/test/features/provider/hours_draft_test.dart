@@ -95,7 +95,7 @@ void main() {
     final monday = DayDraft.closed.choose(DayChoice.allDay);
     final draft = HoursDraft.of([_interval(6, '10:00', '12:00')]).withDay(openingKind, 1, monday);
 
-    final weekdays = draft.withMondayCopiedTo(openingKind, weekdaysAfterMonday);
+    final weekdays = draft.withMondayCopiedTo(openingKind, CopyTarget.weekdays);
     expect(
       [for (final day in weekdays.daysOf(openingKind)) day.choice],
       [
@@ -108,7 +108,7 @@ void main() {
         DayChoice.closed,
       ],
     );
-    final everyDay = draft.withMondayCopiedTo(openingKind, everyDayAfterMonday);
+    final everyDay = draft.withMondayCopiedTo(openingKind, CopyTarget.everyDay);
     expect(everyDay.daysOf(openingKind).every((day) => day == monday), isTrue);
   });
 

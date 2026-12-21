@@ -28,9 +28,12 @@ String rangeTextOf(AppLocalizations strings, TimeRange range) {
 }
 
 /// "Tuesday–Friday", or each day named for "every day".
-String copiedDaysOf(AppLocalizations strings, List<int> days) => days == weekdaysAfterMonday
-    ? '${dayName(strings.localeName, days.first)}–${dayName(strings.localeName, days.last)}'
-    : days.map((day) => dayName(strings.localeName, day)).join(', ');
+String copiedDaysOf(AppLocalizations strings, CopyTarget target) => switch (target) {
+  CopyTarget.weekdays =>
+    '${dayName(strings.localeName, target.days.first)}–'
+        '${dayName(strings.localeName, target.days.last)}',
+  CopyTarget.everyDay => target.days.map((day) => dayName(strings.localeName, day)).join(', '),
+};
 
 /// The error under a range.
 String problemTextOf(AppLocalizations strings, RangeKey key, RangeProblem problem) =>

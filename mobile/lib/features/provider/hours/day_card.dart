@@ -77,17 +77,7 @@ class DayCard extends StatelessWidget {
   List<Widget> _ranges(AppLocalizations strings, String name) {
     final isFull = day.ranges.length >= maxRangesPerDay;
     return [
-      for (final (index, range) in day.ranges.indexed)
-        _RangeRow(
-          key: keyOf((kind: kind, dayOfWeek: dayOfWeek, index: index)),
-          dayName: name,
-          number: index + 1,
-          range: range,
-          problem: problems[(kind: kind, dayOfWeek: dayOfWeek, index: index)],
-          problemKey: (kind: kind, dayOfWeek: dayOfWeek, index: index),
-          onChanged: (changed) => onChanged(day.withRange(index, changed)),
-          onRemove: () => onChanged(day.withoutRange(index)),
-        ),
+      for (final (index, range) in day.ranges.indexed) _rangeRow(name, index, range),
       TextButton.icon(
         onPressed: isFull ? null : () => onChanged(day.withAddedRange()),
         icon: const Icon(Icons.add),
@@ -95,6 +85,20 @@ class DayCard extends StatelessWidget {
       ),
       if (isFull) Text(strings.mpHoursMax),
     ];
+  }
+
+  Widget _rangeRow(String name, int index, TimeRange range) {
+    final rangeKey = (kind: kind, dayOfWeek: dayOfWeek, index: index);
+    return _RangeRow(
+      key: keyOf(rangeKey),
+      dayName: name,
+      number: index + 1,
+      range: range,
+      problem: problems[rangeKey],
+      problemKey: rangeKey,
+      onChanged: (changed) => onChanged(day.withRange(index, changed)),
+      onRemove: () => onChanged(day.withoutRange(index)),
+    );
   }
 }
 
