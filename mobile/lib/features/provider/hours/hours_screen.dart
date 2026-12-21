@@ -72,6 +72,8 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
     final strings = AppLocalizations.of(context);
     final languageCode = Localizations.localeOf(context).languageCode;
     final schedule = ref.watch(branchScheduleProvider(widget.branch.id));
+    // The first read becomes the draft. This sets fields, not state, and only once: a later read
+    // (after a save, or a 412's) never replaces the edits, so a rebuild can't loop or lose them.
     if (schedule case AsyncData(:final value) when _draft == null) _adopt(value);
     final branchName = schedule.value?.nameIn(languageCode) ?? widget.branch.nameIn(languageCode);
     return PopScope(
@@ -222,11 +224,15 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
   /// date, and the next Save is over the version read now.
   Future<void> _reReadAfterConflict() async {
     setState(() => _isChangedElsewhere = true);
-    // The banner is at the top, where a user who scrolled down to a day wouldn't see it.
+    // Today reads its branches again too, whichever way this ends.
+    ref.invalidate(branchesProvider);
+    // The banner is at the top, where a user who scrolled down to a day wouldn't see it. A save's
+    // answer comes here only while the screen is mounted, with the editor (and its scroll) shown.
     _scroll.jumpTo(0);
     final BranchSchedule latest;
     try {
-      latest = await ref.read(providerApiProvider).branchSchedule(widget.branch.id);
+      // One read, through the provider: Today and the live status get the same answer.
+      latest = await ref.refresh(branchScheduleProvider(widget.branch.id).future);
     } on ApiProblem {
       return; // The next Save meets the 412 again and reads again.
     }
@@ -252,8 +258,9 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
 
   /// UX SCR-MP-04: the summary takes focus at the top of the screen.
   void _showSummary() {
-    // Called while mounted; the next frame comes before any tap that could close the screen.
+    // The screen can go in the frame this waits for (a route removed with it).
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _scroll.jumpTo(0);
       _summaryFocus.requestFocus();
     });

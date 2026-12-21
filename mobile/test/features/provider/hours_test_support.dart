@@ -95,3 +95,11 @@ Future<void> save(WidgetTester tester) async {
 
 bool isSaveOn(WidgetTester tester) =>
     tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed != null;
+
+/// Back, then Leave: the edits go with the screen.
+Future<void> leave(WidgetTester tester) async {
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Leave'));
+  await tester.pumpAndSettle();
+}

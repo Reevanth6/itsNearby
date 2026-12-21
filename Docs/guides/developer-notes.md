@@ -848,23 +848,18 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a merged, #157, #161, #164, #167, #168 and #170; m3b on `st-054-m3b`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a and m3b merged, #157, #161, #164, #167, #168, #170 and #172; m2b fixes on `st-054-m2b-fixes`, 2026-12-22)
 
 - **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,
   2026-12-21), not fixed there:** MINOR `app_kn.arb:391,394`: `mpClaimTypeExisting` and `mpClaimChanged` call a
   claim "ಹಕ್ಕು" where every other claim string says "ಕ್ಲೇಮ್"; use "ಕ್ಲೇಮ್" as the web's KN terms do, and have the UX
   review confirm (AC-m3.7). NIT `claim_screen.dart:73`, `appeal_screen.dart:86`: the live region's `Text(_result)`
   is built while empty, leaving an empty semantics node; build it only when `_result.isNotEmpty` (UX N6).
-- **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21), not fixed
-  there:**
-  - MINOR `hours_screen.dart` `_showSummary`: the post-frame callback calls `_scroll.jumpTo(0)` and
-    `_summaryFocus.requestFocus()` without `if (!mounted || !_scroll.hasClients) return;`; the same `hasClients`
-    guard belongs on the `jumpTo` in `_reReadAfterConflict`.
-  - MINOR `hours_screen.dart` `_reReadAfterConflict`: after a 412 it reads the schedule but doesn't invalidate
-    `branchScheduleProvider` and `branchesProvider`, so Today stays stale (the special-hours form's
-    `_reReadAfterOverlap` does).
-  - MINOR `hours_screen.dart` `build` → `_adopt`: `build` sets state as a side effect, safe only through the
-    `_draft == null` guard; adopt the first `AsyncData` with `listenManual` in `initState`, or say why it is safe.
+- **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21).** Its three
+  MINORs are fixed on `st-054-m2b-fixes` (PR #173, 2026-12-22): a 412 has Today read the hours again; the summary's
+  post-frame callback returns once the screen is gone; `build`'s first-read adoption says why it is safe. The
+  `hasClients` guards it also asked for were not added: a save's answer reaches the screen only while it is mounted,
+  with the editor's scroll view shown, so the guard could never be false. Still open:
   - NIT: the HTTP status constants are declared in `hours_screen.dart`, `special_checks.dart` and `special_text.dart`
     (move them beside `ApiProblem`); `special_days_screen.dart` imports `undoDuration` from the hours feature
     (move it to a shared provider file; `LoadFailed` moved to `features/provider/common/` in m3a).
