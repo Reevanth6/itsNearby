@@ -10,6 +10,7 @@ import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/core/clock.dart';
 import 'package:itsnearby/core/location/location_store.dart';
+import 'package:itsnearby/core/provider/live_status_queue.dart';
 import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/search/recent_searches.dart';
 import 'package:itsnearby/core/session_store.dart';
@@ -158,6 +159,37 @@ class FakeSessionStore implements SessionStore {
   }
 }
 
+/// The live-status queue's store in memory. [failure], when set, is thrown by every call.
+class FakeLiveStatusQueueStorage implements LiveStatusQueueStorage {
+  FakeLiveStatusQueueStorage([this.kept]);
+
+  String? kept;
+  Exception? failure;
+
+  @override
+  Future<String?> read() async {
+    _failIfAsked();
+    return kept;
+  }
+
+  @override
+  Future<void> write(String queue) async {
+    _failIfAsked();
+    kept = queue;
+  }
+
+  @override
+  Future<void> delete() async {
+    _failIfAsked();
+    kept = null;
+  }
+
+  void _failIfAsked() {
+    final failure = this.failure;
+    if (failure != null) throw failure;
+  }
+}
+
 /// Collects what the app reports through `reportError` until the test ends, in a plain `test` (a
 /// `testWidgets` test takes them with `tester.takeException()`).
 List<FlutterErrorDetails> collectReportedErrors() {
@@ -182,6 +214,7 @@ ProviderContainer testContainer(
   LocationStore? locationStore,
   RecentSearchStore? recentSearchStore,
   LastResultsStore? lastResultsStore,
+  LiveStatusQueueStorage? liveStatusQueueStorage,
   DateTime Function()? clock,
   List<Override> overrides = const [],
 }) => ProviderContainer(
@@ -191,6 +224,9 @@ ProviderContainer testContainer(
     locationStoreProvider.overrideWithValue(locationStore ?? FakeLocationStore()),
     recentSearchStoreProvider.overrideWithValue(recentSearchStore ?? FakeRecentSearchStore()),
     lastResultsStoreProvider.overrideWithValue(lastResultsStore ?? FakeLastResultsStore()),
+    liveStatusQueueStorageProvider.overrideWithValue(
+      liveStatusQueueStorage ?? FakeLiveStatusQueueStorage(),
+    ),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (hasProviderAccess) isProviderModeAvailableProvider.overrideWithValue(true),
     // A 503's wait without its random part, so tests know when Try again comes back.

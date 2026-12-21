@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
 import '../../support/url_launcher.dart';
+import '../provider/provider_fixtures.dart';
 
 /// Stands in for ST-041's Call button: it needs a session first (ADR-12).
 class _CallButton extends ConsumerWidget {
@@ -121,6 +122,60 @@ void main() {
     });
   });
 
+  group('a status change still waiting to be sent (UX M5)', () {
+    /// One change, old enough that it waits to be asked about rather than going out on its own.
+    FakeLiveStatusQueueStorage waitingOne() => FakeLiveStatusQueueStorage(
+      storedQueue([
+        queuedChange(
+          durationHours: 4,
+          queuedAt: DateTime.now().subtract(const Duration(minutes: 20)),
+        ),
+      ]),
+    );
+
+    testWidgets('sign-out names it first, and "Stay signed in" keeps both', (tester) async {
+      final api = FakeIdentityApi(DateTime.now);
+      final queue = waitingOne();
+      final container = await _signedIn(tester, api, queueStorage: queue);
+
+      await _choose(tester, 'Sign out');
+      expect(
+        find.text("1 status change hasn't been sent. Sign out anyway? It will be discarded."),
+        findsOneWidget,
+      );
+      final stay = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Stay signed in'));
+      expect(stay.autofocus, isTrue, reason: 'the safe choice has the first focus');
+      await tester.tap(find.text('Stay signed in'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(sessionProvider), isA<SignedInSession>());
+      expect(queue.kept, isNotNull);
+    });
+
+    testWidgets('signed out anyway, the change is discarded', (tester) async {
+      final api = FakeIdentityApi(DateTime.now);
+      final queue = waitingOne();
+      final container = await _signedIn(tester, api, queueStorage: queue);
+
+      await _choose(tester, 'Sign out');
+      await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(sessionProvider), isA<GuestSession>());
+      expect(queue.kept, isNull);
+    });
+
+    testWidgets('"Sign out of all devices" names it too', (tester) async {
+      final api = FakeIdentityApi(DateTime.now);
+      await _signedIn(tester, api, queueStorage: waitingOne());
+
+      await _choose(tester, 'Sign out of all devices');
+
+      expect(find.textContaining("1 status change hasn't been sent."), findsOneWidget);
+      expect(find.text('Sign out of all devices?'), findsOneWidget);
+    });
+  });
+
   group('the mode switch (02 SCR-MC-15, ARC-07.7.1)', () {
     testWidgets('no role, draft or claim: "List your business" opens the web (AC-m1.1)', (
       tester,
@@ -203,11 +258,13 @@ Future<ProviderContainer> _signedIn(
   WidgetTester tester,
   FakeIdentityApi api, {
   FakeSessionStore? store,
+  FakeLiveStatusQueueStorage? queueStorage,
   Locale locale = const Locale('en'),
 }) async {
   final container = testContainer(
     api.adapter,
     store: store ?? FakeSessionStore(refreshToken: 'refresh-0'),
+    liveStatusQueueStorage: queueStorage,
   );
   addTearDown(container.dispose);
   await pumpApp(tester, container, locale: locale);

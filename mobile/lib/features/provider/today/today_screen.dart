@@ -9,6 +9,7 @@ import '../../../core/provider/web_pages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../account/account_button.dart';
 import '../../account/legal_button.dart';
+import '../status/live_status_changes.dart';
 import 'today_business_view.dart';
 import 'today_providers.dart';
 
@@ -158,15 +159,22 @@ class _NoBusiness extends ConsumerWidget {
   }
 }
 
-class _LoadFailed extends StatelessWidget {
+/// The businesses couldn't be read. Offline, it says so, and how many status changes wait to be
+/// sent: no branch list is kept, so the control can't be offered (UX Q6).
+class _LoadFailed extends ConsumerWidget {
   const _LoadFailed({required this.isOffline, required this.onRetry});
 
   final bool isOffline;
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
+    final waitingCount = ref.watch(
+      liveStatusChangesProvider.select(
+        (all) => all.values.where((changes) => changes.waiting != null).length,
+      ),
+    );
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -177,6 +185,8 @@ class _LoadFailed extends StatelessWidget {
               isOffline ? strings.mpTodayOfflineEmpty : strings.mpCommonLoadFailed,
               textAlign: TextAlign.center,
             ),
+            if (isOffline && waitingCount > 0)
+              Text(strings.mpTodayWaitingCount(waitingCount), textAlign: TextAlign.center),
             TextButton(onPressed: onRetry, child: Text(strings.tryAgain)),
           ],
         ),

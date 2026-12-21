@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
+import '../../../core/api_reach.dart';
 import '../../../core/browser.dart';
-import '../../../core/clock.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../status/status_panels.dart';
 import 'attention_list.dart';
 import 'live_status_control.dart';
 import 'rebuild_at.dart';
@@ -37,6 +38,7 @@ class TodayBusinessView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const OfflineBanner(),
         _RoleChip(role: business.mainRole),
         const SizedBox(height: 8),
         if (business.isCatalogEditorOnly)
@@ -73,7 +75,9 @@ class _BranchPart extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     return switch (branches) {
       AsyncData(:final value) => RebuildAt(
-        clock: ref.watch(clockProvider),
+        // The server's clock as last measured, so a phone set wrong doesn't end a status early or
+        // late (UX N3).
+        clock: ref.watch(serverClockProvider),
         nextOf: (now) => nextEndOf(value, now),
         builder: (context, now) => _withBranches(context, ref, value, now),
       ),

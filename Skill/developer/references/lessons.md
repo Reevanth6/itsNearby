@@ -904,6 +904,37 @@ developer got wrong, and the check that would have caught it.
   name, make each locator `exact: true`, and run the E2E specs of every page that shows the new control before
   pushing; Playwright's `name` matches a substring, Testing Library's doesn't. *(CI on ST-054 m1, PR #161,
   2026-12-21: the sign-in E2E failed on both projects)*
+- **A store that a sign-out empties takes no write from the account that went.** Check: for each store the session
+  clears (a queue, a cache), a test starts a write that resolves after the clear was asked for but before the
+  session changed, and expects the store empty after the sign-out; "the account is still signed in" checked before
+  the write is not enough, because the account ends only once the clear is done. *(ST-054 m2a, 2026-12-21, found
+  while covering the notifier's guards: a tap that failed to connect during a sign-out was queued after the
+  removal)*
+- **A guard whose break fails no test is removed or given its test.** Check: break each new guard (an early return,
+  a "still the same account" check) and run the suite; when nothing fails, find what already stops the case (a
+  cancelled token, a rebuild) and either delete the guard or write the test that only the guard passes. *(same
+  work: five account guards in the live-status notifier changed nothing, because the build's cancel token had
+  already stopped the send)*
+- **Who may write a per-account store is set by the session, not by its first reader.** Check: for a store that a
+  sign-out clears, the session marks the account that may write it when it adopts one, and no read can mark one; a
+  test reads it for a gone account after the clear and expects writes still refused. *(architect hook review of
+  ST-054 m2a, 2026-12-21: the queue's first `entriesOf` made its caller the owner)*
+- **A provider is watched in the state's `build`, never in a child's builder callback.** Check: search each new
+  `ConsumerState` for `ref.watch` inside a `builder:` closure or a helper it calls, move the watch into `build`, pass
+  the value down, and test that a change of the watched value shows. *(same review: SCR-MP-04 watched "offline"
+  inside `RebuildAt`'s builder)*
+- **"No test can tell them apart" is a claim, checked like any other.** Check: before writing that an order or a
+  guard is untestable, write down each failure path it could change (a store write that throws, a second account)
+  and try a test for each; only when every one passes both ways is the claim made, and the paths are named. *(architect
+  re-review of ST-054 m2a, 2026-12-21: a refused Keystore write did tell the two orders of `ownedBy` apart)*
+- **A check that uses the server's clock as last seen gets a fresh answer before it acts on its own.** Check: for
+  each decision taken on a timer or on resume with "the server's time" (an offset from an earlier answer), a test
+  sets the phone's clock back after that answer and expects the decision to wait for a new one; and code that runs
+  inside a provider's change notification reads the changed state itself, not a provider derived from it.
+  *(security review of ST-054 m2a, S-16, 2026-12-21: a change older than 15 minutes went without asking)*
+- **Code that moves takes its regression tests with it.** Check: when a test file or a test is deleted with the code
+  it covered, search the deleted tests' names for review IDs (`S-n`, `BUG-nnn`) and write each again against the new
+  code, seen failing. *(same review, S-17: m1 S-2's test went with `QuickStatusNotifier`)*
 - **A client component imports nothing that reaches the server.** Check: after adding an import to a
   `"use client"` file (or a module it imports), run `rm -rf .next && pnpm build` before the e2e; Vitest passes a
   client import of `next/headers` (through `server-api`), and only `next build` refuses it. Keep what a client needs

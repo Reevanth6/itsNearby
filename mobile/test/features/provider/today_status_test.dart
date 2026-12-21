@@ -35,6 +35,7 @@ void main() {
     final request = api.requestsTo(liveStatusPath()).single;
     expect(request.method, 'PUT');
     expect(request.data, {'status': 'BUSY', 'durationHours': 2});
+    expect(request.headers['Idempotency-Key'], isNotNull);
     expect(
       find.text(
         clock(
@@ -73,16 +74,16 @@ void main() {
       expect(find.text('Too many changes. Try again later.'), findsOneWidget);
     });
 
-    testWidgets('offline: connect and try again (m1 sends online only)', (tester) async {
-      await failWith(
-        tester,
-        (request) => throw DioException.connectionError(requestOptions: request, reason: 'offline'),
+    testWidgets("422: customers can't see a status there now (D037)", (tester) async {
+      await failWith(tester, (_) => problem(422, 'invalid_state_transition'));
+      expect(
+        find.text('Live status can be set only while the business is open and managed.'),
+        findsOneWidget,
       );
-      expect(find.text("You're offline. Connect to the internet and try again."), findsOneWidget);
     });
 
     testWidgets('anything else: the general message', (tester) async {
-      await failWith(tester, (_) => const FakeResponse(422, {'code': 'branch_not_active'}));
+      await failWith(tester, (_) => problem(400, 'validation_failed'));
       expect(find.text('Something went wrong. Try again.'), findsOneWidget);
     });
   });

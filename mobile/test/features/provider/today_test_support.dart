@@ -23,6 +23,8 @@ String branchesPath([String businessId = 'business-1']) =>
 String liveStatusPath([String branchId = 'branch-1']) =>
     '/v1/provider/branches/$branchId/live-status';
 
+String schedulePath([String branchId = 'branch-1']) => '/v1/provider/branches/$branchId/schedule';
+
 typedef TodayApp = ({FakeIdentityApi api, ProviderContainer container});
 
 /// Provider mode's Today for a signed-in owner of one verified business with one branch, unless
@@ -32,6 +34,7 @@ Future<TodayApp> openToday(
   Map<String, FutureOr<Object?> Function(RequestOptions request)> answers = const {},
   Locale locale = const Locale('en'),
   DateTime Function()? clock,
+  FakeLiveStatusQueueStorage? queueStorage,
 }) async {
   final now = clock ?? () => todayNow;
   final api = FakeIdentityApi(now)..hasProviderAccess = true;
@@ -44,11 +47,13 @@ Future<TodayApp> openToday(
     branchesPath(): (_) => {
       'items': [branchJson()],
     },
+    schedulePath(): (_) => scheduleJson(),
     ...answers,
   });
   final container = testContainer(
     api.adapter,
     store: FakeSessionStore(refreshToken: 'refresh-0'),
+    liveStatusQueueStorage: queueStorage,
     clock: now,
   );
   addTearDown(container.dispose);

@@ -251,5 +251,20 @@
   "mpStatusSetting": "ಸ್ಥಿತಿ ಹೊಂದಿಸಲಾಗುತ್ತಿದೆ…",
   "mpStatusSet": "ಸ್ಥಿತಿ: {time} ವರೆಗೆ {status}. ಈ ಸಮಯದ ನಂತರ ಗ್ರಾಹಕರಿಗೆ “ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ” ಎಂದು ಕಾಣಿಸುತ್ತದೆ.",
   "mpStatusClosedBusiness": "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ಗ್ರಾಹಕರಿಗೆ ಸ್ಥಿತಿಯ ಬದಲು ಅದೇ ಕಾಣಿಸುತ್ತದೆ.",
-  "mpStatusDraftBranch": "ಮೊದಲು ಈ ಶಾಖೆಯನ್ನು ಪ್ರಕಟಿಸಿ. ಪ್ರಕಟವಾಗದ ಶಾಖೆಯ ಸ್ಥಿತಿ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುವುದಿಲ್ಲ."
+  "mpStatusDraftBranch": "ಮೊದಲು ಈ ಶಾಖೆಯನ್ನು ಪ್ರಕಟಿಸಿ. ಪ್ರಕಟವಾಗದ ಶಾಖೆಯ ಸ್ಥಿತಿ ಗ್ರಾಹಕರಿಗೆ ಕಾಣಿಸುವುದಿಲ್ಲ.",
+  "mpStatusHowLong": "ಎಷ್ಟು ಹೊತ್ತು?",
+  "mpStatusUntilClosing": "ಮುಚ್ಚುವವರೆಗೆ ({time})",
+  "mpStatusTomorrow": "{time} (ನಾಳೆ)",
+  "mpStatusClosedNow": "ನಿಮ್ಮ ಶಾಖೆ ಈಗ ಮುಚ್ಚಿದೆ, ಆದ್ದರಿಂದ “ಮುಚ್ಚುವವರೆಗೆ” ಆಯ್ಕೆ ಇಲ್ಲ. ಅವಧಿಯನ್ನು ಆರಿಸಿ.",
+  "mpStatusPendingLabel": "ಬಾಕಿ ಇದೆ – ಆನ್‌ಲೈನ್ ಆದಾಗ ಕಳುಹಿಸಲಾಗುತ್ತದೆ",
+  "mpStatusPendingFor": "{status} – ಕಳುಹಿಸಿದ ಸಮಯದಿಂದ {duration}",
+  "mpStatusWaitingBadge": "ಕಳುಹಿಸಲು ಕಾಯುತ್ತಿದೆ",
+  "mpStatusReplaced": "ನಿಮ್ಮ ಹಿಂದಿನ ಬದಲಾವಣೆಯನ್ನು ಬದಲಾಯಿಸಲಾಗಿದೆ",
+  "mpStatusSentLate": "ಆನ್‌ಲೈನ್ ಆದಾಗ ಕಳುಹಿಸಲಾಯಿತು: {time} ವರೆಗೆ {status}.",
+  "mpStatusDiscardExpired": "{branch} ಗಾಗಿ ನಿಮ್ಮ “{status}” ಸ್ಥಿತಿ ಕಳುಹಿಸಲಾಗಿಲ್ಲ – ಅದರ ಅವಧಿ ಈಗಾಗಲೇ ಮುಗಿದಿರುತ್ತಿತ್ತು.",
+  "mpStatusDiscardRefused": "{branch} ಗಾಗಿ ನಿಮ್ಮ ಬದಲಾವಣೆ ಕಳುಹಿಸಲಾಗಿಲ್ಲ: {reason}",
+  "mpStatusStaySignedIn": "ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇರಿ",
+  "mpCommonOffline": "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಸ್ಥಿತಿಯ ಬದಲಾವಣೆಯನ್ನು ಆನ್‌ಲೈನ್ ಆದಾಗ ಕಳುಹಿಸುತ್ತೇವೆ; ಉಳಿದ ಬದಲಾವಣೆಗಳಿಗೆ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಬೇಕು.",
+  "mpCommonNeedsConnection": "ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಬೇಕು",
+  "mpCommonLastLoaded": "ಕೊನೆಯ ಬಾರಿ ತಂದದ್ದು: {time}"
 }
