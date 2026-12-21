@@ -848,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1 and m2b2 merged, #157, #161, #164, #167 and #168; m3a on `st-054-m3`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a merged, #157, #161, #164, #167, #168 and #170; m3b on `st-054-m3b`, 2026-12-21)
 
 - **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21), not fixed
   there:**
@@ -979,8 +979,7 @@ Remove a story's section once its items are done.
   - **Reached from Today:** the verification card's Reply (INFO_REQUESTED), See details (REJECTED, and now a claim
     being checked, so it can be withdrawn: `BeingChecked` carries the caller's claim id) and the attention list's
     claim row. `openClaim` pushes `ClaimScreen`; the screen reads `claimProvider(claimId)`.
-  - **Finishing a draft and replying to a request still open the web** (`/provider/claims/{id}`): files and the
-    in-app reply are m3b, which needs the security review of uploads (S-9) first.
+  - **Finishing a draft still opens the web** (`/provider/claims/{id}`); m3b replies to a request on the phone.
   - **AC-m3.5 (CONFLICT_REVIEW) is not built:** the claim read has no conflict flag, and SM-02 has no such status,
     so the phone shows an unknown status as sent, with no action. It needs an API field before it can be shown.
   - **Withdraw and appeal keep their key until a definite answer** (`ApiProblem.mayHaveHappened`, S-68), which
@@ -994,6 +993,42 @@ Remove a story's section once its items are done.
     (architect follow-up on m3a, 2026-12-21).
   - **The appeal's limits are the server's** (`appealMinLength` 20, `appealMaxLength` 2000, after trimming);
     the counter is `mpClaimCharacters`.
+
+- **m3b: evidence and the reply** (`mobile/lib/core/provider/evidence_*.dart`, `pick_cache.dart`,
+  `mobile/lib/features/provider/claim/{add_evidence, evidence_uploads, evidence_picker, reply_form}.dart`; SCR-MP-03;
+  PO AC-m3.2; design §9.8; security S-9; 2026-12-21).
+  - **Six new direct dependencies:** `file_selector` and `image_picker` (the system pickers, no storage or media
+    permission), `crypto` (the SHA-256) and `path_provider` (the cache), and in dev
+    `file_selector_platform_interface` and `image_picker_platform_interface`, whose fakes test `EvidencePicker`
+    without a phone. `crypto` and `path_provider` were in the lock file's tree already; the interfaces came with
+    the pickers.
+  - **The pickers copy into the app's cache under UUID names** (`{cacheDir}/{uuid}/{name}`, or
+    `{cacheDir}/{uuid}{digits}.jpg` from the camera; read in their sources). `PickCache.forget` deletes only such a
+    copy inside the cache, and `sweep` only such names, at sign-out, an account switch and app start. A new
+    library that writes UUID-named images into the cache would lose them to the sweep.
+  - **image_picker uses Android's photo picker only from Android 16 on** (its CHANGELOG, 0.8.13+22); below, the
+    gallery is `ACTION_GET_CONTENT`, which may keep a photo's location. Only a storefront photo keeps it (its
+    geotag is evidence); every other type is stripped on the phone, so this costs no privacy.
+  - **The upload store's origin is a build setting:** `--dart-define=EVIDENCE_UPLOAD_ORIGIN`, default
+    `http://localhost:9000` (the compose MinIO). On the emulator run `adb reverse tcp:9000 tcp:9000`: the URL is
+    signed for `localhost`, so 10.0.2.2 won't do. A release build refuses to start without an https origin.
+  - **The PUT has its own Dio** (`evidenceStoreClientProvider`), never the session's. Tests give it a Dio with
+    `FakeStore` (`test/core/provider/evidence_fakes.dart`).
+  - **Widget tests can't do file I/O in the fake clock:** the chain reads the copy through `PickCache.read`, and
+    `FakePickCache.files` serves the bytes; `testContainer` overrides `pickCacheProvider` already, so a test reads
+    the container's rather than overriding it again.
+  - **A lost connection on the API marks the app offline**, which turns Try again off until the API answers; a
+    test of Try again fails the PUT instead (`FakeStore.failure`).
+  - **The reply's note is required** (API-40.22: 1 to 1000 characters after trimming), though the UX table calls it
+    optional: for ux-localization. The reply sends the files whose `createdAt` is after the latest INFO_REQUESTED
+    step (`ProviderClaim.filesSinceRequest`). Each form says "This claim has changed" in its own line, beside its
+    buttons; the screen's line is at the top of a long list.
+  - **Not built:** removing a file (API-40.19b), files in an appeal, and cleaning a PDF's embedded images (a
+    follow-up for security-privacy and the product owner). A screen left mid-upload loses the file's key, so the
+    same pick again spends one more of the day's 20 uploads.
+  - **An account change stops the form's upload** (security S-18): `AddEvidence` binds the account when it starts
+    and listens to `providerAccountProvider`; a switch cancels the run and forgets the kept copy. Open for the
+    owner: S-21, a PDF's embedded images and XMP sent as they are, to accept and record for R0.
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through

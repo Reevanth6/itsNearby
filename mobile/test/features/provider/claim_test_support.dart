@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_reach.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
@@ -25,10 +26,12 @@ Future<TodayApp> openClaimScreen(
   FutureOr<Object?> Function(RequestOptions request)? answer,
   Map<String, FutureOr<Object?> Function(RequestOptions request)> answers = const {},
   Locale locale = const Locale('en'),
+  List<Override> overrides = const [],
 }) async {
   final app = await openToday(
     tester,
     locale: locale,
+    overrides: overrides,
     answers: {claimPath(): answer ?? (_) => claim ?? claimDetailJson(), ...answers},
   );
   openClaim(tester.element(find.byType(Scaffold).first), 'claim-1');
@@ -67,3 +70,13 @@ void goOffline(TodayApp app) => app.container.read(apiReachProvider.notifier).un
 /// Leaves every screen above Today, as a back press from each would.
 void leaveToToday(WidgetTester tester) =>
     tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((route) => route.isFirst);
+
+/// UX M1: each action is the list's width inside its padding, and at least 48 dp tall as drawn
+/// (its Material), not only as tapped: the tap target is padded to 48 dp whatever its look.
+void expectFullWidthAction(WidgetTester tester, Finder action) {
+  final size = tester.getSize(find.descendant(of: action, matching: find.byType(Material)).first);
+  expect(size.height, greaterThanOrEqualTo(48));
+  final list = find.byType(ListView);
+  final padding = tester.widget<ListView>(list).padding!.horizontal;
+  expect(size.width, tester.getSize(list).width - padding);
+}

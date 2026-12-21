@@ -1022,3 +1022,12 @@ developer got wrong, and the check that would have caught it.
   `features/provider/common/` with a comment that names no single screen. *(architect hook review of ST-054 m3a's
   fix, 2026-12-21: the claim and special-days screens took `LoadFailed` from the hours editor, whose comment still
   said "a schedule read")*
+- **A guard is checked after every await that crosses the network, not only where a step starts.** Check: in a
+  chain that sends for an account, list each `await` of a call and put the guard after it, before the next send;
+  a run that a screen keeps for later takes its account once, when the screen starts, and the screen cancels it
+  when the account changes; a test changes the account inside each call's answer. *(security review of ST-054 m3b,
+  S-18, 2026-12-21: the PUT and the complete call ran after a switch while the ticket's answer was on its way)*
+- **A file error is reported without its path.** Check: each catch around a file the user picked or named reports
+  through one helper that empties the path (`PickCache._reportWithoutPath`), and a test throws an error holding a
+  document's name and finds it in no report; the path holds the document's own name (ARC-09.1).
+  *(same review, S-19)*

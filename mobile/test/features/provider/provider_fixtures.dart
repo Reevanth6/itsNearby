@@ -216,7 +216,16 @@ Map<String, Object?> claimDetailJson({
   'claimType': claimType,
   'relationship': relationship,
   'target': {'businessId': 'business-1', 'name': 'Ravi Stores'},
-  'requiredEvidence': ['GST_CERTIFICATE'],
+  'requiredEvidence': [
+    {
+      'kind': 'DOCUMENT',
+      'anyOf': ['GST_CERTIFICATE', 'SHOP_ESTABLISHMENT_LICENSE', 'UTILITY_BILL'],
+    },
+    {
+      'kind': 'PRESENCE',
+      'anyOf': ['STOREFRONT_PHOTO'],
+    },
+  ],
   'evidence': evidence,
   'decisionReasonCode': decisionReasonCode,
   'decisionNote': decisionNote,
@@ -239,10 +248,11 @@ Map<String, Object?> evidenceJson({
   String evidenceType = 'GST_CERTIFICATE',
   String status = 'SUBMITTED',
   bool hasReference = false,
+  String createdAt = '2026-12-18T04:10:00Z',
 }) => {
   'id': id,
   'evidenceType': evidenceType,
   'status': status,
   'hasReference': hasReference,
-  'createdAt': '2026-12-18T04:10:00Z',
+  'createdAt': createdAt,
 };

@@ -5,6 +5,7 @@ import 'package:itsnearby/features/customer/customer_home_screen.dart';
 import 'package:itsnearby/main.dart' as app;
 import 'package:material_ui/material_ui.dart';
 
+import 'support/identity_api.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -18,6 +19,24 @@ void main() {
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(materialApp.supportedLocales, [const Locale('en'), const Locale('kn')]);
     expect(materialApp.darkTheme?.brightness, Brightness.dark);
+  });
+
+  testWidgets('a start with a session kept sweeps the claim files a killed process left (S-9)', (
+    tester,
+  ) async {
+    final cache = FakePickCache();
+    final api = FakeIdentityApi(DateTime.now);
+    final container = testContainer(
+      api.adapter,
+      store: FakeSessionStore(refreshToken: 'refresh-0'),
+      pickCache: cache,
+    );
+    addTearDown(container.dispose);
+
+    await pumpApp(tester, container);
+
+    expect(api.requestsTo('/v1/auth/token/refresh'), hasLength(1));
+    expect(cache.sweeps, 1);
   });
 
   testWidgets('window title comes from the localization bundle', (tester) async {

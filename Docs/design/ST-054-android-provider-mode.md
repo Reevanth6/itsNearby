@@ -309,12 +309,15 @@ S-36, S-51), in Dart.
    stays. In a JPEG's EXIF, for each GPS entry whose value is longer than 4 bytes (latitude and longitude are three
    RATIONALs each), the `count × size` bytes at its offset are zeroed, bounds-checked; then the entries are zeroed
    and the count set to 0. Every APP1 that isn't `Exif\0\0` (standard and extended XMP, which can hold GPS too) is
-   dropped, and a file with two Exif APP1 segments is refused. A PNG's `eXIf` and XMP `iTXt` chunks are dropped. A
+   dropped, as is APP13 (Photoshop's IPTC block, which can name a place), and a file with two Exif APP1 segments is
+   refused. A PNG's `eXIf` chunk and every text chunk (`iTXt`, which carries XMP, `tEXt` and `zTXt`) are dropped. A
    JPEG or PNG that can't be walked to its end, or whose offsets fall outside it, is refused on the phone, as the
    server's scan would block it. The test's fixture has a known latitude, and its rational bytes appear nowhere in
    the output.
-   A storefront photo is not stripped: its geotag is evidence (PROV-02.2, S-8). It arrives only from the camera,
-   and only when the camera app writes GPS; Android's photo picker removes a gallery image's location. So a
+   A storefront photo is not stripped: its geotag is evidence (PROV-02.2, S-8). It arrives from the camera when the
+   camera app writes GPS; a gallery pick may come without it (Android's system photo picker, which image_picker
+   uses from Android 16 on, removes a gallery image's location). Losing it costs evidence, not privacy: every other
+   type is stripped on the phone. So a
    storefront photo offers the camera first, and no pick passes `imageQuality`, `maxWidth` or `maxHeight` (they
    re-encode). The geotag band is optional on the server.
 3. **API-60.1** with `purpose` CLAIM_EVIDENCE, the business, the type and size, and `rightsAttestation` true only

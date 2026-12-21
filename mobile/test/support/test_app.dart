@@ -11,6 +11,7 @@ import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/core/clock.dart';
 import 'package:itsnearby/core/location/location_store.dart';
 import 'package:itsnearby/core/provider/live_status_queue.dart';
+import 'package:itsnearby/core/provider/pick_cache.dart';
 import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/search/recent_searches.dart';
 import 'package:itsnearby/core/session_store.dart';
@@ -190,6 +191,31 @@ class FakeLiveStatusQueueStorage implements LiveStatusQueueStorage {
   }
 }
 
+/// The pickers' cache, as a record of what was asked of it.
+class FakePickCache implements PickCache {
+  final forgotten = <String>[];
+  var sweeps = 0;
+
+  /// The picks' bytes, by path.
+  final files = <String, Uint8List>{};
+
+  /// Holds each read until it completes, so a test sees the run preparing.
+  Completer<void>? readHold;
+
+  @override
+  Future<Uint8List?> read(String path, {required int maxBytes}) async {
+    await readHold?.future;
+    final bytes = files[path]!;
+    return bytes.length > maxBytes ? null : bytes;
+  }
+
+  @override
+  Future<void> forget(String path) async => forgotten.add(path);
+
+  @override
+  Future<void> sweep() async => sweeps++;
+}
+
 /// Collects what the app reports through `reportError` until the test ends, in a plain `test` (a
 /// `testWidgets` test takes them with `tester.takeException()`).
 List<FlutterErrorDetails> collectReportedErrors() {
@@ -215,6 +241,7 @@ ProviderContainer testContainer(
   RecentSearchStore? recentSearchStore,
   LastResultsStore? lastResultsStore,
   LiveStatusQueueStorage? liveStatusQueueStorage,
+  PickCache? pickCache,
   DateTime Function()? clock,
   List<Override> overrides = const [],
 }) => ProviderContainer(
@@ -227,6 +254,8 @@ ProviderContainer testContainer(
     liveStatusQueueStorageProvider.overrideWithValue(
       liveStatusQueueStorage ?? FakeLiveStatusQueueStorage(),
     ),
+    // The phone's cache isn't there in a test: picked files and sweeps are counted instead.
+    pickCacheProvider.overrideWithValue(pickCache ?? FakePickCache()),
     if (clock != null) clockProvider.overrideWithValue(clock),
     if (hasProviderAccess) isProviderModeAvailableProvider.overrideWithValue(true),
     // A 503's wait without its random part, so tests know when Try again comes back.
