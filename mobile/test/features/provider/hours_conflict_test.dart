@@ -48,6 +48,7 @@ void main() {
 
       await save(tester);
 
+      expect(reads, 2, reason: 'the screen and Today share one read after the 412');
       expect(
         find.text('This was changed by someone else – reload to see the latest.'),
         findsOneWidget,

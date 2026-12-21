@@ -1083,3 +1083,7 @@ developer got wrong, and the check that would have caught it.
 - **A refused save refreshes what a successful one does.** Check: for each screen whose save invalidates other
   providers, its conflict path (412) invalidates the same ones, and a test reads the other screen after the
   conflict. *(same review: after a 412, Today kept the old hours)*
+- **A screen that watches a provider reads through it, never beside it.** Check: where a screen both watches a
+  provider and calls the API for the same thing, it uses `await ref.refresh(provider.future)` instead, and a test
+  counts the requests the refresh sends (one). *(architect hook review of the ST-054 m2b fixes, 2026-12-22:
+  invalidating the watched schedule beside the screen's own read sent two GETs a 412, in either order)*

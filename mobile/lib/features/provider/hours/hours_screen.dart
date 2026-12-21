@@ -224,15 +224,15 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
   /// date, and the next Save is over the version read now.
   Future<void> _reReadAfterConflict() async {
     setState(() => _isChangedElsewhere = true);
-    // Today and its live status read the hours again too, whichever way this ends.
-    ref.invalidate(branchScheduleProvider(widget.branch.id));
+    // Today reads its branches again too, whichever way this ends.
     ref.invalidate(branchesProvider);
     // The banner is at the top, where a user who scrolled down to a day wouldn't see it. A save's
     // answer comes here only while the screen is mounted, with the editor (and its scroll) shown.
     _scroll.jumpTo(0);
     final BranchSchedule latest;
     try {
-      latest = await ref.read(providerApiProvider).branchSchedule(widget.branch.id);
+      // One read, through the provider: Today and the live status get the same answer.
+      latest = await ref.refresh(branchScheduleProvider(widget.branch.id).future);
     } on ApiProblem {
       return; // The next Save meets the 412 again and reads again.
     }
