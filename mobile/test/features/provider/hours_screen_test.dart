@@ -223,6 +223,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('with nothing edited, Back also takes the Undo away', (tester) async {
+    await openHours(tester);
+    // Monday is closed like every day: the copy changes nothing, and still offers Undo.
+    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+    expect(isSaveOn(tester), isFalse, reason: 'nothing edited: Back pops at once');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HoursScreen), findsNothing);
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('a second copy replaces the first Undo: one at a time', (tester) async {
+    await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
+
+    await tester.tap(find.text("Copy Monday's hours to Tuesday–Friday"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.pumpAndSettle();
+    expect(find.text('Copied to Tuesday–Friday'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(isSaveOn(tester), isTrue, reason: "Tuesday–Friday's copy is kept");
+    expect(find.text('Undo'), findsNothing, reason: 'no older Undo queued behind it');
+  });
+
+  testWidgets('an Undo left by a route removed without a pop does nothing', (tester) async {
+    await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
+    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.pumpAndSettle();
+
+    tester
+        .state<NavigatorState>(find.byType(Navigator).last)
+        .pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere'))),
+          (_) => false,
+        );
+    await tester.pumpAndSettle();
+    expect(find.byType(HoursScreen), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('at 200 % text the choice is a list of radio buttons (UX SCR-MP-04)', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

@@ -50,7 +50,9 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
   Map<RangeKey, RangeProblem> _refusals = const {};
   var _isChangedElsewhere = false;
 
-  /// Where a copy's Undo was shown; it goes with the screen.
+  /// Where a copy's Undo was shown; it goes with the screen. The screen shows no other SnackBar
+  /// (its results are in the status line, UX N6), and a new copy replaces the last Undo, so the
+  /// messenger's current SnackBar is this screen's Undo whenever there is one.
   ScaffoldMessengerState? _undoMessenger;
 
   /// The last save's line (UX N6: in the screen, announced, not only a SnackBar).
@@ -153,14 +155,16 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
     final before = _draft!;
     _edit(before.withMondayCopiedTo(kind, target));
     final strings = AppLocalizations.of(context);
-    _undoMessenger = ScaffoldMessenger.of(context);
+    _undoMessenger = ScaffoldMessenger.of(context)..removeCurrentSnackBar();
     _undoMessenger!.showSnackBar(
       SnackBar(
         content: Text(strings.mpHoursCopied(copiedDaysOf(strings, target))),
         duration: undoDuration,
         action: SnackBarAction(
           label: strings.mpCommonUndo,
-          onPressed: () => _edit(_draft!.withKindOf(before, kind)),
+          // A route can be removed without a pop (another screen replacing it), which leaves
+          // the Undo behind.
+          onPressed: () => mounted ? _edit(_draft!.withKindOf(before, kind)) : null,
         ),
       ),
     );

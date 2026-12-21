@@ -927,7 +927,9 @@ Remove a story's section once its items are done.
     m2b1, 2026-12-21). AC-m2.6 says "Review and save again"; whether the editor should show what changed in an
     edited kind is for the product owner and UX to decide.
   - **The copy's Undo SnackBar is removed when the editor is popped** (`_onLeft`), as the app's messenger outlives
-    the screen; it can't be done in `dispose`, where the messenger is locked.
+    the screen; it can't be done in `dispose`, where the messenger is locked. A new copy replaces the last Undo, the
+    screen shows no other SnackBar (results are in its status line), and an Undo left by a route removed without a
+    pop does nothing (`mounted`). A SnackBar added to this screen later breaks the first two: keep its controller.
   - **Open for m2b2:** special days (AC-m2.7, the rest of AC-m2.10). The schedule read's `specialHours` isn't read
     yet.
 
