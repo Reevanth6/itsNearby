@@ -145,6 +145,8 @@ class BranchSchedule {
     required this.branchId,
     required this.name,
     required this.nameKn,
+    required this.version,
+    required this.regularHours,
     required this.liveStatus,
     required this.liveStatusTag,
     required this.isOpenNow,
@@ -155,6 +157,11 @@ class BranchSchedule {
     branchId: json['branchId'] as String,
     name: json['name'] as String,
     nameKn: json['nameKn'] as String?,
+    version: json['version'] as int,
+    regularHours: [
+      for (final interval in json['regularHours'] as List<dynamic>)
+        WeeklyInterval.fromJson(interval as Map<String, dynamic>),
+    ],
     liveStatus: switch (json['liveStatus']) {
       null => null,
       final Object live => BranchLiveStatus.fromJson(live as Map<String, dynamic>),
@@ -170,6 +177,13 @@ class BranchSchedule {
   final String branchId;
   final String name;
   final String? nameKn;
+
+  /// The branch's version: a save of [regularHours] sends it as `If-Match` (API-40.10), so a
+  /// change made elsewhere since this read answers 412.
+  final int version;
+
+  /// Every kind's weekly intervals, as API-40.10 replaces them.
+  final List<WeeklyInterval> regularHours;
   final BranchLiveStatus? liveStatus;
   final String liveStatusTag;
 
@@ -180,6 +194,37 @@ class BranchSchedule {
   final DateTime? untilClosingEndsAt;
 
   String nameIn(String languageCode) => languageCode == 'kn' ? nameKn ?? name : name;
+}
+
+/// One weekly interval of a branch (API-40.10): an ISO day (1 = Monday) and "HH:mm" times in
+/// Asia/Kolkata, "24:00" as a close only; a close before the open runs into the next day.
+class WeeklyInterval {
+  const WeeklyInterval({
+    required this.scheduleKind,
+    required this.dayOfWeek,
+    required this.opensAt,
+    required this.closesAt,
+  });
+
+  factory WeeklyInterval.fromJson(Map<String, dynamic> json) => WeeklyInterval(
+    scheduleKind: json['scheduleKind'] as String,
+    dayOfWeek: json['dayOfWeek'] as int,
+    opensAt: json['opensAt'] as String,
+    closesAt: json['closesAt'] as String,
+  );
+
+  /// OPENING, SERVICE or EMERGENCY.
+  final String scheduleKind;
+  final int dayOfWeek;
+  final String opensAt;
+  final String closesAt;
+
+  Map<String, Object> toJson() => {
+    'scheduleKind': scheduleKind,
+    'dayOfWeek': dayOfWeek,
+    'opensAt': opensAt,
+    'closesAt': closesAt,
+  };
 }
 
 /// API-40.21's list: one of the caller's claims. The reviewer is never named.

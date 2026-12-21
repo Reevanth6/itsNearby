@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
 import 'package:material_ui/material_ui.dart' show Locale;
@@ -35,6 +36,7 @@ Future<TodayApp> openToday(
   Locale locale = const Locale('en'),
   DateTime Function()? clock,
   FakeLiveStatusQueueStorage? queueStorage,
+  List<Override> overrides = const [],
 }) async {
   final now = clock ?? () => todayNow;
   final api = FakeIdentityApi(now)..hasProviderAccess = true;
@@ -55,6 +57,7 @@ Future<TodayApp> openToday(
     store: FakeSessionStore(refreshToken: 'refresh-0'),
     liveStatusQueueStorage: queueStorage,
     clock: now,
+    overrides: overrides,
   );
   addTearDown(container.dispose);
   await pumpApp(tester, container, locale: locale);

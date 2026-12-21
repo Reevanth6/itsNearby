@@ -132,7 +132,7 @@ void main() {
     final opened = mockUrlLauncher();
     await openToday(tester);
 
-    await tester.ensureVisible(find.text('Close temporarily or permanently'));
+    await tester.scrollUntilVisible(find.text('Close temporarily or permanently'), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close temporarily or permanently'));
     await tester.pumpAndSettle();

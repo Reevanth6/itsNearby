@@ -841,7 +841,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend and m1 merged, #157 and #161; m2a on `st-054-m2`, 2026-12-21)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1 and m2a merged, #157, #161 and #164; m2b1 on `st-054-m2b`, 2026-12-21)
 
 - **m1: Today, the entry rule and "Sign out of all devices"** (`mobile/lib/features/provider/today/`,
   `mobile/lib/core/provider/`).
@@ -900,11 +900,30 @@ Remove a story's section once its items are done.
   - **The server-clock offset is taken from every answer's `Date`,** also a 4xx a proxy may have made. The architect
     suggested taking it only from the API's own answers, or ignoring an offset over about a day (as `_lifetimeOf`
     caps a lifetime). Not done in m2a.
-  - **The HTTP status constants are repeated** in `session.dart`, `today_text.dart`, `status_text.dart` and
-    `live_status_changes.dart` (architect NIT, not taken in m2a): a shared `core/http_status.dart` would hold them.
-  - **Open for m2b:** hours and special days (AC-m2.4 to AC-m2.7, AC-m2.10); "Set status" from Today's "Recently
-    ended" rows is not built. `mpStatusSignOutPending` and the m2a keys without a UX draft fall back to English
-    (Kannada deferred).
+  - **The HTTP status constants are repeated** in `session.dart`, `today_text.dart`, `status_text.dart`,
+    `live_status_changes.dart` and m2b's `hours_screen.dart` (architect NIT, not taken in m2a): a shared
+    `core/http_status.dart` would hold them.
+  - **Open:** "Set status" from Today's "Recently ended" rows is not built. `mpStatusSignOutPending` and the m2a keys
+    without a UX draft fall back to English (Kannada deferred).
+- **m2b1: the weekly hours editor** (`mobile/lib/features/provider/hours/`; PO AC-m2.4 to AC-m2.6, AC-m2.10's hours).
+  - **Reached from Today's "Opening hours" row**, shown to whoever may set a status (`maySetLiveStatus`: the people
+    API-40.7b lets read the schedule). It reads the schedule read's `version` and `regularHours`.
+  - **One Save sends every kind** (API-40.10 replaces them all), the ones not edited as read (AC-m2.4). The UX spec
+    has a Save per kind; one PUT for all is the same request with one button, and no kind's edits wait unsent. A
+    kind with every day closed saves as none, so the emergency switch on and off again leaves nothing to save.
+  - **A 412 keeps the edits and reads again** (AC-m2.6): a kind the user didn't edit takes the new read, an edited
+    one stays as typed, and the next Save goes over the new version. "Reload the latest" drops the edits. A read
+    again that fails leaves the old version, so the next Save meets the 412 and reads again.
+  - **The checks before a save are `BranchHoursRules` in Dart** (`hours_checks.dart`): same times, incomplete,
+    overlap on the week's circle (an overnight range against the next morning, Sunday's against Monday's). A rule
+    changed in one must change in the other. The API's 400 `errors[]` (`ApiProblem.errors`, read as field and code
+    only) mark the range it names `regular[i]` in the order the draft sent: "Check this field."
+  - **The time picker is `timePickProvider`** (`showTimePicker`), which the widget tests replace with
+    `FakeTimePicks`; one test opens the real picker. Midnight is a chip that sets the close to `24:00`.
+  - **Tests are slow with nested `find.descendant`:** a finder in a finder in a `DayCard` took 3.5 minutes for one
+    tap. `hours_test_support.dart`'s `inDay` and `tapIn` nest once; pass them a plain finder.
+  - **Open for m2b2:** special days (AC-m2.7, the rest of AC-m2.10). The schedule read's `specialHours` isn't read
+    yet.
 
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through

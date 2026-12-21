@@ -82,4 +82,30 @@ void main() {
       );
     }
   });
+
+  test("a validation problem's errors[] give each field and code, the API's messages left out", () {
+    final problem = ApiProblem.fromDio(
+      answered(400, {
+        'code': 'validation_failed',
+        'errors': [
+          {'field': 'regular[2]', 'code': 'overlap', 'message': 'Overlaps regular[0].'},
+          {'field': 'regular[3]'},
+          'not an object',
+          {'field': 'regular[4]', 'code': 'empty_interval'},
+        ],
+      }),
+    );
+
+    expect(
+      [for (final error in problem.errors) (error.field, error.code)],
+      [('regular[2]', 'overlap'), ('regular[4]', 'empty_interval')],
+      reason: 'an item without a field and a code is skipped',
+    );
+  });
+
+  test('a problem without errors[], or with them of another shape, has none', () {
+    expect(ApiProblem.fromDio(answered(400, {'code': 'validation_failed'})).errors, isEmpty);
+    expect(ApiProblem.fromDio(answered(400, {'errors': 'regular'})).errors, isEmpty);
+    expect(ApiProblem.network.errors, isEmpty);
+  });
 }
