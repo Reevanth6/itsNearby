@@ -38,6 +38,8 @@ export type OfferNoticeStore = {
   /** "Add another in {category}": the editor starts in that category. */
   putStart: (scope: NoticeScope, categoryId: string) => void;
   takeStart: (scope: NoticeScope) => string | null;
+  /** The category to start in, left in place: what a render may read; an effect takes it. */
+  peekStart: (scope: NoticeScope) => string | null;
   isUnsaved: boolean;
   setUnsaved: (isUnsaved: boolean) => void;
 };
@@ -53,6 +55,7 @@ const NOTHING_KEPT: OfferNoticeStore = {
   takeSaved: () => null,
   putStart: () => undefined,
   takeStart: () => null,
+  peekStart: () => null,
   isUnsaved: false,
   setUnsaved: () => undefined,
 };
@@ -94,6 +97,10 @@ export function OfferNoticeProvider({
         start.current = scope.userId === userId ? { scope, categoryId } : null;
       },
       takeStart: (scope) => taken(start, scope)?.categoryId ?? null,
+      peekStart: (scope) => {
+        const entry = start.current;
+        return entry !== null && isSame(entry.scope, scope) ? entry.categoryId : null;
+      },
       isUnsaved,
       setUnsaved,
     }),

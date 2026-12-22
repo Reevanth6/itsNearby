@@ -104,9 +104,14 @@ function CannotAdd(props: {
 function EditorStart(props: { summary: BranchSummary; rights: CatalogRights }) {
   const scope = useScope(props.summary.id);
   const notices = useOfferNotice();
-  // Once, when the page opens, so the editor mounts once and in that category; a later render
-  // must not take what another page put. The store keeps it in a ref, so the read is safe here.
-  const [start] = useState(() => notices.takeStart(scope));
+  // Read when the page opens, so the editor mounts once and in that category; the render only
+  // peeks (it stays pure), and the effect takes it, so a later page doesn't start there too.
+  const [start] = useState(() => notices.peekStart(scope));
+  useEffect(() => {
+    notices.takeStart(scope);
+    // Once, when the page opens: a later render must not take what another page put.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return <Editor {...props} scope={scope} startCategoryId={start} />;
 }
 

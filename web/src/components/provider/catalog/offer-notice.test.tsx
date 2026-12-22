@@ -67,8 +67,12 @@ describe("the shell's notice store", () => {
     store().putStart(MEERA, "category-1");
     expect(store().takeStart({ ...MEERA, branchId: "branch-2" })).toBeNull();
     store().putStart(MEERA, "category-1");
+    expect(store().peekStart({ ...MEERA, branchId: "branch-2" })).toBeNull();
+    expect(store().peekStart(MEERA)).toBe("category-1");
+    expect(store().peekStart(MEERA)).toBe("category-1");
     expect(store().takeStart(MEERA)).toBe("category-1");
     expect(store().takeStart(MEERA)).toBeNull();
+    expect(store().peekStart(MEERA)).toBeNull();
   });
 
   it("clears everything when another person signs in, and keeps it across a re-render", () => {
@@ -99,6 +103,7 @@ describe("the shell's notice store", () => {
     store().setUnsaved(true);
     expect(store().takeSaved(MEERA)).toBeNull();
     expect(store().takeStart(MEERA)).toBeNull();
+    expect(store().peekStart(MEERA)).toBeNull();
     expect(store().isUnsaved).toBe(false);
   });
 });

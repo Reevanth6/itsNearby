@@ -1229,6 +1229,7 @@ developer got wrong, and the check that would have caught it.
   only because `MaxBatchesPerOffer` is 10)*
 - **A value read once when a page opens is read in a `useState` initialiser, not an effect.** Check: no component
   takes a one-time value in a mount effect and then remounts a child with `key={value}`; read it in
-  `useState(() => …)` when the source is a ref or a store's ref, and a test counts the child's reads on the way
-  in. *(architect hook on ST-053 e2, 570b2329: the editor mounted twice with an "Add another" category and read
-  the own categories twice)*
+  `useState(() => …)` with a read that changes nothing (a peek), take or clear it in a mount effect, and a test
+  counts the child's reads on the way in. *(architect hooks on ST-053 e2, 570b2329 and 16c9a8db: the editor
+  mounted twice with an "Add another" category and read the own categories twice; the first fix then took, and
+  cleared, the store's entry inside the render)*

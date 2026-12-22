@@ -1177,6 +1177,9 @@ Remove a story's section once its items are done.
     and `Errors.cs`. They guard the two sides against drifting apart, so CI and a local run need the whole repository
     checked out; a sparse checkout of `web/` alone fails them (architect hook follow-up, 2026-12-22).
   - **The e2 Kannada copy (`copy-offer.ts`, `copy-offer-errors.ts`) is a DEC-031 draft** until ST-106's reader.
+  - **A render reads the shell's store with `peek…`, never `take…`**: `take` clears, and render-phase code must stay
+    pure (React may call an initialiser twice). The editor peeks at the start category in `useState(() => …)` and
+    takes it in a mount effect (architect hook on 16c9a8db).
 
 - **Slice e1 (design §40): the catalog list on the web.**
   - **The catalog's rights come from API-40.4's `roles`, not `permissions`**: 40.4 lists only
