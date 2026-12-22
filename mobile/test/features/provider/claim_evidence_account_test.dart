@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/session.dart';
+import 'package:itsnearby/features/provider/claim/claim_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/test_app.dart';
 import 'claim_evidence_support.dart';
+import 'claim_test_support.dart';
+import 'provider_fixtures.dart';
 
-// An upload on SCR-MP-03 when another account signs in (ST-054 m3b; security S-18, S-9): the
-// run stops and the copy kept for Try again goes, so nothing of one account is sent as another.
+// SCR-MP-03 when another account signs in (ST-054 m3b, m3c; security S-18, S-9, S-22, S-23): the
+// screen closes for Today, so the run stops and the copy kept for Try again goes, and nothing of
+// one account is shown or sent as another's.
 
 void main() {
   // Not awaited: the sign-in runs on the test's fake clock, which only pumping moves.
@@ -50,5 +55,36 @@ void main() {
 
     expect(find.widgetWithText(OutlinedButton, 'Try again'), findsNothing);
     expect(opened.cache.forgotten, [picked]);
+  });
+
+  testWidgets("another account signed in: the claim screen closes, Today shows the new one's", (
+    tester,
+  ) async {
+    final opened = await openEvidence(tester);
+
+    signInAnother(opened);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ClaimScreen), findsNothing);
+    expect(find.text('Your documents'), findsNothing);
+  });
+
+  testWidgets('a removal answered after a switch says nothing (S-22)', (tester) async {
+    final answer = Completer<Object?>();
+    final opened = await openEvidence(
+      tester,
+      evidence: [evidenceJson(id: 'since', createdAt: '2026-12-20T05:00:00Z')],
+      answers: {'${claimPath()}/evidence/since': (_) => answer.future},
+    );
+    await tapAndSettle(tester, find.widgetWithText(TextButton, 'Remove'));
+
+    signInAnother(opened);
+    await tester.pumpAndSettle();
+    answer.complete(const FakeResponse(204));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ClaimScreen), findsNothing);
+    expect(find.text('File removed'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api_problem.dart';
 import '../session.dart';
 import 'evidence_file.dart';
 import 'provider_models.dart';
@@ -103,6 +104,19 @@ class EvidenceApi {
     cancelToken: cancelToken,
   );
 
+  /// API-40.19b: removes a file added since the latest request. A 404 is removed too: a repeat
+  /// after a lost answer finds it gone (the web's `removeEvidence`); a 403 is a refusal (S-49).
+  Future<void> removeEvidence(String claimId, String evidenceId) async {
+    try {
+      await _session.sendSignedIn(
+        'DELETE',
+        '${_claimPath(claimId)}/evidence/${Uri.encodeComponent(evidenceId)}',
+      );
+    } on ApiProblem catch (problem) {
+      if (problem.status != _notFoundStatus) rethrow;
+    }
+  }
+
   /// API-40.22: the answer to an information request, [note] and the files added for it. No key:
   /// the claim's move to IN_REVIEW refuses a second reply (S-8).
   Future<ProviderClaim> respond(String claimId, String note, List<String> evidenceIds) =>
@@ -112,6 +126,8 @@ class EvidenceApi {
         ProviderClaim.fromJson,
         body: {'note': note, 'evidenceIds': evidenceIds},
       );
+
+  static const _notFoundStatus = 404;
 
   static String _mediaPath(String mediaId) => '/v1/media/${Uri.encodeComponent(mediaId)}';
 

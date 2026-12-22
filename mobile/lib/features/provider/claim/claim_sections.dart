@@ -122,40 +122,6 @@ String? teamNoteOf(ProviderClaim claim) {
   return note == null || note.trim().isEmpty ? null : note;
 }
 
-/// Each file's type and the review's word on it; never the file or its reference (UX, S-4).
-class EvidenceList extends StatelessWidget {
-  const EvidenceList({super.key, required this.evidence});
-
-  final List<ClaimEvidence> evidence;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(strings.mpClaimEvidenceTitle, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        if (evidence.isEmpty) Text(strings.mpClaimEvidenceNone),
-        for (final item in evidence)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.description_outlined),
-            title: Text(evidenceTypeText(strings, item.evidenceType)),
-            subtitle: Text(
-              [
-                evidenceStatusText(strings, item.status),
-                if (item.hasReference) strings.mpClaimGstinAdded,
-              ].join(' · '),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 /// UX SCR-MP-03: what happened, newest first, the current status marked.
 class ClaimTimeline extends StatelessWidget {
   const ClaimTimeline({super.key, required this.history});

@@ -40,7 +40,6 @@ class AddEvidence extends ConsumerStatefulWidget {
 
 class _AddEvidenceState extends ConsumerState<AddEvidence> {
   late final EvidenceUploads _uploads;
-  late final ProviderSubscription<String?> _account;
   final _gstin = TextEditingController();
   String? _evidenceType;
   var _isAttested = false;
@@ -58,7 +57,8 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
       makeChain: _chainMaker(container, userId),
       pickCache: container.read(pickCacheProvider),
     )..addListener(_onUploadsChanged);
-    _account = container.listen(providerAccountProvider, (_, _) => _uploads.leaveAccount());
+    // An account change closes the claim screen (security S-23), and so this form: its dispose
+    // stops the run on its way and deletes the kept copy (S-18).
   }
 
   @override
@@ -69,7 +69,6 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
       final onBusy = widget.onBusy;
       WidgetsBinding.instance.addPostFrameCallback((_) => onBusy(false));
     }
-    _account.close();
     _uploads
       ..removeListener(_onUploadsChanged)
       ..dispose();

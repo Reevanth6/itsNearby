@@ -15,6 +15,7 @@ import 'add_evidence.dart';
 import 'appeal_screen.dart';
 import 'claim_sections.dart';
 import 'claim_text.dart';
+import 'evidence_list.dart';
 import 'reply_form.dart';
 
 const _unprocessableStatus = 422;
@@ -43,7 +44,22 @@ class ClaimScreen extends ConsumerStatefulWidget {
 class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   var _isSending = false;
   var _isUploading = false;
+
+  /// A file is being removed: the reply and a withdrawal wait for it (design §9.9).
+  var _isRemoving = false;
   _Withdrawal? _lastWithdrawal;
+
+  @override
+  void initState() {
+    super.initState();
+    // Another account, or none: nothing read for the last one stays on screen, nor can be sent
+    // for it (security S-22, S-23). Today shows the new account's.
+    // Riverpod closes this listener with the state, so it never runs for a gone screen.
+    ref.listenManual(
+      providerAccountProvider,
+      (_, _) => Navigator.of(context).popUntil((route) => route.isFirst),
+    );
+  }
 
   /// The last action's line (UX N6: in the screen, announced).
   String _result = '';
@@ -80,7 +96,15 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
         const SizedBox(height: 16),
         ..._actionsOf(strings, claim),
         const SizedBox(height: 16),
-        EvidenceList(evidence: claim.evidence),
+        EvidenceList(
+          // Keyed: lines above it come and go ("Needs a connection"), and its removal must keep
+          // its state (security S-24).
+          key: const ValueKey('claim-evidence'),
+          claim: claim,
+          isBlocked: _isUploading || _isSending,
+          onBusy: (isBusy) => setState(() => _isRemoving = isBusy),
+          onReRead: _reReadAndWait,
+        ),
         const SizedBox(height: 16),
         ClaimTimeline(history: claim.history),
       ],
@@ -105,7 +129,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
           ),
           reply: ReplyForm(
             claim: claim,
-            isUploading: _isUploading,
+            isUploading: _isUploading || _isRemoving,
             onSent: () => _onChanged(strings.mpClaimSent),
             onReRead: _reReadWithToday,
           ),
@@ -130,7 +154,9 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       if (canWithdraw)
         OutlinedButton(
           style: _actionStyle,
-          onPressed: canSend && !_isUploading ? () => _confirmWithdraw(claim) : null,
+          onPressed: canSend && !_isUploading && !_isRemoving
+              ? () => _confirmWithdraw(claim)
+              : null,
           child: Text(strings.mpClaimWithdraw),
         ),
       if (isOffline && (canAppeal || canWithdraw)) Text(strings.mpCommonNeedsConnection),
@@ -154,6 +180,17 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     ref
       ..invalidate(myClaimsProvider)
       ..invalidate(myBusinessesProvider);
+  }
+
+  /// As [_reReadWithToday], ending once the claim's read does, whichever way it ends (a failed read
+  /// shows on the screen).
+  Future<void> _reReadAndWait() async {
+    _reReadWithToday();
+    try {
+      await ref.read(claimProvider(widget.claimId).future);
+    } on ApiProblem {
+      return;
+    }
   }
 
   /// APPROVED: the business is the caller's now; Today reads it again.

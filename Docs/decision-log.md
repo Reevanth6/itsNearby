@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-064 Files in an appeal are R0, as their own story (ST-093); Android's file removal goes first   (2026-12-22)
+Status: APPROVED (by owner)
+Question: ST-054's design left "evidence in an appeal" off the phone (§9.8). Is it R0, and is it built with Android's
+file removal?
+Decision: Files in an appeal are R0. They are a new story, ST-093, across the backend, the web, the moderator console
+and Android, designed first: today an appeal is `{ reason }` only (API-40.23) and the backend refuses new evidence
+on a REJECTED claim (`ClaimEvidenceService.EditableStatuses`), while AD-08 shows the appeal's "new evidence" and
+the `NO_NEW_EVIDENCE` decision exists. The API change is decided in ST-093's design. Removing a file on Android
+(API-40.19b, already built and on the web) is ST-054 slice m3c and goes first.
+Rationale / citations: owner, 2026-12-22 ("R0"; "Split it"). 02 AD-08, SCR-MP-03 ("Appeal"); 01 PROV-03.2;
+03 API-40.19, API-40.19b, API-40.23; ST-053 design U30 (`NO_NEW_EVIDENCE`).
+Affects: ST-054 (m3c), new ST-093; API-40.23 and the evidence rules (in ST-093's design); ReqSec 03 when decided.
+Revisit when: ST-093's design is reviewed.
+
 ## DEC-063 Claim evidence PDFs keep their embedded images and metadata in R0   (2026-12-22)
 Status: APPROVED (by owner)
 Question: A PDF uploaded as claim evidence can hold a camera photo with its EXIF GPS, or XMP with a place; neither
