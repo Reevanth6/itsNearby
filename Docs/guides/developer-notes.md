@@ -1180,6 +1180,16 @@ Remove a story's section once its items are done.
       it is true, and the API refuses a confirm the person may not make.
     - E3-UX-B1's last point: a required detail left empty forces the details group too, but needs no line, as the
       page's own check refuses the save until it is filled.
+  - **The architect hook's follow-ups on 8aaec8b7** (APPROVE, 2026-12-22), for e3b:
+    - `offerEditPath` encodes the offer id, and the page uses `useParams().offerId` as it comes; if Next ever
+      hands the segment back encoded, an id with reserved characters would read "not found". Ids are UUIDs today;
+      pin the behaviour with a test or a comment.
+    - `useOfferEdit.ts` (385 lines), `EditParts.tsx` and `offer-edit.ts` (350 each) are near CS-10's limit: when
+      e3b adds identity editing, split the rebase and the notice logic out of the hook.
+    - The Kannada `wp.offer.edit.saved.EXPIRED` doesn't say customers still don't see it (the UX review let the
+      KN stand); pass it to the DEC-031 / ST-106 reader.
+    - `afterRefusal`'s `{ ...cause, how: refusal.kind } as Cause` is loose; a helper per cause kind would let the
+      compiler check it.
   - **e1's `provider-catalog.spec.ts` still checks the scripted API's own `no-store`**, the check S-101 and S-114
     dropped from e2's and e3a's specs (the proof is `OfferApiTests.cs:30`); drop it with the next change there.
   - **For UX and ST-106**: `wp.offer.edit.valueWithUnit` ("1200 mm") is new, beside e2's label form "Sweep (mm)";
