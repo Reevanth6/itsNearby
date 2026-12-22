@@ -249,7 +249,13 @@ describe("the stock and the delete sheet (UX review 1, 4, 9, 12; S-88)", () => {
     const choices = within(select)
       .getAllByRole("option")
       .map((option) => option.textContent);
-    expect(choices).toEqual(["Choose stock", "In stock", "Low stock", "Out of stock", "On order"]);
+    expect(choices).toEqual([
+      "Choose stock",
+      "In stock",
+      "Low stock",
+      "Out of stock",
+      "More stock on the way",
+    ]);
     expect(screen.getByRole("button", { name: "Save stock" })).toBeDisabled();
     fireEvent.change(select, { target: { value: "IN_STOCK" } });
     await click("Save stock");

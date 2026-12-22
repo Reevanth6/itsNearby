@@ -102,7 +102,7 @@ describe("the card's words", () => {
 
   it("says stock without a status is Not sure", () => {
     expect(stockWords("en", null)).toBe("Not sure");
-    expect(stockWords("en", "ON_ORDER")).toBe("On order");
+    expect(stockWords("en", "ON_ORDER")).toBe("More stock on the way");
   });
 
   it("names every publish check, and one it doesn't know as something to fix", () => {
