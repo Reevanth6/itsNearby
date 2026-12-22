@@ -850,6 +850,21 @@ Remove a story's section once its items are done.
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b and the m2b fixes merged, #157, #161, #164, #167, #168, #170, #172 and #173; m3c on `st-054-m3c`, 2026-12-22)
 
+- **Open for ST-054, from the architect hook reviewing main's m3c code in ST-053 e1's second merge (cbb290ac,
+  2026-12-22), not fixed there:** MINOR `evidence_list.dart:107`: an EvidenceList unmounted mid-removal skips
+  `widget.onBusy(false)`, so ClaimScreen's Send and Withdraw stay disabled; call it from `dispose()` after a
+  post-frame callback when `_removingId != null`, with a test. MINOR `claim_screen.dart:59`: the account listener's
+  `popUntil(isFirst)` assumes ClaimScreen is never the first route; pop to a named Today route or replace with it
+  (S-23). NIT `evidence_api.dart:107`: say in the doc comment that a 404 counted as removed is safe only because
+  the claim was just read for this account. Follow-ups: `_reReadAndWait` catches only `ApiProblem`; S-18's cleanup
+  now relies on ClaimScreen closing on an account switch.
+- **Open for ST-054, from the architect hook reviewing main's m3b code in ST-053 e1's merge (6ad11f8a,
+  2026-12-22), not fixed there:** MINOR `evidence_chain.dart:263` (`_complete`): when API-60.2 fails after the PUT
+  succeeded, the chain ends without a `mediaId`, so Try again uploads the bytes again under the same ticket; keep
+  the PUT's success and resume at 60.2. MINOR `evidence_uploads.dart:76` (`leaveAccount`): a run still on its way can
+  finish after the account is left and keep its result for Try again; drop answers that come after
+  `leaveAccount`. NIT `pick_cache.dart:31` (`read`): the size check and the read are two steps; also refuse when
+  the bytes read are over `maxBytes`.
 - **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,
   2026-12-21), not fixed there:** MINOR `app_kn.arb:391,394`: `mpClaimTypeExisting` and `mpClaimChanged` call a
   claim "ಹಕ್ಕು" where every other claim string says "ಕ್ಲೇಮ್"; use "ಕ್ಲೇಮ್" as the web's KN terms do, and have the UX
@@ -1111,13 +1126,52 @@ Remove a story's section once its items are done.
     filter value the list doesn't know is a 400 field error, never an empty list.
   - **One rule says which characters a shown text may hold**: SharedKernel's `VisibleText`, used by Catalog's
     texts and display names. Use it for any new public text (ST-081's enum label editor, reviews), not a regex.
-  - **Open, from the security code review (S-84):** the customer card joins brand, model and category names into
-    one string and the price with its unit, so right-to-left letters can reorder what is beside them. Slice e1
-    gives each field its own `<bdi>`; the Flutter card needs the same (ST-054's customer mode).
+  - **Open, from the security code review (S-84), for Flutter only:** the web card gives each provider text its
+    own `<bdi>` since slice e1; the Flutter card still joins brand, model and category names into one string and
+    the price with its unit, and needs the same (ST-054's customer mode).
   - **Every editor and tool here can write a `\u` escape as the character itself** (lessons.md): build escapes
     from `chr(92)` in a script, and run the self-check, which lists added lines holding hidden characters.
   - **Architect NIT not taken (aa81cf0e):** `OfferListFilterTests` asserts lists in newest-first order without
     saying so; a change to the sort will fail it as if a filter had moved.
+
+- **Slice e1 (design §40): the catalog list on the web.**
+  - **The catalog's rights come from API-40.4's `roles`, not `permissions`**: 40.4 lists only
+    `business.profile.edit` in `permissions` (`BusinessProfileRow.ToDto`), so `catalog.offer.edit` and
+    `branch.profile.edit` are never there. `catalog-access.ts` maps the roles as `ProviderScope.Grants` does; when
+    ST-102 adds `permissions[]` overrides, or 40.4 starts listing branch permissions, change it there.
+  - **Roles are the business's, not the branch's**: 40.6b lists only the branches a role is held on, so a catalog
+    editor reaches only their own branch's catalog, but the page can't tell a branch manager of branch A from one of
+    B on a page both can see (ST-086's per-branch roles in 40.6b).
+  - **Not built in e1, waiting for e2's editor routes**: "Change price", "Renew" for an ended offer, the title as
+    the edit link and "Add". `createOffer` and `updateOffer` are in `offers-api.ts`, unit-tested, with no page yet.
+  - **A focus re-read reads every page shown** (up to 20 of 50 for a full branch), one after another, so the list
+    keeps its place; it is skipped while a write is on its way.
+  - **A write's "Try again" is kept with the row's notice** (`useOfferActions`), with the attempt's key, body and
+    version (S-75); a new version of the row drops it. Never move the key to a ref, storage or the URL.
+  - **Page tests fake only `Date`** (`vi.useFakeTimers({ toFake: ["Date"] })`): freshness words depend on the day,
+    and the page's own timers (the slow-loading notice) stay real.
+  - **React drops a state update after unmount**, so `useCategoryNames` has no "is mounted" guard; a test of one
+    can't fail (removed in e1).
+  - **The `trust.*` copy moved to `lib/copy-trust.ts`** (i18n.ts had reached 400 lines), spread into both
+    dictionaries like `copy-profile.ts`; add a new trust or price word there. The offer's shape checks are in
+    `lib/offers-shape.ts`, beside the calls in `offers-api.ts`.
+  - **A title in catalog copy goes through `Titled`** (a `<bdi>`, S-87), and the status region holds a `Said`
+    (a key, its numbers and the offer's name), never a joined string. Plain text such as `document.title` uses
+    `isolated` (U+2068, U+2069). The earlier provider pages' document titles still join the branch and business
+    names unisolated (security S-87 noted the pattern); isolate them when those pages are next changed.
+  - **The Kannada catalog copy now uses the customer site's words**: `ದೃಢೀಕರಿಸ…` for "confirmed" and the
+    `card.stock.*` stock words. `trust.priceStartingAt` in Kannada became "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}", on the customer
+    card too, so ST-106's fluent reader must review it there as well. Whether English "On order" means "available to order" or "restock ordered" is open for the
+    product owner (OD-07); both sites follow the answer.
+  - **Architect NITs not taken on 2f0288ac** (no code commit for NITs alone): move `OFFER_QUERY_MAX_LENGTH`
+    beside `OFFER_PAGE_SIZE` in `offers-api.ts`, and `useListResult`'s `onSaid` may take no argument; take both
+    with e2's next change to those files.
+  - **For e2 (security S-90):** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested
+    objects; when the editor draws attributes, copy them by the category's definitions.
+  - **A provider page has two `role="status"` regions** in a browser: the shell's language notice and the page's
+    own. A page test renders the page alone, so it sees one; an e2e scopes the query (`.catalog-status`).
+  - **`SpecialList.test.tsx` (slice d) holds a literal U+202E** in a string; the self-check lists only added lines,
+    so it passes, but an edit to that line should write it as an escape.
 
 - **ST-053 follow-ups (branch `st-053-followups`, 2026-12-21): the architect hook's open findings on main's c1, c2
   and d code, fixed.**

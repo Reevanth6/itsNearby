@@ -751,3 +751,41 @@ html:lang(kn) {
     font-weight: 700;
   }
 }
+
+/* ST-053 slice e1: a branch's catalog (SCR-WP-09). Each fact on its own line; buttons 48 px. */
+.catalog-line {
+  display: block;
+}
+
+.catalog-table button,
+.catalog-table select,
+.catalog-filters button,
+.catalog-filters select,
+.catalog-filters input {
+  min-height: 48px;
+}
+
+/* The marker stays, so a toggle shows that it opens and whether it is open (UX review 7). */
+.catalog-more summary,
+.catalog-filters summary {
+  display: list-item;
+  min-height: 48px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.catalog-table th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
+.catalog-notice {
+  margin-block-start: 0.5rem;
+}
+
+@media (max-width: 599px) {
+  .catalog-table th[scope="row"] {
+    display: block;
+    padding: 0.25rem 0;
+    border: 0;
+  }
+}

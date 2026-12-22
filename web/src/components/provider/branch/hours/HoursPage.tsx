@@ -6,7 +6,7 @@ import type { CallGuard } from "@/lib/auth";
 import { OPENING, readSchedule, SCHEDULE_KINDS, type HoursAnswer } from "@/lib/branch-hours-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { branchName } from "../../attention";
-import { branchPath } from "../../paths";
+import { branchPath, catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
 import { usePageTitle } from "../../ProviderParts";
 import { businessName, isKannadaName } from "../../ProviderShell";
@@ -72,6 +72,8 @@ function HoursDetails({ schedule, summary, branches, reads }: Gated) {
         <Link href={branchPath(business.id, branchId)}>
           {tp(locale, "wp.hours.back", { branch: name })}
         </Link>
+        {" · "}
+        <Link href={catalogPath(business.id, branchId)}>{tp(locale, "wp.catalog.link")}</Link>
       </p>
       <h1>
         {tp(locale, "wp.hours.title")}:{" "}

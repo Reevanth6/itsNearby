@@ -985,8 +985,10 @@ developer got wrong, and the check that would have caught it.
   stayed enabled, so its draft was dropped by the save's answer)*
 - **A retry sends what the page shows now, or isn't offered.** Check: for each "Try again" kept from an earlier
   attempt, a test changes the form after that attempt and expects the retry gone (or sending the new values), so an
-  old body is never sent under a new key. *(security review of ST-053 d, S-73, 2026-12-21: a retry published the
-  note from before an edit)*
+  old body is never sent under a new key. Run `grep -n "onChange" ` on each component that shows a kept
+  attempt's Try again: every input listed there drops that attempt (`forget`) or is named in the test.
+  *(security review of ST-053 d, S-73, 2026-12-21: a retry published the note from before an edit; again in the
+  security review of ST-053 e1, S-88, 2026-12-22: a lost stock save's Try again sent the stock chosen before)*
 - **A page's mirror of a server rule takes the server's character set, and its test names the edges.** Check: for
   each pattern copied from a server validator (control characters, phones), a test sends the first and last
   character of every range the server refuses, and one just outside, against the page's check. *(same review,
@@ -1027,7 +1029,8 @@ developer got wrong, and the check that would have caught it.
   escape, from a script that builds it (`chr(92) + "u202E"`), and run `file` on any file sed touched (Git Bash
   `sed -i` turns CRLF into LF). *(ST-053 e0, 2026-12-21: the Edit tool wrote the `\u200E`, `\u202A`–`\u202E` and
   `\u2066`–`\u2069` of a new regex and its tests as the invisible characters, which is the "Trojan source" risk the
-  rule exists to refuse; four mutations then found no pattern to break)*
+  rule exists to refuse; four mutations then found no pattern to break; again in ST-053 e1, 2026-12-22: the Write
+  tool wrote the `\u202E` of a page test as the character, which the self-check found)*
 - **A mutation that doesn't compile caught nothing.** Check: the mutation script tells a build error from a failed
   test and reports it apart; replace a condition with one the compiler can't fold (`text.Length < 0`), never with
   `false`. *(ST-053 e0, 2026-12-21: two "caught" were CS0162 unreachable-code errors)*
@@ -1050,6 +1053,60 @@ developer got wrong, and the check that would have caught it.
   `features/provider/common/` with a comment that names no single screen. *(architect hook review of ST-054 m3a's
   fix, 2026-12-21: the claim and special-days screens took `LoadFailed` from the hours editor, whose comment still
   said "a schedule read")*
+- **A rights check reads the field the API fills.** Check: for each check of what a person may do, open the
+  API's DTO builder for that field (`BusinessProfileRow.ToDto` for API-40.4) and see the values it can hold; a test
+  builds the person from a fixture with those values only. *(ST-053 e1, 2026-12-22: the catalog read
+  `permissions`, which 40.4 fills with `business.profile.edit` alone, so a catalog editor could edit nothing; the
+  rights now follow the roles, as `ProviderScope.Grants` does)*
+- **A "done" check compares a value that was read.** Check: for each `a === b` that decides success after a read
+  that can fail, both sides are present first (`latest !== undefined && ...`); a test makes the read fail and sees
+  no "done". *(ST-053 e1, 2026-12-22: a lost answer re-read nothing, and `TARGET_STATUS[part] === latest?.status`
+  matched `undefined === undefined`)*
+- **A guard whose removal changes nothing isn't written.** Check: for each guard (an isMounted flag, a check that
+  an index still holds an id), break it and run its test; if no test can fail, because React already drops a state
+  update after unmount or the caller never reaches the case, delete the guard rather than write a test that can't
+  fail. *(ST-053 e1, 2026-12-22: three such guards and their tests were removed after mutation found nothing to
+  catch)*
+- **An e2e query is scoped to the page's own region.** Check: each `getByRole("status")` or `getByText` in a
+  provider e2e is scoped to the region or row it means; the provider shell keeps its own status, and a row's
+  select holds every stock word. *(ST-053 e1, 2026-12-22: two e2e checks that passed as unit tests met a second
+  status and an `<option>`)*
+- **Provider text inside a sentence is isolated where it is drawn.** Check: `grep -n "{title}\|{branch}\|{business}"
+  web/src/lib/copy-*.ts` lists each copy that names provider text; each use draws it through `Titled` (a `<bdi>`) or,
+  in plain text such as a document title, `isolated` (U+2068 and U+2069). A test with a U+202E name finds it
+  isolated. *(UX and security reviews of ST-053 e1, S-87, 2026-12-22: the delete sheet, the More summary, the stock
+  label and the status joined the title into the sentence)*
+- **Every way into a page applies the page's own check.** Check: for each path helper a permission guards
+  (`branchPath` for S-77), `grep -rn` its callers; each one checks the same rule (`canOpenBranch`) or links
+  elsewhere, and the page itself makes no read the person would be refused. *(security review of ST-053 e1, S-86,
+  2026-12-22: the overview's attention rows still sent a catalog editor to the branch page, which read API-40.7)*
+- **A provider's "customers see" names what customers see, in their words.** Check: each provider copy that tells
+  what a customer sees quotes the customer's own key (`card.stockStale` through a `{label}`), uses the same verb in
+  Kannada as the customer site (`ದೃಢೀಕರಿಸ`), and a test reads both. *(UX review of ST-053 e1, 2026-12-22: "customers
+  see this too" beside "In stock", when customers see "Stock not recently confirmed"; the catalog's Kannada used
+  another verb, and another meaning of "On order")*
+- **A control that can remove itself moves focus first.** Check: for each button whose action can unmount it
+  (Clear filters, the last Show more, a sheet's confirm), a test reads `document.activeElement` after it and finds
+  the list's title or the first new row, never `body`. *(UX review of ST-053 e1, 2026-12-22)*
+- **A notice says only what holds for the case it is shown in.** Check: for each notice shown under a condition
+  made of several (`isManaged` is verified and managed), each part gets its own words and test; for each notice that
+  names actions ("pause it instead", "you can only confirm"), a case where that action isn't offered shows other
+  words. *(UX review of ST-053 e1, 2026-12-22: "Until your business is verified" for a verified, unmanaged business;
+  "pause it instead" on a draft)*
+- **"Not sure" is a reading, never a value to save.** Check: a select whose choices come from an API enum leaves
+  out the enum's unknown value, starts on a disabled "Choose" when the value is unknown, and its save waits for a
+  choice. *(UX review of ST-053 e1, 2026-12-22: "Save stock" stamped UNKNOWN as confirmed just now)*
+- **A number in copy takes its plural.** Check: `grep -n "{[a-z]*} [a-z]*s\b"` on the copy files lists each
+  number before a plural noun; each has a form for one (`tp`'s plural, or a second key for `t`) and a test with 1.
+  *(UX review of ST-053 e1, 2026-12-22: "Minimum 1 hours" on the customer card)*
+- **A result is said for the request asked, once that request's own answer is in.** Check: each status that
+  announces what a navigation found compares the key it waits for with the key of the data it reads; a test mocks
+  `router.replace` so the URL stays behind, and expects nothing said until the URL and the read catch up.
+  *(architect hook on ST-053 e1 d0ec8558, 2026-12-22: a select-only filter said the last filter's count)*
+- **An append waits for the read that replaces the rows it appends to.** Check: for each list with a full re-read
+  and an append (Show more), name which drops which; a test starts the re-read, presses the append, and finds it
+  held back or the re-read's rows kept. *(same review: Show more dropped a focus re-read and added its page to
+  stale rows)*
 - **A guard is checked after every await that crosses the network, not only where a step starts.** Check: in a
   chain that sends for an account, list each `await` of a call and put the guard after it, before the next send;
   a run that a screen keeps for later takes its account once, when the screen starts, and the screen cancels it
@@ -1104,3 +1161,7 @@ developer got wrong, and the check that would have caught it.
   screen to read again and then turns other buttons back on, the callback returns a `Future` the child awaits
   before it says it is done, and a test holds the re-read and finds the other buttons still off. *(architect hook
   review of ST-054 m3c, 2026-12-22: after a removal Send came back on while the claim still listed the file)*
+- **A merge is committed only after its conflicts are gone.** Check: run the resolve step and the commit as one
+  chain that stops on a failure (`resolve && git diff --cached --check && git commit`); `git diff --cached --check`
+  fails on any conflict marker left. *(ST-053 e1, 2026-12-22: a resolve script failed, the next line committed the
+  merge with markers in the backlog and README; caught before the push)*

@@ -146,6 +146,10 @@ describe("the hours page", () => {
       "href",
       "/provider/b/business-1/branches/branch-1",
     );
+    expect(screen.getByRole("link", { name: "Products and services" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1/catalog",
+    );
     expect(region("Opening hours")).toBeVisible();
     expect(screen.queryByRole("region", { name: "Service hours" })).toBeNull();
     expect(region("Holidays and special hours")).toBeVisible();

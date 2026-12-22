@@ -61,22 +61,6 @@ function sayAsShown(text: string): PlaceText {
   return { shown: text, spoken: text };
 }
 
-/** 01 §5.2: "from" and "per hour" are said, and a quote never shows a number. */
-export function priceText(locale: Locale, price: CardPrice): string {
-  switch (price.type) {
-    case "QUOTE":
-      return t(locale, "trust.priceQuote");
-    case "FIXED":
-      return format(t(locale, "card.price"), { amount: rupees(price.amountInr) });
-    case "STARTING_AT":
-      return format(t(locale, "trust.priceStartingAt"), {
-        amount: rupees(price.amountInr),
-      });
-    case "HOURLY":
-      return format(t(locale, "trust.priceHourly"), { amount: rupees(price.amountInr) });
-  }
-}
-
 /** 01 §3.3: stale stock is never shown as in stock; an unknown status says nothing. */
 export function stockText(locale: Locale, stock: CardStock): string | null {
   if (stock.status === "UNKNOWN") return null;

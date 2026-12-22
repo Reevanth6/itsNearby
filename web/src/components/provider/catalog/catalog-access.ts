@@ -1,0 +1,111 @@
+import { DRAFT, PAUSED, PUBLISHED, SUSPENDED, type ProviderOffer } from "@/lib/offers-api";
+import type { ProviderBusiness } from "@/lib/provider-api";
+
+// What a catalog card offers (ST-053 slice e1; design §38.10, D-E6, D-E8; security S-77). The
+// buttons are display only: the API decides every write, and its refusals are still mapped.
+
+const OWNER = "OWNER";
+const BRANCH_MANAGER = "BRANCH_MANAGER";
+const CATALOG_EDITOR = "CATALOG_EDITOR";
+/** API-40.4's role for the creator of a draft nobody owns (BusinessDraftService). */
+const DRAFT_CREATOR = "DRAFT_CREATOR";
+/**
+ * ProviderScope's grants: an owner and a draft's creator hold every permission, a branch
+ * manager and a catalog editor `catalog.offer.edit` and `catalog.stock.confirm` on their
+ * branch. API-40.4's `permissions` lists only `business.profile.edit`, so the page reads the
+ * roles. A role this page doesn't know (ST-102's) shows the catalog read only; the API
+ * decides either way.
+ */
+const CATALOG_ROLES = [OWNER, BRANCH_MANAGER, CATALOG_EDITOR, DRAFT_CREATOR];
+/** The roles that open a branch's own page (API-40.7); never a catalog editor's. */
+const BRANCH_ROLES = [OWNER, BRANCH_MANAGER, DRAFT_CREATOR];
+const VERIFIED = "VERIFIED";
+const MANAGED = "MANAGED";
+const FRESH = "FRESH";
+
+/** What the person may do in this business, from API-40.4 (never 40.7 or the schedule, S-77). */
+export type CatalogRights = {
+  canEdit: boolean;
+  /** ST-060 S-2: only an owner publishes; a draft creator is told so. */
+  canPublish: boolean;
+  /** D-E6: create, edit, publish and confirm need a verified, managed business. */
+  isManaged: boolean;
+};
+
+const holdsAny = (business: ProviderBusiness, roles: readonly string[]) =>
+  business.roles.some((role) => roles.includes(role));
+
+export function catalogRightsOf(business: ProviderBusiness): CatalogRights {
+  return {
+    canEdit: holdsAny(business, CATALOG_ROLES),
+    canPublish: business.roles.includes(OWNER),
+    isManaged: business.verificationStatus === VERIFIED && business.managementStatus === MANAGED,
+  };
+}
+
+/** UX review 11: why only pause and delete are open: not verified yet, or not managed now. */
+export function unmanagedNoticeOf(
+  business: ProviderBusiness,
+): "wp.catalog.unmanaged" | "wp.catalog.notManaged" {
+  return business.verificationStatus === VERIFIED
+    ? "wp.catalog.notManaged"
+    : "wp.catalog.unmanaged";
+}
+
+/** S-77: whether the person may open a branch's own page; a catalog editor has only the catalog. */
+export function canOpenBranch(business: ProviderBusiness): boolean {
+  return holdsAny(business, BRANCH_ROLES);
+}
+
+/** D-E8: whether the offer's category still takes offers; unknown until it is read. */
+export type CategoryUse = "open" | "closed" | "unknown";
+
+/** Each action a card shows; `publish` is "owner-only" when the person can't publish. */
+export type CardActions = {
+  confirmPrice: boolean;
+  confirmDetails: boolean;
+  saveStock: boolean;
+  publish: "yes" | "owner-only" | "no";
+  pause: boolean;
+  remove: boolean;
+};
+
+const NONE: CardActions = {
+  confirmPrice: false,
+  confirmDetails: false,
+  saveStock: false,
+  publish: "no",
+  pause: false,
+  remove: false,
+};
+
+export function cardActionsOf(
+  offer: ProviderOffer,
+  rights: CatalogRights,
+  category: CategoryUse,
+): CardActions {
+  // SUSPENDED: read only, delete refused too (D-E6).
+  if (offer.status === SUSPENDED) return NONE;
+  const canEdit = rights.canEdit;
+  const canWrite = canEdit && rights.isManaged;
+  return {
+    confirmPrice: canWrite && offer.price.freshness !== FRESH,
+    confirmDetails:
+      canWrite && offer.serviceDetails !== null && offer.serviceDetails.freshness !== FRESH,
+    saveStock: canWrite && offer.stock !== null,
+    publish: publishOf(offer, rights, category),
+    pause: canEdit && offer.status === PUBLISHED,
+    remove: canEdit,
+  };
+}
+
+/** A draft or paused offer, in a category that takes offers; an ended one renews first. */
+function publishOf(
+  offer: ProviderOffer,
+  rights: CatalogRights,
+  category: CategoryUse,
+): CardActions["publish"] {
+  const isPublishable = offer.status === DRAFT || offer.status === PAUSED;
+  if (!isPublishable || !rights.canEdit || !rights.isManaged || category === "closed") return "no";
+  return rights.canPublish ? "yes" : "owner-only";
+}

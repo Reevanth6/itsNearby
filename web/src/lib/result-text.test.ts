@@ -5,17 +5,15 @@ import {
   confirmedText,
   distanceText,
   priceRangeText,
-  priceText,
   relativeTime,
   stockText,
 } from "./result-text";
-import type { CardPrice, CardStock } from "./search-answer";
+import type { CardStock } from "./search-answer";
 import { EMPTY_SEARCH } from "./search-url";
 
 // ST-035 (01 §3.3, 01 §5.2, 02 §1.1): what a result card says, in both languages.
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
-const fresh = { confirmedAt: null, freshness: "FRESH" } as const;
 
 describe("when a price or stock was confirmed, exactly (UX-DS-02)", () => {
   it.each([
@@ -61,19 +59,6 @@ describe("distances to a point found from an address (01 §4.4, ST-051 UX §12/�
       shown: "~2.4 ಕಿ.ಮೀ",
       spoken: "ಸುಮಾರು 2.4 ಕಿ.ಮೀ",
     }));
-});
-
-describe("prices by type (01 §5.2)", () => {
-  it.each<[CardPrice, string]>([
-    [{ type: "FIXED", amountInr: 1899, ...fresh }, "₹1,899"],
-    [{ type: "STARTING_AT", amountInr: 150000, ...fresh }, "Starting at ₹1,50,000"],
-    [{ type: "HOURLY", amountInr: 249.5, ...fresh }, "₹249.5/hour"],
-    [{ type: "QUOTE", ...fresh }, "Price on enquiry"],
-  ])("%o", (price, text) => expect(priceText("en", price)).toBe(text));
-
-  it("groups rupees the Indian way on the Kannada site too", () => {
-    expect(priceText("kn", { type: "FIXED", amountInr: 150000, ...fresh })).toBe("₹1,50,000");
-  });
 });
 
 describe("stock (01 §3.3)", () => {
