@@ -256,17 +256,28 @@ developer got wrong, and the check that would have caught it.
   a row pointing to it while holding another lock the locker then needs; a foreign-key check takes `KEY SHARE` on the
   parent, which `FOR UPDATE` blocks. A race test holds the parent's row, releases the locker and the inserter
   together, and sees both finish. *(architect review of the ST-091 follow-up, 2026-12-15: the staff-factor command's
-  `FOR UPDATE` on the user's row deadlocked with an enrolment inserting its factor, which held the code's row)*
+  `FOR UPDATE` on the user's row deadlocked with an enrolment inserting its factor, which held the code's row;
+  again in the ST-093 design, 2026-12-22: the retention stamp's `FOR UPDATE` would have blocked a view's foreign key)*
 - **A lock design is tested for every pair of paths that lock the same rows, and for its early returns.** Check:
   list each path that locks the rows (the ops command's verbs, the API's calls), write one gated race test per pair
   that can run at once across processes, and one test where a path returns early after taking the lock and the next
   call for the same key still finishes. *(architect review of the ST-091 follow-up e12861a, 2026-12-15: the tests
-  covered issue + issue, enrolment + enrolment and issue + enrolment, but not reset + enrolment or a refused command)*
+  covered issue + issue, enrolment + enrolment and issue + enrolment, but not reset + enrolment or a refused command;
+  again in the ST-093 design, 2026-12-22: a removal that locks a row before refusing, and a decision's multi-row
+  update against the job's)*
 - **A new path that locks rows takes them in the order every existing path uses.** Check: before a design or code
   locks two kinds of row, list every path that locks either kind (grep `FOR UPDATE`, the advisory locks and the
   `UPDATE`s inside transactions), write the one order in the design, and add a gated two-connection test against
-  the path most likely to cross it. *(ST-052 design, 2026-12-15: the decision locked the business row before claim
-  rows, while claimant deletion locks claims then businesses; the architect found the deadlock)*
+  the path most likely to cross it. Machine check: paste the output of
+  `grep -rnE "FOR (NO KEY )?UPDATE|FOR SHARE|pg_(try_)?advisory" backend/src --include=*.cs` for the touched module
+  into the design's lock table, one row per hit, before review. *(ST-052 design, 2026-12-15: the decision locked the
+  business row before claim rows, while claimant deletion locks claims then businesses; the architect found the
+  deadlock. Again in the ST-093 design, 2026-12-22: two rejections over the retention job's locks)*
+- **A background job that holds rows never waits on another lock.** Check: in a job transaction that has updated or
+  locked rows, every later lock is taken by trying (`pg_try_advisory_xact_lock`, `SKIP LOCKED`) and what it skips
+  is left for the next run, with a gauge of the oldest work left; a multi-row `UPDATE` locks through a
+  `MATERIALIZED` CTE with `SKIP LOCKED` over only the rows it changes. *(ST-093 design, 2026-12-22, BUG-022: the
+  retention stamp held rows while the purge waited on claimant locks)*
 - **Lock rows of two tables in two statements, in the documented order.** Check: no `FOR UPDATE OF a, b` over a
   join where the order matters; the first table is locked by its own statement, then the second, and a gated test
   holds the first row as another path does and shows the new path waits and finishes without `40P01`.
@@ -1161,6 +1172,14 @@ developer got wrong, and the check that would have caught it.
   screen to read again and then turns other buttons back on, the callback returns a `Future` the child awaits
   before it says it is done, and a test holds the re-read and finds the other buttons still off. *(architect hook
   review of ST-054 m3c, 2026-12-22: after a removal Send came back on while the claim still listed the file)*
+- **A comment that says no path waits names the paths.** Check: a remark or design line claiming a lock is safe
+  ("no path holding such a row waits on the job") lists every writer of those rows found by
+  `grep -rn "<table>" backend/src --include=*.cs`, with the order each takes its locks, and a gated test for any
+  that takes a further lock after the row. *(architect hook review of ST-093 slice b, 2026-12-22)*
+- **A gauge read every sample goes through an index.** Check: each new `IDatabaseGaugeSource` query's `WHERE`
+  matches an index whose predicate a migration states (name it in the gauge's doc comment); the sampler's one
+  connection serves every gauge, so a slow read delays them all. *(same review: the undated-evidence gauge scanned every closed
+  claim each minute)*
 - **A merge is committed only after its conflicts are gone.** Check: run the resolve step and the commit as one
   chain that stops on a failure (`resolve && git diff --cached --check && git commit`); `git diff --cached --check`
   fails on any conflict marker left. *(ST-053 e1, 2026-12-22: a resolve script failed, the next line committed the

@@ -2,6 +2,31 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-067 ST-093 security S-3: attach and remove cycling is accepted for R0   (2026-12-22)
+Status: APPROVED (by owner)
+Question: security review ST-093 S-3 (LOW): a claimant can attach and remove the same file again and again on an
+open round, now also for 30 days after a rejection; each cycle writes two audit rows, and only the global per-IP
+limiter applies. Accept the risk, or add a per-user limit to the backlog?
+Decision: accepted for R0. No per-user limit on API-40.19 and API-40.19b is built or put in the backlog now.
+Rationale / citations: owner, 2026-12-22 ("Yes", to accepting it). No new storage is used (one asset, 20 uploads a
+day); the audit rows are bounded by the per-IP limiter; `Docs/security/reviews/ST-093.md` S-3.
+Affects: ST-093; `Docs/security/reviews/ST-093.md` (Resolution).
+Revisit when: the audit shows one claimant writing more than a few hundred evidence rows a day, or before R1.
+
+## DEC-066 Files in an appeal: added before it is sent, five new per appeal, optional   (2026-12-22)
+Status: APPROVED (by owner)
+Question: ST-093's design needs three product answers: when the files are added, how many, and whether one is needed.
+Decision: (1) The files are added to the REJECTED claim while it is appealable, before the appeal is sent, and the
+appeal names them (as a reply does, API-40.22); files added but not sent stay with the claim and are deleted on its
+schedule. (2) An appeal is its own submission: up to 5 new files, whatever the claim already holds. (3) Files are
+optional. (4) A reply to an information request is its own submission too: up to 5 new files since that request
+(asked after the architect's design review: an upheld appeal returns a claim with up to 10 files, and the old
+whole-claim cap would block every reply file). A new claim's first submission keeps 5 in all.
+Rationale / citations: owner, 2026-12-22 (all four recommended options). 01 PROV-02.3 ("max 5 files per
+submission"), PROV-03.2; 03 API-40.19, API-40.22, API-40.23; API-90.4 codes `DECISION_ERROR`, `NO_NEW_EVIDENCE`.
+Affects: ST-093 (design `Docs/design/ST-093-appeal-files.md`); ReqSec 03 in its backend slice.
+Revisit when: providers or moderators report appeals arriving without the files they needed.
+
 ## DEC-065 OD-07: "On order" means more stock is on the way; nothing is ordered through itsNearby   (2026-12-22)
 Status: APPROVED (by owner)
 Question: 01 §3.3's `ON_ORDER` stock status was PROVISIONAL (OD-07). Does "On order" mean the customer can order

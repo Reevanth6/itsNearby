@@ -304,6 +304,17 @@ public static class ProviderLocks
     public static Task LockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid claimant,
         CancellationToken ct) => LockAsync(connection, transaction, ClaimantClaims, claimant, ct);
 
+    /// <summary>
+    /// The claimant lock if it is free now, else false without waiting: for the retention job, which holds rows and
+    /// must never wait on a claimant (BUG-022). The same two keys as <see cref="LockClaimantAsync"/>, so it excludes
+    /// exactly the claimant's paths.
+    /// </summary>
+    public static Task<bool> TryLockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid claimant, CancellationToken ct) =>
+        connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            "SELECT pg_try_advisory_xact_lock(@lockKind, hashtext(@id::text))",
+            new { lockKind = ClaimantClaims, id = claimant }, transaction, cancellationToken: ct));
+
     public static Task LockBusinessAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid business,
         CancellationToken ct) => LockAsync(connection, transaction, BusinessClaims, business, ct);
 
