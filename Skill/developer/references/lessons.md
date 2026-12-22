@@ -1223,3 +1223,12 @@ developer got wrong, and the check that would have caught it.
   `getTaxonomy` (or any `as` cast of a body) that a component draws, a `…Of(items: unknown)` keeps only the items
   of the right shape, and a test draws a mixed answer. *(security review of ST-053 e2, 2026-12-22, S-99: the
   picker drew category rows and cluster names as the cast typed them)*
+- **A pattern or table bound to a limit holds past the limit.** Check: a regex that reads an index or a count uses
+  `\d+` (or the limit's constant), never a width that only today's setting fits; a test case one past the limit
+  expects the same handling as one inside it. *(architect hook on ST-053 e2, 570b2329: `BATCH_INPUT`'s `\d` worked
+  only because `MaxBatchesPerOffer` is 10)*
+- **A value read once when a page opens is read in a `useState` initialiser, not an effect.** Check: no component
+  takes a one-time value in a mount effect and then remounts a child with `key={value}`; read it in
+  `useState(() => …)` when the source is a ref or a store's ref, and a test counts the child's reads on the way
+  in. *(architect hook on ST-053 e2, 570b2329: the editor mounted twice with an "Add another" category and read
+  the own categories twice)*

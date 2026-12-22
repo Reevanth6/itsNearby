@@ -184,6 +184,7 @@ describe("the page's own ways in", () => {
   it("starts in the category that Add another left, and only once", async () => {
     await renderWith([fansCategory, yogaCategory]);
     cleanup();
+    facts.readCategoryFacts.mockClear();
     await renderNew(anOwner({ categoryIds: ["category-1", "category-2"] }), (store) =>
       store.putStart(
         { userId: "user-1", businessId: "business-1", branchId: "branch-1" },
@@ -192,6 +193,11 @@ describe("the page's own ways in", () => {
     );
     expect(screen.getByRole("button", { name: "Add a batch" })).toBeVisible();
     expect(probe.store?.takeStart(SCOPE)).toBeNull();
+    // The editor mounts once, in that category: each own category's name is read once.
+    expect(facts.readCategoryFacts.mock.calls.map(([id]) => id).sort()).toEqual([
+      "category-1",
+      "category-2",
+    ]);
   });
 
   it("says each field's first problem once, and a submitted form sends nothing", async () => {

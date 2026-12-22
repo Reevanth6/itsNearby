@@ -166,7 +166,8 @@ describe("inputIdOf", () => {
     ["priceMaxAmount", "offer-priceMaxAmount"],
     ["batches[3].endTime", "offer-batch-3-endTime"],
     ["batches[9].level", "offer-batch-9-level"],
-    ["batches[10].level", null],
+    // One past the 10 the API allows today: the id still follows, if the setting is raised.
+    ["batches[10].level", "offer-batch-10-level"],
     ["batches[3]", null],
     ["newItem.attributes.fabric", "offer-attribute-0"],
     ["attributes.flag", "offer-attribute-3"],

@@ -186,7 +186,7 @@ export function refusalOf(code: string): Refusal {
 }
 
 /** A fixed field's input id: "offer-newItem-name" for "newItem.name". */
-export const fieldIdOf = (field: string) => `offer-${field.replace(".", "-")}`;
+export const fieldIdOf = (field: string) => `offer-${field.replaceAll(".", "-")}`;
 
 /** The fields the page draws an input for, each under a fixed id. */
 const FIELD_IDS: ReadonlyMap<string, string> = new Map(
@@ -215,7 +215,7 @@ const FIELD_IDS: ReadonlyMap<string, string> = new Map(
     "validUntil",
   ].map((field) => [field, fieldIdOf(field)]),
 );
-const BATCH_INPUT = /^batches\[(\d)\]\.(days|startTime|endTime|ageGroup|level|note)$/;
+const BATCH_INPUT = /^batches\[(\d+)\]\.(days|startTime|endTime|ageGroup|level|note)$/;
 
 /**
  * The id of the input a field's problem is drawn under, so the summary can focus it by script; null

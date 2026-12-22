@@ -1170,7 +1170,13 @@ Remove a story's section once its items are done.
     business switcher's Open. A new link or button in the shell that navigates must use it (UX B10).
   - **The picker reads the business's own categories once for its life** (`useOwnCategories` in `LeafPicker.tsx`),
     so Change doesn't read them again and focus can go to their heading at once (UX B3).
-  - **The reviews of e2 (UX, security S-97 to S-101) left no NIT untaken** (design §42 item 13).
+  - **The reviews of e2 (UX, security S-97 to S-101) left no NIT untaken** (design §42 item 13), nor did the
+    architect hook on 570b2329 (its NIT, `replaceAll` in `fieldIdOf`, is taken).
+  - **Two web tests read files outside `web/`**: `offer-batches.test.ts` reads `infra/db/migrations/0065_*.sql`,
+    `BatchRules.cs` and `backend/src/Host.Api/appsettings.json`, and `offer-codes.test.ts` reads `CatalogErrors.cs`
+    and `Errors.cs`. They guard the two sides against drifting apart, so CI and a local run need the whole repository
+    checked out; a sparse checkout of `web/` alone fails them (architect hook follow-up, 2026-12-22).
+  - **The e2 Kannada copy (`copy-offer.ts`, `copy-offer-errors.ts`) is a DEC-031 draft** until ST-106's reader.
 
 - **Slice e1 (design §40): the catalog list on the web.**
   - **The catalog's rights come from API-40.4's `roles`, not `permissions`**: 40.4 lists only
