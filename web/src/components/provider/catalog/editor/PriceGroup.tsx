@@ -49,7 +49,7 @@ export function PriceGroup(props: PartProps) {
     />
   );
   return (
-    <Group legend={tp(locale, "wp.offer.price.legend")}>
+    <Group legend={tp(locale, "wp.offer.price.legend")} header={props.edit?.headerOf("price")}>
       <RadioGroup
         {...frameOf(props, "priceType", "wp.offer.price.type", { isRequired: true })}
         options={options}
@@ -90,7 +90,10 @@ export function PriceGroup(props: PartProps) {
       )}
       {fields.mrp && amount("mrpAmount", "wp.offer.price.mrp", "mrp")}
       <Preview {...props} />
-      {type !== null && <p className="offer-hint">{tp(locale, "wp.offer.price.confirms")}</p>}
+      {/* On edit the price's stamp says what a save confirms (E3-UX3). */}
+      {type !== null && props.edit === undefined && (
+        <p className="offer-hint">{tp(locale, "wp.offer.price.confirms")}</p>
+      )}
     </Group>
   );
 }

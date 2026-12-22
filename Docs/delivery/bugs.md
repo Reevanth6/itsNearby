@@ -86,6 +86,7 @@ Verification: <date, client, result>
 
 ### BUG-022: The evidence retention job can deadlock with a claimant's file removal or with an appeal decision
 Severity: S3        Status: FIXED (branch st-093-appeal-files)        Story: ST-093 (fixed in its backend slice; code of ST-050 and ST-053)
+Numbered BUG-020 in commits 00ba2112 and 3126b965 (main took that number for ST-053 while ST-093 was open).
 IDs violated: CS-45 (no lock cycle between paths)
 Client / version: API main 9cc4bb0a
 Role / language / location: claimant on the web or Android; the worker's `provider.claim-evidence-retention` job

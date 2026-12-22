@@ -2,6 +2,17 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-067 ST-093 security S-3: attach and remove cycling is accepted for R0   (2026-12-22)
+Status: APPROVED (by owner)
+Question: security review ST-093 S-3 (LOW): a claimant can attach and remove the same file again and again on an
+open round, now also for 30 days after a rejection; each cycle writes two audit rows, and only the global per-IP
+limiter applies. Accept the risk, or add a per-user limit to the backlog?
+Decision: accepted for R0. No per-user limit on API-40.19 and API-40.19b is built or put in the backlog now.
+Rationale / citations: owner, 2026-12-22 ("Yes", to accepting it). No new storage is used (one asset, 20 uploads a
+day); the audit rows are bounded by the per-IP limiter; `Docs/security/reviews/ST-093.md` S-3.
+Affects: ST-093; `Docs/security/reviews/ST-093.md` (Resolution).
+Revisit when: the audit shows one claimant writing more than a few hundred evidence rows a day, or before R1.
+
 ## DEC-066 Files in an appeal: added before it is sent, five new per appeal, optional   (2026-12-22)
 Status: APPROVED (by owner)
 Question: ST-093's design needs three product answers: when the files are added, how many, and whether one is needed.

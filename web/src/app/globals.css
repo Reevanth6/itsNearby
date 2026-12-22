@@ -516,6 +516,17 @@ main > button.secondary {
   border-inline-start: 4px solid var(--accent);
   background: var(--card);
 }
+/* ST-053 e3a (E3-UX-B8): a group changed elsewhere stands out like a notice, in words first. */
+.offer-flag {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 2px solid var(--error);
+  background: var(--card);
+}
+.offer-flag > p:first-child {
+  font-weight: 700;
+}
+
 .notice p {
   margin: 0 0 8px;
 }
@@ -778,6 +789,13 @@ html:lang(kn) {
   overflow-wrap: anywhere;
 }
 
+/* ST-053 e3a (E3-UX-B6): the title is the way into the editor, so it is a 48 px target. */
+.catalog-table th[scope="row"] > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
 .catalog-notice {
   margin-block-start: 0.5rem;
 }
@@ -800,6 +818,16 @@ html:lang(kn) {
   border-radius: 8px;
   margin-block: 1rem;
   padding: 0.5rem 1rem 1rem;
+  /* E3-UX18: a fieldset is as wide as its widest content by default, which at 200 % text in
+     Kannada runs past a 360 px screen; let it shrink, and its inputs with it. */
+  min-width: 0;
+}
+
+.offer-field input,
+.offer-field select,
+.offer-field textarea {
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 .offer-field {

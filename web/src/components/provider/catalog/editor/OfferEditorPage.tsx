@@ -4,12 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { tp } from "@/lib/copy-provider";
-import type { Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
 import { PUBLISHED, type Written } from "@/lib/offers-api";
 import type { BranchSummary, ProviderBusiness } from "@/lib/provider-api";
 import { branchName } from "../../attention";
-import { useBusinessBranches } from "../../branch/useBusinessBranches";
 import { ConfirmSheet } from "../../ConfirmSheet";
 import { catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
@@ -25,10 +23,17 @@ import {
   type NoticeScope,
   type SavedOutcome,
 } from "../offer-notice";
+import {
+  SERVICE_AREA_ONLY,
+  useHeldBranches,
+  useScope,
+  useUnsavedGuard,
+  wordedProblems,
+  wordsByField,
+  type Worded,
+} from "./editor-page-parts";
 import { ErrorSummary } from "./ErrorSummary";
-import { longDateText } from "./offer-dates";
-import { inputIdOf, wordsOf } from "./offer-errors";
-import { fieldLabelOf } from "./offer-labels";
+import { inputIdOf } from "./offer-errors";
 import { OfferForm } from "./OfferForm";
 import { SavePanel } from "./SavePanel";
 import { useOfferEditor, type OfferEditor } from "./useOfferEditor";
@@ -38,7 +43,6 @@ import { useOfferEditor, type OfferEditor } from "./useOfferEditor";
 // or the schedule. Nothing is read from the query; the way back is the list's own path. What was
 // typed lives in this page's state only, guarded by Cancel, the shell's menu and `beforeunload`.
 
-const SERVICE_AREA_ONLY = "SERVICE_AREA_ONLY";
 export const EDITOR_TITLE_ID = "offer-editor-title";
 
 export function OfferEditorPage({ branchId }: { branchId: string }) {
@@ -60,23 +64,6 @@ export function OfferEditorPage({ branchId }: { branchId: string }) {
   const rights = catalogRightsOf(business);
   if (!rights.canWrite) return <CannotAdd business={business} summary={summary} rights={rights} />;
   return <EditorStart key={branchId} summary={summary} rights={rights} />;
-}
-
-type BranchesRead = ReturnType<typeof useBusinessBranches>["read"];
-
-/**
- * The list, held while the next language's comes (E2-UX6): the shared hook starts again for
- * another language, and its loading state would unmount the form and drop what was typed.
- * Another business starts again here too. Held in state, adjusted during render, so no frame
- * shows the loading state.
- */
-function useHeldBranches(businessId: string, locale: Locale) {
-  const branches = useBusinessBranches(businessId, locale);
-  const [held, setHeld] = useState<{ businessId: string; read: BranchesRead } | null>(null);
-  if (branches.read !== null && (held?.read !== branches.read || held.businessId !== businessId))
-    setHeld({ businessId, read: branches.read });
-  const kept = held?.businessId === businessId ? held.read : null;
-  return { read: branches.read ?? kept, reload: branches.reload };
 }
 
 /**
@@ -110,12 +97,6 @@ function EditorStart(props: { summary: BranchSummary; rights: CatalogRights }) {
   const scope = useScope(props.summary.id);
   const start = useStartCategory(scope);
   return <Editor {...props} scope={scope} startCategoryId={start} />;
-}
-
-function useScope(branchId: string): NoticeScope {
-  const { business } = useBusiness();
-  const { session } = useProviderLocale();
-  return { userId: session.user?.id ?? "", businessId: business.id, branchId };
 }
 
 type EditorProps = {
@@ -169,10 +150,13 @@ function Editor({ summary, rights, scope, startCategoryId }: EditorProps) {
     router.push(listPath);
   };
   const isLocked = editor.sending.isSending || editor.sending.held !== null;
-  const worded = wordedProblems(editor, locale);
-  const words = new Map<string, string>();
-  for (const problem of worded)
-    if (!words.has(problem.field)) words.set(problem.field, problem.words);
+  const worded = wordedProblems(editor.problems, {
+    category: editor.category,
+    priceType: editor.draft.priceType,
+    lastDay: editor.validity.lastDay,
+    locale,
+  });
+  const words = wordsByField(worded);
   return (
     <>
       <h1 id={EDITOR_TITLE_ID} tabIndex={-1}>
@@ -219,32 +203,6 @@ function outcomeOf(status: string, rights: CatalogRights): SavedOutcome {
   return rights.canPublish ? "draft" : "draftCreator";
 }
 
-/** `words` go under the field; `entry` names the field too, for the summary (E2-UX-B1). */
-type Worded = { field: string; inputId: string | null; words: string; entry: string };
-
-/** Each problem in words, with the input it is drawn under (S-90: by lookup, never by key). */
-function wordedProblems(editor: OfferEditor, locale: Locale): Worded[] {
-  const context = {
-    category: editor.category,
-    locale,
-    lastDayText: longDateText(locale, editor.validity.lastDay),
-  };
-  const labels = { category: editor.category, priceType: editor.draft.priceType, locale };
-  return editor.problems.map((problem) => {
-    const problemWords = wordsOf(problem, context);
-    const field = fieldLabelOf(problem.field, labels);
-    return {
-      field: problem.field,
-      inputId: inputIdOf(problem.field, editor.category),
-      words: problemWords,
-      entry:
-        field === null
-          ? problemWords
-          : tp(locale, "wp.offer.summary.entry", { field, problem: problemWords }),
-    };
-  });
-}
-
 function Summary(props: { editor: OfferEditor; worded: readonly Worded[]; isLocked: boolean }) {
   const { locale } = useProviderLocale();
   const { editor } = props;
@@ -266,17 +224,4 @@ function Summary(props: { editor: OfferEditor; worded: readonly Worded[]; isLock
       onSaveDraftInstead={() => void editor.save(false)}
     />
   );
-}
-
-/** What was typed is asked about before the tab closes, and the shell's menu asks too. */
-function useUnsavedGuard(isDirty: boolean) {
-  const { setUnsaved } = useOfferNotice();
-  useEffect(() => {
-    setUnsaved(isDirty);
-    if (!isDirty) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [isDirty, setUnsaved]);
-  useEffect(() => () => setUnsaved(false), [setUnsaved]);
 }

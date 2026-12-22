@@ -50,19 +50,32 @@ export function createBodyOf(
     sku: textOrNull(draft.sku),
     ...priceOf(draft, kind),
     attributes: attributesOf(draft, category.attributes, false),
-    validUntil: draft.validUntil === "" ? null : `${draft.validUntil}${END_OF_DAY_IST}`,
+    ...validUntilOf(draft),
     publish: isPublish,
   };
-  if (takesStock(category, kind)) {
-    body.stockStatus = draft.stockStatus === "" ? null : draft.stockStatus;
-    body.stockQuantity = numberOrNull(readWhole(draft.stockQuantity, 0, MAX_STOCK_QUANTITY));
-  }
+  if (takesStock(category, kind)) Object.assign(body, stockOf(draft));
   if (takesBatches(category, kind)) body.batches = draft.batches.map(batchOf);
   return deepFrozen(body);
 }
 
+// The groups' builders, shared by the create body and the edit's PATCH (D-E3-7), so the edit page
+// and the API agree on what changed: a group is changed when its built keys differ.
+
+/** "Valid until" as the end of its day in India, or null for no end. */
+export function validUntilOf(draft: OfferDraft): Record<string, unknown> {
+  return { validUntil: draft.validUntil === "" ? null : `${draft.validUntil}${END_OF_DAY_IST}` };
+}
+
+/** The stock's two keys; an empty status is null. */
+export function stockOf(draft: OfferDraft): Record<string, unknown> {
+  return {
+    stockStatus: draft.stockStatus === "" ? null : draft.stockStatus,
+    stockQuantity: numberOrNull(readWhole(draft.stockQuantity, 0, MAX_STOCK_QUANTITY)),
+  };
+}
+
 /** D-E1: all seven keys; the ones the type doesn't take are null. */
-function priceOf(draft: OfferDraft, kind: OfferDraft["kind"]): Record<string, unknown> {
+export function priceOf(draft: OfferDraft, kind: OfferDraft["kind"]): Record<string, unknown> {
   const fields = priceFieldsOf(draft.priceType, kind);
   const amountIf = (isTaken: boolean, typed: string) =>
     isTaken ? numberOrNull(readAmount(typed)) : null;
@@ -80,7 +93,7 @@ function priceOf(draft: OfferDraft, kind: OfferDraft["kind"]): Record<string, un
 }
 
 /** The identity attributes or the others, each as its definition's type; empty ones left out. */
-function attributesOf(
+export function attributesOf(
   draft: OfferDraft,
   definitions: readonly AttributeDefinition[],
   isIdentity: boolean,
@@ -107,7 +120,7 @@ function attributeValueOf(definition: AttributeDefinition, typed: string): unkno
   }
 }
 
-function batchOf(batch: BatchDraft): Record<string, unknown> {
+export function batchOf(batch: BatchDraft): Record<string, unknown> {
   return {
     days: [...batch.days],
     startTime: batch.startTime,
@@ -118,7 +131,7 @@ function batchOf(batch: BatchDraft): Record<string, unknown> {
   };
 }
 
-function textOrNull(typed: string): string | null {
+export function textOrNull(typed: string): string | null {
   const trimmed = typed.trim();
   return trimmed === "" ? null : trimmed;
 }
@@ -128,7 +141,7 @@ function numberOrNull(read: NumberRead): number | null {
   return read.status === "read" ? Number(read.text) : null;
 }
 
-function deepFrozen<T>(value: T): T {
+export function deepFrozen<T>(value: T): T {
   if (typeof value === "object" && value !== null) {
     for (const inner of Object.values(value)) deepFrozen(inner);
     Object.freeze(value);

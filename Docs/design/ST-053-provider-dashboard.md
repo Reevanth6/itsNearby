@@ -4435,3 +4435,658 @@ says.
       the end of {date}.", "Choose stock", and "{count} details" with the count passed;
     - the list's Add link is 48 px, and a filtered list that finds nothing still offers it;
     - the security fixes of S-97 to S-99, and the e2e checks of S-101.
+
+## 43. Slice e3 plan: editing an offer on the web (2026-12-22, for review before code)
+
+SCR-WP-10's edit half at `/provider/b/{businessId}/branches/{branchId}/catalog/{offerId}`, as §41.1 splits it from
+e2. §41.10 binds e3 where it speaks of it. D-E1 to D-E4, D-E6, D-E8, D-E12, D-E14, E-UX7, E-UX11, AC-e9, AC-e11,
+AC-e12 and S-81 bind as written. Web only: API-50.5 GET and PATCH, API-50.6 confirm and API-50.8 publish already
+have clients in `lib/offers-api.ts` (e1). No backend change, no migration.
+
+### 43.1 Reads and the gate (S-81, D-E7, D-E8)
+
+1. The gate is e2's: API-40.6b's list for the route's business and API-40.4's business from the shell, never
+   API-40.7 or the schedule (S-77). Nothing is read from the URL's query (S-93).
+2. `readOffer(offerId)` (API-50.5 GET, shape-checked by `isProviderOffer`). A 404, or an offer whose `branchId` or
+   `businessId` isn't the route's, reads "This product or service wasn't found" with the way back to the branch's
+   catalog, and no field is drawn (S-81: an OWNER's sibling branch's offer, which the API serves, included).
+3. The category: `readOfferCategory(offer.categoryId)`, e2's shape-checked read, again on a language switch, held
+   while that read is on its way (e2's `useHeldBranches` lesson). The kind and the category are read-only on edit
+   (D-E1): no picker, the category's path shown as text.
+4. Read-only, with the reason and no Save (the values shown, the inputs disabled):
+   - a SUSPENDED offer ("Suspended by itsNearby – it can't be changed"; the API refuses its edits);
+   - a category gone, directory-only or restricted (D-E8: pause and delete stay on the list, not here);
+   - a person whose rights don't include writing (`catalogRightsOf(...).canWrite` is false: no catalog role, or an
+     unmanaged business for a role other than the draft creator, D-E6).
+   The read-only form is the same form with `isLocked`, so it draws the same labels and stamps.
+
+### 43.2 The draft and its base (D-E1, D-E2, S-90)
+
+5. `draftOf(offer, category)` builds the e2 `OfferDraft` from the read: amounts as two-decimal strings, `null` as
+   `""`, `validUntil` as the IST day, batches in order. The name is `title`/`titleKn` (the override if set, else
+   the item's name).
+6. Attributes by the category's definitions only (S-90, e1's NIT "For e3"): the DTO's `attributes` merges the item's
+   and the offer's (`OfferDtos.AttributesOf`). A definition with `isIdentity` reads its value into the identity
+   group, any other into the details group. A key no definition names is not drawn and not sent, and the page says
+   "{n} details this category no longer has were left out" (AC: a test with such a key). Values are copied by
+   definition kind: a text, a number, a boolean, an enum code the definition lists; any other is `""`.
+7. The base is the draft as read, kept beside the typed draft. "Changed" is per group, a normalised comparison of
+   the two (D-E2: trimmed, `""` = `null`, amounts as two-decimal strings, attributes by sorted key, batches in
+   order). The comparison runs on the values the body would send (the same functions as e2's `createBodyOf`), so
+   the page and the API agree on what changed.
+
+### 43.3 The groups (D-E1, E-UX7, AC-e9)
+
+8. Each group is a fieldset; the body holds only the changed groups, each whole:
+
+   | Group | Keys | Stamps |
+   |---|---|---|
+   | Price | all seven: `priceType, priceAmount, priceMaxAmount, priceUnit, priceUnitKn, priceMinHours, mrpAmount` (the ones a type doesn't take as `null`) | price |
+   | Stock (a product in a stock-tracked category) | `stockStatus, stockQuantity` | stock |
+   | Names | `titleOverride, titleOverrideKn` (D-E1: never `newItem.name` on edit) | none |
+   | Description | `description, descriptionKn` | a service's details |
+   | Details (non-identity attributes) | `attributes`, the whole object by definitions | a service's details |
+   | Class batches (a service whose category allows them) | `batches`, the whole list | a service's details |
+   | Identity (brand, model, identity attributes) | `newItem: { brand, model, attributes }` (identity keys only; `gtin`, never drawn, isn't sent) | a service's details, when it sends attributes |
+   | More | `sku`, `validUntil` | none |
+
+9. Identity: a change says, before Save, "Changing these makes it a different product here: the old listing's
+   details stay with it" (E2-UX copy to be written), because `newItem` finds or creates another item (D-E1, 409
+   `catalogItemId`, 422 `item_limit_reached`).
+10. Stamps (E-UX7, AC-e9): the price, stock and (for a service) details fieldsets show their freshness in e1's
+    words ("Confirmed 3 days ago", "Never confirmed", …) and, when not FRESH and the group is unchanged, "Still
+    correct" (API-50.6 with `If-Match`, one key per attempt, e1's `confirmOffer`). The form says "Saving confirms
+    only what you changed." For a service, a change of description, details or batches confirms the details as
+    one (AC-e9b), and the page says so beside those groups.
+
+### 43.4 Saving (D-E3, D-E4, AC-e11, AC-e12)
+
+11. Save sends `updateOffer(offer, body)` at the version read (`If-Match`); no Idempotency-Key (API-50.5 takes
+    none). Nothing changed: Save says "Nothing has changed" and sends nothing.
+12. A 412 (`version_conflict`) or a lost answer reads the offer again and rebases (D-E3): the re-read becomes the
+    base; untouched groups take the server's values; touched groups keep what was typed and are flagged "Changed
+    elsewhere since you opened it – check before saving" only when their server value moved; a touched group now
+    equal to the server counts as saved (a lost PATCH that landed). The form stays; focus goes to a summary of what
+    changed elsewhere (AC-e11). A re-read that fails holds the form with "Try again" (as e2's no-answer state, the
+    form locked; no key to keep).
+13. "Save and publish" (shown when `canPublish` and the offer isn't PUBLISHED) is PATCH then publish (D-E4), the
+    publish at the PATCH answer's version; with nothing changed, publish alone. A publish refused after the PATCH
+    landed says the changes were saved but it isn't published, with its reasons linked (D-E12, AC-e10), and the
+    form takes the PATCH answer as its base. A replayed answer (`Idempotent-Replayed`) reads the offer before the
+    next write.
+14. After a save the page goes to the list of the answer's `branchId` with e2's notice: "Saved {title}." (or "…
+    and published."), the title isolated (S-91, S-92). The notice store and its rules are e2's.
+15. Refusals are e2's words at their fields (`offer-errors.ts`), plus edit's own: `read_only` on `newItem.kind`,
+    409 `catalogItemId` (identity matched another product: "This is already listed here – edit that one"),
+    `business_unmanaged`, `invalid_state_transition` (SUSPENDED since it was read: re-read and lock).
+16. Leaving: e2's guard (Cancel, the shell's menu and switcher, `beforeunload`) when the draft differs from the
+    base.
+
+### 43.5 The list's ways in (E-UX5, E-UX11, AC-e12)
+
+17. Each row's title becomes a link to the editor (E-UX5). "Change price" on a row opens the editor with focus on
+    the price group; "Renew" on an EXPIRED row opens it with focus on "Valid until" and a box naming the three steps
+    (a later date, "Still correct" for the price, Save and publish). Which group to focus is passed in the shell's
+    notice store (`putStart`'s pattern, by scope and offer id), never in the URL (S-93), and read with `peek` in
+    the render and taken in an effect (the e2 lessons).
+18. Only writers get the links that change (`canWrite`); others get the title as a link to the read-only view.
+
+### 43.6 Shared, at the same moment, on failure
+
+19. One write at a time on the page (a PATCH, a confirm or a publish), later presses ignored; the answer's version
+    is the next write's (`If-Match`). Late answers after unmount are dropped (S-98a's mounted check). Another tab's
+    save makes this tab's next save a 412, which rebases (item 12). The draft lives in component state only (S-78),
+    dropped on unmount and on another person (S-56).
+20. The offer read, the category read and the branches read each drop a late answer for another id or language.
+
+### 43.7 Tests (e3)
+
+21. Unit: `draftOf` (every type, the unknown-key count, S-90 copies), the groups changed and their bodies (every
+    group, D-E1 keys, nothing changed), the rebase (each of D-E3's four cases), the save chain (PATCH, publish,
+    publish refused after a landed PATCH, replay).
+22. Page tests through the route: the gate and S-81 (a sibling branch's offer, another business's, 404), read-only
+    cases, stamps and "Still correct", AC-e9 (a description-only body has no price or stock key), AC-e11 (412 rebase,
+    the flags, focus), AC-e12 (Renew from the list), "Change price" focus, the identity warning, leaving.
+23. e2e at 360 px against the scripted API: an owner opens an offer from its title, changes the description only
+    (the PATCH body has no price key), gets a 412 once, sees the flag, saves again, and the list says "Saved
+    {title}."; nothing typed in a URL, `history.state`, storage or the console; no request to 40.7 or the schedule.
+24. 100 % lines and branches; each guard broken and caught.
+
+### 43.8 Questions for the review
+
+1. Is a separate "Nothing has changed" better than a disabled Save (focus kept, E2 B8's rule)?
+2. Identity changes: allow them on edit (D-E1 lists them), or leave identity read-only in e3 and say how to list a
+   different product ("Add" it), given the 409 and the item limit?
+3. Unknown attribute keys: drop and count (item 6), or keep and send them as they were, which the API would refuse
+   with `unknown_attribute` on any change of details?
+4. Should "Still correct" on a changed group be hidden (item 10), or confirm the base values the provider saw?
+
+### 43.9 Architect review of §43 (2026-12-22): APPROVE WITH CHANGES
+
+The plan was checked against the code on `st-053-slice-e3`, not only the docs. Most of it matches the API:
+- PATCH takes no Idempotency-Key (`OfferEndpoints.cs:66-73`).
+- Each stamp follows the keys sent (`OfferInput.cs:66-74`).
+- A stale version is a 412, and that check runs before SUSPENDED (`OfferService.cs:181-187`).
+- `gtin` that is not sent is carried over to the new item (`OfferPlanner.cs:114`), as §41.10 wants.
+
+Four things are wrong or missing, and each needs a change:
+- A PATCH checks the merged offer as a whole against the category as it is now. So values the category no longer takes make every save fail, even for a group the provider did not touch.
+- e2's checks and its "More" group would block unchanged fields.
+- An identity change can overwrite a custom title.
+- The answers to "Still correct" (confirm) and to publish, and their lost answers, are not defined inside the editor.
+
+No BLOCKER.
+
+**Resources and concurrency traced.** There is no backend change.
+- On the client: one `AbortController` per mount (`useCallGuard`), one sending flag that PATCH, confirm and publish must share, and one `Retry-After` timer (cleared on unmount, as in `useCreateOffer`). The reads of the offer, the category and the branches each have an `isCurrent` effect flag.
+- Across tabs and API replicas, `If-Match` makes a retried or still-running PATCH safe. The write takes its locks in one transaction (business, then branch, then offer). Nothing between processes rests on client state.
+- Lessons applied: the item limit depends on rows that `OfferPurgeJob` deletes. It deletes items no offer uses (`OfferPurgeJob.cs:17, 125-141`).
+
+#### Findings
+
+**D-E3-1 MAJOR: values the category no longer takes make every PATCH fail.**
+- Evidence:
+  - `OfferPlanner.cs:51-53` re-checks the stored offer attributes (`Attributes.Or(current)`) and the required ones on every PATCH.
+  - `OfferRules.cs:51-57, 111-118` re-checks the merged stock and batches. The price type is checked at `OfferPlanner.cs:59`.
+  - So a stored key the category no longer defines gives `unknown_attribute` on `attributes` (no key named). A stock left on an untracked category gives `stock_not_tracked`. Batches the category no longer allows give `batches_not_allowed`. A price type no longer allowed gives `price_type_not_allowed`. A newly required attribute gives `required`.
+  - The plan's base is "the draft as read". `draftOf` already drops those values, so base equals draft, the group counts as "unchanged", and is never sent. Every save then fails on a field the page doesn't draw.
+- Fix:
+  - `draftOf` returns the draft plus what it cleared. Reuse `withCategory` (`offer-draft.ts:144-185`), which already works out the cleared price type, stock, batches and details.
+  - Each cleared group is marked changed and sent: `stockStatus: null, stockQuantity: null`, `batches: []`, `attributes` with only the defined keys, and the price group once a type is chosen.
+  - Say it in e2's one cleared line.
+  - For a service, say beside the details that saving also confirms them (AC-e9b).
+  - "Nothing has changed" never shows while a group is forced.
+  - A newly required identity attribute can only be fixed by an identity change (see Q2).
+  - Test each case against the real refusal codes.
+
+**D-E3-2 MAJOR: check and send only what changed.**
+- Evidence:
+  - `checkDraft` checks the whole draft (`offer-checks.ts:51-62`), including `validUntil` against today to today+364 (`:183-185`).
+  - The API checks `validUntil` only when it is sent (`OfferFieldRules.cs:150-154`) and allows up to 365 days.
+  - The "More" group sends `sku` and `validUntil` together.
+  - So an EXPIRED offer's SKU or description fix fails the page check. If it got past the page, re-sending the past date would get `out_of_range` from the API. A legacy title that breaks a newer text rule would block unrelated saves the same way.
+- Fix:
+  - Run the page's checks only on the groups being sent.
+  - Send `sku` and `validUntil` as separate keys. They stamp nothing, so the "whole group" rule doesn't apply to them.
+  - For a PUBLISHED offer in a stock-tracked category, Save needs a stock status as publish does (`OfferService.cs:193-199`). Pass that to the stock check.
+
+**D-E3-3 MAJOR: an identity change can overwrite the title.**
+- Evidence:
+  - When `titleOverride` is not sent and the item found has another canonical name, the offer's override is set to the old item's canonical name (`OfferService.cs:247-257`). A custom override such as "My fan" is lost.
+  - With brand and model set, the identity key leaves out the name (`ItemIdentity.cs:43-45`). So a match to another branch's item with another name is likely.
+  - Sending `titleOverride: null` instead makes the title become the found item's name.
+- Fix:
+  - Whenever the identity group is sent, also send `titleOverride` = the name shown and `titleOverrideKn` = the Kannada shown, or `null`.
+  - Test it: an override survives a brand and model change that matches another branch's item.
+
+**D-E3-4 MINOR: name semantics and error paths.**
+- Evidence:
+  - The DTO gives `title` = override ?? the item's name, plus `titleOverride`. The item's own name is not given when an override is set (`OfferDtos.cs:42-43`).
+  - The API refuses names on `titleOverride` and `titleOverrideKn` (`OfferFieldRules.cs:52-53`). e2's rules and its error map use `newItem.name` (`offer-checks.ts:40-41`).
+- Fix:
+  - Per language:
+    - unchanged: not sent (names stamp nothing);
+    - changed: the typed value;
+    - typed back to `title` while `titleOverride` was `null`: send `null`.
+  - Map both `titleOverride*` paths to the name inputs and to the summary labels.
+
+**D-E3-5 MAJOR: "Still correct" inside the editor.**
+- Evidence:
+  - Only confirm has an Idempotency-Key, so only confirm can be replayed (`OfferEndpoints.cs:79` against `:66` and `:91`). Item 13's "replayed answer" sentence is about the wrong calls.
+  - A confirm moves the version, but the plan does not say what its answer does to the base or to the typed draft.
+- Fix:
+  - A confirm's answer is applied as a rebase. The stamps and the version come from the answer, typed groups are kept, and nothing is flagged.
+  - A replay re-reads the offer before the next write.
+  - A confirm attempt with no answer is kept, with its key, only while the base stays at the version it was sent at (e1's rule, `useOfferActions.ts:191-196`). Reuse `catalog-writes.ts`'s attempt logic rather than a second copy.
+  - Move item 13's replay sentence to item 10.
+
+**D-E3-6 MAJOR: the PATCH-then-publish chain and lost answers.**
+- Evidence: D-E3 and D-E10 cover a lost PATCH, but item 12 and item 13 leave these cases open:
+  - a "Save and publish" whose PATCH answer was lost but did land;
+  - a lost publish answer;
+  - a publish 412 after the PATCH landed;
+  - a re-read with another `categoryId`. Another client can send `newItem.categoryId` in a PATCH (`OfferPlanner.cs:100`).
+- Fix:
+  - A lost PATCH found landed never publishes by itself. Say "Saved, not published" and offer publish at the re-read's version.
+  - A lost publish re-reads the offer. PUBLISHED counts as done.
+  - A publish 412 re-reads the offer and says "Saved, not published".
+  - A re-read with another category reads that category again, rebuilds the base and flags every typed group.
+  - Presses are ignored while a re-read is on its way.
+  - Add these cases to item 21's chain tests.
+
+**D-E3-7 MINOR: e2's code is built for create.**
+- Evidence:
+  - `createBodyOf` is one function with private group builders, and it adds the stock keys only when the category takes stock (`offer-body.ts:231-263, 257`).
+  - `useOfferEditor` is tied to `createBodyOf` and `useCreateOffer`, and its "unsaved" test is `draft !== EMPTY_DRAFT` (`useOfferEditor.ts:105, 127`).
+  - The reducer's first category runs `withCategory` on whatever draft is there (`editor-state.ts:289-291`).
+- Fix:
+  - Export per-group builders that both `createBodyOf` and a new `patchBodyOf` use. Item 7's comparison then really uses "the same functions".
+  - Add a `loaded` action that sets the offer, category, base and draft at once.
+  - `draftOf` runs once per base, never on a language switch.
+  - Add a `useEditOffer` beside `useCreateOffer`, owning PATCH, confirm and publish with one sending flag (item 19).
+  - "Unsaved" = some group changed.
+
+**D-E3-8 MINOR: attribute reads (S-95).**
+- Evidence: `offerOf` copies `attributes` into a plain object (`offers-shape.ts:33`). A definition key such as `constructor` would read `Object.prototype`.
+- Fix:
+  - `draftOf` reads only own properties (`Object.hasOwn`, or `Object.entries` into a `Map`).
+  - The unknown-key count comes from `Object.keys`.
+  - Add a test with a `constructor` key.
+
+**D-E3-9 MINOR: where the focus group is passed.**
+- Evidence: the shell store's `Start` holds one `categoryId` (`offer-notice.tsx:32, 96-103`).
+- Fix:
+  - Add a separate slot `{ scope, offerId, group }` with its own peek and take, cleared on a change of person (`:83-89`).
+  - An `offerId` that isn't the editor's is dropped.
+  - Don't overload "Add another"'s slot.
+
+**D-E3-10 MINOR: Renew.**
+- Evidence:
+  - Publishing an EXPIRED offer needs the price confirmed after it expired (`PublishChecks.cs:287-289`; `OfferLifecycle.cs:110`) and `validUntil` in the future.
+  - The DTO has no `expiredAt`, so the page can't check the first rule.
+- Fix:
+  - On an EXPIRED offer, "Save and publish" is offered once the date is changed to the future and "Still correct" for the price has been answered on this page.
+  - Otherwise the box names the missing step.
+  - The refusal path after a landed PATCH (item 13) stays as the fallback.
+
+**D-E3-11 MINOR: the identity row of the §43.3 table.**
+- Evidence: the group is sent whole, so `newItem.attributes` is always set, so a service's details are always stamped (`OfferInput.cs:73-74`).
+- Fix:
+  - Say "a service's details" with no condition.
+  - Note that leaving out `gtin` keeps the old item's (`OfferPlanner.cs:114`).
+
+**D-E3-12 MINOR: a category read that fails.**
+- Evidence: item 4 says "a category gone". D-E8 makes only a 404 or a closed category read-only.
+- Fix: no answer (`unavailable`) shows "Try again" with the form locked, not read-only.
+
+**D-E3-13 NIT: item 15.**
+- `read_only` on `newItem.kind` can't come back, because e3 never sends `kind`. Leave it to the fallback.
+- `offer_limit_reached` doesn't apply to a PATCH.
+
+#### Answers to §43.8
+
+1. **Keep Save enabled.** A press with nothing changed says "Nothing has changed" in the status region, and focus stays (E2 B8). Forced groups (D-E3-1) count as changed.
+2. **Allow identity changes** (D-E1 binds), with the warning (item 9) and D-E3-3's fix.
+   - They are also the only fix for a newly required identity attribute (D-E3-1).
+   - The item limit recovers, because `OfferPurgeJob` deletes items no offer uses.
+   - The 409 maps to "This is already listed here – edit that one".
+   - If the slice is split, put identity editing in e3b.
+3. **Neither option works as written.**
+   - "Keep and send" is refused with `unknown_attribute`.
+   - "Drop and don't send" is refused too: the planner re-checks the stored keys (`OfferPlanner.cs:51`).
+   - Drop them, count them, and force the details group to be sent (D-E3-1).
+   - The DTO merges the item's and the offer's keys, so the page can't tell whose an unknown key is. Sending `attributes` is safe, because the item's attributes aren't re-checked without `newItem`.
+   - Follow-up for a backend slice: the planner checks only the attributes sent, so a price-only save doesn't confirm a service's details.
+4. **Hide "Still correct" on a changed group**, and show "Saving confirms this" instead. Confirming the base values while typed values are on screen goes against S-75's purpose (nobody confirms what they didn't see).
+
+#### Size
+
+Split it into two PRs, the second straight after the first:
+- **e3a:** the read, the gate, the read-only cases, `draftOf` with D-E3-1, every group except identity (identity shown read-only, with "To list a different product, add it"), PATCH, the rebase, "Still correct", the "Save and publish" chain, and the title link (E-UX5).
+- **e3b:** identity editing (D-E3-3), and "Change price" and "Renew" with their focus (D-E3-9, D-E3-10).
+
+**Follow-ups (non-blocking):**
+- Backend: the planner checks only the attributes sent (Q3).
+- Backend: a PATCH that sets `newItem` without `titleOverride` should keep the existing override (D-E3-3's root cause).
+
+### 43.10 UX review of §43 (2026-12-22): APPROVE WITH CHANGES
+
+Sources read: §38.9, §41.9, §41.10, §42 (item 13 included), §43, 02 SCR-WP-10 and SCR-MP-06, `editor/OfferForm.tsx`, `fields.tsx`, `SavePanel.tsx`, `ErrorSummary.tsx`, `OfferGroups.tsx`, `PriceGroup.tsx`, `AttributesGroup.tsx`, `form-parts.ts`, `OfferRow.tsx`, `CatalogAdd.tsx`, `catalog-access.ts`, `catalog-text.ts`, `copy-offer.ts`, `copy-offer-errors.ts` and `copy-catalog.ts` (EN and KN).
+
+The plan is sound on the body, the rebase and the gate. Most gaps are copy and focus that e2 wrote for create and that are wrong or missing on edit. There is one BLOCKER: e2's save words would tell a provider that a live offer is a draft. Take it into §43 before code. No file was edited.
+
+**Findings**
+
+- **E3-UX1 BLOCKER, the save words say "draft" on a live offer (trust).** Where: `SavePanel` (`wp.offer.save` "Save as draft", `wp.offer.save.draftHint` "A draft isn't shown to customers."), `CatalogAdd` `SAVED_KEYS` (`wp.offer.saved.draft` "…as a draft – customers don't see it…"), §43 item 14. Problem: e3 reuses these. On a PUBLISHED offer they say the change is hidden, but a PATCH goes live. Fix: on edit the first button is "Save changes" for every status. The hint under it depends on the status, and so does the notice (copy table, `edit.save*` and `edit.saved.*`). The published hint and notice say customers see the change only when the branch is public and the business is managed. Otherwise show `wp.catalog.notPublic` or the unmanaged notice instead (E-UX3). "Save and publish" stays for DRAFT, PAUSED and EXPIRED when `canPublish`.
+
+- **E3-UX2 MAJOR, the fieldsets don't match the groups that are saved, stamped and flagged.** Where: §43 item 8 against e2's `NamesGroup` (name, Kannada name, brand, model, description and Kannada description in one "Name and description" fieldset) and `AttributesGroup`. Problem: a "changed elsewhere" flag, a stamp or the identity warning on a group the eye can't find is noise. Brand and model sit under "Name and description", but on edit they are identity. Fix: on edit, draw one fieldset per body group:
+  - **Product:** Price (stamp), Stock (stamp), Name, Description, What makes it this product (brand, model, identity details), Details, More.
+  - **Service:** Price (stamp), then one "Service details" fieldset (stamp, "Still correct" and the AC-e9b sentence) holding Description, Details and Class batches as inner fieldsets, then Name, What makes it this service, More.
+  - Use the same order on create, so the two don't drift.
+
+- **E3-UX3 MAJOR, stamps and "Still correct" in the editor.** Where: §43 item 10. Fix:
+  - (a) Each stamped fieldset starts, under its legend, with e1's `Freshness` words and the absolute time (extract it from `OfferRow` and share it).
+  - (b) The buttons say what they confirm: `wp.catalog.priceStillCorrect`, `wp.catalog.detailsStillCorrect`, and a new "Stock still correct". Each is described by its stamp line.
+  - (c) Show "Still correct" when the stamp isn't FRESH, the group is unchanged, the person may confirm, and (for stock) a status is set. With stock UNKNOWN, show no button: the stock select is the way to confirm.
+  - (d) A changed group shows no button. In its place it says "Saving confirms the new price as correct today." (or stock). This replaces e2's fixed `price.confirms` and the "Saving confirms…" half of `stock.hint` on edit.
+  - (e) Put "Saving confirms only what you changed…" next to the buttons, and name it in their `aria-describedby`.
+  - (f) After a confirm succeeds the button goes away. Focus goes to that group's stamp line (`tabIndex=-1`), which now reads "Confirmed just now" (E-UX17). The page's one status region (drawn empty first) says `wp.catalog.done.price`, `.stock` or `.details`.
+  - (g) A refused confirm keeps the button and says why in the same region. While a write is out, the button is `aria-disabled` (B8).
+  - (h) A confirm's answer becomes the base for its stamp and version only. Typed changes in other groups stay.
+  - (i) In a read-only view, "Still correct" follows `cardActionsOf`, so the list and the editor offer the same thing. A closed category still confirms (D-E8); SUSPENDED doesn't.
+
+- **E3-UX4 MAJOR, the 412: what changed, what to do, where focus goes.** Where: §43 item 12. Problem: "check before saving" doesn't say against what, and the only way out is a reload, which loses all changes. Fix:
+  - (a) A summary built like `ErrorSummary`: `role="group"` with a heading, focused, not `role="alert"` (or it is read twice). It has one entry per group in one of three cases: "changed elsewhere, your version kept", "updated to what's saved now" (untouched groups that moved) or "your change is already saved". Each entry is a button that focuses the group's first field.
+  - (b) Each flagged fieldset shows its flag as text, not colour. Every field in it names the flag in `aria-describedby` (B6: a fieldset's own description isn't always read).
+  - (c) A flagged price or stock also shows the saved value ("Saved now: ₹2,599", from `offerPriceText` or `stockWords`).
+  - (d) Each flagged group has "Use the saved version". It takes the server's values for that group only, focuses the group's first field and says so in the status region.
+  - (e) Flags last until the next Save.
+  - (f) If the rebase leaves nothing to save (every touched group equals the server's), treat it as a successful save: go to the list with the saved notice. Don't leave the person on an unchanged form.
+  - (g) A 412 on "Still correct" uses the same summary.
+
+- **E3-UX5 MAJOR, the read-only states.** Where: §43 item 4 ("the inputs disabled").
+  - (a) Disabled controls drop out of the Tab order, often fail contrast and are hard to read on a phone. Draw read-only as text: each group's legend, its stamp, then a `<dl>` of label and value. Use e2's labels and `offerPriceText`. No inputs and no Save.
+  - (b) The reason is a static note at the top, under the h1 (not a live region on load), with "Back to {branch}" (`wp.catalog.back`).
+  - (c) Reasons: SUSPENDED reuses `wp.catalog.suspended` (not the plan's "Suspended by itsNearby…", so the list and the editor agree). Closed category, no rights and the unmanaged case are in the copy table (the last reuses `unmanagedNoticeOf`'s keys).
+  - (d) Locked during an edit (`invalid_state_transition` SUSPENDED, `business_unmanaged` or a `category_*` at save): the controls go away, so focus goes to the reason note (`tabIndex=-1`). Its first line says nothing was saved.
+
+- **E3-UX6 MAJOR, identity on edit.** Where: §43 item 9, item 15, `wp.offer.attrs.identityHint`.
+  - (a) e2's hint says "The name, brand, model and these details decide which product it is." On edit the name is `titleOverride` and doesn't decide anything. Use an edit hint that leaves out the name.
+  - (b) Show the hint always, not only once something changes, so nothing needs announcing while typing.
+  - (c) Once an identity field differs from the base, a sentence appears beside the buttons and is named in their `aria-describedby`. It is not live. Drop "the old listing's details stay with it": "listing" is jargon, and the claim isn't checked. If the architect confirms what stays with the offer, add it.
+  - (d) Item 15's "This is already listed here – edit that one" breaks E2-UX15 and S-80 (no link) and names the name. Use the edit variant `wp.offer.err.conflict.catalogItemIdEdit`. `item_limit_reached` reuses e2's copy.
+
+- **E3-UX7 MAJOR, Renew and "Change price" from the list.** Where: §43 items 17–18, `OfferRow.tsx`.
+  - (a) e1 has neither link yet, and the title isn't a link. Add "Change price" (price cell) and "Renew" (EXPIRED rows, status cell) as links, each `aria-describedby` the row's name id, as `ActionButton` does. Both are 48 px. The title becomes a link around the `<bdi>`, keeping `lang`. Others get the title as a link to the read-only view.
+  - (b) Renew opens the editor with focus on a "To show it to customers again" box (`h2`, `tabIndex=-1`), not on the date input, so the steps are read first.
+  - (c) The steps are an `<ol>`, each with its state in words ("(done)"). Steps 1 and 2 are buttons that focus the date or the price. Step 2 counts as done after a confirm or a price change in this visit. The box is static; the status region says each step's result.
+  - (d) Step 1 says an empty date means no end date. The field shows "Ended on {date}." The past value isn't shown as a problem until the person saves the More group.
+  - (e) For someone who can't publish, step 3 is the `edit.renew.step3Draft` line.
+  - (f) If the offer turns out read-only, or the page reads another state, the start focus is dropped and taken (`peek` in render, take in an effect, as `useStartCategory` does).
+
+- **E3-UX8 MAJOR, details the category no longer has (Q3).** Where: §43 item 6, `category.attrSkipped`. Problem: the attributes object is sent whole. A change of details silently removes (1) keys no definition names and (2) values for definitions the page skips for their shape. The plan's sentence doesn't say that, and e2's `attrSkipped` ("can't be filled in here yet") suggests they are kept. Fix: drop and count (Q3), but say what saving does. One static line in Details uses the count of both kinds (`edit.attrsDropped`). Architect: keep a skipped-shape definition's value as read in the body if the API takes it; the line then counts only unknown keys.
+
+- **E3-UX9 MINOR, "Change price" focus.** Focus the amount input when the type takes one, else the checked price-type radio (a fieldset can't take focus). Scroll it to the centre, as `focusInput` does.
+
+- **E3-UX10 MINOR, "Nothing has changed" (Q1).** Keep Save pressable, send nothing, keep focus on the button. Say `edit.nothingChanged` in the save status region (drawn empty first). A second press is a new node, so it is announced again (e2's batch lesson). "Save and publish" with nothing changed publishes alone, as item 13 says.
+
+- **E3-UX11 MINOR, publish refused after the PATCH landed.** Never show `summary.notSaved` ("Nothing was saved") or "Save as draft instead" here. Use `edit.savedNotPublished` as the summary heading over `wp.catalog.check.*` (each linked to its field, AC-e10), focused. The base becomes the PATCH answer, so the leave guard is quiet.
+
+- **E3-UX12 MINOR, a re-read that fails.** e2's `unknown.body` ("won't make a second copy… Discard…") is create's. Use the edit words: one pair after a 412, one after a lost answer. Focus goes to the notice, as with e2's no-answer state.
+
+- **E3-UX13 MINOR, page frame.** h1 "Edit {title}" (read-only: the title alone), and a page title in e2's pattern, each title isolated (S-87). Not found reads `edit.notFound` with `wp.catalog.back`. A failed read says `edit.readFailed` with Try again. The kind is text, `wp.offer.kind.is` with `wp.catalog.kind.*`. The category shows its path as text (`wp.offer.category.chosen`) with `edit.fixedHint` and no "Change category". e2's `kind.hint` isn't drawn on edit.
+
+- **E3-UX14 MINOR, leaving.** On edit, use `edit.leave.body`. The guard compares with the base, which moves after each confirm, a landed PATCH and a rebase. So a confirm on its own never asks.
+
+- **E3-UX15 MINOR, the saved notice.** It names what the save confirmed (E-UX7), joined with `Intl.ListFormat` as `clearedLine` does. It has no "Add another in {category}" (that is create's). It goes through e2's store and `Titled` (S-91, S-92).
+
+- **E3-UX16 MINOR, live regions on the page.** Use one page-level `role="status"` for Saving…, confirm results, "Nothing has changed", "Use the saved version" and Renew steps, drawn empty first. No region per group. Static, non-live: the identity sentence, the dropped-details line, the Renew box and "Customers will see".
+
+- **E3-UX17 NIT.** `read_only` on `newItem.kind` can only mean the page is out of date. Map it to e2's `only_one` copy ("Something on this page is out of date. Reload…"), not "This can't be changed here."
+
+- **E3-UX18 NIT.** Add page tests at 200 % text with Kannada for the stamp line plus "Still correct" and the 412 summary: they wrap at 360 px. Add an axe pass on the read-only view.
+
+**Answers to §43.8**
+
+1. A separate "Nothing has changed" is better. Save stays pressable and keeps focus, and the words go in the save status region (E3-UX10). A disabled Save says nothing, and it drops focus when it turns off.
+2. Allow identity changes, as D-E1 lists them. Fixing a brand or model typo is a main reason to edit. Deleting and adding again loses the stamps and the history. Conditions: E3-UX2, E3-UX6, and the 409 and item limit mapped. If the architect can't say what stays with the offer, the warning makes no claim about it. If identity must be read-only in e3 after all, show it as text with: "To list a different product, add it as new." / "ಬೇರೆ ಉತ್ಪನ್ನವನ್ನು ಪಟ್ಟಿ ಮಾಡಲು, ಅದನ್ನು ಹೊಸದಾಗಿ ಸೇರಿಸಿ."
+3. Drop and count, and say plainly that a change of details removes them (E3-UX8). Sending them back would refuse every details save with `unknown_attribute`, which the provider can't fix.
+4. Hide it on a changed group. In its place say "Saving confirms the new price as correct today." Confirming base values the form no longer shows confirms something the provider isn't looking at (CAT-06: only what they confirmed or changed).
+
+**Copy (keys `wp.offer.*` unless noted; KN are DEC-031 drafts for the fluent reader; Western digits; every `{title}`, `{branch}`, `{category}` and `{group}` isolated)**
+
+| Key | EN | KN draft |
+|---|---|---|
+| edit.title | Edit {title} | {title} ತಿದ್ದಿ |
+| edit.pageTitle | Edit {title} – {branch} – {business} – itsNearby | {title} ತಿದ್ದಿ – {branch} – {business} – itsNearby |
+| edit.viewPageTitle | {title} – {branch} – {business} – itsNearby | {title} – {branch} – {business} – itsNearby |
+| edit.notFound | This product or service wasn't found. It may have been deleted. | ಈ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸಿಗಲಿಲ್ಲ. ಅದನ್ನು ಅಳಿಸಿರಬಹುದು. |
+| edit.readFailed | We couldn't load this product or service. Try again. | ಈ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಯನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| kind.is | Kind: {kind} | ಬಗೆ: {kind} |
+| edit.fixedHint | The category and kind can't be changed. To list it in another category, add it there as new. | ವರ್ಗ ಮತ್ತು ಬಗೆಯನ್ನು ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. ಬೇರೆ ವರ್ಗದಲ್ಲಿ ಪಟ್ಟಿ ಮಾಡಲು, ಅಲ್ಲಿ ಇದನ್ನು ಹೊಸದಾಗಿ ಸೇರಿಸಿ. |
+| edit.readOnly.category | Its category no longer takes products or services, so it can't be changed. You can still pause or delete it from the list. | ಇದರ ವರ್ಗ ಇನ್ನು ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ, ಹಾಗಾಗಿ ಇದನ್ನು ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. ಪಟ್ಟಿಯಿಂದ ಇದನ್ನು ನಿಲ್ಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು. |
+| edit.readOnly.noRights | You can see this, but your role doesn't let you change it. The business owner can give you permission to manage products and services. | ನೀವು ಇದನ್ನು ನೋಡಬಹುದು, ಆದರೆ ನಿಮ್ಮ ಪಾತ್ರದಲ್ಲಿ ಇದನ್ನು ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. ಉತ್ಪನ್ನ ಮತ್ತು ಸೇವೆಗಳನ್ನು ನಿರ್ವಹಿಸುವ ಅನುಮತಿಯನ್ನು ವ್ಯಾಪಾರದ ಮಾಲೀಕರು ನೀಡಬಹುದು. |
+| edit.readOnly.suspended / unmanaged | = `wp.catalog.suspended` / `unmanagedNoticeOf`'s key | (as is) |
+| edit.lockedNow | Nothing was saved. | ಏನನ್ನೂ ಉಳಿಸಿಲ್ಲ. |
+| edit.save | Save changes | ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ |
+| edit.hint.PUBLISHED | Customers see your changes shortly after you save. | ನೀವು ಉಳಿಸಿದ ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲಿ ಗ್ರಾಹಕರಿಗೆ ಬದಲಾವಣೆಗಳು ಕಾಣುತ್ತವೆ. |
+| edit.hint.DRAFT | It stays a draft: customers don't see it until it's published. | ಇದು ಕರಡಾಗಿಯೇ ಇರುತ್ತದೆ: ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| edit.hint.PAUSED | It stays paused: customers don't see it until it's published again. | ಇದು ನಿಲ್ಲಿಸಿದ ಸ್ಥಿತಿಯಲ್ಲೇ ಇರುತ್ತದೆ: ಮತ್ತೆ ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| edit.hint.EXPIRED | It has ended: customers don't see it until it's published again. | ಇದು ಮುಗಿದಿದೆ: ಮತ್ತೆ ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| edit.confirmsOnlyChanged | Saving confirms only what you changed. To confirm something you didn't change, use “Still correct” beside it. | ಉಳಿಸಿದಾಗ ನೀವು ಬದಲಿಸಿದ್ದನ್ನು ಮಾತ್ರ ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. ಬದಲಿಸದಿರುವುದನ್ನು ದೃಢೀಕರಿಸಲು, ಅದರ ಪಕ್ಕದ “ಇನ್ನೂ ಸರಿಯಿದೆ” ಒತ್ತಿ. |
+| edit.confirms.price | Saving confirms the new price as correct today. | ಉಳಿಸಿದಾಗ ಹೊಸ ಬೆಲೆ ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. |
+| edit.confirms.stock | Saving confirms the new stock as correct today. | ಉಳಿಸಿದಾಗ ಹೊಸ ಸ್ಟಾಕ್ ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. |
+| edit.stock.hint (unchanged) | Needed to publish. | ಪ್ರಕಟಿಸಲು ಇದು ಬೇಕು. |
+| wp.catalog.stockStillCorrect | Stock still correct | ಸ್ಟಾಕ್ ಇನ್ನೂ ಸರಿಯಿದೆ |
+| edit.serviceDetails.legend | = `wp.catalog.details` (Service details) | ಸೇವೆಯ ವಿವರಗಳು |
+| edit.serviceDetails.together | The description, details and class batches are confirmed together: changing any of them confirms all of them as correct today. | ವಿವರಣೆ, ವಿವರಗಳು ಮತ್ತು ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳನ್ನು ಒಟ್ಟಿಗೆ ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ: ಯಾವುದನ್ನಾದರೂ ಬದಲಿಸಿದರೆ ಎಲ್ಲವನ್ನೂ ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. |
+| names.legendEdit / description.legend | Name / Description | ಹೆಸರು / ವಿವರಣೆ |
+| edit.identityHint (product / service) | The brand, model and these details decide which product (service) it is. Changing any of them lists it as a different product (service). | ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ಈ ವಿವರಗಳು ಇದು ಯಾವ ಉತ್ಪನ್ನ (ಸೇವೆ) ಎಂದು ನಿರ್ಧರಿಸುತ್ತವೆ. ಇವುಗಳಲ್ಲಿ ಯಾವುದನ್ನಾದರೂ ಬದಲಿಸಿದರೆ ಇದನ್ನು ಬೇರೆ ಉತ್ಪನ್ನವಾಗಿ (ಸೇವೆಯಾಗಿ) ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ. |
+| edit.identityChanged | You changed what makes it this product. Saving lists it as a different product. | ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ತಿಳಿಸುವ ವಿವರಗಳನ್ನು ನೀವು ಬದಲಿಸಿದ್ದೀರಿ. ಉಳಿಸಿದರೆ ಇದನ್ನು ಬೇರೆ ಉತ್ಪನ್ನವಾಗಿ ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ. |
+| err.conflict.catalogItemIdEdit | Another product or service at this branch already has this brand, model and details. Change one of them, or edit that one from your list. | ಈ ಶಾಖೆಯ ಇನ್ನೊಂದು ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗೆ ಈಗಾಗಲೇ ಇದೇ ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ವಿವರಗಳಿವೆ. ಇವುಗಳಲ್ಲಿ ಒಂದನ್ನು ಬದಲಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಪಟ್ಟಿಯಿಂದ ಅದನ್ನೇ ತಿದ್ದಿ. |
+| edit.attrsDropped | This category no longer asks for {count, plural, one {1 detail} other {# details}} saved here. They aren't shown, and saving a change to the details removes them. | ಇಲ್ಲಿ ಉಳಿಸಿರುವ {count} ವಿವರಗಳನ್ನು ಈ ವರ್ಗ ಇನ್ನು ಕೇಳುವುದಿಲ್ಲ. ಅವು ಇಲ್ಲಿ ಕಾಣುವುದಿಲ್ಲ, ಮತ್ತು ವಿವರಗಳಲ್ಲಿ ಬದಲಾವಣೆ ಉಳಿಸಿದರೆ ಅವು ಅಳಿಸಿಹೋಗುತ್ತವೆ. |
+| edit.nothingChanged | Nothing has changed, so there's nothing to save. | ಏನೂ ಬದಲಾಗಿಲ್ಲ, ಹಾಗಾಗಿ ಉಳಿಸಲು ಏನೂ ಇಲ್ಲ. |
+| edit.conflict.title (412) | This was changed elsewhere while you had it open. | ನೀವು ಇದನ್ನು ತೆರೆದಿದ್ದಾಗ ಬೇರೆಡೆ ಇದನ್ನು ಬದಲಿಸಲಾಗಿದೆ. |
+| edit.conflict.titleLost | We couldn't tell whether your changes were saved, so we loaded the latest version. | ನಿಮ್ಮ ಬದಲಾವಣೆಗಳು ಉಳಿದವೇ ಎಂದು ತಿಳಿಯಲಾಗಲಿಲ್ಲ, ಹಾಗಾಗಿ ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯನ್ನು ತರಲಾಗಿದೆ. |
+| edit.conflict.kept | {group}: changed elsewhere. Your version is kept – check it, then save. | {group}: ಬೇರೆಡೆ ಬದಲಾಗಿದೆ. ನಿಮ್ಮ ಆವೃತ್ತಿ ಹಾಗೆಯೇ ಇದೆ – ನೋಡಿ, ನಂತರ ಉಳಿಸಿ. |
+| edit.conflict.updated | {group}: updated to what's saved now. | {group}: ಈಗ ಉಳಿಸಿರುವಂತೆ ನವೀಕರಿಸಲಾಗಿದೆ. |
+| edit.conflict.landed | {group}: your change is already saved. | {group}: ನಿಮ್ಮ ಬದಲಾವಣೆ ಈಗಾಗಲೇ ಉಳಿದಿದೆ. |
+| edit.conflict.footer | Nothing else has been saved yet. Press “Save changes” when you're ready. | ಬೇರೆ ಏನನ್ನೂ ಇನ್ನೂ ಉಳಿಸಿಲ್ಲ. ಸಿದ್ಧವಾದಾಗ “ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ” ಒತ್ತಿ. |
+| edit.flag | Changed elsewhere since you opened it – check it before saving. | ನೀವು ತೆರೆದ ನಂತರ ಬೇರೆಡೆ ಬದಲಾಗಿದೆ – ಉಳಿಸುವ ಮೊದಲು ನೋಡಿ. |
+| edit.flag.savedNow | Saved now: {value} | ಈಗ ಉಳಿಸಿರುವುದು: {value} |
+| edit.flag.useSaved | Use the saved version | ಉಳಿಸಿರುವ ಆವೃತ್ತಿಯನ್ನೇ ಬಳಸಿ |
+| edit.flag.usedSaved | {group} now shows what's saved. | {group}: ಈಗ ಉಳಿಸಿರುವುದನ್ನು ತೋರಿಸುತ್ತಿದೆ. |
+| edit.reread.title | We couldn't load the latest version. | ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯನ್ನು ತರಲಾಗಲಿಲ್ಲ. |
+| edit.reread.body412 | Your changes are still here, and nothing has been saved. Try again to load the latest version. | ನಿಮ್ಮ ಬದಲಾವಣೆಗಳು ಇಲ್ಲೇ ಇವೆ, ಏನನ್ನೂ ಉಳಿಸಿಲ್ಲ. ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯನ್ನು ತರಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| edit.reread.bodyLost | Your changes are still here. They may already be saved: Try again loads the latest version to check. | ನಿಮ್ಮ ಬದಲಾವಣೆಗಳು ಇಲ್ಲೇ ಇವೆ. ಅವು ಈಗಾಗಲೇ ಉಳಿದಿರಬಹುದು: ಪರಿಶೀಲಿಸಲು “ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ” ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯನ್ನು ತರುತ್ತದೆ. |
+| edit.savedNotPublished | Your changes were saved, but it can't be published yet: | ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ, ಆದರೆ ಇದನ್ನು ಇನ್ನೂ ಪ್ರಕಟಿಸಲು ಆಗುವುದಿಲ್ಲ: |
+| edit.suspendedNow | Our team suspended this while you were editing. Nothing was saved, and it can't be changed here. | ನೀವು ತಿದ್ದುತ್ತಿದ್ದಾಗ ನಮ್ಮ ತಂಡ ಇದನ್ನು ತಡೆಹಿಡಿದಿದೆ. ಏನನ್ನೂ ಉಳಿಸಿಲ್ಲ, ಮತ್ತು ಇದನ್ನು ಇಲ್ಲಿ ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. |
+| edit.saved.PUBLISHED | Saved your changes to {title}. Customers see them shortly. | {title}: ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲಿ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತವೆ. |
+| edit.saved.DRAFT | Saved your changes to {title}. It's still a draft – customers don't see it. | {title}: ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ. ಇದು ಇನ್ನೂ ಕರಡು – ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| edit.saved.PAUSED | Saved your changes to {title}. It's still paused – customers don't see it. | {title}: ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ. ಇದು ಇನ್ನೂ ನಿಲ್ಲಿಸಿದ ಸ್ಥಿತಿಯಲ್ಲಿದೆ – ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| edit.saved.EXPIRED | Saved your changes to {title}. It has still ended – publish it to show it again. | {title}: ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ. ಇದು ಇನ್ನೂ ಮುಗಿದ ಸ್ಥಿತಿಯಲ್ಲಿದೆ – ಮತ್ತೆ ತೋರಿಸಲು ಪ್ರಕಟಿಸಿ. |
+| edit.saved.published | Saved your changes to {title}, and it's published. | {title}: ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ. |
+| edit.saved.confirmed | Confirmed as correct today: {parts}. | ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ: {parts}. |
+| edit.part.price / stock / details | price / stock / service details | ಬೆಲೆ / ಸ್ಟಾಕ್ / ಸೇವೆಯ ವಿವರಗಳು |
+| edit.leave.body | Your changes here will be lost. | ಇಲ್ಲಿ ನೀವು ಮಾಡಿದ ಬದಲಾವಣೆಗಳು ಕಳೆದುಹೋಗುತ್ತವೆ. |
+| wp.catalog.changePrice | Change price | ಬೆಲೆ ಬದಲಿಸಿ |
+| wp.catalog.renew | Renew | ನವೀಕರಿಸಿ |
+| edit.renew.title | To show it to customers again: | ಗ್ರಾಹಕರಿಗೆ ಮತ್ತೆ ತೋರಿಸಲು: |
+| edit.renew.step1 | Choose a new end date, or leave it empty for no end date. | ಹೊಸ ಕೊನೆಯ ದಿನಾಂಕ ಆರಿಸಿ, ಅಥವಾ ಕೊನೆಯ ದಿನಾಂಕ ಬೇಡವಾದರೆ ಖಾಲಿ ಬಿಡಿ. |
+| edit.renew.step2 | Confirm the price is still correct, or change it. | ಬೆಲೆ ಇನ್ನೂ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಿ, ಅಥವಾ ಅದನ್ನು ಬದಲಿಸಿ. |
+| edit.renew.step3 | Press “Save and publish”. | “ಉಳಿಸಿ ಮತ್ತು ಪ್ರಕಟಿಸಿ” ಒತ್ತಿ. |
+| edit.renew.step3Draft | Save your changes. It can be published once your business's ownership is verified. | ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ. ನಿಮ್ಮ ವ್ಯಾಪಾರದ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾದ ನಂತರ ಇದನ್ನು ಪ್ರಕಟಿಸಬಹುದು. |
+| edit.renew.done | (done) | (ಆಗಿದೆ) |
+| edit.renew.toDate / toPrice | Go to the end date / Go to the price | ಕೊನೆಯ ದಿನಾಂಕಕ್ಕೆ ಹೋಗಿ / ಬೆಲೆಗೆ ಹೋಗಿ |
+| edit.validUntil.ended | Ended on {date}. | {date} ರಂದು ಮುಗಿದಿದೆ. |
+
+Reused as they are: `wp.catalog.priceStillCorrect`, `wp.catalog.detailsStillCorrect`, `wp.catalog.fresh.*`, `wp.catalog.lastConfirmedAt`, `wp.catalog.done.price/stock/details`, `wp.catalog.check.*`, `wp.catalog.suspended`, `wp.catalog.notPublic`, `wp.catalog.back`, `wp.catalog.refused.unmanaged`, `wp.offer.saveAndPublish`, `wp.offer.saving`, `wp.offer.summary.title`, `wp.offer.leave.title/keep/confirm`, `wp.offer.category.chosen`, `wp.offer.err.*` (e2), `wp.common.retry`.
+
+For the architect (not UX calls): whether a skipped-shape definition's value can be sent back as read (E3-UX8), and what stays with the offer when its identity changes (E3-UX6). These change two sentences above, not the layout.
+
+**Verdict:** APPROVE WITH CHANGES. Take E3-UX1 (BLOCKER) and E3-UX2 to E3-UX8 (MAJOR) into §43 before code. The MINORs and NITs can go in during the build.
+
+### 43.11 The plan after the reviews (binding for e3; overrides §43.1–§43.7 where they differ)
+
+The architect (D-E3-1 to D-E3-13), security (S-102 to S-110, `Docs/security/reviews/ST-053.md`) and UX (E3-UX1 to
+E3-UX18) reviews are all taken. e3 is two PRs, the second straight after the first (D-E3 size):
+
+- **e3a:** the read, the gate and the read-only views; the draft, its base and the forced groups; every group but
+  identity editing; the page's checks on what is sent; Save, the rebase, "Still correct", "Save and publish"; the
+  saved notice; the title as a link from the list.
+- **e3b:** identity editing (D-E3-3, E3-UX6), "Change price" and "Renew" from the list with their focus (D-E3-9,
+  D-E3-10, E3-UX7, E3-UX9, S-104).
+
+**The gate and every answer (S-102, S-103, S-105, D-E3-12).**
+1. e2's gate, then `readOffer`. An answer (the first read, every re-read, and every PATCH, confirm and publish
+   answer) is used only when its `id` is the route's `offerId` and its `branchId` and `businessId` are the route's;
+   otherwise the draft is dropped and the page reads `edit.notFound`, with no notice and no navigation. Every write
+   takes its id from the checked read. The editor is keyed by `${branchId}:${offerId}` and remounts on another
+   person.
+2. A category read that answers 404 or a closed category, a SUSPENDED offer, or no right to write is read-only
+   (D-E8, D-E6). A category read with no answer is "Try again" with the form locked, not read-only.
+3. Read-only is drawn as text (E3-UX5): under the h1 a static reason (`wp.catalog.suspended`, `edit.readOnly.category`,
+   `edit.readOnly.noRights`, or the unmanaged notice's key) with "Back to {branch}"; each group's legend, its
+   stamp, and a `<dl>` of label and value. No inputs, no Save. "Still correct" follows `cardActionsOf`, so the list
+   and the editor offer the same; one lock means no handler sends (S-105). Publish needs `canWrite && canPublish`
+   and an open category. A lock found during an edit (`business_unmanaged`, `invalid_state_transition`, a
+   `category_*` at save) re-reads, locks and moves focus to the reason, whose first line says nothing was saved.
+
+**The draft, the base and forced groups (D-E3-1, D-E3-4, D-E3-7, D-E3-8, S-108).**
+4. `draftOf(offer, category)` builds e2's `OfferDraft` once per base (never on a language switch), reading
+   attributes with `Object.hasOwn` into a `Map` by the category's definitions; identity by `isIdentity`. It runs
+   e2's `withCategory` against the category as it is now and returns what it cleared: values the category no longer
+   takes (a price type, stock, batches, unknown or skipped-shape details). Each cleared group is marked changed
+   and sent (`stockStatus: null, stockQuantity: null`, `batches: []`, `attributes` with the defined keys only; the
+   price once a type is chosen), and e2's one cleared line says so (`edit.attrsDropped` for details). "Nothing has
+   changed" never shows while a group is forced.
+5. Changed is per group, comparing the bodies the per-group builders make (shared by `createBodyOf` and a new
+   `patchBodyOf`, D-E3-7). Names (D-E3-4): per language, unchanged is not sent; changed sends the typed value;
+   typed back to `title` while `titleOverride` was `null` sends `null`. `titleOverride*` errors map to the name
+   inputs. `sku` and `validUntil` are separate keys.
+6. The page's checks run only on the groups being sent (D-E3-2); a PUBLISHED offer in a stock-tracked category
+   needs a stock status, as publish does.
+
+**The form (E3-UX1, E3-UX2, E3-UX13).**
+7. One fieldset per body group, in the same order on create and edit. Product: Price, Stock, Name, Description,
+   What makes it this product (brand, model, identity details), Details, More. Service: Price, then one "Service
+   details" fieldset (its stamp, "Still correct" and `edit.serviceDetails.together`) holding Description, Details
+   and Class batches, then Name, What makes it this service, More. In e3a the identity group is text with "To list a
+   different product, add it as new."
+8. h1 "Edit {title}" (read-only: the title), page title `edit.pageTitle` without the SKU (S-110), every name isolated
+   (S-87, S-109). The kind and category are text (`wp.offer.kind.is`, `wp.offer.category.chosen`, `edit.fixedHint`).
+9. Save is "Save changes" for every status, with `edit.hint.{status}` under it; PUBLISHED shows `wp.catalog.notPublic`
+   or the unmanaged notice instead when customers can't see it (E-UX3). "Save and publish" for DRAFT, PAUSED and
+   EXPIRED when the person may publish. S-79's and S-78's hints stay.
+
+**Stamps and "Still correct" (E3-UX3, D-E3-5).**
+10. Each stamped fieldset (price, stock, a service's details) starts with e1's freshness words and the absolute
+    time (shared out of `OfferRow`). "Still correct" (`priceStillCorrect`, `stockStillCorrect`, `detailsStillCorrect`)
+    shows when the stamp isn't FRESH, the group is unchanged, the person may confirm and, for stock, a status is set;
+    a changed group says `edit.confirms.{part}` instead. `edit.confirmsOnlyChanged` sits beside the buttons and in
+    their `aria-describedby`. A confirm uses e1's attempt logic (`catalog-writes.ts`: a key per attempt, kept only
+    at its version); its answer rebases the stamps and version only, keeps the typed groups and flags nothing; a
+    replay reads the offer before the next write; focus goes to the group's stamp line, and the page's one status
+    region says `wp.catalog.done.*`.
+
+**Saving, the rebase and the chain (D-E3, D-E3-6, E3-UX4, E3-UX10 to E3-UX12, S-106, S-107).**
+11. One write at a time (PATCH, confirm, publish share one sending flag); presses while one is out or a re-read is
+    on its way are ignored. Each step of a chain checks first that the page is mounted for the same person.
+12. Nothing changed: Save sends nothing, keeps focus, and says `edit.nothingChanged` in the save status region (a new
+    node each time); "Save and publish" with nothing changed publishes alone.
+13. A 412 or a lost PATCH re-reads and rebases (D-E3). A summary built like `ErrorSummary` (a focused group, not an
+    alert) lists every group that moved, by name, never by value: `edit.conflict.kept`, `.updated` or `.landed`,
+    each a button to its first field. A flagged fieldset shows `edit.flag` as text, named by each of its fields, with
+    "Saved now: {value}" for price and stock and "Use the saved version". Flags last until the next Save. A rebase
+    that leaves nothing to save is a save: the list and its notice. A re-read with another category reads it, rebuilds
+    the base and flags every typed group. A re-read that fails holds the form with `edit.reread.*` and Try again.
+14. "Save and publish": PATCH, then publish at its answer's version. A lost PATCH found landed doesn't publish by
+    itself: `edit.savedNotPublished` and publish offered at the re-read's version. A lost publish re-reads (PUBLISHED
+    is done); a publish 412 re-reads and says saved, not published. A refused publish after a landed PATCH shows
+    `edit.savedNotPublished` over the `wp.catalog.check.*` reasons, each linked (AC-e10); the PATCH answer is the base.
+15. After a save, the list of the answer's branch says `edit.saved.{status}` or `edit.saved.published`, with
+    `edit.saved.confirmed` naming what was confirmed (Intl.ListFormat), through e2's store, isolated; no "Add another".
+16. The leave guard compares the draft with the base, which moves after a confirm, a landed PATCH and a rebase;
+    its body is `edit.leave.body`.
+
+**The list (E-UX5, E3-UX7a).**
+17. Each row's title becomes a link to the editor, around its `<bdi>`, keeping `lang`; a person who can't write gets
+    the read-only view through the same link.
+
+**Copy.** E3-UX's table (§43.10) is the copy, EN and KN (DEC-031 drafts). `read_only` falls to e2's fallback;
+`offer_limit_reached` doesn't apply to a PATCH (D-E3-13).
+
+**Tests.** §43.7 plus: every answer's id, branch and business (S-102); two offers in one tab (S-103); each read-only
+case sends nothing but the GETs (S-105); each forced group against its real refusal code (D-E3-1); an EXPIRED
+offer's SKU fix (D-E3-2); a confirm's rebase and replay; the chain's lost and 412 cases (D-E3-6); a sign-out
+between PATCH and publish (S-107); a `constructor` attribute key (S-108); Kannada at 200 % for the stamp line and the
+412 summary, and an axe pass on the read-only view (E3-UX18); the e2e with S-82's scan list and `document.title`.
+
+**Follow-ups for a backend slice:** the planner checks only the attributes sent (D-E3 Q3), and a PATCH with `newItem`
+and no `titleOverride` keeps the existing override (D-E3-3's cause).
+
+## 44. Slice e3a as built (web: editing a product or service, 2026-12-22)
+
+SCR-WP-10's edit half at `/provider/b/{businessId}/branches/{branchId}/catalog/{offerId}`, as §43.11 binds it for
+e3a, except where item 12 says. Identity editing, "Change price" and "Renew" are e3b.
+
+1. **The gate and every answer (S-102, S-103).** `OfferEditPage` is e2's gate (`useHeldBranches`, the branch from
+   40.6b's list, never 40.7 or the schedule), then `EditLoader`, keyed `${branchId}:${offerId}:${userId}`, so
+   another offer in the same tab or another person starts a new editor. `useOfferEdit` uses an answer (the first
+   read, every re-read and every PATCH, confirm and publish answer) only when its `id`, `branchId` and
+   `businessId` are the route's; anything else drops the draft and reads "This product or service wasn't found",
+   with no notice. A first read or a category read that comes after the route or the language moved on is dropped.
+2. **Read-only (`ReadOnlyOffer`, `readOnlyOf`, D-E6, D-E8, S-105, E3-UX5).** SUSPENDED, a closed or gone category
+   (a gone one gets a placeholder whose rules close it), or no right to write. The h1 is the title alone, a static
+   reason sits under it (`wp.catalog.suspended`, `edit.readOnly.category`, `edit.readOnly.noRights` or the
+   unmanaged notice's key) with "Back to {branch}", and each group is its legend, its stamp and a `<dl>` of label
+   and value ("Not given" for an empty one). No inputs, no Save. "Still correct" follows `cardActionsOf`, so a
+   closed category still confirms its price. A lock found during an edit (`business_unmanaged`,
+   `invalid_state_transition`, a `category_*` code) re-reads, locks and moves focus to the reason, whose first line
+   is "Nothing was saved." (SUSPENDED found now has its own sentence).
+3. **The base and the draft (`offer-edit.ts`, D-E3-1, D-E3-7, S-108).** `baseOf(offer, category)` reads the
+   attributes with `Object.hasOwn` by the category's definitions (a key it doesn't define, or a value of another
+   shape, is counted in `dropped`, never drawn), runs e2's `withCategory` and keeps what it cleared. It runs once
+   per base: a language switch reads the category again and keeps every value typed. A cleared group is changed
+   and sent (`stockStatus: null, stockQuantity: null` for stock the category no longer tracks); the cleared line
+   names it and "Nothing has changed" never shows while a group is forced.
+4. **What is sent (D-E3-2, D-E3-4).** Changed is per group, by the body each group's builder makes (shared with
+   `createBodyOf`); `patchBodyOf` sends only those groups, and the names per language as `titleOverride` and
+   `titleOverrideKn`. The page's checks run only on the groups sent, plus the stock status a PUBLISHED offer needs,
+   so an ended offer's SKU saves without its past end date being checked. `titleOverride*` errors are drawn at the
+   name inputs.
+5. **The form (`EditForm`, E3-UX1, E3-UX2, E3-UX13).** Create and edit share the group order: Price; Stock, or for a
+   service one "Service details" fieldset (its stamp, "Still correct", `edit.serviceDetails.together`) holding
+   Description, Details and Class batches; Name; Description (a product); "What makes it this product" or
+   "…this service" as text with "To list a different product (service), add it as new."; Details; More. The h1 is
+   "Edit {title}"; the page title names the branch and the business only (S-110); the kind and the category are
+   text, each name in its own `<bdi>`.
+6. **Save (`EditSave`, `useEditWrites`).** "Save changes" for every status, with `edit.hint.{status}` under it
+   (`wp.catalog.notPublic` for a PUBLISHED offer of a branch customers can't see); "Save and publish" for DRAFT,
+   PAUSED and EXPIRED when the person may publish. PATCH, confirm, publish and the re-read share one sending flag;
+   a press while one is out is ignored, and the buttons are `aria-disabled`. Nothing changed says
+   `edit.nothingChanged` in the page's one status region; with "Save and publish" it publishes alone.
+7. **The rebase (D-E3, E3-UX4, E3-UX12, S-106).** A 412 or a lost PATCH re-reads. `rebaseOf` keeps every group the
+   person changed, takes every other from the new version, and flags each group that moved: `kept`, `updated` or
+   `landed`. A focused summary (`ConflictSummary`, a group, not an alert) lists them by group name, each a button to
+   the group's first input; a kept group shows `edit.flag`, "Saved now: {value}" for price and stock, and "Use the
+   saved version", which says `edit.flag.usedSaved`. The flags last until the next Save. A rebase that leaves
+   nothing to send is a save. A re-read in another category reads that category first. A re-read with no answer
+   holds the page (`HeldNotice`, focused, `edit.reread.*`) with Try again; nothing is sent while it is held.
+8. **"Save and publish" (D-E3-6, S-107).** PATCH, then publish at the PATCH answer's version. A publish refused or
+   blocked after the PATCH says `edit.savedNotPublished` over its reasons, and the PATCH answer is the base. A lost
+   PATCH found landed doesn't publish; a lost publish found PUBLISHED is done; a publish 412 re-reads. Each step
+   checks first that the page is still mounted: a sign-out between the PATCH and the publish sends no publish.
+9. **"Still correct" (`EditStamps`, D-E3-5, E3-UX3, S-75).** Each stamped fieldset starts with e1's freshness words
+   (`Freshness`, moved to `Stamp.tsx`). "Still correct" shows when the stamp isn't FRESH, the group is unchanged and
+   the person may confirm; a changed price or stock says `edit.confirms.{part}`. The confirm is e1's attempt: a key
+   kept only at the same part and version, so a lost confirm's next press sends the same key. Its answer moves the
+   stamps and the version only and keeps what was typed; focus goes to the stamp line, and the status region says
+   `wp.catalog.done.*`. A replay reads the offer again; a 412 re-reads and shows what moved.
+10. **The notice and the list (E3-UX15, E3-UX7a).** `SavedNotice` is now `CreatedNotice | EditedNotice`; the list
+    says `edit.saved.{status}` (or `.published`, or `.other`) with "Confirmed as correct today: {parts}" from
+    `Intl.ListFormat`, and no "Add another". Each row's title is a link to the editor around its `<bdi>`. The leave
+    guard compares the draft with the base and says `edit.leave.body`.
+11. **Shared parts.** `editor-page-parts.ts` holds what the create and edit pages share (`useHeldBranches`,
+    `useScope`, `wordedProblems`, `useUnsavedGuard`); `FieldFrame` takes `alsoDescribedBy` (a flag) and `Group` an
+    optional header (a stamp); `ErrorSummary` takes a heading.
+12. **Decided in the build:**
+    - a detail's value with a unit reads "1200 mm" (`wp.offer.edit.valueWithUnit`); e2's `attr.withUnit` is the
+      label's "Sweep (mm)";
+    - a flagged group's link focuses its first input (the price type for Price);
+    - `save` also refuses a read-only offer itself, though no Save is drawn then (S-105); `useOfferEdit.test.ts`
+      calls it;
+    - the e2e's scripted API now allows the `If-Match` header (no PATCH had been scripted before);
+    - the editor's fieldsets take `min-width: 0` and their inputs `max-width: 100%`: the 200 % Kannada e2e found
+      the Price fieldset 46 px past a 360 px screen (a fieldset is as wide as its content by default), on the
+      create page too;
+    - E3-UX18's axe pass is not built: axe is not installed, and installing it waits for the owner (developer
+      notes). The 200 % Kannada check is in the e2e.
+13. **Tests.** Unit: `offer-edit`, `offer-edit.rebase`, `edit-answers`, `EditParts`, `useEditWrites`,
+    `useOfferEdit`. Page tests through the route: `OfferEditPage.test.tsx` (the gate, S-102, S-103, the language,
+    every read-only case pressing every button and sending nothing, the hints, the cleared and dropped lines),
+    `.late.test.tsx` (answers after the route moved on), `.save.test.tsx` (the body per group, D-E3-1, D-E3-2,
+    D-E3-4, every answer), `.publish.test.tsx` (the chain, and a landed PATCH), `.conflict.test.tsx`
+    (412 and lost, flags, held, locks, leaving) and `.stamps.test.tsx` (confirm, lost, replay, 412, refused,
+    locked); `CatalogPage.add.test.tsx` for the edited notice and the title's link. The e2e `provider-offer-edit.spec.ts` at 360 px: the
+    list's link, a 412 rebased and saved at the new version with only the name sent, S-82's scan with
+    `document.title`, a catalog editor reading neither 40.7 nor the schedule, and Kannada at 200 % text with no
+    sideways scroll. 100 % lines and branches; each guard broken and caught (the commit lists them).
+14. **After the reviews (UX build review, security code review; 2026-12-22).**
+    - A service's details forced by a detail the category no longer asks for count as changed: the stamp says
+      "Saving confirms the service details as correct today." and offers no "Still correct" (E3-UX-B1); the dropped
+      line says any save removes them, with a plural in both languages (B9).
+    - "Use the saved version" moves focus to its group's first input (B2, `useSavedFocus` in `EditView`).
+    - "Saved, not published" with nothing to fix is one full sentence with the next step (B3); the conflict summary
+      carries the same sentence when the PATCH landed and something else moved (S-111).
+    - A refused "Still correct" says its refusal, or "Couldn't save – try again.", never "reload" (B4).
+    - A category lock lets "Still correct" through; an unmanaged lock offers none (B5).
+    - `applyRebase` names what moved elsewhere on every path (S-111); `save(true)` needs `canPublish` and an offer not
+      PUBLISHED (S-112); `confirm` refuses a changed group (S-113).
+    - The list's title link is a 48 px target (B6), a typed name or description has its `lang` (B7), `.offer-flag`
+      is styled like a notice (B8), the way back sits in the read-only reason (B10), and the verification hint shows
+      only for an offer not published (B12). B13 and B14 reword the copy.
+    - The state's types moved to `edit-model.ts`, and the page tests were split by describe block (CS-10).
+    - The e2e asserts no request URL holds the SKU, the quantity or the typed name, drops its `no-store` check
+      (`OfferApiTests.cs` is the proof), and the scripted API exposes `X-Correlation-Id` and `Idempotent-Replayed`
+      as `Program.cs` does (S-114).
