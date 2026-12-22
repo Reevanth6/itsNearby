@@ -105,6 +105,15 @@ export const englishClaims = {
   "wp.claim.evidence.removed": "File removed",
   "wp.claim.evidence.removeSeen": "This file can't be removed now – our team has already seen it.",
   "wp.claim.evidence.full": "A claim holds at most 5 files. Remove one to add another.",
+  // ST-093 (DEC-066): a reply and an appeal each hold their own 5 new files.
+  "wp.claim.evidence.countNew": "{count} of 5 new files",
+  "wp.claim.evidence.fullReply": "A reply holds at most 5 new files. Remove one to add another.",
+  "wp.claim.evidence.fullAppeal": "An appeal holds at most 5 new files. Remove one to add another.",
+  "wp.claim.evidence.needReply": "Add any files our team asked for. You can add up to 5 new files.",
+  "wp.claim.evidence.needAppeal":
+    "You can add up to 5 new files to send with your appeal. You can also appeal without them.",
+  "wp.claim.evidence.new": "New.",
+  "wp.claim.evidence.noneKept": "No files are kept with this claim.",
   "wp.claim.evidence.GST_CERTIFICATE": "GST certificate",
   "wp.claim.evidence.SHOP_ESTABLISHMENT_LICENSE": "Shop and establishment registration",
   "wp.claim.evidence.UTILITY_BILL": "Electricity or water bill with the shop's address",
@@ -134,7 +143,11 @@ export const englishClaims = {
   "wp.claim.appealVerified": "This business is now verified, so this decision can't be appealed.",
   "wp.claim.appealReason": "Why should we look again?",
   "wp.claim.appealHint":
-    "20 to 2000 characters. Someone who didn't make this decision will review it.",
+    "20 to 2000 characters. Add any new files above first. " +
+    "Someone who didn't make this decision will review it.",
+  "wp.claim.appealFiles":
+    "{count, plural, one {# new file goes} other {# new files go}} with your appeal.",
+  "wp.claim.appealNoFiles": "No new files go with your appeal.",
   "wp.claim.appealTooShort": "Write at least 20 characters.",
   "wp.claim.appeal": "Send appeal",
   "wp.claim.approved": "We've confirmed you run this business.",
@@ -309,6 +322,14 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.evidence.removeSeen": "ಈ ಫೈಲ್ ಅನ್ನು ಈಗ ತೆಗೆಯಲು ಆಗದು – ನಮ್ಮ ತಂಡ ಈಗಾಗಲೇ ಇದನ್ನು ನೋಡಿದೆ.",
   "wp.claim.evidence.full":
     "ಒಂದು ಕ್ಲೇಮ್‌ನಲ್ಲಿ ಗರಿಷ್ಠ 5 ಫೈಲ್‌ಗಳು. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆಯಿರಿ.",
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "wp.claim.evidence.countNew": englishClaims["wp.claim.evidence.countNew"],
+  "wp.claim.evidence.fullReply": englishClaims["wp.claim.evidence.fullReply"],
+  "wp.claim.evidence.fullAppeal": englishClaims["wp.claim.evidence.fullAppeal"],
+  "wp.claim.evidence.needReply": englishClaims["wp.claim.evidence.needReply"],
+  "wp.claim.evidence.needAppeal": englishClaims["wp.claim.evidence.needAppeal"],
+  "wp.claim.evidence.new": englishClaims["wp.claim.evidence.new"],
+  "wp.claim.evidence.noneKept": englishClaims["wp.claim.evidence.noneKept"],
   "wp.claim.evidence.GST_CERTIFICATE": "ಜಿಎಸ್‌ಟಿ ಪ್ರಮಾಣಪತ್ರ",
   "wp.claim.evidence.SHOP_ESTABLISHMENT_LICENSE": "ಅಂಗಡಿ ಮತ್ತು ವಾಣಿಜ್ಯ ಸಂಸ್ಥೆ ನೋಂದಣಿ ಪ್ರಮಾಣಪತ್ರ",
   "wp.claim.evidence.UTILITY_BILL": "ಅಂಗಡಿ ವಿಳಾಸವಿರುವ ವಿದ್ಯುತ್ ಅಥವಾ ನೀರಿನ ಬಿಲ್",
@@ -337,7 +358,13 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.appealVerified":
     "ಈ ವ್ಯಾಪಾರ ಈಗ ಪರಿಶೀಲಿತವಾಗಿದೆ, ಆದ್ದರಿಂದ ಈ ನಿರ್ಧಾರಕ್ಕೆ ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಲು ಆಗದು.",
   "wp.claim.appealReason": "ನಾವು ಏಕೆ ಮತ್ತೆ ನೋಡಬೇಕು?",
-  "wp.claim.appealHint": "20 ರಿಂದ 2000 ಅಕ್ಷರಗಳು. ಈ ನಿರ್ಧಾರ ಮಾಡದ ಬೇರೊಬ್ಬರು ಇದನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ.",
+  // The reply hint's draft sentence on new files, added to the appeal's (ST-093).
+  "wp.claim.appealHint":
+    "20 ರಿಂದ 2000 ಅಕ್ಷರಗಳು. ಹೊಸ ಫೈಲ್‌ಗಳಿದ್ದರೆ ಮೊದಲು ಮೇಲೆ ಸೇರಿಸಿ. " +
+    "ಈ ನಿರ್ಧಾರ ಮಾಡದ ಬೇರೊಬ್ಬರು ಇದನ್ನು ಪರಿಶೀಲಿಸುತ್ತಾರೆ.",
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "wp.claim.appealFiles": englishClaims["wp.claim.appealFiles"],
+  "wp.claim.appealNoFiles": englishClaims["wp.claim.appealNoFiles"],
   "wp.claim.appealTooShort": "ಕನಿಷ್ಠ 20 ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಿರಿ.",
   "wp.claim.appeal": "ಮೇಲ್ಮನವಿ ಕಳುಹಿಸಿ",
   "wp.claim.approved": "ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ನಾವು ದೃಢಪಡಿಸಿದ್ದೇವೆ.",

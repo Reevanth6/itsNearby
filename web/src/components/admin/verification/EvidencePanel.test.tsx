@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, OpenedEvidence } from "@/lib/verification-api";
+import type { AppealMark } from "./appeal-files";
 import { EvidencePanel } from "./EvidencePanel";
 import { aCase } from "./fixtures";
 
@@ -25,8 +26,18 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-function renderPanel(evidence = aCase().evidence) {
-  return render(<EvidencePanel caseId="case-1" evidence={evidence} staffId="user-1" />);
+function renderPanel(
+  evidence = aCase().evidence,
+  appealMarks: ReadonlyMap<string, AppealMark> = new Map(),
+) {
+  return render(
+    <EvidencePanel
+      caseId="case-1"
+      evidence={evidence}
+      staffId="user-1"
+      appealMarks={appealMarks}
+    />,
+  );
 }
 
 async function click(name: string) {
@@ -49,6 +60,25 @@ describe("EvidencePanel", () => {
         /Location recorded in the photo \(can be edited\): within 100 m of the storefront\./,
       ),
     ).toHaveLength(2);
+  });
+
+  it("marks the open appeal's files as new and an earlier appeal's with its date (ST-093)", () => {
+    renderPanel(
+      aCase().evidence,
+      new Map([
+        ["evidence-1", { isOpen: true, at: "2026-12-20T05:00:00Z" }],
+        ["evidence-2", { isOpen: false, at: "2026-12-01T05:00:00Z" }],
+      ]),
+    );
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(first).toHaveTextContent("New with the appeal.");
+    expect(second).toHaveTextContent("Sent with the appeal of 1 Dec 2026.");
+    expect(second).not.toHaveTextContent("New with the appeal");
+  });
+
+  it("marks no file when no appeal sent any", () => {
+    renderPanel();
+    expect(screen.queryByText(/with the appeal/)).toBeNull();
   });
 
   it("says when there is no evidence", () => {
@@ -153,7 +183,9 @@ describe("EvidencePanel", () => {
     const evidence = aCase().evidence;
     const { rerender } = renderPanel(evidence);
     await click("Show number: GST certificate");
-    rerender(<EvidencePanel caseId="case-1" evidence={[]} staffId="user-1" />);
+    rerender(
+      <EvidencePanel caseId="case-1" evidence={[]} staffId="user-1" appealMarks={new Map()} />,
+    );
     expect(screen.getByRole("region", { name: ", opened" })).toBeInTheDocument();
   });
 });

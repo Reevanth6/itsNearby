@@ -1304,3 +1304,10 @@ developer got wrong, and the check that would have caught it.
   from a field with a language (`…Kn`, or its English twin) is drawn with that `lang`; each string with `{count}`
   uses `{count, plural, …}` in EN and KN alike, and a test draws it at 1. *(UX review of ST-053 e3a, 2026-12-22,
   E3-UX-B7 and B9)*
+- **A section shown in a new state is read again for that state.** Check: when a diff renders an existing section in
+  another status, list every line it can draw there (empty, full, count, hint) and test the ones that assume the old
+  status. *(UX review of ST-093 slice w, 2026-12-22, W-UX4 and W-UX7: a claim closed for good said "No files added
+  yet.", and one "full" line spoke for both a reply and an appeal)*
+- **What a button sends is in its description.** Check: when a form sends things chosen elsewhere on the page (files,
+  a selection), the line naming them is the button's `aria-describedby`, and the test asserts
+  `toHaveAccessibleDescription`. *(UX review of ST-093 slice w, 2026-12-22, W-UX1)*

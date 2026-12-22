@@ -258,9 +258,9 @@ describe("the claim's actions", () => {
     ],
     [
       "appeals",
-      () => appealClaim("a/b", "Here is why", "k3", guard),
+      () => appealClaim("a/b", { reason: "Here is why", evidenceIds: ["e-1", "e-3"] }, "k3", guard),
       "/appeals",
-      { reason: "Here is why" },
+      { reason: "Here is why", evidenceIds: ["e-1", "e-3"] },
       { "Idempotency-Key": "k3" },
     ],
     [

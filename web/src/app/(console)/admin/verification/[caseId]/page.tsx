@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { appealMarksOf } from "@/components/admin/verification/appeal-files";
 import { EscalateForm, LinkForm } from "@/components/admin/verification/CaseActions";
 import { DecisionForm } from "@/components/admin/verification/DecisionForm";
 import { EvidencePanel } from "@/components/admin/verification/EvidencePanel";
@@ -168,7 +169,12 @@ export default function VerificationCasePage() {
           </ul>
         </section>
       )}
-      <EvidencePanel caseId={caseId} evidence={found.evidence} staffId={staffId} />
+      <EvidencePanel
+        caseId={caseId}
+        evidence={found.evidence}
+        staffId={staffId}
+        appealMarks={appealMarksOf(found.history.appeals)}
+      />
       <Conflicts found={found} />
       <History found={found} />
       {saved !== null && <p role="status">{saved}</p>}

@@ -867,12 +867,23 @@ Remove a story's section once its items are done.
 - **The attach limit's `detail` text changed** ("One submission holds at most 5 evidence items…"). The web and
   Android show their own copy for the `conflict` code, never `detail`; their "A claim holds at most 5 files" copy
   changes with the per-round count in slices w and a.
-- **Open for the owner:** security S-3, attach and remove in a loop (two audit rows a cycle): accept, or a per-user
-  limit in the backlog.
+- **Accepted for R0:** security S-3, attach and remove in a loop, two audit rows a cycle (DEC-067).
 - **Test data:** `ClaimRetentionTests`' `MoveAsync` and `ClaimSteps.DecideAsync` date the decision back but not the
   files, so with a decision in the past the claim's files count as added after it. Date the decision `TimeSpan.Zero`
   when a test needs files from before the rejection.
-- **Open:** the web and console (slice w) and Android (slice a).
+- **Web (slice w, `st-093-web`):** `claim-text.ts`' `roundStartedAt` mirrors `RoundStartedAtSql` from the claim's
+  `history` (the latest line into its status; none counts every file), and `isInRound`, `roundFiles` and
+  `appealFileIds` follow from it: one source for the count, the limit, Remove and the ids a reply or appeal sends.
+  `EDITABLE_STATUSES` and `isRemovable` are gone (use `takesFiles`, `isInRound`). The count shows only while the
+  claim takes files: under review a claim can hold more than 5 in all. The appeal's attempt key is
+  `JSON.stringify([reason, sortedIds])`. The case page's marks come from `appealMarksOf` (an id that isn't a
+  string, or a replica without `evidenceIds`, marks nothing).
+- **Open for the owner:** security S-5, whether a REJECTED claim shows each file's review status when the reason is
+  `SUSPECTED_FRAUD` (PROV-03.1). If not, the API drops it (`ClaimDto`), which also covers Android.
+- **Open, from the UX review of slice w:** W-UX8, an appeal or a reply sent while a file is still uploading goes
+  without that file, and an appeal can't be added to later; W-UX9, English fallbacks on a Kannada page carry no
+  `lang="en"` (every string deferred with `english…[…]`, not only these).
+- **Open:** Android (slice a).
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b, the m2b fixes and m3c merged, #157, #161, #164, #167, #168, #170, #172, #173 and #175, 2026-12-22)
 

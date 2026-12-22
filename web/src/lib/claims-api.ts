@@ -159,13 +159,17 @@ export function submitClaim(
   return claimCall(`${claimPath(claimId)}/submit`, { idempotencyKey }, guard);
 }
 
+/** API-40.23's body: the reason and the files added since the rejection, sorted (DEC-066). */
+export type AppealBody = { reason: string; evidenceIds: readonly string[] };
+
 export function appealClaim(
   claimId: string,
-  reason: string,
+  appeal: AppealBody,
   idempotencyKey: string,
   guard: CallGuard,
 ): Promise<ClaimsOutcome<Claim>> {
-  return claimCall(`${claimPath(claimId)}/appeals`, { body: { reason }, idempotencyKey }, guard);
+  const body = { reason: appeal.reason, evidenceIds: appeal.evidenceIds };
+  return claimCall(`${claimPath(claimId)}/appeals`, { body, idempotencyKey }, guard);
 }
 
 /**

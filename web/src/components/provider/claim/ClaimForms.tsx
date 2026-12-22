@@ -14,7 +14,7 @@ import { namedLine } from "../named-line";
 import { useProviderLocale } from "../ProviderLocale";
 import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useIsOnline } from "../useIsOnline";
-import { isRemovable, missingEvidence } from "./claim-text";
+import { appealFileIds, missingEvidence, roundFiles } from "./claim-text";
 import { ClaimsRefusalLine } from "./ClaimsRefusalLine";
 import { useAttemptKey, useClaimAction } from "./useClaimAction";
 
@@ -88,7 +88,7 @@ export function ReplyForm({ claim, onActed, onReload }: Props) {
       replyFocus.refused();
       return;
     }
-    const added = claim.evidence.filter((item) => isRemovable(claim, item)).map((item) => item.id);
+    const added = roundFiles(claim).map((item) => item.id);
     void action.run((guard) => respondToClaim(claim.id, trimmed, added, guard));
   };
   return (
@@ -120,14 +120,20 @@ export function ReplyForm({ claim, onActed, onReload }: Props) {
   );
 }
 
-/** REJECTED and appealable: a reason of 20–2000 characters (PROV-03.2), sent once per attempt. */
+/**
+ * REJECTED and appealable: a reason of 20–2000 characters (PROV-03.2) and the files added since
+ * the rejection (ST-093, DEC-066), sent once per attempt. The ids go sorted and the attempt is
+ * keyed on the reason and the ids, so a retry is the same body and a changed file list is a new
+ * attempt (design §4.7).
+ */
 export function AppealForm({ claim, onActed, onReload }: Props) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const action = useClaimAction(onActed);
   const [reason, setReason] = useState("");
   const [isShortShown, setIsShortShown] = useState(false);
-  const key = useAttemptKey(reason.trim());
+  const files = appealFileIds(claim);
+  const key = useAttemptKey(JSON.stringify([reason.trim(), files]));
   const id = useId();
   const isShort = reason.trim().length < APPEAL_MIN;
   const appealFocus = useFocusOnRefusal();
@@ -137,7 +143,9 @@ export function AppealForm({ claim, onActed, onReload }: Props) {
       appealFocus.refused();
       return;
     }
-    void action.run((guard) => appealClaim(claim.id, reason.trim(), key, guard));
+    void action.run((guard) =>
+      appealClaim(claim.id, { reason: reason.trim(), evidenceIds: files }, key, guard),
+    );
   };
   return (
     <section aria-labelledby={`${id}-title`}>
@@ -159,12 +167,24 @@ export function AppealForm({ claim, onActed, onReload }: Props) {
           error={isShortShown && isShort ? tp(locale, "wp.claim.appealTooShort") : null}
           onChange={setReason}
         />
+        {/* W-UX1: what goes is read with the button that sends it; not live, as each upload and
+            removal says its own result. */}
+        <p id={`${id}-files`}>
+          {files.length === 0
+            ? tp(locale, "wp.claim.appealNoFiles")
+            : tp(locale, "wp.claim.appealFiles", { count: files.length })}
+        </p>
         <ClaimsRefusalLine
           refusal={action.refusal}
           codes={{ appeal_not_allowed: { key: "wp.claim.changed" } }}
           onReload={onReload}
         />
-        <button type="submit" disabled={action.isSending || !isOnline} aria-busy={action.isSending}>
+        <button
+          type="submit"
+          disabled={action.isSending || !isOnline}
+          aria-busy={action.isSending}
+          aria-describedby={`${id}-files`}
+        >
           {tp(locale, "wp.claim.appeal")}
         </button>
       </form>

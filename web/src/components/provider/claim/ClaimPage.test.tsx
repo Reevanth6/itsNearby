@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClaimStatusPage from "@/app/(console)/provider/claims/[claimId]/page";
 import type { Session } from "@/lib/auth";
-import type { Claim, ClaimsOutcome } from "@/lib/claims-api";
+import type { AppealBody, Claim, ClaimsOutcome } from "@/lib/claims-api";
 import { aClaim, anEvidence } from "../claim-fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 
@@ -28,7 +28,8 @@ const api = vi.hoisted(() => ({
   readClaim: vi.fn<(id: string) => Promise<ClaimsOutcome<Claim>>>(),
   submitClaim: vi.fn<(id: string, key: string) => Promise<ClaimsOutcome<Claim>>>(),
   withdrawClaim: vi.fn<(id: string, key: string) => Promise<ClaimsOutcome<Claim>>>(),
-  appealClaim: vi.fn<(id: string, reason: string, key: string) => Promise<ClaimsOutcome<Claim>>>(),
+  appealClaim:
+    vi.fn<(id: string, appeal: AppealBody, key: string) => Promise<ClaimsOutcome<Claim>>>(),
   respondToClaim:
     vi.fn<
       (id: string, note: string, evidenceIds: readonly string[]) => Promise<ClaimsOutcome<Claim>>
@@ -439,7 +440,7 @@ describe("a rejected claim (U30, DEC-059 item 2)", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send appeal" })));
     expect(api.appealClaim).toHaveBeenCalledWith(
       "claim-1",
-      "The bill is for this shop, at its old name.",
+      { reason: "The bill is for this shop, at its old name.", evidenceIds: [] },
       expect.any(String),
       PERSON,
     );

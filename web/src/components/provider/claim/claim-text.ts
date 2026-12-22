@@ -21,10 +21,7 @@ export const WITHDRAWABLE_STATUSES: ReadonlySet<string> = new Set([
   "INFO_REQUESTED",
 ]);
 
-/** The states in which files can be added: API-40.19. */
-export const EDITABLE_STATUSES: ReadonlySet<string> = new Set(["DRAFT", "INFO_REQUESTED"]);
-
-/** A claim holds at most this many files (design §6). */
+/** One submission holds at most this many files: a draft, a reply or an appeal (DEC-066). */
 export const MAX_EVIDENCE = 5;
 
 /** A key built from an API code, or the fallback when the copy has no line for it. */
@@ -85,17 +82,44 @@ export function attachableTypes(claim: Pick<Claim, "requiredEvidence">): string[
   return claim.requiredEvidence.flatMap((group) => group.anyOf);
 }
 
+type RoundClaim = Pick<Claim, "status" | "history" | "appealable">;
+
 /**
- * Whether the person may remove an item (API-40.19b): any while DRAFT; while INFO_REQUESTED only
- * those added after the latest request. The API decides again.
+ * When the claim's open round of files began (API-40.19, DEC-066; as the API's
+ * `EvidenceRules.RoundStartedAtSql`): a DRAFT's round holds every file, a reply's the files since
+ * the latest information request, an appeal's those since the rejection while the claim is
+ * `appealable`. Null when the claim takes no files. A state with no history line counts every
+ * file, as the API falls back to the claim's creation.
  */
-export function isRemovable(
-  claim: Pick<Claim, "status" | "history">,
-  item: ClaimEvidence,
-): boolean {
-  if (claim.status === "DRAFT") return true;
-  if (claim.status !== "INFO_REQUESTED") return false;
-  const requests = claim.history.filter((entry) => entry.status === "INFO_REQUESTED");
-  const latest = requests.reduce((last, entry) => Math.max(last, Date.parse(entry.at)), 0);
-  return Date.parse(item.createdAt) > latest;
+export function roundStartedAt(claim: RoundClaim): number | null {
+  if (claim.status === "DRAFT") return Number.NEGATIVE_INFINITY;
+  const isOpen =
+    claim.status === "INFO_REQUESTED" || (claim.status === "REJECTED" && claim.appealable);
+  if (!isOpen) return null;
+  return claim.history
+    .filter((entry) => entry.status === claim.status)
+    .reduce((last, entry) => Math.max(last, Date.parse(entry.at)), 0);
+}
+
+/** Whether files can be added now (API-40.19): a draft, a reply, or an appeal not yet sent. */
+export function takesFiles(claim: RoundClaim): boolean {
+  return roundStartedAt(claim) !== null;
+}
+
+/** Whether a file is in the open round: it counts towards its 5 and can be removed (API-40.19b). */
+export function isInRound(claim: RoundClaim, item: Pick<ClaimEvidence, "createdAt">): boolean {
+  const startedAt = roundStartedAt(claim);
+  return startedAt !== null && Date.parse(item.createdAt) > startedAt;
+}
+
+/** The open round's files: what a reply or an appeal sends, and what its "n of 5" counts. */
+export function roundFiles(claim: RoundClaim & Pick<Claim, "evidence">): ClaimEvidence[] {
+  return claim.evidence.filter((item) => isInRound(claim, item));
+}
+
+/** The ids an appeal names, sorted, so the same files are always the same body (design §4.7). */
+export function appealFileIds(claim: RoundClaim & Pick<Claim, "evidence">): string[] {
+  return roundFiles(claim)
+    .map((item) => item.id)
+    .sort();
 }
