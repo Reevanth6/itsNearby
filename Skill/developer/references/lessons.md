@@ -1237,3 +1237,7 @@ developer got wrong, and the check that would have caught it.
   after reading it earlier compares it first (take only if it is still the entry read), and a test puts a new
   entry between the read and the clear and finds it kept. *(architect hook on ST-053 e2, b2543708: the editor's
   mount effect would have cleared an "Add another" start put after the render read its own)*
+- **Code inserted before a function goes above its doc comment.** Check: a scripted insertion anchors on the
+  comment's first line (`/**` or `//`) above the target, not on `function name`; afterwards each `/** … */` sits
+  directly on the line above the declaration it describes. *(architect hook on ST-053 e2, ff3714b1: an insertion
+  before `function taken` left its comment on top of the new hook's)*
