@@ -1233,3 +1233,7 @@ developer got wrong, and the check that would have caught it.
   counts the child's reads on the way in. *(architect hooks on ST-053 e2, 570b2329 and 16c9a8db: the editor
   mounted twice with an "Add another" category and read the own categories twice; the first fix then took, and
   cleared, the store's entry inside the render)*
+- **A clear that runs later clears only what was read.** Check: an effect or callback that removes a shared entry
+  after reading it earlier compares it first (take only if it is still the entry read), and a test puts a new
+  entry between the read and the clear and finds it kept. *(architect hook on ST-053 e2, b2543708: the editor's
+  mount effect would have cleared an "Add another" start put after the render read its own)*

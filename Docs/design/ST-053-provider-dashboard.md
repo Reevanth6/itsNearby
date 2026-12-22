@@ -4386,8 +4386,9 @@ says.
    {category}", which leaves the category in the same store and opens `/new`. The shell's menu links, Cancel and
    `beforeunload` ask before leaving what was typed. Back and the browser's own navigation are not guarded, an
    accepted gap (E2-UX6): only `beforeunload` covers a tab being closed or reloaded. The start category is peeked at once
-   in a `useState` initialiser and taken in a mount effect, so the editor mounts once and in that category, and
-   the render stays pure (architect hooks on 570b2329 and 16c9a8db).
+   in a `useState` initialiser and taken in a mount effect, only if it is still the entry read
+   (`useStartCategory`), so the editor mounts once and in that category, and the render stays pure (architect
+   hooks on 570b2329, 16c9a8db and b2543708).
 8. **A language switch keeps what was typed (E2-UX6).** The shared `useBusinessBranches` starts again for another
    language, and its loading state unmounted the form; the editor holds the last list until the next language's
    comes (`useHeldBranches`). Found by the page test written for E2-UX6.

@@ -110,6 +110,23 @@ export function OfferNoticeProvider({
 }
 
 /** The entry if it is this scope's; any read clears it, so another branch never sees it later. */
+/**
+ * The category "Add another" left for this scope, read when the page opens, so the editor mounts
+ * once and in it. The render only peeks (it stays pure); the mount effect takes it, so a later page
+ * doesn't start there too, and only if it is still the entry read: one put since is another
+ * page's, and stays.
+ */
+export function useStartCategory(scope: NoticeScope): string | null {
+  const notices = useOfferNotice();
+  const [start] = useState(() => notices.peekStart(scope));
+  useEffect(() => {
+    if (start !== null && notices.peekStart(scope) === start) notices.takeStart(scope);
+    // Once, when the page opens: a later render must not take what another page put.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return start;
+}
+
 function taken<T extends { scope: NoticeScope }>(
   slot: { current: T | null },
   scope: NoticeScope,

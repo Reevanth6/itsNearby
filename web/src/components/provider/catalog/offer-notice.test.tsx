@@ -1,8 +1,10 @@
 import { act, render } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import {
   OfferNoticeProvider,
   useOfferNotice,
+  useStartCategory,
   type NoticeScope,
   type OfferNoticeStore,
   type SavedNotice,
@@ -105,5 +107,51 @@ describe("the shell's notice store", () => {
     expect(store().takeStart(MEERA)).toBeNull();
     expect(store().peekStart(MEERA)).toBeNull();
     expect(store().isUnsaved).toBe(false);
+  });
+});
+
+describe("useStartCategory (an editor opening from Add another)", () => {
+  const opened: { start: string | null } = { start: null };
+  function Opening() {
+    opened.start = useStartCategory(MEERA);
+    return null;
+  }
+  /** Another page that puts its own start in the same render, after the editor read its own. */
+  function PutsAfter({ categoryId }: { categoryId: string }) {
+    const store = useOfferNotice();
+    useState(() => store.putStart(MEERA, categoryId));
+    return null;
+  }
+  const tree = (isOpen: boolean, after?: string) => (
+    <OfferNoticeProvider userId="user-1">
+      <Probe />
+      {isOpen && <Opening />}
+      {isOpen && after !== undefined && <PutsAfter categoryId={after} />}
+    </OfferNoticeProvider>
+  );
+  /** The shell first, with `left` put as the list's "Add another" would, then the editor opens. */
+  const open = (left: string | null, after?: string, scope = MEERA) => {
+    const view = render(tree(false));
+    if (left !== null) store().putStart(scope, left);
+    view.rerender(tree(true, after));
+  };
+
+  it("starts in the category left, and takes it", () => {
+    open("category-2");
+    expect(opened.start).toBe("category-2");
+    expect(store().peekStart(MEERA)).toBeNull();
+  });
+
+  it("starts in none when none was left for it, and leaves another branch's", () => {
+    const other = { ...MEERA, branchId: "branch-2" };
+    open("category-2", undefined, other);
+    expect(opened.start).toBeNull();
+    expect(store().peekStart(other)).toBe("category-2");
+  });
+
+  it("leaves a start put after it read its own, for the page that put it", () => {
+    open("category-2", "category-1");
+    expect(opened.start).toBe("category-2");
+    expect(store().peekStart(MEERA)).toBe("category-1");
   });
 });

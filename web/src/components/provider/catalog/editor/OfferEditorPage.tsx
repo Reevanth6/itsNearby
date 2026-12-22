@@ -19,7 +19,12 @@ import { businessName } from "../../ProviderShell";
 import { useBusiness } from "../../useProviderBusiness";
 import { catalogRightsOf, type CatalogRights } from "../catalog-access";
 import { isolated, offerNameOf } from "../catalog-text";
-import { useOfferNotice, type NoticeScope, type SavedOutcome } from "../offer-notice";
+import {
+  useOfferNotice,
+  useStartCategory,
+  type NoticeScope,
+  type SavedOutcome,
+} from "../offer-notice";
 import { ErrorSummary } from "./ErrorSummary";
 import { longDateText } from "./offer-dates";
 import { inputIdOf, wordsOf } from "./offer-errors";
@@ -103,15 +108,7 @@ function CannotAdd(props: {
 /** "Add another in {category}" left the category to start in; it is read once, then gone. */
 function EditorStart(props: { summary: BranchSummary; rights: CatalogRights }) {
   const scope = useScope(props.summary.id);
-  const notices = useOfferNotice();
-  // Read when the page opens, so the editor mounts once and in that category; the render only
-  // peeks (it stays pure), and the effect takes it, so a later page doesn't start there too.
-  const [start] = useState(() => notices.peekStart(scope));
-  useEffect(() => {
-    notices.takeStart(scope);
-    // Once, when the page opens: a later render must not take what another page put.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const start = useStartCategory(scope);
   return <Editor {...props} scope={scope} startCategoryId={start} />;
 }
 
