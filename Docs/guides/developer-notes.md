@@ -2316,7 +2316,8 @@ Remove a story's section once its items are done.
   overwrites that header and the firewall lets only the edge reach the web (security review ST-042 S-2); add the
   web server's network to the API's `TrustedProxies` at the same time.
 - **Server reads use `guestRead` (`web/src/lib/server-api.ts`), not `fetch` with `next.revalidate`:** a fetch that
-  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`) and
+  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`, which alone
+  would answer with an expired entry of any age; `guestRead` reads it again first, BUG-023) and
   throws inside on a failed answer, so an unavailable API isn't cached.
 - **The profile's open now trusts the API until `hours.nextChange`** (`web/src/lib/profile-state.ts`) and only
   then recounts with the port: the profile lists special hours from today, so a holiday that ended yesterday (whose
