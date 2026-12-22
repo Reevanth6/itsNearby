@@ -1103,7 +1103,7 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f, c1, c2 and d merged; e0 on `st-053-slice-e0`, 2026-12-21)
+### ST-053 provider dashboard (slices a1 to f, c1, c2, d, e0 and e1 merged; e2 on `st-053-slice-e2`, 2026-12-22)
 
 - **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
   joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
@@ -1134,6 +1134,44 @@ Remove a story's section once its items are done.
   - **Architect NIT not taken (aa81cf0e):** `OfferListFilterTests` asserts lists in newest-first order without
     saying so; a change to the sort will fail it as if a filter had moved.
 
+- **Slice e2 (design §42): adding a product or service on the web.**
+  - **The shell holds the editor's notice and "unsaved"** (`catalog/offer-notice.tsx`, inside `ProviderShell`). It
+    clears when another person signs in, but not on its own first mount: clearing then would drop what a page left
+    while the shell mounted. Outside the shell a store that keeps nothing applies.
+  - **A page that holds typed state must survive a language switch.** `useBusinessBranches` starts again for another
+    language, and a page that shows its loading state then unmounts what was typed. The editor holds the last list
+    (`useHeldBranches` in `OfferEditorPage.tsx`); copy that for the next form page that reads the list.
+  - **Try again uses the category the held attempt was built for** (`sentFor` in `useOfferEditor`), not the one on
+    screen, which a failed re-read in another language drops.
+  - **The limit copy names no number**: the API sends none and `Catalog:MaxOffersPerBranch` is config.
+    `OfferLimitTests.A_branch_stops_at_its_offer_limit_and_removed_offers_don_t_count` proves that a removed offer
+    frees a place, which the copy promises; keep it in step if delete changes.
+  - **The way back from the editor is the catalog's plain path**: the list's filters don't come back.
+  - **For UX and ST-106**: `wp.offer.err.required.category` ("Choose a category.") is new, the offer and item limit
+    copy is reworded without a number, and every e2 Kannada string is a DEC-031 draft.
+  - **Page tests**: `editor-page-kit.tsx`'s `renderNew(business, before)` seeds the shell's store once, as a page
+    that came before would have; `probe.language.choose("kn")` switches the page's language. A test that opens a
+    `ConfirmSheet` stubs `showModal` and `close`, and calls `cleanup()` before deleting them in `afterEach`, or the
+    unmount calls a deleted `close`. The editor's page tests are split by what they cover (gate, save, form, fields),
+    each with its own `vi.mock` blocks, which Vitest hoists per file.
+  - **e2e**: the catalog specs share `e2e/catalog-kit.ts`; its `GET /v1/categories/category-1` answers the full
+    API-60.2 shape (kind, ancestors, attributes, the profile), which both the list and the editor read, and
+    `GET /v1/categories` answers no children. A scripted reply with `isLost: true` aborts the request, as a dropped
+    connection does. A row's Publish is inside a closed `<details>`, which role queries don't see: open its summary.
+  - **`offer-batches.test.ts` reads migration 0065 and `appsettings.json`**: a change of an age or level label, or of
+    `MaxBatchesPerOffer`, fails it until the web follows.
+  - **A page now holds several `role="status"` regions** (the editor's notice, Saving…, the list's own line), each
+    drawn empty before its words come so a reader announces them (UX B2, B8). A test reads the one it means by its
+    class (`.catalog-status`, `.offer-saved [role=status]`), never `getByRole("status")`.
+  - **Save and Save and publish are `aria-disabled`, not `disabled`, while a save is out or held** (UX B8): focus
+    stays on the button pressed, and the button ignores the press. `useOfferEditor` refuses a second send too, so a
+    mutant that drops the button's own check survives; the button's check is kept so a press runs no page checks.
+  - **Every way out of the shell goes through `useGuardedLeave`** (`ProviderShell.tsx`): the menu links and the
+    business switcher's Open. A new link or button in the shell that navigates must use it (UX B10).
+  - **The picker reads the business's own categories once for its life** (`useOwnCategories` in `LeafPicker.tsx`),
+    so Change doesn't read them again and focus can go to their heading at once (UX B3).
+  - **The reviews of e2 (UX, security S-97 to S-101) left no NIT untaken** (design §42 item 13).
+
 - **Slice e1 (design §40): the catalog list on the web.**
   - **The catalog's rights come from API-40.4's `roles`, not `permissions`**: 40.4 lists only
     `business.profile.edit` in `permissions` (`BusinessProfileRow.ToDto`), so `catalog.offer.edit` and
@@ -1148,8 +1186,8 @@ Remove a story's section once its items are done.
   - **Roles are the business's, not the branch's**: 40.6b lists only the branches a role is held on, so a catalog
     editor reaches only their own branch's catalog, but the page can't tell a branch manager of branch A from one of
     B on a page both can see (ST-086's per-branch roles in 40.6b).
-  - **Not built in e1, waiting for e2's editor routes**: "Change price", "Renew" for an ended offer, the title as
-    the edit link and "Add". `createOffer` and `updateOffer` are in `offers-api.ts`, unit-tested, with no page yet.
+  - **Not built yet, waiting for e3's edit route**: "Change price", "Renew" for an ended offer and the title as the
+    edit link ("Add" came with e2). `updateOffer` is in `offers-api.ts`, unit-tested, with no page yet.
   - **A focus re-read reads every page shown** (up to 20 of 50 for a full branch), one after another, so the list
     keeps its place; it is skipped while a write is on its way.
   - **A write's "Try again" is kept with the row's notice** (`useOfferActions`), with the attempt's key, body and
@@ -1169,11 +1207,12 @@ Remove a story's section once its items are done.
     `card.stock.*` stock words. `trust.priceStartingAt` in Kannada became "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}", on the customer
     card too, so ST-106's fluent reader must review it there as well. Whether English "On order" means "available to order" or "restock ordered" is open for the
     product owner (OD-07); both sites follow the answer.
-  - **Architect NITs not taken on 2f0288ac** (no code commit for NITs alone): move `OFFER_QUERY_MAX_LENGTH`
-    beside `OFFER_PAGE_SIZE` in `offers-api.ts`, and `useListResult`'s `onSaid` may take no argument; take both
-    with e2's next change to those files.
-  - **For e2 (security S-90):** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested
-    objects; when the editor draws attributes, copy them by the category's definitions.
+  - **Architect NIT not taken on 2f0288ac** (no code commit for NITs alone): `useListResult`'s `onSaid` may take
+    no argument; take it with the next change to that file. (The other, `OFFER_QUERY_MAX_LENGTH` beside
+    `OFFER_PAGE_SIZE`, came with e2.)
+  - **For e3 (security S-90):** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested
+    objects; e2's create draws attributes from the category's definitions only, but e3's edit reads an offer's, so
+    copy them by those definitions there.
   - **A provider page has two `role="status"` regions** in a browser: the shell's language notice and the page's
     own. A page test renders the page alone, so it sees one; an e2e scopes the query (`.catalog-status`).
   - **`SpecialList.test.tsx` (slice d) holds a literal U+202E** in a string; the self-check lists only added lines,

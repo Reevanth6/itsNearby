@@ -16,7 +16,9 @@ export const englishCatalog = {
   "wp.catalog.notManaged":
     "Your business isn't managed by its owner on itsNearby right now, so you can only pause or " +
     "delete these, and customers see their prices and stock as not recently confirmed.",
-  "wp.catalog.empty": "No products or services here yet. You'll be able to add them here soon.",
+  "wp.catalog.empty": "No products or services here yet.",
+  "wp.catalog.addFirst": "Add your first product or service",
+  "wp.catalog.add": "Add a product or service",
   "wp.catalog.emptyFiltered": "Nothing here matches these filters.",
   "wp.catalog.clearFilters": "Clear filters",
   "wp.catalog.showMore": "Show more",
@@ -110,7 +112,8 @@ export const englishCatalog = {
   "wp.catalog.check.category_not_available": "Its category doesn't take products or services now.",
   "wp.catalog.check.valid_until_passed": "Its end date has passed. Set a new one.",
   "wp.catalog.check.price_not_recently_confirmed": "Confirm its price is still correct first.",
-  "wp.catalog.check.owner_required": "Only the business owner can publish.",
+  "wp.catalog.check.owner_required":
+    "Drafts can be published once your business's ownership is verified.",
   "wp.catalog.check.other": "Something else needs fixing first.",
 } as const;
 
@@ -132,7 +135,9 @@ export const kannadaCatalog: Record<CatalogCopyKey, string> = {
     "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ itsNearby ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ನೀವು ಇವುಗಳನ್ನು " +
     "ನಿಲ್ಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು ಮಾತ್ರ; ಗ್ರಾಹಕರು ಇವುಗಳ ಬೆಲೆ ಮತ್ತು ಸ್ಟಾಕ್ ಅನ್ನು ಇತ್ತೀಚೆಗೆ " +
     "ದೃಢೀಕರಿಸದವು ಎಂದು ನೋಡುತ್ತಾರೆ.",
-  "wp.catalog.empty": "ಇಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಇಲ್ಲ. ಶೀಘ್ರದಲ್ಲೇ ಇಲ್ಲಿ ಸೇರಿಸಬಹುದು.",
+  "wp.catalog.empty": "ಇಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಇಲ್ಲ.",
+  "wp.catalog.addFirst": "ನಿಮ್ಮ ಮೊದಲ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ",
+  "wp.catalog.add": "ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ",
   "wp.catalog.emptyFiltered": "ಈ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಹೊಂದುವುದು ಇಲ್ಲಿ ಏನೂ ಇಲ್ಲ.",
   "wp.catalog.clearFilters": "ಫಿಲ್ಟರ್‌ಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ",
   "wp.catalog.showMore": "ಇನ್ನಷ್ಟು ತೋರಿಸಿ",
@@ -232,6 +237,8 @@ export const kannadaCatalog: Record<CatalogCopyKey, string> = {
     "ಇದರ ವರ್ಗ ಈಗ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ.",
   "wp.catalog.check.valid_until_passed": "ಇದರ ಕೊನೆಯ ದಿನಾಂಕ ಕಳೆದಿದೆ. ಹೊಸದನ್ನು ಹಾಕಿ.",
   "wp.catalog.check.price_not_recently_confirmed": "ಮೊದಲು ಇದರ ಬೆಲೆ ಇನ್ನೂ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಿ.",
-  "wp.catalog.check.owner_required": "ವ್ಯಾಪಾರದ ಮಾಲೀಕರು ಮಾತ್ರ ಪ್ರಕಟಿಸಬಹುದು.",
+  "wp.catalog.check.owner_required":
+    "ನಿಮ್ಮ ವ್ಯಾಪಾರದ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾದ ನಂತರ " +
+    "ಕರಡುಗಳನ್ನು ಪ್ರಕಟಿಸಬಹುದು.",
   "wp.catalog.check.other": "ಮೊದಲು ಬೇರೆ ಏನೋ ಸರಿಪಡಿಸಬೇಕು.",
 };

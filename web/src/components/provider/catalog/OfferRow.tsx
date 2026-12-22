@@ -8,7 +8,8 @@ import { offerPriceText } from "@/lib/offer-price";
 import {
   EXPIRED,
   PRODUCT,
-  STOCK_STATUSES,
+  STOCK_CHOICES,
+  UNKNOWN_STOCK as UNKNOWN,
   SUSPENDED,
   type OfferStamp,
   type ProviderOffer,
@@ -30,10 +31,6 @@ import { useProviderLocale } from "../ProviderLocale";
 // E-UX14; security S-76, S-84): its title, brand and model each in its own <bdi>, the price as
 // customers read it, each value's freshness beside it, the status, and only the actions the
 // person and the offer allow. Its refusals are said in it (OfferNotice).
-
-/** 01 §3.3: "Not sure" is what an unset stock reads as, never a status to save (UX review 12). */
-const UNKNOWN = "UNKNOWN";
-const STOCK_CHOICES = STOCK_STATUSES.filter((value) => value !== UNKNOWN);
 
 type Props = {
   offer: ProviderOffer;

@@ -9,6 +9,7 @@ import type { BranchSummary } from "@/lib/provider-api";
 import { canOpenBranch, catalogRightsOf, unmanagedNoticeOf } from "./catalog-access";
 import { filterOf, hasFilter, queryOfFilter } from "./catalog-filter";
 import { isolated, offerNameOf } from "./catalog-text";
+import { AddLink, SavedLine } from "./CatalogAdd";
 import { CatalogFilters } from "./CatalogFilters";
 import { OfferRow } from "./OfferRow";
 import { SaidWords, Titled, type Said } from "./Titled";
@@ -55,7 +56,7 @@ export function CatalogPage({ branchId }: { branchId: string }) {
 }
 
 function CatalogDetails({ summary }: { summary: BranchSummary }) {
-  const { locale } = useProviderLocale();
+  const { locale, session } = useProviderLocale();
   const { business } = useBusiness();
   const router = useRouter();
   const pathname = usePathname();
@@ -102,13 +103,16 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
     router.replace(`${pathname}${queryOfFilter(next)}`, { scroll: false });
   };
   const canSeeBranch = canOpenBranch(business);
+  const scope = { userId: session.user?.id ?? "", businessId: business.id, branchId: summary.id };
+  // E2-UX14: "Add" for those who may create, above a list with rows; an empty list has its own.
+  const canAdd = rights.canWrite;
   const isPublic = summary.status === PUBLISHED && business.publicationStatus === PUBLISHED;
   return (
     <>
       <p>
         {canSeeBranch ? (
           <Link href={branchPath(business.id, summary.id)}>
-            {tp(locale, "wp.catalog.back", { branch: name })}
+            {tp(locale, "wp.catalog.back", { branch: isolated(name) })}
           </Link>
         ) : (
           // S-77: a person without the branch's own permissions never opens its page.
@@ -121,6 +125,11 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
       </h1>
       {!isPublic && <p className="notice">{tp(locale, "wp.catalog.notPublic")}</p>}
       {notice !== null && <p className="notice">{tp(locale, notice)}</p>}
+      <SavedLine scope={scope} />
+      {/* B18: a filter that finds nothing leaves the way to add, too. */}
+      {canAdd && (rows.length > 0 || hasFilter(filter)) && (
+        <AddLink scope={scope} isFirst={false} />
+      )}
       <CatalogFilters
         filter={filter}
         choices={choices}
@@ -137,6 +146,7 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
       <CatalogList
         list={list}
         filter={filter}
+        addFirst={canAdd ? <AddLink scope={scope} isFirst /> : null}
         onClear={() => {
           apply(NO_FILTER);
           // The button goes with the filters; focus goes to the list's title, not the page.
@@ -190,11 +200,13 @@ type OfferList = ReturnType<typeof useOfferList>;
 type ListProps = {
   list: OfferList;
   filter: OfferFilter;
+  /** "Add your first product or service", under an empty list, for those who may create. */
+  addFirst: React.ReactNode;
   onClear: () => void;
   row: (offer: ProviderOffer) => React.ReactNode;
 };
 
-function CatalogList({ list, filter, onClear, row }: ListProps) {
+function CatalogList({ list, filter, addFirst, onClear, row }: ListProps) {
   const { locale } = useProviderLocale();
   const pathname = usePathname();
   const read = list.read;
@@ -217,7 +229,10 @@ function CatalogList({ list, filter, onClear, row }: ListProps) {
         </button>
       </>
     ) : (
-      <p>{tp(locale, "wp.catalog.empty")}</p>
+      <>
+        <p>{tp(locale, "wp.catalog.empty")}</p>
+        {addFirst}
+      </>
     );
   const column = (key: Parameters<typeof tp>[1]) => (
     <th role="columnheader" scope="col">

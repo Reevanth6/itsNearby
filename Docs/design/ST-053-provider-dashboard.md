@@ -4339,3 +4339,95 @@ the notice and the category search text in no URL, `history.state` or storage.
 
 **Follow-ups:** ST-086, a flag when an enum label falls back to English (E2-UX16); ST-081, admin-edited labels take
 S-83's rule (S-95).
+
+## 42. Slice e2 as built (web: adding a product or service, 2026-12-22)
+
+SCR-WP-10 at `/provider/b/{businessId}/branches/{branchId}/catalog/new`, as §41.10 binds it, except where item 11
+says.
+
+1. **The gate (D-E2-1, S-77, S-93).** `OfferEditorPage` reads API-40.6b's list and takes API-40.4's business from
+   the shell, as the catalog does; it reads nothing from its query and never API-40.7 or the schedule (the e2e
+   checks every request). `catalogRightsOf` is e1's, corrected (BUG-020, BUG-021): `canWrite` is a catalog role on
+   a verified and managed business, or the draft creator; `canPublish` is any catalog role but the draft creator.
+   Who can't add reads why (no role, not verified, not managed) with the way back. The draft creator gets "Save as
+   draft" only, with "Drafts can be published once your business's ownership is verified."
+2. **The picker (`LeafPicker`, D-E2-2, E2-UX1).** "Your business's categories" (`readOwnCategories`: each own id
+   read once for its name and once for its children), then "Other categories", a search run by its button or
+   Enter, never by typing. A row with children opens them, with focus on the opened heading and "Back to
+   {category}"; search rows show their cluster. The chosen category shows its path ("Category: Home appliances ›
+   Fans") and a separate "Change category".
+3. **The category read (`lib/offer-category.ts`, S-90, S-95).** `GET /v1/categories/{id}` in the browser, without
+   the session, shape-checked field by field; an attribute of another shape is skipped and counted ("{n} details of
+   this category can't be filled in here yet"). Keys never become ids: inputs are `offer-attribute-{index}`, values live in a `Map`, the
+   body is built with `Object.create(null)`, errors map by lookup, and the summary moves focus by script. The
+   category is read again in another language, kept on screen while that read is on its way, and dropped if it
+   fails; an answer for a category no longer chosen is dropped.
+4. **Changing the category (`editor-state.ts`, D-E2-6, E2-UX2).** As §41.10 says: one status line names what was
+   cleared, and the draft as it was is kept per category, so going back brings it back.
+5. **The form (`OfferForm` and its groups).** Fieldsets for the kind (MIXED only), price, stock, class batches, the
+   details (identity first), name and description, and "More" (SKU, valid until). A category that takes no offer
+   (directory-only, restricted, or no price type for the kind) says why and draws no field. Counters on the name
+   and the descriptions, announced only past 90 %. "Customers will see" previews the price with the customer's
+   `offerPriceText`, in Kannada with the Kannada unit. A service-area branch's descriptions warn against a home
+   address. Batches: a fieldset each, day names from Intl, focus to a new batch's days and to "Add a batch" after
+   a removal, which the status line says; at 10 (the API's `MaxBatchesPerOffer`) "Add" gives way to a sentence.
+   The age and level words equal 0065's labels in both languages (`offer-batches.test.ts` reads the migration).
+6. **Saving (`useOfferEditor`, `useCreateOffer`, `editor-answers.ts`).** The page's checks run on Save; after that,
+   only the fields that Save refused are checked again as they change, until the next Save. A missing category reads
+   "Choose a category." The body is built once and frozen, sent with a new key, and held with it until a definite
+   answer; while held the form is locked and focus is on the notice, whose Try again sends the same key and body
+   (waiting out a 429's `Retry-After`). The held attempt keeps the category it was built for, so Try again still
+   sends it if a language switch reads the category again and that read fails. Every refusal of §41.10 is mapped,
+   with its field when it has one; the summary says each field's first problem once.
+7. **The notice and the way back (`offer-notice.tsx`, `CatalogAdd.tsx`, S-91 to S-93, E2-UX6, E2-UX7).** The shell
+   holds one entry for its person (cleared when another person signs in, not on its first mount, so what a page
+   leaves while the shell mounts is kept). The editor leaves it only when the answer's branch and business are the
+   route's; the branch's list reads it once, which clears it, and shows "Saved {title} …" with "Add another in
+   {category}", which leaves the category in the same store and opens `/new`. The shell's menu links, Cancel and
+   `beforeunload` ask before leaving what was typed (Back isn't guarded).
+8. **A language switch keeps what was typed (E2-UX6).** The shared `useBusinessBranches` starts again for another
+   language, and its loading state unmounted the form; the editor holds the last list until the next language's
+   comes (`useHeldBranches`). Found by the page test written for E2-UX6.
+9. **The list (E2-UX14).** "Add a product or service" above a list with rows and "Add your first product or service"
+   under the empty text, for those who may create.
+10. **Codes (E2-UX5, S-80).** `offer-codes.test.ts` reads `CatalogErrors.cs` and `Errors.cs`; every code the API
+    sends has its words or falls back on purpose.
+11. **Decided in the build:**
+    - the offer and item limit copy names no number: the API sends none, and `Catalog:MaxOffersPerBranch` is config.
+      Before it says "delete ones you no longer offer", `OfferLimitTests` shows that a removed offer frees a place;
+    - the way back is the catalog's plain path, so no list filter comes back from the editor (nothing is read from
+      a URL to rebuild one);
+    - "Choose a category." is a new key (`wp.offer.err.required.category`), for the UX review;
+    - the Kannada of every new key is a DEC-031 draft.
+12. **Tests.** Unit: `offer-errors`, `offer-codes`, `offer-checks`, `offer-rules`, `offer-dates`, `offer-batches`,
+    `own-categories`, `editor-state`, `editor-answers`, `useCreateOffer`, `useOfferEditor`, `offer-notice`,
+    `offer-category`, `LeafPicker`. Page tests through the route: `OfferEditorPage.test.tsx` (gate, rights, the
+    draft creator), `.save.test.tsx` (every answer, the key, the notice), `.form.test.tsx` (what each category asks
+    for, a change of category, price, details, batches) and `.fields.test.tsx` (every other field, a failed or late
+    category read, "Add another", leaving); `CatalogPage.add.test.tsx` and `ProviderShell.guard.test.tsx`. The e2e
+    `provider-offer-editor.spec.ts` at 360 px: an owner adds a product whose first two creates are lost; each Try again sends
+    the same key and body; the title, the category search and the key are in no URL, `history.state`, storage or
+    log; every request carrying the search is to `/v1/categories` and none carries the title; no request to 40.7
+    or the schedule, for the owner and for a catalog editor. 50.4's `no-store` is proven by the API's
+    `OfferApiTests.cs`, not here: the scripted API sets that header itself (S-101). `offer-labels.test.ts` covers
+    the summary's field names. 100 % lines and branches; each guard broken and caught (the commits list them).
+13. **After the reviews (2026-12-22).** The UX review (APPROVE WITH CHANGES: 4 MAJOR, 9 MINOR, 6 NIT) and the
+    security code review (APPROVE WITH CHANGES: 3 LOW, 2 NIT; `Docs/security/reviews/ST-053.md` S-97 to S-101)
+    were all taken in one commit:
+    - each summary entry names its field, "{field}: {problem}" (`offer-labels.ts`; a batch's as "Batch {n},
+      {field}"; a Taxonomy label isolated; a field the form doesn't label stays bare); the summary is a `group`;
+    - the "Saved …" line, the picker's "none" and "Saving…" sit in status regions drawn empty first, so their words
+      are announced; a second identical batch removal is a new node, so it is announced too;
+    - focus stays in the picker: after Choose on the chosen line, after Change and "Back to all categories" on
+      "Your business's categories" (the search when the business has none: the own list is read once for the
+      picker's life, not again at each Change); a search row's cluster describes its button; the picker's
+      headings are `h2` and its problem looks like every other;
+    - a number's unit is in its label ("Sweep (mm)", both parts isolated); each radio and each day names its
+      group's hint and problem; the label is in a `<bdi>` (S-100);
+    - Save and Save and publish keep focus while saving (`aria-disabled`; a press is ignored); the shell's
+      business switcher asks before leaving what was typed, as the menu does;
+    - a required yes-or-no detail offers no "Not said", and a required choice says "Choose {label}.";
+    - copy: the limits without a number, the Kannada "Per, in English", "Once published, customers see it until
+      the end of {date}.", "Choose stock", and "{count} details" with the count passed;
+    - the list's Add link is 48 px, and a filtered list that finds nothing still offers it;
+    - the security fixes of S-97 to S-99, and the e2e checks of S-101.

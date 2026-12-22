@@ -124,7 +124,7 @@ describe("cardActionsOf (D-E6, D-E8, E-UX5)", () => {
   });
 
   it.each(["DRAFT", "PAUSED"])(
-    "publishes a %s offer; a draft's creator is told it waits",
+    "publishes a %s offer for a catalog role in an open category; a draft's creator waits",
     (status) => {
       const offer = anOffer({ status });
       const creator = { ...owner, canPublish: false, isManaged: false };

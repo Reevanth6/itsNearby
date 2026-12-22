@@ -1176,3 +1176,50 @@ developer got wrong, and the check that would have caught it.
   conditions that agree only by an invariant nobody wrote down; a test sets the case where the two would differ.
   *(architect hook review of the BUG-020/021 fix, 2026-12-22: the page's notice was gated on `isManaged` while
   the cards' reason followed the role)*
+- **A page that holds typed state keeps it through every change the shell can make.** Check: a page test types
+  into the form, switches the page's language (and, where it applies, signs the same person in again), and asserts
+  every value is still there; a read hook that starts again for another language must not show a loading state
+  over the form. *(ST-053 e2, 2026-12-22: the E2-UX6 test found that `useBusinessBranches`' loading state on a
+  language switch unmounted the offer editor and dropped what was typed)*
+- **Every e2e spec a change touches runs on a fresh build before the commit.** Check: `pnpm build`, then
+  `npx playwright test <each changed spec> --trace off`; a role query doesn't see a control inside a closed
+  `<details>`, so open it as a person would. *(ST-053 e2, 2026-12-22: the S-77 assertion changed for BUG-020 was
+  written without a run and failed on the Publish button inside the row's "More")*
+- **A scripted edit that cuts text between markers is checked by its test count.** Check: before and after a
+  script rewrites a test file, compare the number of `it(` lines (`grep -c`); a drop that wasn't meant fails the
+  edit. *(ST-053 e2, 2026-12-22: a cut that ran to the first `});` after a marker removed the "gone category"
+  test; the coverage run caught it)*
+- **A live region is on the page before its words, and a repeat is a new node.** Check: every `role="status"` or
+  `role="alert"` that says something after an action is rendered empty from the first paint, and a page test
+  captures it empty, acts, and reads the words from that same element; words that can repeat sit in a child keyed
+  by a counter. *(UX review of ST-053 e2, 2026-12-22, B2, B8, B9: the "Saved …" line and the picker's "none" were
+  mounted with their text, nothing said "Saving…", and a second identical removal was silent)*
+- **When the control pressed goes away, focus goes somewhere named.** Check: for each button whose press unmounts
+  it or its section (choose, change, back, remove, close), a test asserts which element has focus afterwards, and
+  the case where that target doesn't exist (an empty list) has its own test. *(UX review of ST-053 e2, 2026-12-22,
+  B3: Choose, Change and Back to all categories each dropped focus to the body)*
+- **What a reader must hear is in the focused control's name or description.** Check: a unit, a cluster, a group's
+  hint or problem is in the input's `<label>`, its `aria-describedby`, or each radio's and checkbox's own
+  `aria-describedby`, never only beside it or on the fieldset; the test asserts `toHaveAccessibleName` or
+  `toHaveAccessibleDescription` on the control the summary focuses. *(UX review of ST-053 e2, 2026-12-22, B4 to
+  B6: a number's unit, a search row's cluster and a radio group's problem were drawn but not read)*
+- **The copy keys a plan lists are built, or dropped by a decision.** Check: grep the plan's copy table for each
+  key (`wp.…`) and find it in `lib/copy-*.ts`; a key not built is named in the as-built section with why. *(UX
+  review of ST-053 e2, 2026-12-22, B1, B12, B14, B19: §41.9's `summary.entry`, `attr.withUnit`, `stock.choose`
+  and the details plural were left out, so the summary said "Fill this in." without its field)*
+- **Every way out of a page that holds typed state asks first.** Check: list each link and button in the shell and
+  the page that navigates (menu, switcher, Cancel, Back, sign-out) and test each with something typed; a new one
+  goes through the same hook. *(UX review of ST-053 e2, 2026-12-22, B10: the business switcher's Open dropped what
+  was typed)*
+- **Every placeholder that takes a provider's or the Taxonomy's text is isolated, in every key that has it.**
+  Check: grep each `tp(` call whose values hold a name (`branch`, `business`, `category`, `title`, `label`) and
+  see `isolated(...)` or a `<bdi>`; the test expects the isolates. *(security review of ST-053 e2, 2026-12-22, S-97:
+  "Back to {branch}" took the branch name bare on two pages while the page title isolated it)*
+- **A late answer is dropped by the component that gets it, not only by an abort.** Check: a callback that runs
+  after an await (`onSaved`, a push, a store write) checks that its page is still mounted, and a test lets the
+  answer come after an unmount with a mock that ignores the abort. *(security review of ST-053 e2, 2026-12-22,
+  S-98a)*
+- **An answer cast with `as T` is shape-checked before it is drawn.** Check: for each value from `lib/api.ts`'s
+  `getTaxonomy` (or any `as` cast of a body) that a component draws, a `…Of(items: unknown)` keeps only the items
+  of the right shape, and a test draws a mixed answer. *(security review of ST-053 e2, 2026-12-22, S-99: the
+  picker drew category rows and cluster names as the cast typed them)*

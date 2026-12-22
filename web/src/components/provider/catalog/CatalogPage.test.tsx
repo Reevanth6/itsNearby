@@ -136,7 +136,7 @@ describe("the catalog's gate (D-E7, S-57, S-77)", () => {
 
   it("takes an owner back to the branch, a catalog editor to the branches (S-77)", async () => {
     await renderRoute(anOwner());
-    expect(screen.getByRole("link", { name: "Back to Jayanagar" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Back to \u2068Jayanagar\u2069" })).toHaveAttribute(
       "href",
       "/provider/b/business-1/branches/branch-1",
     );

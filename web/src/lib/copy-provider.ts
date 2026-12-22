@@ -11,6 +11,12 @@ import {
 import { englishBranches, kannadaBranches, type BranchesCopyKey } from "@/lib/copy-branches";
 import { englishCatalog, kannadaCatalog, type CatalogCopyKey } from "@/lib/copy-catalog";
 import { englishClaims, kannadaClaims, type ClaimsCopyKey } from "@/lib/copy-claims";
+import { englishOffer, kannadaOffer, type OfferCopyKey } from "@/lib/copy-offer";
+import {
+  englishOfferErrors,
+  kannadaOfferErrors,
+  type OfferErrorsCopyKey,
+} from "@/lib/copy-offer-errors";
 import { format, type Locale } from "@/lib/i18n";
 
 // The provider dashboard's copy (ST-053 slice b; design §12, §20 U3/U5/U6, §21.4), as
@@ -131,7 +137,9 @@ export type ProviderCopyKey =
   | BranchesCopyKey
   | BranchSettingsCopyKey
   | BranchHoursCopyKey
-  | CatalogCopyKey;
+  | CatalogCopyKey
+  | OfferCopyKey
+  | OfferErrorsCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
 // (CS-31) back into one; this table is wrapped by hand.
@@ -257,6 +265,8 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishBranchSettings,
     ...englishBranchHours,
     ...englishCatalog,
+    ...englishOffer,
+    ...englishOfferErrors,
   },
   kn: {
     ...kannadaProvider,
@@ -265,6 +275,8 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaBranchSettings,
     ...kannadaBranchHours,
     ...kannadaCatalog,
+    ...kannadaOffer,
+    ...kannadaOfferErrors,
   },
 };
 

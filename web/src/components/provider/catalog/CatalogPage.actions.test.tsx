@@ -90,7 +90,8 @@ vi.mock("@/lib/random-id", () => {
   return { randomId: () => `key-${(count += 1)}` };
 });
 
-const status = () => screen.getByRole("status");
+/** The list's own status line (the editor's notice has its own region above it). */
+const status = () => document.querySelector<HTMLElement>(".catalog-status")!;
 const freshPrice = {
   ...anOffer().price,
   confirmedAt: new Date(NOW).toISOString(),
