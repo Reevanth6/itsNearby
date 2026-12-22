@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-065 OD-07: "On order" means more stock is on the way; nothing is ordered through itsNearby   (2026-12-22)
+Status: APPROVED (by owner)
+Question: 01 §3.3's `ON_ORDER` stock status was PROVISIONAL (OD-07). Does "On order" mean the customer can order
+it, or that the shop has ordered more?
+Decision: No order can be made from the application for now, so `ON_ORDER` means the shop has more stock coming.
+Its words never suggest ordering here: "More stock on the way" / "ಹೊಸ ಸ್ಟಾಕ್ ಬರುತ್ತಿದೆ" (Kannada a DEC-031
+draft until ST-106), the same on the customer card (web and Android) and in the provider's catalog.
+Rationale / citations: owner, 2026-12-22 ("No order can be made from this application for now"). 01 §3.3
+`stock_status`; 03 `catalog.offers.stock_status`; the e1 UX review's MAJOR 3 (the Kannada read as "ordered" for
+the provider and "on order" for customers).
+Affects: `card.stock.ON_ORDER`, `wp.catalog.stock.ON_ORDER`, the Android `cardStockOnOrder`; 01 §3.3's OD-07 note
+when ReqSec is next revised.
+Revisit when: ordering or reservations through the app are planned (they would need a new status, not this one).
+
 ## DEC-064 Files in an appeal are R0, as their own story (ST-093); Android's file removal goes first   (2026-12-22)
 Status: APPROVED (by owner)
 Question: ST-054's design left "evidence in an appeal" off the phone (§9.8). Is it R0, and is it built with Android's

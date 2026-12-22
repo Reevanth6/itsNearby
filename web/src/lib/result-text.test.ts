@@ -69,7 +69,8 @@ describe("stock (01 §3.3)", () => {
     expect(stock("IN_STOCK")).toBe("In stock");
     expect(stock("LOW_STOCK", "AGING")).toBe("Low stock");
     expect(stock("OUT_OF_STOCK")).toBe("Out of stock");
-    expect(stock("ON_ORDER")).toBe("On order");
+    // DEC-065: no order is taken through itsNearby, so it never reads as "order it here".
+    expect(stock("ON_ORDER")).toBe("More stock on the way");
   });
 
   it("never says In stock once it is stale", () => {

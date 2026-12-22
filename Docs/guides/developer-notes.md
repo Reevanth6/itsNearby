@@ -1215,8 +1215,8 @@ Remove a story's section once its items are done.
     names unisolated (security S-87 noted the pattern); isolate them when those pages are next changed.
   - **The Kannada catalog copy now uses the customer site's words**: `ದೃಢೀಕರಿಸ…` for "confirmed" and the
     `card.stock.*` stock words. `trust.priceStartingAt` in Kannada became "ಆರಂಭಿಕ ಬೆಲೆ ₹{amount}", on the customer
-    card too, so ST-106's fluent reader must review it there as well. Whether English "On order" means "available to order" or "restock ordered" is open for the
-    product owner (OD-07); both sites follow the answer.
+    card too, so ST-106's fluent reader must review it there as well. `ON_ORDER` reads "More stock on the way"
+    on both sites and in the catalog (DEC-065: nothing is ordered through itsNearby).
   - **Architect NIT not taken on 2f0288ac** (no code commit for NITs alone): `useListResult`'s `onSaid` may take
     no argument; take it with the next change to that file. (The other, `OFFER_QUERY_MAX_LENGTH` beside
     `OFFER_PAGE_SIZE`, came with e2.)
