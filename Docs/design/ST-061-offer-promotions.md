@@ -1,7 +1,8 @@
 # ST-061: offer promotions with expiry
 
-Status: **revised after the reviews of 2026-12-22 (§14), waiting for the owner's answers in §13.** No code before
-them. Where a rule below depends on an answer, it is written as recommended and marked (Q*n*).
+Status: **revised after the reviews of 2026-12-22 (§14); the owner took §13's recommendations on 2026-12-23
+(DEC-070).** It comes after ST-066 (DEC-069). Before code, the architect confirms this revision. A rule that rests on
+an answer is marked (Q*n*).
 
 Sources: CAT-07, CAT-07.1, 01 §5.4; 02 SCR-MC-08, SCR-WP-09, SCR-WP-10 (the "Promotion" field); 03 §3.7
 (`catalog.promotions`), API-21.1 to API-21.3, API-50.3, API-50.9, ARC-04.8; 08 §2, §5 Q4, Q11, Q14; V2-LIF-03.1.
@@ -19,8 +20,7 @@ coupon (V2-CPN-10) and not sponsored placement.
 - **Taxonomy** has `category_profiles.are_promotions_allowed` (0013, 0015: off for Q4, Q11 and Q14) and serves it in
   the category detail. `CategoryRules`, which the offer rules read, doesn't carry it.
 - **Where customers see offers:** search result cards only. API-21.1 to API-21.3 answer with offer cards, but neither
-  the web profile nor the apps draw them. **No backlog story owns SCR-MC-08** (the offer's page) or a profile's list of
-  offers (Q9).
+  the web profile nor the apps draw them. ST-066 builds those screens first; p2 then adds the deal to them too.
 - **Where providers edit offers:** the web list and editor (ST-053 slice e). Android provider mode has no catalog.
 
 ## 2. Where the documents disagree, and what this design follows
@@ -39,7 +39,7 @@ coupon (V2-CPN-10) and not sponsored placement.
 | After the end | 01: hidden, or shown "Expired" | Hidden from customers; the provider sees "Ended" |
 
 **Derived status: accepted by the architect.** A stored one is wrong for up to five minutes at each end, and CAT-07.1
-says *never*. It goes into the decision log with the owner's answers, and 03's DDL and ARC-04.8 onto ST-086's list.
+says *never*. It is in DEC-070, with 03's DDL and ARC-04.8 for ST-086.
 
 ## 3. Data model
 
@@ -278,7 +278,7 @@ Acceptance criteria (beyond a case per row of §4's tables):
 - Races: two creates; a create against a price PATCH; an edit against the end. The 404 matrix, and a replay after the
   role is lost. Direct UPDATE and DELETE of evidence raise. axe on the section's states in both languages.
 
-## 13. Questions for the owner
+## 13. Questions for the owner (answered in DEC-070: each as recommended)
 
 | # | Question | Recommendation |
 |---|---|---|

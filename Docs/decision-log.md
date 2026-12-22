@@ -2,6 +2,32 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-070 Promotions are a shop's own deals; the design's ten recommendations are taken   (2026-12-23)
+Status: APPROVED (by owner)
+Question: ST-061's design (`Docs/design/ST-061-offer-promotions.md` §13) asked ten questions. The owner also asked who
+promotions are for.
+Decision: promotions are for providers only: a shop puts its own time-bound deal on its own offer, and itsNearby gives
+and funds nothing. With that, the ten recommendations of §13 stand: the price sort and filter keep the regular price
+(Q1); words only allowed (Q2); one open promotion an offer (Q3); hidden while the price isn't recently confirmed (Q4);
+a deal must be below the lowest price of the last 30 days (Q5); no price or percent in a title (Q6); the regular price
+reads "Without this offer" (Q7) and can't rise while a promotion runs (Q8); in R0, on search cards, with ST-066 for the
+rest (Q9); no waiting period between two (Q10). A promotion's status is derived from the clock, not stored (architect).
+Rationale / citations: owner, 2026-12-23: "I don't promote by giving product offers. If this options is for shop owner
+then yes else don't pick this for now." The owner answered with one yes, not one by one, so the ten answers are shown
+to them again when ST-061 starts.
+Affects: ST-061; 03 §3.7 (`catalog.promotions`) and ARC-04.8 on ST-086's list.
+Revisit when: the lawyer has reviewed deceptive pricing, endless sales and how long the evidence is kept (launch C1).
+
+## DEC-069 Customers get a business's products and services (ST-066), before promotions   (2026-12-23)
+Status: APPROVED (by owner)
+Question: customers see offers on search cards only. The profile and the offer's own page (SCR-MC-07, SCR-MC-08,
+SCR-WC-07) have an API and no screen, and no story owned them. Add one, and build it before ST-061?
+Decision: yes. ST-066 is added to R0 in three slices (the web profile, the web page, Android) and comes before ST-061.
+Rationale / citations: owner, 2026-12-23, to "Shall I add this story and build it before promotions?". Found in
+ST-061's design (§1): ST-042 and ST-043 left it to ST-060, which built the API only.
+Affects: the backlog's order; ST-061, whose promotions would otherwise vanish when a card is tapped.
+Revisit when: the R0 date (2027-01-01, 06 ADR-01) is replanned.
+
 ## DEC-068 A claim turned down for suspected fraud never shows which file wasn't believed   (2026-12-22)
 Status: APPROVED (by owner)
 Question: security review ST-093 S-5: a rejected claim's page shows each file's review status. After a
