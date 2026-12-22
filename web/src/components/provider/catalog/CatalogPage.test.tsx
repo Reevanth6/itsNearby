@@ -7,6 +7,7 @@ import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import { anOffer, aService, NOW } from "./catalog-fixtures";
 import {
   anEditor,
+  aDraftCreator,
   anOwner,
   aPage,
   fans,
@@ -135,7 +136,7 @@ describe("the catalog's gate (D-E7, S-57, S-77)", () => {
 
   it("takes an owner back to the branch, a catalog editor to the branches (S-77)", async () => {
     await renderRoute(anOwner());
-    expect(screen.getByRole("link", { name: "Back to Jayanagar" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Back to \u2068Jayanagar\u2069" })).toHaveAttribute(
       "href",
       "/provider/b/business-1/branches/branch-1",
     );
@@ -266,6 +267,14 @@ describe("the banners (E-UX3, D-E6)", () => {
     expect(screen.queryByText(/Until your business is verified/)).toBeNull();
     expect(screen.queryByLabelText("Needs confirming")).toBeNull();
     expect(screen.getByLabelText("Status")).toBeInTheDocument();
+  });
+
+  // Architect hook review of BUG-021, MINOR 1: a draft's creator confirms, but every price of its
+  // unverified business reads STALE, so the filter would list every row.
+  it("offers a draft's creator no reconfirm filter", async () => {
+    await renderRoute(aDraftCreator());
+    expect(screen.getByText(/what you add here stays a draft/)).toBeVisible();
+    expect(screen.queryByLabelText("Needs confirming")).toBeNull();
   });
 });
 

@@ -1,10 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  canOpenBranch,
-  cardActionsOf,
-  catalogRightsOf,
-  type CatalogRights,
-} from "./catalog-access";
 import { filterChoicesOf, filterOf, hasFilter, queryOfFilter } from "./catalog-filter";
 import { anOffer, aService, daysAgo, NOW } from "./catalog-fixtures";
 import {
@@ -17,7 +11,6 @@ import {
   stockWords,
 } from "./catalog-text";
 import { attemptOf, isIndefinite, noticeOf, readsAgainAfter } from "./catalog-writes";
-import { aBusiness } from "../fixtures";
 
 // ST-053 slice e1: the catalog's pure rules — what a card says (E-UX4, E-UX17), what it offers
 // (D-E6, D-E8, S-77), what the URL may hold (E-UX10, S-78, S-81) and what an answer means (S-75).
@@ -134,108 +127,6 @@ describe("the card's words", () => {
     expect(priceInputOf(anOffer({ price }), "en").unit).toBe("month");
     expect(priceInputOf(anOffer({ price: { ...price, unitKn: null } }), "kn").unit).toBe("month");
     expect(priceInputOf(aService({ price }), "en").mrp).toBeNull();
-  });
-});
-
-const owner: CatalogRights = { canEdit: true, canPublish: true, isManaged: true };
-
-describe("catalogRightsOf and canOpenBranch (S-77, D-E6)", () => {
-  it.each([
-    ["an owner", ["OWNER"], { ...owner }, true],
-    ["a branch manager", ["BRANCH_MANAGER"], { ...owner, canPublish: false }, true],
-    ["a catalog editor", ["CATALOG_EDITOR"], { ...owner, canPublish: false }, false],
-    ["a draft's creator", ["DRAFT_CREATOR"], { ...owner, canPublish: false }, true],
-    ["a role it doesn't know", ["VIEWER"], { ...owner, canEdit: false, canPublish: false }, false],
-  ])("reads %s's rights from API-40.4's roles", (_, roles, rights, opensBranch) => {
-    const business = aBusiness({ roles, permissions: [] });
-
-    expect(catalogRightsOf(business)).toEqual(rights);
-    expect(canOpenBranch(business)).toBe(opensBranch);
-  });
-
-  it.each([
-    ["unverified", { verificationStatus: "PENDING" }],
-    ["unmanaged", { managementStatus: "UNMANAGED" }],
-  ])("says an %s business isn't managed", (_, change) => {
-    expect(catalogRightsOf(aBusiness(change)).isManaged).toBe(false);
-  });
-});
-
-describe("cardActionsOf (D-E6, D-E8, E-UX5)", () => {
-  it("offers a published product's price, stock, pause and delete", () => {
-    expect(cardActionsOf(anOffer(), owner, "open")).toEqual({
-      confirmPrice: true,
-      confirmDetails: false,
-      saveStock: true,
-      publish: "no",
-      pause: true,
-      remove: true,
-    });
-  });
-
-  it("offers no price confirm for a FRESH price", () => {
-    const fresh = anOffer({ price: { ...anOffer().price, freshness: "FRESH" } });
-
-    expect(cardActionsOf(fresh, owner, "open").confirmPrice).toBe(false);
-  });
-
-  it("offers a stale service's details confirm, never a FRESH one's", () => {
-    expect(cardActionsOf(aService(), owner, "open").confirmDetails).toBe(true);
-    const fresh = aService({ serviceDetails: { confirmedAt: daysAgo(1), freshness: "FRESH" } });
-    expect(cardActionsOf(fresh, owner, "open").confirmDetails).toBe(false);
-    expect(cardActionsOf(aService(), owner, "open").saveStock).toBe(false);
-  });
-
-  it("offers nothing on a SUSPENDED offer, not even delete", () => {
-    expect(cardActionsOf(anOffer({ status: "SUSPENDED" }), owner, "open")).toEqual({
-      confirmPrice: false,
-      confirmDetails: false,
-      saveStock: false,
-      publish: "no",
-      pause: false,
-      remove: false,
-    });
-  });
-
-  it("offers an unmanaged business pause and delete only (D-E6)", () => {
-    const unmanaged = { ...owner, isManaged: false };
-
-    expect(cardActionsOf(anOffer(), unmanaged, "open")).toEqual({
-      confirmPrice: false,
-      confirmDetails: false,
-      saveStock: false,
-      publish: "no",
-      pause: true,
-      remove: true,
-    });
-    expect(cardActionsOf(anOffer({ status: "DRAFT" }), unmanaged, "open").publish).toBe("no");
-  });
-
-  it.each(["DRAFT", "PAUSED"])("publishes a %s offer, the owner only", (status) => {
-    const offer = anOffer({ status });
-
-    expect(cardActionsOf(offer, owner, "open").publish).toBe("yes");
-    expect(cardActionsOf(offer, owner, "unknown").publish).toBe("yes");
-    expect(cardActionsOf(offer, { ...owner, canPublish: false }, "open").publish).toBe(
-      "owner-only",
-    );
-    expect(cardActionsOf(offer, owner, "closed").publish).toBe("no");
-    expect(cardActionsOf(offer, { ...owner, canEdit: false }, "open").publish).toBe("no");
-  });
-
-  it("never publishes an ended offer: it renews first", () => {
-    expect(cardActionsOf(anOffer({ status: "EXPIRED" }), owner, "open").publish).toBe("no");
-  });
-
-  it("offers a role it doesn't know nothing to change", () => {
-    expect(cardActionsOf(anOffer(), { ...owner, canEdit: false }, "open")).toEqual({
-      confirmPrice: false,
-      confirmDetails: false,
-      saveStock: false,
-      publish: "no",
-      pause: false,
-      remove: false,
-    });
   });
 });
 

@@ -23,12 +23,20 @@ const VERIFIED = "VERIFIED";
 const MANAGED = "MANAGED";
 const FRESH = "FRESH";
 
-/** What the person may do in this business, from API-40.4 (never 40.7 or the schedule, S-77). */
+/**
+ * What the person may do in this business, from API-40.4 (never 40.7 or the schedule, S-77),
+ * as the API decides it (design §41.10; BUG-020, BUG-021).
+ */
 export type CatalogRights = {
+  /** Pause and delete: any catalog role, on any business. */
   canEdit: boolean;
-  /** ST-060 S-2: only an owner publishes; a draft creator is told so. */
+  /**
+   * Create, edit and confirm: `OfferAccess.CheckAsync` lets a role holder do them on a verified,
+   * managed business only, and a draft's creator on its own (never verified) business too.
+   */
+  canWrite: boolean;
+  /** `PublishChecks`: every catalog role publishes but a draft's creator (ST-060 S-2). */
   canPublish: boolean;
-  /** D-E6: create, edit, publish and confirm need a verified, managed business. */
   isManaged: boolean;
 };
 
@@ -36,20 +44,30 @@ const holdsAny = (business: ProviderBusiness, roles: readonly string[]) =>
   business.roles.some((role) => roles.includes(role));
 
 export function catalogRightsOf(business: ProviderBusiness): CatalogRights {
+  const canEdit = holdsAny(business, CATALOG_ROLES);
+  const isDraftCreator = business.roles.includes(DRAFT_CREATOR);
+  const isManaged =
+    business.verificationStatus === VERIFIED && business.managementStatus === MANAGED;
   return {
-    canEdit: holdsAny(business, CATALOG_ROLES),
-    canPublish: business.roles.includes(OWNER),
-    isManaged: business.verificationStatus === VERIFIED && business.managementStatus === MANAGED,
+    canEdit,
+    canWrite: canEdit && (isManaged || isDraftCreator),
+    canPublish: canEdit && !isDraftCreator,
+    isManaged,
   };
 }
 
-/** UX review 11: why only pause and delete are open: not verified yet, or not managed now. */
+/**
+ * Why the business's offers are limited: a draft's creator writes drafts only; a role holder can
+ * only pause and delete while the business is not verified yet, or not managed now (UX review 11).
+ */
 export function unmanagedNoticeOf(
   business: ProviderBusiness,
-): "wp.catalog.unmanaged" | "wp.catalog.notManaged" {
-  return business.verificationStatus === VERIFIED
-    ? "wp.catalog.notManaged"
-    : "wp.catalog.unmanaged";
+): "wp.catalog.unmanaged" | "wp.catalog.notManaged" | "wp.catalog.draftsOnly" | null {
+  // One place decides it, as `publishOf` does for the cards: a draft's creator is told whatever
+  // the business's status (architect hook review of BUG-020/021, MINOR 2).
+  if (business.roles.includes(DRAFT_CREATOR)) return "wp.catalog.draftsOnly";
+  if (business.verificationStatus !== VERIFIED) return "wp.catalog.unmanaged";
+  return business.managementStatus === MANAGED ? null : "wp.catalog.notManaged";
 }
 
 /** S-77: whether the person may open a branch's own page; a catalog editor has only the catalog. */
@@ -60,12 +78,12 @@ export function canOpenBranch(business: ProviderBusiness): boolean {
 /** D-E8: whether the offer's category still takes offers; unknown until it is read. */
 export type CategoryUse = "open" | "closed" | "unknown";
 
-/** Each action a card shows; `publish` is "owner-only" when the person can't publish. */
+/** Each action a card shows; `publish` is "after-verification" when the person can't publish. */
 export type CardActions = {
   confirmPrice: boolean;
   confirmDetails: boolean;
   saveStock: boolean;
-  publish: "yes" | "owner-only" | "no";
+  publish: "yes" | "after-verification" | "no";
   pause: boolean;
   remove: boolean;
 };
@@ -86,8 +104,7 @@ export function cardActionsOf(
 ): CardActions {
   // SUSPENDED: read only, delete refused too (D-E6).
   if (offer.status === SUSPENDED) return NONE;
-  const canEdit = rights.canEdit;
-  const canWrite = canEdit && rights.isManaged;
+  const { canEdit, canWrite } = rights;
   return {
     confirmPrice: canWrite && offer.price.freshness !== FRESH,
     confirmDetails:
@@ -99,13 +116,17 @@ export function cardActionsOf(
   };
 }
 
-/** A draft or paused offer, in a category that takes offers; an ended one renews first. */
+/**
+ * A draft or paused offer, in a category that takes offers; an ended one renews first. A draft's
+ * creator is told why it can't publish (E-UX8), whatever the business's status.
+ */
 function publishOf(
   offer: ProviderOffer,
   rights: CatalogRights,
   category: CategoryUse,
 ): CardActions["publish"] {
   const isPublishable = offer.status === DRAFT || offer.status === PAUSED;
-  if (!isPublishable || !rights.canEdit || !rights.isManaged || category === "closed") return "no";
-  return rights.canPublish ? "yes" : "owner-only";
+  if (!isPublishable || !rights.canEdit || category === "closed") return "no";
+  if (!rights.canPublish) return "after-verification";
+  return rights.isManaged ? "yes" : "no";
 }

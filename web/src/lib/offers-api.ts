@@ -11,12 +11,12 @@ import { type PriceType } from "@/lib/price-types";
 export const OFFERS_PATH = "/v1/provider/offers";
 /** API-50.3's page size: a branch holds at most 1,000 offers (D-E11). */
 export const OFFER_PAGE_SIZE = 50;
+/** API-50.3 refuses a longer search (OfferService.MaxQueryLength). */
+export const OFFER_QUERY_MAX_LENGTH = 60;
 
 export const DRAFT = "DRAFT";
 export const PUBLISHED = "PUBLISHED";
 export const PAUSED = "PAUSED";
-/** API-50.3 refuses a longer search (OfferService.MaxQueryLength). */
-export const OFFER_QUERY_MAX_LENGTH = 60;
 
 export const EXPIRED = "EXPIRED";
 export const SUSPENDED = "SUSPENDED";
@@ -28,6 +28,10 @@ export const SERVICE = "SERVICE";
 
 /** 01 §5.3's stock values, in the order the page offers them. */
 export const STOCK_STATUSES = ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK", "ON_ORDER", "UNKNOWN"];
+/** 01 §3.3: "Not sure" is what an unset stock reads as, never a status to save (UX review 12). */
+export const UNKNOWN_STOCK = "UNKNOWN";
+/** The statuses a provider may save: the list's stock control and the editor's. */
+export const STOCK_CHOICES = STOCK_STATUSES.filter((value) => value !== UNKNOWN_STOCK);
 
 export const STALE_PRICE = "STALE_PRICE";
 export const STALE_STOCK = "STALE_STOCK";

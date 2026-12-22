@@ -1,5 +1,20 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { ScriptedApi, signedIn, type Call } from "./scripted-api";
+import { expect, test, type Page } from "@playwright/test";
+import {
+  BRANCH_ID,
+  branchReadsOf,
+  BUSINESS_ID,
+  CATALOG_PATH,
+  fan,
+  NO_STORE,
+  openCatalog,
+  PRIVATE_LINE,
+  PRIVATE_PINCODE,
+  QUANTITY,
+  signedInAs,
+  SKU,
+  type Watch,
+} from "./catalog-kit";
+import type { Call } from "./scripted-api";
 
 // ST-053 slice e1 (design §38.10; AC-e4 to AC-e6; security S-75, S-77, S-78, S-82): a branch's
 // catalog at a phone's width on the built site against the scripted API. 40.6b's list and 40.7
@@ -8,150 +23,7 @@ import { ScriptedApi, signedIn, type Call } from "./scripted-api";
 // in the URL or logged. No request may reach 40.7 or the schedule (S-77), and every answer is
 // no-store, as the API sends it (S-82).
 
-const BUSINESS_ID = "0193b000-0000-7000-8000-0000000000b1";
-const BRANCH_ID = "0193b000-0000-7000-8000-0000000000c1";
-const PRIVATE_LINE = "14, 2nd Cross, Ejipura";
-const PRIVATE_PINCODE = "560047";
-const privateAddress = {
-  line1: PRIVATE_LINE,
-  line2: null,
-  landmark: null,
-  pincode: PRIVATE_PINCODE,
-};
-const SKU = "FAN-SKU-77";
-const QUANTITY = 4321;
 const SEARCHED = "hill-secret";
-const NO_STORE = { "Cache-Control": "no-store" };
-
-const business = (roles: string[]) => ({
-  id: BUSINESS_ID,
-  displayName: "Lakshmi Stores",
-  displayNameKn: null,
-  primaryCategoryId: "category-1",
-  categoryIds: ["category-1"],
-  description: null,
-  website: null,
-  verificationStatus: "VERIFIED",
-  publicationStatus: "PUBLISHED",
-  managementStatus: "MANAGED",
-  operationalStatus: "ACTIVE",
-  operationalReasonCode: null,
-  reopensOn: null,
-  branchCount: 1,
-  publishedBranchCount: 1,
-  roles,
-  permissions: roles.includes("OWNER") ? ["business.profile.edit"] : [],
-  version: 1,
-});
-
-const summary = {
-  id: BRANCH_ID,
-  name: "Jayanagar",
-  nameKn: null,
-  status: "PUBLISHED",
-  locationType: "SERVICE_AREA_ONLY",
-  localityName: "Jayanagar",
-  version: 4,
-  publishBlockers: [],
-  hasHours: true,
-  locationReview: null,
-  liveStatus: null,
-  privateAddress,
-};
-
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-
-const fan = (extra: Record<string, unknown> = {}) => ({
-  id: "0193b000-0000-7000-8000-0000000000d1",
-  branchId: BRANCH_ID,
-  businessId: BUSINESS_ID,
-  catalogItemId: "0193b000-0000-7000-8000-0000000000e1",
-  kind: "PRODUCT",
-  categoryId: "category-1",
-  title: "Ceiling fan",
-  titleKn: null,
-  titleOverride: null,
-  titleOverrideKn: null,
-  brand: "Breeze",
-  model: "Hill 1200",
-  gtin: null,
-  attributes: {},
-  description: null,
-  descriptionKn: null,
-  sku: SKU,
-  status: "PUBLISHED",
-  price: {
-    type: "FIXED",
-    amount: 2499,
-    maxAmount: null,
-    unit: null,
-    unitKn: null,
-    minHours: null,
-    mrp: null,
-    confirmedAt: daysAgo(10),
-    freshness: "AGING",
-  },
-  stock: { status: "IN_STOCK", quantity: QUANTITY, confirmedAt: daysAgo(1), freshness: "FRESH" },
-  serviceDetails: null,
-  batches: [],
-  validUntil: null,
-  publishedAt: daysAgo(30),
-  version: 5,
-  createdAt: daysAgo(30),
-  updatedAt: daysAgo(1),
-  ...extra,
-});
-
-async function signedInAs(context: BrowserContext, roles: string[]): Promise<ScriptedApi> {
-  await context.addInitScript(() => localStorage.setItem("itsnearby.signedIn", "1"));
-  const owner = business(roles);
-  const api = new ScriptedApi()
-    .on("POST /v1/auth/token/refresh", () => ({ status: 200, body: signedIn("access-1") }))
-    .on("GET /v1/provider/businesses", () => ({
-      status: 200,
-      body: { items: [{ ...owner, name: owner.displayName, nameKn: null }] },
-    }))
-    .on(`GET /v1/provider/businesses/${BUSINESS_ID}`, () => ({ status: 200, body: owner }))
-    .on(`GET /v1/provider/businesses/${BUSINESS_ID}/branches`, () => ({
-      status: 200,
-      headers: NO_STORE,
-      body: { items: [summary] },
-    }))
-    // Never asked for (S-77): here so a request would find the address, not a 401.
-    .on(`GET /v1/provider/branches/${BRANCH_ID}`, () => ({
-      status: 200,
-      body: { ...summary, businessId: BUSINESS_ID, privateAddress },
-    }))
-    .on("GET /v1/categories/category-1", () => ({
-      status: 200,
-      body: {
-        id: "category-1",
-        name: "Fans",
-        profile: { isDirectoryOnly: false, isRestricted: false, isStockTracked: true },
-      },
-    }));
-  await api.attach(context);
-  return api;
-}
-
-/** What the page logged, every URL it asked for, and each offers answer's Cache-Control. */
-type Watch = { consoleLines: string[]; urls: string[]; offerCaching: string[] };
-
-async function openCatalog(context: BrowserContext, path: string): Promise<[Page, Watch]> {
-  const page = await context.newPage();
-  const watch: Watch = { consoleLines: [], urls: [], offerCaching: [] };
-  page.on("console", (message) => watch.consoleLines.push(message.text()));
-  page.on("request", (request) => watch.urls.push(request.url()));
-  page.on("response", (response) => {
-    if (
-      new URL(response.url()).pathname.includes("/offers") &&
-      response.request().method() !== "OPTIONS"
-    )
-      watch.offerCaching.push(response.headers()["cache-control"] ?? "");
-  });
-  await page.goto(path);
-  return [page, watch];
-}
 
 /** S-82: what the page may draw, and what it must never keep, put in the URL or log. */
 async function expectNothingKept(page: Page, watch: Watch, keys: string[]) {
@@ -177,9 +49,7 @@ async function expectNothingKept(page: Page, watch: Watch, keys: string[]) {
   expect(watch.offerCaching.length).toBeGreaterThan(0);
   expect(new Set(watch.offerCaching)).toEqual(new Set(["no-store"]));
   // S-77: neither the branch (40.7) nor its schedule was asked for.
-  const branch = `/v1/provider/branches/${BRANCH_ID}`;
-  const reads = watch.urls.map((url) => new URL(url).pathname);
-  expect(reads.filter((path) => path === branch || path === `${branch}/schedule`)).toEqual([]);
+  expect(branchReadsOf(watch)).toEqual([]);
 }
 
 test.use({ viewport: { width: 360, height: 740 } });
@@ -207,8 +77,7 @@ test("AC-e4 to AC-e6: an owner confirms a price, saves stock and filters, nothin
           : fan({ ...current, version: 7, stock: { ...current.stock, status: stockStatus } });
       return { status: 200, headers: NO_STORE, body: current };
     });
-  const path = `/provider/b/${BUSINESS_ID}/branches/${BRANCH_ID}/catalog`;
-  const [page, watch] = await openCatalog(context, path);
+  const [page, watch] = await openCatalog(context, CATALOG_PATH);
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Jayanagar");
   const row = page.getByRole("row").filter({ hasText: "Ceiling fan" });
@@ -254,7 +123,10 @@ test("S-77: a catalog editor goes from the branches to the catalog, never the br
 
   await page.getByRole("link", { name: "Jayanagar" }).click();
   await expect(page).toHaveURL(new RegExp(`/branches/${BRANCH_ID}/catalog$`));
-  await expect(page.getByText(/Only the business owner can publish/)).toBeVisible();
+  // BUG-020: a catalog editor may publish; only a draft's creator waits for verification.
+  await page.locator(".catalog-more summary").click();
+  await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
+  await expect(page.getByText(/ownership is verified/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Back to branches" })).toBeVisible();
   await expectNothingKept(page, watch, []);
 });
