@@ -233,7 +233,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             WHERE history.claim_id = @claimId AND claim.claimant_user_id = @caller
             ORDER BY history.occurred_at, history.id;
 
-            SELECT evidence.id, evidence.evidence_type AS evidenceType, evidence.status,
+            SELECT evidence.id, evidence.evidence_type AS evidenceType, {EvidenceRules.ClaimantStatusSql} AS status,
                    evidence.reference_ciphertext IS NOT NULL AS hasReference, evidence.created_at AS createdAt
             FROM provider.claim_evidence evidence
             JOIN provider.claims claim ON claim.id = evidence.claim_id

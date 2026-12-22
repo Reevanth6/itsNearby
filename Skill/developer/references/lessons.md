@@ -1311,3 +1311,8 @@ developer got wrong, and the check that would have caught it.
 - **What a button sends is in its description.** Check: when a form sends things chosen elsewhere on the page (files,
   a selection), the line naming them is the button's `aria-describedby`, and the test asserts
   `toHaveAccessibleDescription`. *(UX review of ST-093 slice w, 2026-12-22, W-UX1)*
+- **A screen that starts showing a field is checked for what the field tells.** Check: when a page draws data an API
+  already returned, read the requirement on what may be disclosed for each status and reason of the record
+  (PROV-03.1 here), and enforce it in the API from a source that later moves don't overwrite, with a test after such
+  a move. *(security review of ST-093 slice w, 2026-12-22, S-5: a suspected-fraud rejection showed which file wasn't
+  believed, and the claim's own reason is replaced when an appeal is denied)*

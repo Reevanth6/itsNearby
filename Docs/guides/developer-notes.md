@@ -878,8 +878,9 @@ Remove a story's section once its items are done.
   claim takes files: under review a claim can hold more than 5 in all. The appeal's attempt key is
   `JSON.stringify([reason, sortedIds])`. The case page's marks come from `appealMarksOf` (an id that isn't a
   string, or a replica without `evidenceIds`, marks nothing).
-- **Open for the owner:** security S-5, whether a REJECTED claim shows each file's review status when the reason is
-  `SUSPECTED_FRAUD` (PROV-03.1). If not, the API drops it (`ClaimDto`), which also covers Android.
+- **A claim ever rejected for `SUSPECTED_FRAUD` gives the claimant every file as `SUBMITTED`** (DEC-068, security
+  S-5): `EvidenceRules.ClaimantStatusSql`, read from the history, as an appeal's decision replaces
+  `decision_reason_code`. Any new read of `claim_evidence.status` for a claimant goes through it.
 - **Open, from the UX review of slice w:** W-UX8, an appeal or a reply sent while a file is still uploading goes
   without that file, and an appeal can't be added to later; W-UX9, English fallbacks on a Kannada page carry no
   `lang="en"` (every string deferred with `english…[…]`, not only these).
