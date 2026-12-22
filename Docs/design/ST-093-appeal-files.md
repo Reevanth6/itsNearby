@@ -105,7 +105,7 @@ succeeds).
 
 - Body: `{ reason (20–2000), evidenceIds?: uuid[] }`. Duplicates are removed first (as the reply does), then at most
   5 ids remain; each must be a file of this claim since the rejection with `purged_at IS NULL`, read under the
-  claimant lock and the claim's `FOR UPDATE`; otherwise `422 validation_failed`, the same answer for an unknown id
+  claimant lock and the claim's `FOR UPDATE`; otherwise `400 validation_failed` (the project's validation answer, as the reply's `evidenceIds`), the same answer for an unknown id
   and for another claimant's file (no hint that it exists). Missing or empty is an appeal with no files (DEC-065
   item 3). The ids are stored sorted.
 - Migration `0066_claim_appeal_evidence.sql`: `ALTER TABLE provider.claim_appeals ADD COLUMN evidence_ids uuid[]
@@ -139,10 +139,10 @@ Attach on REJECTED appealable (201), not appealable (window passed, already appe
 cap counts only files since the rejection (5 old + 5 new ok, the 6th new refused), and an INFO_REQUESTED claim's only
 files since the request; a DRAFT still 5 in all; removal of a file since the
 rejection (204), of an older one (422), after a view (409), on APPEALED (422); appeal with ids (stored sorted, audited
-count), duplicates collapsed, an old file's id, a purged id, another claimant's file id (the same 422), 6 distinct ids
-(422), with none (201); the 422 for `evidenceIds` through the generated OpenAPI's request type; the stamp dates a new file with the claim's
+count), duplicates collapsed, an old file's id, a purged id, another claimant's file id (the same 400), 6 distinct ids
+(400, refused for its size), with none (201); the stamp dates a new file with the claim's
 date; the race tests of §4.3; the case read carries the appeal's ids. BOLA: another claimant's claim id
-gives 404 on attach, remove and appeal; another claimant's file id inside an appeal gives 422 (above).
+gives 404 on attach, remove and appeal; another claimant's file id inside an appeal gives 400 (above).
 
 ## 5. Web (slice w, one PR)
 
@@ -188,7 +188,7 @@ gives 404 on attach, remove and appeal; another claimant's file id inside an app
 Assets: claim evidence (personal and business documents). New entry: evidence on a REJECTED claim. Threats: adding
 files to a claim one can't appeal (refused by `appealable` under the lock); a claim turned down for SUSPECTED_FRAUD
 gathering more uploads (bounded: 5 per rejection, 20 uploads a day per user, a different admin decides); naming
-another claim's files (422, the same answer whether or not the file exists); keeping files past retention (§4.3, dated with the claim);
+another claim's files (400, the same answer whether or not the file exists); keeping files past retention (§4.3, dated with the claim);
 a reviewer missing the new files (marked). Logs and audit carry ids and counts only.
 
 ## 9. Open items (not blocking)

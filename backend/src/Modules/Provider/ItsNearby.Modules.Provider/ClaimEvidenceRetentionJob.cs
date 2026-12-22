@@ -2,6 +2,7 @@ using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
@@ -14,8 +15,8 @@ namespace ItsNearby.Modules.Provider;
 /// under the claimant lock that attach takes: the encrypted reference is removed and <c>purged_at</c> set, and the
 /// files no unpurged row holds go to Media in one ClaimEvidencePurged per claimant (Media deletes the objects).
 /// </summary>
-public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review, IAuditLog audit)
-    : IJobHandler
+public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review, IAuditLog audit,
+    ILogger<ClaimEvidenceRetentionJob> logger) : IJobHandler
 {
     public const string JobTypeName = "provider.claim-evidence-retention";
     public const int BatchSize = 100;
@@ -24,7 +25,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
     public static readonly RecurringJob Schedule = new(JobTypeName, TimeSpan.FromDays(1));
 
     /// <summary>Claims whose evidence has a retention time (SM-02 end states).</summary>
-    private static readonly string[] ClosedStatuses =
+    internal static readonly string[] ClosedStatuses =
     [
         ClaimStatuses.Approved, ClaimStatuses.Rejected, ClaimStatuses.Withdrawn, ClaimStatuses.Revoked,
         ClaimStatuses.Expired
@@ -41,15 +42,20 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
             """, new { mediaAssetId }, transaction, cancellationToken: ct));
 
     /// <remarks>
-    /// The stamp's row locks are held through the purges below, which wait on claimant locks. That is safe while no
-    /// path writes a row the stamp may lock under a claimant lock (CS-45). Attach only inserts. The claimant's
-    /// removal (<see cref="ClaimEvidenceRemoval"/>) deletes under one, but only a DRAFT's rows or rows added since the
-    /// last information request: neither has a retention date or gets one, so the stamp never locks them. A path that
-    /// changes a decided claim's rows must not run under the claimant lock.
+    /// BUG-020 (CS-45): the job never waits on a lock while it holds rows. The stamp's row locks last to the commit,
+    /// and the claimant's paths and the moderator's decision take claimant locks, claim rows and evidence rows in
+    /// their own orders, so the stamp skips a row another transaction holds (dated on the next run) and the purge
+    /// only tries each claimant's lock (a busy claimant waits for the next run). The one wait left is the purge's
+    /// own update, on rows of a claimant whose lock it holds, of closed claims; no path holding such a row waits on
+    /// the job. A skipped claimant is counted in the log; the oldest due row's age is a gauge
+    /// (<see cref="ClaimEvidenceRetentionGauge"/>), so a backlog or a claimant skipped day after day shows.
     /// </remarks>
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {
-        await StampAsync(job, ct);
+        var heldRows = await StampAsync(job, ct);
+        if (heldRows > 0)
+            logger.LogInformation("Claim evidence retention left {HeldRows} held rows to date on the next run",
+                heldRows);
         var claimants = (await job.Connection.QueryAsync<Guid>(new CommandDefinition("""
             SELECT DISTINCT claim.claimant_user_id
             FROM (SELECT claim_id FROM provider.claim_evidence
@@ -58,19 +64,30 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
             JOIN provider.claims claim ON claim.id = due.claim_id
             ORDER BY claim.claimant_user_id
             """, new { batchSize = BatchSize }, job.Transaction, cancellationToken: ct))).ToList();
-        foreach (var claimant in claimants) await PurgeAsync(job, claimant, ct);
+        var skipped = 0;
+        foreach (var claimant in claimants)
+            if (!await PurgeAsync(job, claimant, ct)) skipped++;
+        if (skipped > 0)
+            logger.LogInformation("Claim evidence retention left {SkippedClaimants} busy claimants for the next run",
+                skipped);
     }
 
     /// <summary>
     /// Dates every closed claim's unpurged evidence, and undates a claim an appeal reopened. A row whose date is
-    /// already right isn't written. A closed claim with no history row for its status (none should exist) falls
-    /// back to its decision or last change, so it is never kept for good. Evidence is a few rows per claim, so
-    /// this reads every unpurged row once a day (bound it, or date at the move, before growth volume; ADR-02).
+    /// already right isn't written, nor locked: the CTE, run once (<c>MATERIALIZED</c>), picks only rows whose date
+    /// changes and locks them <c>FOR NO KEY UPDATE SKIP LOCKED</c> (a view's foreign key can still take its key
+    /// share; a row another transaction holds is left for the next run, BUG-020), and the update joins on the id
+    /// alone, so it writes only rows the CTE holds and never waits. A row left undated a day is safe: the purge
+    /// checks the claim's status again under the claimant lock. A closed claim with no history row for its status
+    /// (none should exist) falls back to its decision or last change, so it is never kept for good. Evidence is a
+    /// few rows per claim, so this reads every unpurged row once a day (bound it, or date at the move, before
+    /// growth volume; ADR-02).
     /// </summary>
-    private Task StampAsync(JobExecution job, CancellationToken ct) =>
-        job.Connection.ExecuteAsync(new CommandDefinition("""
-            WITH dated AS (
-              SELECT evidence.id,
+    /// <returns>How many rows needed a new date but were held by another transaction (security ST-093 S-1).</returns>
+    private Task<long> StampAsync(JobExecution job, CancellationToken ct) =>
+        job.Connection.ExecuteScalarAsync<long>(new CommandDefinition("""
+            WITH due AS (
+              SELECT evidence.id, evidence.retention_until AS current_until,
                      CASE WHEN claim.status = ANY(@closedStatuses) THEN
                        coalesce((SELECT max(history.occurred_at) FROM provider.claim_status_history history
                                  WHERE history.claim_id = claim.id AND history.to_status = claim.status),
@@ -83,10 +100,20 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
                      END AS retention_until
               FROM provider.claim_evidence evidence
               JOIN provider.claims claim ON claim.id = evidence.claim_id
-              WHERE evidence.purged_at IS NULL)
-            UPDATE provider.claim_evidence evidence SET retention_until = dated.retention_until
-            FROM dated
-            WHERE evidence.id = dated.id AND evidence.retention_until IS DISTINCT FROM dated.retention_until
+              WHERE evidence.purged_at IS NULL),
+            dated AS MATERIALIZED (
+              SELECT evidence.id, due.retention_until
+              FROM provider.claim_evidence evidence
+              JOIN due ON due.id = evidence.id
+              WHERE due.current_until IS DISTINCT FROM due.retention_until
+              FOR NO KEY UPDATE OF evidence SKIP LOCKED),
+            updated AS (
+              UPDATE provider.claim_evidence evidence SET retention_until = dated.retention_until
+              FROM dated
+              WHERE evidence.id = dated.id
+              RETURNING evidence.id)
+            SELECT (SELECT count(*) FROM due WHERE due.current_until IS DISTINCT FROM due.retention_until)
+                   - (SELECT count(*) FROM updated)
             """, new
         {
             closedStatuses = ClosedStatuses, rejectedDays = review.RejectedRetentionDays,
@@ -94,12 +121,13 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
         }, job.Transaction, cancellationToken: ct));
 
     /// <summary>
-    /// One claimant's due evidence. The claimant lock first (the order of attach), then the rows, checked again
-    /// under it: a claim reopened since the stamp keeps its evidence.
+    /// One claimant's due evidence, false when their lock is busy (left for the next run, BUG-020). The claimant lock
+    /// first (the order of attach), then the rows, checked again under it: a claim reopened since the stamp keeps
+    /// its evidence.
     /// </summary>
-    private async Task PurgeAsync(JobExecution job, Guid claimant, CancellationToken ct)
+    private async Task<bool> PurgeAsync(JobExecution job, Guid claimant, CancellationToken ct)
     {
-        await ProviderLocks.LockClaimantAsync(job.Connection, job.Transaction, claimant, ct);
+        if (!await ProviderLocks.TryLockClaimantAsync(job.Connection, job.Transaction, claimant, ct)) return false;
         var purged = (await job.Connection.QueryAsync<PurgedEvidence>(new CommandDefinition("""
             WITH purged AS (
               UPDATE provider.claim_evidence evidence
@@ -123,10 +151,11 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
         // A fixed order, so a retried run publishes the same payload (the uuid text order, as Postgres sorts it).
         var released = purged.Where(evidence => evidence.IsReleased).Select(evidence => evidence.MediaAssetId!.Value)
             .Distinct().OrderBy(id => id.ToString(), StringComparer.Ordinal).ToList();
-        if (released.Count == 0) return;
+        if (released.Count == 0) return true;
         await outbox.WriteAsync(job.Connection, job.Transaction, ProviderEvents.ClaimEvidencePurged, ClaimAggregate,
             // A scheduled run has no correlation id: the job itself is the cause.
             claimant, new ClaimEvidencePurgedPayload(claimant, released), job.Id);
+        return true;
     }
 
     /// <summary>ARC-05.1 / OD-11: what the retention removed, by no person, in the purge's transaction.</summary>

@@ -141,8 +141,34 @@ public static class EvidenceRules
         new("PRESENCE", ["STOREFRONT_PHOTO"])
     ];
 
-    /// <summary>At most this many evidence items on one claim (design §6).</summary>
-    public const int MaximumPerClaim = 5;
+    /// <summary>
+    /// At most this many evidence items in one submission (PROV-02.3): a draft's, a reply's since its information
+    /// request, or an appeal's since the rejection (ST-093, DEC-065).
+    /// </summary>
+    public const int MaximumPerSubmission = 5;
+
+    /// <summary>
+    /// ST-093 (DEC-065): when the claim's current round of files began, so a round counts and removes only its own:
+    /// an INFO_REQUESTED or REJECTED claim's latest move into that status (the request, or the rejection); NULL for
+    /// any other status (a draft's files are one round). Reads the alias <c>claim</c>. The history row's time is the
+    /// database's <c>now()</c> and a file's <c>created_at</c> is <c>clock_timestamp()</c> after the claim lock
+    /// (<c>ClaimEvidenceService</c>), so a file attached just after the move is never placed before it. A claim with
+    /// no such row (none should exist) falls back to its creation.
+    /// </summary>
+    public const string RoundStartedAtSql = """
+        CASE WHEN claim.status IN ('INFO_REQUESTED', 'REJECTED') THEN
+          coalesce((SELECT max(history.occurred_at) FROM provider.claim_status_history history
+                    WHERE history.claim_id = claim.id AND history.to_status = claim.status), claim.created_at)
+        END
+        """;
+
+    /// <summary>
+    /// True when the claimant may add or remove files in the claim's current round (API-40.19, API-40.19b): a draft,
+    /// a claim asked for more, or a rejected one they can still appeal (ST-093).
+    /// </summary>
+    public static bool IsOpenRound(string status, bool isAppealable) =>
+        status is ClaimStatuses.Draft or ClaimStatuses.InfoRequested
+        || (status == ClaimStatuses.Rejected && isAppealable);
 
     /// <summary>True when the attached types hold one of each required group (API-40.20).</summary>
     public static bool AreMetBy(IReadOnlyCollection<string> attachedTypes) =>

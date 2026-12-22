@@ -21,11 +21,6 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private const string ClaimEvidencePurpose = "CLAIM_EVIDENCE";
     private const string ReadyStatus = "READY";
 
-    /// <summary>
-    /// Claims a claimant may still add evidence to: before submit, and when asked for more (slice 3).
-    /// </summary>
-    private static readonly string[] EditableStatuses = [ClaimStatuses.Draft, ClaimStatuses.InfoRequested];
-
     private readonly IIdGenerator ids = dependencies.Ids;
     private readonly IClock clock = dependencies.Clock;
 
@@ -49,16 +44,15 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         if (asset.Purpose != ClaimEvidencePurpose || asset.ProcessingStatus != ReadyStatus
             || !EvidenceTypes.AcceptsMimeType(request.EvidenceType!, asset.MimeType))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
-        var claim = await connection.QuerySingleOrDefaultAsync<EditableClaim>(new CommandDefinition("""
-            SELECT status, business_id AS businessId FROM provider.claims
-            WHERE id = @claimId AND claimant_user_id = @caller FOR UPDATE
-            """, new { claimId, caller }, transaction, cancellationToken: ct));
+        var claim = await LockEditableClaimAsync(connection, transaction, caller, claimId, ct);
         if (claim is null) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.NotFound);
-        var (status, businessId) = claim;
-        if (!EditableStatuses.Contains(status)) return Result<ClaimEvidenceDto>.Fail(ProviderErrors.InvalidTransition);
+        var businessId = claim.BusinessId;
+        if (!EvidenceRules.IsOpenRound(claim.Status, claim.IsAppealable))
+            return Result<ClaimEvidenceDto>.Fail(ProviderErrors.InvalidTransition);
         if (await ClaimEvidenceRetentionJob.IsPurgedAsync(connection, transaction, asset.Id, ct))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
-        if (await AttachProblemAsync(connection, transaction, claimId, asset.Id, ct) is { } conflict)
+        var target = new AttachTarget(claimId, asset.Id, claim.RoundStartedAt);
+        if (await AttachProblemAsync(connection, transaction, target, ct) is { } conflict)
             return Result<ClaimEvidenceDto>.Fail(conflict);
 
         var evidenceId = ids.NewId();
@@ -167,15 +161,38 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         }, scope.Transaction, cancellationToken: ct));
     }
 
+    /// <summary>
+    /// The claim, locked after the claimant (the order of every claim path), with what decides whether a file may
+    /// join it: its status, whether it can still be appealed, and when its current round began (ST-093).
+    /// </summary>
+    private Task<EditableClaim?> LockEditableClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid caller, Guid claimId, CancellationToken ct) =>
+        connection.QuerySingleOrDefaultAsync<EditableClaim?>(new CommandDefinition($"""
+            SELECT claim.status, claim.business_id AS businessId, {ClaimAppeals.IsAppealableSql} AS isAppealable,
+                   {EvidenceRules.RoundStartedAtSql} AS roundStartedAt
+            FROM provider.claims claim
+            WHERE claim.id = @claimId AND claim.claimant_user_id = @caller
+            FOR UPDATE OF claim
+            """, new { claimId, caller, appealWindowDays = dependencies.Review.AppealWindowDays }, transaction,
+            cancellationToken: ct));
+
+    /// <summary>
+    /// A file already on the claim (in any round) is refused; the limit counts the current round only: a draft's
+    /// every file, a reply's or an appeal's since its round began (PROV-02.3, DEC-065). Counted under the claim lock,
+    /// and the retention job never deletes rows, so the count holds until this commits.
+    /// </summary>
     private static async Task<Error?> AttachProblemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid claimId, Guid mediaId, CancellationToken ct)
+        AttachTarget target, CancellationToken ct)
     {
         var attached = await connection.QuerySingleAsync<AttachedCount>(new CommandDefinition("""
-            SELECT count(*) AS total, count(*) FILTER (WHERE media_asset_id = @mediaId) AS sameFile
+            SELECT count(*) FILTER (WHERE CAST(@roundStartedAt AS timestamptz) IS NULL
+                                       OR created_at > @roundStartedAt) AS inRound,
+                   count(*) FILTER (WHERE media_asset_id = @mediaId) AS sameFile
             FROM provider.claim_evidence WHERE claim_id = @claimId
-            """, new { claimId, mediaId }, transaction, cancellationToken: ct));
+            """, new { target.ClaimId, target.MediaId, target.RoundStartedAt }, transaction,
+            cancellationToken: ct));
         if (attached.SameFile > 0) return ProviderErrors.EvidenceAttached;
-        return attached.Total >= EvidenceRules.MaximumPerClaim ? ProviderErrors.EvidenceLimit : null;
+        return attached.InRound >= EvidenceRules.MaximumPerSubmission ? ProviderErrors.EvidenceLimit : null;
     }
 
     private static Error? RequestProblem(AttachEvidenceRequest request)
@@ -211,11 +228,13 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private sealed record SubmitScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
         Guid ClaimId, Guid BusinessId);
 
-    private sealed record EditableClaim(string Status, Guid BusinessId);
+    private sealed record EditableClaim(string Status, Guid BusinessId, bool IsAppealable, DateTime? RoundStartedAt);
+
+    private sealed record AttachTarget(Guid ClaimId, Guid MediaId, DateTime? RoundStartedAt);
 
     private sealed record SubmittedClaim(string Status, string ClaimType);
 
-    private sealed record AttachedCount(long Total, long SameFile);
+    private sealed record AttachedCount(long InRound, long SameFile);
 }
 
 /// <summary>The claim review settings ("Provider:Claims").</summary>

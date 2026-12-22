@@ -848,6 +848,29 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-093 files in an appeal (design approved with changes, DEC-065; backend slice b on `st-093-appeal-files`, 2026-12-22)
+
+- **Each round of files has its own 5** (PROV-02.3, DEC-065): a DRAFT counts every file, an INFO_REQUESTED claim the
+  files since the latest request, a REJECTED one the files since the rejection (`EvidenceRules.RoundStartedAtSql`,
+  the latest history row into the claim's status). A claim can hold more than 5 files in all now; the web's and
+  Android's "n of 5" must count the round (slices w and a).
+- **A rejected claim takes files only while `appealable`**, and the appeal names them (`evidenceIds`, stored sorted
+  in `claim_appeals.evidence_ids`, migration 0066). The server hashes the raw body for idempotency, so the clients
+  must send the ids sorted and key an attempt on the reason and the ids (design §4.7).
+- **Deploy order:** the backend on every replica before the web and Android: an old replica ignores `evidenceIds`
+  and answers 201 with the files dropped (design §7).
+- **The retention job never waits while it holds rows** (BUG-020): the stamp skips a row someone holds
+  (`SKIP LOCKED`) and the purge only tries each claimant's lock, leaving busy ones for the next daily run. A test
+  that needs the job to purge must not hold that claimant's lock. Two gauges, `provider_claim_evidence_oldest_due_seconds`
+  (due, not purged) and `…_oldest_undated_seconds` (a closed claim not yet dated, security S-1), feed the P3 alert
+  `claim-evidence-retention-late`; the job logs counts of busy claimants and held rows, never ids.
+- **Open for the owner:** security S-3, attach and remove in a loop (two audit rows a cycle): accept, or a per-user
+  limit in the backlog.
+- **Test data:** `ClaimRetentionTests`' `MoveAsync` and `ClaimSteps.DecideAsync` date the decision back but not the
+  files, so with a decision in the past the claim's files count as added after it. Date the decision `TimeSpan.Zero`
+  when a test needs files from before the rejection.
+- **Open:** the web and console (slice w) and Android (slice a).
+
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b, the m2b fixes and m3c merged, #157, #161, #164, #167, #168, #170, #172, #173 and #175, 2026-12-22)
 
 - **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,

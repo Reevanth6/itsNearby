@@ -571,7 +571,9 @@ CREATE TABLE provider.claim_appeals (
   id uuid PRIMARY KEY, claim_id uuid NOT NULL REFERENCES provider.claims(id), appellant_user_id uuid NOT NULL,
   reason text NOT NULL CHECK (char_length(reason) BETWEEN 20 AND 2000),
   status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','UPHELD','DENIED','WITHDRAWN')),
-  decided_by uuid, decided_at timestamptz, decision_note text, [std]);
+  decided_by uuid, decided_at timestamptz, decision_note text,
+  evidence_ids uuid[] NOT NULL DEFAULT '{}',   -- files the appeal sent, attached since the rejection (ST-093, DEC-065)
+  [std]);
 CREATE UNIQUE INDEX ux_appeal_one_open ON provider.claim_appeals(claim_id) WHERE status='OPEN';
 
 CREATE TABLE provider.taxonomy_proposals (        -- PROV-07 free text never enters canonical taxonomy
@@ -1547,12 +1549,12 @@ Error/empty states: unpublished/suspended branch → `404 not_found` (suspended 
 | API-40.16 | `GET /v1/provider/businesses/{id}/staff`, `POST /v1/provider/businesses/{id}/invitations`, `DELETE /v1/provider/invitations/{id}`, `PATCH /v1/provider/role-assignments/{id}` (permissions), `DELETE /v1/provider/role-assignments/{id}` | P(business.staff.manage or branch.staff.manage) | POST ✓ | invite `{ phone, role, branchId?, permissions[] }` | `409 invitation_pending`; `403 forbidden` on escalation. Removing the last OWNER is rejected with `422 last_owner` in V1 (V2: via closure → UNMANAGED). |
 | API-40.17 | `GET /v1/invitations/{token}`, `POST /v1/invitations/{token}/accept`, `/decline` | C (phone must match invitee) | — | — | `200 role` / `403` mismatch / `410 expired` |
 | API-40.18 | `POST /v1/provider/claims` | C | ✓ | `{ claimType?: CLAIM_EXISTING|NEW_BUSINESS_VERIFICATION|RECLAIM_UNMANAGED, businessId? | externalPlaceId?, relationship: OWNER|AUTHORIZED_REPRESENTATIVE, note? }` | `201 ClaimDto { id, status: DRAFT, requiredEvidence[] }`; `409 claim_already_open`. `claimType` is derived from the business when absent; a value that disagrees with it is refused (ST-053 A1, DEC-059). Concurrent claims on same target → both flagged `conflict_group_id` → CONFLICT queue. |
-| API-40.19 | `POST /v1/provider/claims/{id}/evidence` | claimant | — | `{ evidenceType, mediaAssetId? (purpose CLAIM_EVIDENCE), reference? (e.g. GSTIN ^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$) }` | `201` |
-| API-40.19b | `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}` | claimant | — | — | `204`; removes an item while the claim is DRAFT, or while INFO_REQUESTED for items attached after the latest request (`EVIDENCE_REMOVED`, audited). `422 invalid_transition` otherwise; `409 conflict` once a reviewer has viewed it; `404` for another person's claim or an unknown item (ST-053 A9). |
+| API-40.19 | `POST /v1/provider/claims/{id}/evidence` | claimant | — | `{ evidenceType, mediaAssetId? (purpose CLAIM_EVIDENCE), reference? (e.g. GSTIN ^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$) }` | `201`; while the claim is DRAFT, INFO_REQUESTED, or REJECTED and still `appealable` (API-40.21); `422 invalid_transition` otherwise. At most 5 items per submission (PROV-02.3, DEC-065): a DRAFT's every item, an INFO_REQUESTED claim's since the latest request, a REJECTED claim's since the rejection; `409 conflict` beyond. |
+| API-40.19b | `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}` | claimant | — | — | `204`; removes an item while the claim is DRAFT, while INFO_REQUESTED for items attached after the latest request, or while REJECTED and `appealable` for items attached after the rejection (ST-093) (`EVIDENCE_REMOVED`, audited). `422 invalid_transition` otherwise; `409 conflict` once a reviewer has viewed it; `404` for another person's claim or an unknown item (ST-053 A9). |
 | API-40.20 | `POST /v1/provider/claims/{id}/submit`, `/withdraw` | claimant | ✓ | — | requires ≥1 evidence (Build default (provisional) policy: one document + business-phone OTP or storefront photo; A-02/OD-09) |
 | API-40.21 | `GET /v1/provider/claims`, `GET /v1/provider/claims/{id}` | claimant | — | — | `ClaimDto { id, status, target, evidence: [{id, type, status}], decisionReasonCode?, decisionNote? (REJECTED: the reviewer's note to the claimant, never a staff-only note), infoRequested?, respondBy? (INFO_REQUESTED: when the reply is due), appealable, appealBy? (REJECTED: the end of the appeal window), appealClosedReason? (REJECTED and not appealable: APPEALED, BUSINESS_VERIFIED or WINDOW_PASSED), history: [{status, at}] }` — reviewer identity hidden (ST-053 f0) |
 | API-40.22 | `POST /v1/provider/claims/{id}/respond` | claimant | — | `{ note, evidenceIds[] }` (when INFO_REQUESTED) | |
-| API-40.23 | `POST /v1/provider/claims/{id}/appeals` | claimant | ✓ | `{ reason (20–2000) }` (within 30 days of rejection — Build default (provisional)) | PROV-03 |
+| API-40.23 | `POST /v1/provider/claims/{id}/appeals` | claimant | ✓ | `{ reason (20–2000), evidenceIds?: uuid[] (≤ 5, items attached since the rejection; ST-093, DEC-065) }` (within 30 days of rejection — Build default (provisional)); `400 validation_failed` for any other id, the same for another claimant's item | PROV-03 |
 
 ### 4.11 Catalog — `/v1/provider/...`, `/v1/catalog/templates`
 
@@ -1630,7 +1632,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | # | Method & path | Auth | Purpose |
 |---|---|---|---|
 | API-90.1 | `GET /v1/admin/verification/cases?queue&status&cursor` | M/A | queue list with SLA |
-| API-90.2 | `GET /v1/admin/verification/cases/{id}` | M/A | claim, evidence (signed short-lived URLs; audit `EVIDENCE_VIEWED`), conflicts, history, risk signals |
+| API-90.2 | `GET /v1/admin/verification/cases/{id}` | M/A | claim, evidence (signed short-lived URLs; audit `EVIDENCE_VIEWED`), conflicts, history (each appeal with the `evidenceIds` it sent, ST-093), risk signals |
 | API-90.3 | `POST /v1/admin/verification/{caseId}/assign` | M/A | `{ assigneeId }` |
 | API-90.4 | `POST /v1/admin/verification/{caseId}/decision` | M (STANDARD) / A (CONFLICT, HIGH_RISK, APPEAL) ✓Idem | `{ decision: APPROVE|REJECT|REQUEST_INFO|REVOKE, reasonCode, note, evidenceDecisions:[{evidenceId, status}] }` → APPROVE grants OWNER role, sets business VERIFIED, rejects conflicting open claims with `CONFLICT_RESOLVED` reason; all audited. |
 | API-90.5 | `POST /v1/admin/claim-appeals/{id}/decision` | A ✓Idem | `{ decision: UPHELD|DENIED, note }` |

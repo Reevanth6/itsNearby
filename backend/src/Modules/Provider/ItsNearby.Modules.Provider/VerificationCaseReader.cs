@@ -57,7 +57,11 @@ public sealed record CaseMoveDto(string? From, string To, string? ReasonCode, bo
 
 public sealed record CaseResponseDto(string Note, int EvidenceCount, DateTimeOffset At);
 
-public sealed record CaseAppealDto(string Reason, string Status, DateTimeOffset At);
+/// <summary>
+/// An appeal and the files it sent with its reason (ST-093, AD-08 "new evidence"), ids of the case's evidence; empty
+/// for an appeal with none. Several appeals per claim are possible (upheld, rejected again, appealed again).
+/// </summary>
+public sealed record CaseAppealDto(string Reason, string Status, DateTimeOffset At, IReadOnlyList<Guid> EvidenceIds);
 
 /// <summary>Risk signals (design §4): codes for staff, computed at read, never shown to the claimant (S-5).</summary>
 public static class RiskSignals
@@ -249,7 +253,7 @@ internal static class CaseCoreReads
             FROM provider.claim_status_history WHERE claim_id = @claimId ORDER BY occurred_at, id;
             SELECT note, cardinality(evidence_ids), created_at
             FROM provider.claim_responses WHERE claim_id = @claimId ORDER BY created_at, id;
-            SELECT reason, status, created_at
+            SELECT reason, status, created_at, evidence_ids
             FROM provider.claim_appeals WHERE claim_id = @claimId ORDER BY created_at, id;
             SELECT note, author_user_id, created_at
             FROM provider.verification_case_notes WHERE case_id = @caseId ORDER BY created_at, id;
@@ -259,8 +263,8 @@ internal static class CaseCoreReads
                 row.Actor is { } actor && actor != core.ClaimantId, CaseCore.Utc(row.At))).ToList();
         var responses = (await reader.ReadAsync<(string Note, int EvidenceCount, DateTime At)>())
             .Select(row => new CaseResponseDto(row.Note, row.EvidenceCount, CaseCore.Utc(row.At))).ToList();
-        var appeals = (await reader.ReadAsync<(string Reason, string Status, DateTime At)>())
-            .Select(row => new CaseAppealDto(row.Reason, row.Status, CaseCore.Utc(row.At))).ToList();
+        var appeals = (await reader.ReadAsync<(string Reason, string Status, DateTime At, Guid[] EvidenceIds)>())
+            .Select(row => new CaseAppealDto(row.Reason, row.Status, CaseCore.Utc(row.At), row.EvidenceIds)).ToList();
         var staffNotes = (await reader.ReadAsync<(string Note, Guid Author, DateTime At)>())
             .Select(row => new StaffNoteDto(row.Note, row.Author, CaseCore.Utc(row.At))).ToList();
         return new CaseHistoryDto(moves, responses, appeals, staffNotes);

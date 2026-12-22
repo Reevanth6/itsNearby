@@ -417,6 +417,31 @@ groups:
         annotations:
           summary: 'Grievances are past their acknowledge or resolve date.'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#grievance-sla
+      - uid: itsnearby-claim-evidence-retention-late
+        title: Claim evidence retention late
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(provider_claim_evidence_oldest_due_seconds{job=~"(.+/)?itsnearby-worker"} or provider_claim_evidence_oldest_undated_seconds{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [172800] } }]
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P3, team: itsnearby }
+        annotations:
+          summary: 'Claim evidence has waited more than 2 days to be purged, or a closed claim more than 2 days to be dated.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#claim-evidence-retention-late
       - uid: itsnearby-database-gauges-stale
         title: Database gauges stale
         condition: C

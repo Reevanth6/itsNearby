@@ -21,9 +21,12 @@ namespace ItsNearby.IntegrationTests;
 /// Media, and a deleted account's claims and drafts (EVT-04; security review ST-050 S-7).
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifetime
+public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions OutboxJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The job's own log: a busy claimant is counted there (BUG-020).</summary>
+    private readonly RecordingLogger _retentionLog = new();
 
     public async Task InitializeAsync()
     {
@@ -107,30 +110,6 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         var attach = await AttachRawAsync(host, claim.AccessToken, secondClaim, claim.MediaId);
 
         Assert.Equal("evidence_not_ready", await AuthTestHost.ErrorCodeOf(attach));
-    }
-
-    [Fact]
-    public async Task An_attach_and_a_purge_at_once_never_leave_a_held_file_deleted()
-    {
-        await using var host = new ProviderApiTestHost(database);
-        var claim = await ClosedClaimAsync(host, "REJECTED", TimeSpan.FromDays(366));
-        var second = await host.ClaimAsync(claim.AccessToken, ClosedBusiness, "RECLAIM_UNMANAGED");
-        var secondClaim = (await ProviderApiTestHost.JsonAsync(second)).GetProperty("id").GetString()!;
-        await using var gate = await database.DataSource.OpenConnectionAsync();
-        await using var held = await gate.BeginTransactionAsync();
-        await gate.ExecuteAsync("SELECT pg_advisory_xact_lock(@lockKind, hashtext(@claimant::text))",
-            new { lockKind = ProviderLocks.ClaimantClaims, claimant = claim.ClaimantId }, held);
-
-        // CS-48: both wait on the claimant lock, so they really overlap; then one goes first.
-        var attach = AttachRawAsync(host, claim.AccessToken, secondClaim, claim.MediaId);
-        var purge = RunRetentionAsync();
-        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, gate.ProcessID, waiting: 2));
-        await held.RollbackAsync();
-        var attached = (await attach).StatusCode == HttpStatusCode.Created;
-        await purge;
-
-        Assert.NotNull(await PurgedAtAsync(claim.EvidenceId));
-        Assert.Equal(!attached, (await PurgedFilesAsync(claim.ClaimantId)).Contains(claim.MediaId));
     }
 
     [Fact]
@@ -322,12 +301,16 @@ public sealed class ClaimRetentionTests(PostgresFixture database) : IAsyncLifeti
         return (await ProviderApiTestHost.JsonAsync(created)).GetProperty("id").GetString()!;
     }
 
-    private async Task RunRetentionAsync()
-    {
-        var job = new ClaimEvidenceRetentionJob(new OutboxWriter(new UuidV7Generator()), new ClaimReviewOptions(),
-            TestAudit.Log);
-        await RunAsync(job, new { });
-    }
+    /// <summary>
+    /// One run of the job, committed. It must never wait on a claimant (BUG-020), so a run that doesn't end within
+    /// <see cref="RunLimit"/> fails the test rather than hanging it.
+    /// </summary>
+    private Task RunRetentionAsync() => RunAsync(RetentionJob(), new { }).WaitAsync(RunLimit);
+
+    private static readonly TimeSpan RunLimit = TimeSpan.FromSeconds(30);
+
+    private ClaimEvidenceRetentionJob RetentionJob() => new(new OutboxWriter(new UuidV7Generator()),
+        new ClaimReviewOptions(), TestAudit.Log, _retentionLog.For<ClaimEvidenceRetentionJob>());
 
     private async Task RunAsync(IJobHandler job, object payload)
     {
