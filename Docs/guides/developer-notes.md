@@ -1216,6 +1216,15 @@ Remove a story's section once its items are done.
     - E3b-UX-N2: Kannada "ನವೀಕರಿಸಿ" (Renew) shares its root with "updated" on the same page; fine alone, for the
       fluent reader.
     - E3b-UX-N3: a step not done carries no "(to do)"; E3-UX7 c asks only for "(done)".
+  - **The architect hook's findings on 9597d88f** (APPROVE, 2026-12-22), for the next change here:
+    - MINOR: the renew box's "price confirmed" reads `confirmed.current`, a ref, during render; it is right only
+      because the confirm also sets state. If that path ever stops setting state, keep the confirmed parts in state.
+    - MINOR: `EditView`'s start-focus effect runs once, on its first draw, and relies on `EditLoader` drawing the
+      view only after the read; say so in a comment there, or a render before the read drops the start focus.
+    - Follow-up: D-E3-10's date rule is the page's. Check, or test, that publishing an EXPIRED offer whose
+      `validUntil` is still past is refused by the API (`PublishChecks`), for a client that skips the page.
+    - Follow-up: `focusPrice` looks the price type up by input name in the whole document; scope it to the form if
+      two editors ever share a page.
   - **Open from e3a's architect follow-ups:** `useOfferEdit.ts` is 398 lines. e3b moved the publish rule and the
     shown problems out, but the rebase and notice handlers share the hook's closure; split them before the hook
     grows again.
