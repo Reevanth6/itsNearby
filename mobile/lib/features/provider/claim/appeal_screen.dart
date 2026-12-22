@@ -5,8 +5,10 @@ import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
+import '../../../core/utf16_length_limiting_formatter.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../status/status_panels.dart';
+import '../today/today_providers.dart';
 import 'claim_text.dart';
 
 // API-40.23's refusals (ClaimFollowUps.AppealAsync, ProviderErrors), matched by status and code.
@@ -21,25 +23,36 @@ const _changedCodes = {'invalid_state_transition', 'appeal_not_allowed'};
 /// How an appeal ended, for the claim screen to say.
 enum AppealOutcome { sent, changed }
 
-/// The appeal last sent, with its reason: a retry of the same reason sends its key again, and a
-/// changed reason is a new attempt (security ST-053 S-68, S-73).
-typedef _SentAppeal = ({String reason, String idempotencyKey});
+/// The appeal last sent, its reason and its files: a retry of the same two sends its key again, and
+/// changing either is a new attempt (security ST-053 S-68, S-73; ST-093 design §4.7).
+typedef _SentAppeal = ({String reason, String files, String idempotencyKey});
 
 /// SCR-MP-03's appeal (ST-054 m3a; UX SCR-MP-03 Appeal; PO AC-m3.3; PROV-03.2): a reason of 20 to
-/// 2000 characters, sent once per attempt. Pops with [AppealOutcome.sent] when it went, or
-/// [AppealOutcome.changed] when the claim can no longer be appealed (the window passed, it was
-/// appealed elsewhere). Nothing is queued offline; the reason stays as typed on any refusal.
+/// 2000 characters, sent once per attempt with the files added since the rejection (ST-093,
+/// DEC-066), which it counts; they are added on the claim screen under it. Pops with
+/// [AppealOutcome.sent] when it went, or [AppealOutcome.changed] when the claim can no longer be
+/// appealed (the window passed, it was appealed elsewhere). Nothing is queued offline; the reason
+/// stays as typed on any refusal.
 class AppealScreen extends ConsumerStatefulWidget {
-  const AppealScreen({super.key, required this.claim});
+  const AppealScreen({
+    super.key,
+    required this.claim,
+    required this.initialReason,
+    required this.onReasonChanged,
+  });
 
   final ProviderClaim claim;
+
+  /// What was typed before going back to the claim for a file, and each change to it.
+  final String initialReason;
+  final ValueChanged<String> onReasonChanged;
 
   @override
   ConsumerState<AppealScreen> createState() => _AppealScreenState();
 }
 
 class _AppealScreenState extends ConsumerState<AppealScreen> {
-  final _reason = TextEditingController();
+  late final _reason = TextEditingController(text: widget.initialReason);
   var _isSending = false;
   var _hasTried = false;
   _SentAppeal? _lastSent;
@@ -53,12 +66,17 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
     super.dispose();
   }
 
+  /// The claim as last read: a file removed elsewhere leaves the count and the appeal once it is
+  /// read again.
+  ProviderClaim _claimNow(AsyncValue<ProviderClaim> read) => read.value ?? widget.claim;
+
   bool get _isShort => _reason.text.trim().length < appealMinLength;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
+    final files = _claimNow(ref.watch(claimProvider(widget.claim.id))).newFiles;
     return Scaffold(
       appBar: AppBar(title: Text(strings.mpClaimAppeal)),
       body: ListView(
@@ -70,6 +88,8 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
             minLines: 4,
             maxLines: 10,
             maxLength: appealMaxLength,
+            // The API's unit (S-11): a longer reason would be refused as if a file were gone.
+            inputFormatters: const [Utf16LengthLimitingTextInputFormatter(appealMaxLength)],
             decoration: InputDecoration(
               labelText: strings.mpClaimAppealReason,
               helperText: strings.mpClaimAppealHint,
@@ -82,9 +102,16 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
               required isFocused,
               required maxLength,
             }) => Text(strings.mpClaimCharacters(currentLength, maxLength!)),
-            onChanged: (_) => setState(() => _result = ''),
+            onChanged: (reason) {
+              widget.onReasonChanged(reason);
+              setState(() => _result = '');
+            },
           ),
+          const SizedBox(height: 8),
+          Text(strings.mpClaimAppealFiles(files.length)),
+          Text(strings.mpClaimAppealAddFiles),
           Semantics(container: true, liveRegion: true, child: Text(_result)),
+          const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: isOffline || _isSending ? null : _send,
@@ -104,29 +131,46 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
     if (_isShort) return;
     final api = ref.read(providerApiProvider);
     final reason = _reason.text.trim();
+    final evidenceIds = [..._claimNow(ref.read(claimProvider(widget.claim.id))).newFiles]..sort();
+    final files = evidenceIds.join(',');
     final attempt = switch (_lastSent) {
-      final _SentAppeal last when last.reason == reason => last,
-      _ => (reason: reason, idempotencyKey: api.newIdempotencyKey()),
+      final _SentAppeal last when last.reason == reason && last.files == files => last,
+      _ => (reason: reason, files: files, idempotencyKey: api.newIdempotencyKey()),
     };
     _lastSent = attempt;
     setState(() => _isSending = true);
     try {
-      await api.appealClaim(widget.claim.id, reason, idempotencyKey: attempt.idempotencyKey);
-      if (mounted) Navigator.pop(context, AppealOutcome.sent);
+      await api.appealClaim(
+        widget.claim.id,
+        reason,
+        evidenceIds: evidenceIds,
+        idempotencyKey: attempt.idempotencyKey,
+      );
+      if (mounted) _close(AppealOutcome.sent);
     } on ApiProblem catch (problem) {
       if (!problem.mayHaveHappened) _lastSent = null;
-      if (mounted) _onRefused(problem);
+      if (mounted) await _onRefused(problem, hasFiles: evidenceIds.isNotEmpty);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
   }
 
-  void _onRefused(ApiProblem problem) {
+  /// Closes this screen only: while it is already closing (Back, another account) a pop would take
+  /// the screen under it (security S-9).
+  void _close(AppealOutcome outcome) {
+    if (ModalRoute.of(context)!.isCurrent) Navigator.pop(context, outcome);
+  }
+
+  Future<void> _onRefused(ApiProblem problem, {required bool hasFiles}) async {
     // The window passed, it was appealed elsewhere, or the claim moved on: no appeal can go now.
     if (problem.status == _unprocessableStatus && _changedCodes.contains(problem.code)) {
-      return Navigator.pop(context, AppealOutcome.changed);
+      return _close(AppealOutcome.changed);
     }
     final strings = AppLocalizations.of(context);
+    // The reason's length was checked here, so a refused body with files names one that is gone.
+    final isFileGone =
+        hasFiles && problem.status == _badRequestStatus && problem.code == _validationCode;
+    if (isFileGone) return _readAgain(strings);
     setState(
       () => _result = switch (problem) {
         ApiProblem(status: _badRequestStatus, code: _validationCode) =>
@@ -136,5 +180,16 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
         _ => claimFailureTextOf(strings, problem),
       },
     );
+  }
+
+  /// Reads the claim again, so the next Send names the files it holds now; the reason stays.
+  Future<void> _readAgain(AppLocalizations strings) async {
+    setState(() => _result = strings.mpClaimChanged);
+    ref.invalidate(claimProvider(widget.claim.id));
+    try {
+      await ref.read(claimProvider(widget.claim.id).future);
+    } on ApiProblem catch (problem) {
+      if (mounted) setState(() => _result = claimFailureTextOf(strings, problem));
+    }
   }
 }

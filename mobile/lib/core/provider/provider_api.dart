@@ -71,16 +71,19 @@ class ProviderApi {
         headers: {'Idempotency-Key': idempotencyKey},
       );
 
-  /// API-40.23 (Idem): an appeal of a rejection with its [reason] (PROV-03.2).
+  /// API-40.23 (Idem): an appeal of a rejection with its [reason] (PROV-03.2) and the files added
+  /// since the rejection (ST-093). The API compares a retry's raw body, so a caller sends
+  /// [evidenceIds] in the same order each time.
   Future<ProviderClaim> appealClaim(
     String claimId,
     String reason, {
+    required List<String> evidenceIds,
     required String idempotencyKey,
   }) => _session.writeSignedIn(
     'POST',
     '${_claimPath(claimId)}/appeals',
     ProviderClaim.fromJson,
-    body: {'reason': reason},
+    body: {'reason': reason, 'evidenceIds': evidenceIds},
     headers: {'Idempotency-Key': idempotencyKey},
   );
 

@@ -32,11 +32,12 @@ export type UploadProblem =
 export type UploadEnd =
   | { kind: "added" }
   | { kind: "still-checking"; mediaId: string }
-  | { kind: "problem"; problem: UploadProblem }
+  /** `mayBeAttached`: only the attach had no answer, so the file may be on the claim (S-7). */
+  | { kind: "problem"; problem: UploadProblem; mayBeAttached?: true }
   /** The claim changed under the upload (another tab, a decision): read it again (§27.3). */
   | { kind: "claim-changed" }
   | { kind: "signed-out" }
-  | { kind: "aborted" };
+  | { kind: "aborted"; mayBeAttached?: true };
 
 export type UploadRequest = {
   claimId: string;
@@ -227,7 +228,11 @@ async function attach(
   // isn't what the page shows: it is read again, and says what it now holds.
   if (attached.status === "refused" || attached.status === "not-found")
     return { kind: "claim-changed" };
-  return otherEnd(attached, context);
+  const end = otherEnd(attached, context);
+  // S-7: a cancel or a lost answer may have come after the file joined the claim.
+  if (end.kind === "aborted") return { ...end, mayBeAttached: true };
+  const isLost = attached.status === "offline" || attached.status === "unavailable";
+  return end.kind === "problem" && isLost ? { ...end, mayBeAttached: true } : end;
 }
 
 function otherEnd(

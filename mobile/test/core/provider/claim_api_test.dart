@@ -71,18 +71,22 @@ void main() {
     expect(claim.status, 'WITHDRAWN');
   });
 
-  test('an appeal posts its reason with its key', () async {
+  test('an appeal posts its reason and its files with its key', () async {
     api.answers['$path/appeals'] = (_) => FakeResponse(201, claimDetailJson(status: 'APPEALED'));
 
     final claim = await provider.appealClaim(
       'claim-1',
       'My GST certificate shows this name.',
+      evidenceIds: ['file-1', 'file-2'],
       idempotencyKey: 'key-2',
     );
 
     final request = api.requestsTo('$path/appeals').single;
     expect((request.method, request.headers['Idempotency-Key']), ('POST', 'key-2'));
-    expect(request.data, {'reason': 'My GST certificate shows this name.'});
+    expect(request.data, {
+      'reason': 'My GST certificate shows this name.',
+      'evidenceIds': ['file-1', 'file-2'],
+    });
     expect(claim.status, 'APPEALED');
   });
 

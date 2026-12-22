@@ -213,7 +213,32 @@ void main() {
         ),
       );
 
-      expect(claim.filesSinceRequest, ['after']);
+      expect(claim.newFiles, ['after']);
+    });
+
+    test('ST-093: an appeal sends the files added after the latest rejection, while it can go', () {
+      ProviderClaim rejected({required bool isAppealable}) => claimOf(
+        claimDetailJson(
+          status: 'REJECTED',
+          isAppealable: isAppealable,
+          history: [
+            {'status': 'INFO_REQUESTED', 'at': '2026-12-18T10:00:00Z'},
+            {'status': 'REJECTED', 'at': '2026-12-19T10:00:00Z'},
+            {'status': 'APPEALED', 'at': '2026-12-19T12:00:00Z'},
+            {'status': 'REJECTED', 'at': '2026-12-20T10:00:00Z'},
+          ],
+          evidence: [
+            evidenceJson(id: 'reply', createdAt: '2026-12-18T11:00:00Z'),
+            evidenceJson(id: 'first-appeal', createdAt: '2026-12-19T11:00:00Z'),
+            evidenceJson(id: 'new', createdAt: '2026-12-20T11:00:00Z'),
+          ],
+        ),
+      );
+
+      expect(rejected(isAppealable: true).newFiles, ['new']);
+      expect(rejected(isAppealable: true).takesFiles, isTrue);
+      expect(rejected(isAppealable: false).newFiles, isEmpty);
+      expect(rejected(isAppealable: false).takesFiles, isFalse);
     });
 
     test('no request in the history, or another status, sends none', () {
@@ -228,7 +253,7 @@ void main() {
               {'status': 'SUBMITTED', 'at': '2026-12-18T04:30:00Z'},
             ],
           ),
-        ).filesSinceRequest,
+        ).newFiles,
         isEmpty,
       );
       expect(
@@ -240,7 +265,7 @@ void main() {
               {'status': 'INFO_REQUESTED', 'at': '2026-12-19T10:00:00Z'},
             ],
           ),
-        ).filesSinceRequest,
+        ).newFiles,
         isEmpty,
       );
     });

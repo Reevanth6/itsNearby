@@ -43,7 +43,7 @@ export function useClaimAction(onActed: (next: Claim) => void) {
     setRefusal(outcome);
     return false;
   };
-  return { isSending, refusal, run };
+  return { isSending, refusal, run, clear: () => setRefusal(null) };
 }
 
 /**

@@ -14,7 +14,8 @@ import 'claim_text.dart';
 import 'evidence_picker.dart';
 import 'evidence_uploads.dart';
 
-/// API-40.19's limit of files on one claim (`EvidenceRules.MaximumPerClaim`).
+/// API-40.19's limit of new files in one reply or appeal (`EvidenceRules.MaximumPerSubmission`,
+/// DEC-066).
 const claimFileLimit = 5;
 
 /// API-40.19's GSTIN pattern; the API checks it again.
@@ -22,16 +23,26 @@ final _gstinPattern = RegExp(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
 
 const _gstCertificateType = 'GST_CERTIFICATE';
 
-/// SCR-MP-03's "Add more evidence" for an INFO_REQUESTED claim (ST-054 m3b; UX SCR-MP-03 m3; PO
-/// AC-m3.2; design §9.8): what the file is, the rights box, then the camera, the photos or the
-/// files, one upload at a time. [onReRead] reads the claim again once a file joined it, or when
-/// the claim isn't what the screen shows; the form's own line says which, beside its buttons.
-/// [onBusy] tells the reply whether a file is on its way.
+/// SCR-MP-03's "Add more evidence" for a claim that [ProviderClaim.takesFiles], for a reply or an
+/// appeal (ST-054 m3b, ST-093; UX SCR-MP-03 m3; PO AC-m3.2; design §9.8): what the file is, the
+/// rights box, then the camera, the photos or the files, one upload at a time. [onReRead] reads
+/// the claim again once a file joined it, or when the claim isn't what the screen shows; the
+/// form's own line says which, beside its buttons. [onBusy] tells the reply or the appeal that a
+/// file is on its way, until the read that shows it ends: one sent before would go without it.
 class AddEvidence extends ConsumerStatefulWidget {
-  const AddEvidence({super.key, required this.claim, required this.onReRead, required this.onBusy});
+  const AddEvidence({
+    super.key,
+    required this.claim,
+    required this.isRemoving,
+    required this.onReRead,
+    required this.onBusy,
+  });
 
   final ProviderClaim claim;
-  final VoidCallback onReRead;
+
+  /// A file is being removed below: the last upload's line goes (A-UX8).
+  final bool isRemoving;
+  final Future<void> Function() onReRead;
   final ValueChanged<bool> onBusy;
 
   @override
@@ -44,6 +55,16 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
   String? _evidenceType;
   var _isAttested = false;
   var _hasTried = false;
+  var _isReReading = false;
+
+  /// How the last upload ended is said until another starts or a file is removed.
+  var _isEndSaid = false;
+
+  @override
+  void didUpdateWidget(AddEvidence oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isRemoving && !oldWidget.isRemoving) _isEndSaid = false;
+  }
 
   @override
   void initState() {
@@ -65,7 +86,7 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
   void dispose() {
     // Gone mid-run (the claim moved on): the screen's busy flag is cleared after this frame, as a
     // parent can't be rebuilt while its tree is torn down (architect m3b review).
-    if (_uploads.isBusy) {
+    if (_isOnItsWay) {
       final onBusy = widget.onBusy;
       WidgetsBinding.instance.addPostFrameCallback((_) => onBusy(false));
     }
@@ -88,9 +109,20 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
         onStage: onStage,
       );
 
+  bool get _isOnItsWay => _uploads.isBusy || _isReReading;
+
   void _onUploadsChanged() {
-    widget.onBusy(_uploads.isBusy);
-    setState(() {});
+    widget.onBusy(_isOnItsWay);
+    setState(() => _isEndSaid = true);
+  }
+
+  Future<void> _reRead() async {
+    _isReReading = true;
+    widget.onBusy(true);
+    await widget.onReRead();
+    if (!mounted) return;
+    _isReReading = false;
+    widget.onBusy(_isOnItsWay);
   }
 
   bool get _isPhoto => _evidenceType == storefrontPhotoType;
@@ -105,13 +137,33 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final isFull = widget.claim.evidence.length >= claimFileLimit;
+    final isAppeal = widget.claim.status == 'REJECTED';
+    final count = widget.claim.newFiles.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(strings.mpClaimAddEvidence, style: Theme.of(context).textTheme.titleMedium),
-        Text(strings.mpClaimFileCount(widget.claim.evidence.length)),
-        if (isFull) Text(strings.mpClaimFileMax) else ..._form(strings),
+        Semantics(
+          header: true,
+          child: Text(strings.mpClaimAddEvidence, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        Text(isAppeal ? strings.mpClaimNeedAppeal : strings.mpClaimNeedReply),
+        Text(strings.mpClaimNewFileCount(count)),
+        if (count >= claimFileLimit)
+          Text(isAppeal ? strings.mpClaimFileMaxAppeal : strings.mpClaimFileMaxReply)
+        else
+          ..._form(strings),
+        // Outside the form: the fifth file's "Added" is said although the form goes (A-UX8).
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(switch (_uploads.lastEnd) {
+            final UploadEnd end when _isEndSaid => uploadEndText(strings, end),
+            _ => '',
+          }),
+        ),
+        if (_uploads.canRetry) _action(strings.mpClaimFileRetry, () => _follow(_uploads.retry())),
+        if (_uploads.canRefresh)
+          _action(strings.mpClaimFileRefresh, () => _follow(_uploads.refresh())),
       ],
     );
   }
@@ -151,16 +203,6 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
     ),
     ..._sourceButtons(strings),
     _UploadProgress(uploads: _uploads, onCancel: _uploads.cancel),
-    Semantics(
-      container: true,
-      liveRegion: true,
-      child: Text(switch (_uploads.lastEnd) {
-        final UploadEnd end => uploadEndText(strings, end),
-        null => '',
-      }),
-    ),
-    if (_uploads.canRetry) _action(strings.mpClaimFileRetry, () => _follow(_uploads.retry())),
-    if (_uploads.canRefresh) _action(strings.mpClaimFileRefresh, () => _follow(_uploads.refresh())),
   ];
 
   /// A storefront photo offers the camera first: its geotag is evidence (design §9.8 step 2).
@@ -221,9 +263,11 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
           _hasTried = false;
           _gstin.clear();
         });
-        widget.onReRead();
-      case UploadClaimChanged():
-        widget.onReRead();
+        await _reRead();
+      // S-7: a cancel or a lost answer may have come after the file joined the claim. Until the
+      // read says so, an appeal or a reply would go without it.
+      case UploadClaimChanged() || UploadCancelled() || UploadRefused(mediaId: String()):
+        await _reRead();
       default:
         break;
     }

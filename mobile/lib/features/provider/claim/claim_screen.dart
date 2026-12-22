@@ -30,7 +30,8 @@ typedef _Withdrawal = ({String fromStatus, String idempotencyKey});
 
 /// SCR-MP-03, the caller's claim (ST-054 m3a, m3b; UX SCR-MP-03; PO AC-m3.1 to AC-m3.6): who
 /// claims what, where it stands and what happened, the files and their review, and the action the
-/// status allows: add evidence and reply to a request, withdraw, appeal, "Go to Today", or the web
+/// status allows: add evidence and reply to a request, add evidence and appeal (ST-093), withdraw,
+/// "Go to Today", or the web
 /// for what the phone doesn't do (finishing a draft). Nothing is queued offline.
 class ClaimScreen extends ConsumerStatefulWidget {
   const ClaimScreen({super.key, required this.claimId});
@@ -64,6 +65,18 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   /// The last action's line (UX N6: in the screen, announced).
   String _result = '';
 
+  final _scroll = ScrollController();
+
+  /// The appeal's reason as typed, kept while the person comes back here for a file (A-UX1). In
+  /// memory only: it goes with the screen, so with the account too.
+  String _appealReason = '';
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
@@ -71,7 +84,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(strings.mpClaimPageTitle)),
       body: switch (claim.value) {
-        final ProviderClaim claim => _view(strings, claim),
+        final ProviderClaim value => _view(strings, value, claim.error),
         null when claim.hasError => LoadFailed(
           problem: claim.error,
           onRetry: _reRead,
@@ -82,57 +95,69 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     );
   }
 
-  Widget _view(AppLocalizations strings, ProviderClaim claim) {
+  /// [readProblem]: the last read of the claim failed, so what is shown may be old; nothing is sent
+  /// from it until a read succeeds (a file just added wouldn't be named, S-7).
+  Widget _view(AppLocalizations strings, ProviderClaim claim, Object? readProblem) {
+    final isStale = readProblem != null;
     final note = teamNoteOf(claim);
-    return ListView(
+    // Not a lazy list: a child far out of sight would be disposed, and with it an upload on its way
+    // or the end of a removal the buttons wait for (security S-8).
+    return SingleChildScrollView(
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
-      children: [
-        const OfflineBanner(),
-        ClaimHeader(claim: claim),
-        const SizedBox(height: 16),
-        ClaimDetails(claim: claim),
-        Semantics(container: true, liveRegion: true, child: Text(_result)),
-        if (note != null) ...[const SizedBox(height: 16), TeamNote(note: note)],
-        const SizedBox(height: 16),
-        ..._actionsOf(strings, claim),
-        const SizedBox(height: 16),
-        EvidenceList(
-          // Keyed: lines above it come and go ("Needs a connection"), and its removal must keep
-          // its state (security S-24).
-          key: const ValueKey('claim-evidence'),
-          claim: claim,
-          isBlocked: _isUploading || _isSending,
-          onBusy: (isBusy) => setState(() => _isRemoving = isBusy),
-          onReRead: _reReadAndWait,
-        ),
-        const SizedBox(height: 16),
-        ClaimTimeline(history: claim.history),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const OfflineBanner(),
+          // First, so it is in sight at the top whatever the text size (A-UX6).
+          Semantics(container: true, liveRegion: true, child: Text(_result)),
+          if (isStale) LoadFailed(problem: readProblem, onRetry: _reRead),
+          ClaimHeader(claim: claim),
+          const SizedBox(height: 16),
+          ClaimDetails(claim: claim),
+          if (note != null) ...[const SizedBox(height: 16), TeamNote(note: note)],
+          const SizedBox(height: 16),
+          ..._actionsOf(strings, claim, isStale: isStale),
+          const SizedBox(height: 16),
+          EvidenceList(
+            // Keyed: lines above it come and go ("Needs a connection"), and its removal must keep
+            // its state (security S-24).
+            key: const ValueKey('claim-evidence'),
+            claim: claim,
+            isBlocked: _isUploading || _isSending,
+            onBusy: (isBusy) => setState(() => _isRemoving = isBusy),
+            onReRead: _reReadAndWait,
+          ),
+          const SizedBox(height: 16),
+          ClaimTimeline(history: claim.history),
+        ],
+      ),
     );
   }
 
-  List<Widget> _actionsOf(AppLocalizations strings, ProviderClaim claim) {
+  List<Widget> _actionsOf(AppLocalizations strings, ProviderClaim claim, {required bool isStale}) {
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
-    final canSend = !isOffline && !_isSending;
+    // A file on its way holds the appeal and a withdrawal: sent before it, they'd go without it.
+    final isFilesBusy = _isUploading || _isRemoving;
+    final canSend = !isOffline && !_isSending && !isFilesBusy && !isStale;
     final canWithdraw = withdrawableStatuses.contains(claim.status);
     final canAppeal = claim.status == 'REJECTED' && claim.isAppealable;
     return [
       switch (claim.status) {
         'DRAFT' => _WebButton(label: strings.mpTodayFinishOnWeb, page: _draftPage),
         'INFO_REQUESTED' => _InfoRequested(
-          addEvidence: AddEvidence(
-            claim: claim,
-            onReRead: _reReadWithToday,
-            onBusy: (isBusy) {
-              if (mounted) setState(() => _isUploading = isBusy);
-            },
-          ),
+          addEvidence: _addEvidence(claim),
           reply: ReplyForm(
             claim: claim,
-            isUploading: _isUploading || _isRemoving,
+            isFilesBusy: isFilesBusy,
+            isStale: isStale,
             onSent: () => _onChanged(strings.mpClaimSent),
             onReRead: _reReadWithToday,
           ),
+        ),
+        'REJECTED' when canAppeal => Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: _addEvidence(claim),
         ),
         'APPROVED' => FilledButton(
           style: _actionStyle,
@@ -149,19 +174,27 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
         FilledButton(
           style: _actionStyle,
           onPressed: canSend ? () => _appeal(claim) : null,
-          child: Text(strings.mpClaimAppeal),
+          child: Text(strings.mpClaimWriteAppeal),
         ),
       if (canWithdraw)
         OutlinedButton(
           style: _actionStyle,
-          onPressed: canSend && !_isUploading && !_isRemoving
-              ? () => _confirmWithdraw(claim)
-              : null,
+          onPressed: canSend ? () => _confirmWithdraw(claim) : null,
           child: Text(strings.mpClaimWithdraw),
         ),
       if (isOffline && (canAppeal || canWithdraw)) Text(strings.mpCommonNeedsConnection),
+      if (!isOffline && isFilesBusy && canAppeal) Text(strings.mpClaimFilesBusy),
     ];
   }
+
+  Widget _addEvidence(ProviderClaim claim) => AddEvidence(
+    claim: claim,
+    isRemoving: _isRemoving,
+    onReRead: _reReadAndWait,
+    onBusy: (isBusy) {
+      if (mounted) setState(() => _isUploading = isBusy);
+    },
+  );
 
   Uri get _draftPage => ProviderWebPages.claim(widget.claimId);
 
@@ -170,8 +203,15 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   /// The claim and everything Today read from the claims change with it (AC-m3.4: a withdrawn
   /// last claim leaves the no-business state on the next start).
   void _onChanged(String result) {
-    setState(() => _result = result);
+    _say(result);
     _reReadWithToday();
+  }
+
+  /// Says [result] in the screen's line, at its top: the actions sit below the files, and a line
+  /// out of sight isn't read out by TalkBack (ST-093, A-UX3).
+  void _say(String result) {
+    setState(() => _result = result);
+    _scroll.jumpTo(0);
   }
 
   /// A form below said what happened, beside its buttons: the claim and Today are read again.
@@ -204,9 +244,17 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   Future<void> _appeal(ProviderClaim claim) async {
     final strings = AppLocalizations.of(context);
     setState(() => _result = '');
-    final outcome = await Navigator.of(context)
-        .push(MaterialPageRoute<AppealOutcome>(builder: (_) => AppealScreen(claim: claim)));
+    final outcome = await Navigator.of(context).push(
+      MaterialPageRoute<AppealOutcome>(
+        builder: (_) => AppealScreen(
+          claim: claim,
+          initialReason: _appealReason,
+          onReasonChanged: (reason) => _appealReason = reason,
+        ),
+      ),
+    );
     if (!mounted) return;
+    if (outcome != null) _appealReason = '';
     switch (outcome) {
       case AppealOutcome.sent:
         _onChanged(strings.mpClaimSent);
@@ -271,7 +319,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     if (problem.status == _unprocessableStatus && problem.code == _invalidTransitionCode) {
       return _onChanged(strings.mpClaimChanged);
     }
-    setState(() => _result = claimFailureTextOf(strings, problem));
+    _say(claimFailureTextOf(strings, problem));
   }
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show DioException, RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/provider/claim/appeal_screen.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +35,7 @@ Future<TodayApp> openAppeal(
           answer == null ? FakeResponse(201, claimDetailJson(status: 'APPEALED')) : answer(),
     },
   );
-  await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Send appeal'));
+  await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Write your appeal'));
   return app;
 }
 
@@ -93,7 +94,7 @@ void main() {
     await send(tester);
 
     expect(reasonsSent(app), [
-      {'reason': _reason},
+      {'reason': _reason, 'evidenceIds': <String>[]},
     ]);
     expect(find.byType(AppealScreen), findsNothing);
     expect(find.text('Sent'), findsOneWidget);
@@ -142,7 +143,11 @@ void main() {
       await send(tester);
 
       expect(find.byType(AppealScreen), findsNothing);
-      expect(find.text("This claim has changed. Here's the latest."), findsOneWidget);
+      expect(
+        find.text("This claim has changed. Here's the latest.").hitTestable(),
+        findsOneWidget,
+        reason: 'in sight at the top, whatever is below',
+      );
       expect(claimReads(app), 2);
     });
   }
@@ -220,6 +225,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await scrollToTop(tester);
     expect(find.text('Status: Not approved'), findsOneWidget);
     expect(find.text('Sent'), findsNothing);
     expect(claimReads(app), 1);
@@ -272,9 +278,81 @@ void main() {
       held.complete(answer());
       await tester.pumpAndSettle();
 
+      await scrollToTop(tester);
       expect(find.text('Status: Not approved'), findsOneWidget);
       expect(claimReads(app), 1);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  testWidgets('the reason typed stays for a way back to the claim, until it is sent (A-UX1)', (
+    tester,
+  ) async {
+    var isDown = true;
+    await openAppeal(
+      tester,
+      answer: () => isDown
+          ? problem(503, 'unavailable')
+          : FakeResponse(201, claimDetailJson(status: 'APPEALED')),
+    );
+    final write = find.widgetWithText(FilledButton, 'Write your appeal');
+    await enterReason(tester, _reason);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, write);
+    expect(find.text(_reason), findsOneWidget);
+
+    isDown = false;
+    await send(tester);
+    await tapAndSettle(tester, write);
+    expect(find.text(_reason), findsNothing);
+  });
+
+  testWidgets('S-11: the reason stops at 2000 UTF-16 units, the unit the API counts', (
+    tester,
+  ) async {
+    await openAppeal(tester);
+    await enterReason(tester, '😀' * 1500);
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text.length, 2000);
+  });
+
+  testWidgets('S-9: an answer while the appeal is closing leaves the claim open', (tester) async {
+    final held = Completer<Object?>();
+    await openAppeal(tester, answer: () => held.future);
+    await enterReason(tester, _reason);
+    await send(tester);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 50));
+    held.complete(FakeResponse(201, claimDetailJson(status: 'APPEALED')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppealScreen), findsNothing);
+    expect(find.byType(ClaimScreen), findsOneWidget);
+  });
+
+  for (final isSending in [false, true]) {
+    testWidgets(
+      'S-10: another account closes the appeal${isSending ? ' while it is sent' : ''}, for Today',
+      (tester) async {
+        final held = Completer<Object?>();
+        final app = await openAppeal(tester, answer: () => held.future);
+        await enterReason(tester, _reason);
+        if (isSending) await send(tester);
+
+        app.api.userId = 'user-2';
+        unawaited(app.container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456'));
+        await tester.pump();
+        held.complete(FakeResponse(201, claimDetailJson(status: 'APPEALED')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppealScreen, skipOffstage: false), findsNothing);
+        expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+        expect(find.byType(Scaffold), findsWidgets, reason: 'Today is still there');
+        expect(find.text(_reason), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

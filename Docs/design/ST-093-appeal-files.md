@@ -169,7 +169,7 @@ gives 404 on attach, remove and appeal; another claimant's file id inside an app
 - Taken: W-UX1 (the line saying how many files go is the Send button's description, not a live region), W-UX3 (new
   files read "New."), W-UX4 (a "full" line each for the reply and the appeal), W-UX5 and W-UX6 (the need lines),
   W-UX7 (a closed claim with no files says none are kept).
-- Later: W-UX8 (sending while an upload runs leaves that file out; the reply has the same gap) and W-UX9
+- Later: W-UX8 (sending while an upload runs leaves that file out; the reply has the same gap; done in slice a, §6.1) and W-UX9
   (`lang="en"` on English fallbacks, with the Kannada deferral). W-UX2, W-UX10 and W-UX11 asked for no change.
 - The console marks an earlier appeal's files "Sent with the appeal of {date}" (§4.5).
 
@@ -184,6 +184,18 @@ gives 404 on attach, remove and appeal; another claimant's file id inside an app
   ids (§4.7). An account change closes it as the claim screen does (S-22).
 - `AddEvidence`'s "n of 5" and limit count `newFiles` on INFO_REQUESTED and REJECTED (DEC-066 item 4).
 - Upload chain, GPS strip (DEC-060 item 5), PDFs as they are (DEC-063), offline and busy rules: unchanged.
+
+### 6.1 As built (2026-12-23), with the UX and security reviews (both APPROVE WITH CHANGES)
+
+- W-UX8 is closed on both clients: Submit (web), the reply and the appeal wait for each upload and removal and for the
+  claim read after it, also after a cancel or a lost answer during the attach (S-7), and say why they are off.
+- A failed read of the claim keeps the page and what was typed, and sends nothing until a retry succeeds.
+- The claim screen's button reads "Write your appeal"; "Send appeal" is on the appeal itself (A-UX9). The reason stays
+  while the person goes back to the claim for a file, in memory only (A-UX1).
+- A file gone elsewhere (`400` with files sent) reads the claim again on Android and offers the reload on the web, for
+  a reply and an appeal, keeping the text (S-12, A-UX4, A-UX7).
+- The claim screen isn't a lazy list (S-8), says each result first at its top and goes there (A-UX3, A-UX6).
+- Open: TalkBack's focus after a successful action is to be checked on a device (A-UX6).
 
 ## 7. At the same moment
 
