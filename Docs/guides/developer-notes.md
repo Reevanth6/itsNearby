@@ -1147,7 +1147,7 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f, c1, c2, d, e0, e1, e2 and e3a merged; e3b on `st-053-slice-e3b`, 2026-12-22)
+### ST-053 provider dashboard (every planned slice, a1 to f, merged; IN_TEST since 2026-12-22)
 
 - **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
   joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
