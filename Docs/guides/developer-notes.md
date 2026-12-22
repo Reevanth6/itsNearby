@@ -848,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a and m3b merged, #157, #161, #164, #167, #168, #170 and #172; m2b fixes on `st-054-m2b-fixes`, 2026-12-22)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b and the m2b fixes merged, #157, #161, #164, #167, #168, #170, #172 and #173; m3c on `st-054-m3c`, 2026-12-22)
 
 - **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,
   2026-12-21), not fixed there:** MINOR `app_kn.arb:391,394`: `mpClaimTypeExisting` and `mpClaimChanged` call a
@@ -856,7 +856,7 @@ Remove a story's section once its items are done.
   review confirm (AC-m3.7). NIT `claim_screen.dart:73`, `appeal_screen.dart:86`: the live region's `Text(_result)`
   is built while empty, leaving an empty semantics node; build it only when `_result.isNotEmpty` (UX N6).
 - **Open for ST-054, from the architect hook reviewing main's m2b code in ST-053 e0's merge (2026-12-21).** Its three
-  MINORs are fixed on `st-054-m2b-fixes` (PR #173, 2026-12-22): a 412 has Today read the hours again; the summary's
+  MINORs were fixed in #173 (2026-12-22): a 412 has Today read the hours again; the summary's
   post-frame callback returns once the screen is gone; `build`'s first-read adoption says why it is safe. The
   `hasClients` guards it also asked for were not added: a save's answer reaches the screen only while it is mounted,
   with the editor's scroll view shown, so the guard could never be false. Still open:
@@ -1023,16 +1023,27 @@ Remove a story's section once its items are done.
     optional: for ux-localization. The reply sends the files whose `createdAt` is after the latest INFO_REQUESTED
     step (`ProviderClaim.filesSinceRequest`). Each form says "This claim has changed" in its own line, beside its
     buttons; the screen's line is at the top of a long list.
-  - **Not built:** removing a file (API-40.19b), files in an appeal, and cleaning a PDF's embedded images (not
-    in R0, DEC-063). A screen left mid-upload loses the file's key, so the
+  - **Not built:** files in an appeal (ST-093, DEC-064: it needs the backend and the web too), and cleaning a
+    PDF's embedded images (not in R0, DEC-063). Removing a file is m3c (below). A screen left mid-upload loses the file's key, so the
     same pick again spends one more of the day's 20 uploads.
   - **CI builds Android with JDK 21** (`ci.yml`, both mobile jobs): AGP 9's release lint calls Java 21 APIs and
     crashed on `image_picker_android` under 17. The app's bytecode stays at 17. The Windows workstation has no
     Android SDK (`flutter doctor`), so an APK is built only on CI: a plugin with Android code is proven there.
-  - **An account change stops the form's upload** (security S-18): `AddEvidence` binds the account when it starts
-    and listens to `providerAccountProvider`; a switch cancels the run and forgets the kept copy. A PDF goes with
+  - **An account change closes the claim screen** (security S-18, S-22, S-23; m3c): `ClaimScreen` listens to
+    `providerAccountProvider` and pops to Today; the form's dispose cancels the run and forgets the kept copy.
+    `AddEvidence` still binds the account when it starts, for the chain's guard. A PDF goes with
     its embedded images and metadata as it is, accepted for R0 (DEC-063, security S-21).
 
+- **m3c: removing a file** (`mobile/lib/features/provider/claim/evidence_list.dart`; API-40.19b; design §9.9;
+  DEC-064; 2026-12-22). The list moved out of `claim_sections.dart` and became stateful: it holds the removal's id,
+  its "File removed" line and a refusal; the screen only learns a removal is on its way (Send and Withdraw wait).
+  - **A removal stays on its way until the claim's re-read ends** (`onReRead` returns a `Future`), so Send can't
+    reply with a file already gone. A re-read that fails keeps the old claim on the screen, as every failed re-read
+    does; a reply naming the removed file is then refused (422) and read again.
+  - **The claim screen's files are below the forms in a lazy `ListView`**, so a test of them sets a tall surface
+    (`claim_evidence_removal_test.dart`'s `_open`), or the rows aren't built.
+  - **No confirmation before Remove**, as on the web; a mis-tap costs one of the day's 20 uploads to put it back.
+    For ux-localization if providers say so.
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
   d) must send a new key for each tap, and the same key only when it retries that tap; tests go through
   `ProviderDashboardWriteTestBase.SetLiveAsync`, which adds one. The DELETE takes none (a second clear clears
