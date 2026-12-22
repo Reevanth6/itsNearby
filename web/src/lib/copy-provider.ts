@@ -9,7 +9,14 @@ import {
   type BranchSettingsCopyKey,
 } from "@/lib/copy-branch-settings";
 import { englishBranches, kannadaBranches, type BranchesCopyKey } from "@/lib/copy-branches";
+import { englishCatalog, kannadaCatalog, type CatalogCopyKey } from "@/lib/copy-catalog";
 import { englishClaims, kannadaClaims, type ClaimsCopyKey } from "@/lib/copy-claims";
+import { englishOffer, kannadaOffer, type OfferCopyKey } from "@/lib/copy-offer";
+import {
+  englishOfferErrors,
+  kannadaOfferErrors,
+  type OfferErrorsCopyKey,
+} from "@/lib/copy-offer-errors";
 import { format, type Locale } from "@/lib/i18n";
 
 // The provider dashboard's copy (ST-053 slice b; design §12, §20 U3/U5/U6, §21.4), as
@@ -123,13 +130,16 @@ export const englishProvider = {
     "Your changes weren't saved. Fix {count, plural, one {# field} other {# fields}}:",
 } as const;
 
-/** Slice b's keys, slice f's (copy-claims.ts) and slice c's (copy-branches.ts, c2's file). */
+/** Slice b's keys, slice f's (copy-claims.ts), c's (copy-branches.ts, c2's), d's and e1's. */
 export type ProviderCopyKey =
   | keyof typeof englishProvider
   | ClaimsCopyKey
   | BranchesCopyKey
   | BranchSettingsCopyKey
-  | BranchHoursCopyKey;
+  | BranchHoursCopyKey
+  | CatalogCopyKey
+  | OfferCopyKey
+  | OfferErrorsCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
 // (CS-31) back into one; this table is wrapped by hand.
@@ -254,6 +264,9 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishBranches,
     ...englishBranchSettings,
     ...englishBranchHours,
+    ...englishCatalog,
+    ...englishOffer,
+    ...englishOfferErrors,
   },
   kn: {
     ...kannadaProvider,
@@ -261,6 +274,9 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaBranches,
     ...kannadaBranchSettings,
     ...kannadaBranchHours,
+    ...kannadaCatalog,
+    ...kannadaOffer,
+    ...kannadaOfferErrors,
   },
 };
 

@@ -6,6 +6,8 @@ import { useState, type ReactNode } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { MyBusiness, ProviderBusiness } from "@/lib/provider-api";
+import { OfferNoticeProvider, useOfferNotice } from "./catalog/offer-notice";
+import { ConfirmSheet } from "./ConfirmSheet";
 import { branchesPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LanguageSwitch, LoadingState, PlainHeader } from "./ProviderParts";
@@ -89,7 +91,7 @@ export function ProviderShell({
     );
   }
   return (
-    <>
+    <OfferNoticeProvider userId={session.user.id}>
       <a className="skip-link" href={`#${MAIN_ID}`}>
         {tp(locale, "wp.shell.skipToContent")}
       </a>
@@ -102,7 +104,7 @@ export function ProviderShell({
           {children}
         </BusinessContext.Provider>
       </main>
-    </>
+    </OfferNoticeProvider>
   );
 }
 
@@ -143,7 +145,7 @@ function Switcher({
   businesses: MyBusiness[];
 }) {
   const { locale } = useProviderLocale();
-  const router = useRouter();
+  const leave = useGuardedLeave();
   const [chosen, setChosen] = useState(business.id);
   const name = businessName(business, locale);
   if (businesses.length < 2) {
@@ -158,7 +160,8 @@ function Switcher({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (chosen !== business.id) router.push(businessPath(chosen));
+        // B10: Open asks first too while the editor holds what was typed.
+        if (chosen !== business.id) leave.go(businessPath(chosen));
       }}
     >
       <label>
@@ -176,12 +179,45 @@ function Switcher({
         </select>
       </label>{" "}
       <button type="submit">{tp(locale, "wp.shell.switchGo")}</button>
+      {leave.sheet}
     </form>
   );
 }
 
+/**
+ * While the offer editor holds what was typed, leaving through the shell asks first, through the
+ * same sheet as the editor's Cancel (ST-053 slice e2, E2-UX6); Back isn't guarded.
+ */
+function useGuardedLeave() {
+  const { locale } = useProviderLocale();
+  const router = useRouter();
+  const { isUnsaved, setUnsaved } = useOfferNotice();
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  const go = (href: string) => (isUnsaved ? setLeavingTo(href) : router.push(href));
+  const sheet = leavingTo !== null && (
+    <ConfirmSheet
+      isOpen
+      title={tp(locale, "wp.offer.leave.title")}
+      description={tp(locale, "wp.offer.leave.body")}
+      keepLabel={tp(locale, "wp.offer.leave.keep")}
+      confirmLabel={tp(locale, "wp.offer.leave.confirm")}
+      canConfirm
+      isSending={false}
+      onKeep={() => setLeavingTo(null)}
+      onConfirm={() => {
+        setUnsaved(false);
+        setLeavingTo(null);
+        router.push(leavingTo);
+      }}
+    />
+  );
+  return { isUnsaved, go, sheet };
+}
+
+/** The business menu; its links go through `useGuardedLeave`. */
 function BusinessMenu({ businessId, pathname }: { businessId: string; pathname: string }) {
   const { locale } = useProviderLocale();
+  const leave = useGuardedLeave();
   const items = [
     { href: businessPath(businessId), label: tp(locale, "wp.shell.overview") },
     { href: profilePath(businessId), label: tp(locale, "wp.profile.title") },
@@ -192,12 +228,21 @@ function BusinessMenu({ businessId, pathname }: { businessId: string; pathname: 
       <ul>
         {items.map((item) => (
           <li key={item.href}>
-            <Link href={item.href} aria-current={item.href === pathname ? "page" : undefined}>
+            <Link
+              href={item.href}
+              aria-current={item.href === pathname ? "page" : undefined}
+              onClick={(event) => {
+                if (!leave.isUnsaved) return;
+                event.preventDefault();
+                leave.go(item.href);
+              }}
+            >
               {item.label}
             </Link>
           </li>
         ))}
       </ul>
+      {leave.sheet}
     </nav>
   );
 }

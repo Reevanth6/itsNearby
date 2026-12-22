@@ -160,7 +160,7 @@ digest carries the count only; who it was is in the log (security dashboard, beh
 ## claim-evidence-retention-late
 
 **Claim evidence retention late (P3).** The daily retention job (`provider.claim-evidence-retention`, OD-11: a year
-after a rejection, 3 after an approval) has fallen 2 days behind (BUG-020, ST-093, security ST-093 S-1), one of:
+after a rejection, 3 after an approval) has fallen 2 days behind (BUG-022, ST-093, security ST-093 S-1), one of:
 `provider_claim_evidence_oldest_due_seconds`, a file past its retention date not purged (the job leaves a claimant
 whose claim is being changed at that moment for the next run, and purges 100 rows a run);
 `provider_claim_evidence_oldest_undated_seconds`, a closed claim whose files have no retention date (the stamp leaves

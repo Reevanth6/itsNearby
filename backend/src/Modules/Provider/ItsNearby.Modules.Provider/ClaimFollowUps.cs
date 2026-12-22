@@ -10,7 +10,7 @@ namespace ItsNearby.Modules.Provider;
 public sealed record RespondToClaimRequest(string? Note, IReadOnlyList<Guid>? EvidenceIds);
 
 /// <summary>
-/// API-40.23 request: the reason, and the files added since the rejection that go with it (ST-093, DEC-065; none is
+/// API-40.23 request: the reason, and the files added since the rejection that go with it (ST-093, DEC-066; none is
 /// an appeal with no new files).
 /// </summary>
 public sealed record AppealClaimRequest(string? Reason, IReadOnlyList<Guid>? EvidenceIds = null);

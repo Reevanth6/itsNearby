@@ -39,6 +39,35 @@ describe("an offer", () => {
     expect(screen.getAllByTitle(/^9 Dec 2026, 1:30.pm$/i)).toHaveLength(2);
   });
 
+  it("isolates each provider text, the unit apart from the price (S-84)", () => {
+    const card = show(
+      offerCard({
+        brand: "אבג",
+        model: "Hill Briz",
+        price: {
+          type: "STARTING_AT",
+          amount: 299,
+          maxAmount: 999,
+          unit: "month",
+          freshness: "FRESH",
+        },
+      }),
+    );
+
+    const isolated = [...card.querySelectorAll("bdi")].map((element) => element.textContent);
+    expect(isolated).toEqual(["Crompton ceiling fan 1200 mm", "אבג", "Hill Briz", "Fans", "month"]);
+    expect(card).toHaveTextContent("₹299–₹999 / month");
+  });
+
+  it("says an hourly price's minimum under it, and in its name", () => {
+    const card = show(
+      offerCard({ price: { type: "HOURLY", amount: 400, minHours: 2, freshness: "FRESH" } }),
+    );
+
+    expect(card).toHaveTextContent("Minimum 2 hours");
+    expect(card).toHaveAccessibleName(/₹400\/hour, Minimum 2 hours/);
+  });
+
   it("shows a fresh price beside stale stock, each as it is (UX-DS-04)", () => {
     const stock = { status: "IN_STOCK", confirmedAt: "2026-10-01T08:00:00Z", freshness: "STALE" };
 

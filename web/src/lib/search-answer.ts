@@ -40,7 +40,15 @@ export type CardCategory = { id: string; name: string };
  * has one, in rupees. A card can't show a figure for a quote, or a fixed price without one.
  */
 export type CardPrice = { confirmedAt: string | null; freshness: Freshness } & (
-  { type: "QUOTE" } | { type: Exclude<PriceType, "QUOTE">; amountInr: number }
+  | { type: "QUOTE" }
+  | {
+      type: Exclude<PriceType, "QUOTE">;
+      amountInr: number;
+      /** A STARTING_AT range's top, the provider's unit, an HOURLY minimum (ST-060 §13.6). */
+      maxAmountInr: number | null;
+      unit: string | null;
+      minHours: number | null;
+    }
 );
 
 export type CardStock = { status: StockStatus; confirmedAt: string | null; freshness: Freshness };
@@ -247,6 +255,9 @@ function priceOf(price: Fields | null): CardPrice | null {
     : {
         type: price.type as Exclude<PriceType, "QUOTE">,
         amountInr: price.amount as number,
+        maxAmountInr: isNonNegativeNumber(price.maxAmount) ? price.maxAmount : null,
+        unit: textOrNull(price.unit),
+        minHours: isNonNegativeNumber(price.minHours) ? price.minHours : null,
         ...shared,
       };
 }
@@ -273,6 +284,9 @@ function isPrice(value: unknown): boolean {
     isOneOf(PRICE_TYPES, price.type) &&
     // 01 §5.2: only a quote has no amount; a fixed price without a figure can't be shown.
     (price.type === "QUOTE" || isNonNegativeNumber(price.amount)) &&
+    isOptional(price.maxAmount, isNonNegativeNumber) &&
+    isOptional(price.unit, isText) &&
+    isOptional(price.minHours, isNonNegativeNumber) &&
     isOptional(price.confirmedAt, isText) &&
     isOneOf(FRESHNESS_STATES, price.freshness)
   );

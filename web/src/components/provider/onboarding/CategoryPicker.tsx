@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { getCategories, MAX_CATEGORY_QUERY_LENGTH, type Category, type Lookup } from "@/lib/api";
+import { useId, useMemo, useState } from "react";
+import { MAX_CATEGORY_QUERY_LENGTH } from "@/lib/api";
 import { tp } from "@/lib/copy-provider";
 import { useProviderLocale } from "../ProviderLocale";
+import { useCategories } from "../use-categories";
 
 // The business's categories (ST-053 slice f; design §27.2 step 2, §28.3 U46; PROV-07, API-20.6):
 // a search within the published categories, the main one as a radio and up to 5 more as
@@ -28,23 +29,12 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
   const { locale } = useProviderLocale();
   const id = useId();
   const [query, setQuery] = useState("");
-  // The words searched (none: the root categories) and the attempt, so a retry reads again.
-  const [search, setSearch] = useState({ text: "", attempt: 0 });
-  const [found, setFound] = useState<Lookup<Category[]> | null>(null);
+  // The words searched (none: the root categories); each Search is a new read, even of the same.
+  const [search, setSearch] = useState({ text: "" });
+  const filter = useMemo(() => (search.text === "" ? {} : { q: search.text }), [search]);
+  const { found, retry } = useCategories(locale, filter);
 
-  useEffect(() => {
-    let isCurrent = true;
-    setFound(null);
-    void getCategories(locale, search.text === "" ? {} : { q: search.text }).then((answer) => {
-      // A later search, another language, or the page gone, drops this answer.
-      if (isCurrent) setFound(answer);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [search, locale]);
-
-  const find = () => setSearch((current) => ({ text: query.trim(), attempt: current.attempt + 1 }));
+  const find = () => setSearch({ text: query.trim() });
 
   const foundNow = found?.status === "found" ? found.value : [];
   // U53: a chosen category the search finds again is named in the page's language now; one it
@@ -144,10 +134,7 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
       {found !== null && found.status !== "found" && (
         <div role="alert">
           <p>{tp(locale, "wp.onb.basics.categoriesFailed")}</p>
-          <button
-            type="button"
-            onClick={() => setSearch((current) => ({ ...current, attempt: current.attempt + 1 }))}
-          >
+          <button type="button" onClick={retry}>
             {tp(locale, "wp.common.retry")}
           </button>
         </div>

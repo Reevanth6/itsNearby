@@ -14,6 +14,8 @@ export type Reply = {
   body?: unknown;
   headers?: Record<string, string>;
   delayMs?: number;
+  /** The request never gets an answer: the connection fails, as when the network drops. */
+  isLost?: boolean;
 };
 
 const corsHeaders = {
@@ -67,6 +69,7 @@ export class ScriptedApi {
       const call = await this.record(request);
       const reply = (this.overrides.get(`${call.method} ${call.path}`) ?? defaultReply)(call);
       if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
+      if (reply.isLost) return route.abort("failed");
       await route.fulfill({
         status: reply.status,
         headers: { ...corsHeaders, "Content-Type": "application/json", ...reply.headers },

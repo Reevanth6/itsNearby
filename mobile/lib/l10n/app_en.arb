@@ -303,7 +303,7 @@
   "@cardStockLowStock": {"description":"Stock status."},
   "cardStockOutOfStock": "Out of stock",
   "@cardStockOutOfStock": {"description":"Stock status."},
-  "cardStockOnOrder": "On order",
+  "cardStockOnOrder": "More stock on the way",
   "@cardStockOnOrder": {"description":"Stock status."},
   "cardStockStale": "Stock not recently confirmed",
   "@cardStockStale": {"description":"Stale stock, never shown as in stock (01 §3.3)."},

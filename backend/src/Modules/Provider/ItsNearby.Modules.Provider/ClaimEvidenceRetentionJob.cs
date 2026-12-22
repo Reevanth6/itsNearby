@@ -42,7 +42,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
             """, new { mediaAssetId }, transaction, cancellationToken: ct));
 
     /// <remarks>
-    /// BUG-020 (CS-45): the job never waits on a lock while it holds rows. The stamp's row locks last to the commit,
+    /// BUG-022 (CS-45): the job never waits on a lock while it holds rows. The stamp's row locks last to the commit,
     /// and the claimant's paths and the moderator's decision take claimant locks, claim rows and evidence rows in
     /// their own orders, so the stamp skips a row another transaction holds (dated on the next run) and the purge
     /// only tries each claimant's lock (a busy claimant waits for the next run). The one wait left is the purge's
@@ -81,7 +81,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
     /// Dates every closed claim's unpurged evidence, and undates a claim an appeal reopened. A row whose date is
     /// already right isn't written, nor locked: the CTE, run once (<c>MATERIALIZED</c>), picks only rows whose date
     /// changes and locks them <c>FOR NO KEY UPDATE SKIP LOCKED</c> (a view's foreign key can still take its key
-    /// share; a row another transaction holds is left for the next run, BUG-020), and the update joins on the id
+    /// share; a row another transaction holds is left for the next run, BUG-022), and the update joins on the id
     /// alone, so it writes only rows the CTE holds and never waits. A row left undated a day is safe: the purge
     /// checks the claim's status again under the claimant lock. A closed claim with no history row for its status
     /// (none should exist) falls back to its decision or last change, so it is never kept for good. Evidence is a
@@ -126,7 +126,7 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
         }, job.Transaction, cancellationToken: ct));
 
     /// <summary>
-    /// One claimant's due evidence, false when their lock is busy (left for the next run, BUG-020). The claimant lock
+    /// One claimant's due evidence, false when their lock is busy (left for the next run, BUG-022). The claimant lock
     /// first (the order of attach), then the rows, checked again under it: a claim reopened since the stamp keeps
     /// its evidence.
     /// </summary>

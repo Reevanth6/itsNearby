@@ -7,7 +7,7 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// BUG-020 (ST-093 design §4.3, CS-45, CS-48): the retention job never waits on a lock while it holds rows. Each test
+/// BUG-022 (ST-093 design §4.3, CS-45, CS-48): the retention job never waits on a lock while it holds rows. Each test
 /// holds what another path holds (a decision's evidence row, a removal's claimant lock) and shows the job ends, leaves
 /// what it couldn't take for the next run, and takes it then.
 /// </summary>
@@ -68,7 +68,7 @@ public sealed partial class ClaimRetentionTests
     [Fact]
     public async Task A_removal_waiting_on_a_held_row_and_the_job_both_finish()
     {
-        // The cycle BUG-020 names: a removal holds the claimant lock and waits on a file's row; the job must neither
+        // The cycle BUG-022 names: a removal holds the claimant lock and waits on a file's row; the job must neither
         // wait on that row (the stamp skips it) nor on the claimant (the purge only tries the lock).
         await using var host = new ProviderApiTestHost(database);
         var due = await ClosedClaimAsync(host, "REJECTED", TimeSpan.FromDays(366));
@@ -102,7 +102,7 @@ public sealed partial class ClaimRetentionTests
     [Fact]
     public async Task A_refused_removal_waits_on_no_row()
     {
-        // BUG-020: a file outside the round is refused before any row lock, so a removal of a dated row never joins
+        // BUG-022: a file outside the round is refused before any row lock, so a removal of a dated row never joins
         // the job's (or a decision's) row locks. Here another transaction holds the row: a removal that locked first
         // would wait on it and miss the limit.
         await using var host = new ProviderApiTestHost(database);

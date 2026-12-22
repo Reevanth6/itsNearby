@@ -25,7 +25,7 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
 {
     private static readonly JsonSerializerOptions OutboxJson = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The job's own log: a busy claimant is counted there (BUG-020).</summary>
+    /// <summary>The job's own log: a busy claimant is counted there (BUG-022).</summary>
     private readonly RecordingLogger _retentionLog = new();
 
     public async Task InitializeAsync()
@@ -302,7 +302,7 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
     }
 
     /// <summary>
-    /// One run of the job, committed. It must never wait on a claimant (BUG-020), so a run that doesn't end within
+    /// One run of the job, committed. It must never wait on a claimant (BUG-022), so a run that doesn't end within
     /// <see cref="RunLimit"/> fails the test rather than hanging it.
     /// </summary>
     private Task RunRetentionAsync() => RunAsync(RetentionJob(), new { }).WaitAsync(RunLimit);

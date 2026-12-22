@@ -1,7 +1,7 @@
 # ST-093 Files in an appeal: design
 
 Status: APPROVED WITH CHANGES by the architect (third design review, 2026-12-22; changes taken). The first two reviews
-rejected §4.3; every finding is in §10. Story ST-093; DEC-064 (R0, designed first), DEC-065 (the owner's four answers); BUG-020. Requirements: 01 PROV-02.3, PROV-03.2, AC-PROV-03; 02 SCR-MP-03, SCR-WP-03, AD-08; 03 API-40.19,
+rejected §4.3; every finding is in §10. Story ST-093; DEC-064 (R0, designed first), DEC-066 (the owner's four answers); BUG-022. Requirements: 01 PROV-02.3, PROV-03.2, AC-PROV-03; 02 SCR-MP-03, SCR-WP-03, AD-08; 03 API-40.19,
 API-40.19b, API-40.21, API-40.23, API-90.2, API-90.4, SM-02, `claim_appeals`, `claim_evidence`.
 
 ## 1. What changes, in one paragraph
@@ -11,7 +11,7 @@ one appeal per rejection, the business not verified by someone else), add up to 
 them again, and then send the appeal with its reason and the files it names. The files are optional. The admin
 deciding the appeal sees which files came with it. Nothing changes for any other status.
 
-## 2. The owner's decisions (DEC-065, 2026-12-22)
+## 2. The owner's decisions (DEC-066, 2026-12-22)
 
 1. **Files are added before the appeal is sent**, on the REJECTED claim, and the appeal names them (as a reply names
    its files, API-40.22). The reviewer gets the whole appeal at once.
@@ -39,7 +39,7 @@ deciding the appeal sees which files came with it. Nothing changes for any other
 - `ClaimEvidenceService` allows a REJECTED claim **only while it is appealable**, checked under the claimant lock and
   the claim's `FOR UPDATE`, as the other statuses are. A REJECTED claim that is not appealable keeps
   `422 invalid_state_transition`.
-- The cap (DEC-065 items 2 and 4), counted by `AttachProblemAsync` under the claimant lock and the claim's
+- The cap (DEC-066 items 2 and 4), counted by `AttachProblemAsync` under the claimant lock and the claim's
   `FOR UPDATE` against `EvidenceRules.MaximumPerSubmission` (5, renamed from `MaximumPerClaim`): DRAFT counts every
   row; INFO_REQUESTED counts files since the request (the removal's request time); REJECTED counts files since the
   rejection. The duplicate-file check (`ux_claim_evidence_media`) stays claim-wide. A purge never deletes rows, so a
@@ -52,11 +52,11 @@ deciding the appeal sees which files came with it. Nothing changes for any other
 - Also allowed on a REJECTED claim that is appealable, for files since the rejection; `409 conflict` once staff viewed
   it (unchanged), `422 invalid_state_transition` for any other file.
 - APPEALED and later: no removal (the appeal is in review).
-- **A refused removal locks no file** (BUG-020): the status and "since" conditions move into the `FOR UPDATE`
+- **A refused removal locks no file** (BUG-022): the status and "since" conditions move into the `FOR UPDATE`
   statement's `WHERE`. No row: a second, unlocked read tells 404 (not on the claim, or purged) from 422 (not
   removable). The view check (security S-39) still follows the row lock.
 
-### 4.3 Retention: the job never waits on a claimant while it holds the stamp's rows (BUG-020, CS-45)
+### 4.3 Retention: the job never waits on a claimant while it holds the stamp's rows (BUG-022, CS-45)
 
 `ClaimEvidenceRetentionJob` stamps (dates or clears) evidence rows and keeps those row locks while `PurgeAsync`
 waits on each due claimant's advisory lock. The claimant's paths take the claimant lock first and rows after, so two
@@ -92,7 +92,7 @@ purged the next day; retention is "decision + 1 year" to the day, so a day late 
 granularity (it runs daily).
 
 There is no skip for the appeal's files: the first stamp after an attach on a REJECTED claim dates the file with the
-claim's date (rejection time + `RejectedRetentionDays`), which is what DEC-065 item 1 asks for, and the start-up check
+claim's date (rejection time + `RejectedRetentionDays`), which is what DEC-066 item 1 asks for, and the start-up check
 (`RejectedRetentionDays > AppealWindowDays`) is unchanged. Once the claim is APPEALED the stamp clears dates as
 today. The job's remark is rewritten to state the rule: it may hold rows only while it takes claimant locks by trying.
 
@@ -108,7 +108,7 @@ succeeds).
 - Body: `{ reason (20–2000), evidenceIds?: uuid[] }`. Duplicates are removed first (as the reply does), then at most
   5 ids remain; each must be a file of this claim since the rejection with `purged_at IS NULL`, read under the
   claimant lock and the claim's `FOR UPDATE`; otherwise `400 validation_failed` (the project's validation answer, as the reply's `evidenceIds`), the same answer for an unknown id
-  and for another claimant's file (no hint that it exists). Missing or empty is an appeal with no files (DEC-065
+  and for another claimant's file (no hint that it exists). Missing or empty is an appeal with no files (DEC-066
   item 3). The ids are stored sorted.
 - Migration `0066_claim_appeal_evidence.sql`: `ALTER TABLE provider.claim_appeals ADD COLUMN evidence_ids uuid[]
   NOT NULL DEFAULT '{}'` (additive; the previous release ignores it, ARC-08.4). The appeal row stores the ids, as
@@ -124,7 +124,7 @@ succeeds).
   every file.
 - The decision (API-90.4: `UPHOLD`/`NEW_EVIDENCE`, `DENY`/`NO_NEW_EVIDENCE`) is unchanged.
 
-### 4.6 ReqSec 03 (in the backend PR, citing DEC-065)
+### 4.6 ReqSec 03 (in the backend PR, citing DEC-066)
 
 API-40.19 (statuses, the appeal's cap), API-40.19b (the appeal's files), API-40.23 (body), `claim_appeals`
 (`evidence_ids`), API-90.2 (the appeal's files), and the retention note.
@@ -156,7 +156,7 @@ gives 404 on attach, remove and appeal; another claimant's file id inside an app
 - `AppealForm` sends `evidenceIds` = the removable files, sorted, through `appealClaim` in
   `web/src/lib/claims-api.ts` (a new `evidenceIds` parameter), with the hint "Add any new files above first" (copy as
   the reply's); its idempotency attempt is keyed on the reason and the ids (§4.7).
-- The "n of 5" count and the upload's limit count new files on INFO_REQUESTED and REJECTED (DEC-065 item 4).
+- The "n of 5" count and the upload's limit count new files on INFO_REQUESTED and REJECTED (DEC-066 item 4).
 - **Admin console (verification case page):** on an APPEAL case, files named by the appeal carry "New with the
   appeal"; the case history line unchanged. No separate `/admin/appeals` route (§9 item 3).
 - Copy: EN and KN through ux-localization (KN: web drafts are copied as usual; new strings with no draft are EN-only
@@ -171,7 +171,7 @@ gives 404 on attach, remove and appeal; another claimant's file id inside an app
 - `AppealScreen` sends `evidenceIds` = `newFiles`, sorted, through `ProviderApi.appealClaim` (a new parameter),
   names how many files go with it, and points back to the claim screen to add more; its key is kept per reason and
   ids (§4.7). An account change closes it as the claim screen does (S-22).
-- `AddEvidence`'s "n of 5" and limit count `newFiles` on INFO_REQUESTED and REJECTED (DEC-065 item 4).
+- `AddEvidence`'s "n of 5" and limit count `newFiles` on INFO_REQUESTED and REJECTED (DEC-066 item 4).
 - Upload chain, GPS strip (DEC-060 item 5), PDFs as they are (DEC-063), offline and busy rules: unchanged.
 
 ## 7. At the same moment
@@ -203,15 +203,15 @@ a reviewer missing the new files (marked). Logs and audit carry ids and counts o
    review; not changed here, for the backlog.
 4. **Retention throughput:** one batch of 100 rows a day (pre-existing); past about 20 rejected claims a day the
    backlog grows. The §4.3 gauge shows it; loop over batches before growth (ADR-02).
-5. **No total cap across rounds:** 5 per request or appeal (DEC-065), bounded by the rounds moderators run; the case
+5. **No total cap across rounds:** 5 per request or appeal (DEC-066), bounded by the rounds moderators run; the case
    read and `ClaimDto` stay unpaged.
 
 ## 10. Architect design review (2026-12-22): REJECT, then revised
 
 | Finding | Taken in |
 |---|---|
-| BLOCKER: the stamp/removal and stamp/decision/attach cycles; the skip doesn't close them | §4.2 (a refused removal locks nothing), §4.3 (the purge tries claimant locks; the skip dropped), BUG-020 |
-| MAJOR: an upheld appeal's claim can't take reply files under the whole-claim cap | DEC-065 item 4 (owner), §4.1 |
+| BLOCKER: the stamp/removal and stamp/decision/attach cycles; the skip doesn't close them | §4.2 (a refused removal locks nothing), §4.3 (the purge tries claimant locks; the skip dropped), BUG-022 |
+| MAJOR: an upheld appeal's claim can't take reply files under the whole-claim cap | DEC-066 item 4 (owner), §4.1 |
 | MAJOR: the appeal's key is reason-only, the body now has ids | §4.7 |
 | MAJOR: an old replica drops the ids silently | §7 deploy order |
 | MINOR: dedup before the cap; ids under the claim lock, not purged; one 422 for unknown and foreign ids | §4.4, §4.8, §8 |

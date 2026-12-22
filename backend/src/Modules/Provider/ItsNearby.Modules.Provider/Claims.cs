@@ -143,12 +143,12 @@ public static class EvidenceRules
 
     /// <summary>
     /// At most this many evidence items in one submission (PROV-02.3): a draft's, a reply's since its information
-    /// request, or an appeal's since the rejection (ST-093, DEC-065).
+    /// request, or an appeal's since the rejection (ST-093, DEC-066).
     /// </summary>
     public const int MaximumPerSubmission = 5;
 
     /// <summary>
-    /// ST-093 (DEC-065): when the claim's current round of files began, so a round counts and removes only its own:
+    /// ST-093 (DEC-066): when the claim's current round of files began, so a round counts and removes only its own:
     /// an INFO_REQUESTED or REJECTED claim's latest move into that status (the request, or the rejection); NULL for
     /// any other status (a draft's files are one round). Reads the alias <c>claim</c>. The history row's time is the
     /// database's <c>now()</c> and a file's <c>created_at</c> is <c>clock_timestamp()</c> after the claim lock

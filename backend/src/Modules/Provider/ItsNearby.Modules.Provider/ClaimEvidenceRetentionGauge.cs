@@ -5,7 +5,7 @@ using Npgsql;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// BUG-020 (ST-093 design §4.3, security ST-093 S-1): the two ways the daily retention job can fall behind, each the
+/// BUG-022 (ST-093 design §4.3, security ST-093 S-1): the two ways the daily retention job can fall behind, each the
 /// age in seconds of the oldest case, 0 when none:
 /// <list type="bullet">
 /// <item><see cref="OldestDueSeconds"/>: evidence past its retention date and not purged. The job leaves a busy

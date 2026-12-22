@@ -9,7 +9,7 @@ namespace ItsNearby.Modules.Provider;
 /// <summary>
 /// API-40.19b (ST-053 §28.1 A9): the claimant takes back a file they attached by mistake, before anyone reviews it:
 /// while the claim is a DRAFT, while it waits on them for an item attached since the request, or while a rejected
-/// claim can still be appealed, for an item attached since the rejection (ST-093, DEC-065). A file a staff
+/// claim can still be appealed, for an item attached since the rejection (ST-093, DEC-066). A file a staff
 /// member has opened stays: its view is audited (<c>evidence_views</c>), and the decision may rest on it. The row
 /// goes, so the file is no longer held and Media's 30-day sweep deletes it (security ST-050 S-11, DPDP minimisation).
 /// </summary>
@@ -58,7 +58,7 @@ public sealed class ClaimEvidenceRemoval(IDbConnectionFactory database, ClaimEvi
     /// audit rows; it never waits on the claimant lock or the claim row this holds (CS-45).
     /// </summary>
     /// <remarks>
-    /// BUG-020: only a file of the current round (a draft's any file, else one attached after the round began) is
+    /// BUG-022: only a file of the current round (a draft's any file, else one attached after the round began) is
     /// locked, so a removal that is refused locks no row the retention job may hold. Both times are the database's
     /// (<see cref="EvidenceRules.RoundStartedAtSql"/>).
     /// </remarks>

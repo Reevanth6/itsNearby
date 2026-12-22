@@ -9,7 +9,8 @@ import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { attentionOf, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
-import { branchPath, claimPath } from "./paths";
+import { canOpenBranch } from "./catalog/catalog-access";
+import { branchPath, catalogPath, claimPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
@@ -106,7 +107,9 @@ function Attention(props: {
     attentionOf(branch, locale).map((text) => ({
       key: `${branch.id}:${text}`,
       text,
-      href: branchPath(business.id, branch.id),
+      href: canOpenBranch(business)
+        ? branchPath(business.id, branch.id)
+        : catalogPath(business.id, branch.id),
     })),
   );
   const recent = branches.value.flatMap((branch) => {

@@ -7,7 +7,8 @@ import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary } from "@/lib/provider-api";
 import { branchName } from "../attention";
-import { branchPath, newBranchPath } from "../paths";
+import { canOpenBranch } from "../catalog/catalog-access";
+import { branchPath, catalogPath, newBranchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
@@ -58,6 +59,8 @@ function BranchTable({ branches }: { branches: BranchSummary[] }) {
   const { business } = useBusiness();
   const label = (column: (typeof COLUMNS)[number]) =>
     tp(locale, `wp.branches.column.${column}` as ProviderCopyKey);
+  const canSeeBranch = canOpenBranch(business);
+  const pathOf = canSeeBranch ? branchPath : catalogPath;
   // Explicit roles: the narrow screens' CSS shows rows as cards, which drops a table's own.
   return (
     <table className="branch-table" role="table">
@@ -75,7 +78,7 @@ function BranchTable({ branches }: { branches: BranchSummary[] }) {
           <tr key={branch.id} role="row">
             <td role="cell" data-label={label("name")}>
               <Link
-                href={branchPath(business.id, branch.id)}
+                href={pathOf(business.id, branch.id)}
                 lang={isKannadaName(branch.nameKn, locale) ? "kn" : undefined}
               >
                 {branchName(branch, locale)}

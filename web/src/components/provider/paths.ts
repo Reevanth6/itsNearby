@@ -39,3 +39,13 @@ export function branchHoursPath(businessId: string, branchId: string): string {
 export function branchStatusPath(businessId: string, branchId: string): string {
   return `${branchPath(businessId, branchId)}/status`;
 }
+
+/** SCR-WP-09, a branch's products and services (slice e1). */
+export function catalogPath(businessId: string, branchId: string): string {
+  return `${branchPath(businessId, branchId)}/catalog`;
+}
+
+/** SCR-WP-10 (ST-053 slice e2): nothing goes in its query (S-93). */
+export function newOfferPath(businessId: string, branchId: string): string {
+  return `${catalogPath(businessId, branchId)}/new`;
+}

@@ -86,7 +86,7 @@ void main() {
     expect(stockText(_en, _stock(StockStatus.inStock)), 'In stock');
     expect(stockText(_en, _stock(StockStatus.lowStock)), 'Low stock');
     expect(stockText(_en, _stock(StockStatus.outOfStock)), 'Out of stock');
-    expect(stockText(_en, _stock(StockStatus.onOrder)), 'On order');
+    expect(stockText(_en, _stock(StockStatus.onOrder)), 'More stock on the way');
     expect(
       stockText(_en, _stock(StockStatus.inStock, freshness: Freshness.stale)),
       'Stock not recently confirmed',

@@ -1,6 +1,7 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
 import { englishProfile, kannadaProfile } from "./copy-profile";
+import { englishTrust, kannadaTrust } from "./copy-trust";
 
 export const locales = ["en", "kn"] as const;
 export type Locale = (typeof locales)[number];
@@ -87,16 +88,8 @@ const english = {
   "card.stock.IN_STOCK": "In stock",
   "card.stock.LOW_STOCK": "Low stock",
   "card.stock.OUT_OF_STOCK": "Out of stock",
-  "card.stock.ON_ORDER": "On order",
+  "card.stock.ON_ORDER": "More stock on the way",
   "card.stockStale": "Stock not recently confirmed",
-  "trust.maySell": "May sell – not confirmed",
-  "trust.notRecentlyConfirmed": "Not recently confirmed",
-  "trust.providerConfirmed": "Provider confirmed",
-  "trust.verifiedProvider": "Verified business",
-  "trust.unmanaged": "Not managed by owner",
-  "trust.priceStartingAt": "Starting at ₹{amount}",
-  "trust.priceHourly": "₹{amount}/hour",
-  "trust.priceQuote": "Price on enquiry",
   "search.suggestions": "Suggestions",
   "search.group.RECENT": "Recent searches",
   "search.group.CATEGORY": "Categories",
@@ -115,7 +108,6 @@ const english = {
   "categories.noMatch": "No categories match “{q}”.",
   "categories.empty": "No categories here yet.",
   "categories.unavailable": "We couldn't load categories. Try again shortly.",
-  "trust.notConfirmed": "Product availability not confirmed",
   "location.chipHint": "search location",
   "location.bengaluru": "Bengaluru",
   "location.none": "Choose your area",
@@ -192,6 +184,7 @@ const english = {
   "err.NETWORK": "We couldn't reach itsNearby. Check your connection and try again.",
   "err.GENERIC": "Something went wrong. Try again.",
   ...englishProfile,
+  ...englishTrust,
 } as const;
 
 export type CopyKey = keyof typeof english;
@@ -275,16 +268,8 @@ const kannada: Record<CopyKey, string> = {
   "card.stock.IN_STOCK": "ಲಭ್ಯವಿದೆ",
   "card.stock.LOW_STOCK": "ಕೆಲವೇ ಉಳಿದಿವೆ",
   "card.stock.OUT_OF_STOCK": "ಲಭ್ಯವಿಲ್ಲ",
-  "card.stock.ON_ORDER": "ಆರ್ಡರ್ ಮೇಲೆ",
+  "card.stock.ON_ORDER": "ಹೊಸ ಸ್ಟಾಕ್ ಬರುತ್ತಿದೆ",
   "card.stockStale": "ದಾಸ್ತಾನು ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ",
-  "trust.maySell": "ಮಾರಬಹುದು – ದೃಢೀಕರಿಸಿಲ್ಲ",
-  "trust.notRecentlyConfirmed": "ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ",
-  "trust.providerConfirmed": "ಪೂರೈಕೆದಾರರಿಂದ ದೃಢೀಕರಿಸಲಾಗಿದೆ",
-  "trust.verifiedProvider": "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರ",
-  "trust.unmanaged": "ಮಾಲೀಕರಿಂದ ನಿರ್ವಹಿಸಲಾಗುತ್ತಿಲ್ಲ",
-  "trust.priceStartingAt": "₹{amount} ರಿಂದ ಆರಂಭ",
-  "trust.priceHourly": "₹{amount}/ಗಂಟೆ",
-  "trust.priceQuote": "ಬೆಲೆಗೆ ವಿಚಾರಿಸಿ",
   "search.suggestions": "ಸಲಹೆಗಳು",
   "search.group.RECENT": "ಇತ್ತೀಚಿನ ಹುಡುಕಾಟಗಳು",
   "search.group.CATEGORY": "ವರ್ಗಗಳು",
@@ -303,7 +288,6 @@ const kannada: Record<CopyKey, string> = {
   "categories.noMatch": "“{q}” ಗೆ ಹೊಂದುವ ವರ್ಗಗಳಿಲ್ಲ.",
   "categories.empty": "ಇಲ್ಲಿ ಇನ್ನೂ ವರ್ಗಗಳಿಲ್ಲ.",
   "categories.unavailable": "ವರ್ಗಗಳನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  "trust.notConfirmed": "ಉತ್ಪನ್ನದ ಲಭ್ಯತೆ ದೃಢೀಕರಿಸಲಾಗಿಲ್ಲ",
   "location.chipHint": "ಹುಡುಕುವ ಸ್ಥಳ",
   "location.bengaluru": "ಬೆಂಗಳೂರು",
   "location.none": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
@@ -379,6 +363,7 @@ const kannada: Record<CopyKey, string> = {
   "err.NETWORK": "itsNearby ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   ...kannadaProfile,
+  ...kannadaTrust,
 };
 
 const dictionaries: Record<Locale, Record<CopyKey, string>> = { en: english, kn: kannada };

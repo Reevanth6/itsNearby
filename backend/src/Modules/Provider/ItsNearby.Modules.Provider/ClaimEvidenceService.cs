@@ -178,7 +178,7 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     /// <summary>
     /// A file already on the claim (in any round) is refused; the limit counts the current round only: a draft's
-    /// every file, a reply's or an appeal's since its round began (PROV-02.3, DEC-065). Counted under the claim lock,
+    /// every file, a reply's or an appeal's since its round began (PROV-02.3, DEC-066). Counted under the claim lock,
     /// and the retention job never deletes rows, so the count holds until this commits.
     /// </summary>
     private static async Task<Error?> AttachProblemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,

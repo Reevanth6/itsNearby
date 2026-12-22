@@ -5,7 +5,7 @@ using static ItsNearby.IntegrationTests.ProfileSeed;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-093 (DEC-065, design Docs/design/ST-093-appeal-files.md §4): files added to a rejected claim while it can be
+/// ST-093 (DEC-066, design Docs/design/ST-093-appeal-files.md §4): files added to a rejected claim while it can be
 /// appealed, removed again until the appeal is sent, and sent with it; each round of files (a draft, a reply, an
 /// appeal) holds up to 5 of its own (PROV-02.3). The rejection is a real moderator decision, so its history row is the
 /// one the rules read.
@@ -73,7 +73,7 @@ public sealed class ClaimAppealEvidenceTests(PostgresFixture database) : IAsyncL
     [Fact]
     public async Task A_reply_holds_five_new_files_since_its_request()
     {
-        // DEC-065 item 4: the whole-claim cap would refuse every file once the claim holds 5.
+        // DEC-066 item 4: the whole-claim cap would refuse every file once the claim holds 5.
         await using var host = new ProviderApiTestHost(database);
         var claimant = await host.SignInAsync();
         var (claimId, _) = await ClaimSteps.SubmittedClaimAsync(host, database, claimant);
@@ -174,7 +174,7 @@ public sealed class ClaimAppealEvidenceTests(PostgresFixture database) : IAsyncL
             refused => Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode));
         Assert.Equal(await BodyOf(foreign), await BodyOf(unknown));
         Assert.Contains("at most 5", await BodyOf(tooMany)); // refused for its size, before any lookup
-        Assert.Equal(HttpStatusCode.Created, none.StatusCode); // DEC-065 item 3: files are optional
+        Assert.Equal(HttpStatusCode.Created, none.StatusCode); // DEC-066 item 3: files are optional
         Assert.Empty(await AppealFilesAsync(claim));
     }
 

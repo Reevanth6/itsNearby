@@ -306,7 +306,7 @@ public static class ProviderLocks
 
     /// <summary>
     /// The claimant lock if it is free now, else false without waiting: for the retention job, which holds rows and
-    /// must never wait on a claimant (BUG-020). The same two keys as <see cref="LockClaimantAsync"/>, so it excludes
+    /// must never wait on a claimant (BUG-022). The same two keys as <see cref="LockClaimantAsync"/>, so it excludes
     /// exactly the claimant's paths.
     /// </summary>
     public static Task<bool> TryLockClaimantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,

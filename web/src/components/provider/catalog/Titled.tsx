@@ -1,0 +1,33 @@
+import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import type { Locale } from "@/lib/i18n";
+
+// Copy that names an offer (ST-053 slice e1; security S-76, S-87; UX review 4): the title in its
+// own <bdi>, never joined into the sentence, so its letters can't reorder the words around it.
+
+const TITLE_PLACE = "{title}";
+
+/** An offer's title as a sentence takes it, and its language when it isn't the page's. */
+export type OfferName = { text: string; lang: "kn" | "en" | undefined };
+
+/** What the status region says: a key, its numbers, and the offer it names, if any. */
+export type Said = {
+  key: ProviderCopyKey;
+  values?: Record<string, number>;
+  name?: OfferName;
+};
+
+export function Titled({ text, name }: { text: string; name: OfferName }) {
+  const at = text.indexOf(TITLE_PLACE);
+  return (
+    <>
+      {text.slice(0, at)}
+      <bdi lang={name.lang}>{name.text}</bdi>
+      {text.slice(at + TITLE_PLACE.length)}
+    </>
+  );
+}
+
+export function SaidWords({ said, locale }: { said: Said; locale: Locale }) {
+  const text = tp(locale, said.key, said.values);
+  return said.name === undefined ? <>{text}</> : <Titled text={text} name={said.name} />;
+}

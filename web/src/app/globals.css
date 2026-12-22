@@ -751,3 +751,142 @@ html:lang(kn) {
     font-weight: 700;
   }
 }
+
+/* ST-053 slice e1: a branch's catalog (SCR-WP-09). Each fact on its own line; buttons 48 px. */
+.catalog-line {
+  display: block;
+}
+
+.catalog-table button,
+.catalog-table select,
+.catalog-filters button,
+.catalog-filters select,
+.catalog-filters input {
+  min-height: 48px;
+}
+
+/* The marker stays, so a toggle shows that it opens and whether it is open (UX review 7). */
+.catalog-more summary,
+.catalog-filters summary {
+  display: list-item;
+  min-height: 48px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.catalog-table th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
+.catalog-notice {
+  margin-block-start: 0.5rem;
+}
+
+@media (max-width: 599px) {
+  .catalog-table th[scope="row"] {
+    display: block;
+    padding: 0.25rem 0;
+    border: 0;
+  }
+}
+
+/* ST-053 slice e2: the offer editor (SCR-WP-10). Groups as fieldsets, one field a line, each
+   control 48 px; hints muted, problems in the error colour and always in words, never colour alone. */
+.offer-group,
+.offer-batch,
+.offer-choices,
+.offer-days {
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  margin-block: 1rem;
+  padding: 0.5rem 1rem 1rem;
+}
+
+.offer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+}
+
+.offer-field input,
+.offer-field select,
+.offer-field textarea,
+.offer-choices input,
+.offer-days input,
+.offer-actions button,
+.offer-picker-rows button,
+.offer-summary button,
+.offer-unknown button,
+/* B18: the catalog's Add link is a 48px target, as the buttons beside it are. */
+.catalog-add a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.offer-saved button,
+.offer-group button,
+.provider form button {
+  min-height: 48px;
+}
+
+.offer-field textarea {
+  min-height: 6rem;
+}
+
+.offer-choices label,
+.offer-days label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  margin-inline-end: 1rem;
+}
+
+.offer-hint,
+.offer-counter,
+.offer-picker-cluster {
+  color: var(--muted);
+}
+
+.offer-hint,
+.offer-problem,
+.offer-counter {
+  display: block;
+}
+
+.offer-problem {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.offer-picker-rows {
+  list-style: none;
+  padding: 0;
+}
+
+.offer-picker-rows li {
+  margin-block: 0.25rem;
+}
+
+.offer-summary,
+.offer-unknown {
+  border: 2px solid var(--error);
+  border-radius: 8px;
+  margin-block: 1rem;
+  padding: 0.5rem 1rem;
+}
+
+.offer-summary-link {
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.offer-preview {
+  font-weight: 700;
+}
