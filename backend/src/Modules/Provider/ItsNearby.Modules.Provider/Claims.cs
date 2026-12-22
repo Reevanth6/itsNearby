@@ -90,7 +90,8 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 
 /// <summary>
 /// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
-/// (design §6). A rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
+/// (design §6), and every status as SUBMITTED once the claim was turned down for suspected fraud (DEC-068). A
+/// rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
 /// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
 /// The deadlines and why an appeal is closed come from the rules the server applies (ST-053 §28.4, UX U30, U36):
 /// <c>respondBy</c> while INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c>
@@ -160,6 +161,19 @@ public static class EvidenceRules
           coalesce((SELECT max(history.occurred_at) FROM provider.claim_status_history history
                     WHERE history.claim_id = claim.id AND history.to_status = claim.status), claim.created_at)
         END
+        """;
+
+    /// <summary>
+    /// DEC-068 (PROV-03.1, security ST-093 S-5): an evidence item's status as the claimant may read it. Once a claim
+    /// was turned down for SUSPECTED_FRAUD, every item reads SUBMITTED, accepted ones too, so nothing tells which
+    /// document wasn't believed. Read from the append-only history, as an appeal's decision replaces the claim's own
+    /// reason. Reads the alias <c>evidence</c>; staff read the real status (API-90.2).
+    /// </summary>
+    public const string ClaimantStatusSql = """
+        CASE WHEN EXISTS (SELECT 1 FROM provider.claim_status_history history
+                          WHERE history.claim_id = evidence.claim_id AND history.to_status = 'REJECTED'
+                            AND history.reason_code = 'SUSPECTED_FRAUD')
+             THEN 'SUBMITTED' ELSE evidence.status END
         """;
 
     /// <summary>

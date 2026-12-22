@@ -163,8 +163,9 @@ digest carries the count only; who it was is in the log (security dashboard, beh
 after a rejection, 3 after an approval) has fallen 2 days behind (BUG-022, ST-093, security ST-093 S-1), one of:
 `provider_claim_evidence_oldest_due_seconds`, a file past its retention date not purged (the job leaves a claimant
 whose claim is being changed at that moment for the next run, and purges 100 rows a run);
-`provider_claim_evidence_oldest_undated_seconds`, a closed claim whose files have no retention date (the stamp leaves
-a row another transaction holds for the next run). The log counts both, with no ids.
+`provider_claim_evidence_oldest_undated_seconds`, a closed claim's file with no retention date, counted from
+the later of the claim's closing and the file's upload (the stamp leaves a row another transaction holds for the next
+run). The log counts both, with no ids.
 1. The worker's log for the job: failed runs, and "left N busy claimants" or "left N held rows" day after day.
 2. Which claim, as the database owner (no ids leave the database):
    `SELECT claim.id, claim.claimant_user_id, evidence.retention_until FROM provider.claim_evidence evidence JOIN

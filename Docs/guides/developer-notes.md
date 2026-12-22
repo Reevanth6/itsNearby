@@ -850,23 +850,11 @@ Remove a story's section once its items are done.
 
 ### ST-093 files in an appeal (design approved with changes, DEC-066; backend slice b on `st-093-appeal-files`, 2026-12-22)
 
-- **Open, from the architect hook reviewing slice b's code in ST-053 e3b's merge of main (1770af3e, APPROVE WITH
-  CHANGES, 2026-12-22)**, for ST-093's next change:
-  - MAJOR: `ClaimEvidenceRetentionGauge.cs:44` measures `oldest_undated_seconds` from the claim's `closed_at`, but a
-    REJECTED, appealable claim now takes files that stay undated until the next daily stamp: a file attached on day
-    10 of the appeal window reads about 10 days, past the 172800 s threshold, and `claim-evidence-retention-late`
-    raises a P3 for normal use. Measure each undated row from `greatest(closed_at, evidence.created_at)`, joined
-    through the evidence rows, and test a file attached to a claim rejected days ago.
-  - MINOR: `ClaimFollowUps.cs:183` `AreNewFilesAsync` relies on `RoundStartedAt` not being null (true only because
-    the claim must be appealable there); `created_at > NULL` would refuse every file with a 400. Add a guard or a
-    comment at the call site.
-  - NIT: `ProviderErrors.cs:36` writes the 5 of `EvidenceRules.MaximumPerSubmission` by hand; build it from the
-    constant.
-  - Follow-ups: total evidence on one claim is bounded only by its rounds now (DEC-066), so check the case view's
-    list against ADR-02's growth notes as volume grows; the removed two-sided race test
-    (`An_attach_and_a_purge_at_once_never_leave_a_held_file_deleted`) could come back as an attach-first test where
-    the purge skips the busy claimant.
-
+- **Follow-ups from the architect hook** (ST-053 e3b's merge of main, 1770af3e; its findings are fixed in slice w):
+  total evidence on one claim is bounded only by its rounds (DEC-066), so check the case view's list against ADR-02's
+  growth notes as volume grows; the removed race test
+  (`An_attach_and_a_purge_at_once_never_leave_a_held_file_deleted`) could come back as an attach-first test where the
+  purge skips the busy claimant.
 - **Each round of files has its own 5** (PROV-02.3, DEC-066): a DRAFT counts every file, an INFO_REQUESTED claim the
   files since the latest request, a REJECTED one the files since the rejection (`EvidenceRules.RoundStartedAtSql`,
   the latest history row into the claim's status). A claim can hold more than 5 files in all now; the web's and
@@ -879,17 +867,30 @@ Remove a story's section once its items are done.
 - **The retention job never waits while it holds rows** (BUG-022): the stamp skips a row someone holds
   (`SKIP LOCKED`) and the purge only tries each claimant's lock, leaving busy ones for the next daily run. A test
   that needs the job to purge must not hold that claimant's lock. Two gauges, `provider_claim_evidence_oldest_due_seconds`
-  (due, not purged) and `…_oldest_undated_seconds` (a closed claim not yet dated, security S-1), feed the P3 alert
+  (due, not purged) and `…_oldest_undated_seconds` (a closed claim's file not yet dated, counted from the later of
+  the closing and the file's upload, security S-1), feed the P3 alert
   `claim-evidence-retention-late`; the job logs counts of busy claimants and held rows, never ids.
 - **The attach limit's `detail` text changed** ("One submission holds at most 5 evidence items…"). The web and
   Android show their own copy for the `conflict` code, never `detail`; their "A claim holds at most 5 files" copy
   changes with the per-round count in slices w and a.
-- **Open for the owner:** security S-3, attach and remove in a loop (two audit rows a cycle): accept, or a per-user
-  limit in the backlog.
+- **Accepted for R0:** security S-3, attach and remove in a loop, two audit rows a cycle (DEC-067).
 - **Test data:** `ClaimRetentionTests`' `MoveAsync` and `ClaimSteps.DecideAsync` date the decision back but not the
   files, so with a decision in the past the claim's files count as added after it. Date the decision `TimeSpan.Zero`
   when a test needs files from before the rejection.
-- **Open:** the web and console (slice w) and Android (slice a).
+- **Web (slice w, `st-093-web`):** `claim-text.ts`' `roundStartedAt` mirrors `RoundStartedAtSql` from the claim's
+  `history` (the latest line into its status; none counts every file), and `isInRound`, `roundFiles` and
+  `appealFileIds` follow from it: one source for the count, the limit, Remove and the ids a reply or appeal sends.
+  `EDITABLE_STATUSES` and `isRemovable` are gone (use `takesFiles`, `isInRound`). The count shows only while the
+  claim takes files: under review a claim can hold more than 5 in all. The appeal's attempt key is
+  `JSON.stringify([reason, sortedIds])`. The case page's marks come from `appealMarksOf` (an id that isn't a
+  string, or a replica without `evidenceIds`, marks nothing).
+- **A claim ever rejected for `SUSPECTED_FRAUD` gives the claimant every file as `SUBMITTED`** (DEC-068, security
+  S-5): `EvidenceRules.ClaimantStatusSql`, read from the history, as an appeal's decision replaces
+  `decision_reason_code`. Any new read of `claim_evidence.status` for a claimant goes through it.
+- **Open, from the UX review of slice w:** W-UX8, an appeal or a reply sent while a file is still uploading goes
+  without that file, and an appeal can't be added to later; W-UX9, English fallbacks on a Kannada page carry no
+  `lang="en"` (every string deferred with `english…[…]`, not only these).
+- **Open:** Android (slice a).
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b, the m2b fixes and m3c merged, #157, #161, #164, #167, #168, #170, #172, #173 and #175, 2026-12-22)
 

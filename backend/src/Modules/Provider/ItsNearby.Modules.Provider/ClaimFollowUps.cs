@@ -172,7 +172,8 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
 
     /// <summary>
     /// True when every id is a file of this claim attached since the rejection and not purged, read under the claim
-    /// lock. An id of another claimant's file is refused as an unknown one is, so nothing says it exists.
+    /// lock. An id of another claimant's file is refused as an unknown one is, so nothing says it exists. The round's
+    /// start is never null here: only a REJECTED claim is appealable, and <c>RoundStartedAtSql</c> gives it a time.
     /// </summary>
     private static async Task<bool> AreNewFilesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         AppealFiles files, CancellationToken ct)

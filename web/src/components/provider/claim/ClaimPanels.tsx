@@ -144,6 +144,8 @@ export function ClaimPanel({ claim, onActed, onReload }: Props) {
       return (
         <>
           <TeamNote note={claim.decisionNote} />
+          {/* ST-093: the files show either way; while appealable, new ones go with the appeal. */}
+          <EvidenceSection claim={claim} onReload={onReload} />
           {claim.appealable && <AppealForm claim={claim} onActed={onActed} onReload={onReload} />}
         </>
       );

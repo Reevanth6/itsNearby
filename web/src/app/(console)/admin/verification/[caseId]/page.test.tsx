@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aCase, summaryItem } from "@/components/admin/verification/fixtures";
 import type { Session } from "@/lib/auth";
@@ -138,11 +138,23 @@ describe("VerificationCasePage", () => {
           { note: "Here is the bill", evidenceCount: 1, at: "2026-12-15T07:00:00Z" },
         ];
         found.history.appeals = [
-          { reason: "Please look again", status: "OPEN", at: "2026-12-15T08:00:00Z" },
+          {
+            reason: "Please look again",
+            status: "OPEN",
+            at: "2026-12-15T08:00:00Z",
+            evidenceIds: ["evidence-1"],
+          },
         ];
       }),
     });
     await renderPage();
+    // ST-093: the open appeal's files are marked for the reviewer deciding it.
+    const evidence = screen.getByRole("region", { name: "Evidence" });
+    expect(
+      within(evidence)
+        .getByText(/GST certificate/)
+        .closest("li"),
+    ).toHaveTextContent("New with the appeal.");
     expect(
       screen.getByRole("heading", { level: 1, name: "Sri Lakshmi Stores" }),
     ).toBeInTheDocument();

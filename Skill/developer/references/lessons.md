@@ -1304,6 +1304,18 @@ developer got wrong, and the check that would have caught it.
   from a field with a language (`…Kn`, or its English twin) is drawn with that `lang`; each string with `{count}`
   uses `{count, plural, …}` in EN and KN alike, and a test draws it at 1. *(UX review of ST-053 e3a, 2026-12-22,
   E3-UX-B7 and B9)*
+- **A section shown in a new state is read again for that state.** Check: when a diff renders an existing section in
+  another status, list every line it can draw there (empty, full, count, hint) and test the ones that assume the old
+  status. *(UX review of ST-093 slice w, 2026-12-22, W-UX4 and W-UX7: a claim closed for good said "No files added
+  yet.", and one "full" line spoke for both a reply and an appeal)*
+- **What a button sends is in its description.** Check: when a form sends things chosen elsewhere on the page (files,
+  a selection), the line naming them is the button's `aria-describedby`, and the test asserts
+  `toHaveAccessibleDescription`. *(UX review of ST-093 slice w, 2026-12-22, W-UX1)*
+- **A screen that starts showing a field is checked for what the field tells.** Check: when a page draws data an API
+  already returned, read the requirement on what may be disclosed for each status and reason of the record
+  (PROV-03.1 here), and enforce it in the API from a source that later moves don't overwrite, with a test after such
+  a move. *(security review of ST-093 slice w, 2026-12-22, S-5: a suspected-fraud rejection showed which file wasn't
+  believed, and the claim's own reason is replaced when an appeal is denied)*
 - **A line about what a value will do shows only while the value can do it.** Check: for each hint drawn from a
   field's value ("customers see it until {date}"), the condition includes the value being valid now (a date from
   today on), and a test loads a past value and finds no such line. *(UX review of ST-053 e3b, 2026-12-22,
@@ -1336,3 +1348,7 @@ developer got wrong, and the check that would have caught it.
   was seen failing without the wrapping rule; text in a flex or inline-flex box needs `overflow-wrap: anywhere`,
   as `break-word` doesn't lower its minimum width. *(CI failure on ST-053 e3b, #181, 2026-12-22: "Jayanagar" fitted
   the heading in Windows' font and ran past 360 px in CI's)*
+- **An age gauge starts at the latest event that began the wait.** Check: for each gauge of "how long has X waited",
+  list what can start the wait (the parent's state, the row's own creation) and measure from the later one, with a
+  test that adds a new row to an old parent and reads about 0. *(architect hook on ST-093 slice b, seen in ST-053
+  e3b's merge, 2026-12-22: a file added on day 10 of an appeal window read as 10 days late)*

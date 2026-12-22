@@ -33,7 +33,8 @@ public static class ProviderErrors
         StatusCodes.Status422UnprocessableEntity);
 
     public static readonly Error EvidenceLimit = new(ErrorCodes.Conflict,
-        "One submission holds at most 5 evidence items: a draft, a reply or an appeal.", StatusCodes.Status409Conflict);
+        $"One submission holds at most {EvidenceRules.MaximumPerSubmission} evidence items: a draft, a reply or an "
+        + "appeal.", StatusCodes.Status409Conflict);
 
     public static readonly Error EvidenceAttached = new(ErrorCodes.Conflict,
         "That file is already attached to this claim.", StatusCodes.Status409Conflict);

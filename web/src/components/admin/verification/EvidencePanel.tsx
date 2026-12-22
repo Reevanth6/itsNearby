@@ -7,6 +7,7 @@ import {
   type OpenedEvidence,
   type Refusal,
 } from "@/lib/verification-api";
+import type { AppealMark } from "./appeal-files";
 import { EVIDENCE_TYPE_LABELS, GEOTAG_LABELS, REFUSAL_TEXT, labelOf, plainOf } from "./labels";
 
 // UX-AD-04 (design §5; security review ST-052 S-1, S-3): each opening is audited by the API. A file
@@ -27,9 +28,15 @@ const typeOf = (item: CaseEvidence) => labelOf(EVIDENCE_TYPE_LABELS, item.eviden
 
 type Shown = { evidenceId: string; opened: OpenedEvidence; at: Date };
 
-type Props = { caseId: string; evidence: CaseEvidence[]; staffId: string };
+type Props = {
+  caseId: string;
+  evidence: CaseEvidence[];
+  staffId: string;
+  /** ST-093: the files an appeal sent, by id. */
+  appealMarks: ReadonlyMap<string, AppealMark>;
+};
 
-export function EvidencePanel({ caseId, evidence, staffId }: Props) {
+export function EvidencePanel({ caseId, evidence, staffId, appealMarks }: Props) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -80,6 +87,7 @@ export function EvidencePanel({ caseId, evidence, staffId }: Props) {
             <li key={item.id}>
               {labelOf(EVIDENCE_TYPE_LABELS, item.evidenceType)}, uploaded{" "}
               {UPLOADED.format(new Date(item.uploadedAt))} ({plainOf(item.status)})
+              <AppealLine mark={appealMarks.get(item.id)} />
               {item.geotagBand !== null && (
                 <span>
                   {" "}
@@ -135,6 +143,13 @@ export function EvidencePanel({ caseId, evidence, staffId }: Props) {
       )}
     </section>
   );
+}
+
+/** "New with the appeal" on the open appeal's files; an earlier appeal's say which sent them. */
+function AppealLine({ mark }: { mark: AppealMark | undefined }) {
+  if (mark === undefined) return null;
+  if (mark.isOpen) return <strong> New with the appeal.</strong>;
+  return <span> Sent with the appeal of {UPLOADED.format(new Date(mark.at))}.</span>;
 }
 
 type ViewerProps = { shown: Shown; label: string; watermark: string; onClose: () => void };

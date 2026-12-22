@@ -162,6 +162,17 @@ gives 404 on attach, remove and appeal; another claimant's file id inside an app
 - Copy: EN and KN through ux-localization (KN: web drafts are copied as usual; new strings with no draft are EN-only
   per the Kannada deferral).
 
+### 5.1 As built (2026-12-22), with the UX review (APPROVE WITH CHANGES)
+
+- The count shows only while the claim takes files: "n of 5 files" on a draft, "n of 5 new files" on a reply or an
+  appeal. A claim under review shows its files with no count, as it can hold more than 5 in all.
+- Taken: W-UX1 (the line saying how many files go is the Send button's description, not a live region), W-UX3 (new
+  files read "New."), W-UX4 (a "full" line each for the reply and the appeal), W-UX5 and W-UX6 (the need lines),
+  W-UX7 (a closed claim with no files says none are kept).
+- Later: W-UX8 (sending while an upload runs leaves that file out; the reply has the same gap) and W-UX9
+  (`lang="en"` on English fallbacks, with the Kannada deferral). W-UX2, W-UX10 and W-UX11 asked for no change.
+- The console marks an earlier appeal's files "Sent with the appeal of {date}" (§4.5).
+
 ## 6. Android (slice a, one PR, after w)
 
 - `ProviderClaim.filesSinceRequest` becomes `newFiles`: INFO_REQUESTED → since the request (today), REJECTED and

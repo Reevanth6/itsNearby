@@ -103,7 +103,8 @@ export type VerificationCase = {
       at: string;
     }[];
     responses: { note: string; evidenceCount: number; at: string }[];
-    appeals: { reason: string; status: string; at: string }[];
+    /** `evidenceIds`: the files the appeal sent (ST-093, API-90.2); absent on an older replica. */
+    appeals: { reason: string; status: string; at: string; evidenceIds?: readonly string[] }[];
     /** Internal notes: a decision's, an escalation's or a link's. Staff only (S-5). */
     staffNotes: { note: string; authorId: string; at: string }[];
   };

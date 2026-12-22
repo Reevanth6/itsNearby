@@ -2,6 +2,18 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-068 A claim turned down for suspected fraud never shows which file wasn't believed   (2026-12-22)
+Status: APPROVED (by owner)
+Question: security review ST-093 S-5: a rejected claim's page shows each file's review status. After a
+`SUSPECTED_FRAUD` rejection that tells the claimant which document wasn't believed. Hide it, or accept it?
+Decision: hide it. Once a claim has been rejected for `SUSPECTED_FRAUD`, API-40.21 gives the claimant every file's
+status as `SUBMITTED` ("Added"), accepted ones too, in every later state of the claim. Other rejections show each
+file's status, and staff always read the real one (API-90.2).
+Rationale / citations: owner, 2026-12-22 ("Go with your recommendation"). 01 PROV-03.1 (no internal fraud signals
+disclosed). Read from the claim's history, as an appeal's decision replaces the claim's own reason code.
+Affects: API-40.21 (`EvidenceRules.ClaimantStatusSql`); the web and Android need no change.
+Revisit when: claimants wrongly turned down for fraud can't tell what to send with an appeal.
+
 ## DEC-067 ST-093 security S-3: attach and remove cycling is accepted for R0   (2026-12-22)
 Status: APPROVED (by owner)
 Question: security review ST-093 S-3 (LOW): a claimant can attach and remove the same file again and again on an
