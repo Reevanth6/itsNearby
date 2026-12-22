@@ -27,7 +27,9 @@ const CATEGORY_CODES = new Set([
   "category_not_available",
 ]);
 /** A blocked publish's checks, each pointing at the field that fixes it. */
-const CHECK_FIELDS: ReadonlyMap<string, string> = new Map([["stock_missing", "stockStatus"]]);
+export const CHECK_FIELDS: ReadonlyMap<string, string> = new Map([
+  ["stock_missing", "stockStatus"],
+]);
 
 export function refusalViewOf(refusal: OfferRefusal, isRetry: boolean): RefusalView {
   switch (refusal.status) {

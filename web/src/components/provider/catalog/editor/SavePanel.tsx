@@ -68,11 +68,18 @@ export function SavePanel(props: Props) {
 }
 
 /** B8: `aria-disabled`, not `disabled`, so the button pressed keeps focus while it saves. */
-function SaveButton(props: { isLocked: boolean; onClick: () => void; children: string }) {
+export function SaveButton(props: {
+  isLocked: boolean;
+  onClick: () => void;
+  children: string;
+  /** e3a: "Saving confirms only what you changed" (E3-UX3 e). */
+  describedBy?: string;
+}) {
   return (
     <button
       type="button"
       aria-disabled={props.isLocked}
+      aria-describedby={props.describedBy}
       onClick={() => {
         if (!props.isLocked) props.onClick();
       }}

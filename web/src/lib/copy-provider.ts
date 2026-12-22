@@ -12,6 +12,7 @@ import { englishBranches, kannadaBranches, type BranchesCopyKey } from "@/lib/co
 import { englishCatalog, kannadaCatalog, type CatalogCopyKey } from "@/lib/copy-catalog";
 import { englishClaims, kannadaClaims, type ClaimsCopyKey } from "@/lib/copy-claims";
 import { englishOffer, kannadaOffer, type OfferCopyKey } from "@/lib/copy-offer";
+import { englishOfferEdit, kannadaOfferEdit, type OfferEditCopyKey } from "@/lib/copy-offer-edit";
 import {
   englishOfferErrors,
   kannadaOfferErrors,
@@ -139,6 +140,7 @@ export type ProviderCopyKey =
   | BranchHoursCopyKey
   | CatalogCopyKey
   | OfferCopyKey
+  | OfferEditCopyKey
   | OfferErrorsCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
@@ -266,6 +268,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishBranchHours,
     ...englishCatalog,
     ...englishOffer,
+    ...englishOfferEdit,
     ...englishOfferErrors,
   },
   kn: {
@@ -276,6 +279,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaBranchHours,
     ...kannadaCatalog,
     ...kannadaOffer,
+    ...kannadaOfferEdit,
     ...kannadaOfferErrors,
   },
 };

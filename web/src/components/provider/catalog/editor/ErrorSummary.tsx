@@ -19,7 +19,10 @@ type Props = {
   /** Changes each time a save is refused, so the summary takes focus again. */
   shownAt: number;
   isLocked: boolean;
-  onSaveDraftInstead: () => void;
+  /** Create's "Save as draft instead"; the edit page has none (E3-UX11). */
+  onSaveDraftInstead?: () => void;
+  /** The edit page's own heading: "Your changes were saved, but…" (E3-UX11). */
+  heading?: string;
 };
 
 export function ErrorSummary(props: Props) {
@@ -38,28 +41,31 @@ export function ErrorSummary(props: Props) {
       aria-labelledby={`${id}-title`}
     >
       <h2 id={`${id}-title`}>
-        {props.isPublishBlocked
-          ? tp(locale, "wp.offer.summary.notSaved")
-          : tp(locale, "wp.offer.summary.title", { count: items.length })}
+        {props.heading ??
+          (props.isPublishBlocked
+            ? tp(locale, "wp.offer.summary.notSaved")
+            : tp(locale, "wp.offer.summary.title", { count: items.length }))}
       </h2>
-      <ul>
-        {items.map(({ inputId, words }, index) => (
-          <li key={index}>
-            {inputId === null ? (
-              words
-            ) : (
-              <button
-                type="button"
-                className="offer-summary-link"
-                onClick={() => focusInput(inputId)}
-              >
-                {words}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {props.isPublishBlocked && (
+      {items.length > 0 && (
+        <ul>
+          {items.map(({ inputId, words }, index) => (
+            <li key={index}>
+              {inputId === null ? (
+                words
+              ) : (
+                <button
+                  type="button"
+                  className="offer-summary-link"
+                  onClick={() => focusInput(inputId)}
+                >
+                  {words}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {props.isPublishBlocked && props.onSaveDraftInstead !== undefined && (
         <button type="button" disabled={props.isLocked} onClick={props.onSaveDraftInstead}>
           {tp(locale, "wp.offer.summary.saveDraftInstead")}
         </button>
@@ -68,7 +74,7 @@ export function ErrorSummary(props: Props) {
   );
 }
 
-function focusInput(inputId: string) {
+export function focusInput(inputId: string) {
   const input = document.getElementById(inputId);
   input?.scrollIntoView?.({ block: "center" });
   input?.focus();

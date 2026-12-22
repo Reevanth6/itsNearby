@@ -19,17 +19,25 @@ export type FieldFrame = {
   isRequired?: boolean;
   problem: string | null;
   isLocked: boolean;
+  /** The id of a note about the field's whole group (e3's "changed elsewhere", E3-UX4). */
+  alsoDescribedBy?: string;
 };
 
 const COUNTER_SHARE = 0.9;
 
 function describedBy(id: string, frame: FieldFrame, hasCounter = false): string | undefined {
-  const ids = [
-    frame.hint === undefined ? null : `${id}-hint`,
-    frame.problem === null ? null : `${id}-error`,
-    hasCounter ? `${id}-counter` : null,
-  ].filter((part) => part !== null);
-  return ids.length === 0 ? undefined : ids.join(" ");
+  return idsOf(
+    frame.hint === undefined ? undefined : `${id}-hint`,
+    frame.problem === null ? undefined : `${id}-error`,
+    hasCounter ? `${id}-counter` : undefined,
+    frame.alsoDescribedBy,
+  );
+}
+
+/** The ids given, joined for `aria-describedby`; none is no attribute. */
+export function idsOf(...ids: (string | undefined)[]): string | undefined {
+  const given = ids.filter((id) => id !== undefined);
+  return given.length === 0 ? undefined : given.join(" ");
 }
 
 function Label({ frame }: { frame: FieldFrame }) {
@@ -198,12 +206,16 @@ export function SelectField(props: ChoiceProps & { empty: string }) {
   );
 }
 
-/** A group of the form (D-E2-3: Price, Stock, Class batches, Names, Details, More). */
-export function Group({ legend, children }: { legend: string; children: ReactNode }) {
+/**
+ * A group of the form, one per body group (D-E2-3, E3-UX2). On edit, `header` is its stamp and
+ * what changed elsewhere, under the legend.
+ */
+export function Group(props: { legend: string; header?: ReactNode; children: ReactNode }) {
   return (
     <fieldset className="offer-group">
-      <legend>{legend}</legend>
-      {children}
+      <legend>{props.legend}</legend>
+      {props.header}
+      {props.children}
     </fieldset>
   );
 }

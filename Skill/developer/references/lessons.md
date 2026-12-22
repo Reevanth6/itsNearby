@@ -1241,3 +1241,47 @@ developer got wrong, and the check that would have caught it.
   comment's first line (`/**` or `//`) above the target, not on `function name`; afterwards each `/** … */` sits
   directly on the line above the declaration it describes. *(architect hook on ST-053 e2, ff3714b1: an insertion
   before `function taken` left its comment on top of the new hook's)*
+- **Copy reused in a new flow is read again in that flow's states.** Check: for each string a plan reuses from
+  another screen or flow (create's on edit, a draft's on a live record), the plan's copy table says, per status,
+  what the reader is told, and a page test asserts the words for each status. *(UX review of the ST-053 e3 plan,
+  2026-12-22, E3-UX1 BLOCKER: e2's "Save as draft" and "customers don't see it" would have been shown for a change
+  to a published offer)*
+- **An edit's base is checked against the rules as they are now, not as they were when it was saved.** Check: a
+  plan for editing a stored record lists what the server re-checks on every write (the merged record, not only the
+  keys sent) and, for each stored value today's rules refuse, how the page sends its correction with the first
+  save. *(architect review of the ST-053 e3 plan, 2026-12-22, D-E3-1: a stored detail, stock, batch or price type the
+  category no longer takes would have failed every save, even of a group nobody touched)*
+- **What a save sends whatever is typed is drawn as changed wherever the page says what saving does.** Check: for
+  each group a body sends without a change (a forced or cleared group), the stamp line, "Still correct" and the
+  notice after the save agree on what is confirmed, and a page test saves another group only and reads all three.
+  *(UX review of ST-053 e3a, 2026-12-22, E3-UX-B1 MAJOR: a service's dropped detail confirmed its service details
+  on a price-only save, while the details fieldset still offered "Details still correct")*
+- **A control that removes itself when pressed sends focus where the plan says.** Check: for each button whose
+  press unmounts it (a flag's "Use the saved version", a dismissed notice), an effect keyed on a press counter moves
+  focus, and the test asserts `toHaveFocus()` after the press, not only the values. *(UX review of ST-053 e3a,
+  2026-12-22, E3-UX-B2 MAJOR: focus fell to `<body>`)*
+- **A rule kept by hiding or dimming a control holds in its handler, and a dimmed control can never stay dimmed
+  for good.** Check: for each condition the view uses to hide or `aria-disable` a write (no right to publish, a
+  changed group, a lock), the hook's handler returns on the same condition, and a hook test calls the handler
+  directly; a lock the view keeps drawn either lets its action through or the view stops drawing it. *(security
+  review of ST-053 e3a, S-112 and S-113; UX review, E3-UX-B5: a closed category's "Still correct" was drawn but
+  frozen)*
+- **Every path that takes a newer version names what moved.** Check: in a rebase's switch, each case that ends on
+  something other than the conflict summary first checks for groups that moved elsewhere, and a test per case
+  moves a group the person did not touch and finds it named. *(security review of ST-053 e3a, 2026-12-22, S-111: a
+  publish after a landed PATCH, a lost publish and a landed "Save and publish" took a moved price silently, and
+  its "Still correct" stayed live)*
+- **A heading written to lead into a list has its own sentence when the list is empty.** Check: for each heading
+  that ends in a colon, the code that draws it with no items uses a full sentence with the next step, and a test
+  draws it empty. *(UX review of ST-053 e3a, 2026-12-22, E3-UX-B3)*
+- **A message on a page holding typed changes never says "reload".** Check: grep the keys a page with a leave
+  guard can say for "Reload"/"ಮತ್ತೆ ತೆರೆದು"; a refusal says its own reason, or "try again". *(UX review of ST-053
+  e3a, 2026-12-22, E3-UX-B4)*
+- **A new class name and a new way in are styled when they are added.** Check: each `className` a diff adds has a
+  rule in `globals.css` (or the reason it needs none in the commit), and each new link or button that opens a page
+  meets the 48 px target. *(UX review of ST-053 e3a, 2026-12-22, E3-UX-B6 and B8: the list's title link and
+  `.offer-flag`)*
+- **A value in a known language carries `lang`; a count carries a plural in both languages.** Check: a typed value
+  from a field with a language (`…Kn`, or its English twin) is drawn with that `lang`; each string with `{count}`
+  uses `{count, plural, …}` in EN and KN alike, and a test draws it at 1. *(UX review of ST-053 e3a, 2026-12-22,
+  E3-UX-B7 and B9)*

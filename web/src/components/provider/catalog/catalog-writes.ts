@@ -46,12 +46,26 @@ export function attemptOf(
   offer: { id: string; version: number },
   stockStatus?: string,
 ): Attempt {
-  const at = { id: offer.id, version: offer.version };
   if (part !== "price" && part !== "details" && part !== "stock")
-    return { part, offer: at, confirm: null };
+    return { part, offer: { id: offer.id, version: offer.version }, confirm: null };
+  return confirmAttemptOf(part, offer, stockStatus);
+}
+
+/** A confirm's attempt: its body and a new key. */
+export type ConfirmAttempt = Attempt & { confirm: { body: ConfirmBody; key: string } };
+
+export function confirmAttemptOf(
+  part: ConfirmPart,
+  offer: { id: string; version: number },
+  stockStatus?: string,
+): ConfirmAttempt {
   const fields = [CONFIRM_FIELD[part]];
   const body: ConfirmBody = part === "stock" ? { fields, stockStatus } : { fields };
-  return { part, offer: at, confirm: { body, key: randomId() } };
+  return {
+    part,
+    offer: { id: offer.id, version: offer.version },
+    confirm: { body, key: randomId() },
+  };
 }
 
 /**

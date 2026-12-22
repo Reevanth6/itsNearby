@@ -45,6 +45,11 @@ export function catalogPath(businessId: string, branchId: string): string {
   return `${branchPath(businessId, branchId)}/catalog`;
 }
 
+/** SCR-WP-10's edit half (ST-053 slice e3a): the offer's id in the path only (S-93, S-102). */
+export function offerEditPath(businessId: string, branchId: string, offerId: string): string {
+  return `${catalogPath(businessId, branchId)}/${encodeURIComponent(offerId)}`;
+}
+
 /** SCR-WP-10 (ST-053 slice e2): nothing goes in its query (S-93). */
 export function newOfferPath(businessId: string, branchId: string): string {
   return `${catalogPath(businessId, branchId)}/new`;

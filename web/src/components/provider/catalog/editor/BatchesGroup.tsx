@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { dayName } from "@/lib/hours-text";
-import { Group, SelectField, TextField, type FieldFrame } from "./fields";
+import { Group, idsOf, SelectField, TextField, type FieldFrame } from "./fields";
 import type { PartProps } from "./form-parts";
 import { AGE_GROUPS, BATCH_DAYS, isoDayOf, LEVELS, MAX_BATCHES } from "./offer-batches";
 import { EMPTY_BATCH, takesBatches, type BatchDraft } from "./offer-draft";
@@ -41,7 +41,7 @@ export function BatchesGroup(props: PartProps) {
   };
   const isFull = batches.length >= MAX_BATCHES;
   return (
-    <Group legend={tp(locale, "wp.offer.batches.legend")}>
+    <Group legend={tp(locale, "wp.offer.batches.legend")} header={props.edit?.headerOf("batches")}>
       <p className="offer-hint">{tp(locale, "wp.offer.batches.info")}</p>
       {batches.map((batch, index) => (
         <Batch
@@ -86,6 +86,7 @@ function Batch({ index, batch, parts, change, remove }: BatchProps) {
     label: tp(locale, label),
     problem: parts.problems.get(`batches[${index}].${part}`) ?? null,
     isLocked,
+    alsoDescribedBy: parts.edit?.flagIdOf("batches"),
   });
   return (
     <fieldset className="offer-batch">
@@ -132,15 +133,16 @@ function Days({ index, batch, parts, change }: Omit<BatchProps, "remove">) {
   const { locale, isLocked } = parts;
   const id = batchInputId(index, "days");
   const problem = parts.problems.get(`batches[${index}].days`) ?? null;
+  const described = idsOf(
+    problem === null ? undefined : `${id}-error`,
+    parts.edit?.flagIdOf("batches"),
+  );
   const toggle = (day: string, isOn: boolean) =>
     change(index, {
       days: BATCH_DAYS.filter((code) => (code === day ? isOn : batch.days.includes(code))),
     });
   return (
-    <fieldset
-      className="offer-days"
-      aria-describedby={problem === null ? undefined : `${id}-error`}
-    >
+    <fieldset className="offer-days" aria-describedby={described}>
       <legend>
         {tp(locale, "wp.offer.batch.days")}{" "}
         <span className="offer-required">({tp(locale, "wp.offer.field.required")})</span>
@@ -151,7 +153,7 @@ function Days({ index, batch, parts, change }: Omit<BatchProps, "remove">) {
             id={at === 0 ? id : undefined}
             type="checkbox"
             checked={batch.days.includes(day)}
-            aria-describedby={problem === null ? undefined : `${id}-error`}
+            aria-describedby={described}
             disabled={isLocked}
             onChange={(event) => toggle(day, event.target.checked)}
           />
@@ -181,7 +183,10 @@ function Time(props: { frame: FieldFrame; value: string; onChange: (value: strin
         value={props.value}
         disabled={frame.isLocked}
         aria-invalid={frame.problem !== null}
-        aria-describedby={frame.problem === null ? undefined : `${frame.id}-error`}
+        aria-describedby={idsOf(
+          frame.problem === null ? undefined : `${frame.id}-error`,
+          frame.alsoDescribedBy,
+        )}
         onChange={(event) => props.onChange(event.target.value)}
       />
       {frame.problem !== null && (
