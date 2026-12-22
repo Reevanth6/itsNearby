@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
+  BUSINESS_ID,
   branchReadsOf,
   CATALOG_PATH,
   fan,
@@ -9,6 +10,7 @@ import {
   QUANTITY,
   signedInAs,
   SKU,
+  summary,
   type Watch,
 } from "./catalog-kit";
 import { signedIn, type Call } from "./scripted-api";
@@ -135,15 +137,84 @@ test("E3-UX18: in Kannada at 200 % text, the stamp line and the 412 summary fit 
   await expect(page.locator("#edit-stamp-price")).toBeVisible();
   await page.getByRole("button", { name: "ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ" }).click();
   await expect(page.locator(".offer-summary[role=group]")).toBeFocused();
-  // Each element that reaches past the page's width, named so a failure says which.
-  const past = await page.evaluate(() => {
+  expect(await pastTheWidth(page)).toEqual([]);
+});
+
+/**
+ * Each element that reaches past the page's width, named so a failure says which. One inside a
+ * clipped box (a table's visually hidden header row below 600 px) is never seen, so it is skipped.
+ */
+function pastTheWidth(page: Page) {
+  return page.evaluate(() => {
     const width = document.documentElement.clientWidth;
+    const isClipped = (element: Element) => {
+      for (let at: Element | null = element; at !== null; at = at.parentElement)
+        if (getComputedStyle(at).clipPath !== "none") return true;
+      return false;
+    };
     return [...document.querySelectorAll("body *")]
       .filter((element) => element.getBoundingClientRect().right > width + 0.5)
+      .filter((element) => !isClipped(element))
       .map(
         (element) =>
           `${element.tagName}.${element.className}: ${element.textContent?.slice(0, 40)}`,
       );
   });
-  expect(past).toEqual([]);
+}
+
+// ST-053 slice e3b (S-104, E3-UX9): the list's "Change price" opens the editor at the amount, told
+// through the shell's store, not the URL, so a reload of the editor starts at its top.
+test("S-104: Change price opens the editor at the amount; the URL says nothing of it", async ({
+  context,
+}) => {
+  const api = await signedInAs(context, ["OWNER"]);
+  scriptEdit(api);
+  const [page] = await openCatalog(context, CATALOG_PATH);
+
+  await page.getByRole("link", { name: "Change price" }).click();
+  const amount = page.getByLabel(/^Price \(₹\)/);
+  await expect(amount).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe(`${CATALOG_PATH}/${OFFER.id}`);
+  expect(new URL(page.url()).search).toBe("");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+  await expect(amount).not.toBeFocused();
+});
+
+// ST-053 slice e3b (E3b-UX-m6): an ended row's "Change price" and "Renew", and the renew box, in
+// Kannada at 200 % text, fit 360 px; "Renew" starts at the box's title. The branch's name is one
+// long word, too wide for its heading in any font: CI's is wider than Windows' (#181).
+test("E3-UX7: in Kannada at 200 % text, an ended row and the renew box fit 360 px", async ({
+  context,
+}) => {
+  const api = await signedInAs(context, ["OWNER"]);
+  const kannada = signedIn("access-1");
+  kannada.user.preferredLocale = "kn";
+  const ended = { ...OFFER, status: "EXPIRED", validUntil: "2026-12-01T18:29:59Z" };
+  const branch = { ...summary, name: "Kumaraswamylayoutextension" };
+  api
+    .on(`GET /v1/provider/businesses/${BUSINESS_ID}/branches`, () => ({
+      status: 200,
+      headers: NO_STORE,
+      body: { items: [branch] },
+    }))
+    .on("POST /v1/auth/token/refresh", () => ({ status: 200, body: kannada }))
+    .on(`GET /v1/provider/branches/${BRANCH_ID}/offers`, () => ({
+      status: 200,
+      headers: NO_STORE,
+      body: { items: [ended], nextCursor: null },
+    }))
+    .on(`GET ${OFFER_PATH}`, () => ({ status: 200, headers: NO_STORE, body: ended }));
+  const [page] = await openCatalog(context, CATALOG_PATH);
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+
+  const renew = page.getByRole("link", { name: "ನವೀಕರಿಸಿ" });
+  await expect(page.getByRole("link", { name: "ಬೆಲೆ ಬದಲಿಸಿ" })).toBeVisible();
+  await expect(renew).toBeVisible();
+  expect(await pastTheWidth(page)).toEqual([]);
+  await renew.click();
+  const title = page.getByRole("heading", { level: 2, name: "ಗ್ರಾಹಕರಿಗೆ ಮತ್ತೆ ತೋರಿಸಲು:" });
+  await expect(title).toBeFocused();
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  expect(await pastTheWidth(page)).toEqual([]);
 });

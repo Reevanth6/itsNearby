@@ -8,6 +8,7 @@ import type { CardActions } from "../catalog-access";
 import type { ConfirmPart } from "../catalog-writes";
 import { Freshness } from "../Stamp";
 import { groupNameOf, savedNowOf } from "./EditParts";
+import { SERVICE, kindOf } from "./offer-draft";
 import type { EditGroup } from "./offer-edit";
 import type { Model, OfferEdit } from "./useOfferEdit";
 
@@ -113,7 +114,8 @@ export function FlagLine(props: StampContext & { group: EditGroup }) {
         type="button"
         aria-disabled={edit.isLocked}
         onClick={() => {
-          if (!edit.isLocked) edit.takeSaved(group, groupNameOf(group, locale));
+          const isService = kindOf(model.base.category, model.draft) === SERVICE;
+          if (!edit.isLocked) edit.takeSaved(group, groupNameOf(group, locale, isService));
         }}
       >
         {tp(locale, "wp.offer.edit.flag.useSaved")}

@@ -5090,3 +5090,79 @@ e3a, except where item 12 says. Identity editing, "Change price" and "Renew" are
     - The e2e asserts no request URL holds the SKU, the quantity or the typed name, drops its `no-store` check
       (`OfferApiTests.cs` is the proof), and the scripted API exposes `X-Correlation-Id` and `Idempotent-Replayed`
       as `Program.cs` does (S-114).
+
+## 45. Slice e3b as built (web: identity, "Change price" and "Renew", 2026-12-22)
+
+The rest of SCR-WP-10's edit half, as §43.11 binds it for e3b, with the review round in item 10.
+
+1. **What makes it this product (`IdentityGroup`, D-E3-3, E3-UX6).** The group is now the form's own fieldset:
+   brand, model and the category's identity details, under "What makes it this product" (or "…this service"), the
+   name the conflict summary and "Use the saved version" use too. `edit.identityHint` (or `…Service`) always shows
+   under the legend and describes every input in the group. After a change, `edit.identityChanged` (or `…Service`)
+   shows above Save as static text, and both Save buttons include it in their `aria-describedby`. A read-only offer
+   still shows the group as text (`ReadOnlyOffer`'s own `IdentityText`).
+2. **What is sent (`offer-edit.ts`, §43.3's identity row).** The identity group's body is a partial `newItem` over
+   the offer's item: `brand`, `model` and the identity attributes, never its kind, category or `gtin`. Whenever
+   identity is sent, `titleOverride` and `titleOverrideKn` go with it as the names shown (D-E3-3), so an item found
+   under another name doesn't rename the offer. `withGroup` takes identity's attributes from one draft and the
+   details' from the other, so a rebase keeps each group's own.
+3. **Its answers (`edit-fields.ts`, `offer-errors.ts`).** `newItem.brand`, `newItem.model` and `newItem.attributes*`
+   belong to identity. A 409 on `catalogItemId` is drawn at the brand in edit's words
+   (`err.conflict.catalogItemIdEdit`). `item_limit_reached` uses the existing `refused.itemLimit`. A 412 that moved
+   the brand flags identity like any other group.
+4. **A service's details (D-E3-11).** Identity sends `newItem.attributes`, which states a service's details, so
+   `DETAILS_GROUPS` (description, identity, details, batches) decides both what a save confirms and when the
+   details stamp says "Saving confirms the service details as correct today."
+5. **Renewing an ended offer (`EditRenew.tsx`, D-E3-10, E3-UX7).** An EXPIRED offer that can be changed shows a
+   `section.notice` titled "To show it to customers again:" (an h2 that can take focus) with three steps:
+   1. a new end date, or none;
+   2. the price confirmed or changed;
+   3. "Once steps 1 and 2 are done, press “Save and publish”.", or `renew.step3Draft` for someone who may not
+      publish.
+
+   Each of the first two steps says "(done)" in words once done, and has a "Go to…" button that focuses its field.
+   `renewStepsOf` decides "done": the end date is empty or from today on, and the price was confirmed on this visit
+   or changed. `canPublishOf` (`edit-model.ts`) is the one rule for "Save and publish": the view draws it by it and
+   `save(true)` sends nothing without it. The date field says "Ended on {date}." under its hint, in its
+   `aria-describedby`, and "Once published, customers see it until…" only for a date from today on.
+6. **The list's ways in (`OfferRow`, D-E3-9, E3-UX7 a).** "Change price" in the price cell and, for an EXPIRED
+   offer, "Renew" in the status cell. Both are links to the editor, 48 px (`.catalog-link`), described by the row's
+   title, and shown when the person may write, the category is open and the offer isn't SUSPENDED.
+7. **Where the editor starts (S-104, E3-UX9).** A plain click on a link leaves `{scope, offerId, focus}` in the
+   shell's notice store (`putFocus`), never in the URL; a modified or middle click, which opens another tab, leaves
+   nothing. The entry is refused for another person and cleared by a change of person. `useStartFocus` peeks while
+   rendering and takes the entry in the mount effect, only if it is still the same entry for this offer. "Change
+   price" focuses the amount, or the price type chosen when that type takes no amount, or its first choice when
+   none is chosen. "Renew" focuses the box's h2. A page that draws neither (read-only, or no longer EXPIRED) starts
+   nowhere.
+8. **The server (S-115).** `OfferPlanner.DraftTarget` no longer carries the current item's GTIN into a new identity:
+   a changed brand or model makes an item with no barcode unless one is sent, and the same identity finds the
+   current item with its own.
+9. **Decided in the build:**
+   - `focusInput`'s scroll-and-focus is now `focusElement`, shared with the price type's radios;
+   - the field mapping (`groupOfField`, `editFieldOf`, `DETAILS_GROUPS`, `confirmedPartsOf`) moved from
+     `offer-edit.ts` to `edit-fields.ts`, and the summary's problems to `shownProblemsOf` in `edit-answers.ts`
+     (CS-10);
+   - `EditParts.flagIdOf` is now `describedByOf` (a flag, and identity's hint), with `endedOn` beside it;
+   - S-104's closed list is `"price" | "renew"`, not `"price" | "validUntil"`: E3-UX7 starts "Renew" at the box
+     that names both steps, and the box's buttons reach the date; it is still a closed list mapped to fixed ids;
+   - `wp.offer.edit.identityFixed*` are gone with the text group they described, and `edit.identity.legend` with
+     the second name it gave the group.
+10. **After the reviews (UX build review, security code review; 2026-12-22).** Taken: E3b-UX-M1 (no promise for a
+    past date), M2 (the ended line in the date field), m1 (step 3 says when), m2 (one name for the identity group),
+    m3 (the hint describes each identity input), m4 (the price type's first choice), m5 and S-116 (no entry from a
+    modified click), m6 (the e2e in Kannada at 200 % text), S-115 (item 8) and S-117 (a test that a focus entry
+    starts Add in no category). Not taken: N1 to N3 (developer notes).
+11. **Tests.**
+    - Unit: `offer-edit` (the identity body and names), `offer-edit.rebase` (`withGroup` identity, `confirmedPartsOf`
+      identity), `offer-notice` (the focus slot, `useStartFocus`, and the two slots apart) and `useOfferEdit` (no
+      publish before renewed).
+    - Page tests: `OfferEditPage.identity.test.tsx` (the body, the hint on every input and the sentence, the 409,
+      the item limit, the length check, a service's stamp, a 412 kept and taken back, a service's 412 named, a
+      suspended service's text) and `OfferEditPage.renew.test.tsx` (the box, each step, the date field's lines, the
+      renewal, a draft creator, the "Go to" buttons, and every start focus).
+    - `CatalogPage.add.test.tsx` for the links and modified clicks; `OfferPatchTests` for S-115.
+    - The e2e `provider-offer-edit.spec.ts`: "Change price" focuses the amount with nothing in the URL and a reload
+      starts at the top; an ended row and the renew box in Kannada at 200 % text fit 360 px, and "Renew" focuses
+      the box's title.
+    - 100 % lines and branches; each guard broken and caught (the commit lists them).

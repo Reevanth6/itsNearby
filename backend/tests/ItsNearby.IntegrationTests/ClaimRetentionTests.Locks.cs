@@ -40,6 +40,7 @@ public sealed partial class ClaimRetentionTests
         // A decision updating the claim's evidence holds its rows in its own order: the stamp must not wait on one.
         await using var host = new ProviderApiTestHost(database);
         var claim = await ClosedClaimAsync(host, "REJECTED", TimeSpan.FromDays(10));
+        await DateFilesBackAsync(claim, TimeSpan.FromDays(11));
         await using var decision = await database.DataSource.OpenConnectionAsync();
         await using var held = await decision.BeginTransactionAsync();
         await decision.ExecuteAsync("UPDATE provider.claim_evidence SET status = status WHERE id = @id",
@@ -140,6 +141,28 @@ public sealed partial class ClaimRetentionTests
         Assert.InRange(waited[ClaimEvidenceRetentionGauge.OldestDueSeconds], TimeSpan.FromDays(3).TotalSeconds - 60,
             TimeSpan.FromDays(3).TotalSeconds + 60);
         Assert.Equal(0, waited[ClaimEvidenceRetentionGauge.OldestUndatedSeconds]); // dated, only not purged
+    }
+
+    [Fact]
+    public async Task A_file_added_for_an_appeal_days_after_the_rejection_is_not_late()
+    {
+        // DEC-066: a rejected claim takes files until its appeal, dated by the next daily run. Counted from the
+        // rejection, one added on day 10 would read as 10 days late and raise the alert for normal use.
+        await using var host = new ProviderApiTestHost(database);
+        await ClosedClaimAsync(host, "REJECTED", TimeSpan.FromDays(10)); // the helper's files are added now
+
+        var undated = (await ReadGaugeAsync())[ClaimEvidenceRetentionGauge.OldestUndatedSeconds];
+
+        Assert.InRange(undated, 0, 60);
+    }
+
+    /// <summary>The claim's files, added some time ago.</summary>
+    private async Task DateFilesBackAsync(ClosedClaim claim, TimeSpan ago)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync(
+            "UPDATE provider.claim_evidence SET created_at = now() - @ago WHERE claim_id = @claimId",
+            new { claimId = Guid.Parse(claim.ClaimId), ago });
     }
 
     /// <summary>Each reading of the gauge source by name; the source names itself and each of its gauges.</summary>

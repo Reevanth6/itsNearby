@@ -16,14 +16,19 @@ import {
   type CatalogRights,
 } from "../catalog-access";
 import { offerNameOf } from "../catalog-text";
-import { useOfferNotice } from "../offer-notice";
+import { useOfferNotice, type StartFocus } from "../offer-notice";
 import { Titled } from "../Titled";
 import { readOnlyOf } from "./edit-answers";
+import { canPublishOf } from "./edit-model";
 import { EditForm } from "./EditForm";
 import { SERVICE_AREA_ONLY, wordedProblems, wordsByField } from "./editor-page-parts";
 import { ConflictSummary, FixedFacts, HeldNotice, firstInputOf, lockedKeyOf } from "./EditParts";
+import { focusStart, RenewBox } from "./EditRenew";
 import { CONFIRMS_ONLY_ID, useStampFocus, type StampContext } from "./EditStamps";
 import { ErrorSummary, focusInput, type SummaryItem } from "./ErrorSummary";
+import { idsOf } from "./fields";
+import { SERVICE, kindOf } from "./offer-draft";
+import { isSameGroup } from "./offer-edit";
 import { inputIdOf } from "./offer-errors";
 import { ReadOnlyOffer } from "./ReadOnlyOffer";
 import { SaveButton } from "./SavePanel";
@@ -45,7 +50,12 @@ type Props = {
   now: number;
   back: ReactNode;
   listPath: string;
+  /** Where the list's "Change price" or "Renew" sent the editor (S-104). */
+  startFocus: StartFocus | null;
 };
+
+/** E3-UX6 c: named by the Save buttons once an identity field differs from the base. */
+export const IDENTITY_CHANGED_ID = "edit-identity-changed";
 
 export function EditView(props: Props) {
   const { locale } = useProviderLocale();
@@ -62,6 +72,12 @@ export function EditView(props: Props) {
   const pathname = usePathname();
   useStampFocus(edit.stampShown);
   useSavedFocus(edit, model);
+  useEffect(() => {
+    // Once, on the first draw. A read-only offer draws no price and no renew box, so it starts
+    // nowhere (E3-UX7 f); the entry was taken all the same.
+    if (props.startFocus !== null) focusStart(props.startFocus, model);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const name = offerNameOf(offer, locale);
   return (
     <>
@@ -160,6 +176,7 @@ function Editing(props: Props & { context: StampContext }) {
           </button>
         </div>
       )}
+      <RenewBox locale={locale} edit={edit} model={model} canPublish={props.rights.canPublish} />
       <ClearedLine model={model} locale={locale} />
       <EditForm
         {...props.context}
@@ -223,6 +240,7 @@ function EditNotices(props: Props & { items: SummaryItem[] }) {
         shownAt={edit.shownAt}
         inputOf={(group) => firstInputOf(group, model.base.category, model.draft)}
         isSavedNotPublished={notice.isSavedNotPublished}
+        isService={kindOf(model.base.category, model.draft) === SERVICE}
       />
     );
   const isSavedNotPublished = notice.kind === "summary" && notice.isSavedNotPublished;
@@ -273,14 +291,24 @@ function EditSave(props: Props & { onCancel: () => void }) {
   const { business } = useBusiness();
   const { edit, model, rights } = props;
   const status = model.base.offer.status;
-  const canPublishHere = rights.canPublish && status !== PUBLISHED;
+  // D-E3-10: an ended offer is offered "Save and publish" once its renew steps are done.
+  const canPublishHere = canPublishOf(
+    model,
+    rights.canPublish,
+    edit.validity.firstDay,
+    edit.confirmedParts,
+  );
+  const { base, draft } = model;
+  const isIdentityChanged = !isSameGroup("identity", draft, base.held, base.category);
+  const describedBy = idsOf(CONFIRMS_ONLY_ID, isIdentityChanged ? IDENTITY_CHANGED_ID : undefined);
+  const isService = kindOf(base.category, draft) === SERVICE;
   const isPublic = props.summary.status === PUBLISHED && business.publicationStatus === PUBLISHED;
   return (
     <>
       <p className="offer-actions">
         <SaveButton
           isLocked={edit.isLocked}
-          describedBy={CONFIRMS_ONLY_ID}
+          describedBy={describedBy}
           onClick={() => void edit.save(false)}
         >
           {tp(locale, "wp.offer.edit.save")}
@@ -289,7 +317,7 @@ function EditSave(props: Props & { onCancel: () => void }) {
           <>
             <SaveButton
               isLocked={edit.isLocked}
-              describedBy={CONFIRMS_ONLY_ID}
+              describedBy={describedBy}
               onClick={() => void edit.save(true)}
             >
               {tp(locale, "wp.offer.saveAndPublish")}
@@ -309,6 +337,15 @@ function EditSave(props: Props & { onCancel: () => void }) {
       <p id={CONFIRMS_ONLY_ID} className="offer-hint">
         {tp(locale, "wp.offer.edit.confirmsOnlyChanged")}
       </p>
+      {/* Static, not live: it is read with the buttons that name it (E3-UX6 c, E3-UX16). */}
+      {isIdentityChanged && (
+        <p id={IDENTITY_CHANGED_ID} className="offer-hint">
+          {tp(
+            locale,
+            isService ? "wp.offer.edit.identityChangedService" : "wp.offer.edit.identityChanged",
+          )}
+        </p>
+      )}
     </>
   );
 }

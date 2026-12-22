@@ -29,6 +29,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
+  /* A name of one long word breaks rather than run past a 360 px screen at 200 % text (#181). */
+  overflow-wrap: break-word;
 }
 main {
   max-width: 960px;
@@ -659,6 +661,8 @@ html:lang(kn) {
 .provider li > a:only-child {
   display: inline-flex;
   align-items: center;
+  /* A flex item shrinks below its longest word only with `anywhere` (body's rule isn't enough). */
+  overflow-wrap: anywhere;
 }
 
 /* U55: a link that stands alone on its line is a target of its own. */
@@ -789,8 +793,10 @@ html:lang(kn) {
   overflow-wrap: anywhere;
 }
 
-/* ST-053 e3a (E3-UX-B6): the title is the way into the editor, so it is a 48 px target. */
-.catalog-table th[scope="row"] > a {
+/* ST-053 e3a (E3-UX-B6): the title is the way into the editor, so it is a 48 px target; e3b's
+   "Change price" and "Renew" (E3-UX7 a) are too. */
+.catalog-table th[scope="row"] > a,
+.catalog-link {
   display: inline-flex;
   align-items: center;
   min-height: 48px;

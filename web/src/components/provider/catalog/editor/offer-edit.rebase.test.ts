@@ -1,14 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { aService, anOffer } from "../catalog-fixtures";
+import { confirmedPartsOf, editFieldOf, groupOfField } from "./edit-fields";
 import { aCategory, aServiceCategory } from "./editor-fixtures";
-import {
-  baseOf,
-  confirmedPartsOf,
-  editFieldOf,
-  groupOfField,
-  rebaseOf,
-  withGroup,
-} from "./offer-edit";
+import { baseOf, rebaseOf, withGroup } from "./offer-edit";
 
 // ST-053 slice e3a (design §43.11 items 7 and 13; D-E3, E3-UX4, S-106): the rebase on a newer
 // version, and which group a field is in and what a save confirms. CS-10 split these from
@@ -66,6 +60,26 @@ describe("the rebase on a newer version (D-E3, E3-UX4, S-106)", () => {
     const unsaid = { ...source, attributes: new Map([["fabric", "LINEN"]]) };
     expect(withGroup(target, unsaid, "details", aCategory()).attributes.has("sweep")).toBe(false);
   });
+
+  it("e3b: identity takes the brand, model and identity details, and leaves the rest", () => {
+    const source = {
+      ...before.shown,
+      brand: "Usha",
+      model: "",
+      sku: "X",
+      attributes: new Map([["fabric", "LINEN"]]),
+    };
+    const target = {
+      ...before.shown,
+      attributes: new Map([
+        ["fabric", "COTTON_SILK"],
+        ["sweep", "900"],
+      ]),
+    };
+    const taken = withGroup(target, source, "identity", aCategory());
+    expect([taken.brand, taken.model, taken.sku]).toEqual(["Usha", "", target.sku]);
+    expect(Object.fromEntries(taken.attributes)).toEqual({ fabric: "LINEN", sweep: "900" });
+  });
 });
 
 describe("fields, groups and what a save confirms", () => {
@@ -83,8 +97,11 @@ describe("fields, groups and what a save confirms", () => {
     ["batches[0].days", "batches"],
     ["sku", "sku"],
     ["validUntil", "validUntil"],
-    ["newItem.brand", null],
-    ["newItem.attributes.fabric", null],
+    ["newItem.brand", "identity"],
+    ["newItem.model", "identity"],
+    ["newItem.attributes", "identity"],
+    ["newItem.attributes.fabric", "identity"],
+    ["newItem.kind", null],
   ])("puts %s in %s", (field, group) => {
     expect(groupOfField(field)).toBe(group);
   });
@@ -93,6 +110,8 @@ describe("fields, groups and what a save confirms", () => {
     expect(editFieldOf("titleOverride")).toBe("newItem.name");
     expect(editFieldOf("titleOverrideKn")).toBe("newItem.nameKn");
     expect(editFieldOf("sku")).toBe("sku");
+    // E3-UX6 d: a 409 on the item comes from the identity sent, and is drawn at its first input.
+    expect(editFieldOf("catalogItemId")).toBe("newItem.brand");
   });
 
   it("E-UX7, AC-e9b: a price, stock or a service's details change confirms them", () => {
@@ -101,6 +120,9 @@ describe("fields, groups and what a save confirms", () => {
     expect(confirmedPartsOf(["price", "stock"], aCategory(), draft)).toEqual(["price", "stock"]);
     expect(confirmedPartsOf(["batches"], service, draft)).toEqual(["details"]);
     expect(confirmedPartsOf(["details"], service, draft)).toEqual(["details"]);
+    // D-E3-11: a service's identity sends its attributes, which state its details.
+    expect(confirmedPartsOf(["identity"], service, draft)).toEqual(["details"]);
+    expect(confirmedPartsOf(["identity"], aCategory(), draft)).toEqual([]);
     expect(
       confirmedPartsOf(["description"], aCategory(), baseOf(fan(), aCategory()).shown),
     ).toEqual([]);
