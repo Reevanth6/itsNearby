@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Provider.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -82,6 +83,7 @@ public sealed class ProviderModule : IModule
         services.AddSingleton(ClaimReviewOptions.From(configuration))
             .AddSingleton<IJobHandler, ClaimExpiryJob>().AddSingleton(ClaimExpiryJob.Schedule)
             .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
+            .AddSingleton<IDatabaseGaugeSource, ClaimEvidenceRetentionGauge>()
             .AddEventConsumer<ClaimantDeletion>()
             .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>()
             .AddSingleton<IStorefrontPoints, StorefrontPoints>()

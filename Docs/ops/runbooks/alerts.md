@@ -157,6 +157,24 @@ digest carries the count only; who it was is in the log (security dashboard, beh
 2. Is it a busy legitimate shift or harvesting?
 3. If unexplained, suspend the staff member's role and follow the breach runbook's assessment.
 
+## claim-evidence-retention-late
+
+**Claim evidence retention late (P3).** The daily retention job (`provider.claim-evidence-retention`, OD-11: a year
+after a rejection, 3 after an approval) has fallen 2 days behind (BUG-022, ST-093, security ST-093 S-1), one of:
+`provider_claim_evidence_oldest_due_seconds`, a file past its retention date not purged (the job leaves a claimant
+whose claim is being changed at that moment for the next run, and purges 100 rows a run);
+`provider_claim_evidence_oldest_undated_seconds`, a closed claim whose files have no retention date (the stamp leaves
+a row another transaction holds for the next run). The log counts both, with no ids.
+1. The worker's log for the job: failed runs, and "left N busy claimants" or "left N held rows" day after day.
+2. Which claim, as the database owner (no ids leave the database):
+   `SELECT claim.id, claim.claimant_user_id, evidence.retention_until FROM provider.claim_evidence evidence JOIN
+   provider.claims claim ON claim.id = evidence.claim_id WHERE evidence.purged_at IS NULL AND
+   (evidence.retention_until < now() OR (evidence.retention_until IS NULL AND claim.status IN ('APPROVED',
+   'REJECTED', 'WITHDRAWN', 'REVOKED', 'EXPIRED'))) ORDER BY evidence.retention_until NULLS FIRST LIMIT 10`.
+   More than a day's batch of due rows means the batch can't keep up (loop over batches, ST-093 design §9 item 4).
+3. The same claimant or row every day points to a transaction holding their claim lock or the row: look for it in
+   `pg_stat_activity` (`state = 'idle in transaction'`, `pg_blocking_pids`).
+
 ## database-gauges-stale
 
 **Database gauges stale (P2).** The worker has not read its database gauges for 5 minutes, or exports nothing at all,

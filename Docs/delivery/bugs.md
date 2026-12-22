@@ -12,7 +12,7 @@ Last updated: 2026-12-22
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 8 | 5 | 5 |
+| S3 minor | 8 | 6 | 5 |
 | S4 cosmetic | 0 | 2 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-022 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | FIXED | ST-093 (code of ST-050/ST-053) | CS-45 | 2026-12-22, main 9cc4bb0a (architect design review of ST-093) | | | |
 | BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | FIXED | ST-053 | ST-060 S-13, S-14 (`OfferAccess.cs:67`) | 2026-12-22, web main a03ae976 (architect review of the e2 plan, D-E2-1) | branch st-053-slice-e2 | `catalog-rules.test.ts::lets a draft's creator write, never publish, on its unverified business`, `::offers a draft's creator the confirms and the stock save (BUG-021)`, `CatalogPage.actions.test.tsx::offers a draft's creator the confirms and says its offers stay drafts` | |
 | BUG-020 | A branch manager or catalog editor reads "Only the business owner can publish", but the API lets them publish | S3 | FIXED | ST-053 | ST-060 S-2 (`PublishChecks.cs:40`) | 2026-12-22, web main a03ae976 (security review of the e2 plan) | branch st-053-slice-e2 | `catalog-rules.test.ts::reads a branch manager's rights from API-40.4's roles` (and a catalog editor's), `CatalogPage.actions.test.tsx::offers a catalog editor the stock, the price and Publish (S-77, BUG-020)` | |
 | BUG-019 | A claim whose appeal was denied can be appealed again, within 30 days of the denial | S3 | FIXED | ST-053 (code of ST-050/ST-052) | PROV-03.2 | 2026-12-20, main 852729fb (UX review of the ST-053 slice f plan, design §28.3 U30) | st-053-slice-f0, PR #156 | `VerificationDecisionTests.A_denied_appeal_is_final` | |
@@ -83,33 +84,24 @@ Verification: <date, client, result>
 
 ## Bug details
 
-### BUG-021: A draft's creator is offered no "Price still correct" and no stock save
-Severity: S3        Status: FIXED (branch st-053-slice-e2)        Story: ST-053 (slice e1)
-IDs violated: ST-060 S-13 and S-14 as built: `OfferAccess.cs:67` lets a draft creator confirm on an unmanaged business
-Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
-Role / language / location: provider (DRAFT_CREATOR of an unverified business), en
-Steps to reproduce:
-  1. As a draft creator, open a branch's catalog with an offer whose price is AGING.
-Expected: "Price still correct" and the stock save are offered (API-50.6 accepts them).
-Actual (from the code): `cardActionsOf` (`catalog-access.ts:90`) offers them only on a verified, managed business.
-Fix: `catalogRightsOf` gains `canWrite` (managed, or a draft's creator), which the confirms and the stock save
-  read; the draft creator's banner says its offers stay drafts. Regression tests: the three named in the table,
-  which failed before the fix (with it taken out, 11 of the catalog's 148 tests fail).
-Verification:
-
-### BUG-020: A branch manager or catalog editor reads "Only the business owner can publish"
-Severity: S3        Status: FIXED (branch st-053-slice-e2)        Story: ST-053 (slice e1)
-IDs violated: ST-060 S-2 (only a draft's creator can't publish; `PublishChecks.cs:40`)
-Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
-Role / language / location: provider (BRANCH_MANAGER or CATALOG_EDITOR of a verified, managed business), en
-Steps to reproduce:
-  1. As a catalog editor, open a branch's catalog with a draft and open "More for {title}".
-Expected: "Publish" (the API publishes it).
-Actual (from the code): `catalog-access.ts:41` sets `canPublish` for OWNER only, so the row says only the owner can
-  publish, which is untrue and keeps the draft off the site until an owner acts.
-Fix: `canPublish` is every catalog role but a draft's creator; the draft creator reads "Drafts can be published
-  once your business's ownership is verified". Regression tests: the two named in the table, which failed before
-  the fix.
+### BUG-022: The evidence retention job can deadlock with a claimant's file removal or with an appeal decision
+Severity: S3        Status: FIXED (branch st-093-appeal-files)        Story: ST-093 (fixed in its backend slice; code of ST-050 and ST-053)
+Numbered BUG-020 in commits 00ba2112 and 3126b965 (main took that number for ST-053 while ST-093 was open).
+IDs violated: CS-45 (no lock cycle between paths)
+Client / version: API main 9cc4bb0a
+Role / language / location: claimant on the web or Android; the worker's `provider.claim-evidence-retention` job
+Steps to reproduce (a race; found by reading the code):
+  1. The job's stamp dates or clears a claim's evidence rows, and keeps those row locks while `PurgeAsync` waits on
+     each due claimant's advisory lock (`ClaimEvidenceRetentionJob.cs`).
+  2. Meanwhile the same claimant asks to remove one of those rows: the removal takes the claimant lock and then
+     locks the row `FOR UPDATE` before it checks whether removal is allowed (`ClaimEvidenceRemoval.cs`,
+     `LockEvidenceAsync`). Or an appeal's DENY holds the claim and waits on a stamped row, while the claimant's
+     attach holds the claimant lock and waits on the claim.
+Expected (cite doc §): no two paths take the same locks in opposite orders (coding standards CS-45).
+Actual: a lock cycle; Postgres ends one transaction with `40P01` (a 500 for the claimant, or a failed job run).
+Evidence: architect design review of ST-093, 2026-12-22 (finding 1).
+Fix: the purge only tries each claimant's lock and leaves a busy claimant for the next run; a refused removal locks
+  nothing. ST-093 design §4.3.          Regression test: gated race tests in ST-093's backend slice.
 Verification:
 
 ### BUG-019: A claim whose appeal was denied can be appealed again, within 30 days of the denial
@@ -519,3 +511,31 @@ Evidence: `web/src/app/layout.tsx` rendered `<html lang="en">` for all routes.
 Fix: the customer routes get their own root layout, `app/[locale]/layout.tsx`, with `lang={locale}`. Provider and admin move to the `(console)` route group with their own root layout. URLs are unchanged.
 Regression test: `web/src/app/[locale]/layout.test.tsx::sets the page language to the route locale`, `web/e2e/home.spec.ts::Kannada home declares lang=kn`.
 Verification: pending tester.
+
+### BUG-021: A draft's creator is offered no "Price still correct" and no stock save
+Severity: S3        Status: FIXED (branch st-053-slice-e2)        Story: ST-053 (slice e1)
+IDs violated: ST-060 S-13 and S-14 as built: `OfferAccess.cs:67` lets a draft creator confirm on an unmanaged business
+Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
+Role / language / location: provider (DRAFT_CREATOR of an unverified business), en
+Steps to reproduce:
+  1. As a draft creator, open a branch's catalog with an offer whose price is AGING.
+Expected: "Price still correct" and the stock save are offered (API-50.6 accepts them).
+Actual (from the code): `cardActionsOf` (`catalog-access.ts:90`) offers them only on a verified, managed business.
+Fix: `catalogRightsOf` gains `canWrite` (managed, or a draft's creator), which the confirms and the stock save
+  read; the draft creator's banner says its offers stay drafts. Regression tests: the three named in the table,
+  which failed before the fix (with it taken out, 11 of the catalog's 148 tests fail).
+Verification:
+
+### BUG-020: A branch manager or catalog editor reads "Only the business owner can publish"
+Severity: S3        Status: FIXED (branch st-053-slice-e2)        Story: ST-053 (slice e1)
+IDs violated: ST-060 S-2 (only a draft's creator can't publish; `PublishChecks.cs:40`)
+Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
+Role / language / location: provider (BRANCH_MANAGER or CATALOG_EDITOR of a verified, managed business), en
+Steps to reproduce:
+  1. As a catalog editor, open a branch's catalog with a draft and open "More for {title}".
+Expected: "Publish" (the API publishes it).
+Actual (from the code): `catalog-access.ts:41` sets `canPublish` for OWNER only, so the row says only the owner can
+  publish, which is untrue and keeps the draft off the site until an owner acts.
+Fix: `canPublish` is every catalog role but a draft's creator; the draft creator reads "Drafts can be published
+  once your business's ownership is verified". Regression tests: the two named in the table, which failed before
+  the fix.
