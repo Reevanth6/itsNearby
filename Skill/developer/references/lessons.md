@@ -1241,3 +1241,13 @@ developer got wrong, and the check that would have caught it.
   comment's first line (`/**` or `//`) above the target, not on `function name`; afterwards each `/** … */` sits
   directly on the line above the declaration it describes. *(architect hook on ST-053 e2, ff3714b1: an insertion
   before `function taken` left its comment on top of the new hook's)*
+- **Copy reused in a new flow is read again in that flow's states.** Check: for each string a plan reuses from
+  another screen or flow (create's on edit, a draft's on a live record), the plan's copy table says, per status,
+  what the reader is told, and a page test asserts the words for each status. *(UX review of the ST-053 e3 plan,
+  2026-12-22, E3-UX1 BLOCKER: e2's "Save as draft" and "customers don't see it" would have been shown for a change
+  to a published offer)*
+- **An edit's base is checked against the rules as they are now, not as they were when it was saved.** Check: a
+  plan for editing a stored record lists what the server re-checks on every write (the merged record, not only the
+  keys sent) and, for each stored value today's rules refuse, how the page sends its correction with the first
+  save. *(architect review of the ST-053 e3 plan, 2026-12-22, D-E3-1: a stored detail, stock, batch or price type the
+  category no longer takes would have failed every save, even of a group nobody touched)*
