@@ -1298,8 +1298,9 @@ developer got wrong, and the check that would have caught it.
   e3a, 2026-12-22, E3-UX-B4)*
 - **A new class name and a new way in are styled when they are added.** Check: each `className` a diff adds has a
   rule in `globals.css` (or the reason it needs none in the commit), and each new link or button that opens a page
-  meets the 48 px target. *(UX review of ST-053 e3a, 2026-12-22, E3-UX-B6 and B8: the list's title link and
-  `.offer-flag`)*
+  meets the 48 px target; `e2e/accessibility.spec.ts` (axe) covers the page. *(UX review of ST-053 e3a,
+  2026-12-22, E3-UX-B6 and B8: the list's title link and `.offer-flag`; axe, the same day: the legal pages' links
+  to each other)*
 - **A value in a known language carries `lang`; a count carries a plural in both languages.** Check: a typed value
   from a field with a language (`…Kn`, or its English twin) is drawn with that `lang`; each string with `{count}`
   uses `{count, plural, …}` in EN and KN alike, and a test draws it at 1. *(UX review of ST-053 e3a, 2026-12-22,
@@ -1371,3 +1372,7 @@ developer got wrong, and the check that would have caught it.
   unbroken first and stops if they fail, prints the names of the tests that fail, and never starts while another run
   is on; afterwards the diff against a snapshot taken before it is empty. *(ST-093 slice a, 2026-12-23: a failing
   baseline made every break look caught, and a stopped run left a broken line in the web's upload chain)*
+- **A rule for one screen holds on every screen that does the same thing.** Check: when a diff stops an action in some
+  state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
+  and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
+  appeal screen over it didn't)*

@@ -7,6 +7,7 @@ import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/utf16_length_limiting_formatter.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../common/load_failed.dart';
 import '../status/status_panels.dart';
 import '../today/today_providers.dart';
 import 'claim_text.dart';
@@ -76,7 +77,10 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
-    final files = _claimNow(ref.watch(claimProvider(widget.claim.id))).newFiles;
+    final read = ref.watch(claimProvider(widget.claim.id));
+    final files = _claimNow(read).newFiles;
+    // The claim may not hold these files: nothing goes until a read succeeds, as on its screen.
+    final isStale = read.hasError;
     return Scaffold(
       appBar: AppBar(title: Text(strings.mpClaimAppeal)),
       body: ListView(
@@ -111,10 +115,16 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
           Text(strings.mpClaimAppealFiles(files.length)),
           Text(strings.mpClaimAppealAddFiles),
           Semantics(container: true, liveRegion: true, child: Text(_result)),
+          if (isStale)
+            LoadFailed(
+              problem: read.error,
+              onRetry: () => ref.invalidate(claimProvider(widget.claim.id)),
+              noAccessText: strings.mpClaimNoAccess,
+            ),
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: isOffline || _isSending ? null : _send,
+            onPressed: isOffline || _isSending || isStale ? null : _send,
             child: Text(strings.mpClaimAppeal),
           ),
           if (isOffline) Text(strings.mpCommonNeedsConnection),
@@ -188,8 +198,9 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
     ref.invalidate(claimProvider(widget.claim.id));
     try {
       await ref.read(claimProvider(widget.claim.id).future);
-    } on ApiProblem catch (problem) {
-      if (mounted) setState(() => _result = claimFailureTextOf(strings, problem));
+    } on ApiProblem {
+      // The screen says so, with Try again.
+      if (mounted) setState(() => _result = '');
     }
   }
 }

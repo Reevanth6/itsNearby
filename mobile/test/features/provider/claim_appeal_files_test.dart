@@ -188,14 +188,18 @@ void main() {
     expect(keys[1], isNot(keys[0]));
   });
 
-  testWidgets('a claim that then can not be read says why and keeps the reason', (tester) async {
+  testWidgets('a claim that then can not be read holds the appeal until Try again reads it', (
+    tester,
+  ) async {
     var isDown = false;
-    await openEvidence(
+    var evidence = [after('gone')];
+    final (:app, picker: _, store: _, cache: _) = await openEvidence(
       tester,
-      answer: (_) => isDown ? problem(503, 'unavailable') : decided([after('a')]),
+      answer: (_) => isDown ? problem(503, 'unavailable') : decided(evidence),
       answers: {
         appealsPath(): (_) {
           isDown = true;
+          evidence = [];
           return problem(400, 'validation_failed');
         },
       },
@@ -204,9 +208,18 @@ void main() {
     await tester.enterText(find.byType(TextField), appealReason);
     await send(tester);
 
-    expect(find.text('Something went wrong. Try again.'), findsOneWidget);
+    expect(isOn(tester, sendAppeal), isFalse, reason: 'it would name the file that is gone');
     expect(find.text(appealReason), findsOneWidget);
+    expect(find.text("This claim has changed. Here's the latest."), findsNothing);
+
+    isDown = false;
+    await tester.tap(find.widgetWithText(TextButton, 'Try again').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('No new files go with your appeal.'), findsOneWidget);
     expect(isOn(tester, sendAppeal), isTrue);
+    expect(idsSent(app), [
+      ['gone'],
+    ]);
   });
 
   testWidgets('leaving the appeal while the claim is read again changes nothing', (tester) async {

@@ -211,7 +211,10 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   /// out of sight isn't read out by TalkBack (ST-093, A-UX3).
   void _say(String result) {
     setState(() => _result = result);
-    _scroll.jumpTo(0);
+    // None while the page isn't shown (its read gave no claim).
+    for (final position in _scroll.positions) {
+      position.jumpTo(0);
+    }
   }
 
   /// A form below said what happened, beside its buttons: the claim and Today are read again.
