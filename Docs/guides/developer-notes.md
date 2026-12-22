@@ -850,6 +850,14 @@ Remove a story's section once its items are done.
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b and the m2b fixes merged, #157, #161, #164, #167, #168, #170, #172 and #173; m3c on `st-054-m3c`, 2026-12-22)
 
+- **Open for ST-054, from the architect hook reviewing main's m3c code in ST-053 e1's second merge (cbb290ac,
+  2026-12-22), not fixed there:** MINOR `evidence_list.dart:107`: an EvidenceList unmounted mid-removal skips
+  `widget.onBusy(false)`, so ClaimScreen's Send and Withdraw stay disabled; call it from `dispose()` after a
+  post-frame callback when `_removingId != null`, with a test. MINOR `claim_screen.dart:59`: the account listener's
+  `popUntil(isFirst)` assumes ClaimScreen is never the first route; pop to a named Today route or replace with it
+  (S-23). NIT `evidence_api.dart:107`: say in the doc comment that a 404 counted as removed is safe only because
+  the claim was just read for this account. Follow-ups: `_reReadAndWait` catches only `ApiProblem`; S-18's cleanup
+  now relies on ClaimScreen closing on an account switch.
 - **Open for ST-054, from the architect hook reviewing main's m3b code in ST-053 e1's merge (6ad11f8a,
   2026-12-22), not fixed there:** MINOR `evidence_chain.dart:263` (`_complete`): when API-60.2 fails after the PUT
   succeeded, the chain ends without a `mediaId`, so Try again uploads the bytes again under the same ticket; keep
