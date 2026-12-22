@@ -42,7 +42,7 @@ const business = (roles: string[]) => ({
   version: 1,
 });
 
-const summary = {
+export const summary = {
   id: BRANCH_ID,
   name: "Jayanagar",
   nameKn: null,

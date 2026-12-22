@@ -28,14 +28,18 @@ const GROUP_NAMES = {
   stock: "wp.offer.stock.legend",
   names: "wp.offer.edit.names.legend",
   description: "wp.offer.edit.description.legend",
+  identity: "wp.offer.attrs.identity",
   details: "wp.offer.attrs.legend",
   batches: "wp.offer.batches.legend",
   sku: "wp.offer.sku",
   validUntil: "wp.offer.validUntil",
 } as const satisfies Record<EditGroup, string>;
 
-export function groupNameOf(group: EditGroup, locale: Locale): string {
-  return withoutOptional(tp(locale, GROUP_NAMES[group]), locale);
+/** A group's name as its legend says it; a service's identity is "What makes it this service". */
+export function groupNameOf(group: EditGroup, locale: Locale, isService = false): string {
+  const key =
+    group === "identity" && isService ? "wp.offer.attrs.identityService" : GROUP_NAMES[group];
+  return withoutOptional(tp(locale, key), locale);
 }
 
 /** The input a group's entry in the summary focuses: its first field (E3-UX4 a). */
@@ -47,6 +51,8 @@ export function firstInputOf(group: EditGroup, category: OfferCategory, draft: O
       return fieldIdOf("stockStatus");
     case "names":
       return fieldIdOf("newItem.name");
+    case "identity":
+      return fieldIdOf("newItem.brand");
     case "details": {
       const index = category.attributes.findIndex((attribute) => !attribute.isIdentity);
       return index < 0 ? null : attributeInputId(index);
@@ -259,6 +265,8 @@ type ConflictProps = {
   inputOf: (group: EditGroup) => string | null;
   /** S-111: the PATCH landed but the publish didn't, so the heading's line says so. */
   isSavedNotPublished: boolean;
+  /** E3b-UX-m2: a service's identity is named as its legend names it. */
+  isService: boolean;
 };
 
 /**
@@ -287,7 +295,7 @@ export function ConflictSummary(props: ConflictProps) {
         <ul>
           {[...props.flags].map(([group, flag]) => {
             const words = tp(locale, flagWords[flag], {
-              group: isolated(groupNameOf(group, locale)),
+              group: isolated(groupNameOf(group, locale, props.isService)),
             });
             const inputId = props.inputOf(group);
             return (

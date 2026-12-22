@@ -54,6 +54,8 @@ function keyOf({ field, code }: Problem, context: ErrorContext): Words {
       return outOfRangeOf(field, context);
     case "conflict":
       if (field === "sku") return "wp.offer.err.conflict.sku";
+      // Only edit draws a conflict at the brand: its 409 on `catalogItemId` (E3-UX6 d).
+      if (field === "newItem.brand") return "wp.offer.err.conflict.catalogItemIdEdit";
       return field === "catalogItemId" ? "wp.offer.err.conflict.catalogItemId" : FALLBACK;
     case "owner_required":
       return "wp.catalog.check.owner_required";

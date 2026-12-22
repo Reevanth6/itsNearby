@@ -298,6 +298,12 @@ describe("the groups changed and their PATCH (D-E3-2, D-E3-4, AC-e9)", () => {
     };
     const body = patchBodyOf(base, draft, changedGroupsOf(base, draft));
     expect({ ...(body.attributes as object) }).toEqual({ sweep: 900 });
+    // e3b (D-E3-3): the identity goes as `newItem`, its identity keys only, with the names shown.
+    expect(JSON.parse(JSON.stringify(body))).toMatchObject({
+      newItem: { brand: "Breeze", model: "Hill 1200", attributes: { fabric: "LINEN" } },
+      titleOverride: base.shown.name,
+      titleOverrideKn: null,
+    });
     expect(Object.isFrozen(body)).toBe(true);
     const service = baseOf(aService(), aServiceCategory());
     const typed = {

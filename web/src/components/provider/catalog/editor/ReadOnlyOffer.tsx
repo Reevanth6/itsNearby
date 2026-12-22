@@ -1,7 +1,6 @@
 "use client";
 
 import { tp } from "@/lib/copy-provider";
-import { IdentityText } from "./EditForm";
 import {
   attributeEntries,
   batchEntries,
@@ -15,7 +14,7 @@ import {
 } from "./EditParts";
 import { canConfirmOf, StampLine, type StampContext } from "./EditStamps";
 import { Group } from "./fields";
-import { SERVICE } from "./offer-draft";
+import { SERVICE, kindOf } from "./offer-draft";
 
 // The offer drawn as text (ST-053 slice e3a; design §43.11 item 3; E3-UX5, S-105): each group's
 // legend, its stamp, and a list of label and value; no input and no Save. "Still correct" follows
@@ -74,11 +73,27 @@ export function ReadOnlyOffer(props: StampContext) {
           {list(descriptionEntries(held, locale))}
         </Group>
       )}
-      <IdentityText {...props} isReadOnly />
+      <IdentityText {...props} />
       {!isService && details.length > 0 && (
         <Group legend={tp(locale, "wp.offer.attrs.legend")}>{list(details)}</Group>
       )}
       <Group legend={tp(locale, "wp.offer.more.legend")}>{list(moreEntries(held, locale))}</Group>
     </>
+  );
+}
+
+/** What makes it this product, as text: the brand, the model and the identity details. */
+function IdentityText(props: StampContext) {
+  const { locale, model } = props;
+  const isService = kindOf(model.base.category, model.draft) === SERVICE;
+  return (
+    <Group
+      legend={tp(locale, isService ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity")}
+    >
+      <ValueList
+        locale={locale}
+        entries={attributeEntries(model.base.held, model.base.category, locale, true)}
+      />
+    </Group>
   );
 }

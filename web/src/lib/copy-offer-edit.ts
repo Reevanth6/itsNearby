@@ -39,8 +39,31 @@ export const englishOfferEdit = {
     "confirms all of them as correct today.",
   "wp.offer.edit.names.legend": "Name",
   "wp.offer.edit.description.legend": "Description",
-  "wp.offer.edit.identityFixed": "To list a different product, add it as new.",
-  "wp.offer.edit.identityFixedService": "To list a different service, add it as new.",
+  "wp.offer.edit.identityHint":
+    "The brand, model and these details decide which product it is. Changing any of them lists " +
+    "it as a different product.",
+  "wp.offer.edit.identityHintService":
+    "The brand, model and these details decide which service it is. Changing any of them lists " +
+    "it as a different service.",
+  "wp.offer.edit.identityChanged":
+    "You changed what makes it this product. Saving lists it as a different product.",
+  "wp.offer.edit.identityChangedService":
+    "You changed what makes it this service. Saving lists it as a different service.",
+  "wp.offer.err.conflict.catalogItemIdEdit":
+    "Another product or service at this branch already has this brand, model and details. Change " +
+    "one of them, or edit that one from your list.",
+  "wp.catalog.changePrice": "Change price",
+  "wp.catalog.renew": "Renew",
+  "wp.offer.edit.renew.title": "To show it to customers again:",
+  "wp.offer.edit.renew.step1": "Choose a new end date, or leave it empty for no end date.",
+  "wp.offer.edit.renew.step2": "Confirm the price is still correct, or change it.",
+  "wp.offer.edit.renew.step3": "Once steps 1 and 2 are done, press “Save and publish”.",
+  "wp.offer.edit.renew.step3Draft":
+    "Save your changes. It can be published once your business's ownership is verified.",
+  "wp.offer.edit.renew.done": "(done)",
+  "wp.offer.edit.renew.toDate": "Go to the end date",
+  "wp.offer.edit.renew.toPrice": "Go to the price",
+  "wp.offer.edit.validUntil.ended": "Ended on {date}.",
   "wp.offer.edit.notSaid": "Not given",
   "wp.offer.edit.valueWithUnit": "{value} {unit}",
   "wp.offer.edit.cleared": "Its category no longer takes these, so saving clears them: {fields}.",
@@ -139,8 +162,34 @@ export const kannadaOfferEdit: Record<OfferEditCopyKey, string> = {
     "ಯಾವುದನ್ನಾದರೂ ಬದಲಿಸಿದರೆ ಎಲ್ಲವನ್ನೂ ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ.",
   "wp.offer.edit.names.legend": "ಹೆಸರು",
   "wp.offer.edit.description.legend": "ವಿವರಣೆ",
-  "wp.offer.edit.identityFixed": "ಬೇರೆ ಉತ್ಪನ್ನವನ್ನು ಪಟ್ಟಿ ಮಾಡಲು, ಅದನ್ನು ಹೊಸದಾಗಿ ಸೇರಿಸಿ.",
-  "wp.offer.edit.identityFixedService": "ಬೇರೆ ಸೇವೆಯನ್ನು ಪಟ್ಟಿ ಮಾಡಲು, ಅದನ್ನು ಹೊಸದಾಗಿ ಸೇರಿಸಿ.",
+  "wp.offer.edit.identityHint":
+    "ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ಈ ವಿವರಗಳು ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ನಿರ್ಧರಿಸುತ್ತವೆ. ಇವುಗಳಲ್ಲಿ " +
+    "ಯಾವುದನ್ನಾದರೂ ಬದಲಿಸಿದರೆ ಇದನ್ನು ಬೇರೆ ಉತ್ಪನ್ನವಾಗಿ ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ.",
+  "wp.offer.edit.identityHintService":
+    "ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ಈ ವಿವರಗಳು ಇದು ಯಾವ ಸೇವೆ ಎಂದು ನಿರ್ಧರಿಸುತ್ತವೆ. ಇವುಗಳಲ್ಲಿ " +
+    "ಯಾವುದನ್ನಾದರೂ ಬದಲಿಸಿದರೆ ಇದನ್ನು ಬೇರೆ ಸೇವೆಯಾಗಿ ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ.",
+  "wp.offer.edit.identityChanged":
+    "ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ತಿಳಿಸುವ ವಿವರಗಳನ್ನು ನೀವು ಬದಲಿಸಿದ್ದೀರಿ. ಉಳಿಸಿದರೆ ಇದನ್ನು ಬೇರೆ " +
+    "ಉತ್ಪನ್ನವಾಗಿ ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ.",
+  "wp.offer.edit.identityChangedService":
+    "ಇದು ಯಾವ ಸೇವೆ ಎಂದು ತಿಳಿಸುವ ವಿವರಗಳನ್ನು ನೀವು ಬದಲಿಸಿದ್ದೀರಿ. ಉಳಿಸಿದರೆ ಇದನ್ನು ಬೇರೆ " +
+    "ಸೇವೆಯಾಗಿ ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ.",
+  "wp.offer.err.conflict.catalogItemIdEdit":
+    "ಈ ಶಾಖೆಯ ಇನ್ನೊಂದು ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗೆ ಈಗಾಗಲೇ ಇದೇ ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ವಿವರಗಳಿವೆ. " +
+    "ಇವುಗಳಲ್ಲಿ ಒಂದನ್ನು ಬದಲಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಪಟ್ಟಿಯಿಂದ ಅದನ್ನೇ ತಿದ್ದಿ.",
+  "wp.catalog.changePrice": "ಬೆಲೆ ಬದಲಿಸಿ",
+  "wp.catalog.renew": "ನವೀಕರಿಸಿ",
+  "wp.offer.edit.renew.title": "ಗ್ರಾಹಕರಿಗೆ ಮತ್ತೆ ತೋರಿಸಲು:",
+  "wp.offer.edit.renew.step1": "ಹೊಸ ಕೊನೆಯ ದಿನಾಂಕ ಆರಿಸಿ, ಅಥವಾ ಕೊನೆಯ ದಿನಾಂಕ ಬೇಡವಾದರೆ ಖಾಲಿ ಬಿಡಿ.",
+  "wp.offer.edit.renew.step2": "ಬೆಲೆ ಇನ್ನೂ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಿ, ಅಥವಾ ಅದನ್ನು ಬದಲಿಸಿ.",
+  "wp.offer.edit.renew.step3": "1 ಮತ್ತು 2ನೇ ಹಂತಗಳು ಆದ ನಂತರ, “ಉಳಿಸಿ ಮತ್ತು ಪ್ರಕಟಿಸಿ” ಒತ್ತಿ.",
+  "wp.offer.edit.renew.step3Draft":
+    "ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ. ನಿಮ್ಮ ವ್ಯಾಪಾರದ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾದ ನಂತರ ಇದನ್ನು " +
+    "ಪ್ರಕಟಿಸಬಹುದು.",
+  "wp.offer.edit.renew.done": "(ಆಗಿದೆ)",
+  "wp.offer.edit.renew.toDate": "ಕೊನೆಯ ದಿನಾಂಕಕ್ಕೆ ಹೋಗಿ",
+  "wp.offer.edit.renew.toPrice": "ಬೆಲೆಗೆ ಹೋಗಿ",
+  "wp.offer.edit.validUntil.ended": "{date} ರಂದು ಮುಗಿದಿದೆ.",
   "wp.offer.edit.notSaid": "ನೀಡಿಲ್ಲ",
   "wp.offer.edit.valueWithUnit": "{value} {unit}",
   "wp.offer.edit.cleared":

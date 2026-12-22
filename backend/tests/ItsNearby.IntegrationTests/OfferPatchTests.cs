@@ -128,6 +128,31 @@ public sealed class OfferPatchTests(PostgresFixture database) : OfferApiTestBase
     }
 
     [Fact]
+    public async Task A_new_identity_takes_no_barcode_and_the_same_identity_keeps_its_item()
+    {
+        // Security ST-053 S-115, design §9.4: a GTIN names one product, so a changed brand or model makes an item
+        // without one; the old item keeps its own, and an unchanged identity finds the item it had.
+        await using var host = Host();
+        var branch = await DraftBranchAsync(host);
+        var body = await FanAsync(branch.BranchId);
+        ((Dictionary<string, object?>)body["newItem"]!)["gtin"] = "8901234567890";
+        var fan = await CreatedOfferAsync(host, branch.Creator.Token, body);
+
+        var same = await PatchedOfferAsync(host, branch.Creator.Token, fan,
+            new { newItem = new { brand = fan.GetProperty("brand").GetString() }, titleOverride = "Fan" });
+        var moved = await PatchedOfferAsync(host, branch.Creator.Token, same,
+            new { newItem = new { brand = "Usha" }, titleOverride = "Fan" });
+
+        Assert.Equal(fan.GetProperty("catalogItemId").GetGuid(), same.GetProperty("catalogItemId").GetGuid());
+        Assert.Equal("8901234567890", same.GetProperty("gtin").GetString());
+        Assert.NotEqual(fan.GetProperty("catalogItemId").GetGuid(), moved.GetProperty("catalogItemId").GetGuid());
+        Assert.Equal(JsonValueKind.Null, moved.GetProperty("gtin").ValueKind);
+        Assert.Equal("8901234567890", await ScalarAsync<string>(
+            "SELECT gtin FROM catalog.catalog_items WHERE id = @id",
+            new { id = fan.GetProperty("catalogItemId").GetGuid() }));
+    }
+
+    [Fact]
     public async Task A_patch_to_another_kind_of_item_or_a_second_item_is_refused()
     {
         await using var host = Host();

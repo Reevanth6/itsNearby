@@ -850,6 +850,23 @@ Remove a story's section once its items are done.
 
 ### ST-093 files in an appeal (design approved with changes, DEC-066; backend slice b on `st-093-appeal-files`, 2026-12-22)
 
+- **Open, from the architect hook reviewing slice b's code in ST-053 e3b's merge of main (1770af3e, APPROVE WITH
+  CHANGES, 2026-12-22)**, for ST-093's next change:
+  - MAJOR: `ClaimEvidenceRetentionGauge.cs:44` measures `oldest_undated_seconds` from the claim's `closed_at`, but a
+    REJECTED, appealable claim now takes files that stay undated until the next daily stamp: a file attached on day
+    10 of the appeal window reads about 10 days, past the 172800 s threshold, and `claim-evidence-retention-late`
+    raises a P3 for normal use. Measure each undated row from `greatest(closed_at, evidence.created_at)`, joined
+    through the evidence rows, and test a file attached to a claim rejected days ago.
+  - MINOR: `ClaimFollowUps.cs:183` `AreNewFilesAsync` relies on `RoundStartedAt` not being null (true only because
+    the claim must be appealable there); `created_at > NULL` would refuse every file with a 400. Add a guard or a
+    comment at the call site.
+  - NIT: `ProviderErrors.cs:36` writes the 5 of `EvidenceRules.MaximumPerSubmission` by hand; build it from the
+    constant.
+  - Follow-ups: total evidence on one claim is bounded only by its rounds now (DEC-066), so check the case view's
+    list against ADR-02's growth notes as volume grows; the removed two-sided race test
+    (`An_attach_and_a_purge_at_once_never_leave_a_held_file_deleted`) could come back as an attach-first test where
+    the purge skips the busy claimant.
+
 - **Each round of files has its own 5** (PROV-02.3, DEC-066): a DRAFT counts every file, an INFO_REQUESTED claim the
   files since the latest request, a REJECTED one the files since the rejection (`EvidenceRules.RoundStartedAtSql`,
   the latest history row into the claim's status). A claim can hold more than 5 files in all now; the web's and
@@ -1129,7 +1146,7 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f, c1, c2, d, e0, e1 and e2 merged; e3a on `st-053-slice-e3`, 2026-12-22)
+### ST-053 provider dashboard (slices a1 to f, c1, c2, d, e0, e1, e2 and e3a merged; e3b on `st-053-slice-e3b`, 2026-12-22)
 
 - **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
   joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
@@ -1178,9 +1195,6 @@ Remove a story's section once its items are done.
   - **"Landed" is not "moved"** (S-111): `applyRebase` names the groups changed elsewhere (`updated` or `kept`) on
     every path, under the "saved, not published" line where the PATCH landed; a group that is only `landed` is mine
     and needs no summary.
-  - **Identity is text in e3a**: brand, model and the identity details can't be changed until e3b. A PUBLISHED offer
-    whose category now requires an identity detail it lacks can be saved (the page checks only the groups sent), but
-    a publish of such an offer is refused by the API with no field to fix it until e3b.
   - **"Saved now: {value}" is drawn for price and stock only** (§43.11 item 13); a kept name, description or batch
     shows its flag and "Use the saved version" without the value (the input holds the text).
   - **The edit page's tests**: `edit-page-kit.tsx`'s `renderEdit(business)` returns `again()` (the same tree, as a
@@ -1197,8 +1211,8 @@ Remove a story's section once its items are done.
   - **The e3a review NITs not taken** (2026-12-22):
     - E3-UX-B11: `HeldNotice` is `role="alert"` and focused, so it may be read twice; it copies e2's unknown notice,
       and both would change together.
-    - E3-UX-B15: an identity detail in a shape the page can't read shows "Not given" though the API holds one; e3b
-      edits identity and takes it then.
+    - E3-UX-B15: an identity detail in a shape the page can't read shows "Not given" though the API holds one. Still
+      open after e3b: the edit form counts it as dropped, and a save of identity removes it.
     - E3-UX-B16: the not-found and read-failed states have no h1.
     - E3-UX-B17: `updated` and `landed` groups say so in the summary only, as the plan's copy has a fieldset line for
       `kept` alone.
@@ -1210,8 +1224,8 @@ Remove a story's section once its items are done.
     - `offerEditPath` encodes the offer id, and the page uses `useParams().offerId` as it comes; if Next ever
       hands the segment back encoded, an id with reserved characters would read "not found". Ids are UUIDs today;
       pin the behaviour with a test or a comment.
-    - `useOfferEdit.ts` (385 lines), `EditParts.tsx` and `offer-edit.ts` (350 each) are near CS-10's limit: when
-      e3b adds identity editing, split the rebase and the notice logic out of the hook.
+    - `useOfferEdit.ts`, `EditParts.tsx` and `offer-edit.ts` were near CS-10's limit; e3b's state is in the e3b
+      entry below.
     - The Kannada `wp.offer.edit.saved.EXPIRED` doesn't say customers still don't see it (the UX review let the
       KN stand); pass it to the DEC-031 / ST-106 reader.
     - `afterRefusal`'s `{ ...cause, how: refusal.kind } as Cause` is loose; a helper per cause kind would let the
@@ -1221,7 +1235,42 @@ Remove a story's section once its items are done.
   - **For UX and ST-106**: `wp.offer.edit.valueWithUnit` ("1200 mm") is new, beside e2's label form "Sweep (mm)";
     every `copy-offer-edit.ts` Kannada string is a DEC-031 draft.
   - **Open for a backend slice (§43.11):** the publish planner checks every attribute, not only those sent (D-E3 Q3),
-    and a PATCH that sets `newItem` without `titleOverride` drops a custom override (D-E3-3's cause, before e3b).
+    and a PATCH that sets `newItem` without `titleOverride` drops a custom override (the web sends both since e3b).
+
+- **Slice e3b (design §45): identity, "Change price" and "Renew" on the web.**
+  - **An identity change sends the names shown** (D-E3-3, `patchBodyOf`): `titleOverride` and `titleOverrideKn`
+    go with every `newItem`, as an item found under another name would otherwise replace the title. Any new write
+    that sends `newItem` must do the same.
+  - **A service's identity restates its details** (D-E3-11): `DETAILS_GROUPS` in `edit-fields.ts` is the one list
+    for what a save confirms and when the details stamp says so; a group that sends `attributes` belongs in it.
+  - **"Save and publish" has one rule, `canPublishOf`** (`edit-model.ts`): the view draws by it and `save(true)`
+    refuses by it. An ended offer needs a date from today on (or none) and the price confirmed this visit or
+    changed; the DTO has no `expiredAt`, so a confirm before this visit doesn't count.
+  - **The start focus lives in the shell's store, not the URL** (S-104): `putFocus` on a plain click only (S-116),
+    `useStartFocus` peeks in render and takes in an effect. A reload or a new tab starts at the top. Its slot is apart
+    from Add another's (`start`); keep them apart (S-117's test).
+  - **A changed identity makes an item with no GTIN** (S-115, `OfferPlanner.DraftTarget`): the web never sends
+    `gtin`, so a product whose brand or model changed loses its barcode until a later editor sends one.
+  - **The e2e's width check skips clipped boxes** (`pastTheWidth` in `provider-offer-edit.spec.ts`): the list's
+    visually hidden header row reaches past 360 px in Kannada at 200 % text, which nobody sees.
+  - **The e3b review NITs not taken** (2026-12-22):
+    - E3b-UX-N1: the renew box says "end date" where the field is "Valid until"; the words are §43.10's table. For
+      the DEC-031 / ST-106 reader.
+    - E3b-UX-N2: Kannada "ನವೀಕರಿಸಿ" (Renew) shares its root with "updated" on the same page; fine alone, for the
+      fluent reader.
+    - E3b-UX-N3: a step not done carries no "(to do)"; E3-UX7 c asks only for "(done)".
+  - **The architect hook's findings on 9597d88f** (APPROVE, 2026-12-22), for the next change here:
+    - MINOR: the renew box's "price confirmed" reads `confirmed.current`, a ref, during render; it is right only
+      because the confirm also sets state. If that path ever stops setting state, keep the confirmed parts in state.
+    - MINOR: `EditView`'s start-focus effect runs once, on its first draw, and relies on `EditLoader` drawing the
+      view only after the read; say so in a comment there, or a render before the read drops the start focus.
+    - Follow-up: D-E3-10's date rule is the page's. Check, or test, that publishing an EXPIRED offer whose
+      `validUntil` is still past is refused by the API (`PublishChecks`), for a client that skips the page.
+    - Follow-up: `focusPrice` looks the price type up by input name in the whole document; scope it to the form if
+      two editors ever share a page.
+  - **Open from e3a's architect follow-ups:** `useOfferEdit.ts` is 398 lines. e3b moved the publish rule and the
+    shown problems out, but the rebase and notice handlers share the hook's closure; split them before the hook
+    grows again.
 
 - **Slice e2 (design §42): adding a product or service on the web.**
   - **The shell holds the editor's notice and "unsaved"** (`catalog/offer-notice.tsx`, inside `ProviderShell`). It
@@ -1285,8 +1334,6 @@ Remove a story's section once its items are done.
   - **Roles are the business's, not the branch's**: 40.6b lists only the branches a role is held on, so a catalog
     editor reaches only their own branch's catalog, but the page can't tell a branch manager of branch A from one of
     B on a page both can see (ST-086's per-branch roles in 40.6b).
-  - **Not built yet, waiting for e3b**: "Change price" and "Renew" for an ended offer. The title links to the
-    editor since e3a.
   - **A focus re-read reads every page shown** (up to 20 of 50 for a full branch), one after another, so the list
     keeps its place; it is skipped while a write is on its way.
   - **A write's "Try again" is kept with the row's notice** (`useOfferActions`), with the attempt's key, body and

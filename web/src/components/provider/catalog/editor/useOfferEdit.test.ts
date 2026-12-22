@@ -114,6 +114,20 @@ describe("useOfferEdit's guards on what the buttons hide (S-112, S-113, E3-UX-B5
     expect(offers.changeOfferStatus).not.toHaveBeenCalled();
   });
 
+  it("D-E3-10: Save and publish sends nothing for an ended offer not yet renewed", async () => {
+    const ended = aFan({ status: "EXPIRED", validUntil: "2020-01-31T18:29:59Z" });
+    offers.readOffer.mockResolvedValue(read(ended));
+    offers.changeOfferStatus.mockResolvedValue(read(aFan()));
+    const { result } = await renderRead();
+    act(() => result.current.update({ validUntil: "" }));
+    await act(async () => result.current.save(true));
+    expect(offers.updateOffer).not.toHaveBeenCalled();
+    act(() => result.current.update({ amount: "2299" }));
+    await act(async () => result.current.save(true));
+    expect(offers.updateOffer).toHaveBeenCalledTimes(1);
+    expect(offers.changeOfferStatus).toHaveBeenCalledTimes(1);
+  });
+
   it("S-113: Still correct on a changed price sends nothing; unchanged, it sends", async () => {
     const { result } = await renderRead();
     act(() => result.current.update({ amount: "2299" }));

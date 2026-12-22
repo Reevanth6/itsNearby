@@ -6,10 +6,11 @@ import {
   type OfferRefusal,
 } from "@/lib/offers-api";
 import { isIndefinite } from "../catalog-writes";
+import { editFieldOf, groupOfField } from "./edit-fields";
 import { CHECK_FIELDS, NO_SUMMARY, type Summary } from "./editor-answers";
 import { checkDraft, type Problem } from "./offer-checks";
 import { closedReasonOf, type OfferDraft, type OfferKind } from "./offer-draft";
-import { changedGroupsOf, editFieldOf, groupOfField, type EditBase } from "./offer-edit";
+import { changedGroupsOf, type EditBase } from "./offer-edit";
 import { FALLBACK_REFUSAL, refusalOf, type Refusal } from "./offer-errors";
 
 // What the edit page does with a refused write (ST-053 slice e3a; design §43.11 items 3, 11, 13
@@ -123,4 +124,27 @@ export function editProblemsOf(context: EditCheckContext): Problem[] {
     const group = groupOfField(problem.field);
     return problem.code === "stock_missing" || (group !== null && groups.includes(group));
   });
+}
+
+/** The fields the page's own check refused at the last Save, as they stand now. */
+export type PageRefusal = { fields: ReadonlySet<string>; isPublish: boolean };
+
+/**
+ * What the summary shows: the page's own problems while any of the fields it refused still has one,
+ * else the API's last answer (E-UX7, AC-e10).
+ */
+export function shownProblemsOf(
+  refused: PageRefusal | undefined,
+  model: { base: EditBase; draft: OfferDraft } | null,
+  window: { firstDay: string; lastDay: string },
+  summary: Summary,
+): Summary {
+  const problems =
+    refused === undefined || model === null
+      ? []
+      : editProblemsOf({ ...model, isPublish: refused.isPublish, ...window }).filter((problem) =>
+          refused.fields.has(problem.field),
+        );
+  if (problems.length === 0) return summary;
+  return { problems, refusals: [], isPublishBlocked: false };
 }

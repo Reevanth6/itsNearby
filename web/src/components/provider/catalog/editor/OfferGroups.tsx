@@ -125,17 +125,24 @@ export function DescriptionGroup(props: PartProps) {
   );
 }
 
-/** What makes it this product on create: the brand, the model and the identity details. */
+/**
+ * What makes it this product: the brand, the model and the identity details. On edit the name
+ * decides nothing, so the hint leaves it out, and is always shown (E3-UX6 a, b).
+ */
+export const IDENTITY_HINT_ID = "edit-identity-hint";
+
 export function IdentityGroup(props: PartProps) {
   const { locale, draft, update, kind } = props;
+  const isService = kind === SERVICE;
+  const editHint = isService ? "wp.offer.edit.identityHintService" : "wp.offer.edit.identityHint";
   return (
     <Group
-      legend={tp(
-        locale,
-        kind === SERVICE ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity",
-      )}
+      legend={tp(locale, isService ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity")}
+      header={props.edit?.headerOf("identity")}
     >
-      <p className="offer-hint">{tp(locale, "wp.offer.attrs.identityHint")}</p>
+      <p className="offer-hint" id={props.edit === undefined ? undefined : IDENTITY_HINT_ID}>
+        {tp(locale, props.edit === undefined ? "wp.offer.attrs.identityHint" : editHint)}
+      </p>
       <TextField
         {...frameOf(props, "newItem.brand", "wp.offer.brand", { hint: "wp.offer.hint.noContacts" })}
         value={draft.brand}
@@ -157,6 +164,7 @@ export function MoreGroup(props: PartProps & { firstDay: string; lastDay: string
   const until = frameOf(props, "validUntil", "wp.offer.validUntil", {
     hint: "wp.offer.validUntilHint",
   });
+  const endedOn = props.edit?.endedOn ?? null;
   return (
     <Group
       legend={tp(locale, "wp.offer.more.legend")}
@@ -186,6 +194,7 @@ export function MoreGroup(props: PartProps & { firstDay: string; lastDay: string
           aria-invalid={until.problem !== null}
           aria-describedby={idsOf(
             `${until.id}-hint`,
+            endedOn === null ? undefined : `${until.id}-ended`,
             until.problem === null ? undefined : `${until.id}-error`,
             until.alsoDescribedBy,
           )}
@@ -194,12 +203,17 @@ export function MoreGroup(props: PartProps & { firstDay: string; lastDay: string
         <span id={`${until.id}-hint`} className="offer-hint">
           {until.hint}
         </span>
+        {endedOn !== null && (
+          <span id={`${until.id}-ended`} className="offer-hint">
+            {tp(locale, "wp.offer.edit.validUntil.ended", { date: endedOn })}
+          </span>
+        )}
         {until.problem !== null && (
           <span id={`${until.id}-error`} className="offer-problem">
             {until.problem}
           </span>
         )}
-        {draft.validUntil !== "" && until.problem === null && (
+        {draft.validUntil >= props.firstDay && until.problem === null && (
           <span className="offer-hint">
             {tp(locale, "wp.offer.validUntilChosen", {
               date: longDateText(locale, draft.validUntil),

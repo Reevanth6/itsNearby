@@ -71,7 +71,7 @@ function Attribute({ attribute, index, parts }: AttributeProps) {
     isRequired: attribute.isRequired,
     problem: parts.problems.get(attributeField(attribute)) ?? null,
     isLocked: parts.isLocked,
-    alsoDescribedBy: parts.edit?.flagIdOf(attributeField(attribute)),
+    alsoDescribedBy: parts.edit?.describedByOf(attributeField(attribute)),
   };
   switch (attribute.kind) {
     case "ENUM":

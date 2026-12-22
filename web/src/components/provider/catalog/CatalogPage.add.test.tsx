@@ -249,3 +249,67 @@ describe("the way to edit", () => {
     expect(link.textContent).toBe("Ceiling fan");
   });
 });
+
+// ST-053 slice e3b (D-E3-9, E3-UX7, S-104): "Change price" on every row that can be changed, and
+// "Renew" on an ended one, each named by its row's title and leaving where the editor starts.
+describe("Change price and Renew", () => {
+  const EDIT = "/provider/b/business-1/branches/branch-1/catalog/offer-1";
+  const ended = () =>
+    anOffer({ id: "offer-1", status: "EXPIRED", validUntil: "2026-12-01T18:29:59Z" });
+
+  it("Change price opens the editor at the price, named by its row", async () => {
+    api.readOffers.mockResolvedValue(aPage([anOffer({ id: "offer-1", title: "Ceiling fan" })]));
+    await renderList(anEditor());
+    const link = screen.getByRole("link", { name: "Change price" });
+    expect(link).toHaveAttribute("href", EDIT);
+    expect(link).toHaveAccessibleDescription("Ceiling fan");
+    expect(screen.queryByRole("link", { name: "Renew" })).toBeNull();
+    fireEvent.click(link);
+    expect(seen.store!.takeFocus(SCOPE, "offer-1")).toBe("price");
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["Alt", { altKey: true }],
+    ["a middle", { button: 1 }],
+  ])("S-116: a %s click, which opens another tab, leaves nothing here", async (_name, how) => {
+    api.readOffers.mockResolvedValue(aPage([anOffer({ id: "offer-1" })]));
+    await renderList(anOwner());
+    fireEvent.click(screen.getByRole("link", { name: "Change price" }), how);
+    expect(seen.store!.peekFocus(SCOPE, "offer-1")).toBeNull();
+  });
+
+  it("Renew opens an ended offer's editor at its steps", async () => {
+    api.readOffers.mockResolvedValue(aPage([ended()]));
+    await renderList(anOwner());
+    const link = screen.getByRole("link", { name: "Renew" });
+    expect(link).toHaveAttribute("href", EDIT);
+    fireEvent.click(link);
+    expect(seen.store!.takeFocus(SCOPE, "offer-1")).toBe("renew");
+    expect(screen.getByRole("link", { name: "Change price" })).toBeVisible();
+  });
+
+  it.each([
+    ["someone who can only look", anOwner({ roles: ["VIEWER"] }), ended()],
+    ["a suspended offer", anOwner(), anOffer({ status: "SUSPENDED" })],
+  ])("shows neither to %s", async (_name, business, offer) => {
+    api.readOffers.mockResolvedValue(aPage([offer]));
+    await renderList(business);
+    expect(screen.queryByRole("link", { name: "Change price" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Renew" })).toBeNull();
+  });
+
+  it("shows neither in a category that takes none", async () => {
+    taxonomy.readCategoryFacts.mockResolvedValue({
+      status: "found",
+      name: "Pets",
+      takesOffers: false,
+    });
+    api.readOffers.mockResolvedValue(aPage([ended()]));
+    await renderList(anOwner());
+    expect(screen.queryByRole("link", { name: "Change price" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Renew" })).toBeNull();
+  });
+});
