@@ -129,7 +129,7 @@
   "cardStockInStock": "ಲಭ್ಯವಿದೆ",
   "cardStockLowStock": "ಕೆಲವೇ ಉಳಿದಿವೆ",
   "cardStockOutOfStock": "ಲಭ್ಯವಿಲ್ಲ",
-  "cardStockOnOrder": "ಆರ್ಡರ್ ಮೇಲೆ",
+  "cardStockOnOrder": "ಹೊಸ ಸ್ಟಾಕ್ ಬರುತ್ತಿದೆ",
   "cardStockStale": "ದಾಸ್ತಾನು ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ",
   "trustMaySell": "ಮಾರಬಹುದು – ದೃಢೀಕರಿಸಿಲ್ಲ",
   "trustNotRecentlyConfirmed": "ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ",
