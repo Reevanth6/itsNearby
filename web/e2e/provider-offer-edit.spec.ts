@@ -7,6 +7,7 @@ import {
   fan,
   NO_STORE,
   openCatalog,
+  pastTheWidth,
   QUANTITY,
   signedInAs,
   SKU,
@@ -139,28 +140,6 @@ test("E3-UX18: in Kannada at 200 % text, the stamp line and the 412 summary fit 
   await expect(page.locator(".offer-summary[role=group]")).toBeFocused();
   expect(await pastTheWidth(page)).toEqual([]);
 });
-
-/**
- * Each element that reaches past the page's width, named so a failure says which. One inside a
- * clipped box (a table's visually hidden header row below 600 px) is never seen, so it is skipped.
- */
-function pastTheWidth(page: Page) {
-  return page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
-    const isClipped = (element: Element) => {
-      for (let at: Element | null = element; at !== null; at = at.parentElement)
-        if (getComputedStyle(at).clipPath !== "none") return true;
-      return false;
-    };
-    return [...document.querySelectorAll("body *")]
-      .filter((element) => element.getBoundingClientRect().right > width + 0.5)
-      .filter((element) => !isClipped(element))
-      .map(
-        (element) =>
-          `${element.tagName}.${element.className}: ${element.textContent?.slice(0, 40)}`,
-      );
-  });
-}
 
 // ST-053 slice e3b (S-104, E3-UX9): the list's "Change price" opens the editor at the amount, told
 // through the shell's store, not the URL, so a reload of the editor starts at its top.

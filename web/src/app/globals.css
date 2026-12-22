@@ -461,6 +461,8 @@ table.report td {
   padding: 0;
   list-style: none;
 }
+/* The legal pages' links to each other: axe found them under 24 px high (WCAG 2.5.8). */
+.legal-links a,
 .category-areas a {
   display: inline-flex;
   align-items: center;

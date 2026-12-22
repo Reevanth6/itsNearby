@@ -1298,8 +1298,9 @@ developer got wrong, and the check that would have caught it.
   e3a, 2026-12-22, E3-UX-B4)*
 - **A new class name and a new way in are styled when they are added.** Check: each `className` a diff adds has a
   rule in `globals.css` (or the reason it needs none in the commit), and each new link or button that opens a page
-  meets the 48 px target. *(UX review of ST-053 e3a, 2026-12-22, E3-UX-B6 and B8: the list's title link and
-  `.offer-flag`)*
+  meets the 48 px target; `e2e/accessibility.spec.ts` (axe) covers the page. *(UX review of ST-053 e3a,
+  2026-12-22, E3-UX-B6 and B8: the list's title link and `.offer-flag`; axe, the same day: the legal pages' links
+  to each other)*
 - **A value in a known language carries `lang`; a count carries a plural in both languages.** Check: a typed value
   from a field with a language (`…Kn`, or its English twin) is drawn with that `lang`; each string with `{count}`
   uses `{count, plural, …}` in EN and KN alike, and a test draws it at 1. *(UX review of ST-053 e3a, 2026-12-22,

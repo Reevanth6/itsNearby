@@ -5060,7 +5060,7 @@ e3a, except where item 12 says. Identity editing, "Change price" and "Renew" are
     - the editor's fieldsets take `min-width: 0` and their inputs `max-width: 100%`: the 200 % Kannada e2e found
       the Price fieldset 46 px past a 360 px screen (a fieldset is as wide as its content by default), on the
       create page too;
-    - E3-UX18's axe pass is not built: axe is not installed, and installing it waits for the owner (developer
+    - E3-UX18's axe pass came after e3b, once the owner approved axe (`e2e/accessibility.spec.ts`; developer
       notes). The 200 % Kannada check is in the e2e.
 13. **Tests.** Unit: `offer-edit`, `offer-edit.rebase`, `edit-answers`, `EditParts`, `useEditWrites`,
     `useOfferEdit`. Page tests through the route: `OfferEditPage.test.tsx` (the gate, S-102, S-103, the language,
