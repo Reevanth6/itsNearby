@@ -3,7 +3,8 @@
 import { tp } from "@/lib/copy-provider";
 import { STOCK_CHOICES } from "@/lib/offers-api";
 import { stockWords } from "../catalog-text";
-import { Group, RadioGroup, SelectField, TextField } from "./fields";
+import { IdentityAttributes } from "./AttributesGroup";
+import { Group, idsOf, RadioGroup, SelectField, TextField } from "./fields";
 import { frameOf, type PartProps } from "./form-parts";
 import { TEXT_RULES } from "./offer-checks";
 import { longDateText } from "./offer-dates";
@@ -46,9 +47,12 @@ export function StockGroup(props: PartProps) {
     label: stockWords(locale, value),
   }));
   return (
-    <Group legend={tp(locale, "wp.offer.stock.legend")}>
+    <Group legend={tp(locale, "wp.offer.stock.legend")} header={props.edit?.headerOf("stock")}>
       <SelectField
-        {...frameOf(props, "stockStatus", "wp.offer.stock.status", { hint: "wp.offer.stock.hint" })}
+        {...frameOf(props, "stockStatus", "wp.offer.stock.status", {
+          // On edit the stock's stamp says what a save confirms (E3-UX3).
+          hint: props.edit === undefined ? "wp.offer.stock.hint" : "wp.offer.edit.stock.hint",
+        })}
         options={options}
         empty={tp(locale, "wp.offer.stock.choose")}
         value={draft.stockStatus}
@@ -66,13 +70,11 @@ export function StockGroup(props: PartProps) {
   );
 }
 
-export function NamesGroup(props: PartProps) {
+/** The names customers see; on edit `titleOverride*` (D-E3-4). */
+export function NameGroup(props: PartProps) {
   const { locale, draft, update } = props;
-  const description = props.isServiceArea
-    ? (["wp.offer.hint.noContactsDescription", "wp.offer.hint.homeAddress"] as const)
-    : (["wp.offer.hint.noContactsDescription"] as const);
   return (
-    <Group legend={tp(locale, "wp.offer.names.legend")}>
+    <Group legend={tp(locale, "wp.offer.edit.names.legend")} header={props.edit?.headerOf("names")}>
       <TextField
         {...frameOf(props, "newItem.name", "wp.offer.name", {
           hint: ["wp.offer.nameHint", "wp.offer.hint.noContacts"],
@@ -90,6 +92,50 @@ export function NamesGroup(props: PartProps) {
         onChange={(value) => update({ nameKn: value })}
         counterMax={TEXT_RULES.nameKn.maximum}
       />
+    </Group>
+  );
+}
+
+/** S-79: a service-area business is told not to give its home address. */
+export function DescriptionGroup(props: PartProps) {
+  const { locale, draft, update } = props;
+  const hint = props.isServiceArea
+    ? (["wp.offer.hint.noContactsDescription", "wp.offer.hint.homeAddress"] as const)
+    : (["wp.offer.hint.noContactsDescription"] as const);
+  return (
+    <Group
+      legend={tp(locale, "wp.offer.edit.description.legend")}
+      header={props.edit?.headerOf("description")}
+    >
+      <TextField
+        {...frameOf(props, "description", "wp.offer.description", { hint })}
+        value={draft.description}
+        onChange={(value) => update({ description: value })}
+        counterMax={TEXT_RULES.description.maximum}
+        isMultiline
+      />
+      <TextField
+        {...frameOf(props, "descriptionKn", "wp.offer.descriptionKn", { hint })}
+        value={draft.descriptionKn}
+        onChange={(value) => update({ descriptionKn: value })}
+        counterMax={TEXT_RULES.descriptionKn.maximum}
+        isMultiline
+      />
+    </Group>
+  );
+}
+
+/** What makes it this product on create: the brand, the model and the identity details. */
+export function IdentityGroup(props: PartProps) {
+  const { locale, draft, update, kind } = props;
+  return (
+    <Group
+      legend={tp(
+        locale,
+        kind === SERVICE ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity",
+      )}
+    >
+      <p className="offer-hint">{tp(locale, "wp.offer.attrs.identityHint")}</p>
       <TextField
         {...frameOf(props, "newItem.brand", "wp.offer.brand", { hint: "wp.offer.hint.noContacts" })}
         value={draft.brand}
@@ -100,20 +146,7 @@ export function NamesGroup(props: PartProps) {
         value={draft.model}
         onChange={(value) => update({ model: value })}
       />
-      <TextField
-        {...frameOf(props, "description", "wp.offer.description", { hint: description })}
-        value={draft.description}
-        onChange={(value) => update({ description: value })}
-        counterMax={TEXT_RULES.description.maximum}
-        isMultiline
-      />
-      <TextField
-        {...frameOf(props, "descriptionKn", "wp.offer.descriptionKn", { hint: description })}
-        value={draft.descriptionKn}
-        onChange={(value) => update({ descriptionKn: value })}
-        counterMax={TEXT_RULES.descriptionKn.maximum}
-        isMultiline
-      />
+      <IdentityAttributes {...props} />
     </Group>
   );
 }
@@ -125,7 +158,17 @@ export function MoreGroup(props: PartProps & { firstDay: string; lastDay: string
     hint: "wp.offer.validUntilHint",
   });
   return (
-    <Group legend={tp(locale, "wp.offer.more.legend")}>
+    <Group
+      legend={tp(locale, "wp.offer.more.legend")}
+      header={
+        props.edit !== undefined && (
+          <>
+            {props.edit.headerOf("sku")}
+            {props.edit.headerOf("validUntil")}
+          </>
+        )
+      }
+    >
       <TextField
         {...frameOf(props, "sku", "wp.offer.sku", { hint: "wp.offer.skuHint" })}
         value={draft.sku}
@@ -141,7 +184,11 @@ export function MoreGroup(props: PartProps & { firstDay: string; lastDay: string
           value={draft.validUntil}
           disabled={props.isLocked}
           aria-invalid={until.problem !== null}
-          aria-describedby={`${until.id}-hint${until.problem === null ? "" : ` ${until.id}-error`}`}
+          aria-describedby={idsOf(
+            `${until.id}-hint`,
+            until.problem === null ? undefined : `${until.id}-error`,
+            until.alsoDescribedBy,
+          )}
           onChange={(event) => update({ validUntil: event.target.value })}
         />
         <span id={`${until.id}-hint`} className="offer-hint">

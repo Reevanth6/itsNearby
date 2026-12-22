@@ -1103,7 +1103,7 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
-### ST-053 provider dashboard (slices a1 to f, c1, c2, d, e0 and e1 merged; e2 on `st-053-slice-e2`, 2026-12-22)
+### ST-053 provider dashboard (slices a1 to f, c1, c2, d, e0, e1 and e2 merged; e3a on `st-053-slice-e3`, 2026-12-22)
 
 - **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of
   joiners only passed `UnitRegex`) and NIT (`VisibleText`'s joiners as constants) are fixed on st-053-followups:
@@ -1133,6 +1133,59 @@ Remove a story's section once its items are done.
     from `chr(92)` in a script, and run the self-check, which lists added lines holding hidden characters.
   - **Architect NIT not taken (aa81cf0e):** `OfferListFilterTests` asserts lists in newest-first order without
     saying so; a change to the sort will fail it as if a filter had moved.
+
+- **Slice e3a (design §44): editing a product or service on the web.**
+  - **An answer is used only when it is the route's offer, branch and business** (S-102, `isRouteOffer` in
+    `useOfferEdit.ts`): the first read, every re-read and every write's answer. A new write's answer must go through
+    it too; anything else drops the draft and reads "not found".
+  - **The model is held in a ref beside its state** (`latest` in `useOfferEdit`): a handler that runs after an
+    `await` reads `held()`, never the render's `model`, which is the value from before the await.
+  - **Every write goes through `useEditWrites`'s one flag**: PATCH, confirm, publish and the re-read. A new edit
+    write must use it, or two writes can race at one version (S-105, §43.11 item 11).
+  - **A confirm's key is kept only at the same part and version** (`useEditWrites.confirm`, e1's rule): never move
+    it to a ref the page reads, to storage or to the URL.
+  - **Read-only means no handler sends** (S-105): `isFrozen` covers a write out, no right, SUSPENDED, a held, locked
+    or signed-out notice and a category not read yet; `save` also refuses a closed category. Add a new lock there,
+    not only in the view. The same holds for what the view only hides: `save(true)` returns without `canPublish` or
+    on a PUBLISHED offer (S-112), and `confirm` returns when its part's group is changed (S-113). A category lock
+    still lets "Still correct" through (`isFrozen(true)`, D-E8); the view's `isConfirmLocked` is its twin.
+  - **"Landed" is not "moved"** (S-111): `applyRebase` names the groups changed elsewhere (`updated` or `kept`) on
+    every path, under the "saved, not published" line where the PATCH landed; a group that is only `landed` is mine
+    and needs no summary.
+  - **Identity is text in e3a**: brand, model and the identity details can't be changed until e3b. A PUBLISHED offer
+    whose category now requires an identity detail it lacks can be saved (the page checks only the groups sent), but
+    a publish of such an offer is refused by the API with no field to fix it until e3b.
+  - **"Saved now: {value}" is drawn for price and stock only** (§43.11 item 13); a kept name, description or batch
+    shows its flag and "Use the saved version" without the value (the input holds the text).
+  - **The edit page's tests**: `edit-page-kit.tsx`'s `renderEdit(business)` returns `again()` (the same tree, as a
+    parent's render would draw it) and `leave()` (the page goes, the shell's store stays). Its route is imported
+    through a template literal (`${CATALOG_ROUTE}/[offerId]/page`) so the line stays under 100 columns; Vitest
+    resolves the alias at run time. The page's one status region is `.offer-said`.
+  - **The e2e's scripted API allows `If-Match`** since e3a (`e2e/scripted-api.ts`): no spec had sent a PATCH before.
+  - **A `<fieldset>` is as wide as its content by default** (`min-width: min-content`): at 200 % text in Kannada the
+    editor's Price group ran 46 px past a 360 px screen until `.offer-group` took `min-width: 0` (globals.css). Give
+    any new fieldset the same; the e2e names each element that reaches past the width.
+  - **axe is not installed**: E3-UX18's axe pass on the read-only view and the 412 state, and §2's "axe on every
+    page", wait for the owner's go-ahead to install `@axe-core/playwright`. The read-only `<dl>` view at 360 px and
+    200 % text is not in the e2e yet (the UX review's "not verified").
+  - **The e3a review NITs not taken** (2026-12-22):
+    - E3-UX-B11: `HeldNotice` is `role="alert"` and focused, so it may be read twice; it copies e2's unknown notice,
+      and both would change together.
+    - E3-UX-B15: an identity detail in a shape the page can't read shows "Not given" though the API holds one; e3b
+      edits identity and takes it then.
+    - E3-UX-B16: the not-found and read-failed states have no h1.
+    - E3-UX-B17: `updated` and `landed` groups say so in the summary only, as the plan's copy has a fieldset line for
+      `kept` alone.
+    - S-113's second half: `confirm` doesn't call `canConfirmOf` itself. The view draws "Still correct" only where
+      it is true, and the API refuses a confirm the person may not make.
+    - E3-UX-B1's last point: a required detail left empty forces the details group too, but needs no line, as the
+      page's own check refuses the save until it is filled.
+  - **e1's `provider-catalog.spec.ts` still checks the scripted API's own `no-store`**, the check S-101 and S-114
+    dropped from e2's and e3a's specs (the proof is `OfferApiTests.cs:30`); drop it with the next change there.
+  - **For UX and ST-106**: `wp.offer.edit.valueWithUnit` ("1200 mm") is new, beside e2's label form "Sweep (mm)";
+    every `copy-offer-edit.ts` Kannada string is a DEC-031 draft.
+  - **Open for a backend slice (§43.11):** the publish planner checks every attribute, not only those sent (D-E3 Q3),
+    and a PATCH that sets `newItem` without `titleOverride` drops a custom override (D-E3-3's cause, before e3b).
 
 - **Slice e2 (design §42): adding a product or service on the web.**
   - **The shell holds the editor's notice and "unsaved"** (`catalog/offer-notice.tsx`, inside `ProviderShell`). It
@@ -1196,8 +1249,8 @@ Remove a story's section once its items are done.
   - **Roles are the business's, not the branch's**: 40.6b lists only the branches a role is held on, so a catalog
     editor reaches only their own branch's catalog, but the page can't tell a branch manager of branch A from one of
     B on a page both can see (ST-086's per-branch roles in 40.6b).
-  - **Not built yet, waiting for e3's edit route**: "Change price", "Renew" for an ended offer and the title as the
-    edit link ("Add" came with e2). `updateOffer` is in `offers-api.ts`, unit-tested, with no page yet.
+  - **Not built yet, waiting for e3b**: "Change price" and "Renew" for an ended offer. The title links to the
+    editor since e3a.
   - **A focus re-read reads every page shown** (up to 20 of 50 for a full branch), one after another, so the list
     keeps its place; it is skipped while a write is on its way.
   - **A write's "Try again" is kept with the row's notice** (`useOfferActions`), with the attempt's key, body and
@@ -1220,9 +1273,9 @@ Remove a story's section once its items are done.
   - **Architect NIT not taken on 2f0288ac** (no code commit for NITs alone): `useListResult`'s `onSaid` may take
     no argument; take it with the next change to that file. (The other, `OFFER_QUERY_MAX_LENGTH` beside
     `OFFER_PAGE_SIZE`, came with e2.)
-  - **For e3 (security S-90):** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested
-    objects; e2's create draws attributes from the category's definitions only, but e3's edit reads an offer's, so
-    copy them by those definitions there.
+  - **S-90:** `offerOf` copies `attributes` shallowly and `isObject` takes arrays and nested objects; e3a's
+    `baseOf` reads an offer's attributes by the category's definitions only (`Object.hasOwn`), so keep any new
+    reader of them the same.
   - **A provider page has two `role="status"` regions** in a browser: the shell's language notice and the page's
     own. A page test renders the page alone, so it sees one; an e2e scopes the query (`.catalog-status`).
   - **`SpecialList.test.tsx` (slice d) holds a literal U+202E** in a string; the self-check lists only added lines,

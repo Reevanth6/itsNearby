@@ -1,52 +1,51 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { tp } from "@/lib/copy-provider";
 import type { AttributeDefinition } from "@/lib/offer-category";
 import { Group, RadioGroup, SelectField, TextField, type FieldFrame } from "./fields";
 import type { PartProps } from "./form-parts";
 import { attributeField } from "./offer-checks";
-import { SERVICE } from "./offer-draft";
 import { attributeInputId } from "./offer-errors";
 import { isolated } from "../catalog-text";
 
 // The category's details (ST-053 slice e2; design §41.10 "The category read", D-E2-9, S-90, S-95):
-// the identity ones under "What makes it this product", the others under "Details". Inputs are
-// id'd by index and values kept by key in a Map; labels, units and choices are drawn as text, the
-// unit apart from its box. Details this page can't draw yet are counted, not hidden.
+// the identity ones under "What makes it this product" (with the brand and model, `IdentityGroup`),
+// the others under "Details". Inputs are id'd by index and values kept by key in a Map; labels,
+// units and choices are drawn as text, the unit apart from its box. Details this page can't draw
+// yet are counted, not hidden.
 
-export function AttributesGroup(props: PartProps) {
-  const { locale, category, kind } = props;
-  const indexed = category.attributes.map((attribute, index) => ({ attribute, index }));
-  const identity = indexed.filter((entry) => entry.attribute.isIdentity);
-  const others = indexed.filter((entry) => !entry.attribute.isIdentity);
+type Indexed = { attribute: AttributeDefinition; index: number };
+
+const indexedOf = (props: PartProps, isIdentity: boolean): Indexed[] =>
+  props.category.attributes
+    .map((attribute, index) => ({ attribute, index }))
+    .filter((entry) => entry.attribute.isIdentity === isIdentity);
+
+/** The identity details' inputs, inside the identity group. */
+export function IdentityAttributes(props: PartProps) {
+  return indexedOf(props, true).map((entry) => (
+    <Attribute key={entry.index} {...entry} parts={props} />
+  ));
+}
+
+/** The details that aren't identity, and how many the page can't draw. */
+export function DetailsGroup(props: PartProps & { note?: ReactNode }) {
+  const { locale, category } = props;
+  const others = indexedOf(props, false);
+  if (others.length === 0 && category.skipped === 0 && props.note === undefined) return null;
   return (
-    <>
-      {identity.length > 0 && (
-        <Group
-          legend={tp(
-            locale,
-            kind === SERVICE ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity",
-          )}
-        >
-          <p className="offer-hint">{tp(locale, "wp.offer.attrs.identityHint")}</p>
-          {identity.map((entry) => (
-            <Attribute key={entry.index} {...entry} parts={props} />
-          ))}
-        </Group>
+    <Group legend={tp(locale, "wp.offer.attrs.legend")} header={props.edit?.headerOf("details")}>
+      {others.map((entry) => (
+        <Attribute key={entry.index} {...entry} parts={props} />
+      ))}
+      {category.skipped > 0 && (
+        <p className="offer-hint">
+          {tp(locale, "wp.offer.category.attrSkipped", { count: category.skipped })}
+        </p>
       )}
-      {(others.length > 0 || category.skipped > 0) && (
-        <Group legend={tp(locale, "wp.offer.attrs.legend")}>
-          {others.map((entry) => (
-            <Attribute key={entry.index} {...entry} parts={props} />
-          ))}
-          {category.skipped > 0 && (
-            <p className="offer-hint">
-              {tp(locale, "wp.offer.category.attrSkipped", { count: category.skipped })}
-            </p>
-          )}
-        </Group>
-      )}
-    </>
+      {props.note}
+    </Group>
   );
 }
 
@@ -72,6 +71,7 @@ function Attribute({ attribute, index, parts }: AttributeProps) {
     isRequired: attribute.isRequired,
     problem: parts.problems.get(attributeField(attribute)) ?? null,
     isLocked: parts.isLocked,
+    alsoDescribedBy: parts.edit?.flagIdOf(attributeField(attribute)),
   };
   switch (attribute.kind) {
     case "ENUM":

@@ -6,6 +6,9 @@ import { englishBranchSettings, kannadaBranchSettings } from "./copy-branch-sett
 import { englishBranches, kannadaBranches } from "./copy-branches";
 import { englishCatalog, kannadaCatalog } from "./copy-catalog";
 import { englishClaims, kannadaClaims } from "./copy-claims";
+import { englishOffer, kannadaOffer } from "./copy-offer";
+import { englishOfferEdit, kannadaOfferEdit } from "./copy-offer-edit";
+import { englishOfferErrors, kannadaOfferErrors } from "./copy-offer-errors";
 import { englishProvider, isProviderCopyKey, kannadaProvider, tp } from "./copy-provider";
 
 // ST-053 slice b (design §17.3): every provider string exists in English and Kannada (NFR-11.4),
@@ -22,6 +25,9 @@ describe("the provider copy", () => {
     ["slice c2's", englishBranchSettings, kannadaBranchSettings],
     ["slice d's", englishBranchHours, kannadaBranchHours],
     ["slice e1's", englishCatalog, kannadaCatalog],
+    ["slice e2's", englishOffer, kannadaOffer],
+    ["slice e2's errors", englishOfferErrors, kannadaOfferErrors],
+    ["slice e3's", englishOfferEdit, kannadaOfferEdit],
   ])("has every one of %s keys in both languages, with the same placeholders", (_, en, kn) => {
     const kannadaTable = kn as Record<string, string>;
     expect(Object.keys(kannadaTable).sort()).toEqual(Object.keys(en).sort());
@@ -40,6 +46,9 @@ describe("the provider copy", () => {
       englishBranchSettings,
       englishBranchHours,
       englishCatalog,
+      englishOffer,
+      englishOfferErrors,
+      englishOfferEdit,
     ].map(Object.keys);
     const keys = tables.flat();
     expect(new Set(keys).size).toBe(keys.length);

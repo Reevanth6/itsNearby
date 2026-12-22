@@ -13,6 +13,8 @@ import {
   useOfferNotice,
   type NoticeScope,
   type OfferNoticeStore,
+  type CreatedNotice,
+  type EditedNotice,
   type SavedNotice,
 } from "./offer-notice";
 
@@ -50,7 +52,7 @@ vi.mock("@/lib/catalog-categories", () => taxonomy);
 
 const SCOPE: NoticeScope = { userId: "user-1", businessId: "business-1", branchId: "branch-1" };
 const NEW_PATH = "/provider/b/business-1/branches/branch-1/catalog/new";
-const saved = (overrides: Partial<SavedNotice> = {}): SavedNotice => ({
+const saved = (overrides: Partial<CreatedNotice> = {}): CreatedNotice => ({
   scope: SCOPE,
   title: { text: "Usha ceiling fan", lang: undefined },
   outcome: "draft",
@@ -177,5 +179,73 @@ describe("the editor's notice (S-91 to S-93)", () => {
     auth.session = { status: "guest", user: null };
     await renderList(anOwner(), saved());
     expect(savedLine().textContent).toBe("");
+  });
+});
+
+// ST-053 slice e3a (E3-UX1, E3-UX15): an edit's notice, by the status saved and what it confirmed.
+describe("an edit's notice", () => {
+  const edited = (overrides: Partial<EditedNotice> = {}): EditedNotice => ({
+    scope: SCOPE,
+    title: { text: "Usha ceiling fan", lang: undefined },
+    outcome: "edited",
+    status: "PUBLISHED",
+    isPublished: false,
+    confirmed: [],
+    ...overrides,
+  });
+  // Titled draws the name in its own <bdi> (S-87).
+  const fan = "Usha ceiling fan";
+
+  it.each([
+    ["PUBLISHED", false, `Saved your changes to ${fan}. Customers see them shortly.`],
+    ["DRAFT", false, `Saved your changes to ${fan}. It's still a draft – customers don't see it.`],
+    ["PAUSED", false, `Saved your changes to ${fan}. It's still paused – customers don't see it.`],
+    [
+      "EXPIRED",
+      false,
+      `Saved your changes to ${fan}. It has ended, so customers still don't see it – publish it ` +
+        "to show it again.",
+    ],
+    ["SUSPENDED", false, `Saved your changes to ${fan}.`],
+    ["PUBLISHED", true, `Saved your changes to ${fan}, and it's published.`],
+  ] as const)(
+    "words a save that left it %s (published now: %s)",
+    async (status, isPublished, words) => {
+      await renderList(anOwner(), edited({ status, isPublished }));
+      expect(savedLine().textContent).toBe(words);
+      expect(screen.queryByRole("button", { name: /Add another/ })).toBeNull();
+    },
+  );
+
+  it("names what the visit confirmed, as a list", async () => {
+    await renderList(anOwner(), edited({ confirmed: ["price", "stock"] }));
+    expect(savedLine().textContent).toBe(
+      `Saved your changes to ${fan}. Customers see them shortly. Confirmed as correct today: ` +
+        "price and stock.",
+    );
+  });
+
+  it("joins what was confirmed with Kannada's list words", async () => {
+    auth.session = signedIn("kn");
+    await renderList(anOwner(), edited({ confirmed: ["price", "stock"] }));
+    const joined = new Intl.ListFormat("kn-IN", { type: "conjunction" }).format(["ಬೆಲೆ", "ಸ್ಟಾಕ್"]);
+    expect(savedLine().textContent).toContain(joined);
+  });
+});
+
+// ST-053 slice e3a (E-UX5, E3-UX7a): each row's title opens its editor.
+describe("the way to edit", () => {
+  it("links each title to its editor, around the name's own <bdi>", async () => {
+    api.readOffers.mockResolvedValue(
+      aPage([anOffer({ id: "offer/1", titleKn: "ಫ್ಯಾನ್", title: "Ceiling fan" })]),
+    );
+    await renderList(anEditor());
+    const link = screen.getByRole("link", { name: "Ceiling fan" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1/catalog/offer%2F1",
+    );
+    expect(link.firstElementChild?.tagName).toBe("BDI");
+    expect(link.textContent).toBe("Ceiling fan");
   });
 });

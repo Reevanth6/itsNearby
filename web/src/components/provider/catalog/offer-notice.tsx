@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { ConfirmPart } from "./catalog-writes";
 import type { OfferName } from "./Titled";
 
 // What the offer editor leaves for the branch's list (ST-053 slice e2; design §41.10 "The notice
@@ -22,12 +23,25 @@ export type NoticeScope = { userId: string; businessId: string; branchId: string
 
 export type SavedOutcome = "draft" | "draftCreator" | "published";
 
-export type SavedNotice = {
+/** A create's notice: its outcome, and the category for "Add another". */
+export type CreatedNotice = {
   scope: NoticeScope;
   title: OfferName;
   outcome: SavedOutcome;
   category: { id: string; name: string };
 };
+
+/** An edit's notice (e3a, E3-UX15): the status saved, and what the visit confirmed. */
+export type EditedNotice = {
+  scope: NoticeScope;
+  title: OfferName;
+  outcome: "edited";
+  status: string;
+  isPublished: boolean;
+  confirmed: readonly ConfirmPart[];
+};
+
+export type SavedNotice = CreatedNotice | EditedNotice;
 
 type Start = { scope: NoticeScope; categoryId: string };
 

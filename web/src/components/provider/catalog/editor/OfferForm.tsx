@@ -3,12 +3,19 @@
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { isolated } from "../catalog-text";
-import { AttributesGroup } from "./AttributesGroup";
+import { DetailsGroup } from "./AttributesGroup";
 import { BatchesGroup } from "./BatchesGroup";
 import type { PartProps } from "./form-parts";
 import { LeafPicker } from "./LeafPicker";
-import { closedReasonOf, kindOf } from "./offer-draft";
-import { KindGroup, MoreGroup, NamesGroup, StockGroup } from "./OfferGroups";
+import { SERVICE, closedReasonOf, kindOf } from "./offer-draft";
+import {
+  DescriptionGroup,
+  IdentityGroup,
+  KindGroup,
+  MoreGroup,
+  NameGroup,
+  StockGroup,
+} from "./OfferGroups";
 import { PriceGroup } from "./PriceGroup";
 import type { OfferEditor } from "./useOfferEditor";
 
@@ -80,15 +87,35 @@ function Groups(props: PartProps & { validity: { firstDay: string; lastDay: stri
       {reason !== null ? (
         <p role="alert">{tp(props.locale, `wp.offer.category.${reason}`)}</p>
       ) : (
-        <>
-          <PriceGroup {...props} />
-          <StockGroup {...props} />
-          <BatchesGroup {...props} />
-          <AttributesGroup {...props} />
-          <NamesGroup {...props} />
-          <MoreGroup {...props} {...props.validity} />
-        </>
+        <BodyGroups {...props} />
       )}
+    </>
+  );
+}
+
+/**
+ * One fieldset per body group, in the order the edit page draws them too (E3-UX2): a service's
+ * description, details and batches together after its price, a product's stock after its price.
+ */
+function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: string } }) {
+  const isService = props.kind === SERVICE;
+  return (
+    <>
+      <PriceGroup {...props} />
+      {isService ? (
+        <>
+          <DescriptionGroup {...props} />
+          <DetailsGroup {...props} />
+          <BatchesGroup {...props} />
+        </>
+      ) : (
+        <StockGroup {...props} />
+      )}
+      <NameGroup {...props} />
+      {!isService && <DescriptionGroup {...props} />}
+      <IdentityGroup {...props} />
+      {!isService && <DetailsGroup {...props} />}
+      <MoreGroup {...props} {...props.validity} />
     </>
   );
 }

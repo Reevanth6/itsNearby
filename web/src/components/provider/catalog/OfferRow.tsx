@@ -1,9 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { IsolatedList, PriceLine } from "@/components/PriceLine";
 import { tp } from "@/lib/copy-provider";
-import { t } from "@/lib/i18n";
 import { offerPriceText } from "@/lib/offer-price";
 import {
   EXPIRED,
@@ -11,7 +11,6 @@ import {
   STOCK_CHOICES,
   UNKNOWN_STOCK as UNKNOWN,
   SUSPENDED,
-  type OfferStamp,
   type ProviderOffer,
 } from "@/lib/offers-api";
 import {
@@ -20,11 +19,13 @@ import {
   type CatalogRights,
   type CategoryUse,
 } from "./catalog-access";
-import { freshnessWords, offerNameOf, priceInputOf, statusWords, stockWords } from "./catalog-text";
+import { offerNameOf, priceInputOf, statusWords, stockWords } from "./catalog-text";
 import { NoticeLine } from "./OfferNotice";
+import { Freshness } from "./Stamp";
 import { Titled } from "./Titled";
 import type { CategoryLookup } from "./useCategoryNames";
 import { nameIdOf, titleIdOf, type OfferActions } from "./useOfferActions";
+import { offerEditPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 
 // One offer in the catalog list (ST-053 slice e1; design §38.2 item 4, §38.10; UX E-UX4, E-UX5,
@@ -56,9 +57,12 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
   return (
     <tr role="row">
       <th role="rowheader" scope="row" id={titleIdOf(offer.id)} tabIndex={-1}>
-        <bdi id={nameIdOf(offer.id)} lang={name.lang}>
-          {name.text}
-        </bdi>
+        {/* E-UX5, E3-UX7a: the title opens the editor, read-only for a person who can't write. */}
+        <Link href={offerEditPath(offer.businessId, offer.branchId, offer.id)}>
+          <bdi id={nameIdOf(offer.id)} lang={name.lang}>
+            {name.text}
+          </bdi>
+        </Link>
         <ItemFacts offer={offer} categoryName={categoryName} />
       </th>
       <td role="cell" data-label={label("wp.catalog.price")}>
@@ -121,31 +125,6 @@ function ItemFacts({ offer, categoryName }: Pick<Props, "offer" | "categoryName"
         )}
       </span>
     </>
-  );
-}
-
-type FreshnessProps = {
-  stamp: OfferStamp;
-  validUntil: string | null;
-  now: number;
-  /** Stock's own words once stale: customers see "Stock not recently confirmed" instead. */
-  isStock?: boolean;
-};
-
-function Freshness({ stamp, validUntil, now, isStock = false }: FreshnessProps) {
-  const { locale } = useProviderLocale();
-  const words = freshnessWords(locale, stamp, validUntil, now);
-  const text =
-    isStock && stamp.freshness === "STALE"
-      ? tp(locale, "wp.catalog.fresh.STALE_STOCK", { label: t(locale, "card.stockStale") })
-      : words.text;
-  // Only a fresh value is quiet; one to check stands out, in words as well (E-UX4).
-  const tone = stamp.freshness === "FRESH" ? "catalog-line muted" : "catalog-line";
-  return (
-    <span className={tone}>
-      {text}
-      {words.at !== undefined && ` (${words.at})`}
-    </span>
   );
 }
 

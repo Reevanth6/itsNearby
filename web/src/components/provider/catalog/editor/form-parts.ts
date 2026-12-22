@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
 import type { FieldFrame } from "./fields";
 import type { OfferDraft, OfferKind } from "./offer-draft";
+import type { EditGroup } from "./offer-edit";
 import { fieldIdOf } from "./offer-errors";
 
 // What each group of the offer form is given (ST-053 slice e2; design §41.10 "The form"): the
@@ -20,6 +22,13 @@ export type PartProps = {
   /** 40.6b's `locationType` is SERVICE_AREA_ONLY: descriptions warn of a home address (S-79). */
   isServiceArea: boolean;
   update: (change: Partial<OfferDraft>) => void;
+  /** On edit only (ST-053 e3a): each group's stamp and flag, and the flag a field names. */
+  edit?: EditParts;
+};
+
+export type EditParts = {
+  headerOf: (group: EditGroup) => ReactNode;
+  flagIdOf: (field: string) => string | undefined;
 };
 
 type FrameExtra = {
@@ -46,5 +55,6 @@ export function frameOf(
     isRequired: extra.isRequired,
     problem: props.problems.get(field) ?? null,
     isLocked: props.isLocked,
+    alsoDescribedBy: props.edit?.flagIdOf(field),
   };
 }
