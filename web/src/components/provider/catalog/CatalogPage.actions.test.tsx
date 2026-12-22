@@ -13,6 +13,7 @@ import type {
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import { anOffer, aService, NOW } from "./catalog-fixtures";
 import {
+  aDraftCreator,
   anEditor,
   anOwner,
   aPage,
@@ -327,11 +328,23 @@ describe("Details still correct and Save stock (AC-e6)", () => {
     expect(screen.queryByText("In stock", { selector: "span" })).toBeNull();
   });
 
-  it("offers a catalog editor the stock and the price, never Publish (S-77)", async () => {
+  // BUG-020: PublishChecks refuses only a draft's creator; a catalog editor publishes.
+  it("offers a catalog editor the stock, the price and Publish (S-77, BUG-020)", async () => {
     api.readOffers.mockResolvedValue(aPage([anOffer({ status: "DRAFT" })]));
     await renderRoute(anEditor());
     expect(screen.getByRole("button", { name: "Save stock" })).toBeVisible();
-    expect(screen.getByText(/Only the business owner can publish/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeInTheDocument();
+    expect(screen.queryByText(/ownership is verified/)).toBeNull();
+  });
+
+  // BUG-021: OfferAccess lets a draft's creator confirm on its own, unverified business.
+  it("offers a draft's creator the confirms and says its offers stay drafts", async () => {
+    api.readOffers.mockResolvedValue(aPage([anOffer({ status: "DRAFT" })]));
+    await renderRoute(aDraftCreator());
+    expect(screen.getByRole("button", { name: "Save stock" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Price still correct/ })).toBeVisible();
+    expect(screen.getByText(/what you add here stays a draft/)).toBeVisible();
+    expect(screen.getByText(/Drafts can be published once/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   });
 });

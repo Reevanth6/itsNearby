@@ -282,8 +282,8 @@ function StatusReason({
         ? "wp.catalog.expired"
         : use === "closed"
           ? "wp.catalog.categoryReadOnly"
-          : allowed.publish === "owner-only"
-            ? "wp.catalog.ownerOnly"
+          : allowed.publish === "after-verification"
+            ? "wp.catalog.publishAfterVerification"
             : null;
   return reason === null ? null : <p className="muted">{tp(locale, reason)}</p>;
 }

@@ -14,6 +14,13 @@ export const anOwner = (overrides: Partial<ProviderBusiness> = {}) => aBusiness(
 
 /** A catalog editor: the catalog of their branch and nothing else (ST-060 S-2, S-77). */
 export const anEditor = () => aBusiness({ roles: ["CATALOG_EDITOR"], permissions: [] });
+/** The creator of a business nobody owns yet, which is never verified (BusinessDraftService). */
+export const aDraftCreator = () =>
+  aBusiness({
+    roles: ["DRAFT_CREATOR"],
+    verificationStatus: "PENDING",
+    managementStatus: "UNMANAGED",
+  });
 
 export const frame = (business: ProviderBusiness, children: React.ReactNode) => (
   <ProviderLocaleProvider>

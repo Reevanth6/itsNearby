@@ -3815,7 +3815,8 @@ SCR-WP-09 at `/provider/b/{businessId}/branches/{branchId}/catalog`, as §38.10 
    them; only OWNER publishes (a draft creator and the branch roles read "Only the business owner can publish",
    never a disabled button, E-UX8); a role the page doesn't know (ST-102's) sees the list read only. A verified and
    managed business is needed for confirm and publish; an unmanaged one offers pause and delete and a banner (D-E6).
-   The API decides every write; the rules are display.
+   The API decides every write; the rules are display. *Corrected in e2 (§41.10; BUG-020, BUG-021): every
+   catalog role but the draft creator publishes, and the draft creator also confirms on its unverified business.*
 3. **The client** (`lib/offers-api.ts`): API-50.3 to 50.8, each answer copied field by field and shape-checked
    (`isProviderOffer` and `offerOf`, in `lib/offers-shape.ts`). The `If-Match` version is the body's `version` (S-75; a replay has no `ETag` and CORS hides
    it anyway). `offerRefusalOf` adds `blocked` (a 422 `invalid_state_transition` with `errors[]`), a 409 with

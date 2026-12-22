@@ -72,7 +72,11 @@ export const englishCatalog = {
   "wp.catalog.publish": "Publish",
   "wp.catalog.pause": "Pause",
   "wp.catalog.delete": "Delete",
-  "wp.catalog.ownerOnly": "Only the business owner can publish. Ask them to publish it.",
+  "wp.catalog.publishAfterVerification":
+    "Drafts can be published once your business's ownership is verified.",
+  "wp.catalog.draftsOnly":
+    "Until your business's ownership is verified, what you add here stays a draft: customers " +
+    "don't see it.",
   "wp.catalog.expired":
     "This has ended. To show it again, set a new end date and confirm its price.",
   "wp.catalog.suspended": "Suspended by our team – it can't be changed or deleted here.",
@@ -185,7 +189,13 @@ export const kannadaCatalog: Record<CatalogCopyKey, string> = {
   "wp.catalog.publish": "ಪ್ರಕಟಿಸಿ",
   "wp.catalog.pause": "ನಿಲ್ಲಿಸಿ",
   "wp.catalog.delete": "ಅಳಿಸಿ",
-  "wp.catalog.ownerOnly": "ವ್ಯಾಪಾರದ ಮಾಲೀಕರು ಮಾತ್ರ ಪ್ರಕಟಿಸಬಹುದು. ಅವರಿಗೆ ಪ್ರಕಟಿಸಲು ಹೇಳಿ.",
+  "wp.catalog.publishAfterVerification":
+    "ನಿಮ್ಮ ವ್ಯಾಪಾರದ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾದ ನಂತರ " +
+    "ಕರಡುಗಳನ್ನು ಪ್ರಕಟಿಸಬಹುದು.",
+  "wp.catalog.draftsOnly":
+    "ನಿಮ್ಮ ವ್ಯಾಪಾರದ ಮಾಲೀಕತ್ವ ಪರಿಶೀಲನೆಯಾಗುವವರೆಗೆ " +
+    "ಇಲ್ಲಿ ಸೇರಿಸುವುದು ಕರಡಾಗಿಯೇ ಇರುತ್ತದೆ: " +
+    "ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.",
   "wp.catalog.expired":
     "ಇದು ಮುಗಿದಿದೆ. ಮತ್ತೆ ತೋರಿಸಲು, ಹೊಸ ಕೊನೆಯ ದಿನಾಂಕ ಹಾಕಿ ಮತ್ತು ಅದರ ಬೆಲೆ ದೃಢೀಕರಿಸಿ.",
   "wp.catalog.suspended":
