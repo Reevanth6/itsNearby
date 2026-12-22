@@ -1208,7 +1208,7 @@ Remove a story's section once its items are done.
     any new fieldset the same; the e2e names each element that reaches past the width.
   - **axe runs in the e2e** (`web/e2e/accessibility.spec.ts`, `@axe-core/playwright` 4.14.1, a dev dependency the
     owner approved on 2026-12-22): WCAG 2.2 A and AA, English and Kannada, light and dark, on the customer's home,
-    categories, search, sign-in, privacy and grievance pages and every state of the catalog and its editor. Add a new
+    categories, search, sign-in, legal and grievance pages and every state of the catalog and its editor. Add a new
     page or state there, with a selector only it draws, so axe never passes a page still loading.
     Not covered yet: §2's "axe on every page" for the dashboard's branch, hours, status, claim and profile pages, the
     admin console, and the customer's profile, category and results pages with data. axe replaces no manual pass

@@ -28,6 +28,7 @@ const SUSPENDED = { status: "SUSPENDED" };
 /** Nothing broken in either colour scheme; a failure names each rule and its elements. */
 async function expectAccessible(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
+    // No wait: the site has no CSS transition, so a scheme applies at once. Add one with the first.
     await page.emulateMedia({ colorScheme });
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     const broken = violations.map(
@@ -85,7 +86,16 @@ const STATES = [
 
 for (const locale of LOCALES) {
   test.describe(`axe, in ${locale}`, () => {
-    for (const path of ["", "/categories", "/search", "/signin", "/legal/privacy", "/grievance"])
+    for (const path of [
+      "",
+      "/categories",
+      "/search",
+      "/signin",
+      "/legal/privacy",
+      "/legal/terms",
+      "/legal/grievance-officer",
+      "/grievance",
+    ])
       test(`the customer page /${locale}${path}`, async ({ page }) => {
         const response = await page.goto(`/${locale}${path}`);
         expect(response?.status()).toBe(200);
