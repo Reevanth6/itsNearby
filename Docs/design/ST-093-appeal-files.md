@@ -85,7 +85,9 @@ The fix is in the job, so it covers every path; **the job never waits on a lock 
 **Starvation and backlog:** API transactions hold the claimant lock for milliseconds, so a claimant skipped on many
 days running is practically impossible, but it must show: a gauge `provider_claim_evidence_oldest_due_seconds` (the
 age of the oldest due, unpurged row, read once per run) with an alert past 2 days, next to the skip count. It also
-shows the pre-existing batch backlog (one batch of 100 rows a day, §9 item 4). The purge re-checks rows under the lock, as today, so a claimant skipped once is
+shows the pre-existing batch backlog (one batch of 100 rows a day, §9 item 4). A second gauge,
+`provider_claim_evidence_oldest_undated_seconds`, covers a row the stamp skips day after day (security S-1), read
+through the partial index `ix_claim_evidence_undated` (migration 0066). The purge re-checks rows under the lock, as today, so a claimant skipped once is
 purged the next day; retention is "decision + 1 year" to the day, so a day late is within the job's existing
 granularity (it runs daily).
 

@@ -47,8 +47,13 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
     /// their own orders, so the stamp skips a row another transaction holds (dated on the next run) and the purge
     /// only tries each claimant's lock (a busy claimant waits for the next run). The one wait left is the purge's
     /// own update, on rows of a claimant whose lock it holds, of closed claims; no path holding such a row waits on
-    /// the job. A skipped claimant is counted in the log; the oldest due row's age is a gauge
-    /// (<see cref="ClaimEvidenceRetentionGauge"/>), so a backlog or a claimant skipped day after day shows.
+    /// the job. The paths that write a closed claim's evidence rows, and their orders: the claimant's removal (the
+    /// claimant lock, the claim, then the row; it can't hold that lock while the purge does); a moderator's decision
+    /// (<c>DecisionWrites</c>: the business lock, claims, cases, then rows, and no claimant lock after, so it ends
+    /// and the purge goes on); the account deletion and Media's holds check (the claimant lock, no evidence row
+    /// written). Linking writes rows only of pending claims (STANDARD or HIGH_RISK queues), which have no date.
+    /// Skipped claimants and held rows are counted in the log, and two gauges
+    /// (<see cref="ClaimEvidenceRetentionGauge"/>) show a backlog or one skipped day after day.
     /// </remarks>
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {

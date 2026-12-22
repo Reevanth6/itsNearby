@@ -864,6 +864,9 @@ Remove a story's section once its items are done.
   that needs the job to purge must not hold that claimant's lock. Two gauges, `provider_claim_evidence_oldest_due_seconds`
   (due, not purged) and `…_oldest_undated_seconds` (a closed claim not yet dated, security S-1), feed the P3 alert
   `claim-evidence-retention-late`; the job logs counts of busy claimants and held rows, never ids.
+- **The attach limit's `detail` text changed** ("One submission holds at most 5 evidence items…"). The web and
+  Android show their own copy for the `conflict` code, never `detail`; their "A claim holds at most 5 files" copy
+  changes with the per-round count in slices w and a.
 - **Open for the owner:** security S-3, attach and remove in a loop (two audit rows a cycle): accept, or a per-user
   limit in the backlog.
 - **Test data:** `ClaimRetentionTests`' `MoveAsync` and `ClaimSteps.DecideAsync` date the decision back but not the

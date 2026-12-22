@@ -1115,3 +1115,11 @@ developer got wrong, and the check that would have caught it.
   screen to read again and then turns other buttons back on, the callback returns a `Future` the child awaits
   before it says it is done, and a test holds the re-read and finds the other buttons still off. *(architect hook
   review of ST-054 m3c, 2026-12-22: after a removal Send came back on while the claim still listed the file)*
+- **A comment that says no path waits names the paths.** Check: a remark or design line claiming a lock is safe
+  ("no path holding such a row waits on the job") lists every writer of those rows found by
+  `grep -rn "<table>" backend/src --include=*.cs`, with the order each takes its locks, and a gated test for any
+  that takes a further lock after the row. *(architect hook review of ST-093 slice b, 2026-12-22)*
+- **A gauge read every sample goes through an index.** Check: each new `IDatabaseGaugeSource` query's `WHERE`
+  matches an index whose predicate a migration states (name it in the gauge's doc comment); the sampler's one
+  connection serves every gauge, so a slow read delays them all. *(same review: the undated-evidence gauge scanned every closed
+  claim each minute)*

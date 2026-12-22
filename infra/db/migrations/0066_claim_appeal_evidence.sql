@@ -4,3 +4,8 @@
 -- previous release inserts appeals without it and never reads it (ARC-08.4).
 ALTER TABLE provider.claim_appeals
   ADD COLUMN evidence_ids uuid[] NOT NULL DEFAULT '{}';
+
+-- BUG-020, security review ST-093 S-1: the worker's gauge of closed claims whose evidence has no retention date yet
+-- reads this every minute, so it scans only unpurged, undated rows (a few per open claim), never the whole table.
+CREATE INDEX ix_claim_evidence_undated ON provider.claim_evidence(claim_id)
+  WHERE purged_at IS NULL AND retention_until IS NULL;

@@ -14,8 +14,8 @@ namespace ItsNearby.Modules.Provider;
 /// yet. The stamp leaves a row another transaction holds for its next run, so a row held day after day, or a stamp
 /// that never dates a closed claim, would keep evidence past OD-11 with the first gauge at 0.</item>
 /// </list>
-/// Either past 2 days alerts (P3, <c>claim-evidence-retention-late</c>). The second reads every unpurged undated row
-/// (open claims' too) each sample; evidence is a few rows per claim (bound it before growth, ADR-02).
+/// Either past 2 days alerts (P3, <c>claim-evidence-retention-late</c>). The second reads the unpurged undated rows
+/// through <c>ix_claim_evidence_undated</c> (migration 0066): a few per open claim, then only those claims' rows.
 /// </summary>
 public sealed class ClaimEvidenceRetentionGauge : IDatabaseGaugeSource
 {
@@ -46,9 +46,9 @@ public sealed class ClaimEvidenceRetentionGauge : IDatabaseGaugeSource
                                      claim.decided_at, claim.updated_at) AS closed_at
                      FROM provider.claims claim
                      WHERE claim.status = ANY(@closedStatuses)
-                       AND EXISTS (SELECT 1 FROM provider.claim_evidence evidence
-                                   WHERE evidence.claim_id = claim.id AND evidence.purged_at IS NULL
-                                     AND evidence.retention_until IS NULL)) closed) AS undated
+                       AND claim.id IN (SELECT evidence.claim_id FROM provider.claim_evidence evidence
+                                        WHERE evidence.purged_at IS NULL AND evidence.retention_until IS NULL))
+                    closed) AS undated
             """, new { now, closedStatuses = ClaimEvidenceRetentionJob.ClosedStatuses }, transaction,
             cancellationToken: ct));
         return [GaugeReading.Of(OldestDueSeconds, ages.Due), GaugeReading.Of(OldestUndatedSeconds, ages.Undated)];
