@@ -850,6 +850,23 @@ Remove a story's section once its items are done.
 
 ### ST-093 files in an appeal (design approved with changes, DEC-066; backend slice b on `st-093-appeal-files`, 2026-12-22)
 
+- **Open, from the architect hook reviewing slice b's code in ST-053 e3b's merge of main (1770af3e, APPROVE WITH
+  CHANGES, 2026-12-22)**, for ST-093's next change:
+  - MAJOR: `ClaimEvidenceRetentionGauge.cs:44` measures `oldest_undated_seconds` from the claim's `closed_at`, but a
+    REJECTED, appealable claim now takes files that stay undated until the next daily stamp: a file attached on day
+    10 of the appeal window reads about 10 days, past the 172800 s threshold, and `claim-evidence-retention-late`
+    raises a P3 for normal use. Measure each undated row from `greatest(closed_at, evidence.created_at)`, joined
+    through the evidence rows, and test a file attached to a claim rejected days ago.
+  - MINOR: `ClaimFollowUps.cs:183` `AreNewFilesAsync` relies on `RoundStartedAt` not being null (true only because
+    the claim must be appealable there); `created_at > NULL` would refuse every file with a 400. Add a guard or a
+    comment at the call site.
+  - NIT: `ProviderErrors.cs:36` writes the 5 of `EvidenceRules.MaximumPerSubmission` by hand; build it from the
+    constant.
+  - Follow-ups: total evidence on one claim is bounded only by its rounds now (DEC-066), so check the case view's
+    list against ADR-02's growth notes as volume grows; the removed two-sided race test
+    (`An_attach_and_a_purge_at_once_never_leave_a_held_file_deleted`) could come back as an attach-first test where
+    the purge skips the busy claimant.
+
 - **Each round of files has its own 5** (PROV-02.3, DEC-066): a DRAFT counts every file, an INFO_REQUESTED claim the
   files since the latest request, a REJECTED one the files since the rejection (`EvidenceRules.RoundStartedAtSql`,
   the latest history row into the claim's status). A claim can hold more than 5 files in all now; the web's and
