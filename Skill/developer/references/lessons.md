@@ -1171,3 +1171,8 @@ developer got wrong, and the check that would have caught it.
   line. *(architect and security reviews of the ST-053 e2 plan, 2026-12-22: e1 took D-E6 and showed "Only the
   business owner can publish" to roles that may publish, and hid confirm from a draft creator, BUG-020, BUG-021;
   the same slice first read rights from API-40.4's `permissions`, which lists one)*
+- **One decision is made in one function.** Check: when a page and its rows both decide from the same role or
+  status (a notice and a card's reason), both call one rule that returns the answer (a key or `null`), never two
+  conditions that agree only by an invariant nobody wrote down; a test sets the case where the two would differ.
+  *(architect hook review of the BUG-020/021 fix, 2026-12-22: the page's notice was gated on `isManaged` while
+  the cards' reason followed the role)*

@@ -62,11 +62,12 @@ export function catalogRightsOf(business: ProviderBusiness): CatalogRights {
  */
 export function unmanagedNoticeOf(
   business: ProviderBusiness,
-): "wp.catalog.unmanaged" | "wp.catalog.notManaged" | "wp.catalog.draftsOnly" {
+): "wp.catalog.unmanaged" | "wp.catalog.notManaged" | "wp.catalog.draftsOnly" | null {
+  // One place decides it, as `publishOf` does for the cards: a draft's creator is told whatever
+  // the business's status (architect hook review of BUG-020/021, MINOR 2).
   if (business.roles.includes(DRAFT_CREATOR)) return "wp.catalog.draftsOnly";
-  return business.verificationStatus === VERIFIED
-    ? "wp.catalog.notManaged"
-    : "wp.catalog.unmanaged";
+  if (business.verificationStatus !== VERIFIED) return "wp.catalog.unmanaged";
+  return business.managementStatus === MANAGED ? null : "wp.catalog.notManaged";
 }
 
 /** S-77: whether the person may open a branch's own page; a catalog editor has only the catalog. */

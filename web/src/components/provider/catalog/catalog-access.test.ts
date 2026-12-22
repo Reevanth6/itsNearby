@@ -58,6 +58,19 @@ describe("catalogRightsOf and canOpenBranch (S-77; ST-060 S-2, S-14 as built)", 
     });
     expect(unmanagedNoticeOf(draft)).toBe("wp.catalog.draftsOnly");
   });
+
+  it("gives a managed business's role holders no notice, and a draft's creator its own", () => {
+    expect(unmanagedNoticeOf(aBusiness())).toBeNull();
+    expect(unmanagedNoticeOf(aBusiness({ roles: ["DRAFT_CREATOR"] }))).toBe(
+      "wp.catalog.draftsOnly",
+    );
+    expect(unmanagedNoticeOf(aBusiness({ verificationStatus: "PENDING" }))).toBe(
+      "wp.catalog.unmanaged",
+    );
+    expect(unmanagedNoticeOf(aBusiness({ managementStatus: "UNMANAGED" }))).toBe(
+      "wp.catalog.notManaged",
+    );
+  });
 });
 
 describe("cardActionsOf (D-E6, D-E8, E-UX5)", () => {
@@ -110,17 +123,22 @@ describe("cardActionsOf (D-E6, D-E8, E-UX5)", () => {
     expect(cardActionsOf(anOffer({ status: "DRAFT" }), unmanaged, "open").publish).toBe("no");
   });
 
-  it.each(["DRAFT", "PAUSED"])("publishes a %s offer, the owner only", (status) => {
-    const offer = anOffer({ status });
+  it.each(["DRAFT", "PAUSED"])(
+    "publishes a %s offer; a draft's creator is told it waits",
+    (status) => {
+      const offer = anOffer({ status });
+      const creator = { ...owner, canPublish: false, isManaged: false };
 
-    expect(cardActionsOf(offer, owner, "open").publish).toBe("yes");
-    expect(cardActionsOf(offer, owner, "unknown").publish).toBe("yes");
-    expect(cardActionsOf(offer, { ...owner, canPublish: false }, "open").publish).toBe(
-      "after-verification",
-    );
-    expect(cardActionsOf(offer, owner, "closed").publish).toBe("no");
-    expect(cardActionsOf(offer, { ...owner, canEdit: false }, "open").publish).toBe("no");
-  });
+      expect(cardActionsOf(offer, owner, "open").publish).toBe("yes");
+      expect(cardActionsOf(offer, owner, "unknown").publish).toBe("yes");
+      expect(cardActionsOf(offer, creator, "open").publish).toBe("after-verification");
+      expect(cardActionsOf(offer, { ...creator, isManaged: true }, "open").publish).toBe(
+        "after-verification",
+      );
+      expect(cardActionsOf(offer, owner, "closed").publish).toBe("no");
+      expect(cardActionsOf(offer, { ...owner, canEdit: false }, "open").publish).toBe("no");
+    },
+  );
 
   it("offers a draft's creator the confirms and the stock save (BUG-021)", () => {
     const creator = { ...owner, canPublish: false, isManaged: false };

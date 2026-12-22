@@ -1139,6 +1139,12 @@ Remove a story's section once its items are done.
     `business.profile.edit` in `permissions` (`BusinessProfileRow.ToDto`), so `catalog.offer.edit` and
     `branch.profile.edit` are never there. `catalog-access.ts` maps the roles as `ProviderScope.Grants` does; when
     ST-102 adds `permissions[]` overrides, or 40.4 starts listing branch permissions, change it there.
+  - **Who may publish and confirm is read from the API's code** (BUG-020, BUG-021, fixed on st-053-slice-e2):
+    every catalog role but a draft's creator publishes (`PublishChecks`), and a draft's creator writes and confirms
+    on its own unverified business (`OfferAccess`). `canWrite` is the create, edit and confirm rule; the
+    "needs confirming" filter still follows `isManaged` on purpose (every price there reads STALE).
+    Open: check that `BranchPublication`'s owner-only rule (`wp.publish.ownerOnly`, `PUBLISH_PERMISSION`) matches
+    the branch API the same way (architect hook follow-up, 2026-12-22).
   - **Roles are the business's, not the branch's**: 40.6b lists only the branches a role is held on, so a catalog
     editor reaches only their own branch's catalog, but the page can't tell a branch manager of branch A from one of
     B on a page both can see (ST-086's per-branch roles in 40.6b).
