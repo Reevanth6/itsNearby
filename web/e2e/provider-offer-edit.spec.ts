@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
+  BUSINESS_ID,
   branchReadsOf,
   CATALOG_PATH,
   fan,
@@ -9,6 +10,7 @@ import {
   QUANTITY,
   signedInAs,
   SKU,
+  summary,
   type Watch,
 } from "./catalog-kit";
 import { signedIn, type Call } from "./scripted-api";
@@ -180,7 +182,8 @@ test("S-104: Change price opens the editor at the amount; the URL says nothing o
 });
 
 // ST-053 slice e3b (E3b-UX-m6): an ended row's "Change price" and "Renew", and the renew box, in
-// Kannada at 200 % text, fit 360 px; "Renew" starts at the box's title.
+// Kannada at 200 % text, fit 360 px; "Renew" starts at the box's title. The branch's name is one
+// long word, too wide for its heading in any font: CI's is wider than Windows' (#181).
 test("E3-UX7: in Kannada at 200 % text, an ended row and the renew box fit 360 px", async ({
   context,
 }) => {
@@ -188,7 +191,13 @@ test("E3-UX7: in Kannada at 200 % text, an ended row and the renew box fit 360 p
   const kannada = signedIn("access-1");
   kannada.user.preferredLocale = "kn";
   const ended = { ...OFFER, status: "EXPIRED", validUntil: "2026-12-01T18:29:59Z" };
+  const branch = { ...summary, name: "Kumaraswamylayoutextension" };
   api
+    .on(`GET /v1/provider/businesses/${BUSINESS_ID}/branches`, () => ({
+      status: 200,
+      headers: NO_STORE,
+      body: { items: [branch] },
+    }))
     .on("POST /v1/auth/token/refresh", () => ({ status: 200, body: kannada }))
     .on(`GET /v1/provider/branches/${BRANCH_ID}/offers`, () => ({
       status: 200,

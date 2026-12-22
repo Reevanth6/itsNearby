@@ -1331,3 +1331,8 @@ developer got wrong, and the check that would have caught it.
   of sent fields over the current row (`DraftTarget`), each field tied to the old identity (a barcode, an external
   id) is not carried when the identity changes, and an integration test changes the identity and reads the field.
   *(security review of ST-053 e3b, 2026-12-22, S-115: a changed brand kept the old product's GTIN)*
+- **A layout test holds in any font: its names are one long word.** Check: each e2e that finds nothing past the
+  width gives every provider name on the page (branch, business, title) a single word too wide for its box, and
+  was seen failing without the wrapping rule; text in a flex or inline-flex box needs `overflow-wrap: anywhere`,
+  as `break-word` doesn't lower its minimum width. *(CI failure on ST-053 e3b, #181, 2026-12-22: "Jayanagar" fitted
+  the heading in Windows' font and ran past 360 px in CI's)*
