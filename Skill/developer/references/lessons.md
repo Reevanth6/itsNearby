@@ -1165,3 +1165,9 @@ developer got wrong, and the check that would have caught it.
   chain that stops on a failure (`resolve && git diff --cached --check && git commit`); `git diff --cached --check`
   fails on any conflict marker left. *(ST-053 e1, 2026-12-22: a resolve script failed, the next line committed the
   merge with markers in the backlog and README; caught before the push)*
+- **What a page offers by role is read from the API's own checks.** Check: for each action a page shows, hides or
+  explains by role or by the business's status, cite the API line that refuses it (the access check and the domain
+  check, e.g. `OfferAccess`, `PublishChecks`), never a plan's summary of them, and test one role on each side of the
+  line. *(architect and security reviews of the ST-053 e2 plan, 2026-12-22: e1 took D-E6 and showed "Only the
+  business owner can publish" to roles that may publish, and hid confirm from a draft creator, BUG-020, BUG-021;
+  the same slice first read rights from API-40.4's `permissions`, which lists one)*

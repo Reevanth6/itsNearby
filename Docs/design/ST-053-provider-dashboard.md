@@ -3882,3 +3882,459 @@ SCR-WP-09 at `/provider/b/{businessId}/branches/{branchId}/catalog`, as §38.10 
     - not taken: an ended offer may still say "Ended" in its price, stock and status (UX NIT), and a catalog
       editor's branch link keeps the branch's name as its text (UX NIT); S-90 (attributes copied by their
       definitions) is e2's.
+
+## 41. Slice e2 plan: the offer editor on the web (2026-12-22, for review before code)
+
+§38.10's e2, over ST-060's API as e0 left it and e1's client (`lib/offers-api.ts`). This section adds only what
+§38 and its reviews leave open; their findings (D-E1 to D-E19, E-UX1 to E-UX23, S-73 to S-90) bind as written.
+
+### 41.1 Two PRs, not one
+
+e1 came to about 4,300 lines with its tests for the list alone. The editor is larger (every field kind, two flows),
+so §38.5's rule (split past 2,500 lines) splits it before code:
+
+- **e2, create** (`…/catalog/new`): the picker, the form shaped by the category, the page's own checks, the error
+  summary, the create key, "Save" and "Save and publish", "Add" on the list and its empty state.
+- **e3, edit** (`…/catalog/{offerId}`): the read and its gate (S-81), groups as fieldsets with their stamps and
+  "Still correct", the body by changed groups (D-E1, D-E2), the rebase after a 412 (D-E3), the chain for "Save and
+  publish" (D-E4), and the list's links into it (the title, "Change price", "Renew", E-UX11, AC-e12).
+
+The form's parts are written once in e2 and take a base offer in e3, so e3 adds the groups, not a second form.
+
+### 41.2 Reads (e2)
+
+1. The gate is the list's (D-E7): 40.6b's list for the route's business (the branch missing is "not found"; its
+   `locationType` drives S-79's hint), API-40.4's business from the shell (roles, management status,
+   `categoryIds`). No request to 40.7 or the schedule (S-77).
+2. **The picker** (D-E15, E-UX9): `CategoryPicker`'s search moved to a shared hook (`useCategorySearch`, API-20.6),
+   with a new single-choice picker beside the onboarding one. The business's own categories come first, named by
+   `useCategoryNames`; a search lists the rest. Only a leaf (`hasChildren` false) can be chosen; a parent says to
+   choose within it. API-20.6 lists published categories only; the API checks visibility and offer-taking again on
+   save (S-81).
+3. **The chosen category** is read with `GET /v1/categories/{id}?lang=` (a new `readCategoryDetail` in
+   `lib/catalog-categories.ts`, shape-checked, copied field by field): kind, `profile` (`allowedPriceTypes`,
+   `isStockTracked`, `areBatchesAllowed`, `isDirectoryOnly`, `isRestricted`) and `attributes`. Attributes are
+   copied by their definitions only (S-90): a key, a known `dataType` (TEXT, NUMBER, UNIT_NUMBER, BOOLEAN, ENUM), an
+   ENUM's codes and labels; an attribute of another type is dropped and the page says one field couldn't be shown.
+   One read per chosen id and language, late answers dropped; a 404 is "This category is no longer available"; a
+   failed read offers "Try again" and nothing to save.
+
+### 41.3 The form (e2; AC-e1, AC-e7, AC-e8, D-E1, D-E6, D-E14)
+
+4. **Kind** from the category; MIXED asks "A product or a service?" first. A directory-only or restricted category,
+   or one whose allowed price types leave none for the kind, says it takes no offers and offers nothing to save.
+5. **Price** (`offer-form-price.ts`, one table equal to `OfferRules`, D-E2): the types are the profile's
+   `allowedPriceTypes` ∩ the kind's (HOURLY services only), as radios in 01 §5.2's order. QUOTE shows no amount.
+   FIXED and STARTING_AT take an amount and an optional unit (Kannada only beside an English one); STARTING_AT an
+   optional "up to" above the amount; HOURLY an optional minimum (1–24 hours) and no unit; a product's non-QUOTE
+   price an optional MRP, not below the amount. A field the type doesn't take is not drawn and is sent as `null`
+   (D-E1: all seven keys, always). Amounts are text inputs with `inputmode="decimal"`: lakh grouping and Kannada
+   digits are read, more than two decimals or above 1,00,00,000 is the page's own error, and the amount is sent as
+   a JSON number built from the digits (D-E19).
+6. **Stock** only for a product in a stock-tracked category (AC-e7): status (in stock, low, out of stock, more on
+   the way; DEC-065) and an optional quantity (0–10,00,000) whose hint says customers never see the number, the
+   people who run this branch's catalog do (S-78).
+7. **Batches** only for a service whose category allows them (AC-e8): up to 10 (`MAX_BATCHES`, the
+   `Catalog:MaxBatchesPerOffer` default; the API's `too_many` still mapped), each with days (checkboxes, at least
+   one), start and end (`<input type="time">`, the end after the start), age group and level (`BatchRules`' codes,
+   web copy, D-E16) and a note (≤ 100). "Information only – customers can't book" above them (INV-01).
+8. **Attributes** from the definitions: TEXT (≤ 100), NUMBER and UNIT_NUMBER (the unit beside the box, two
+   decimals), BOOLEAN as a "Yes / No / Not said" select (so not said is possible), ENUM as a select of
+   `enumOptions`' labels, else the code made readable (E-UX6), never the raw code. Required ones marked. Identity
+   ones grouped under "What makes it this product" with brand, model and GTIN (8–14 digits), sent in
+   `newItem.attributes`; the rest in `attributes`. A value left empty is not sent.
+9. **Names**: name (2–150) and its Kannada (`lang="kn"`, E-UX16), description (≤ 2000, a `<textarea>`, + Kannada),
+   SKU (`[A-Za-z0-9._/-]`, 1–64, "only you and your team see this"), "valid until" (a date input, today to the last
+   day whose end, `…T23:59:59+05:30`, is within 365 days of now: today + 364 in IST; empty sends nothing).
+10. **Hints** (S-79, S-74): under each public text field, "No phone numbers, emails or links"; under the
+    descriptions of a SERVICE_AREA_ONLY branch's offer, "Don't type your home address: customers see this".
+11. **The page's checks** (`offer-form-checks.ts`) before any request: what `OfferFieldRules`, `OfferRules`,
+    `BatchRules` and `AttributeRules` check from the fields alone (lengths, ranges, patterns, the price table,
+    required attributes, C0/C1 and bidi controls in single-line fields, S-76). Contacts and links are the API's to
+    judge (its rules are wider than a page should copy); its codes are mapped (item 13).
+
+### 41.4 Saving (e2; D-E5, D-E6, E-UX8, AC-e2, AC-e10)
+
+12. **Save** creates a draft (API-50.4: `branchId`, `newItem` {`categoryId`, `kind`, `name`, `nameKn`, `brand`,
+    `model`, `gtin`, identity `attributes`}, the price's seven keys, stock, `attributes`, `batches`,
+    `description`/`Kn`, `sku`, `validUntil`, `publish`). **Save and publish** sends `publish: true`, only for an
+    OWNER of a verified, managed business; others read "Only the business owner can publish" (E-UX8). A 422 with
+    checks creates nothing and lists them, each linked to its field (AC-e10).
+13. **The key** (D-E5, S-75): a new Idempotency-Key per attempt, kept with the exact bytes in a ref until a definite
+    answer. With no answer (offline, 5xx, 429, `idempotency_in_progress`) the form locks and offers "Try again"
+    (same key, same bytes) or "Discard" (back to the list, which reads again, so an offer that was made shows).
+    A 409 names its field (`sku`, `catalogItemId`: "This branch already has this product", no link, S-80).
+14. **The error summary** (E-UX8, S-80): one list above the form that takes focus, each entry a link to its field;
+    field paths (`newItem.*`, `attributes.<key>`, `newItem.attributes.<key>`, `batches[n].*`, the price keys) map to
+    their inputs, a path not on screen and a top-level code are listed without a link. Each field's refusal is also
+    under it (`aria-describedby`), the typed text kept, the value never repeated. Copy for every `FieldCodes`
+    constant and the 422 codes, with a fallback per field; a unit test reads `CatalogErrors.cs`'s `FieldCodes` and
+    fails on a code without copy.
+15. **After a save** the page goes to the list under the answer's `branchId` (S-81), with its filters as it left
+    them (the editor's links carry the list's query string, which holds no `q`, S-78), and the list says "Saved
+    {title}." once, in its status region. The notice passes through a context in the business shell, never the
+    URL or storage. "Add another in {category}" (E-UX21) sits beside it.
+16. **Leaving** with typed values (E-UX19): `beforeunload` asks; the editor's own "Cancel" asks in a `ConfirmSheet`.
+    Client-side moves through the shell's menu are not guarded (Next has no navigation event); the note says so.
+17. **Unmanaged or unverified** (D-E6): the list offers no "Add", and `/new` says why and draws no form.
+    SUSPENDED offers don't exist yet at create.
+
+### 41.5 Shared, at the same moment, on failure
+
+18. One write at a time (`useBranchWrites`); the key, the bytes and the draft in refs and state only, dropped on
+    unmount and on another person (S-56, S-78); no autosave. A category changed while its read is on its way drops
+    that answer; a change of category keeps typed names, price and description, drops attributes the new category
+    doesn't define, and says which (E-UX9). A double click sends once (the guard); a second tab's create makes a
+    second draft, as the API allows, or a 409 for the same item.
+
+### 41.6 Tests (e2)
+
+19. Unit: the price table per type and kind (against `OfferRules`' cases), every check with its ends, the amount
+    reader (lakh, Kannada digits, a third decimal), the body builder (seven price keys, identity attributes in
+    `newItem`, empty values absent), the paths to inputs, the codes test. Page tests through the route for AC-e1,
+    AC-e2, AC-e7, AC-e8, AC-e10 and each review ID above; the e2e at 360 px (an owner's create and publish; a draft
+    creator's create; the address, SKU, quantity, keys and draft text scanned as S-82). 100 % lines and branches;
+    each guard broken and caught.
+
+### 41.7 Questions for the review
+
+1. Two PRs (e2 create, e3 edit) as §41.1 splits them?
+2. The picker lists every published leaf, the business's own first. The API doesn't limit an offer to the
+   business's `categoryIds`; should the page (PROV-07)?
+3. The "Saved" notice through a shell context (item 15) rather than the URL: agreed?
+4. GTIN in R0's editor (the API takes it; nothing reads it yet), or left out?
+5. "Valid until" up to today + 364 in IST (item 9), so the end of the chosen day never passes the API's 365 days?
+
+### 41.8 Architect review of §41 (2026-12-22): APPROVE WITH CHANGES
+
+**Summary.** I checked §41 against the API as it is, not only against §38. Almost everything it claims holds:
+- the create body's shape (`newItem` with `kind` and `name`, the seven price keys, identity attributes under `newItem.attributes` and the rest under `attributes`);
+- amounts sent as JSON numbers (`OfferInput.cs:173-177`);
+- the `validUntil` offset rule (`OfferInput.cs:183-189`);
+- the 409 fields (`OfferService.cs:223-227`);
+- the second-tab behaviour: creates in one branch run one at a time under the branch lock (`OfferService.cs:56`), so the same item gets a 409 and a different name makes a second draft.
+
+Two claims are untrue. Item 17 would block the one role that may create offers on an unmanaged business. The leaf rule can't be applied to the categories the plan lists first. Some smaller gaps would send a body the API refuses.
+
+Resources traced: one create key and its body in refs, one category-read ticket, one shell-context notice, and `useBranchWrites`' guard. All are dropped on unmount (`useBranchWrites.ts:29-35`). No locks, timers or subscriptions are added. Cross-process exclusivity rests on the API's branch row lock.
+
+**Findings**
+
+- **D-E2-1 MAJOR, a draft's creator can create on an unmanaged business.** `OfferAccess.cs:67` lets `IsDraftCreator` through the `RequiresManaged` check, for create, PATCH and confirm alike (`OfferService.cs:56,110`, `OfferConfirmation.cs:58`). A draft creator's business is never VERIFIED and MANAGED (`ProviderScope.cs:71-73`). So item 17 ("no Add, `/new` draws no form") blocks exactly the "draft creator's create" that §41.6's e2e tests. → `canCreate = canEdit && (isManaged || roles has DRAFT_CREATOR)`, and the draft creator gets "Save" only. Follow-up: e1's `cardActionsOf` hides confirm from a draft creator in the same way (`catalog-access.ts:90`). D-E6 (§38.8) stated this wrongly; that was my error, and it goes into lessons.md.
+- **D-E2-2 MAJOR, the leaf rule can't be read as planned.** `CategoryDetail` has no `hasChildren` (`TaxonomyContracts.cs:54-64`), and neither does `readCategoryFacts` (`catalog-categories.ts:31-37`). So the business's own categories, which the plan names by `useCategoryNames`, can't be judged leaf or parent. Onboarding lets a business pick roots, and an empty API-20.6 search returns roots (`TaxonomyEndpoints.cs` `ChildrenOf(null)`), so the first list is mostly parents. "A parent says to choose within it" also has no way to go down a level. → A parent row lists its children with API-20.6 `?parentId=` (empty means it is a leaf). Each own category is read that way once. E-UX9's path is shown only for the chosen category, from `ancestors`.
+- **D-E2-3 MINOR, the page's table misses some API rules.**
+  - Every non-QUOTE type needs an amount, HOURLY included (`OfferRules.cs:236`).
+  - Amounts must be above 0 (`OfferFieldRules.cs:139`).
+  - A quantity without a status is `required` (`OfferRules.cs:282`).
+  - `stockQuantity` and `priceMinHours` must be whole numbers (`TryGetInt32`, `OfferInput.cs:174-177`).
+  - "Save and publish" for a stock-tracked product with no status is `stock_missing` (`PublishChecks.cs:397`). The page should catch that before sending, since its four statuses leave out UNKNOWN.
+  - An empty optional price field is sent as `null`, never `""`: an empty string is `required` (`OfferTexts.cs:42-43`).
+- **D-E2-4 MINOR, refusals the error summary doesn't plan for.** `price_type_not_allowed` comes back as a top-level 422 with no `errors[]` (`OfferPlanner.cs:59-60`); it should link to the price type. `category_*` at save time means the category changed after the read: read it again. `offer_limit_reached` and `item_limit_reached` need their own entries. Field errors come in two rounds: the field rules run before the category rules (`OfferService.cs:48-49` vs `59-60`). The summary must not say "fix these and it saves".
+- **D-E2-5 MINOR, "the exact bytes".** The request hash covers the raw body (`Idempotency.cs:23,224`), but `createOffer` takes an object (`offers-api.ts:186-191`). → Build the body once, freeze it and keep that object, never rebuilt from the form. A "Try again" answered 409 `catalogItemId` most likely means the first attempt landed (its key had expired). Say so and offer the list.
+- **D-E2-6 MINOR, changing the category drops more than attributes.** The new category's kind or `allowedPriceTypes` may not take the typed price type. Stock and batches may stop applying, and a MIXED kind choice resets. Clear those and list each in "no longer applies" (E-UX9).
+- **D-E2-7 MINOR, the shell context.** The layout keeps `ProviderShell` mounted across child routes (`layout.tsx`), so a client-side move keeps the notice. Hold it keyed by (person, business, branch), read it once on that branch's list, clear it on sign-out or another person (S-56), and draw the title in `<bdi>`.
+- **D-E2-8 MINOR, lengths and "today".** Count lengths as the API does: NFKC, trimmed, UTF-16 code units (`OfferTexts.cs:38-44`). Take "today" in Asia/Kolkata, not the browser's own time zone.
+- **D-E2-9 NIT.** `lib/api.ts:49,122` already has `CategoryDetail` and `getCategory` (a server fetch with revalidate). Say why `readCategoryDetail` is separate (client-side, shape-checked, S-90), or reuse the type. S-90's list should also copy each attribute's `label`, `unit`, `isRequired` and `isIdentity`, which item 8 draws.
+
+**Answers to §41.7**
+
+1. **Yes, two PRs.** In e2, keep the form's state as the normalised values D-E2 compares (two-decimal strings, `""` = `null`), so e3 adds a base and a diff without reshaping the form. Ship e3 straight after: until then a typo can only be fixed by delete and recreate.
+2. **Don't limit it in the page.** PROV-07 (01 §4.8) caps the business's own categories and says nothing about offers. A rule enforced only in the page is display that mobile won't share. List the business's own first and the rest under "Other categories". If the PO wants a limit, it is an API rule (422) in a backend slice.
+3. **Agreed,** with D-E2-7. The URL would put provider text in history, and storage outlives the person.
+4. **Leave GTIN out of R0.** Nothing reads it, and it is silently dropped when the identity key finds an existing item (`OfferService.cs:217,232-236`; GTIN is used only for a new item, `OfferPlanner.cs:133`). It returns with ST-202.
+5. **Yes, today + 364 is safe.** If now is any time on day D in IST, then now + 365 days is at or after D+365 00:00, which is later than D+364 23:59:59+05:30. Edge cases: in the last second of a day "today" is already past (`until <= now`, `OfferFieldRules.cs:153`), and the browser's clock may differ from the server's. The API's `out_of_range` is mapped for both. Compute the bounds in IST (D-E2-8).
+
+**Follow-ups:** the e1 confirm for a draft creator (D-E2-1); a lessons.md entry for D-E6.
+
+### 41.9 UX review of §41 (2026-12-22): APPROVE WITH CHANGES
+
+Sources read: §38.9, §40, §41, 02 SCR-WP-10 and SCR-MP-06, `CatalogErrors.cs` (and `OfferRules`, `OfferFieldRules`, `BatchRules`, `AttributeRules`, `OfferPlanner`), `TaxonomyContracts.cs`, migration 0065, `copy-catalog.ts`, `copy-trust.ts`, `copy-provider.ts`, `TextInput`, `NameFields`, `CategoryPicker`, `ConfirmSheet`. There are no BLOCKERs. Of the E-UX findings meant for the editor, §41 keeps E-UX6, E-UX8, E-UX13, E-UX16 and E-UX21 in full. It keeps E-UX9 and E-UX19 only in part (E2-UX1, E2-UX2, E2-UX6). It leaves out E-UX7 on create (E2-UX8) and E-UX12 (E2-UX9). E-UX11 is rightly in e3.
+
+**Findings**
+
+- **E2-UX1 MAJOR, the picker (E-UX9).** (a) A parent "says to choose within it", but nothing opens it, so the provider is stuck. API-20.6 takes `parentId`: add "See categories in {category}" and "Back to {category}". (b) E-UX9's path is missing. `CategoryDetail.ancestors` exists but item 3 doesn't copy it. Show "Category: Home › Electronics › Fans" once a category is chosen. Search rows show their cluster so two leaves with the same name can be told apart (a path in API-20.6 goes to ST-086).
+- **E2-UX2 MAJOR, changing the category drops more than attributes.** Item 18 names only attributes. A new category can also refuse the price type, the MRP (a service), stock (untracked) or batches, and a MIXED category can change the kind. List everything cleared in one status line, and keep the cleared values in state so that choosing the old category again brings them back.
+- **E2-UX3 MAJOR, draft vs. live (trust).** A refused "Save and publish" creates nothing. The summary must say "Nothing was saved" and offer "Save as draft" beside the checks. "Saved {title}." must say draft or published. A draft must never read as if customers can see it.
+- **E2-UX4 MAJOR, stock.** "More on the way; DEC-065": DEC-065 is not in `Docs/decision-log.md`, and the code is `ON_ORDER`, already labelled "On order" in the list and on the card. Use the `wp.catalog.stock.*` labels and drop the reference. Stock is optional for a draft but publishing refuses `stock_missing`. Mark it "Needed to publish", and have the page check it before it sends "Save and publish". A quantity without a status is the page's own `required` on the status.
+- **E2-UX5 MINOR, the codes test.** `FieldCodes` also holds copy-only codes (`same_branch`, `source_*`, `item_not_available`, `already_offered`, `duplicate`). `conflict` is `ErrorCodes.Conflict`, and the 422 codes are `CatalogErrors` constants. The test must read all three. Codes the editor can't meet are mapped on purpose to the fallback, never just left out.
+- **E2-UX6 MINOR, the leave guard (E-UX19).** The shell context from item 15 can also carry "unsaved", so the shell's own menu links ask through the same `ConfirmSheet`. Note that Back is not guarded. A language switch reads the category again and must keep every typed value.
+- **E2-UX7 MINOR.** "Add another in {category}" carries the category through the same context, never `?category=` (S-81 forbids that). The new form reads the category detail again.
+- **E2-UX8 MINOR, E-UX7 on create.** Draw the groups as fieldsets in e2 already (Price, Stock, Class batches, Name and description, What makes it this product). Add "Saving confirms this price (and stock) as correct today", and a static line "Customers will see: {price}" from `offerPriceText` (not a live region).
+- **E2-UX9 MINOR, E-UX12.** Explain the fields a provider expects but won't find: QUOTE (no amount), HOURLY (always per hour, no unit), untracked stock, and an English unit missing beside a Kannada one (the page's own error on the English unit).
+- **E2-UX10 MINOR, lengths.** The API counts UTF-16 units, so a Kannada letter can count 2 to 3 times. `maxLength` would cut a paste short without saying so. Use no `maxLength` on texts. Show a "{count} of {max}" counter (counted as the API counts) on the name and descriptions, announced only past 90 %.
+- **E2-UX11 MINOR, batches.** Each batch is a fieldset "Batch {n}". Days are checkboxes with full names from `hours-text.ts` (Intl), 48 px. "Add a batch" moves focus to the new batch's Days; "Remove batch {n}" moves focus to the previous batch or the Add button and says so. At 10, text replaces the button. End-after-start is the page's own check. Age and level copy equals 0065's labels word for word, with a test pinning it.
+- **E2-UX12 MINOR, checks.** Run the checks on Save. After a field's first error, check it again on change. The summary heading counts the problems. Required fields carry the word "Required", not only an asterisk or a colour. The `₹` prefix is `aria-hidden` and the label says "(₹)".
+- **E2-UX13 MINOR, the create-key lock.** Disabled inputs lose focus, so focus goes to the notice. Its body says "Try again" won't make a second copy, and that the list will show the offer if it was saved.
+- **E2-UX14 MINOR.** The list's `wp.catalog.empty` still says "You'll be able to add them here soon". Replace it, and add the "Add" button.
+- **E2-UX15 MINOR.** The 409 on `catalogItemId` says what makes two items the same (name, brand, model, details), so the provider knows what to change. There is no link (S-80).
+- **E2-UX16 NIT.** An enum label falling back to English on a Kannada page can't take `lang="en"`, because the API doesn't flag the fallback. Ask ST-086 to flag it.
+
+**Answers to §41.7**
+
+1. Two PRs: yes. But don't put e2 in front of providers without e3. Until e3, a typo in a saved price can only be fixed by deleting the offer.
+2. Don't limit the picker. PROV-07 is about the business's own categories, not its offers, and a hardware shop may sell a fan under Appliances. List "Your business's categories" first, then "Other categories". Making it a rule is the PO's call.
+3. Yes. The status region must already be in the DOM before the text arrives, and the text goes in once, after the list's first read. It also carries the category (E2-UX7).
+4. Leave GTIN out of R0. Nothing reads it, and it is unfamiliar on 360 px. If it stays, label it "Barcode number (optional)".
+5. Yes. Set `min`/`max` from the IST date, not the device's. The hint says the limit and what an empty field means, and the chosen date is shown in words.
+
+**Copy (keys `wp.offer.*` unless noted; KN are DEC-031 drafts until a fluent reader confirms; Western digits)**
+
+| Key | EN | KN draft |
+|---|---|---|
+| new.title | Add a product or service | ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ |
+| new.pageTitle | Add a product or service – {branch} – {business} – itsNearby | ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ – {branch} – {business} – itsNearby |
+| wp.catalog.empty (replace) | No products or services here yet. | ಇಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಇಲ್ಲ. |
+| wp.catalog.addFirst | Add your first product or service | ನಿಮ್ಮ ಮೊದಲ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ |
+| wp.catalog.add | Add a product or service | ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ |
+| new.unverified | Until your business is verified, you can't add products or services. | ನಿಮ್ಮ ವ್ಯಾಪಾರ ಪರಿಶೀಲನೆಯಾಗುವವರೆಗೆ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ. |
+| new.notManaged | Your business isn't managed by its owner on itsNearby right now, so products and services can't be added. | ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ itsNearby ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ. |
+| category.legend | Category | ವರ್ಗ |
+| category.hint | Choose the most specific category that fits. Customers find it there. | ಹೊಂದುವ ಅತ್ಯಂತ ನಿರ್ದಿಷ್ಟ ವರ್ಗವನ್ನು ಆರಿಸಿ. ಗ್ರಾಹಕರು ಅದನ್ನು ಅಲ್ಲಿ ಹುಡುಕುತ್ತಾರೆ. |
+| category.search | Search categories | ವರ್ಗಗಳನ್ನು ಹುಡುಕಿ |
+| category.find | Search | ಹುಡುಕಿ |
+| category.yours | Your business's categories | ನಿಮ್ಮ ವ್ಯಾಪಾರದ ವರ್ಗಗಳು |
+| category.others | Other categories | ಇತರ ವರ್ಗಗಳು |
+| category.none | No category matches. Try other words. | ಯಾವ ವರ್ಗವೂ ಹೊಂದುತ್ತಿಲ್ಲ. ಬೇರೆ ಪದಗಳಿಂದ ಹುಡುಕಿ. |
+| category.failed | We couldn't load categories. Try again. | ವರ್ಗಗಳನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| category.choose | Choose {category} | {category} ಆರಿಸಿ |
+| category.parent | {category} has more specific categories. Choose one of them. | {category} ಒಳಗೆ ಇನ್ನಷ್ಟು ನಿರ್ದಿಷ್ಟ ವರ್ಗಗಳಿವೆ. ಅವುಗಳಲ್ಲಿ ಒಂದನ್ನು ಆರಿಸಿ. |
+| category.open | See categories in {category} | {category} ಒಳಗಿನ ವರ್ಗಗಳನ್ನು ನೋಡಿ |
+| category.up | Back to {category} | {category}ಗೆ ಹಿಂತಿರುಗಿ |
+| category.chosen | Category: {path} | ವರ್ಗ: {path} |
+| category.change | Change category | ವರ್ಗ ಬದಲಿಸಿ |
+| category.readFailed | We couldn't load this category's details. Try again. | ಈ ವರ್ಗದ ವಿವರಗಳನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| category.gone | This category is no longer available. Choose another. | ಈ ವರ್ಗ ಇನ್ನು ಲಭ್ಯವಿಲ್ಲ. ಬೇರೆಯದನ್ನು ಆರಿಸಿ. |
+| category.directoryOnly (= 422 category_directory_only) | This category lists businesses only – products and services can't be added in it. Choose another category. | ಈ ವರ್ಗದಲ್ಲಿ ವ್ಯಾಪಾರಗಳನ್ನು ಮಾತ್ರ ಪಟ್ಟಿ ಮಾಡಲಾಗುತ್ತದೆ – ಇಲ್ಲಿ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ. ಬೇರೆ ವರ್ಗ ಆರಿಸಿ. |
+| category.restricted (= 422 category_restricted) | We don't take products or services in this category yet. Choose another category. | ಈ ವರ್ಗದಲ್ಲಿ ನಾವು ಇನ್ನೂ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುತ್ತಿಲ್ಲ. ಬೇರೆ ವರ್ಗ ಆರಿಸಿ. |
+| category.noPriceProduct | This category doesn't take products with a price. Choose another category. | ಈ ವರ್ಗ ಬೆಲೆಯಿರುವ ಉತ್ಪನ್ನಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ. ಬೇರೆ ವರ್ಗ ಆರಿಸಿ. |
+| category.noPriceService | This category doesn't take services with a price. Choose another category. | ಈ ವರ್ಗ ಬೆಲೆಯಿರುವ ಸೇವೆಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ. ಬೇರೆ ವರ್ಗ ಆರಿಸಿ. |
+| category.cleared | Changed to {category}. These no longer apply and were cleared: {fields}. | {category}ಗೆ ಬದಲಿಸಲಾಗಿದೆ. ಇವು ಇನ್ನು ಅನ್ವಯಿಸುವುದಿಲ್ಲ, ಹಾಗಾಗಿ ತೆರವುಗೊಳಿಸಲಾಗಿದೆ: {fields}. |
+| cleared.stock / .batches / .priceType / .mrp / .details | stock / class batches / how you charge / MRP / {count, plural, one {1 detail} other {# details}} | ಸ್ಟಾಕ್ / ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳು / ಬೆಲೆಯ ರೀತಿ / ಎಂಆರ್‌ಪಿ / {count} ವಿವರಗಳು |
+| category.attrSkipped | {count, plural, one {One detail of this category} other {# details of this category}} can't be filled in here yet. | ಈ ವರ್ಗದ {count} ವಿವರವನ್ನು ಇನ್ನೂ ಇಲ್ಲಿ ತುಂಬಲು ಆಗುವುದಿಲ್ಲ. |
+| kind.legend | Is this a product or a service? | ಇದು ಉತ್ಪನ್ನವೇ ಅಥವಾ ಸೇವೆಯೇ? |
+| kind.PRODUCT | A product – something you sell | ಉತ್ಪನ್ನ – ನೀವು ಮಾರುವ ವಸ್ತು |
+| kind.SERVICE | A service – work you do for customers | ಸೇವೆ – ಗ್ರಾಹಕರಿಗಾಗಿ ನೀವು ಮಾಡುವ ಕೆಲಸ |
+| kind.hint | You can't change this after saving. | ಉಳಿಸಿದ ನಂತರ ಇದನ್ನು ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. |
+| kind.is | Kind: {kind} | ಬಗೆ: {kind} |
+| price.legend | Price | ಬೆಲೆ |
+| price.type | How do you charge? | ನೀವು ಹೇಗೆ ಬೆಲೆ ಹಾಕುತ್ತೀರಿ? |
+| price.type.FIXED / hint | Fixed price / One price, e.g. ₹2,499 | ನಿಗದಿತ ಬೆಲೆ / ಒಂದೇ ಬೆಲೆ, ಉದಾ: ₹2,499 |
+| price.type.STARTING_AT / hint | Starting price / The lowest price; the final price depends on the job or the choice | ಆರಂಭಿಕ ಬೆಲೆ / ಕನಿಷ್ಠ ಬೆಲೆ; ಅಂತಿಮ ಬೆಲೆ ಕೆಲಸ ಅಥವಾ ಆಯ್ಕೆಯ ಮೇಲೆ ಬದಲಾಗುತ್ತದೆ |
+| price.type.HOURLY / hint | Per hour / Always per hour, with no other unit | ಗಂಟೆಗೆ / ಯಾವಾಗಲೂ ಗಂಟೆಗೆ, ಬೇರೆ ಘಟಕವಿಲ್ಲ |
+| price.type.QUOTE / hint | Price on enquiry / No amount is shown. Customers contact you for the price. | ಬೆಲೆಗೆ ವಿಚಾರಿಸಿ / ಯಾವುದೇ ಮೊತ್ತ ತೋರಿಸುವುದಿಲ್ಲ. ಬೆಲೆಗಾಗಿ ಗ್ರಾಹಕರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. |
+| price.amount / .amountFrom / .amountHourly | Price (₹) / Starting from (₹) / Price per hour (₹) | ಬೆಲೆ (₹) / ಇಲ್ಲಿಂದ ಆರಂಭ (₹) / ಗಂಟೆಗೆ ಬೆಲೆ (₹) |
+| price.amountHint | Up to two decimals, e.g. 1,499 or 1499.50. Kannada digits are fine. | ಎರಡು ದಶಮಾಂಶಗಳವರೆಗೆ, ಉದಾ: 1,499 ಅಥವಾ 1499.50. ಕನ್ನಡ ಅಂಕಿಗಳೂ ಸರಿ. |
+| price.max / hint | Up to (₹, optional) / More than the starting price. Customers see ₹299–₹999. | ಇಲ್ಲಿಯವರೆಗೆ (₹, ಐಚ್ಛಿಕ) / ಆರಂಭಿಕ ಬೆಲೆಗಿಂತ ಹೆಚ್ಚು. ಗ್ರಾಹಕರಿಗೆ ₹299–₹999 ಎಂದು ಕಾಣುತ್ತದೆ. |
+| price.unit / hint | Per (optional) / What the price is for, e.g. kg, month, visit. Leave empty for a single price. | ಪ್ರತಿ (ಐಚ್ಛಿಕ) / ಬೆಲೆ ಯಾವುದಕ್ಕೆ, ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ, ಉದಾ: kg, month, visit. ಒಂದೇ ಬೆಲೆಯಾದರೆ ಖಾಲಿ ಬಿಡಿ. |
+| price.unitKn / hint | Per, in Kannada (optional) / Shown on Kannada pages, e.g. ಕೆಜಿ, ತಿಂಗಳು | ಪ್ರತಿ, ಕನ್ನಡದಲ್ಲಿ (ಐಚ್ಛಿಕ) / ಕನ್ನಡ ಪುಟಗಳಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ, ಉದಾ: ಕೆಜಿ, ತಿಂಗಳು |
+| price.minHours / hint | Minimum hours (optional) / 1 to 24 | ಕನಿಷ್ಠ ಗಂಟೆಗಳು (ಐಚ್ಛಿಕ) / 1 ರಿಂದ 24 |
+| price.mrp / hint | MRP (₹, optional) / The price printed on the pack; not below your price | ಎಂಆರ್‌ಪಿ (₹, ಐಚ್ಛಿಕ) / ಪೊಟ್ಟಣದ ಮೇಲೆ ಮುದ್ರಿಸಿದ ಬೆಲೆ; ನಿಮ್ಮ ಬೆಲೆಗಿಂತ ಕಡಿಮೆ ಇರಬಾರದು |
+| price.preview | Customers will see: {price} | ಗ್ರಾಹಕರಿಗೆ ಹೀಗೆ ಕಾಣುತ್ತದೆ: {price} |
+| price.confirms | Saving confirms this price as correct today. | ಉಳಿಸುವುದರಿಂದ ಈ ಬೆಲೆ ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. |
+| stock.legend / .status | Stock / Stock now (options: `wp.catalog.stock.*`, "Choose stock") | ಸ್ಟಾಕ್ / ಈಗಿನ ಸ್ಟಾಕ್ |
+| stock.hint | Needed to publish. Saving confirms it as correct today. | ಪ್ರಕಟಿಸಲು ಇದು ಬೇಕು. ಉಳಿಸುವುದರಿಂದ ಇದು ಇಂದಿಗೆ ಸರಿಯಿದೆ ಎಂದು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. |
+| stock.quantity / hint | How many (optional) / 0 to 10,00,000. Customers never see the number; the people who manage this branch's products do. | ಎಷ್ಟು ಇವೆ (ಐಚ್ಛಿಕ) / 0 ರಿಂದ 10,00,000. ಗ್ರಾಹಕರಿಗೆ ಈ ಸಂಖ್ಯೆ ಎಂದೂ ಕಾಣುವುದಿಲ್ಲ; ಈ ಶಾಖೆಯ ಉತ್ಪನ್ನಗಳನ್ನು ನಿರ್ವಹಿಸುವವರಿಗೆ ಕಾಣುತ್ತದೆ. |
+| stock.notTracked | This category doesn't ask for stock. | ಈ ವರ್ಗದಲ್ಲಿ ಸ್ಟಾಕ್ ಕೇಳುವುದಿಲ್ಲ. |
+| batches.legend / .info | Class batches (optional) / Information only – customers can't book. | ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳು (ಐಚ್ಛಿಕ) / ಮಾಹಿತಿಗಾಗಿ ಮಾತ್ರ – ಗ್ರಾಹಕರು ಬುಕ್ ಮಾಡಲು ಆಗುವುದಿಲ್ಲ. |
+| batch.legend / .add / .remove / .removed | Batch {n} / Add a batch / Remove batch {n} / Batch {n} removed. | ಬ್ಯಾಚ್ {n} / ಬ್ಯಾಚ್ ಸೇರಿಸಿ / ಬ್ಯಾಚ್ {n} ತೆಗೆದುಹಾಕಿ / ಬ್ಯಾಚ್ {n} ತೆಗೆದುಹಾಕಲಾಗಿದೆ. |
+| batches.full | You've added {max} batches, the most allowed. | ನೀವು {max} ಬ್ಯಾಚ್‌ಗಳನ್ನು ಸೇರಿಸಿದ್ದೀರಿ, ಇದೇ ಗರಿಷ್ಠ. |
+| batch.days | Days (MON–SUN by `hours-text.ts` Intl: Monday … Sunday) | ದಿನಗಳು (ಸೋಮವಾರ, ಮಂಗಳವಾರ, ಬುಧವಾರ, ಗುರುವಾರ, ಶುಕ್ರವಾರ, ಶನಿವಾರ, ಭಾನುವಾರ) |
+| batch.start / .end | Starts at / Ends at | ಆರಂಭ ಸಮಯ / ಮುಕ್ತಾಯ ಸಮಯ |
+| batch.ageGroup | Age group (optional) | ವಯೋಮಾನ (ಐಚ್ಛಿಕ) |
+| age.UNDER_5 / AGE_5_TO_12 / AGE_13_TO_17 / ADULTS / ALL_AGES (= 0065) | Under 5 / 5 to 12 years / 13 to 17 years / Adults / All ages | 5 ವರ್ಷದೊಳಗೆ / 5 ರಿಂದ 12 ವರ್ಷ / 13 ರಿಂದ 17 ವರ್ಷ / ವಯಸ್ಕರು / ಎಲ್ಲಾ ವಯಸ್ಸಿನವರು |
+| batch.level | Level (optional) | ಹಂತ (ಐಚ್ಛಿಕ) |
+| level.BEGINNER / INTERMEDIATE / ADVANCED / ALL_LEVELS (= 0065) | Beginner / Intermediate / Advanced / All levels | ಆರಂಭಿಕ / ಮಧ್ಯಮ / ಮುಂದುವರಿದ / ಎಲ್ಲಾ ಹಂತಗಳು |
+| batch.note / hint | Note (optional) / Up to 100 characters, e.g. Bring your own mat | ಟಿಪ್ಪಣಿ (ಐಚ್ಛಿಕ) / 100 ಅಕ್ಷರಗಳವರೆಗೆ, ಉದಾ: ನಿಮ್ಮ ಮ್ಯಾಟ್ ತನ್ನಿ |
+| attrs.legend | Details | ವಿವರಗಳು |
+| attrs.identity / hint | What makes it this product (service: this service) / The name, brand, model and these details decide which product it is. | ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ತಿಳಿಸುವ ವಿವರಗಳು (ಸೇವೆ: ಯಾವ ಸೇವೆ) / ಹೆಸರು, ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ಈ ವಿವರಗಳು ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ನಿರ್ಧರಿಸುತ್ತವೆ. |
+| field.required / .optional | Required / (optional) | ಅಗತ್ಯ / (ಐಚ್ಛಿಕ) |
+| attr.yes / .no / .notSaid | Yes / No / Not said | ಹೌದು / ಇಲ್ಲ / ಹೇಳಿಲ್ಲ |
+| attr.choose | Choose | ಆರಿಸಿ |
+| attr.withUnit | {label} ({unit}) | {label} ({unit}) |
+| attr.numberHint / .textHint | Up to two decimals / Up to 100 characters | ಎರಡು ದಶಮಾಂಶಗಳವರೆಗೆ / 100 ಅಕ್ಷರಗಳವರೆಗೆ |
+| name / hint | Name / As customers would search for it, e.g. Usha ceiling fan 1200 mm | ಹೆಸರು / ಗ್ರಾಹಕರು ಹುಡುಕುವಂತೆ, ಉದಾ: Usha ಸೀಲಿಂಗ್ ಫ್ಯಾನ್ 1200 mm |
+| nameKn / hint | Name in Kannada (optional) / Shown on Kannada pages | ಕನ್ನಡದಲ್ಲಿ ಹೆಸರು (ಐಚ್ಛಿಕ) / ಕನ್ನಡ ಪುಟಗಳಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ |
+| brand / model | Brand (optional) / Model (optional) | ಬ್ರ್ಯಾಂಡ್ (ಐಚ್ಛಿಕ) / ಮಾಡೆಲ್ (ಐಚ್ಛಿಕ) |
+| description / descriptionKn | Description (optional) / Description in Kannada (optional) | ವಿವರಣೆ (ಐಚ್ಛಿಕ) / ಕನ್ನಡದಲ್ಲಿ ವಿವರಣೆ (ಐಚ್ಛಿಕ) |
+| counter | {count} of {max} characters | {max} ರಲ್ಲಿ {count} ಅಕ್ಷರ |
+| sku / hint | SKU – your own code (optional) / English letters, digits and . _ / - only. Customers never see this; the people who manage this branch's products do. | SKU – ನಿಮ್ಮದೇ ಕೋಡ್ (ಐಚ್ಛಿಕ) / ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರ, ಅಂಕಿ ಮತ್ತು . _ / - ಮಾತ್ರ. ಗ್ರಾಹಕರಿಗೆ ಇದು ಎಂದೂ ಕಾಣುವುದಿಲ್ಲ; ಈ ಶಾಖೆಯ ಉತ್ಪನ್ನಗಳನ್ನು ನಿರ್ವಹಿಸುವವರಿಗೆ ಕಾಣುತ್ತದೆ. |
+| gtin / hint (if kept) | Barcode number (optional) / The 8 to 14 digits under the barcode | ಬಾರ್‌ಕೋಡ್ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ) / ಬಾರ್‌ಕೋಡ್ ಕೆಳಗಿನ 8 ರಿಂದ 14 ಅಂಕಿಗಳು |
+| validUntil / hint | Valid until (optional) / Up to one year from today. After this day customers don't see it. Leave empty for no end date. | ಈ ದಿನಾಂಕದವರೆಗೆ ಮಾನ್ಯ (ಐಚ್ಛಿಕ) / ಇಂದಿನಿಂದ ಒಂದು ವರ್ಷದವರೆಗೆ. ಈ ದಿನದ ನಂತರ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. ಕೊನೆಯ ದಿನಾಂಕ ಬೇಡವಾದರೆ ಖಾಲಿ ಬಿಡಿ. |
+| hint.noContacts | No phone numbers, emails or links. | ಫೋನ್ ಸಂಖ್ಯೆ, ಇಮೇಲ್ ಅಥವಾ ಲಿಂಕ್ ಬೇಡ. |
+| hint.noContactsDescription | No phone numbers, emails or links, including chat or call links. | ಫೋನ್ ಸಂಖ್ಯೆ, ಇಮೇಲ್ ಅಥವಾ ಲಿಂಕ್ ಬೇಡ – ಚಾಟ್ ಅಥವಾ ಕರೆ ಲಿಂಕ್‌ಗಳೂ ಬೇಡ. |
+| hint.homeAddress (S-79) | Don't type your home address: customers see this. | ನಿಮ್ಮ ಮನೆಯ ವಿಳಾಸ ಬರೆಯಬೇಡಿ: ಇದು ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತದೆ. |
+| save / .saveAndPublish / .cancel | Save as draft / Save and publish / Cancel | ಕರಡಾಗಿ ಉಳಿಸಿ / ಉಳಿಸಿ ಮತ್ತು ಪ್ರಕಟಿಸಿ / ರದ್ದುಮಾಡಿ |
+| save.draftHint | A draft isn't shown to customers. | ಕರಡು ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| save.ownerOnly | Only the business owner can publish. Save it as a draft and ask them to publish it. | ವ್ಯಾಪಾರದ ಮಾಲೀಕರು ಮಾತ್ರ ಪ್ರಕಟಿಸಬಹುದು. ಕರಡಾಗಿ ಉಳಿಸಿ, ಪ್ರಕಟಿಸಲು ಅವರಿಗೆ ಹೇಳಿ. |
+| summary.title | {count, plural, one {Fix 1 thing before saving:} other {Fix # things before saving:}} | ಉಳಿಸುವ ಮೊದಲು {count} ವಿಷಯ ಸರಿಪಡಿಸಿ: |
+| summary.entry | {field}: {problem} | {field}: {problem} |
+| summary.notSaved | Nothing was saved. It can't be published yet: | ಏನನ್ನೂ ಉಳಿಸಲಾಗಿಲ್ಲ. ಇದನ್ನು ಇನ್ನೂ ಪ್ರಕಟಿಸಲು ಆಗುವುದಿಲ್ಲ: |
+| summary.saveDraftInstead | Save as draft instead | ಬದಲಿಗೆ ಕರಡಾಗಿ ಉಳಿಸಿ |
+| unknown.title | We couldn't tell whether this was saved. | ಇದು ಉಳಿಯಿತೇ ಎಂದು ತಿಳಿಯಲಾಗಲಿಲ್ಲ. |
+| unknown.body | Try again sends exactly the same again and won't make a second copy. Discard leaves this page; your list will show it if it was saved. | “ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ” ಇದನ್ನೇ ಮತ್ತೆ ಕಳುಹಿಸುತ್ತದೆ, ಎರಡನೇ ಪ್ರತಿ ಮಾಡುವುದಿಲ್ಲ. “ಬಿಟ್ಟುಬಿಡಿ” ಈ ಪುಟದಿಂದ ಹೊರಹೋಗುತ್ತದೆ; ಉಳಿದಿದ್ದರೆ ನಿಮ್ಮ ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣುತ್ತದೆ. |
+| unknown.retry / .discard | Try again (`wp.common.retry`) / Discard | ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ / ಬಿಟ್ಟುಬಿಡಿ |
+| leave.title / .body | Leave without saving? / What you typed here will be lost. | ಉಳಿಸದೆ ಹೊರಡಬೇಕೇ? / ಇಲ್ಲಿ ನೀವು ಬರೆದದ್ದು ಕಳೆದುಹೋಗುತ್ತದೆ. |
+| leave.keep / .confirm | Keep editing / Leave | ತಿದ್ದುವುದನ್ನು ಮುಂದುವರಿಸಿ / ಹೊರಡಿ |
+| saved | Saved {title}. | {title}: ಉಳಿಸಲಾಗಿದೆ. |
+| saved.draft | Saved {title} as a draft – customers don't see it until it's published. | {title}: ಕರಡಾಗಿ ಉಳಿಸಲಾಗಿದೆ – ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ. |
+| saved.draftAskOwner | Saved {title} as a draft. The business owner can publish it. | {title}: ಕರಡಾಗಿ ಉಳಿಸಲಾಗಿದೆ. ವ್ಯಾಪಾರದ ಮಾಲೀಕರು ಇದನ್ನು ಪ್ರಕಟಿಸಬಹುದು. |
+| saved.published | {title} is published. (`wp.catalog.done.publish`; plus `wp.catalog.notPublic` if the branch isn't public) | {title}: ಪ್ರಕಟಿಸಲಾಗಿದೆ. |
+| addAnother | Add another in {category} | {category} ವರ್ಗದಲ್ಲಿ ಇನ್ನೊಂದು ಸೇರಿಸಿ |
+
+Field codes (`wp.offer.err.<code>`, with `.<field>` variants where shown; the summary prefixes the field's label; no value is ever repeated, S-80):
+
+| Code (field) | EN | KN draft |
+|---|---|---|
+| required | Fill this in. | ಇದನ್ನು ತುಂಬಿಸಿ. |
+| required.priceType | Choose how you charge. | ನೀವು ಹೇಗೆ ಬೆಲೆ ಹಾಕುತ್ತೀರಿ ಎಂದು ಆರಿಸಿ. |
+| required.stockStatus | Choose the stock. | ಸ್ಟಾಕ್ ಆರಿಸಿ. |
+| required.priceUnit (Kannada unit alone) | Add the unit in English too. | ಘಟಕವನ್ನು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲೂ ಬರೆಯಿರಿ. |
+| required.days | Choose at least one day. | ಕನಿಷ್ಠ ಒಂದು ದಿನ ಆರಿಸಿ. |
+| required.attribute | Fill in {label}. | {label} ತುಂಬಿಸಿ. |
+| invalid | This doesn't look right. Check it and try again. | ಇದು ಸರಿಯಿದ್ದಂತೆ ಕಾಣುತ್ತಿಲ್ಲ. ನೋಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| invalid.amount | Use digits with up to two decimals, e.g. 1499.50. | ಎರಡು ದಶಮಾಂಶಗಳವರೆಗಿನ ಅಂಕಿಗಳನ್ನು ಬಳಸಿ, ಉದಾ: 1499.50. |
+| invalid.unit | Use letters, digits, spaces and . / - only, and not only digits. | ಅಕ್ಷರ, ಅಂಕಿ, ಸ್ಥಳ ಮತ್ತು . / - ಮಾತ್ರ ಬಳಸಿ; ಅಂಕಿಗಳು ಮಾತ್ರ ಇರಬಾರದು. |
+| invalid.sku | Use English letters, digits and . _ / - only, with no spaces. | ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರ, ಅಂಕಿ ಮತ್ತು . _ / - ಮಾತ್ರ ಬಳಸಿ; ಸ್ಥಳ ಬೇಡ. |
+| invalid.gtin | Use the 8 to 14 digits under the barcode. | ಬಾರ್‌ಕೋಡ್ ಕೆಳಗಿನ 8 ರಿಂದ 14 ಅಂಕಿಗಳನ್ನು ಬಳಸಿ. |
+| invalid.text (controls) | Remove the hidden or special characters (they often come from copy and paste). | ಅಡಗಿರುವ ಅಥವಾ ವಿಶೇಷ ಅಕ್ಷರಗಳನ್ನು ತೆಗೆಯಿರಿ (ಹೆಚ್ಚಾಗಿ ಕಾಪಿ-ಪೇಸ್ಟ್‌ನಿಂದ ಬರುತ್ತವೆ). |
+| invalid.batchTime | Choose a time. | ಸಮಯ ಆರಿಸಿ. |
+| invalid.batchEnd | End after the start time, on the same day. | ಆರಂಭ ಸಮಯದ ನಂತರ, ಅದೇ ದಿನ ಮುಗಿಯಬೇಕು. |
+| invalid.number | Use a number with up to two decimals. | ಎರಡು ದಶಮಾಂಶಗಳವರೆಗಿನ ಸಂಖ್ಯೆ ಬಳಸಿ. |
+| too_short | Use at least {min} characters. | ಕನಿಷ್ಠ {min} ಅಕ್ಷರ ಬಳಸಿ. |
+| too_long | Use at most {max} characters. | ಗರಿಷ್ಠ {max} ಅಕ್ಷರ ಬಳಸಿ. |
+| too_many.batches / .attributes | At most {max} batches. / Too many details – at most {max}. | ಗರಿಷ್ಠ {max} ಬ್ಯಾಚ್‌ಗಳು. / ವಿವರಗಳು ಹೆಚ್ಚಾಗಿವೆ – ಗರಿಷ್ಠ {max}. |
+| out_of_range.amount | Enter more than ₹0 and at most ₹1,00,00,000. | ₹0 ಗಿಂತ ಹೆಚ್ಚು ಮತ್ತು ₹1,00,00,000 ವರೆಗೆ ಹಾಕಿ. |
+| out_of_range.minHours | Enter 1 to 24 hours. | 1 ರಿಂದ 24 ಗಂಟೆ ಹಾಕಿ. |
+| out_of_range.quantity | Enter 0 to 10,00,000. | 0 ರಿಂದ 10,00,000 ಹಾಕಿ. |
+| out_of_range.validUntil | Choose a date from today to {date}. | ಇಂದಿನಿಂದ {date} ವರೆಗಿನ ದಿನಾಂಕ ಆರಿಸಿ. |
+| link_not_allowed | Remove the link – links aren't allowed here. | ಲಿಂಕ್ ತೆಗೆಯಿರಿ – ಇಲ್ಲಿ ಲಿಂಕ್ ಬಳಸುವಂತಿಲ್ಲ. |
+| contact_details_not_allowed | Remove the phone number or email – contact details aren't allowed here. | ಫೋನ್ ಸಂಖ್ಯೆ ಅಥವಾ ಇಮೇಲ್ ತೆಗೆಯಿರಿ – ಇಲ್ಲಿ ಸಂಪರ್ಕ ವಿವರ ಬಳಸುವಂತಿಲ್ಲ. |
+| read_only | This can't be changed here. | ಇದನ್ನು ಇಲ್ಲಿ ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. |
+| only_one / identity_attribute / not_identity_attribute | Something on this page is out of date. Reload the page and try again. | ಈ ಪುಟದಲ್ಲಿ ಏನೋ ಹಳೆಯದಾಗಿದೆ. ಪುಟವನ್ನು ಮತ್ತೆ ತೆರೆದು ಪ್ರಯತ್ನಿಸಿ. |
+| unknown_attribute | This category no longer has this detail. Reload the page and try again. | ಈ ವರ್ಗದಲ್ಲಿ ಈ ವಿವರ ಇನ್ನು ಇಲ್ಲ. ಪುಟವನ್ನು ಮತ್ತೆ ತೆರೆದು ಪ್ರಯತ್ನಿಸಿ. |
+| kind_not_allowed | This category doesn't take this kind any more. Reload the page and choose again. | ಈ ವರ್ಗ ಇನ್ನು ಈ ಬಗೆಯನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ. ಪುಟವನ್ನು ಮತ್ತೆ ತೆರೆದು ಮತ್ತೆ ಆರಿಸಿ. |
+| stock_not_tracked | This category doesn't ask for stock. Clear the stock and try again. | ಈ ವರ್ಗದಲ್ಲಿ ಸ್ಟಾಕ್ ಕೇಳುವುದಿಲ್ಲ. ಸ್ಟಾಕ್ ತೆರವುಗೊಳಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| stock_not_applicable_to_service | A service has no stock. | ಸೇವೆಗೆ ಸ್ಟಾಕ್ ಇರುವುದಿಲ್ಲ. |
+| batches_not_allowed | This category doesn't take class batches. | ಈ ವರ್ಗ ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ. |
+| required_for_price_type | Enter the price. | ಬೆಲೆ ಹಾಕಿ. |
+| range_requires_starting_at | “Up to” goes only with a starting price. | “ಇಲ್ಲಿಯವರೆಗೆ” ಆರಂಭಿಕ ಬೆಲೆಯೊಂದಿಗೆ ಮಾತ್ರ. |
+| range_not_above_amount | Make “up to” more than the starting price. | “ಇಲ್ಲಿಯವರೆಗೆ” ಆರಂಭಿಕ ಬೆಲೆಗಿಂತ ಹೆಚ್ಚಿರಲಿ. |
+| unit_not_allowed | No unit with this kind of price: per hour is always per hour, and Price on enquiry has none. | ಈ ರೀತಿಯ ಬೆಲೆಗೆ ಘಟಕ ಬೇಡ: ಗಂಟೆಗೆ ಬೆಲೆ ಯಾವಾಗಲೂ ಗಂಟೆಗೆ, “ಬೆಲೆಗೆ ವಿಚಾರಿಸಿ” ಗೆ ಘಟಕವಿಲ್ಲ. |
+| min_hours_hourly_only | Minimum hours go only with a per-hour price. | ಕನಿಷ್ಠ ಗಂಟೆಗಳು ಗಂಟೆಗೆ ಬೆಲೆಯೊಂದಿಗೆ ಮಾತ್ರ. |
+| mrp_products_only | An MRP is only for products. | ಎಂಆರ್‌ಪಿ ಉತ್ಪನ್ನಗಳಿಗೆ ಮಾತ್ರ. |
+| mrp_below_amount | The MRP can't be below your price. | ಎಂಆರ್‌ಪಿ ನಿಮ್ಮ ಬೆಲೆಗಿಂತ ಕಡಿಮೆ ಇರಬಾರದು. |
+| price_forbidden_for_quote | Price on enquiry shows no amount – clear it. | “ಬೆಲೆಗೆ ವಿಚಾರಿಸಿ” ಯಲ್ಲಿ ಮೊತ್ತ ಇರುವುದಿಲ್ಲ – ಅದನ್ನು ತೆರವುಗೊಳಿಸಿ. |
+| not_available | This isn't available yet. | ಇದು ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. |
+| conflict.sku | Another product or service at this branch has this SKU. | ಈ ಶಾಖೆಯ ಇನ್ನೊಂದು ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗೆ ಈ SKU ಇದೆ. |
+| conflict.catalogItemId | This branch already lists this, with the same name, brand, model and details. Change one of them, or find it in your list. | ಈ ಶಾಖೆಯಲ್ಲಿ ಇದು ಈಗಾಗಲೇ ಇದೆ – ಅದೇ ಹೆಸರು, ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ವಿವರಗಳೊಂದಿಗೆ. ಇವುಗಳಲ್ಲಿ ಒಂದನ್ನು ಬದಲಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಪಟ್ಟಿಯಲ್ಲಿ ಹುಡುಕಿ. |
+| duplicate (copy only) | This is listed twice. | ಇದು ಎರಡು ಬಾರಿ ಬಂದಿದೆ. |
+| fallback | This couldn't be saved. Check it and try again. | ಇದನ್ನು ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. ನೋಡಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+| 422 price_type_not_allowed | This category doesn't take this kind of price. Choose another. | ಈ ವರ್ಗ ಈ ರೀತಿಯ ಬೆಲೆಯನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ. ಬೇರೆಯದನ್ನು ಆರಿಸಿ. |
+| 422 category_directory_only / category_restricted | = category.directoryOnly / category.restricted | (as above) |
+| 422 category_not_available | This category doesn't take products or services now. Choose another. | ಈ ವರ್ಗ ಈಗ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ. ಬೇರೆಯದನ್ನು ಆರಿಸಿ. |
+| 422 offer_limit_reached | This branch has {limit} products and services, the most it can have. To add more, delete ones you no longer offer. | ಈ ಶಾಖೆಯಲ್ಲಿ {limit} ಉತ್ಪನ್ನ ಮತ್ತು ಸೇವೆಗಳಿವೆ, ಇದೇ ಗರಿಷ್ಠ. ಇನ್ನಷ್ಟು ಸೇರಿಸಲು, ಈಗ ನೀಡದವುಗಳನ್ನು ಅಳಿಸಿ. |
+| 422 item_limit_reached | Your business has added {limit} products and services of its own, the most it can have. Contact support if you need more. | ನಿಮ್ಮ ವ್ಯಾಪಾರ ತನ್ನದೇ ಆದ {limit} ಉತ್ಪನ್ನ ಮತ್ತು ಸೇವೆಗಳನ್ನು ಸೇರಿಸಿದೆ, ಇದೇ ಗರಿಷ್ಠ. ಇನ್ನಷ್ಟು ಬೇಕಿದ್ದರೆ ಬೆಂಬಲವನ್ನು ಸಂಪರ್ಕಿಸಿ. |
+| 413 | This is too long to save. Shorten the descriptions and try again. | ಉಳಿಸಲು ಇದು ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ. ವಿವರಣೆಗಳನ್ನು ಚಿಕ್ಕದಾಗಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. |
+
+The `business_unmanaged`, offline, 429 and publish-check messages already exist: `wp.catalog.refused.unmanaged`, `wp.common.offline`, `wp.common.tryAgainIn` and `wp.catalog.check.*`.
+
+Checks before the copy goes in:
+- **Codes against `CatalogErrors.cs`.** Every code on your list is there. `conflict` is `ErrorCodes.Conflict`, not a `FieldCodes` constant. `duplicate` comes only from the copy endpoint (API-50.11), not the editor. `FieldCodes` also holds `same_branch`, `source_suspended`, `source_removed`, `item_not_available` and `already_offered`, which the editor never meets.
+- **Offer limit copy.** It says "delete ones you no longer offer". Confirm that deleting an offer really frees a place under the branch's limit.
+- **Item limit copy.** It deliberately doesn't say that deleting frees a place under the business's limit.
+
+No files were edited.
+
+### 41.10 The plan after the reviews (binding for e2 and e3; overrides §41.1–§41.6 where they differ)
+
+The three reviews answered APPROVE WITH CHANGES; every MAJOR, MINOR and LOW is taken. Answers: two PRs (e2 create,
+e3 edit, e3 straight after e2: until e3 a typo is fixed only by delete and recreate); no page limit on categories
+(ST-060 Q6, PROV-07 is about the business's own); the notice through the shell context, with S-92's rules; **no GTIN
+in R0** (nothing reads it, and an existing item drops it; back with ST-202); "valid until" to today + 364, in IST.
+
+**Who may do what (D-E2-1, and two e1 bugs).** Read from the API's code, not from §38.8's D-E6, which was wrong
+twice: `OfferAccess.cs:67` lets a draft creator create, edit and confirm on an unmanaged business, and
+`PublishChecks.cs:40` refuses publishing to the draft creator only (ST-060 S-2), so a BRANCH_MANAGER and a
+CATALOG_EDITOR publish too. So:
+- `canCreate` = a catalog role and (verified and managed, or DRAFT_CREATOR); the same for confirm. A draft creator
+  gets "Save as draft" only, with a sentence saying drafts are published once the business's ownership is verified.
+- `canPublish` = any catalog role but DRAFT_CREATOR, on a verified and managed business.
+- e1's list gets both fixes in e2's PR, each with its regression test first: BUG-020 (branch managers and catalog
+  editors read "Only the business owner can publish") and BUG-021 (a draft creator is offered no "Still correct"
+  and no stock save).
+
+**The picker (D-E2-2, E2-UX1).** "Your business's categories" first, then "Other categories" (a search). A row with
+children opens them (API-20.6 `?parentId=`, "See categories in {category}", "Back to {category}"); a row is a leaf
+when that read is empty, so each own category is read that way once. Search rows show their cluster. The chosen
+category shows its path from `ancestors` ("Category: Home › Electronics › Fans").
+
+**The category read (S-90, S-95, D-E2-9).** `readCategoryDetail` is client-side and shape-checked, apart from
+`lib/api.ts`'s server `getCategory` (revalidated, unchecked), whose type it doesn't reuse. Each attribute keeps
+`key`, `dataType`, `label`, `unit`, `isRequired`, `isIdentity` and an ENUM's options, each a string or dropped;
+labels, units and names are drawn as text, the unit apart from its box. Keys never become ids, selectors, fragments
+or plain-object keys: inputs are id'd by index, values live in a `Map`, the body is built with
+`Object.create(null)`, errors map by lookup, and the summary moves focus by script, not `#` links.
+
+**Changing the category (D-E2-6, E2-UX2).** It clears what the new category doesn't take: the price type, the MRP,
+stock, batches, the MIXED choice of kind and attributes it doesn't define, listed in one status line
+("Changed to {category}. These no longer apply and were cleared: …"). Cleared values stay in state, so choosing the
+old category again brings them back.
+
+**The form (D-E2-3, D-E2-8, E2-UX4, E2-UX8 to E2-UX12).**
+- Groups are fieldsets already in e2: Price, Stock, Class batches, Name and description, What makes it this
+  product. "Saving confirms this price (and stock) as correct today", and a static "Customers will see: {price}"
+  from `offerPriceText`.
+- Every non-QUOTE type needs an amount above 0; quantity and minimum hours are whole numbers; a quantity without a
+  status is the page's `required` on the status; an empty optional field is sent as `null`, never `""`.
+- Stock is marked "Needed to publish" and the page checks it before "Save and publish" (`stock_missing`). Its
+  options are `wp.catalog.stock.*`'s (ON_ORDER "More stock on the way", DEC-065).
+- Lengths are counted as the API counts them (NFKC, trimmed, UTF-16 units); no `maxLength` on texts; a "{count} of
+  {max} characters" counter on the name and the descriptions, announced only past 90 %. Inputs get `dir="auto"`.
+- Explain the fields a provider expects but won't find (QUOTE, HOURLY, untracked stock, a Kannada unit alone).
+- Batches as E2-UX11 says (a fieldset per batch, day names from Intl, focus after add and remove, the age and level
+  words equal to 0065's labels, pinned by a test).
+- Checks run on Save, then on change for a field already refused; the summary heading counts the problems;
+  required fields say "Required"; `₹` is `aria-hidden` and the label says "(₹)".
+- The page's text check refuses C0, C1 and the bidi controls in single-line fields; the rest is the API's
+  (`VisibleText`), and an `invalid` on any text field reads "Remove the hidden or special characters", never the
+  contact copy (S-96, S-74). Descriptions' hint names chat and call links.
+- "Today" and the date bounds are taken in Asia/Kolkata, and the chosen date is shown in words.
+
+**Saving (D-E2-4, D-E2-5, S-94, E2-UX3, E2-UX13, E2-UX15).**
+- The body is built once on Save, deep-frozen and kept with its key; the lock covers the picker and the choice
+  between the two buttons; "Discard" drops both.
+- Definite answers drop the key: 2xx (a replay counts as success), every 4xx, 401, `idempotency_key_reused` (a
+  refusal, never saved). No answer (offline, 5xx, 429, `idempotency_in_progress`) keeps it; "Try again" waits for a
+  429's `Retry-After`. While locked, focus goes to the notice, which says Try again won't make a second copy.
+- A Try again answered 409 `catalogItemId` most likely means the first attempt landed: say so and offer the list.
+  A 409 names what makes two items the same (name, brand, model, details), with no link.
+- `price_type_not_allowed` (top level, no `errors[]`) links to the price type; a `category_*` at save reads the
+  category again; `offer_limit_reached` and `item_limit_reached` have their own entries; the summary never promises
+  that fixing these saves it (field rules and category rules are two rounds).
+- A refused "Save and publish" says "Nothing was saved" and offers "Save as draft instead" beside the checks.
+- "Saved {title}" says draft or published; a draft never reads as if customers can see it.
+
+**The notice and the way back (D-E2-7, S-91 to S-93, E2-UX6, E2-UX7).** The shell's context holds one entry:
+the person's id, the business, the branch, the title, draft or published, and the category for "Add another". It
+is set only while the editor is mounted for the same person and the answer's `branchId` and `businessId` are the
+route's (else the route's list, no notice). Only that branch's list, for that person, reads it, once, and reading
+clears it; another person or a sign-out clears it. It holds no key, body, SKU or quantity. `/new` reads nothing
+from its query; the way back is rebuilt from the list's allowlist parser, never `location.search`. The context also
+carries "unsaved", so the shell's own menu links ask through the same `ConfirmSheet` (Back isn't guarded; a
+language switch reads the category again and keeps every typed value). Every provider or Taxonomy text in a
+sentence or a title goes through S-87's isolation (`Titled`, `isolated`).
+
+**The list (E2-UX14).** `wp.catalog.empty` becomes "No products or services here yet." with "Add your first
+product or service"; "Add a product or service" above a list with rows, for those who may create.
+
+**Codes (E2-UX5, S-80).** The codes test reads `FieldCodes`, `ErrorCodes.Conflict` and `CatalogErrors`' 422
+constants from the C# sources; the copy-only codes (`same_branch`, `source_*`, `item_not_available`,
+`already_offered`, `duplicate`) are mapped to the fallback on purpose. §41.9's tables are the copy (KN DEC-031
+drafts). Before the offer-limit copy says "delete ones you no longer offer", a test shows a delete frees a place.
+
+**The e2e (S-82, S-96).** Beyond §41.6: no request to 40.7 or the schedule from `/new`, for an owner and for a
+catalog editor; `no-store` on 50.4's answer; a lost create, then Try again with the same key twice; the title in
+the notice and the category search text in no URL, `history.state` or storage.
+
+**Follow-ups:** ST-086, a flag when an enum label falls back to English (E2-UX16); ST-081, admin-edited labels take
+S-83's rule (S-95).

@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-20
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 8 | 3 | 5 |
+| S3 minor | 10 | 3 | 5 |
 | S4 cosmetic | 0 | 2 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | NEW | ST-053 | ST-060 S-13, S-14 (`OfferAccess.cs:67`) | 2026-12-22, web main a03ae976 (architect review of the e2 plan, D-E2-1) | | | |
+| BUG-020 | A branch manager or catalog editor reads "Only the business owner can publish", but the API lets them publish | S3 | NEW | ST-053 | ST-060 S-2 (`PublishChecks.cs:40`) | 2026-12-22, web main a03ae976 (security review of the e2 plan) | | | |
 | BUG-019 | A claim whose appeal was denied can be appealed again, within 30 days of the denial | S3 | FIXED | ST-053 (code of ST-050/ST-052) | PROV-03.2 | 2026-12-20, main 852729fb (UX review of the ST-053 slice f plan, design §28.3 U30) | st-053-slice-f0, PR #156 | `VerificationDecisionTests.A_denied_appeal_is_final` | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | FIXED | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
@@ -80,6 +82,31 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-021: A draft's creator is offered no "Price still correct" and no stock save
+Severity: S3        Status: NEW        Story: ST-053 (slice e1)
+IDs violated: ST-060 S-13 and S-14 as built: `OfferAccess.cs:67` lets a draft creator confirm on an unmanaged business
+Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
+Role / language / location: provider (DRAFT_CREATOR of an unverified business), en
+Steps to reproduce:
+  1. As a draft creator, open a branch's catalog with an offer whose price is AGING.
+Expected: "Price still correct" and the stock save are offered (API-50.6 accepts them).
+Actual (from the code): `cardActionsOf` (`catalog-access.ts:90`) offers them only on a verified, managed business.
+Fix: slice e2 (the access rules read from the API's code, design §41.10).          Regression test: (with the fix)
+Verification:
+
+### BUG-020: A branch manager or catalog editor reads "Only the business owner can publish"
+Severity: S3        Status: NEW        Story: ST-053 (slice e1)
+IDs violated: ST-060 S-2 (only a draft's creator can't publish; `PublishChecks.cs:40`)
+Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
+Role / language / location: provider (BRANCH_MANAGER or CATALOG_EDITOR of a verified, managed business), en
+Steps to reproduce:
+  1. As a catalog editor, open a branch's catalog with a draft and open "More for {title}".
+Expected: "Publish" (the API publishes it).
+Actual (from the code): `catalog-access.ts:41` sets `canPublish` for OWNER only, so the row says only the owner can
+  publish, which is untrue and keeps the draft off the site until an owner acts.
+Fix: slice e2 (design §41.10).          Regression test: (with the fix)
+Verification:
 
 ### BUG-019: A claim whose appeal was denied can be appealed again, within 30 days of the denial
 Severity: S3        Status: FIXED (PR #156, 2026-12-20)        Story: ST-053 (the code is ST-050's and ST-052's)
