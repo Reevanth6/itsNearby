@@ -169,3 +169,25 @@ export function branchReadsOf(watch: Watch): string[] {
     .map((url) => new URL(url).pathname)
     .filter((path) => path === branch || path === `${branch}/schedule`);
 }
+
+/**
+ * Each element that reaches past the page's width, named so a failure says which. One inside a
+ * clipped box (a table's visually hidden header row below 600 px) is never seen, so it is skipped.
+ */
+export function pastTheWidth(page: Page) {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const isClipped = (element: Element) => {
+      for (let at: Element | null = element; at !== null; at = at.parentElement)
+        if (getComputedStyle(at).clipPath !== "none") return true;
+      return false;
+    };
+    return [...document.querySelectorAll("body *")]
+      .filter((element) => element.getBoundingClientRect().right > width + 0.5)
+      .filter((element) => !isClipped(element))
+      .map(
+        (element) =>
+          `${element.tagName}.${element.className}: ${element.textContent?.slice(0, 40)}`,
+      );
+  });
+}

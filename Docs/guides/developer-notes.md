@@ -1206,9 +1206,13 @@ Remove a story's section once its items are done.
   - **A `<fieldset>` is as wide as its content by default** (`min-width: min-content`): at 200 % text in Kannada the
     editor's Price group ran 46 px past a 360 px screen until `.offer-group` took `min-width: 0` (globals.css). Give
     any new fieldset the same; the e2e names each element that reaches past the width.
-  - **axe is not installed**: E3-UX18's axe pass on the read-only view and the 412 state, and §2's "axe on every
-    page", wait for the owner's go-ahead to install `@axe-core/playwright`. The read-only `<dl>` view at 360 px and
-    200 % text is not in the e2e yet (the UX review's "not verified").
+  - **axe runs in the e2e** (`web/e2e/accessibility.spec.ts`, `@axe-core/playwright` 4.14.1, a dev dependency the
+    owner approved on 2026-12-22): WCAG 2.2 A and AA, English and Kannada, light and dark, on the customer's home,
+    categories, search, sign-in, legal and grievance pages and every state of the catalog and its editor. Add a new
+    page or state there, with a selector only it draws, so axe never passes a page still loading.
+    Not covered yet: §2's "axe on every page" for the dashboard's branch, hours, status, claim and profile pages, the
+    admin console, and the customer's profile, category and results pages with data. axe replaces no manual pass
+    (UX-A11Y-01, UX-A11Y-07).
   - **The e3a review NITs not taken** (2026-12-22):
     - E3-UX-B11: `HeldNotice` is `role="alert"` and focused, so it may be read twice; it copies e2's unknown notice,
       and both would change together.

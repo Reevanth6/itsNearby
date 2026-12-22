@@ -53,7 +53,7 @@ export function LegalDocument({
         {isUnversioned ? null : <VersionLine policy={policy} />}
         {children}
       </article>
-      <nav aria-label="Legal">
+      <nav aria-label="Legal" className="legal-links">
         <ul>
           <li>
             <Link href="/en/legal/terms">Terms of Use</Link>
