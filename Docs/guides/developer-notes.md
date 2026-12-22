@@ -848,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b and the m2b fixes merged, #157, #161, #164, #167, #168, #170, #172 and #173; m3c on `st-054-m3c`, 2026-12-22)
+### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b, the m2b fixes and m3c merged, #157, #161, #164, #167, #168, #170, #172, #173 and #175, 2026-12-22)
 
 - **Open for ST-054, from the architect hook reviewing main's m3a code in ST-053 follow-ups' merge (726f6c1a,
   2026-12-21), not fixed there:** MINOR `app_kn.arb:391,394`: `mpClaimTypeExisting` and `mpClaimChanged` call a

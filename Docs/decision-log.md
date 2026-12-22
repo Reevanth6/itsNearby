@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-065 Files in an appeal: added before it is sent, five new per appeal, optional   (2026-12-22)
+Status: APPROVED (by owner)
+Question: ST-093's design needs three product answers: when the files are added, how many, and whether one is needed.
+Decision: (1) The files are added to the REJECTED claim while it is appealable, before the appeal is sent, and the
+appeal names them (as a reply does, API-40.22); files added but not sent stay with the claim and are deleted on its
+schedule. (2) An appeal is its own submission: up to 5 new files, whatever the claim already holds. (3) Files are
+optional. (4) A reply to an information request is its own submission too: up to 5 new files since that request
+(asked after the architect's design review: an upheld appeal returns a claim with up to 10 files, and the old
+whole-claim cap would block every reply file). A new claim's first submission keeps 5 in all.
+Rationale / citations: owner, 2026-12-22 (all four recommended options). 01 PROV-02.3 ("max 5 files per
+submission"), PROV-03.2; 03 API-40.19, API-40.22, API-40.23; API-90.4 codes `DECISION_ERROR`, `NO_NEW_EVIDENCE`.
+Affects: ST-093 (design `Docs/design/ST-093-appeal-files.md`); ReqSec 03 in its backend slice.
+Revisit when: providers or moderators report appeals arriving without the files they needed.
+
 ## DEC-064 Files in an appeal are R0, as their own story (ST-093); Android's file removal goes first   (2026-12-22)
 Status: APPROVED (by owner)
 Question: ST-054's design left "evidence in an appeal" off the phone (§9.8). Is it R0, and is it built with Android's

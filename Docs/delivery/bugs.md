@@ -12,7 +12,7 @@ Last updated: 2026-12-20
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 8 | 3 | 5 |
+| S3 minor | 9 | 3 | 5 |
 | S4 cosmetic | 0 | 2 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-020 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | NEW | ST-093 (code of ST-050/ST-053) | CS-45 | 2026-12-22, main 9cc4bb0a (architect design review of ST-093) | | | |
 | BUG-019 | A claim whose appeal was denied can be appealed again, within 30 days of the denial | S3 | FIXED | ST-053 (code of ST-050/ST-052) | PROV-03.2 | 2026-12-20, main 852729fb (UX review of the ST-053 slice f plan, design §28.3 U30) | st-053-slice-f0, PR #156 | `VerificationDecisionTests.A_denied_appeal_is_final` | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | FIXED | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
@@ -80,6 +81,25 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-020: The evidence retention job can deadlock with a claimant's file removal or with an appeal decision
+Severity: S3        Status: NEW        Story: ST-093 (fixed in its backend slice; code of ST-050 and ST-053)
+IDs violated: CS-45 (no lock cycle between paths)
+Client / version: API main 9cc4bb0a
+Role / language / location: claimant on the web or Android; the worker's `provider.claim-evidence-retention` job
+Steps to reproduce (a race; found by reading the code):
+  1. The job's stamp dates or clears a claim's evidence rows, and keeps those row locks while `PurgeAsync` waits on
+     each due claimant's advisory lock (`ClaimEvidenceRetentionJob.cs`).
+  2. Meanwhile the same claimant asks to remove one of those rows: the removal takes the claimant lock and then
+     locks the row `FOR UPDATE` before it checks whether removal is allowed (`ClaimEvidenceRemoval.cs`,
+     `LockEvidenceAsync`). Or an appeal's DENY holds the claim and waits on a stamped row, while the claimant's
+     attach holds the claimant lock and waits on the claim.
+Expected (cite doc §): no two paths take the same locks in opposite orders (coding standards CS-45).
+Actual: a lock cycle; Postgres ends one transaction with `40P01` (a 500 for the claimant, or a failed job run).
+Evidence: architect design review of ST-093, 2026-12-22 (finding 1).
+Fix: the purge only tries each claimant's lock and leaves a busy claimant for the next run; a refused removal locks
+  nothing. ST-093 design §4.3.          Regression test: gated race tests in ST-093's backend slice.
+Verification:
 
 ### BUG-019: A claim whose appeal was denied can be appealed again, within 30 days of the denial
 Severity: S3        Status: FIXED (PR #156, 2026-12-20)        Story: ST-053 (the code is ST-050's and ST-052's)
