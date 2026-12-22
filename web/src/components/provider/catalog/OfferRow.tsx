@@ -20,6 +20,8 @@ import {
   type CategoryUse,
 } from "./catalog-access";
 import { offerNameOf, priceInputOf, statusWords, stockWords } from "./catalog-text";
+import { useScope } from "./editor/editor-page-parts";
+import { useOfferNotice, type StartFocus } from "./offer-notice";
 import { NoticeLine } from "./OfferNotice";
 import { Freshness } from "./Stamp";
 import { Titled } from "./Titled";
@@ -54,6 +56,9 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
   const use = categoryUseOf(categoryName, offer.categoryId);
   const allowed = cardActionsOf(offer, rights, use);
   const label = (key: Parameters<typeof tp>[1]) => tp(locale, key);
+  // §43.5 item 18, E3-UX7 a: only a writer gets the links that change, and only where the editor
+  // can (a category that is open, an offer not suspended).
+  const canChange = rights.canWrite && use === "open" && offer.status !== SUSPENDED;
   return (
     <tr role="row">
       <th role="rowheader" scope="row" id={titleIdOf(offer.id)} tabIndex={-1}>
@@ -72,6 +77,11 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
             {label("wp.catalog.priceStillCorrect")}
           </ActionButton>
         )}
+        {canChange && (
+          <EditLink offer={offer} focus="price">
+            {label("wp.catalog.changePrice")}
+          </EditLink>
+        )}
       </td>
       <td role="cell" data-label={label("wp.catalog.column.stock")}>
         {/* A new version starts the select again from the stock it now has. */}
@@ -86,10 +96,42 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
       <td role="cell" data-label={label("wp.catalog.filter.status")}>
         <p>{statusWords(locale, offer.status)}</p>
         <StatusReason offer={offer} use={use} allowed={allowed} />
+        {canChange && offer.status === EXPIRED && (
+          <EditLink offer={offer} focus="renew">
+            {label("wp.catalog.renew")}
+          </EditLink>
+        )}
         <MoreActions offer={offer} allowed={allowed} actions={actions} onDelete={onDelete} />
         <NoticeLine offer={offer} shown={actions.noticeFor(offer)} sending={actions.sending} />
       </td>
     </tr>
+  );
+}
+
+/**
+ * "Change price" or "Renew" (E3-UX7 a, S-104): the editor, told where to start through the shell's
+ * store, never the URL (S-93); named by the row's title, as each action is, and 48 px.
+ */
+function EditLink(props: { offer: ProviderOffer; focus: StartFocus; children: string }) {
+  const { offer } = props;
+  const notices = useOfferNotice();
+  const scope = useScope(offer.branchId);
+  return (
+    <span className="catalog-line">
+      <Link
+        href={offerEditPath(offer.businessId, offer.branchId, offer.id)}
+        className="catalog-link"
+        aria-describedby={nameIdOf(offer.id)}
+        onClick={(event) => {
+          // A modified or middle click opens another tab, whose store is its own (S-116).
+          const isElsewhere =
+            event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+          if (!isElsewhere) notices.putFocus(scope, offer.id, props.focus);
+        }}
+      >
+        {props.children}
+      </Link>
+    </span>
   );
 }
 

@@ -789,8 +789,10 @@ html:lang(kn) {
   overflow-wrap: anywhere;
 }
 
-/* ST-053 e3a (E3-UX-B6): the title is the way into the editor, so it is a 48 px target. */
-.catalog-table th[scope="row"] > a {
+/* ST-053 e3a (E3-UX-B6): the title is the way into the editor, so it is a 48 px target; e3b's
+   "Change price" and "Renew" (E3-UX7 a) are too. */
+.catalog-table th[scope="row"] > a,
+.catalog-link {
   display: inline-flex;
   align-items: center;
   min-height: 48px;

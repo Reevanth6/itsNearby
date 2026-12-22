@@ -1285,3 +1285,30 @@ developer got wrong, and the check that would have caught it.
   from a field with a language (`…Kn`, or its English twin) is drawn with that `lang`; each string with `{count}`
   uses `{count, plural, …}` in EN and KN alike, and a test draws it at 1. *(UX review of ST-053 e3a, 2026-12-22,
   E3-UX-B7 and B9)*
+- **A line about what a value will do shows only while the value can do it.** Check: for each hint drawn from a
+  field's value ("customers see it until {date}"), the condition includes the value being valid now (a date from
+  today on), and a test loads a past value and finds no such line. *(UX review of ST-053 e3b, 2026-12-22,
+  E3b-UX-M1: an ended offer's date promised customers would see it until a day long past)*
+- **What describes a field sits in that field and in its `aria-describedby`.** Check: each line a diff adds about
+  one field or group (an "ended on", a group's hint) has an id that every input it concerns names, and a test
+  asserts `toHaveAccessibleDescription` on each input, and that an input outside the group doesn't. *(UX review of
+  ST-053 e3b, 2026-12-22, E3b-UX-M2 and m3: "Ended on" sat in another group's header; the identity hint was loose
+  text)*
+- **A group has one name, the one its legend shows.** Check: for each group a summary or a status names
+  (`GROUP_NAMES`), the key is the legend's key, by kind where the legend is; grep the copy file for a second key
+  naming the same group. *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m2)*
+- **An instruction never names a control that isn't drawn yet.** Check: each step or hint that says "press X"
+  either draws with X or says when X appears. *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m1)*
+- **A focus move has a target on every path.** Check: each function that moves focus to a looked-up element
+  (`:checked`, a first input) falls back to an element that always exists, and a test reaches the fallback (a
+  cleared value). *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m4: no price type chosen left focus on `<body>`)*
+- **A link that leaves state for the page it opens leaves none for a click that opens another tab.** Check: an
+  `onClick` on a link that writes a store returns on `button !== 0` or a modifier key, and a test clicks with each.
+  *(security review of ST-053 e3b, S-116, and UX review, E3b-UX-m5)*
+- **A new control on a crowded row, or a new box, gets the Kannada 200 % e2e.** Check: each diff that adds a
+  control to a list row or a new section adds or extends a 360 px, Kannada, 200 % text e2e that finds nothing past
+  the width. *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m6)*
+- **A partial update over the current record carries only what belongs to the new identity.** Check: in a merge
+  of sent fields over the current row (`DraftTarget`), each field tied to the old identity (a barcode, an external
+  id) is not carried when the identity changes, and an integration test changes the identity and reads the field.
+  *(security review of ST-053 e3b, 2026-12-22, S-115: a changed brand kept the old product's GTIN)*

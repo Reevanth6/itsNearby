@@ -17,10 +17,19 @@ import {
 import { useCallGuard } from "../../use-call-guard";
 import { isolated, offerNameOf } from "../catalog-text";
 import type { ConfirmPart } from "../catalog-writes";
-import { blockedSummaryOf, editProblemsOf, editRefusalOf, readOnlyOf } from "./edit-answers";
+import {
+  blockedSummaryOf,
+  editProblemsOf,
+  editRefusalOf,
+  readOnlyOf,
+  shownProblemsOf,
+  type PageRefusal,
+} from "./edit-answers";
+import { confirmedPartsOf } from "./edit-fields";
 import {
   GROUPS_OF_PART,
   NONE,
+  canPublishOf,
   type Cause,
   type EditOptions,
   type EditRead,
@@ -34,7 +43,6 @@ import {
   baseOf,
   changedGroupsOf,
   goneCategoryOf,
-  confirmedPartsOf,
   isTouched,
   patchBodyOf,
   rebaseOf,
@@ -68,7 +76,7 @@ export function useOfferEdit(options: EditOptions) {
   const [notice, setNotice] = useState<Notice>(NONE);
   const [shownAt, setShownAt] = useState(0);
   const [said, setSaid] = useState({ words: "", count: 0 });
-  const [refused, setRefused] = useState<{ fields: ReadonlySet<string>; isPublish: boolean }>();
+  const [refused, setRefused] = useState<PageRefusal>();
   const [stampShown, setStampShown] = useState({ part: null as ConfirmPart | null, count: 0 });
   const [savedTaken, setSavedTaken] = useState({ group: null as EditGroup | null, count: 0 });
   const latest = useRef<Model | null>(null);
@@ -262,11 +270,15 @@ export function useOfferEdit(options: EditOptions) {
     show({ kind: "summary", summary, isSavedNotPublished: false });
   };
 
+  const canPublishNow = (current: Model) =>
+    canPublishOf(current, options.canPublish, validity.firstDay, confirmed.current);
+
   const save = async (isPublish: boolean) => {
     if (isFrozen() || readOnlyOf(held()) !== null) return;
     const current = held();
-    // S-112: no handler publishes for someone who may not, or what is already published.
-    if (isPublish && (!options.canPublish || current.base.offer.status === PUBLISHED)) return;
+    // S-112: no handler publishes for someone who may not, or what is already published; D-E3-10:
+    // nor an ended offer before its renew steps are done.
+    if (isPublish && !canPublishNow(current)) return;
     setRefused(undefined);
     setNotice(NONE);
     const groups = changedGroupsOf(current.base, current.draft);
@@ -332,13 +344,12 @@ export function useOfferEdit(options: EditOptions) {
   };
 
   const current = model;
-  const summary = notice.kind === "summary" ? notice.summary : NO_SUMMARY;
-  const pageProblems =
-    refused === undefined || current === null
-      ? []
-      : editProblemsOf({ ...current, isPublish: refused.isPublish, ...validity }).filter(
-          (problem) => refused.fields.has(problem.field),
-        );
+  const shown = shownProblemsOf(
+    refused,
+    current,
+    validity,
+    notice.kind === "summary" ? notice.summary : NO_SUMMARY,
+  );
   return {
     read,
     offer: current?.base.offer ?? first.current,
@@ -349,13 +360,15 @@ export function useOfferEdit(options: EditOptions) {
     said,
     stampShown,
     validity,
-    problems: pageProblems.length > 0 ? pageProblems : summary.problems,
-    refusals: pageProblems.length > 0 ? [] : summary.refusals,
-    isPublishBlocked: pageProblems.length === 0 && summary.isPublishBlocked,
+    problems: shown.problems,
+    refusals: shown.refusals,
+    isPublishBlocked: shown.isPublishBlocked,
     sending: writes.sending,
     isLocked: isFrozen() || writes.sending !== null,
     isConfirmLocked: isFrozen(true) || writes.sending !== null,
     savedTaken,
+    /** What this visit has confirmed so far: a renew's step 2 (D-E3-10). */
+    confirmedParts: confirmed.current,
     isDirty: current !== null && isTouched(current.base, current.draft),
     update: (change: Partial<OfferDraft>) => {
       const now = held();

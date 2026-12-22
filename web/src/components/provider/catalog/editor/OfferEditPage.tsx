@@ -19,7 +19,7 @@ import { useBusiness } from "../../useProviderBusiness";
 import { catalogRightsOf } from "../catalog-access";
 import { isolated, offerNameOf } from "../catalog-text";
 import type { ConfirmPart } from "../catalog-writes";
-import { useOfferNotice } from "../offer-notice";
+import { useOfferNotice, useStartFocus } from "../offer-notice";
 
 // SCR-WP-10's edit half, `/catalog/{offerId}` (ST-053 slice e3a; design §43.11; S-77, S-81,
 // S-102, S-103, S-110). The gate is the add page's: API-40.6b's list and API-40.4's business,
@@ -54,6 +54,7 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
   const pathname = usePathname();
   const notices = useOfferNotice();
   const scope = useScope(summary.id);
+  const startFocus = useStartFocus(scope, offerId);
   const rights = catalogRightsOf(business);
   const listPath = catalogPath(business.id, summary.id);
   const [now] = useState(() => Date.now());
@@ -133,6 +134,7 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
       now={now}
       back={back}
       listPath={listPath}
+      startFocus={startFocus}
     />
   );
 }

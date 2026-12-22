@@ -86,7 +86,7 @@ function Batch({ index, batch, parts, change, remove }: BatchProps) {
     label: tp(locale, label),
     problem: parts.problems.get(`batches[${index}].${part}`) ?? null,
     isLocked,
-    alsoDescribedBy: parts.edit?.flagIdOf("batches"),
+    alsoDescribedBy: parts.edit?.describedByOf("batches"),
   });
   return (
     <fieldset className="offer-batch">
@@ -135,7 +135,7 @@ function Days({ index, batch, parts, change }: Omit<BatchProps, "remove">) {
   const problem = parts.problems.get(`batches[${index}].days`) ?? null;
   const described = idsOf(
     problem === null ? undefined : `${id}-error`,
-    parts.edit?.flagIdOf("batches"),
+    parts.edit?.describedByOf("batches"),
   );
   const toggle = (day: string, isOn: boolean) =>
     change(index, {

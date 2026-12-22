@@ -5,9 +5,11 @@ import {
   OfferNoticeProvider,
   useOfferNotice,
   useStartCategory,
+  useStartFocus,
   type NoticeScope,
   type OfferNoticeStore,
   type SavedNotice,
+  type StartFocus,
 } from "./offer-notice";
 
 // ST-053 slice e2 (design §41.10 "The notice and the way back", D-E2-7, S-91 to S-93): the shell's
@@ -153,5 +155,110 @@ describe("useStartCategory (an editor opening from Add another)", () => {
     open("category-2", "category-1");
     expect(opened.start).toBe("category-2");
     expect(store().peekStart(MEERA)).toBe("category-1");
+  });
+});
+
+// ST-053 slice e3b (S-104): where the list's "Change price" and "Renew" open one offer's editor.
+describe("the start focus slot", () => {
+  it("gives the focus to its own offer once; a read for another offer clears it", () => {
+    renderFor("user-1");
+    store().putFocus(MEERA, "offer-1", "price");
+    expect(store().peekFocus(MEERA, "offer-2")).toBeNull();
+    expect(store().peekFocus({ ...MEERA, branchId: "branch-2" }, "offer-1")).toBeNull();
+    expect(store().peekFocus(MEERA, "offer-1")).toBe("price");
+    expect(store().takeFocus(MEERA, "offer-1")).toBe("price");
+    expect(store().takeFocus(MEERA, "offer-1")).toBeNull();
+    store().putFocus(MEERA, "offer-1", "renew");
+    expect(store().takeFocus(MEERA, "offer-2")).toBeNull();
+    expect(store().peekFocus(MEERA, "offer-1")).toBeNull();
+  });
+
+  it("keeps nothing put for another person, or after another signs in", () => {
+    const view = renderFor("user-1");
+    const theirs = { ...MEERA, userId: "user-2" };
+    store().putFocus(theirs, "offer-1", "price");
+    expect(store().peekFocus(theirs, "offer-1")).toBeNull();
+    store().putFocus(MEERA, "offer-1", "price");
+    view.rerender(
+      <OfferNoticeProvider userId="user-2">
+        <Probe />
+      </OfferNoticeProvider>,
+    );
+    store().putFocus(theirs, "offer-1", "renew");
+    expect(store().peekFocus(MEERA, "offer-1")).toBeNull();
+    expect(store().takeFocus(theirs, "offer-1")).toBe("renew");
+  });
+
+  it("keeps nothing outside a shell", () => {
+    render(<Probe />);
+    store().putFocus(MEERA, "offer-1", "price");
+    expect(store().peekFocus(MEERA, "offer-1")).toBeNull();
+    expect(store().takeFocus(MEERA, "offer-1")).toBeNull();
+  });
+});
+
+describe("useStartFocus (an editor opening from Change price or Renew)", () => {
+  const opened: { start: StartFocus | null } = { start: null };
+  function Opening() {
+    opened.start = useStartFocus(MEERA, "offer-1");
+    return null;
+  }
+  function PutsAfter({ focus }: { focus: StartFocus }) {
+    const store = useOfferNotice();
+    useState(() => store.putFocus(MEERA, "offer-1", focus));
+    return null;
+  }
+  const tree = (isOpen: boolean, after?: StartFocus) => (
+    <OfferNoticeProvider userId="user-1">
+      <Probe />
+      {isOpen && <Opening />}
+      {isOpen && after !== undefined && <PutsAfter focus={after} />}
+    </OfferNoticeProvider>
+  );
+  const open = (left: StartFocus | null, after?: StartFocus, offerId = "offer-1") => {
+    const view = render(tree(false));
+    if (left !== null) store().putFocus(MEERA, offerId, left);
+    view.rerender(tree(true, after));
+  };
+
+  it("starts where the list said, and takes it", () => {
+    open("price");
+    expect(opened.start).toBe("price");
+    expect(store().peekFocus(MEERA, "offer-1")).toBeNull();
+  });
+
+  it("leaves another offer's entry for it", () => {
+    open("renew", undefined, "offer-2");
+    expect(opened.start).toBeNull();
+    expect(store().peekFocus(MEERA, "offer-2")).toBe("renew");
+  });
+
+  it("leaves an entry put after it read its own", () => {
+    open("price", "renew");
+    expect(opened.start).toBe("price");
+    expect(store().peekFocus(MEERA, "offer-1")).toBe("renew");
+  });
+});
+
+// S-117 (S-104): "Change price" then Add starts in no category, and the focus is left for its
+// offer.
+describe("the two start slots apart", () => {
+  it("a focus left for an offer starts Add in no category", () => {
+    const opened: { start: string | null } = { start: "unset" };
+    function Adding() {
+      opened.start = useStartCategory(MEERA);
+      return null;
+    }
+    const tree = (isOpen: boolean) => (
+      <OfferNoticeProvider userId="user-1">
+        <Probe />
+        {isOpen && <Adding />}
+      </OfferNoticeProvider>
+    );
+    const view = render(tree(false));
+    store().putFocus(MEERA, "offer-1", "price");
+    view.rerender(tree(true));
+    expect(opened.start).toBeNull();
+    expect(store().peekFocus(MEERA, "offer-1")).toBe("price");
   });
 });

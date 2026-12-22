@@ -75,7 +75,11 @@ export function ErrorSummary(props: Props) {
 }
 
 export function focusInput(inputId: string) {
-  const input = document.getElementById(inputId);
-  input?.scrollIntoView?.({ block: "center" });
-  input?.focus();
+  focusElement(document.getElementById(inputId));
+}
+
+/** Focus moved to an element, scrolled to the centre first (jsdom has no `scrollIntoView`). */
+export function focusElement(element: HTMLElement | null) {
+  element?.scrollIntoView?.({ block: "center" });
+  element?.focus();
 }

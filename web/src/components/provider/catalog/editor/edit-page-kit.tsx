@@ -1,12 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import type { OfferOutcome, ProviderOffer, Written } from "@/lib/offers-api";
 import type { ProviderBusiness } from "@/lib/provider-api";
 import { useProviderLocale } from "../../ProviderLocale";
 import { anOffer } from "../catalog-fixtures";
 import { frame } from "../catalog-test-kit";
 import { probe } from "./editor-page-kit";
-import { OfferNoticeProvider } from "../offer-notice";
-import { useOfferNotice } from "../offer-notice";
+import { OfferNoticeProvider, useOfferNotice, type OfferNoticeStore } from "../offer-notice";
 
 // ST-053 slice e3a: what the edit page's tests share. Each test file mocks the modules itself
 // (vi.mock is hoisted per file); this holds the route, the offers and the answers.
@@ -40,14 +40,28 @@ function Probe() {
   return null;
 }
 
-/** The route as the app renders it, inside the shell's notice store for "user-1". */
-export async function renderEdit(business: ProviderBusiness) {
+/** A store as a page that came before left it, put once before the route reads it. */
+function Seeded({ before }: { before: (store: OfferNoticeStore) => void }) {
+  const store = useOfferNotice();
+  useState(() => before(store));
+  return null;
+}
+
+/**
+ * The route as the app renders it, inside the shell's notice store for "user-1"; `before` seeds
+ * the store as the list would (e3b: "Change price", "Renew").
+ */
+export async function renderEdit(
+  business: ProviderBusiness,
+  before?: (store: OfferNoticeStore) => void,
+) {
   const { default: Route } = await import(`${CATALOG_ROUTE}/[offerId]/page`);
   const tree = () =>
     frame(
       business,
       <OfferNoticeProvider userId="user-1">
         <Probe />
+        {before !== undefined && <Seeded before={before} />}
         <Route />
       </OfferNoticeProvider>,
     );

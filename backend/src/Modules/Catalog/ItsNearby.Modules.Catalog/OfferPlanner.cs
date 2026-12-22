@@ -92,7 +92,11 @@ public sealed class OfferPlanner(CatalogOptions options, IIdGenerator ids)
         return Result<ItemTarget>.Ok(new ItemTarget(item, item.CategoryId, item.Kind));
     }
 
-    /// <summary>A new item's identity: what was sent, over the current item's in a PATCH (§9.4).</summary>
+    /// <summary>
+    /// A new item's identity: what was sent, over the current item's in a PATCH (§9.4). The GTIN is never carried
+    /// over: a barcode names one product, so an item with another identity has none unless one is sent; the same
+    /// identity finds the current item, barcode and all (security ST-053 S-115).
+    /// </summary>
     private static Result<ItemTarget> DraftTarget(NewItemInput draft, ItemRow? current, FieldCheck check)
     {
         if (current is not null && draft.Kind is { IsSet: true } kind && kind.Value != current.Kind)
@@ -110,8 +114,7 @@ public sealed class OfferPlanner(CatalogOptions options, IIdGenerator ids)
             Name = Field<string?>.Sent(name),
             NameKn = draft.NameKn.IsSet ? draft.NameKn : Field<string?>.Sent(current?.CanonicalNameKn),
             Brand = draft.Brand.IsSet ? draft.Brand : Field<string?>.Sent(current?.Brand),
-            Model = draft.Model.IsSet ? draft.Model : Field<string?>.Sent(current?.Model),
-            Gtin = draft.Gtin.IsSet ? draft.Gtin : Field<string?>.Sent(current?.Gtin)
+            Model = draft.Model.IsSet ? draft.Model : Field<string?>.Sent(current?.Model)
         };
         var attributes = draft.Attributes.IsSet ? draft.Attributes.Value : ParsedElement(current?.Attributes);
         return Result<ItemTarget>.Ok(new ItemTarget(null, categoryId.Value, itemKind, merged, attributes));

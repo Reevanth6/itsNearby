@@ -45,6 +45,14 @@ export type SavedNotice = CreatedNotice | EditedNotice;
 
 type Start = { scope: NoticeScope; categoryId: string };
 
+/**
+ * Where the editor opens from the list (e3b; D-E3-9, S-104, E3-UX7, E3-UX9): "Change price" or
+ * "Renew", from a closed list, for one offer. It holds nothing of the offer but its id.
+ */
+export type StartFocus = "price" | "renew";
+
+type Focus = { scope: NoticeScope; offerId: string; focus: StartFocus };
+
 export type OfferNoticeStore = {
   putSaved: (notice: SavedNotice) => void;
   /** The list's notice for this scope, once: reading it clears it. */
@@ -54,6 +62,10 @@ export type OfferNoticeStore = {
   takeStart: (scope: NoticeScope) => string | null;
   /** The category to start in, left in place: what a render may read; an effect takes it. */
   peekStart: (scope: NoticeScope) => string | null;
+  /** Its own slot (S-104): never "Add another"'s category, and never read by `/new`. */
+  putFocus: (scope: NoticeScope, offerId: string, focus: StartFocus) => void;
+  takeFocus: (scope: NoticeScope, offerId: string) => StartFocus | null;
+  peekFocus: (scope: NoticeScope, offerId: string) => StartFocus | null;
   isUnsaved: boolean;
   setUnsaved: (isUnsaved: boolean) => void;
 };
@@ -70,6 +82,9 @@ const NOTHING_KEPT: OfferNoticeStore = {
   putStart: () => undefined,
   takeStart: () => null,
   peekStart: () => null,
+  putFocus: () => undefined,
+  takeFocus: () => null,
+  peekFocus: () => null,
   isUnsaved: false,
   setUnsaved: () => undefined,
 };
@@ -90,6 +105,7 @@ export function OfferNoticeProvider({
 }) {
   const saved = useRef<SavedNotice | null>(null);
   const start = useRef<Start | null>(null);
+  const focus = useRef<Focus | null>(null);
   const [isUnsaved, setUnsaved] = useState(false);
   // A change of person clears it; the first mount has nothing to clear, and clearing then would
   // drop what a page put while the shell was still mounting.
@@ -99,6 +115,7 @@ export function OfferNoticeProvider({
     owner.current = userId;
     saved.current = null;
     start.current = null;
+    focus.current = null;
     setUnsaved(false);
   }, [userId]);
   const store = useMemo<OfferNoticeStore>(
@@ -114,6 +131,19 @@ export function OfferNoticeProvider({
       peekStart: (scope) => {
         const entry = start.current;
         return entry !== null && isSame(entry.scope, scope) ? entry.categoryId : null;
+      },
+      putFocus: (scope, offerId, entry) => {
+        focus.current = scope.userId === userId ? { scope, offerId, focus: entry } : null;
+      },
+      takeFocus: (scope, offerId) => {
+        const entry = taken(focus, scope);
+        return entry?.offerId === offerId ? entry.focus : null;
+      },
+      peekFocus: (scope, offerId) => {
+        const entry = focus.current;
+        return entry !== null && isSame(entry.scope, scope) && entry.offerId === offerId
+          ? entry.focus
+          : null;
       },
       isUnsaved,
       setUnsaved,
@@ -136,6 +166,23 @@ export function useStartCategory(scope: NoticeScope): string | null {
     // The same category put again for this scope since would start there too: taking it is right.
     if (start !== null && notices.peekStart(scope) === start) notices.takeStart(scope);
     // Once, when the page opens: a later render must not take what another page put.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return start;
+}
+
+/**
+ * Where the list sent this offer's editor, read when the page opens: the render peeks, the mount
+ * effect takes it only if it is still the entry read (S-104, the e2 lessons). An entry for another
+ * offer stays out of this editor.
+ */
+export function useStartFocus(scope: NoticeScope, offerId: string): StartFocus | null {
+  const notices = useOfferNotice();
+  const [start] = useState(() => notices.peekFocus(scope, offerId));
+  useEffect(() => {
+    if (start !== null && notices.peekFocus(scope, offerId) === start)
+      notices.takeFocus(scope, offerId);
+    // Once, when the page opens, as `useStartCategory`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return start;

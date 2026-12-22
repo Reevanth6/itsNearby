@@ -1,6 +1,5 @@
 import type { AttributeDefinition, OfferCategory } from "@/lib/offer-category";
 import { UNKNOWN_STOCK, type ProviderOffer } from "@/lib/offers-api";
-import type { ConfirmPart } from "../catalog-writes";
 import {
   attributesOf,
   batchOf,
@@ -11,7 +10,6 @@ import {
   validUntilOf,
 } from "./offer-body";
 import {
-  SERVICE,
   kindOf,
   withCategory,
   type BatchDraft,
@@ -27,13 +25,23 @@ import {
 
 /** The PATCH's groups (§43.3): each is sent whole, or not at all. */
 export type EditGroup =
-  "price" | "stock" | "names" | "description" | "details" | "batches" | "sku" | "validUntil";
+  | "price"
+  | "stock"
+  | "names"
+  | "description"
+  | "identity"
+  | "details"
+  | "batches"
+  | "sku"
+  | "validUntil";
 
+/** In the form's order (E3-UX2): a summary names them in this order. */
 export const EDIT_GROUPS: readonly EditGroup[] = [
   "price",
   "stock",
   "names",
   "description",
+  "identity",
   "details",
   "batches",
   "sku",
@@ -133,7 +141,7 @@ function stockStatusOf(offer: ProviderOffer): string {
 
 const numberText = (value: number | null) => (value === null ? "" : String(value));
 
-function indiaDayOf(moment: string): string {
+export function indiaDayOf(moment: string): string {
   return new Date(Date.parse(moment) + INDIA_OFFSET_MS).toISOString().slice(0, 10);
 }
 
@@ -202,6 +210,16 @@ export function groupBodyOf(
         description: textOrNull(draft.description),
         descriptionKn: textOrNull(draft.descriptionKn),
       };
+    case "identity":
+      // e3b (§43.3): what makes it this product, as a partial `newItem` over its item (§9.4);
+      // never its kind or category, and never `gtin`, which the page doesn't draw.
+      return {
+        newItem: {
+          brand: textOrNull(draft.brand),
+          model: textOrNull(draft.model),
+          attributes: attributesOf(draft, category.attributes, true),
+        },
+      };
     case "details":
       return { attributes: attributesOf(draft, category.attributes, false) };
     case "batches":
@@ -253,12 +271,21 @@ export function patchBodyOf(
         body.titleOverrideKn = textOrNull(draft.nameKn);
     }
   }
+  // D-E3-3: an identity change may point the offer at another item, whose name would replace the
+  // title; the names shown are sent with it, so the title stays what the person sees.
+  if (groups.includes("identity")) {
+    body.titleOverride = draft.name.trim();
+    body.titleOverrideKn = textOrNull(draft.nameKn);
+  }
   return deepFrozen(body);
 }
+
+type AttributeGroup = "details" | "identity";
 
 const GROUP_FIELDS: Readonly<Record<Exclude<EditGroup, "details">, readonly (keyof OfferDraft)[]>> =
   {
     price: ["priceType", "amount", "maxAmount", "unit", "unitKn", "minHours", "mrp"],
+    identity: ["brand", "model"],
     stock: ["stockStatus", "stockQuantity"],
     names: ["name", "nameKn"],
     description: ["description", "descriptionKn"],
@@ -267,24 +294,35 @@ const GROUP_FIELDS: Readonly<Record<Exclude<EditGroup, "details">, readonly (key
     validUntil: ["validUntil"],
   };
 
-/** `target` with one group's values taken from `source`; the identity details stay the target's. */
+/**
+ * `target` with one group's values taken from `source`. The details take the details that aren't
+ * identity, and identity its own, so each group leaves the other's attributes as they are.
+ */
 export function withGroup(
   target: OfferDraft,
   source: OfferDraft,
   group: EditGroup,
   category: OfferCategory,
 ): OfferDraft {
-  if (group !== "details") {
-    const values = Object.fromEntries(GROUP_FIELDS[group].map((field) => [field, source[field]]));
-    return { ...target, ...values };
-  }
+  const fields = group === "details" ? [] : GROUP_FIELDS[group];
+  const values = Object.fromEntries(fields.map((field) => [field, source[field]]));
+  if (group !== "details" && group !== "identity") return { ...target, ...values };
+  return { ...target, ...values, attributes: attributesWith(target, source, group, category) };
+}
+
+function attributesWith(
+  target: OfferDraft,
+  source: OfferDraft,
+  group: AttributeGroup,
+  category: OfferCategory,
+): Map<string, string> {
   const attributes = new Map<string, string>();
   for (const definition of category.attributes) {
-    const from = definition.isIdentity ? target : source;
+    const from = definition.isIdentity === (group === "identity") ? source : target;
     const value = from.attributes.get(definition.key);
     if (value !== undefined) attributes.set(definition.key, value);
   }
-  return { ...target, attributes };
+  return attributes;
 }
 
 /**
@@ -313,38 +351,4 @@ export function rebaseOf(
     else if (isSameGroup(group, draft, next.held, next.category)) flags.set(group, "landed");
   }
   return { draft: rebased, flags };
-}
-
-/** The group a field's problem belongs to; null for the fields e3a never sends (identity, kind). */
-export function groupOfField(field: string): EditGroup | null {
-  if (field.startsWith("price") || field === "mrpAmount") return "price";
-  if (field === "stockStatus" || field === "stockQuantity") return "stock";
-  if (field === "newItem.name" || field === "newItem.nameKn") return "names";
-  if (field === "description" || field === "descriptionKn") return "description";
-  if (field === "attributes" || field.startsWith("attributes.")) return "details";
-  if (field.startsWith("batches")) return "batches";
-  if (field === "sku" || field === "validUntil") return field;
-  return null;
-}
-
-/** D-E3-4: the API names the names `titleOverride*`; the form draws them as create's. */
-export function editFieldOf(field: string): string {
-  if (field === "titleOverride") return "newItem.name";
-  return field === "titleOverrideKn" ? "newItem.nameKn" : field;
-}
-
-/** E-UX7, AC-e9: what a save of these groups confirms as correct today. */
-export function confirmedPartsOf(
-  groups: readonly EditGroup[],
-  category: OfferCategory,
-  draft: OfferDraft,
-): ConfirmPart[] {
-  const parts: ConfirmPart[] = [];
-  if (groups.includes("price")) parts.push("price");
-  if (groups.includes("stock")) parts.push("stock");
-  const restatesDetails = groups.some(
-    (group) => group === "description" || group === "details" || group === "batches",
-  );
-  if (restatesDetails && kindOf(category, draft) === SERVICE) parts.push("details");
-  return parts;
 }

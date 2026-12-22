@@ -28,7 +28,10 @@ export type PartProps = {
 
 export type EditParts = {
   headerOf: (group: EditGroup) => ReactNode;
-  flagIdOf: (field: string) => string | undefined;
+  /** What else describes a field: its group's flag, and identity's hint (E3b-UX-m3). */
+  describedByOf: (field: string) => string | undefined;
+  /** E3-UX7 d: "Ended on {date}." for an ended offer, drawn in its date field. */
+  endedOn: string | null;
 };
 
 type FrameExtra = {
@@ -55,6 +58,6 @@ export function frameOf(
     isRequired: extra.isRequired,
     problem: props.problems.get(field) ?? null,
     isLocked: props.isLocked,
-    alsoDescribedBy: props.edit?.flagIdOf(field),
+    alsoDescribedBy: props.edit?.describedByOf(field),
   };
 }
