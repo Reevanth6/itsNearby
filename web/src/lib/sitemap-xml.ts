@@ -1,4 +1,5 @@
-import { locales, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
+import { offeredLocales } from "@/lib/offered-locales";
 import type { SitemapEntry } from "@/lib/sitemap-entries";
 
 // sitemaps.org XML for the site (ST-042 design §7, UX-WEB-01): each page once per language, each
@@ -32,9 +33,11 @@ export function sitemapIndexXml(partUrls: readonly string[]): string {
   ].join("\n");
 }
 
-/** A urlset of the entries, each in every language, with `origin` the site's address. */
+/** A urlset of the entries, each in every offered language, with `origin` the site's address. */
 export function urlsetXml(entries: readonly SitemapEntry[], origin: string): string {
-  const urls = entries.flatMap((entry) => locales.map((locale) => urlXml(entry, locale, origin)));
+  const urls = entries.flatMap((entry) =>
+    offeredLocales().map((locale) => urlXml(entry, locale, origin)),
+  );
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
@@ -47,7 +50,7 @@ export function urlsetXml(entries: readonly SitemapEntry[], origin: string): str
 
 function urlXml(entry: SitemapEntry, locale: Locale, origin: string): string {
   const at = (pageLocale: string) => escapeXml(`${origin}/${pageLocale}${entry.path}`);
-  const alternates = locales.map(
+  const alternates = offeredLocales().map(
     (other) => `<xhtml:link rel="alternate" hreflang="${HREFLANG[other]}" href="${at(other)}"/>`,
   );
   const lastModified = entry.lastModified

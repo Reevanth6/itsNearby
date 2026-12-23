@@ -44,8 +44,8 @@ describe("locale redirect middleware (ARC-07.1)", () => {
       "/c/:path*",
       "/legal/:path*",
       "/grievance",
-      "/kn/legal/:path*",
-      "/kn/grievance",
+      "/kn",
+      "/kn/:path*",
       "/:console([Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr]|[Aa][Dd][Mm][Ii][Nn])",
       "/:console([Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr]|[Aa][Dd][Mm][Ii][Nn])/:path*",
     ]);
