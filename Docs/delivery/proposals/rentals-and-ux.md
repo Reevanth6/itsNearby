@@ -1,6 +1,6 @@
 # Proposal: rental providers and the R0 UX revision
 
-**Status:** PROPOSED, awaiting owner decision. Not approved, not in the R0 backlog.
+**Status:** APPROVED by the owner for R0 (DEC-075, 2026-12-23): all of Parts A and B go in R0. Rows are in Docs/delivery/backlog.md. The draft IDs in ReqSec are still to be written.
 **Date:** 2026-12-23
 **Prepared as:** business analyst draft for the owner. The product owner review and the owner's decisions are still to come.
 

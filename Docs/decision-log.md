@@ -2,6 +2,14 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-075 Keep the R0 UX revision (ST-097) and the rental providers (ST-110 to ST-114) in R0   (2026-12-23)
+Status: APPROVED (by owner, "Keep all in R0", 2026-12-23)
+Question: The UX revision and the rental providers were proposed for R1 (or R2 for house and PG listings). Which release do they go in?
+Decision: All of them go in R0: ST-097 (UX revision, sub-stories a to d), ST-110 to ST-113 (rental offers, availability, result card and provider detail, search aliases and honest empty state), and ST-114 (PG and co-living business listings). The proposal's other defaults stand unless the owner changes them: availability is manual only; freshness window 1 day; no individual property listings; no booking or payment (INV-01); no private addresses (INV-03).
+Rationale / citations: owner, 2026-12-23. Proposal: Docs/delivery/proposals/rentals-and-ux.md (PR #191). Backlog rows added in Docs/delivery/backlog.md.
+Affects: DEC-071 (the pilot's scope and the 30 December go or no-go); the R0 story count; ST-114 conflicts with 08 §5 Q5 (no individual property listings, PGs as businesses only), so it is blocked until that question is decided and the lawyer confirms the registration rules (C1); DEC-072 (freshness 1 day is reused for availability).
+Revisit when: the 30 December go or no-go, if the R0 scope can't be met by then; or a lawyer or registration rule rules out ST-114 or a rental category.
+
 ## DEC-074 Sign-in codes: 300 a day in the pilot; WhatsApp may process phone numbers outside India   (2026-12-23)
 Status: APPROVED (by owner)
 Question: (1) ADR-07's daily cap stops everyone's sign-in once it is used up, also when someone does it on purpose
