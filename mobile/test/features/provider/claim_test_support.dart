@@ -54,6 +54,12 @@ Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Back at the claim screen's top, where its status and its last result are.
+Future<void> scrollToTop(WidgetTester tester) async {
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+  await tester.pumpAndSettle();
+}
+
 /// Withdraw, then the dialog's Withdraw.
 Future<void> withdraw(WidgetTester tester) async {
   await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Withdraw claim'));
@@ -76,7 +82,7 @@ void leaveToToday(WidgetTester tester) =>
 void expectFullWidthAction(WidgetTester tester, Finder action) {
   final size = tester.getSize(find.descendant(of: action, matching: find.byType(Material)).first);
   expect(size.height, greaterThanOrEqualTo(48));
-  final list = find.byType(ListView);
-  final padding = tester.widget<ListView>(list).padding!.horizontal;
-  expect(size.width, tester.getSize(list).width - padding);
+  final page = find.byType(SingleChildScrollView).first;
+  final padding = tester.widget<SingleChildScrollView>(page).padding!.horizontal;
+  expect(size.width, tester.getSize(page).width - padding);
 }

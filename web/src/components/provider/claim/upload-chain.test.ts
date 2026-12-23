@@ -306,6 +306,28 @@ describe("the scan (A8)", () => {
 });
 
 describe("the attach", () => {
+  it.each(["offline", "unavailable"])(
+    "says the file may be attached after %s (S-7)",
+    async (status) => {
+      claims.attachEvidence.mockResolvedValue({ status });
+      expect(await uploadEvidence(request(), context())).toMatchObject({
+        kind: "problem",
+        mayBeAttached: true,
+      });
+    },
+  );
+
+  it("says so when it is cancelled on its way (S-7)", async () => {
+    claims.attachEvidence.mockImplementation(() => {
+      task.abort();
+      return Promise.resolve({ status: "offline" });
+    });
+    expect(await uploadEvidence(request(), context())).toEqual({
+      kind: "aborted",
+      mayBeAttached: true,
+    });
+  });
+
   it.each([
     [{ status: "refused", code: "conflict" }, { kind: "claim-changed" }],
     [{ status: "refused", code: "invalid_state_transition" }, { kind: "claim-changed" }],

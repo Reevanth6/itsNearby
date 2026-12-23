@@ -858,7 +858,7 @@ Remove a story's section once its items are done.
 - **Each round of files has its own 5** (PROV-02.3, DEC-066): a DRAFT counts every file, an INFO_REQUESTED claim the
   files since the latest request, a REJECTED one the files since the rejection (`EvidenceRules.RoundStartedAtSql`,
   the latest history row into the claim's status). A claim can hold more than 5 files in all now; the web's and
-  Android's "n of 5" must count the round (slices w and a).
+  Android's "n of 5" count the round.
 - **A rejected claim takes files only while `appealable`**, and the appeal names them (`evidenceIds`, stored sorted
   in `claim_appeals.evidence_ids`, migration 0066). The server hashes the raw body for idempotency, so the clients
   must send the ids sorted and key an attempt on the reason and the ids (design §4.7).
@@ -871,8 +871,7 @@ Remove a story's section once its items are done.
   the closing and the file's upload, security S-1), feed the P3 alert
   `claim-evidence-retention-late`; the job logs counts of busy claimants and held rows, never ids.
 - **The attach limit's `detail` text changed** ("One submission holds at most 5 evidence items…"). The web and
-  Android show their own copy for the `conflict` code, never `detail`; their "A claim holds at most 5 files" copy
-  changes with the per-round count in slices w and a.
+  Android show their own copy for the `conflict` code, never `detail`.
 - **Accepted for R0:** security S-3, attach and remove in a loop, two audit rows a cycle (DEC-067).
 - **Test data:** `ClaimRetentionTests`' `MoveAsync` and `ClaimSteps.DecideAsync` date the decision back but not the
   files, so with a decision in the past the claim's files count as added after it. Date the decision `TimeSpan.Zero`
@@ -887,10 +886,20 @@ Remove a story's section once its items are done.
 - **A claim ever rejected for `SUSPECTED_FRAUD` gives the claimant every file as `SUBMITTED`** (DEC-068, security
   S-5): `EvidenceRules.ClaimantStatusSql`, read from the history, as an appeal's decision replaces
   `decision_reason_code`. Any new read of `claim_evidence.status` for a claimant goes through it.
-- **Open, from the UX review of slice w:** W-UX8, an appeal or a reply sent while a file is still uploading goes
-  without that file, and an appeal can't be added to later; W-UX9, English fallbacks on a Kannada page carry no
-  `lang="en"` (every string deferred with `english…[…]`, not only these).
-- **Open:** Android (slice a).
+- **Open, from the UX review of slice w:** W-UX9, English fallbacks on a Kannada page carry no `lang="en"` (every
+  string deferred with `english…[…]`, not only these).
+- **What sends a claim's files waits for them (W-UX8, S-7, both clients):** Submit, a reply and an appeal are off
+  while a file is added or removed **and until the claim is read again**; a cancel or a lost answer during the attach
+  also reads it (the file may have joined). If that read fails, the page and what was typed stay, nothing is sent and
+  a retry is offered. Web: `ClaimPanel`'s `isFilesBusy` (a count of uploads and removals, or `isReading`). Android:
+  `ClaimScreen`'s `_isUploading`, `_isRemoving` and the read's error.
+- **Android (slice a, `st-093-android`):** `ProviderClaim.newFiles` and `takesFiles` are the round, as the web's
+  `roundFiles`. The claim screen is a `SingleChildScrollView`, not a lazy list: a lazy one disposes a form out of
+  sight, and with it an upload or the end of a removal (S-8). `AppealScreen` watches `claimProvider`, so its count
+  follows the claim; the claim screen keeps the typed reason while the person goes back for a file. A `400` with
+  files sent means one is gone, as the text's length is checked first: the claim is read again.
+- **Not checked on a device:** where TalkBack's focus lands when a successful action removes the button that had it
+  (A-UX6); look at it in the tester's TalkBack pass.
 
 ### ST-054 Android provider mode (design reviewed, DEC-060; backend, m1, m2a, m2b1, m2b2 and m3a, m3b, the m2b fixes and m3c merged, #157, #161, #164, #167, #168, #170, #172, #173 and #175, 2026-12-22)
 

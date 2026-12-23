@@ -159,8 +159,15 @@ void main() {
 
     goOffline(app);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Write your appeal'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
 
-    final appeal = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send appeal'));
+    final appeal = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Write your appeal'),
+    );
     expect(appeal.onPressed, isNull);
     expect(find.text('Needs a connection'), findsOneWidget);
   });
@@ -224,4 +231,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a refused withdrawal is said in sight, though the button is far below (A-UX3)', (
+    tester,
+  ) async {
+    await openClaimScreen(
+      tester,
+      claim: claimDetailJson(status: 'INFO_REQUESTED'),
+      answers: {withdrawPath(): (_) => problem(503, 'unavailable')},
+    );
+    await withdraw(tester);
+
+    expect(find.text('Something went wrong. Try again.').hitTestable(), findsOneWidget);
+  });
 }

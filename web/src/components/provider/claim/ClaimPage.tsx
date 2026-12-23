@@ -22,7 +22,7 @@ import { ClaimPanel, ClaimSummary } from "./ClaimPanels";
 export function ClaimPage({ claimId }: { claimId: string }) {
   const { session } = useProviderLocale();
   const userId = session.user?.id ?? null;
-  const { read, reload, replace } = useClaim(claimId, userId);
+  const { read, isReading, hasReloadFailed, reload, replace } = useClaim(claimId, userId);
   return (
     <>
       <PlainHeader hasHomeLink />
@@ -41,6 +41,8 @@ export function ClaimPage({ claimId }: { claimId: string }) {
           <ClaimView
             key={`${userId}:${claimId}`}
             claim={read.value}
+            isReading={isReading}
+            hasReloadFailed={hasReloadFailed}
             replace={replace}
             reload={reload}
           />
@@ -48,6 +50,11 @@ export function ClaimPage({ claimId }: { claimId: string }) {
       </main>
     </>
   );
+}
+
+/** A read that got no answer now and may later; a claim that is gone, or a sign-out, isn't one. */
+function isPassing(read: ClaimsOutcome<Claim>): boolean {
+  return read.status !== "found" && read.status !== "not-found" && read.status !== "signed-out";
 }
 
 /** A read's refusal as slice b's notice says it: 403/404 one message, the rest a retry. */
@@ -59,20 +66,36 @@ function readRefusalOf(read: Exclude<ClaimsOutcome<Claim>, { status: "found" }>)
 /**
  * API-40.21's item, read again for another claim or person; a late answer is dropped. A reload of
  * the same claim keeps the page until the answer comes (UX U49): its lines ("Added", "File
- * removed") stay to be read out, and focus stays where it was.
+ * removed") stay to be read out, and focus stays where it was. `isReading` is true meanwhile: the
+ * files shown may not be the claim's (ST-093, W-UX8). A reload that gets no answer keeps the page
+ * and what is typed there (`hasReloadFailed`), still reading as far as sending goes.
  */
 function useClaim(claimId: string, userId: string | null) {
   const [read, setRead] = useState<ClaimsOutcome<Claim> | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [isReading, setIsReading] = useState(false);
+  const [hasReloadFailed, setHasReloadFailed] = useState(false);
+  const hasClaim = useRef(false);
   const readFor = useRef<string | null>(null);
   useEffect(() => {
     const key = `${userId}:${claimId}`;
-    if (readFor.current !== key) setRead(null);
+    if (readFor.current !== key) {
+      setRead(null);
+      hasClaim.current = false;
+    }
     readFor.current = key;
     if (userId === null) return;
     let isCurrent = true;
     void readClaim(claimId).then((next) => {
-      if (isCurrent) setRead(next);
+      if (!isCurrent) return;
+      if (hasClaim.current && isPassing(next)) {
+        setHasReloadFailed(true);
+        return;
+      }
+      hasClaim.current = next.status === "found";
+      setRead(next);
+      setIsReading(false);
+      setHasReloadFailed(false);
     });
     return () => {
       isCurrent = false;
@@ -80,14 +103,30 @@ function useClaim(claimId: string, userId: string | null) {
   }, [claimId, userId, reloads]);
   return {
     read,
-    reload: () => setReloads((count) => count + 1),
-    replace: (next: Claim) => setRead({ status: "found", value: next }),
+    isReading,
+    hasReloadFailed,
+    reload: () => {
+      setIsReading(true);
+      setHasReloadFailed(false);
+      setReloads((count) => count + 1);
+    },
+    replace: (next: Claim) => {
+      setRead({ status: "found", value: next });
+      setIsReading(false);
+      setHasReloadFailed(false);
+    },
   };
 }
 
-type ViewProps = { claim: Claim; replace: (next: Claim) => void; reload: () => void };
+type ViewProps = {
+  claim: Claim;
+  isReading: boolean;
+  hasReloadFailed: boolean;
+  replace: (next: Claim) => void;
+  reload: () => void;
+};
 
-function ClaimView({ claim, replace, reload }: ViewProps) {
+function ClaimView({ claim, isReading, hasReloadFailed, replace, reload }: ViewProps) {
   const { locale } = useProviderLocale();
   const summary = useRef<HTMLDivElement>(null);
   // U56: offline, every action is disabled; this says why, once, above them all (§12).
@@ -120,7 +159,14 @@ function ClaimView({ claim, replace, reload }: ViewProps) {
       </div>
       <p role="status">{statusLine === null ? "" : tp(locale, statusLine)}</p>
       {!isOnline && <p>{tp(locale, "wp.common.offline")}</p>}
-      <ClaimPanel claim={claim} onActed={acted} onReload={reload} />
+      {hasReloadFailed && (
+        <ProviderRefusalNotice
+          refusal={{ status: "unavailable" }}
+          returnTo={claimPath(claim.id)}
+          onRetry={reload}
+        />
+      )}
+      <ClaimPanel claim={claim} isReading={isReading} onActed={acted} onReload={reload} />
       <Timeline claim={claim} locale={locale} />
     </>
   );
