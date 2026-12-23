@@ -37,7 +37,8 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
                is_restricted AS isRestricted, is_directory_only AS isDirectoryOnly,
                are_reviews_enabled AS areReviewsEnabled, review_dimensions AS reviewDimensions,
                are_promotions_allowed AS arePromotionsAllowed,
-               are_batches_allowed AS areBatchesAllowed
+               are_batches_allowed AS areBatchesAllowed,
+               is_closed_to_businesses AS isClosedToBusinesses
         FROM taxonomy.category_profiles;
 
         SELECT category_id AS categoryId, key, data_type AS dataType, unit, enum_values AS enumValues,

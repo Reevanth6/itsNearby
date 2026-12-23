@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-078 The product owner is the Grievance Officer   (2026-12-23)
+## DEC-079 The product owner is the Grievance Officer   (2026-12-23)
 Status: APPROVED (by owner)
 Question: Who is the Grievance Officer (LEG-01), and who answers a locked person's request for their data or for deletion?
 Decision: The product owner, for both, until they name someone else.
@@ -12,6 +12,24 @@ to publish are given. The repository is public, so the name, email and address g
 address that LEG-01 asks for: it is to be added before the pilot.
 Affects: launch row C2; `Docs/ops/runbooks/locked-account-data-rights.md`; the legal pages, the Terms and Android's Legal screen.
 Revisit when: the lawyer objects, or someone else joins to answer grievances.
+
+## DEC-078 ST-064: seventeen categories are closed to businesses for the pilot   (2026-12-23)
+Status: APPROVED (by owner, 2026-12-23: "Agree to all", then "Go with your recommendation" on item 4)
+Question: `Docs/design/ST-064-category-rules.md` §8, three questions; and banks, from the code review (C-4).
+Decision:
+1. No business can enter a category whose 08 §5 rule isn't built: clinics & doctors (with its six kinds), hospitals, AYUSH
+   (Q2); real-estate agents (Q5); home tutors, nannies, elder care, maids, cooks, personal drivers (Q6); spa & massage
+   (Q8); home-made food (Q9); money exchange, gold loan (Q11); RTO and other documentation agents (Q13). The credential
+   check is built after the pilot starts. Until then no real business of these kinds can join.
+2. Eye clinics, physiotherapy, diagnostic labs, home nursing and counselling stay open in the pilot, by invitation; the
+   lawyer is asked which need a registration.
+3. Seeded listings (ST-083) don't include closed categories until they can be claimed.
+4. Banks & ATMs are closed to businesses too, so no false bank is verified. 08 §5 Q11 has them as our own unclaimed
+   listings, so they are item 3's exception: seeded, and not claimable.
+Rationale / citations: 08 §5; DEC-071's launch list, item 5 ("invite no one from those categories instead"). A verified
+business could add any category, so a check at verification alone was no protection.
+Affects: ST-064, ST-083, ST-114 (PGs stay as they are); the lawyer's list (C1).
+Revisit when: a category's rule is built (one row opens it), or the pilot turns away businesses worth having.
 
 ## DEC-077 PG and co-living are business listings; the UX design is guided by the owner during ST-097   (2026-12-23)
 Status: APPROVED (by owner, 2026-12-23: "PG and co living can be business listing. UX PART i will guide during the story")

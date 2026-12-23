@@ -850,6 +850,21 @@ Remove a story's section once its items are done.
 
 ### ST-081 find and suspend (slices 1 and 2 of 3 built, 2026-12-23)
 
+### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)
+
+- **A category is closed to businesses by its profile row** (`is_closed_to_businesses`, migration 0069; NULL inherits).
+  Opening one is an UPDATE in a new migration, seen within `Taxonomy:CacheSeconds`. A test lists the 23 closed ones, and
+  another refuses a category that needs a credential and is open.
+- **Every way a business gets a category goes through `ClosedCategories`** (draft, profile PATCH, claim submit, approval). A
+  new one must call it too. The PATCH checks only what it adds, so a business already in a closed category stays editable.
+- **The refusal's text is English in every language** and names the category; a client keys on `category_closed`. A category no
+  longer shown is named by its id, so staff can find the row to fix.
+- **Tests that need a business in a closed category insert the row by SQL**, as `ClosedCategoryTests.EnterAsync` does.
+- **Migration 0069, not 0068:** ST-081's branch has 0068. The previous release ignores the new column.
+- Still open: slices a and b (credentials), after the pilot starts.
+
+### ST-081 find and suspend (slice 1 of 3 built, 2026-12-23)
+
 - **Slice 1 (built): a suspended business or branch takes no provider write** (J04, DEC-076): `422
   invalid_state_transition` with `ProviderRefusals.Suspended`, checked under the locks. A write that locks through
   `BranchAccess` or `OfferAccess` gets it for free; one that locks a business by itself checks `ScopedBusiness.IsSuspended`.
@@ -858,7 +873,8 @@ Remove a story's section once its items are done.
 - **Slice 2 (built): admins suspend and lock** (API-90.14, 90.15). A new change of this kind asks `IStaffEnforcement` first, in its
   own transaction, and returns without a commit on every later refusal, so the grant comes back.
 - **A test that suspends by SQL sets `suspended_from_status` too** (0068's CHECK): use `Suspensions.OfBusiness`.
-- **Migration 0068 changed while the branch was open:** recreate a local database that ran an earlier one.
+- **Migration 0068 changed while the branch was open, and 0069 reached main first:** recreate a local database that ran an
+  earlier 0068, or 0069 without it.
 - **For ST-086** (03 §3.1, §3.2): `businesses.suspended_from_*`, `identity.staff_user_lookups`.
 - **`IAuditReads` is for staff pages alone:** its codes and notes never go in an owner's or a customer's answer.
 - **Don't suspend a real business before slice 3:** the web

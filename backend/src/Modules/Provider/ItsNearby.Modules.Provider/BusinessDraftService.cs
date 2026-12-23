@@ -17,7 +17,7 @@ public sealed record CreateBusinessOutcome(BusinessDto? Created, IReadOnlyList<D
 /// draft or not, is <see cref="BusinessProfileService"/>'s (API-40.1, API-40.4; ST-053 slice b0).
 /// </summary>
 public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchVocabularySource vocabularySource,
-    IIdGenerator ids, OutboxWriter outbox)
+    IIdGenerator ids, OutboxWriter outbox, ClosedCategories closedCategories)
 {
     private const string BusinessAggregate = "Business";
 
@@ -63,6 +63,8 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
             request.LegalName, primaryCategoryId, request.CategoryIds ?? [], request.Description, request.Website),
             vocabulary);
         if (!fields.IsSuccess) return new(null, null, fields.Error);
+        if ((await closedCategories.ReadAsync(ct)).RefusalOf(fields.Value.CategoryIds) is { } closed)
+            return new(null, null, closed);
 
         await using var connection = await database.OpenAsync(ct);
         var duplicates = await DuplicateFinder.FindAsync(connection,

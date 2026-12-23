@@ -31,7 +31,7 @@ public sealed class OfferDtosTests
     private static CategoryRuleBook Book(CategoryRules? rules) => new(_ => rules, DefaultWindows);
 
     private static CategoryRules Rules(bool isStockTracked, TimeSpan priceWindow) =>
-        new(Category, "MIXED", ["FIXED"], isStockTracked, false, false, false, [],
+        new(Category, "Fans", "MIXED", ["FIXED"], isStockTracked, false, false, false, false, [],
             DefaultWindows with { PriceFreshFor = priceWindow });
 
     [Fact]

@@ -35,7 +35,8 @@ public sealed class TaxonomySnapshotTests
         AreReviewsEnabled = true,
         ReviewDimensions = [],
         ArePromotionsAllowed = true,
-        AreBatchesAllowed = false
+        AreBatchesAllowed = false,
+        IsClosedToBusinesses = false
     };
 
     [Fact]
@@ -194,7 +195,10 @@ public sealed class TaxonomySnapshotTests
             {
                 TypicalLocationType = "SERVICE_AREA_ONLY", ReviewDimensions = ["punctuality", "price_fairness"]
             },
-            Profile(Plumbing) with { AllowedPriceTypes = ["STARTING_AT", "QUOTE"], AreBatchesAllowed = true },
+            Profile(Plumbing) with
+            {
+                AllowedPriceTypes = ["STARTING_AT", "QUOTE"], AreBatchesAllowed = true, IsClosedToBusinesses = true
+            },
             Profile(TapRepair) with { TypicalLocationType = "HYBRID", IsStockTracked = true }
         ]);
 
@@ -208,6 +212,7 @@ public sealed class TaxonomySnapshotTests
         Assert.Equal("SERVICE_AREA_ONLY", plumbing.TypicalLocationType);
         Assert.False(plumbing.IsStockTracked); // the default
         Assert.True(tapRepair.AreBatchesAllowed); // ST-060, 08 G-3: from Plumbing
+        Assert.True(tapRepair.IsClosedToBusinesses); // ST-064: from Plumbing
     }
 
     [Fact]
@@ -306,6 +311,7 @@ public sealed class TaxonomySnapshotTests
     [InlineData(nameof(ProfileRow.ReviewDimensions))]
     [InlineData(nameof(ProfileRow.ArePromotionsAllowed))]
     [InlineData(nameof(ProfileRow.AreBatchesAllowed))]
+    [InlineData(nameof(ProfileRow.IsClosedToBusinesses))]
     public void A_default_profile_missing_a_field_fails_the_load(string field)
     {
         // ck_category_profiles_default_complete guards this; the load checks it too, once, instead of each request.
@@ -321,7 +327,8 @@ public sealed class TaxonomySnapshotTests
             nameof(ProfileRow.AreReviewsEnabled) => DefaultProfile with { AreReviewsEnabled = null },
             nameof(ProfileRow.ReviewDimensions) => DefaultProfile with { ReviewDimensions = null },
             nameof(ProfileRow.ArePromotionsAllowed) => DefaultProfile with { ArePromotionsAllowed = null },
-            _ => DefaultProfile with { AreBatchesAllowed = null }
+            nameof(ProfileRow.AreBatchesAllowed) => DefaultProfile with { AreBatchesAllowed = null },
+            _ => DefaultProfile with { IsClosedToBusinesses = null }
         };
 
         var error = Assert.Throws<InvalidOperationException>(() => Build(profiles: [incomplete]));
