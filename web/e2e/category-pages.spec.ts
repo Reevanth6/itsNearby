@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { isKannadaOffered, needsKannada, WIDEST_LOCALE } from "./languages";
 
 // ST-042 category pages, sitemap and robots.txt (SCR-WC-03/04, design §5 and §7, UX-WEB-01),
 // served from the fixtures of stub-api.mjs: three plumbers, one of them a service area, and the
@@ -35,7 +36,14 @@ test("the city page leads to its areas' pages (DEC-043)", async ({ page }) => {
   await expect(page.locator("ul.results > li")).toHaveCount(3);
 });
 
+test("the pair page names the locality", async ({ page }) => {
+  await page.goto("/en/c/plumbers/jayanagar");
+
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Jayanagar");
+});
+
 test("the pair page names the locality, in Kannada too", async ({ page }) => {
+  needsKannada();
   await page.goto("/kn/c/plumbers/jayanagar");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "kn");
@@ -52,7 +60,9 @@ test("an unknown category is a 404", async ({ page }) => {
   expect(response?.status()).toBe(404);
 });
 
-test("the sitemap lists profiles and category pages in both languages", async ({ request }) => {
+test("the sitemap lists profiles and category pages in each offered language", async ({
+  request,
+}) => {
   const index = await request.get("/sitemap.xml");
   expect(index.status()).toBe(200);
   const partUrls = [...(await index.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
@@ -62,13 +72,13 @@ test("the sitemap lists profiles and category pages in both languages", async ({
   const part = await (await request.get(new URL(partUrls[0]).pathname)).text();
   for (const path of [
     `/en${profileOf("sharma-hardware", "aa")}`,
-    `/kn${profileOf("ravi-plumbing", "cc")}`,
+    `/${WIDEST_LOCALE}${profileOf("ravi-plumbing", "cc")}`,
     "/en/c/plumbers",
-    "/kn/c/plumbers/jayanagar",
+    `/${WIDEST_LOCALE}/c/plumbers/jayanagar`,
   ]) {
     expect(part, path).toContain(`${path}</loc>`);
   }
-  expect(part).toContain('hreflang="kn-IN"');
+  expect(part.includes('hreflang="kn-IN"')).toBe(isKannadaOffered);
   expect((await request.get("/sitemaps/1.xml")).status()).toBe(404);
 });
 

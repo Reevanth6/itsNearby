@@ -17,8 +17,25 @@ void main() {
 
     expect(find.byType(CustomerHomeScreen), findsOneWidget);
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(materialApp.supportedLocales, [const Locale('en'), const Locale('kn')]);
     expect(materialApp.darkTheme?.brightness, Brightness.dark);
+  });
+
+  testWidgets('ST-096: the app is in English on a phone set to Kannada', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('kn', 'IN'), Locale('en', 'IN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final container = testContainer(FakeHttpAdapter());
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const app.ItsNearbyApp()),
+    );
+    await tester.pumpAndSettle();
+
+    final context = tester.element(find.byType(CustomerHomeScreen));
+    expect(Localizations.localeOf(context), const Locale('en'));
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).supportedLocales, [
+      const Locale('en'),
+    ]);
   });
 
   testWidgets('a start with a session kept sweeps the claim files a killed process left (S-9)', (

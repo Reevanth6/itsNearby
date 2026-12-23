@@ -848,6 +848,22 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-096 English only at launch (DEC-071, 2026-12-23)
+
+- **What people are offered is one setting; the Kannada code and copy stay.** Web: `NEXT_PUBLIC_LANGUAGES` at build,
+  English alone unless it is exactly `en,kn` (`lib/offered-locales.ts`). Android: `offeredLocales` in
+  `main.dart`. `locales`, `Locale` and `isLocale` still know both languages.
+- **New code that links, redirects to, pre-renders or indexes a language uses `offeredLocales`,** never `locales`.
+- **`/kn…` moves to `/en…` with a 307, not a 308:** browsers keep a 308, and Kannada is to come back. The legal and
+  grievance pages keep their 308, as they are English only for good (DEC-047).
+- **The unit tests offer both languages** (`vitest.setup.ts`; the app's `pumpApp`), so the Kannada code stays covered. What
+  ships is covered by `english-only.test.tsx`, `english-only.spec.ts` and `app_test`. A new string still needs its
+  Kannada key, which may be `english["…"]`.
+- **The e2e runs the build that ships:** tests of Kannada pages start with `needsKannada()` (`e2e/languages.ts`) and are
+  skipped; layout tests use `WIDEST_LOCALE`. For both languages, build and run with `NEXT_PUBLIC_LANGUAGES=en,kn`.
+- **Still in both languages:** place names and business names in the data, searches typed in Kannada, and the provider's
+  field for a Kannada name.
+
 ### ST-093 files in an appeal (design approved with changes, DEC-066; all merged: #178, #180, #186; IN_TEST)
 
 - **Open, from the architect hook reading slice a in BUG-023's merge of main (b5ea64f5, 2026-12-23)**, for its next change:

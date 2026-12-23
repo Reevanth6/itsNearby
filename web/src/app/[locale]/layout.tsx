@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
-import { isLocale, locales, t } from "@/lib/i18n";
+import { isLocale, t } from "@/lib/i18n";
+import { offeredLocales } from "@/lib/offered-locales";
 import "../globals.css";
 
 type LocaleLayoutProps = {
@@ -10,12 +11,12 @@ type LocaleLayoutProps = {
   params: Promise<{ locale: string }>;
 };
 
-// Only /en and /kn exist: any other locale is a 404 at the router, before layout code runs.
+// Only the offered languages exist: any other is a 404 at the router, before layout code runs.
 export const dynamicParams = false;
 
-// Pre-render both language trees (ARC-07.1).
+// Pre-render each offered language's tree (ARC-07.1, ST-096).
 export function generateStaticParams() {
-  return locales.map((locale) => ({ locale }));
+  return offeredLocales().map((locale) => ({ locale }));
 }
 
 export async function generateMetadata({

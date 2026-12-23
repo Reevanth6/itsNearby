@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { tp } from "@/lib/copy-provider";
 import { otherLocale, t } from "@/lib/i18n";
+import { isKannadaOffered } from "@/lib/offered-locales";
 import { PROVIDER_HOME_PATH } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 
@@ -27,10 +28,12 @@ export function SupportLink() {
 
 /**
  * The switch to the other language (U18), and whether the account was told. The status region is
- * always there and only its text changes, so screen readers announce it (U16).
+ * always there and only its text changes, so screen readers announce it (U16). Nothing while there
+ * is no other language to switch to (ST-096).
  */
 export function LanguageSwitch() {
   const { locale, isUnsaved, choose } = useProviderLocale();
+  if (!isKannadaOffered()) return null;
   const other = otherLocale(locale);
   return (
     <>
