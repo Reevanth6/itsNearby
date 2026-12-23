@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { needsKannada } from "./languages";
 
 // ST-022 (SCR-MC-12, DEC-011). The e2e server has no API (playwright.config.ts), so the category
 // pages show that they couldn't load; the unit tests cover the lists themselves.
@@ -15,9 +16,7 @@ test("the home offers All categories last, opening the category page", async ({ 
   await expect(page.getByText("We couldn't load categories. Try again shortly.")).toBeVisible();
 });
 
-test("searching within categories keeps the query and switching language keeps the page", async ({
-  page,
-}) => {
+test("searching within categories keeps the query", async ({ page }) => {
   await page.goto("/en/categories");
 
   await page.getByRole("textbox", { name: "Search categories" }).fill("plumber");
@@ -25,6 +24,11 @@ test("searching within categories keeps the query and switching language keeps t
 
   await expect(page).toHaveURL(/\/en\/categories\?q=plumber$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Categories matching “plumber”");
+});
+
+test("switching language keeps the page and its query", async ({ page }) => {
+  needsKannada();
+  await page.goto("/en/categories?q=plumber");
 
   await page.getByRole("link", { name: "ಕನ್ನಡ" }).click();
 

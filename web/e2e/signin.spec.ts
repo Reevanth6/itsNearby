@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { needsKannada } from "./languages";
 import {
   enterCode,
   GOOD_CODE,
+  english,
   kannada,
   requestCode,
   ScriptedApi,
@@ -49,6 +51,7 @@ test("a guest signs in from the home header and comes back signed in", async ({ 
 test("Kannada sign-in returns to the page the guest came from, query included", async ({
   page,
 }) => {
+  needsKannada();
   const api = new ScriptedApi();
   await api.attach(page);
   await page.goto(`/kn/signin?returnTo=${encodeURIComponent("/kn/search?q=plumber")}`);
@@ -74,14 +77,14 @@ test("a return link to another site lands on the home page instead", async ({ pa
 test("under-18s stay guests and no code is sent (LEG-02)", async ({ page }) => {
   const api = new ScriptedApi();
   await api.attach(page);
-  await page.goto("/kn/signin");
+  await page.goto("/en/signin");
 
-  await page.getByLabel(kannada.mobile).fill("9999900001");
-  await page.getByRole("checkbox", { name: kannada.legal }).check();
-  await page.getByRole("button", { name: kannada.send }).click();
+  await page.getByLabel(english.mobile).fill("9999900001");
+  await page.getByRole("checkbox", { name: english.legal }).check();
+  await page.getByRole("button", { name: english.send }).click();
 
   await expect(page.getByRole("status")).toContainText(
-    "ಖಾತೆ ತೆರೆಯಲು ನಿಮಗೆ 18 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ವಯಸ್ಸಾಗಿರಬೇಕು.",
+    "You need to be 18 or older to create an account.",
   );
   expect(api.calls).toEqual([]);
 });

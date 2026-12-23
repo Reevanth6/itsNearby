@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
+import { LOCALES, WIDEST_LOCALE } from "./languages";
 import { ScriptedApi, signedIn } from "./scripted-api";
 
 // ST-066 slice s1 (design §3; SCR-MC-07's catalog section): what a business sells, on its profile
@@ -74,7 +75,7 @@ test("S-2: a cursor in the list's own address is ignored", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(20);
 });
 
-for (const locale of ["en", "kn"] as const)
+for (const locale of LOCALES)
   for (const path of [profile, `${profile}/offers`])
     test(`axe finds nothing on /${locale}${path.replace(storefrontId, "…")}`, async ({ page }) => {
       await new ScriptedApi().attach(page);
@@ -88,7 +89,7 @@ const shops = [
   { state: "a closed business", id: "e2", en: /Permanently closed/, kn: /ಶಾಶ್ವತವಾಗಿ/ },
   { state: "offers that can't be read", id: "e3", en: /We couldn't load/, kn: /ತರಲಾಗಲಿಲ್ಲ/ },
 ];
-for (const locale of ["en", "kn"] as const) {
+for (const locale of LOCALES) {
   for (const { state, id, ...words } of shops)
     for (const page of ["", "/offers"])
       test(`axe finds nothing on ${state}, /${locale}${page}`, async ({ page: tab }) => {
@@ -109,12 +110,10 @@ for (const locale of ["en", "kn"] as const) {
 }
 
 for (const path of [profile, `${profile}/offers`])
-  test(`fits 360 px in Kannada at 200 % text: ${path.replace(storefrontId, "…")}`, async ({
-    page,
-  }) => {
+  test(`fits 360 px at 200 % text: ${path.replace(storefrontId, "…")}`, async ({ page }) => {
     await new ScriptedApi().attach(page);
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto(`/kn${path}`);
+    await page.goto(`/${WIDEST_LOCALE}${path}`);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.locator(".offer-card").first()).toBeVisible();
     expect(await pastTheWidth(page)).toEqual([]);
@@ -147,7 +146,7 @@ for (const who of ["a guest", "a signed-in customer"])
     }
     await api.attach(page);
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto(`/kn${profile}`);
+    await page.goto(`/${WIDEST_LOCALE}${profile}`);
     const bar = page.locator(".contact-bar");
     await expect(bar.getByRole("link")).toHaveCount(isSignedIn ? 3 : 2);
     const heights: number[] = [];

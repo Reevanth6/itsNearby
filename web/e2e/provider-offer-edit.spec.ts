@@ -14,6 +14,7 @@ import {
   summary,
   type Watch,
 } from "./catalog-kit";
+import { needsKannada } from "./languages";
 import { signedIn, type Call } from "./scripted-api";
 
 // ST-053 slice e3a (design §43.11; S-82, S-102, S-105, S-110; D-E3; E3-UX4, E3-UX18): an owner
@@ -124,6 +125,7 @@ test("S-105, S-110: a catalog editor's edit page reads no branch or schedule", a
 test("E3-UX18: in Kannada at 200 % text, the stamp line and the 412 summary fit 360 px", async ({
   context,
 }) => {
+  needsKannada();
   const api = await signedInAs(context, ["OWNER"]);
   const kannada = signedIn("access-1");
   kannada.user.preferredLocale = "kn";
@@ -166,6 +168,7 @@ test("S-104: Change price opens the editor at the amount; the URL says nothing o
 test("E3-UX7: in Kannada at 200 % text, an ended row and the renew box fit 360 px", async ({
   context,
 }) => {
+  needsKannada();
   const api = await signedInAs(context, ["OWNER"]);
   const kannada = signedIn("access-1");
   kannada.user.preferredLocale = "kn";

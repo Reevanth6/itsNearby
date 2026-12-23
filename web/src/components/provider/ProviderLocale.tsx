@@ -11,12 +11,14 @@ import {
   type ReactNode,
 } from "react";
 import { restoreSession, useSession, type Session } from "@/lib/auth";
-import { isLocale, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
+import { isOfferedLocale } from "@/lib/offered-locales";
 import { saveLanguage } from "@/lib/provider-api";
 
 // The provider pages' language (ST-053 slice b; design §17.3, §20 U1; UX-I18N-01, NFR-11.4): the
 // account's language once the session is known; before sign-in the browser's (the first of
-// `kn` or `en` it lists); otherwise English. The admin console stays English (UX M1).
+// `kn` or `en` it lists); otherwise English. While Kannada isn't offered it is always English, also
+// for an account that chose Kannada (ST-096). The admin console stays English (UX M1).
 
 /** The page language, and a switch to the other one that is saved to the account when it can be. */
 export type ProviderLocaleState = {
@@ -36,11 +38,11 @@ export function useProviderLocale(): ProviderLocaleState {
   return state;
 }
 
-/** The first of Kannada or English the browser lists, else English. */
+/** The first offered language the browser lists, else English. */
 export function browserLocale(languages: readonly string[]): Locale {
   for (const language of languages) {
     const primary = language.toLowerCase().split("-")[0];
-    if (isLocale(primary)) return primary;
+    if (isOfferedLocale(primary)) return primary;
   }
   return "en";
 }
@@ -48,8 +50,9 @@ export function browserLocale(languages: readonly string[]): Locale {
 function resolve(session: Session, chosen: Locale | null): Locale | null {
   if (chosen !== null) return chosen;
   if (session.status === "unknown") return null;
-  // An account language this page doesn't know falls back as a guest's does (§12 M1, UX §26 U25).
-  if (session.status === "guest" || !isLocale(session.user.preferredLocale)) {
+  // An account language this page doesn't know, or doesn't offer, falls back as a guest's does (§12
+  // M1, UX §26 U25).
+  if (session.status === "guest" || !isOfferedLocale(session.user.preferredLocale)) {
     return browserLocale(navigator.languages);
   }
   return session.user.preferredLocale;

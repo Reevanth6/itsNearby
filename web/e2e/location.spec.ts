@@ -139,12 +139,12 @@ test("asks for an area when it is unknown: there is no default (owner, DEC-016)"
   page,
 }) => {
   await scriptApi(page, { approximate: { locality: null, attribution: null } });
-  await page.goto("/kn");
+  await page.goto("/en");
 
-  await expect(chip(page)).toHaveAccessibleName("ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಹುಡುಕುವ ಸ್ಥಳ");
+  await expect(chip(page)).toHaveAccessibleName(/Choose your area/);
   await chip(page).click();
-  await expect(page.getByRole("searchbox", { name: "ಪ್ರದೇಶವನ್ನು ಹುಡುಕಿ" })).toBeVisible();
-  await expect(page.getByText(/ಬೆಂಗಳೂರು ಕೇಂದ್ರ/)).toHaveCount(0);
+  await expect(page.getByRole("searchbox", { name: "Search for an area" })).toBeVisible();
+  await expect(page.getByText(/Bengaluru cent(re|er)/)).toHaveCount(0);
 });
 
 test("the open picker fits a phone's width", async ({ page }) => {
