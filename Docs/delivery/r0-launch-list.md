@@ -1,8 +1,8 @@
 # R0 launch list: what must be done, what can wait
 
-Status: **PROPOSED (2026-12-23), for the owner's approval.** Nothing in the backlog's order or scope changes until then.
+Status: **APPROVED (owner, 2026-12-23, DEC-071).** The plan to try for 1 January is §6.
 Sources: [backlog](backlog.md), [launch-readiness](../launch-readiness.md), `Docs/decision-log.md`, the code on `main`
-at 6099bab7. Requirements marked P0 block launch (01, "Priority"), so each P0 story put in §3 needs a written decision.
+at 6099bab7. Requirements marked P0 block launch (01, "Priority"); DEC-071 is the written exception for those in §3.
 
 ## 1. The date
 
@@ -16,10 +16,9 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 - the Play Store: a personal developer account opened after 2023-11-13 needs a closed test of 12 testers for 14 days
   in a row first (`Docs/marketing/strategy.md` §12, no. 6).
 
-**Proposal:** two steps, each with its own gate and no fixed date until the outside items have dates.
+**Decided:** two steps, each with its own gate.
 
-1. **Closed pilot:** invited providers in one area. It needs the owner's decision (marketing strategy §12, no. 3,
-   not answered yet), with its three conditions: listing built and tested, the lawyer's sign-off on the notice and the
+1. **Closed pilot:** invited providers in one area, on three conditions (marketing strategy §12, no. 3): listing built and tested, the lawyer's sign-off on the notice and the
    terms (C5), and the security review of how evidence is handled.
 2. **Public launch:** when `launch-readiness.md` reads READY.
 
@@ -29,9 +28,10 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 
 | # | Work | Pilot | Why |
 |---|---|---|---|
-| 1 | **New story: send real sign-in codes on WhatsApp** (DEC-061) | yes | **No story covers it.** The only sender in the code is the test one, and the API and the worker refuse to start in production with a test adapter (`AdapterRegistration`, ARC-06.3). Push has the same gap: nothing uses it in R0, so it only needs an "off" setting. Needs the provider chosen (Interakt or Gupshup) |
+| 1 | **ST-094** Send real sign-in codes on WhatsApp (DEC-061) | yes | The only sender in the code is the test one, and the API and the worker refuse to start in production with a test adapter (`AdapterRegistration`, ARC-06.3). Push has the same gap: nothing uses it in R0, so it only needs an "off" setting. Needs the provider chosen (Interakt or Gupshup) |
 | 2 | ST-084 Staging on DigitalOcean, deploys, rollback | yes | Nothing runs outside a developer's computer. The Terraform is a skeleton, and D1, D2, D6 to D8 and A5 wait for it |
-| 3 | **New story: backups and a restore drill** (or a named part of ST-084) | yes | D1 has no story |
+| 3 | **ST-095** Backups and a restore drill | yes | D1 had no story |
+| 3a | **ST-096** Hide Kannada: the language switch, `/kn` pages and Kannada text | yes | DEC-071: English only |
 | 4 | ST-066 A shop's products and services on its page | yes | Search shows them, but the shop's page doesn't (DEC-069) |
 | 5 | ST-064 Category rules: the credentials | yes | Offers are already refused in restricted and directory-only categories. The credential a category requires (a medical registration, RERA, FSSAI; 08 §5 Q2, Q5, Q8, Q9) is stored and not checked at verification. For the pilot, invite no one from those categories instead |
 | 6 | ST-081, trimmed: find a user or business, and suspend it | yes | Without it there is no way to stop a fraudulent listing or a stolen account. Feature flags and taxonomy editing can wait |
@@ -71,12 +71,34 @@ The slow ones first, as each holds up something above.
 6. **People:** a Grievance Officer, and who moderates, answers support and is on call (C2, D5).
 7. **Pilot area:** the marketing plan proposes Jayanagar (OD-02, A8).
 
-## 5. Decisions asked for
+## 5. Decisions (all approved, DEC-071)
 
-1. Drop the 1 January public date and go in two steps: closed pilot, then public launch (§1).
-2. Approve the "can wait" list (§3).
-3. Add the two missing stories: WhatsApp sign-in codes, and backups (§2, items 1 and 3).
-4. **Kannada:** DEC-031 puts it aside, but A3, A6, C4 and C5 still require it. Either take it out of the launch rows,
-   or keep it as a launch condition. Recommended: launch in English, and hide Kannada until it is ready.
+1. A closed pilot first, then the public launch; the public launch has no fixed date.
+2. The "can wait" list (§3).
+3. The missing stories: ST-094 and ST-095, with ST-096 for no. 4.
+4. English only at launch; Kannada hidden.
 
-Once approved, the answers go in the decision log, and the backlog's order and the launch tracker follow.
+## 6. Can anything go live on 1 January?
+
+| Version | 1 January? | Why |
+|---|---|---|
+| Full public launch, web and Android | **No** | The outside items of §1. If Google's 14-day test applies, Android can't be public before 6 January even if the test began on 23 December |
+| **Pilot: invited shops and customers, web only** | **Possible, if every row below is met** | A small group, nothing advertised |
+| Public web without sign-in | Not recommended | A guest can't see a phone number or directions (ADR-12), so a visitor could find a shop and not reach it |
+
+What the pilot needs, and by when. A row missed moves the pilot; it isn't waived.
+
+| By | Who | What |
+|---|---|---|
+| 24 Dec | Owner | The WhatsApp provider account opened and Meta's business verification submitted; the lawyer engaged and given the drafts; the DigitalOcean and Cloudflare accounts with billing; the domain's DNS |
+| 28 Dec | Developer | ST-094, ST-084's pilot part, ST-095, ST-096, ST-066 on the web, suspend (ST-081), alerts and error reports, deployed on staging |
+| 29 Dec | Owner | Meta's verification and the sign-in template approved; the lawyer's sign-off on the notice and terms (C5); a Grievance Officer named (C2) |
+| 30 Dec | Owner and tester | The sign-in, list a shop, search and call journeys pass on staging; a restore has worked; **go or no-go** |
+
+**The main risk is WhatsApp.** Meta starts a new business at 250 messages a day and raises it after verifying the
+business, with no stated time ([Meta, messaging
+limits](https://developers.facebook.com/documentation/business-messaging/whatsapp/messaging-limits)). A WhatsApp
+partner, 360dialog, says sign-in code templates need that verification and a limit of 2,000 a day
+([360dialog](https://docs.360dialog.com/docs/resources/authentication-messages)); Meta's own template page doesn't
+say so. Ask the provider this first: "Can a newly verified business send authentication templates, and how long does
+verification take?" SMS is no faster: it needs DLT registration (DEC-061).
