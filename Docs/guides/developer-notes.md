@@ -850,7 +850,7 @@ Remove a story's section once its items are done.
 
 ### ST-081 find and suspend (slice 1 of 3 built, 2026-12-23)
 
-- **Slice 1 (built): a suspended business or branch takes no provider write** (J04, DEC-075): `422
+- **Slice 1 (built): a suspended business or branch takes no provider write** (J04, DEC-076): `422
   invalid_state_transition` with `ProviderRefusals.Suspended`, checked under the locks. A write that locks through
   `BranchAccess` or `OfferAccess` gets it for free; one that locks a business by itself checks `ScopedBusiness.IsSuspended`.
 - **A new `/v1/provider` write endpoint fails `Every_provider_write_endpoint_is_named_as_refused_or_open`** until it is
@@ -2133,7 +2133,7 @@ Remove a story's section once its items are done.
     PUBLISHED branch, so that test grants its creator OWNER first. Move it to the base class when it changes next.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
-  - **An owner can't archive a branch staff SUSPENDED** (DEC-075, which replaced DEC-051 item 4). ST-081's Business 360
+  - **An owner can't archive a branch staff SUSPENDED** (DEC-076, which replaced DEC-051 item 4). ST-081's Business 360
     still shows an archived branch's history (DEC-053).
   - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
     and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.

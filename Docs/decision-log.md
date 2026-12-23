@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-075 ST-081: suspending a shop and locking a person   (2026-12-23)
+## DEC-076 ST-081: suspending a shop and locking a person   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-081-find-and-suspend.md` §9, and one change to DEC-051.
 Decision:
@@ -16,6 +16,14 @@ would itself say "fraud". (3) With the day's messages used up (DEC-074) or the p
 (4) Archiving deletes the private address and clears the review flags, which staff may need.
 Affects: ST-081; 01 §1.3, API-90.14 and API-90.15 (the step-up), SM-04's "any → ARCHIVED", for ST-086.
 Revisit when: the pilot's first suspension, or an owner asks why and support can't answer.
+
+## DEC-075 Keep the R0 UX revision (ST-097) and the rental providers (ST-110 to ST-114) in R0   (2026-12-23)
+Status: APPROVED (by owner, "Keep all in R0", 2026-12-23)
+Question: The UX revision and the rental providers were proposed for R1 (or R2 for house and PG listings). Which release do they go in?
+Decision: All of them go in R0: ST-097 (UX revision, sub-stories a to d), ST-110 to ST-113 (rental offers, availability, result card and provider detail, search aliases and honest empty state), and ST-114 (PG and co-living business listings). The proposal's other defaults stand unless the owner changes them: availability is manual only; freshness window 1 day; no individual property listings; no booking or payment (INV-01); no private addresses (INV-03).
+Rationale / citations: owner, 2026-12-23. Proposal: Docs/delivery/proposals/rentals-and-ux.md (PR #191). Backlog rows added in Docs/delivery/backlog.md.
+Affects: DEC-071 (the pilot's scope and the 30 December go or no-go); the R0 story count; ST-114 conflicts with 08 §5 Q5 (no individual property listings, PGs as businesses only), so it is blocked until that question is decided and the lawyer confirms the registration rules (C1); DEC-072 (freshness 1 day is reused for availability).
+Revisit when: the 30 December go or no-go, if the R0 scope can't be met by then; or a lawyer or registration rule rules out ST-114 or a rental category.
 
 ## DEC-074 Sign-in codes: 300 a day in the pilot; WhatsApp may process phone numbers outside India   (2026-12-23)
 Status: APPROVED (by owner)
@@ -399,7 +407,7 @@ Decision:
 2. **Fixed reason codes:** unpublish `TEMPORARILY_CLOSED`, `UPDATING_DETAILS`, `OTHER`; archive
    `CLOSED_PERMANENTLY`, `MOVED`, `DUPLICATE`, `OTHER`. Audited; no free text.
 3. **The phone flag doesn't block publishing;** a location under review still does (design §5).
-4. *(Replaced by DEC-075 item 4.)* **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
+4. *(Replaced by DEC-076 item 4.)* **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
    SM-04's "any → ARCHIVED" stands as built. The archived rows stay as history for staff (PROV-04.3).
 Rationale / citations: owner, 2026-12-17, on the recommendations. API-40.13, API-40.14, SM-04, 01 §4.5, ST-083.
 Affects: ST-051 slice 4 (design §16), ST-083 (publishes unclaimed listings unverified), ST-053 and ST-054 (the

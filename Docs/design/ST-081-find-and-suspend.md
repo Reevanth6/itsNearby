@@ -1,7 +1,7 @@
 # ST-081 Find and suspend: design (the part R0 needs)
 
 Status: APPROVED WITH CHANGES (architect and security-privacy, one combined review, 2026-12-23; all taken, §11). The
-owner agreed to §9 and to §4.1's change of DEC-051 (DEC-075). Slice 1 is built. Scope from DEC-071: find a business or a person, suspend and lock, and undo both. Requirements:
+owner agreed to §9 and to §4.1's change of DEC-051 (DEC-076). Slice 1 is built. Scope from DEC-071: find a business or a person, suspend and lock, and undo both. Requirements:
 OPS-01, OPS-01.1 to OPS-01.4, RPT-02.3, J04; 02 UX-AD-03, UX-AD-05, SCR-AD-13, SCR-AD-14; 03 API-90.14, API-90.15, SM-03,
 SM-04, ARC-05; DEC-040, DEC-053, DEC-056. **Not here, so ST-081's row stays open:** feature flags, taxonomy editing, the
 audit log viewer, staff roles from the console, and the rest of Business 360 (location and contact history, private
@@ -25,7 +25,7 @@ addresses).
   only (API-90.14, 90.15; 01's role matrix). A new admin-only policy, and the role is checked again inside the change's
   transaction, before its grant is spent.
 - **A code from the authenticator app for every change, not a code by message** (a departure from 01 §1.3 and API-90.14/15;
-  the owner's decision, DEC-075). A message goes out on WhatsApp: with the day's codes used up (ST-094) or the provider down, no
+  the owner's decision, DEC-076). A message goes out on WhatsApp: with the day's codes used up (ST-094) or the provider down, no
   admin could suspend anyone, and using them up would be the way to prevent it. The authenticator needs nothing outside, and
   can't be taken over with a SIM.
   - `POST /v1/admin/auth/totp/step-up { code }` → `{ stepUpToken, expiresAt }`, a grant like those that exist, for the
@@ -99,7 +99,7 @@ addresses).
   told the look-up failed instead of the suspension. Nothing is written.
 - The suspension is told before a stale version, so the owner isn't sent to read again first; a live status queued on a
   phone is still told that it is stale first (ST-054 design §9.2).
-- This changes DEC-051 item 4 (DEC-075): an owner can no longer archive a branch that staff suspended, as that deletes its
+- This changes DEC-051 item 4 (DEC-076): an owner can no longer archive a branch that staff suspended, as that deletes its
   private address and clears its review flags.
 
 ## 5. Locking a person
@@ -145,7 +145,7 @@ case shows the account's status. If someone is locked between an approval and th
 | A claim is approved on a suspended business | It stays suspended |
 | The previous release during the deploy | It neither blocks the owner's writes nor knows the new columns. Suspend once every replica has this release |
 
-## 9. For the owner (all agreed, 2026-12-23: DEC-075)
+## 9. For the owner (all agreed, 2026-12-23: DEC-076)
 
 1. The one sentence a suspended owner sees (§7).
 2. Locking a person leaves their shops up (§5).
