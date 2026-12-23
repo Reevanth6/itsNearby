@@ -1,10 +1,13 @@
-# Launch readiness tracker: R0 (target 2027-01-01)
+# Launch readiness tracker: R0 (public launch; no fixed date, DEC-071)
 
 **Rule (product owner, 2026-11-27):** itsNearby launches **only when every item below is `DONE` with evidence**, including legal/privacy sign-off. No item may be skipped or waived without a written decision by the product owner in `Docs/decision-log.md`.
+**Closed pilot first (DEC-071):** it may run in production before READY, on the conditions and the dates of
+[delivery/r0-launch-list.md](delivery/r0-launch-list.md) §1 and §6. **English only:** where A3, A6, C4 or C5 ask for
+Kannada, English is enough for this launch.
 Source checklist: `ReqSec/05 §11` (V1) plus the legal items in `ReqSec/05 §4.1`. Keep both in sync.
 
 Status values: `NOT_STARTED` · `IN_PROGRESS` · `DONE` (with evidence link) · `BLOCKED`
-Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-12 (ST-034); D6 added 2026-12-14 (DEC-039).
+Overall status: **NOT READY** (0 / 28 done). Last reviewed: 2026-12-01 (B4 added, DEC-007); A5 updated 2026-12-12 (ST-034); D6 added 2026-12-14 (DEC-039).
 
 ## A. Product and quality
 
@@ -45,7 +48,7 @@ Overall status: **NOT READY** (0 / 24 done). Last reviewed: 2026-12-01 (B4 added
 
 | # | Item | Owner role | Status | Evidence |
 |---|---|---|---|---|
-| D1 | Backup + restore drill meets RPO ≤ 1 h / RTO ≤ 4 h | DevOps | NOT_STARTED | |
+| D1 | Backup + restore drill meets RPO ≤ 1 h / RTO ≤ 4 h | DevOps | NOT_STARTED | ST-095 |
 | D2 | Rollback tested: API, web, DB migration, mobile staged-rollout halt | DevOps | NOT_STARTED | |
 | D3 | Availability instrumentation, alerts and cost alarms live | DevOps | NOT_STARTED | |
 | D4 | Runbooks: OTP outage, impersonation, leaked private location, bad import, index drift, cost spike | DevOps | NOT_STARTED | |
