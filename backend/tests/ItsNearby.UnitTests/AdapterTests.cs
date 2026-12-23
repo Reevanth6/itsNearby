@@ -31,6 +31,35 @@ public sealed class AdapterTests
     }
 
     [Fact]
+    public async Task Push_can_be_switched_off_and_then_sends_nothing()
+    {
+        // ST-094: R0 has no push, and Production refuses a fake.
+        var services = new ServiceCollection().AddLogging();
+
+        services.AddItsNearbyAdapters(PushOff(), new TestHostEnvironment(Environments.Staging));
+        using var provider = services.BuildServiceProvider();
+        var push = provider.GetRequiredService<IPushSender>();
+        var result = await push.SendAsync("token", "android", "Title", "Body", new Dictionary<string, string>(),
+            CancellationToken.None);
+
+        Assert.IsType<OffPushSender>(push);
+        Assert.False(result.Accepted);
+    }
+
+    [Fact]
+    public void With_push_off_production_still_refuses_the_fake_sign_in_codes()
+    {
+        // Until slice 2's real sender, neither host starts in Production; push is no longer a reason.
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
+            .AddItsNearbyAdapters(PushOff(), new TestHostEnvironment(Environments.Production)));
+
+        Assert.Contains("'Otp'", error.Message);
+    }
+
+    private static IConfiguration PushOff() => new ConfigurationBuilder().AddInMemoryCollection(
+        new Dictionary<string, string?> { ["Adapters:Push:Provider"] = "Off" }).Build();
+
+    [Fact]
     public void Db_ip_is_the_ip_geolocator_when_configured()
     {
         // DEC-013: DB-IP Lite is the one real vendor adapter so far.

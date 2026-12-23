@@ -16,7 +16,7 @@ enum NoticeMessage {
   codeExpired,
   attemptsUsed,
   rateLimited,
-  smsFailed,
+  codeSendFailed,
   accountUnavailable,
   network,
   generic,
@@ -50,7 +50,7 @@ class SignInNotice {
       NoticeMessage.codeExpired => strings.codeExpired,
       NoticeMessage.attemptsUsed => strings.attemptsUsed,
       NoticeMessage.rateLimited => strings.rateLimited(secondsLeft),
-      NoticeMessage.smsFailed => strings.smsFailed,
+      NoticeMessage.codeSendFailed => strings.codeSendFailed,
       NoticeMessage.accountUnavailable => strings.accountUnavailable,
       NoticeMessage.network => strings.networkError,
       NoticeMessage.generic => strings.genericError,
@@ -89,7 +89,7 @@ SignInOutcome explain(ApiProblem problem, SignInRequest request, int wrongCodeCo
           null => _defaultWait,
         },
       ),
-      'dependency_unavailable' => const SignInOutcome(SignInNotice(NoticeMessage.smsFailed)),
+      'dependency_unavailable' => const SignInOutcome(SignInNotice(NoticeMessage.codeSendFailed)),
       'validation_failed' => SignInOutcome(
         request == SignInRequest.send
             ? const SignInNotice(NoticeMessage.invalidMobile, field: InvalidField.mobile)

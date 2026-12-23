@@ -29,7 +29,7 @@ Inputs:
 - Anomaly alerts: spikes in contact reveals (`GRIEVANCE_CONTACT_REVEALED`), evidence views, 403/404 on admin routes,
   failed staff sign-ins, unusual export or query volume.
 - A report from a user (a PRIVACY grievance), a staff member, a researcher or a vendor (DigitalOcean, Cloudflare,
-  the SMS provider).
+  the WhatsApp messaging provider and Meta).
 
 Then:
 1. Open an incident note `Docs/ops/incidents/<date>-<slug>.md` (private copy if it names people), with the time

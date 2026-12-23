@@ -7,7 +7,7 @@ import type { FactorRefusal } from "@/lib/staff-factor";
 /** Each refusal, said as what to do next. */
 export const FACTOR_MESSAGES: Readonly<Record<FactorRefusal, string>> = {
   "signed-out": "Your session has ended. Sign in again.",
-  "step-up-required": "Confirm it's you with a new SMS code, then try again.",
+  "step-up-required": "Confirm it's you with a new WhatsApp code, then try again.",
   "enrolment-code-invalid":
     "That set-up code isn't valid. It works once, for 24 hours: ask an admin for a new one.",
   "already-enrolled":
@@ -24,13 +24,13 @@ export const FACTOR_MESSAGES: Readonly<Record<FactorRefusal, string>> = {
   unavailable: "We couldn't reach itsNearby. Check your connection and try again.",
 };
 
-/** A step-up SMS code that was refused: the wrong number, a wrong code, or too many tries. */
+/** A step-up WhatsApp code that was refused: the wrong number, a wrong code, or too many tries. */
 export function stepUpMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return FACTOR_MESSAGES.unavailable;
   if (error.code === "forbidden")
     return "Enter the phone number of the account you signed in with.";
   if (error.code.startsWith("otp_"))
-    return "That SMS code didn't work. Check it or ask for a new one.";
+    return "That WhatsApp code didn't work. Check it or ask for a new one.";
   if (error.code === "rate_limited") return "Too many attempts. Try again in a few minutes.";
   if (error.code === "unauthenticated") return FACTOR_MESSAGES["signed-out"];
   return FACTOR_MESSAGES.unavailable;

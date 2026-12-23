@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// API-10.1 with STEP_UP and API-10.6 (ST-091): staff confirm it's them with an SMS code before an
-// admin action; the token goes with that action. Apart from auth.test.ts, which is past the file
+// API-10.1 with STEP_UP and API-10.6 (ST-091): staff confirm it's them with a WhatsApp code before
+// an admin action; the token goes with that action. Apart from auth.test.ts, which is past the file
 // size limit.
 type Auth = typeof import("./auth");
 
@@ -72,7 +72,7 @@ describe("step-up (API-10.6)", () => {
     expect(init.headers).toMatchObject({ Authorization: "Bearer access-1" });
   });
 
-  it("turns the SMS code into a token for the purpose asked", async () => {
+  it("turns the WhatsApp code into a token for the purpose asked", async () => {
     await signIn();
     fetchMock.mockResolvedValueOnce(json({ stepUpToken: "step-token", expiresAt: "" }));
 

@@ -15,6 +15,7 @@ services:
       Identity__Otp__VerifyRequestsPerIpPerMinute: "1000000"
       Identity__Otp__SendsPerPhonePerHour: "1000000"
       Identity__Otp__SendsPerPhonePerDay: "1000000"
+      Identity__Otp__SendsPerDay: "1000000"
       Identity__Sessions__AccessTokenMinutes: "30"
       # provider-offer-update (ST-060 slice 2): one virtual user writes many times a second; the per-user write limit
       # (03 §4.3, 120 a minute) stays on, so its cost is measured, but doesn't refuse the run.

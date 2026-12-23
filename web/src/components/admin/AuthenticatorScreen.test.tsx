@@ -5,7 +5,7 @@ import type { Challenge, Session } from "@/lib/auth";
 import type { CodeOutcome, EnrolOutcome } from "@/lib/staff-factor";
 
 // ST-091 (UX-AD-01, DEC-040): staff type their authenticator code once per session, or set the app
-// up with a one-time code from an admin and an SMS code, then go back to the admin page.
+// up with a one-time code from an admin and a WhatsApp code, then go back to the admin page.
 
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,

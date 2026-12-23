@@ -1391,6 +1391,18 @@ developer got wrong, and the check that would have caught it.
   it: no count is said, and focus isn't lost with the button. *(same review, W1-U3)*
 - **A page whose read fails is still a page.** Check: its test finds the h1, a title and a way on (Try again, back).
   *(same review, W1-U6)*
+- **A new shared limit is checked for who can use it up on purpose.** Check: for each cap, quota or lock that all users
+  share, write what one attacker spends to reach it, by IPv4 address, by IPv6 /64 and by made-up device id, and what
+  stops for everyone then. *(design review of ST-094, 2026-12-23, D-1: the per-IP limit hashed the whole IPv6 address,
+  so one machine could use up the day's sign-in codes)*
+- **A dependency known to be down is asked about before the first write.** Check: where a circuit breaker or a health
+  flag guards a call, the refusal comes before any row, counter or replaced secret, and a test shows each unchanged.
+  *(same review, D-2: a refused resend would have replaced a code that worked)*
+- **A gauge over a limit reads the limit from where it was applied.** Check: when one process counts and another
+  reports, the limit is stored with the count, never read from the reporter's own settings. *(same review, D-3)*
+- **A new outcome of a counter is added to every rule that divides by it.** Check: grep `rules.yaml` for the counter and
+  decide, for each ratio, whether the outcome is in the numerator. *(same review, D-4: rejected calls would have
+  silenced the vendor alert)*
 - **A page that isn't found gives nothing away in its metadata.** Check: for each `notFound()` after a read, the lookup
   `generateMetadata` uses ends there too, and an e2e looks for the hidden name in the 404's HTML and RSC data, and in
   the `Location` of every redirect that leads there. *(security review of ST-066 s2, 2026-12-23, S-12: a hidden

@@ -28,6 +28,21 @@ public sealed class OtpOptions
     /// <summary>03 §4.3: OTP verify requests per IP per minute.</summary>
     public int VerifyRequestsPerIpPerMinute { get; set; } = 10;
 
+    /// <summary>
+    /// ADR-07: codes sent a day on one channel, all phones together (<see cref="OtpDailyCap"/>). A spend limit:
+    /// reached, nobody gets a code until midnight in India or a raise.
+    /// </summary>
+    public int SendsPerDay { get; set; } = 2_000;
+
+    /// <summary>The one channel codes go out on (DEC-061: WhatsApp), from <see cref="OtpChannels.All"/>.</summary>
+    public string Channel { get; set; } = OtpChannels.WhatsApp;
+
+    /// <summary>
+    /// ARC-06.1: after this many provider failures in a row, sending stops for <see cref="CircuitOpenSeconds"/>.
+    /// </summary>
+    public int FailuresToOpenCircuit { get; set; } = 5;
+    public int CircuitOpenSeconds { get; set; } = 30;
+
     /// <summary>ARC-06.1: an OTP provider call gives up after this long and counts as a failed send.</summary>
     public int SendTimeoutSeconds { get; set; } = 5;
 
@@ -54,12 +69,18 @@ public sealed class OtpOptions
             [nameof(LockedChallengesBeforeBlock)] = LockedChallengesBeforeBlock,
             [nameof(PhoneBlockMinutes)] = PhoneBlockMinutes,
             [nameof(VerifyRequestsPerIpPerMinute)] = VerifyRequestsPerIpPerMinute,
+            [nameof(SendsPerDay)] = SendsPerDay,
+            [nameof(FailuresToOpenCircuit)] = FailuresToOpenCircuit,
+            [nameof(CircuitOpenSeconds)] = CircuitOpenSeconds,
             [nameof(SendTimeoutSeconds)] = SendTimeoutSeconds,
             [nameof(SendFailuresBeforePause)] = SendFailuresBeforePause,
             [nameof(SendFailurePauseMinutes)] = SendFailurePauseMinutes
         };
         foreach (var (name, value) in values.Where(entry => entry.Value <= 0))
             throw new InvalidOperationException($"{Section}:{name} must be greater than 0 (was {value}).");
+        if (!OtpChannels.All.Contains(Channel))
+            throw new InvalidOperationException(
+                $"{Section}:{nameof(Channel)} must be one of {string.Join(", ", OtpChannels.All)} (was '{Channel}').");
     }
 }
 

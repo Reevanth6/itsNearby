@@ -40,6 +40,8 @@ internal sealed class DatabaseApiFactory(
         // Long enough for a slow CI machine, and for statements that wait for a lock a test holds.
         builder.UseSetting("Database:CommandTimeoutSeconds", "30");
         builder.UseSetting("Security:OtpPepper", TestOtpPepper);
+        // Every test's sign-ins share one database, and so one day's count (ST-094).
+        builder.UseSetting("Identity:Otp:SendsPerDay", "1000000");
         builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
         builder.UseSetting("Security:FieldEncryption:CurrentKeyVersion", "1");

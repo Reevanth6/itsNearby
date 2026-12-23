@@ -146,7 +146,7 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: '(sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp",outcome=~"failure|timeout"}[10m])) / sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp"}[10m]))) and on() (sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp"}[10m])) >= 5)'
+              expr: '(sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp",outcome=~"failure|timeout|rejected"}[10m])) / sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp"}[10m]))) and on() (sum(increase(external_calls_total{job=~"(.+/)?itsnearby-api",adapter="otp"}[10m])) >= 5)'
               instant: true
           - refId: C
             datasourceUid: __expr__
@@ -160,8 +160,58 @@ groups:
         execErrState: Error
         labels: { severity: P1, team: itsnearby }
         annotations:
-          summary: 'More than 20 % of calls to the OTP vendor failed (5xx) or timed out in 10 minutes.'
+          summary: 'More than 20 % of calls to the OTP vendor failed (5xx), timed out or met an open circuit in 10 minutes.'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#otp-vendor-errors
+      - uid: itsnearby-otp-daily-cap
+        title: OTP daily cap
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(otp_daily_sends_used_ratio{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.8] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'More than 80 % of the sign-in codes allowed today are sent. At 100 % nobody can sign in.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#otp-daily-cap
+      - uid: itsnearby-otp-cap-refusals
+        title: OTP sends refused by the daily cap
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(otp_sends_refused_total{job=~"(.+/)?itsnearby-api"}[10m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P1, team: itsnearby }
+        annotations:
+          summary: 'Sign-in codes are being refused: the daily cap is used up.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#otp-daily-cap
       - uid: itsnearby-otp-spend-spike
         title: OTP spend spike
         condition: C

@@ -77,17 +77,28 @@ daily), read from `job_runs_total` (not from job rows, which the purge removes).
 ## otp-gateway
 
 **OTP gateway (P1).** Fewer than 80 % of OTP sends were accepted by the vendor in 10 minutes (at least 5 sends).
-1. OTP and cost dashboard: sends by result; is it one channel (SMS, WhatsApp)?
-2. The vendor's status page and our DLT template status (TRAI).
-3. If the vendor is down, tell users through the app status; switch channel if a fallback is configured.
+1. OTP and cost dashboard: sends by result.
+2. The vendor's status page; in WhatsApp Manager, the sign-in template's status and the account's quality and limits.
+3. If the vendor is down, tell users through the app status. There is no second channel at launch (DEC-061).
 
 ## otp-vendor-errors
 
-**OTP gateway vendor errors (P1).** More than 20 % of calls to the OTP vendor failed (5xx or no answer) or timed out
-in 10 minutes (at least 5 calls), from `external_calls_total{adapter="otp"}`.
+**OTP gateway vendor errors (P1).** More than 20 % of calls to the OTP vendor failed (5xx or no answer), timed out or
+met our open circuit in 10 minutes (at least 5 calls), from `external_calls_total{adapter="otp"}`.
 1. OTP and cost dashboard, vendor calls by outcome.
 2. Our side: the circuit breaker opening, DNS, egress from the API servers.
 3. As otp-gateway, step 2 and 3.
+
+## otp-daily-cap
+
+**OTP daily cap (P1).** More than 80 % of the day's sign-in codes are sent (`otp_daily_sends_used_ratio`), or codes are
+already refused (`otp_sends_refused_total`; also after the cap was lowered below the day's count). At 100 % nobody gets
+a code until midnight in India: no sign-in, and no step-up (account deletion, data export, staff authenticator).
+1. Real use or an attack? Look at otp-spend-spike, and at how many codes are never entered (`otp_verifies_total`
+   against `otp_sends_total`).
+2. An attack: limit or block its networks at the edge first, on `POST /v1/auth/otp/challenges` and its resend.
+3. Then, or for real use, raise `Identity:Otp:SendsPerDay` on the API and restart it. Each send costs money: agree the
+   new number with the owner.
 
 ## otp-spend-spike
 

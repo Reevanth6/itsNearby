@@ -8,12 +8,12 @@ import { FACTOR_MESSAGES, stepUpMessage } from "./factor-messages";
 import { QrCode } from "./QrCode";
 
 // ST-091 (design §4, security review S-1 and S-3): set up an authenticator app. The one-time
-// set-up code from an admin and an SMS code to the account's phone come first; the key is then
+// set-up code from an admin and a WhatsApp code to the account's phone come first; the key is then
 // shown once, as a QR code and as text, and the app's first code finishes the set-up.
 
 type Step =
   | { name: "start"; message: string | null; enrolmentCode: string }
-  | { name: "sms"; challengeId: string; maskedPhone: string; enrolmentCode: string }
+  | { name: "message"; challengeId: string; maskedPhone: string; enrolmentCode: string }
   | { name: "scan"; enrolment: Enrolment };
 
 type AuthenticatorSetupProps = { onVerified: () => void };
@@ -28,17 +28,17 @@ export function AuthenticatorSetup({ onVerified }: AuthenticatorSetupProps) {
           message={step.message}
           initialCode={step.enrolmentCode}
           onStarted={(challengeId, maskedPhone, enrolmentCode) =>
-            setStep({ name: "sms", challengeId, maskedPhone, enrolmentCode })
+            setStep({ name: "message", challengeId, maskedPhone, enrolmentCode })
           }
         />
       );
-    case "sms":
+    case "message":
       return (
         <>
-          <StepHeading>Enter the SMS code</StepHeading>
-          <p>We sent an SMS code to {step.maskedPhone}.</p>
+          <StepHeading>Enter the WhatsApp code</StepHeading>
+          <p>We sent a WhatsApp code to {step.maskedPhone}.</p>
           <CodeForm
-            label="SMS code"
+            label="WhatsApp code"
             submitLabel="Continue"
             autoComplete="one-time-code"
             onSubmit={async (code) => {
@@ -61,7 +61,7 @@ export function AuthenticatorSetup({ onVerified }: AuthenticatorSetupProps) {
             }}
           />
           <p>
-            No SMS, or the wrong number?{" "}
+            No message, or the wrong number?{" "}
             <button
               type="button"
               className="link"
@@ -132,7 +132,7 @@ function StartForm({ message, initialCode, onStarted }: StartFormProps) {
         spellCheck={false}
         required
       />
-      <label htmlFor={phoneId}>Your mobile number (10 digits, for an SMS code)</label>
+      <label htmlFor={phoneId}>Your mobile number (10 digits, for a WhatsApp code)</label>
       <input
         id={phoneId}
         value={mobile}
@@ -142,7 +142,7 @@ function StartForm({ message, initialCode, onStarted }: StartFormProps) {
         required
       />
       <button type="submit" disabled={isSending || mobile.length !== 10 || enrolmentCode === ""}>
-        Send SMS code
+        Send WhatsApp code
       </button>
       {error !== null && (
         <p className="error" role="alert">

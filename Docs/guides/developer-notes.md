@@ -848,6 +848,24 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-094 real sign-in codes (slice 1 on `st-094-otp-sender`, 2026-12-23)
+
+- **Codes go out on one channel**, `Identity:Otp:Channel` (WhatsApp, DEC-061). A request naming another gets 400, and a
+  challenge on a channel no longer used isn't resent (422).
+- **All sign-ins share a daily cap** (ADR-07): `Identity:Otp:SendsPerDay` (300, DEC-074), counted in `identity.otp_daily_sends`, one row
+  a day (Asia/Kolkata) and channel. At the cap everyone gets 503 with `Retry-After: 900`. Tests and the perf stack
+  raise it, as they all count on one day: a test of the cap moves its clock to days of its own (`OtpDailyCapTests`).
+- **The day's row is locked last**, after the challenge row and the phone, IP and device locks. A new send path keeps
+  that order and counts through `OtpDailyCap` in the same transaction.
+- **An open circuit is asked before anything is written** (`OtpDispatch.RefusesWhileProviderDown`): a send that can't go must not
+  use a limit, the cap or DEC-005's pause, or replace a code that works. `CircuitBreaker.IsOpen` changes nothing;
+  `AllowsCall` does.
+- **The per-IP OTP limit counts an IPv6 address by its /64** (`IpPrefixes`), so `otp_challenges.ip_hash` no longer equals
+  the same client's `sessions.ip_hash` on IPv6.
+- **Neither host starts in Production yet:** `Otp` is still a fake (slice 2). `Adapters:Push:Provider = "Off"` settles push.
+- **Missing:** the edge rate limit before the pilot (ST-084), and 01 §1.2's bot check before the public launch. The privacy notice now
+  names WhatsApp messages; the lawyer has to see it (C5).
+
 ### ST-096 English only at launch (DEC-071, 2026-12-23)
 
 - **What people are offered is one setting; the Kannada code and copy stay.** Web: `NEXT_PUBLIC_LANGUAGES` at build,
