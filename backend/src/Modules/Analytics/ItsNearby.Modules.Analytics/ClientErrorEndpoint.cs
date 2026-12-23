@@ -15,7 +15,8 @@ namespace ItsNearby.Modules.Analytics;
 /// <c>POST /v1/events/client-error</c> (ST-088, DEC-080; CS-17, NFR-09): a fault in the web, from anyone's browser,
 /// counted for the alert and written as one log line for whoever fixes it. Nothing is stored, and the line doesn't say
 /// who it was, though the correlation id of a failed call leads to our own lines about that call, which hold a
-/// signed-in user's id hashed. The address is used for the limit and the user agent for its family and version; neither is kept.
+/// signed-in user's id hashed. The address is used for the limit and the user agent for its family and version;
+/// neither is kept.
 /// It has its own limit in place of the guests' one, so a failing page doesn't cost the visitor their searches (S-2).
 /// </summary>
 public static class ClientErrorEndpoint
@@ -130,7 +131,7 @@ public static class ClientErrorEndpoint
         Problems.ToResult(context, new Error(code, message, status));
 }
 
-/// <summary>Our own API's paths, each parameter as <c>{id}</c>; worked out once, at the first report that asks.</summary>
+/// <summary>Our API's paths, each parameter as <c>{id}</c>; worked out once, at the first report that asks.</summary>
 public sealed partial class KnownCalls(EndpointDataSource endpoints)
 {
     private readonly Lazy<HashSet<string>> _calls = new(() => endpoints.Endpoints.OfType<RouteEndpoint>()

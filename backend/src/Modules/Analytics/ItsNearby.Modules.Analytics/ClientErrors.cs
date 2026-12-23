@@ -163,7 +163,8 @@ public static partial class ClientErrorRules
 
     /// <summary>
     /// One of the scripts Next.js builds, under <c>/_next/static/</c>: a shared one
-    /// (<c>chunks/1139-191ea19310c942e3.js</c>) or a page's, in its folder. Each ends in its content's hash of 16 characters.
+    /// (<c>chunks/1139-191ea19310c942e3.js</c>) or a page's, in its folder. Each ends in its content's hash of 16
+    /// characters.
     /// </summary>
     [GeneratedRegex(@"^chunks/(app/([a-zA-Z\[\]()-]{1,30}/){0,10})?[a-z0-9-]{1,24}[.-][0-9a-f]{16}\.js\z")]
     private static partial Regex FileShape();

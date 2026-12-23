@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-088 (design §3; security review S-4): a report's log line doesn't say whose browser it was, even when a token comes
-/// with it. Every other endpoint's lines do, hashed (ARC-09.1, ST-082).
+/// ST-088 (design §3; security review S-4): a report's log line doesn't say whose browser it was, even when a token
+/// comes with it. Every other endpoint's lines do, hashed (ARC-09.1, ST-082).
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class ClientErrorScopeTests(PostgresFixture database)

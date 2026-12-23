@@ -68,7 +68,8 @@ public sealed class ClientErrorLimiter(AnalyticsOptions options) : IDisposable
 
     /// <summary>
     /// The address's own first: what it refuses must not use up the total, or one sender would stop everyone's reports
-    /// (architect hook on d46c02a2).
+    /// (architect hook on d46c02a2). When the total refuses, the address's permit is spent all the same: in a flood an
+    /// honest one loses some reports, never a page.
     /// </summary>
     public bool TryAcquire(string address)
     {

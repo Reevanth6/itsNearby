@@ -1471,3 +1471,6 @@ developer got wrong, and the check that would have caught it.
   *(ST-088 a: the content type was already refused by routing)*
 - **What one limit refuses doesn't count in the next.** Check: with two limits in a row, a test sends far too many from one
   sender and then one from another. *(architect hook on ST-088 a, d46c02a2: one sender's refused reports used up the total)*
+- **The formatter runs before the push, not in CI.** Check: `dotnet format whitespace --verify-no-changes --include` on the
+  files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
+  any test, for one object initializer)*

@@ -20,8 +20,14 @@ public sealed class ClientErrorRulesTests
     {
         var report = Report("render") with
         {
-            ReactCode = 418, Problem = "read-of-undefined", Symbol = "$offers", Code = "search-answer",
-            CorrelationId = Guid.NewGuid().ToString(), Screen = "small", Locale = "kn", IsOnline = true,
+            ReactCode = 418,
+            Problem = "read-of-undefined",
+            Symbol = "$offers",
+            Code = "search-answer",
+            CorrelationId = Guid.NewGuid().ToString(),
+            Screen = "small",
+            Locale = "kn",
+            IsOnline = true,
             IsSignedIn = false,
             Frames =
             [
