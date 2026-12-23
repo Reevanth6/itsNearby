@@ -20,18 +20,41 @@ public static class AdminEnforcementEndpoints
 
     public static void Map(IEndpointRouteBuilder app)
     {
+        MapReads(app);
         var admin = app.MapGroup("/v1/admin").WithTags("Admin").RequireAuthorization(StaffAccess.PlatformAdminOnly)
-            .AddEndpointFilter(async (invocation, next) =>
-            {
-                invocation.HttpContext.Response.Headers.CacheControl = "no-store";
-                return await next(invocation);
-            });
+            .AddEndpointFilter(AddNoStoreAsync);
         MapChange(admin, "/businesses/{id:guid}/suspend", "SuspendBusiness", service => service.SuspendBusinessAsync);
         MapChange(admin, "/branches/{id:guid}/suspend", "SuspendBranch", service => service.SuspendBranchAsync);
         MapReinstate(admin, "/businesses/{id:guid}/reinstate", "ReinstateBusiness",
             service => service.ReinstateBusinessAsync);
         MapReinstate(admin, "/branches/{id:guid}/reinstate", "ReinstateBranch",
             service => service.ReinstateBranchAsync);
+    }
+
+    /// <summary>Finding a business and reading its page: MODERATORs too (ST-081 design §2, §3).</summary>
+    private static void MapReads(IEndpointRouteBuilder app)
+    {
+        var staff = app.MapGroup("/v1/admin/businesses").WithTags("Admin")
+            .RequireAuthorization(StaffAccess.ModeratorOrPlatformAdmin).AddEndpointFilter(AddNoStoreAsync);
+        staff.MapGet("", async (string? q, HttpContext context, BusinessLookup lookup) =>
+                Respond(context, await lookup.SearchAsync(q, context.RequestAborted)))
+            .WithName("FindBusinesses").Produces<FoundBusinessesDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+        staff.MapGet("/{id:guid}", async (Guid id, HttpContext context, BusinessLookup lookup) =>
+                Respond(context, await lookup.GetAsync(SignedInUsers.RequiredIdOf(context.User), id,
+                    context.RequestAborted)))
+            .WithName("GetBusinessForStaff").Produces<StaffBusinessDto>()
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static IResult Respond<T>(HttpContext context, Result<T> result) =>
+        result.IsSuccess ? Results.Ok(result.Value) : Problems.ToResult(context, result.Error);
+
+    private static async ValueTask<object?> AddNoStoreAsync(EndpointFilterInvocationContext invocation,
+        EndpointFilterDelegate next)
+    {
+        invocation.HttpContext.Response.Headers.CacheControl = "no-store";
+        return await next(invocation);
     }
 
     private static void MapChange(RouteGroupBuilder admin, string route, string name,
@@ -58,11 +81,11 @@ public static class AdminEnforcementEndpoints
     private static async Task<IResult> RunAsync(HttpContext context, Change change, Guid targetId,
         EnforcementRequest request, int? version)
     {
-        // The staff policy has checked a live session, so its id is in the token.
+        // The staff policy has checked a live session, so its id is in the token; without one no grant is found.
         var admin = new EnforcingAdmin(SignedInUsers.RequiredIdOf(context.User),
             SignedInUsers.SessionIdOf(context.User).GetValueOrDefault(),
             context.Request.Headers[StepUpTokenHeader].ToString());
-        var result = await change(new EnforcementCommand(admin, targetId, request, version), context.RequestAborted);
-        return result.IsSuccess ? Results.Ok(result.Value) : Problems.ToResult(context, result.Error);
+        return Respond(context,
+            await change(new EnforcementCommand(admin, targetId, request, version), context.RequestAborted));
     }
 }

@@ -35,6 +35,9 @@ public static class UserStatus
 {
     public const string Active = "ACTIVE";
 
+    /// <summary>ST-081 (API-90.15): staff locked it; it can't sign in until they unlock it.</summary>
+    public const string Locked = "LOCKED";
+
     /// <summary>DB-01.4: a deleted account; the phone is an `anon:` marker and the row is no longer a login.</summary>
     public const string Anonymised = "ANONYMISED";
 }

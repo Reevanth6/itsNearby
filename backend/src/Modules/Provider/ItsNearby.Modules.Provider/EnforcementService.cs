@@ -4,7 +4,6 @@ using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
-using Npgsql;
 
 namespace ItsNearby.Modules.Provider;
 
@@ -13,47 +12,14 @@ public sealed record EnforcementDependencies(OperationalStatusRecorders Recorder
     IIdGenerator Ids, IClock Clock);
 
 /// <summary>
-/// Whether this admin may change this business now (ST-081 design §2), asked in the change's own transaction: still a
-/// PLATFORM_ADMIN, then the grant spent, and, once the business is locked, no party to it. A refusal rolls back, so
-/// the grant is left unspent.
-/// </summary>
-public sealed class EnforcementGuard(IStaffQueries staff, IStepUpGrants stepUps)
-{
-    /// <summary>The role and the grant; null when both hold.</summary>
-    public async Task<Error?> RefusalAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        EnforcingAdmin admin, CancellationToken ct)
-    {
-        if (!await staff.HoldsRoleAsync(connection, transaction, admin.UserId, [StaffAccess.PlatformAdmin], ct))
-            return EnforcementErrors.NotAdmin;
-        return await stepUps.TryConsumeAsync(admin.SessionId, StepUpPurposes.StaffEnforcement, admin.StepUpToken,
-            transaction, ct)
-            ? null
-            : EnforcementErrors.StepUpRequired;
-    }
-
-    /// <summary>
-    /// OPS-01's conflict of interest: a role on the business, having created it, or a claim on it in any status, as a
-    /// rejected claimant has a reason to see it gone.
-    /// </summary>
-    public async Task<bool> IsPartyAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid userId,
-        Guid businessId, CancellationToken ct) =>
-        await staff.HoldsBusinessRoleAsync(connection, transaction, userId, businessId, ct)
-        || await connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
-            SELECT EXISTS (SELECT 1 FROM provider.businesses WHERE id = @businessId AND created_by = @userId)
-                OR EXISTS (SELECT 1 FROM provider.claims
-                           WHERE business_id = @businessId AND claimant_user_id = @userId)
-            """, new { businessId, userId }, transaction, cancellationToken: ct));
-}
-
-/// <summary>
 /// API-90.14 (ST-081 design §4; OPS-01.3, SM-03, SM-04): an admin suspends a business or a published branch, and lifts
 /// it. One transaction holds the grant, then the business <c>FOR NO KEY UPDATE</c>, then the branch, the order of every
 /// Provider write (CS-45), so an owner's save runs wholly before or after it. The status under the lock is the guard
 /// on a suspend, with no version asked: whoever keeps saving can't hold an admin at 412 (D-4). Lifting names the
 /// version read, so an admin lifts what they looked at.
 /// </summary>
-public sealed class EnforcementService(IDbConnectionFactory database, EnforcementGuard guard,
-    EnforcementDependencies dependencies)
+public sealed class EnforcementService(IDbConnectionFactory database, IStaffEnforcement enforcement,
+    BusinessParties parties, EnforcementDependencies dependencies)
 {
     private const string BusinessAggregate = "Business";
     private const string OperationalDimension = "OPERATIONAL";
@@ -104,14 +70,15 @@ public sealed class EnforcementService(IDbConnectionFactory database, Enforcemen
             return Result<EnforcementDto>.Fail(invalid);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        if (await guard.RefusalAsync(connection, transaction, command.Admin, ct) is { } refusal)
+        if (await enforcement.RefusalAsync(connection, transaction, command.Admin, ct) is { } refusal)
             return Result<EnforcementDto>.Fail(refusal);
         var business = await connection.QuerySingleOrDefaultAsync<EnforcedRow>(new CommandDefinition(
             BusinessColumns + " WHERE id = @TargetId FOR NO KEY UPDATE", command, transaction, cancellationToken: ct));
         if (business is null) return Result<EnforcementDto>.Fail(EnforcementErrors.BusinessNotFound);
-        if (await guard.IsPartyAsync(connection, transaction, command.Admin.UserId, business.Id, ct))
+        if (await parties.IsPartyAsync(connection, transaction, command.Admin.UserId, business.Id, ct))
             return Result<EnforcementDto>.Fail(EnforcementErrors.ConflictOfInterest);
-        if (change.RefusalOf(business, command.Version) is { } state) return Result<EnforcementDto>.Fail(state);
+        if (change.RefusalOf(business, OperationalStatuses.Suspended, command.Version) is { } state)
+            return Result<EnforcementDto>.Fail(state);
 
         var today = OpeningHours.LocalDate(dependencies.Clock.UtcNow).ToDateTime(TimeOnly.MinValue);
         var changed = await connection.QuerySingleAsync<ChangedRow>(new CommandDefinition(
@@ -145,7 +112,7 @@ public sealed class EnforcementService(IDbConnectionFactory database, Enforcemen
             return Result<EnforcementDto>.Fail(invalid);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        if (await guard.RefusalAsync(connection, transaction, command.Admin, ct) is { } refusal)
+        if (await enforcement.RefusalAsync(connection, transaction, command.Admin, ct) is { } refusal)
             return Result<EnforcementDto>.Fail(refusal);
         // A branch never changes business, so its business is found first and locked before it (CS-45).
         var business = await connection.QuerySingleOrDefaultAsync<EnforcedRow>(new CommandDefinition(
@@ -153,13 +120,14 @@ public sealed class EnforcementService(IDbConnectionFactory database, Enforcemen
                  WHERE id = (SELECT business_id FROM provider.branches WHERE id = @TargetId) FOR NO KEY UPDATE
                 """, command, transaction, cancellationToken: ct));
         if (business is null) return Result<EnforcementDto>.Fail(ProviderErrors.BranchNotFound);
-        if (await guard.IsPartyAsync(connection, transaction, command.Admin.UserId, business.Id, ct))
+        if (await parties.IsPartyAsync(connection, transaction, command.Admin.UserId, business.Id, ct))
             return Result<EnforcementDto>.Fail(EnforcementErrors.ConflictOfInterest);
         var branch = await connection.QuerySingleAsync<EnforcedRow>(new CommandDefinition("""
             SELECT id, status, (archived_at IS NOT NULL OR @IsArchived) AS isArchived, version
             FROM provider.branches WHERE id = @TargetId FOR NO KEY UPDATE
             """, new { command.TargetId, business.IsArchived }, transaction, cancellationToken: ct));
-        if (change.RefusalOf(branch, command.Version) is { } state) return Result<EnforcementDto>.Fail(state);
+        if (change.RefusalOf(branch, BranchStatuses.Suspended, command.Version) is { } state)
+            return Result<EnforcementDto>.Fail(state);
         if (change.IsSuspending && branch.Status != BranchStatuses.Published)
             return Result<EnforcementDto>.Fail(EnforcementErrors.BranchNotPublished);
 
@@ -202,13 +170,14 @@ public sealed class EnforcementService(IDbConnectionFactory database, Enforcemen
             AuditActions.BusinessReinstated, AuditActions.BranchReinstated, EnforcementEventReasons.Reinstated);
 
         /// <summary>
-        /// On the locked row. An archived one is refused either way: a deleted account's draft (ID-05.1, design §4.1)
+        /// On the locked row, against its own table's suspended status. An archived one is refused either
+        /// way: a deleted account's draft (ID-05.1, design §4.1)
         /// is nobody's to bring back.
         /// </summary>
-        public Error? RefusalOf(EnforcedRow row, int? version)
+        public Error? RefusalOf(EnforcedRow row, string suspendedStatus, int? version)
         {
             if (row.IsArchived) return EnforcementErrors.Archived;
-            var isSuspended = row.Status == OperationalStatuses.Suspended;
+            var isSuspended = row.Status == suspendedStatus;
             if (IsSuspending) return isSuspended ? EnforcementErrors.AlreadySuspended : null;
             if (!isSuspended) return EnforcementErrors.NotSuspended;
             return row.Version == version ? null : ProviderErrors.VersionConflict;

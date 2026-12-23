@@ -15,3 +15,14 @@ ALTER TABLE provider.businesses
     (operational_status = 'SUSPENDED') = (suspended_from_status IS NOT NULL)
     AND (suspended_from_status IS NOT NULL
          OR (suspended_from_reason_code IS NULL AND suspended_from_reopens_on IS NULL)));
+
+-- §3: one row each time an admin looks a phone number up, to count at most 60 an hour. Who asked and whom it found,
+-- never the number. Rows older than a day are deleted hourly (identity.retention-cleanup); the audit row stays.
+CREATE TABLE identity.staff_user_lookups (
+  id            uuid PRIMARY KEY,
+  staff_user_id uuid NOT NULL REFERENCES identity.users(id),
+  found_user_id uuid REFERENCES identity.users(id),
+  looked_up_at  timestamptz NOT NULL
+);
+CREATE INDEX ix_staff_user_lookups_staff ON identity.staff_user_lookups(staff_user_id, looked_up_at);
+CREATE INDEX ix_staff_user_lookups_time ON identity.staff_user_lookups(looked_up_at);

@@ -16,6 +16,9 @@ public sealed class ProviderScopeTests
 
     private sealed class FakeRoles(IReadOnlyList<ProviderRole> roles, bool hasOwner) : IProviderRoles
     {
+        public Task<IReadOnlyList<Guid>> OwnersOfAsync(DbConnection connection, Guid businessId,
+            CancellationToken ct) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<ProviderRole>> RolesOnAsync(DbConnection connection,
             DbTransaction? transaction, Guid userId, Guid businessId, CancellationToken ct) =>
             Task.FromResult(roles);

@@ -180,6 +180,14 @@ public static class AuditActions
     public const string BranchSuspended = "BRANCH_SUSPENDED";
     public const string BranchReinstated = "BRANCH_REINSTATED";
 
+    /// <summary>
+    /// API-90.15: an admin looked a phone number up (PRIVACY; who was found, never the number), and locked or unlocked
+    /// a person (SECURITY; how many sessions ended).
+    /// </summary>
+    public const string UserLookedUp = "USER_LOOKED_UP";
+    public const string UserLocked = "USER_LOCKED";
+    public const string UserUnlocked = "USER_UNLOCKED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -192,6 +200,6 @@ public static class AuditActions
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
         BusinessRenameDropped, EvidenceRemoved, BusinessSuspended, BusinessReinstated, BranchSuspended,
-        BranchReinstated
+        BranchReinstated, UserLookedUp, UserLocked, UserUnlocked
     };
 }

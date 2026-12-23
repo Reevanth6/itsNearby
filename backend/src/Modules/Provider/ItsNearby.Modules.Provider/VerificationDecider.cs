@@ -18,6 +18,9 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
     public static readonly string[] Pending =
         [ClaimStatuses.Submitted, ClaimStatuses.InReview, ClaimStatuses.InfoRequested, ClaimStatuses.Appealed];
 
+    /// <summary>The status Identity gives an account that can sign in and hold a role.</summary>
+    private const string ActiveAccount = "ACTIVE";
+
     public async Task<Result<CaseDto>> DecideAsync(StaffCaller caller, Guid caseId, int claimVersion,
         DecisionRequest request, CancellationToken ct)
     {
@@ -99,6 +102,12 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         if (scope.Request.Decision == Decisions.Approve
             && locked.Business.VerificationStatus == BusinessStatuses.Verified)
             return ProviderErrors.TransferRequired;
+        // ST-081 design §6: OwnerRoleGrant gives an account that isn't ACTIVE no role, so the approval would leave the
+        // business verified with nobody owning it. A lock between this and the grant is ROLE_GRANT_SKIPPED.
+        if (scope.Request.Decision == Decisions.Approve
+            && (await dependencies.Staff.SummariesAsync(scope.Connection, scope.Transaction,
+                [locked.Claim.ClaimantId], ct)).Single().Status != ActiveAccount)
+            return DecisionErrors.ClaimantNotActive;
         if (locked.Case.AssignedTo is { } assignee && assignee != caller) return DecisionErrors.CaseAssignedToOther;
         return locked.Claim.Version == claimVersion ? null : DecisionErrors.VersionConflict;
     }

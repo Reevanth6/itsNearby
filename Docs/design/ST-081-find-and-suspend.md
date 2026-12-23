@@ -105,6 +105,7 @@ addresses).
 ## 5. Locking a person
 
 `POST /v1/admin/users/{id}/lock`, `/unlock`, with the same guards and `{ reasonCode, note }`; `ACTIVE → LOCKED → ACTIVE`.
+Unlocking takes no `If-Match` either, unlike lifting a suspension: signing in raises the version of a locked account too.
 
 - **Locks:** the user row `FOR NO KEY UPDATE` (`FOR UPDATE` would deadlock with a session refresh), then, in a separate later
   statement, every session revoked. A refresh under way could still commit a session after that, so **unlocking revokes every

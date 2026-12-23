@@ -56,8 +56,9 @@ public sealed class ProviderModule : IModule
             .AddSingleton<BusinessRenameQueue>().AddSingleton<BusinessRenameDependencies>()
             .AddSingleton<BusinessRenameDecider>()
             // ST-081 slice 2: staff suspend and reinstate (API-90.14).
-            .AddSingleton<EnforcementGuard>().AddSingleton<EnforcementDependencies>()
-            .AddSingleton<EnforcementService>();
+            .AddSingleton<BusinessParties>().AddSingleton<EnforcementDependencies>()
+            .AddSingleton<EnforcementService>().AddSingleton<BusinessLookupDependencies>()
+            .AddSingleton<BusinessLookup>().AddSingleton<IUserBusinesses, UserBusinesses>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);

@@ -213,7 +213,8 @@ public sealed class ConsentGateTests(PostgresFixture database)
     [
         "/v1/admin/auth/totp/step-up", "/v1/admin/businesses/{id:guid}/suspend",
         "/v1/admin/businesses/{id:guid}/reinstate", "/v1/admin/branches/{id:guid}/suspend",
-        "/v1/admin/branches/{id:guid}/reinstate"
+        "/v1/admin/branches/{id:guid}/reinstate", "/v1/admin/users/search", "/v1/admin/users/{id:guid}",
+        "/v1/admin/users/{id:guid}/lock", "/v1/admin/users/{id:guid}/unlock"
     ];
 
     private static string[] RolesFor(RouteEndpoint endpoint) => AdminOnly.Contains(endpoint.RoutePattern.RawText!)

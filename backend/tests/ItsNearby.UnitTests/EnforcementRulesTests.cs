@@ -1,4 +1,4 @@
-using ItsNearby.Modules.Provider;
+using ItsNearby.Modules.Identity.Contracts;
 
 namespace ItsNearby.UnitTests;
 

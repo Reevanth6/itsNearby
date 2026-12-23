@@ -58,6 +58,10 @@ public sealed class IdentityModule : IModule
         services.AddFieldEncryptor(configuration).AddSingleton(staffFactorOptions)
             .AddSingleton<StaffFactorSecrets>().AddSingleton<StaffFactorAudit>()
             .AddSingleton<StaffFactorDependencies>().AddSingleton<StaffFactorService>();
+        // ST-081 slice 2: admins find, lock and unlock people, and confirm with their authenticator.
+        services.AddSingleton<IStaffEnforcement, StaffEnforcement>().AddSingleton<StaffUserRecorders>()
+            .AddSingleton(StaffUserLookupOptions.From(configuration)).AddSingleton<StaffUserDependencies>()
+            .AddSingleton<StaffUserReader>().AddSingleton<StaffUserWriter>().AddSingleton<StaffUserService>();
         services.AddHostedService<IdentitySecretsGuard>();
         AddBearerAuthentication(services, accessTokens);
         AddVerifyRateLimit(services, otpOptions);
@@ -104,6 +108,7 @@ public sealed class IdentityModule : IModule
         AuthEndpoints.Map(app);
         MeEndpoints.Map(app);
         StaffFactorEndpoints.Map(app);
+        StaffUserEndpoints.Map(app);
     }
 
     private static T Bind<T>(IConfiguration configuration, string section) where T : new()
