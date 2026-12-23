@@ -385,7 +385,7 @@ describe("signed-in calls (API-30.7, ST-033)", () => {
     await expect(auth.sendWithSession("/v1/x", "PUT", {})).rejects.toMatchObject({
       code: "invalid_state_transition",
     });
-    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls).toEqual([["/v1/x"]]);
     fetchMock.mockResolvedValueOnce(problem(412, "version_conflict"));
     await expect(auth.sendWithSession("/v1/x", "PUT", {})).rejects.toThrow();
     stop();

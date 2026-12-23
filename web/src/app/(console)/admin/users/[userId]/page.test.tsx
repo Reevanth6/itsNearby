@@ -71,7 +71,8 @@ describe("StaffUserPage", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Person: +91XXXXXX3210");
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Meera Tailoring, Active. Owner, Created the listing, Claim approved.",
-      "HSR Bakery, Active. Claim approved. Approved as owner, but not given the role. Unlocking the account gives it.",
+      "HSR Bakery, Active. Claim approved. Approved as owner, but not given the role. " +
+        "Unlocking the account gives it.",
       "Old shop, Active. Branch manager.",
     ]);
     expect(screen.getByRole("link", { name: "HSR Bakery" })).toHaveAttribute(

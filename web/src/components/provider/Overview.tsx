@@ -32,11 +32,13 @@ export function Overview() {
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
   // A suspended branch isn't a missing one (ST-081): nothing here is for its owner to add.
-  const list = branches.read?.status === "found" ? branches.read.value : [];
+  // Until the branches are read, nothing is said to be missing.
+  const list = branches.read?.status === "found" ? branches.read.value : null;
   const isShopMissing =
     business.verificationStatus === "VERIFIED" &&
     business.publishedBranchCount === 0 &&
     !isSuspended(business) &&
+    list !== null &&
     !list.some((branch) => isSuspended(business, branch.status));
   return (
     <>

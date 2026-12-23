@@ -69,7 +69,9 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
   useEffect(() => {
     if (userId === null) return;
     let isCurrent = true;
-    const stop = onStateRefusal(() => {
+    const stop = onStateRefusal((path) => {
+      // A change of a business's own, not a staff one or an account's.
+      if (!path.startsWith("/v1/provider/")) return;
       void readBusiness(businessId).then((next) => {
         if (isCurrent && next.status === "found") setBusiness(next);
       });

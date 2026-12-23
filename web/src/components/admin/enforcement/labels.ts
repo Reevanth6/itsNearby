@@ -202,7 +202,8 @@ export const BUSINESSES_COPY = {
   hint: "At least 3 characters. For a phone number, a Platform Admin uses Find a person.",
   tooShort: "Type at least 3 characters.",
   phone:
-    "Don't type a phone number here: it would stay in our logs. A Platform Admin can look it up under Find a person.",
+    "Don't type a phone number here: it would stay in our logs. A Platform Admin can " +
+    "look it up under Find a person.",
   search: "Search",
   searching: "Searching…",
   none: "No business has a name like that.",

@@ -104,7 +104,8 @@ describe("StaffBusinessPage", () => {
         .getAllByRole("listitem")
         .map((item) => item.querySelector("p")?.textContent),
     ).toEqual([
-      "Meera Tailoring Koramangala, Koramangala: Published. To check: 4th location change in 30 days; NEW_FLAG",
+      "Meera Tailoring Koramangala, Koramangala: Published. " +
+        "To check: 4th location change in 30 days; NEW_FLAG",
       "Home visits: Draft",
     ]);
     expect(

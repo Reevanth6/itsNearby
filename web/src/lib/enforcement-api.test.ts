@@ -166,6 +166,8 @@ describe("isPhoneLike", () => {
     ["Ravi 9876543210", true],
     ["Ravi (98765) 432.10", true],
     ["Store 24 7 365", false],
+    // Refused with the numbers: a date is no name, and an id search takes ours alone.
+    ["2026-12-24", true],
     ["Studio 11", false],
     ["2026", false],
     ["0194c040-0000-7000-8000-000000000005", false],

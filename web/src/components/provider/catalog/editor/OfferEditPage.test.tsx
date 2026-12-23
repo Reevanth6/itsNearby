@@ -394,7 +394,7 @@ describe("what the form says beside the inputs", () => {
   });
 });
 
-it("a suspended business's offer: its values as text, the reason, and no write (ST-081)", async () => {
+it("ST-081: a suspended business's offer is text, with the reason and no write", async () => {
   await renderEdit(anOwner({ operationalStatus: "SUSPENDED" }));
   expect(screen.getByText("It can't be changed while it is suspended.")).toBeVisible();
   noButton("Save changes");

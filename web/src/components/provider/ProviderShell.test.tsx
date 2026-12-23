@@ -13,12 +13,12 @@ import { useBusiness } from "./useProviderBusiness";
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,
   restoreSession: vi.fn(() => Promise.resolve()),
-  refusals: new Set<() => void>(),
+  refusals: new Set<(path: string) => void>(),
 }));
 vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
-  onStateRefusal: (listener: () => void) => {
+  onStateRefusal: (listener: (path: string) => void) => {
     auth.refusals.add(listener);
     return () => auth.refusals.delete(listener);
   },
@@ -65,6 +65,10 @@ function Page() {
     </>
   );
 }
+
+/** A change at `path` is refused for the state of what it is about. */
+const refused = (path = "/v1/provider/branches/branch-1") =>
+  auth.refusals.forEach((tell) => tell(path));
 
 const tree = () => (
   <ProviderLayout>
@@ -370,14 +374,16 @@ describe("a suspended business", () => {
     // Security review: staff suspended it while its owner had the page open.
     const { unmount } = await renderShell();
     const page = screen.getByTestId("page");
+    await act(async () => refused("/v1/admin/users/user-1/lock"));
+    expect(api.readBusiness).toHaveBeenCalledTimes(1);
     api.readBusiness.mockResolvedValueOnce({ status: "unavailable" });
-    await act(async () => auth.refusals.forEach((tell) => tell()));
+    await act(async () => refused());
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
     api.readBusiness.mockResolvedValue({
       status: "found",
       value: aBusiness({ operationalStatus: "SUSPENDED" }),
     });
-    await act(async () => auth.refusals.forEach((tell) => tell()));
+    await act(async () => refused());
     expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this business.");
     expect(screen.getByTestId("page")).toBe(page);
     unmount();
@@ -388,7 +394,7 @@ describe("a suspended business", () => {
     let answer: (value: ProviderOutcome<ProviderBusiness>) => void = () => {};
     const { rerender } = await renderShell();
     api.readBusiness.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    await act(async () => auth.refusals.forEach((tell) => tell()));
+    await act(async () => refused());
     navigation.businessId = "business-2";
     await act(async () => rerender(tree()));
     await act(async () =>

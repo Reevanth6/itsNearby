@@ -376,7 +376,8 @@ describe("a suspended branch or business", () => {
       // The shell says it for the whole business.
       expect(screen.queryByRole("note")?.textContent ?? "").toBe(
         isSaidHere
-          ? "itsNearby has suspended this branch. Customers can't see it. Contact support.Contact support"
+          ? "itsNearby has suspended this branch. Customers can't see it. Contact support." +
+              "Contact support"
           : "",
       );
       business = aBusiness();

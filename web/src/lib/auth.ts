@@ -229,19 +229,20 @@ export function sendWithSession(
 ): Promise<Response> {
   return withToken(path, { method, body, headers }, guard).catch((error: unknown) => {
     if (error instanceof ApiError && error.code === INVALID_STATE)
-      for (const listener of stateRefusalListeners) listener();
+      for (const listener of stateRefusalListeners) listener(path);
     throw error;
   });
 }
 
 const INVALID_STATE = "invalid_state_transition";
-const stateRefusalListeners = new Set<() => void>();
+const stateRefusalListeners = new Set<(path: string) => void>();
 
 /**
- * Told when a signed-in change is refused for the state of what it is about: someone changed that
+ * Told, with its path, when a signed-in change is refused for the state of what it is about:
+ * someone changed that
  * state since the page was read, such as staff suspending a business (ST-081 security review).
  */
-export function onStateRefusal(listener: () => void): () => void {
+export function onStateRefusal(listener: (path: string) => void): () => void {
   stateRefusalListeners.add(listener);
   return () => stateRefusalListeners.delete(listener);
 }

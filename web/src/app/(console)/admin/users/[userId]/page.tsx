@@ -27,7 +27,8 @@ import { useStaffRead } from "@/components/admin/enforcement/useStaffRead";
 import { readStaffUser, type StaffUser, type StaffUserBusiness } from "@/lib/enforcement-api";
 
 // SCR-AD-14, the part R0 needs (ST-081 slice 3; design §5, §7): one person, the businesses they
-// have a part in, and locking their account. A Platform Admin's page: anyone else gets the API's no.
+// have a part in, and locking their account. A Platform Admin's page: anyone
+// else gets the API's no.
 
 const LOCKED = "LOCKED";
 
