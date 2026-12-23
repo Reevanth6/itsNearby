@@ -49,7 +49,7 @@ public sealed class CatalogBranchAccess(ProviderScope scope) : ICatalogBranchAcc
         return answer.IsAllowed
             ? new CatalogBranch(found.Branch.Id, business.Id, found.Branch.Status, business.VerificationStatus,
                 business.ManagementStatus, answer.IsDraftCreator,
-                new LockedBranch(found.Branch, business).IsSuspended)
+                business.SuspendsWritesTo(found.Branch))
             : null;
     }
 }

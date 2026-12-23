@@ -70,8 +70,10 @@ public sealed class SpecialHoursService(IDbConnectionFactory database, BranchAcc
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var locked = await access.LockAnyVersionAsync(connection, transaction, LockOf(target, businessId.Value), ct);
+        // A 404 is this endpoint's own, the same for a missing branch and missing special hours; any other refusal
+        // (a suspension) is said as it came.
         if (!locked.IsSuccess)
-            return Result<int>.Fail(locked.Error == ProviderErrors.BranchNotFound ? NotFound : locked.Error);
+            return Result<int>.Fail(locked.Error.Code == ErrorCodes.NotFound ? NotFound : locked.Error);
         var write = new BranchWrite(connection, transaction, target.BranchId, target.Caller);
         var row = await connection.QuerySingleOrDefaultAsync<SpecialHoursRow>(new CommandDefinition("""
             SELECT id, date_from AS dateFrom, date_to AS dateTo, kind FROM provider.branch_special_hours

@@ -15,6 +15,9 @@ public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string Verificatio
 {
     /// <summary>J04: staff suspended the business; only they lift it (SM-03).</summary>
     public bool IsSuspended => OperationalStatus == OperationalStatuses.Suspended;
+
+    /// <summary>The one rule for a write to a branch: its business or the branch itself is suspended (J04).</summary>
+    public bool SuspendsWritesTo(BranchRow branch) => IsSuspended || branch.Status == BranchStatuses.Suspended;
 }
 
 /// <summary>The <c>businesses.publication_status</c> value the creator rule reads (03 §3.2).</summary>

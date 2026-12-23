@@ -875,6 +875,9 @@ Remove a story's section once its items are done.
   `AllowsCall` does.
 - **The per-IP OTP limit counts an IPv6 address by its /64** (`IpPrefixes`), so `otp_challenges.ip_hash` no longer equals
   the same client's `sessions.ip_hash` on IPv6.
+- **For slice 2** (hook review, 2026-12-23): send `Retry-After` while the circuit is open; say in the runbook that a raised cap
+  holds once every replica has it (until then the gauge can jump between the two); for an hour after the deploy the
+  per-IP limit misses IPv6 sends from before it.
 - **Neither host starts in Production yet:** `Otp` is still a fake (slice 2). `Adapters:Push:Provider = "Off"` settles push.
 - **Missing:** the edge rate limit before the pilot (ST-084), and 01 §1.2's bot check before the public launch. The privacy notice now
   names WhatsApp messages; the lawyer has to see it (C5).

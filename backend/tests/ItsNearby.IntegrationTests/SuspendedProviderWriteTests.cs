@@ -13,11 +13,6 @@ namespace ItsNearby.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public sealed class SuspendedProviderWriteTests(PostgresFixture database) : ProviderDashboardWriteTestBase(database)
 {
-    private const string SuspendBusiness =
-        "UPDATE provider.businesses SET operational_status = 'SUSPENDED' WHERE id = @id";
-
-    private const string SuspendBranch = "UPDATE provider.branches SET status = 'SUSPENDED' WHERE id = @id";
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -32,7 +27,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         var version = branch.GetProperty("version").GetInt32();
         var tomorrow = TodayOf(host).AddDays(1);
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage>
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage>
         {
             ["patch"] = await PatchAsync(host, token, branch, new { name = "Another name" }),
             ["service areas"] = await PutAsync(host, token, branch, "service-areas", Areas(Radius(3))),
@@ -62,7 +57,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         var token = ready.Owner.Token;
         var version = await BusinessVersionAsync(ready.BusinessId);
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage>
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage>
         {
             ["new branch"] = await host.PostAsync(Branches, token, ServiceArea(ready.BusinessId.ToString(), Home())),
             ["profile"] = await PatchBusinessAsync(host, ready, version),
@@ -115,7 +110,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         var stranger = await PutAsync(host, await host.SignInAsync(), ready.Branch, "contacts",
             PhoneContacts("+919876543219"));
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage>
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage>
         {
             ["stale contacts"] = stale, ["stale profile"] = staleProfile, ["stale status"] = staleStatus
         });
@@ -132,14 +127,14 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         var ready = await PublishedBranchAsync(host);
         await using var holder = await Database.DataSource.OpenConnectionAsync();
         await using var holding = await holder.BeginTransactionAsync();
-        await holder.ExecuteAsync(isBusinessSuspended ? SuspendBusiness : SuspendBranch,
+        await holder.ExecuteAsync(isBusinessSuspended ? Suspensions.OfBusiness : Suspensions.OfBranch,
             new { id = isBusinessSuspended ? ready.BusinessId : ready.BranchId }, holding);
 
         var save = PutAsync(host, ready.Owner.Token, ready.Branch, "contacts", PhoneContacts("+919876543219"));
         Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(Database.DataSource, holder.ProcessID, 1));
         await holding.CommitAsync();
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage> { ["contacts"] = await save });
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage> { ["contacts"] = await save });
         Assert.Equal(Mobile, await ScalarAsync<string>(
             "SELECT value FROM provider.branch_contacts WHERE branch_id = @id", ready.BranchId));
     }
@@ -156,7 +151,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         var version = await BusinessVersionAsync(ready.BusinessId);
         await using var holder = await Database.DataSource.OpenConnectionAsync();
         await using var holding = await holder.BeginTransactionAsync();
-        await holder.ExecuteAsync(SuspendBusiness, new { id = ready.BusinessId }, holding);
+        await holder.ExecuteAsync(Suspensions.OfBusiness, new { id = ready.BusinessId }, holding);
 
         var save = write switch
         {
@@ -168,7 +163,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(Database.DataSource, holder.ProcessID, 1));
         await holding.CommitAsync();
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage> { [write] = await save });
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage> { [write] = await save });
     }
 
     [Fact]
@@ -236,7 +231,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
     {
         var ready = await PublishedBranchAsync(host);
         await SetManagementAsync(ready.BusinessId, "MANAGED");
-        await ExecuteAsync(isBusinessSuspended ? SuspendBusiness : SuspendBranch,
+        await ExecuteAsync(isBusinessSuspended ? Suspensions.OfBusiness : Suspensions.OfBranch,
             isBusinessSuspended ? ready.BusinessId : ready.BranchId);
         return ready;
     }
@@ -249,16 +244,4 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
     private static Task<HttpResponseMessage> CloseAsync(ProviderApiTestHost host, ReadyBranch ready, int version) =>
         SetOperationalAsync(host, ready.Owner.Token, ready.BusinessId, version,
             new { status = "TEMPORARILY_CLOSED", reasonCode = "HOLIDAY" });
-
-    private static async Task AssertSuspendedAsync(Dictionary<string, HttpResponseMessage> answers)
-    {
-        foreach (var (write, answer) in answers)
-        {
-            var problem = await ProviderApiTestHost.JsonAsync(answer);
-            Assert.Equal((write, HttpStatusCode.UnprocessableEntity, "invalid_state_transition",
-                    "This business is suspended. Contact support."),
-                (write, answer.StatusCode, problem.GetProperty("code").GetString(),
-                    problem.GetProperty("detail").GetString()));
-        }
-    }
 }

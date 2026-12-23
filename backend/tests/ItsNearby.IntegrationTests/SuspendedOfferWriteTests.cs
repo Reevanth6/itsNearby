@@ -1,4 +1,3 @@
-using System.Net;
 using Dapper;
 
 namespace ItsNearby.IntegrationTests;
@@ -10,11 +9,6 @@ namespace ItsNearby.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public sealed class SuspendedOfferWriteTests(PostgresFixture database) : OfferApiTestBase(database)
 {
-    private const string SuspendBusiness =
-        "UPDATE provider.businesses SET operational_status = 'SUSPENDED' WHERE id = @id";
-
-    private const string SuspendBranch = "UPDATE provider.branches SET status = 'SUSPENDED' WHERE id = @id";
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -31,7 +25,7 @@ public sealed class SuspendedOfferWriteTests(PostgresFixture database) : OfferAp
         var offerId = offer.GetProperty("id").GetGuid();
         var before = await OfferAsync(host, token, offerId);
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage>
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage>
         {
             ["create"] = await CreateAsync(host, token,
                 await FanAsync(branch.BranchId, name: "Usha fan", brand: "Usha", model: "Striker")),
@@ -62,7 +56,7 @@ public sealed class SuspendedOfferWriteTests(PostgresFixture database) : OfferAp
         var branch = await DraftBranchAsync(host);
         await SuspendAsync(branch, isBusinessSuspended);
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage>
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage>
         {
             ["create"] = await CreateAsync(host, branch.Creator.Token, await FanAsync(branch.BranchId))
         });
@@ -79,29 +73,17 @@ public sealed class SuspendedOfferWriteTests(PostgresFixture database) : OfferAp
         var fan = await FanAsync(branch.BranchId);
         await using var holder = await Database.DataSource.OpenConnectionAsync();
         await using var holding = await holder.BeginTransactionAsync();
-        await holder.ExecuteAsync(isBusinessSuspended ? SuspendBusiness : SuspendBranch,
+        await holder.ExecuteAsync(isBusinessSuspended ? Suspensions.OfBusiness : Suspensions.OfBranch,
             new { id = isBusinessSuspended ? branch.BusinessId : branch.BranchId }, holding);
 
         var create = CreateAsync(host, branch.Owner.Token, fan);
         Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(Database.DataSource, holder.ProcessID, 1));
         await holding.CommitAsync();
 
-        await AssertSuspendedAsync(new Dictionary<string, HttpResponseMessage> { ["create"] = await create });
+        await Suspensions.AssertRefusedAsync(new Dictionary<string, HttpResponseMessage> { ["create"] = await create });
     }
 
     private Task SuspendAsync(OfferBranch branch, bool isBusinessSuspended) =>
-        ExecuteAsync(isBusinessSuspended ? SuspendBusiness : SuspendBranch,
+        ExecuteAsync(isBusinessSuspended ? Suspensions.OfBusiness : Suspensions.OfBranch,
             new { id = isBusinessSuspended ? branch.BusinessId : branch.BranchId });
-
-    private static async Task AssertSuspendedAsync(Dictionary<string, HttpResponseMessage> answers)
-    {
-        foreach (var (write, answer) in answers)
-        {
-            var problem = await ProviderApiTestHost.JsonAsync(answer);
-            Assert.Equal((write, HttpStatusCode.UnprocessableEntity, "invalid_state_transition",
-                    "This business is suspended. Contact support."),
-                (write, answer.StatusCode, problem.GetProperty("code").GetString(),
-                    problem.GetProperty("detail").GetString()));
-        }
-    }
 }

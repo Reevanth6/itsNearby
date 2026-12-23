@@ -121,7 +121,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
         var locked = await access.LockAnyVersionAsync(write.Connection, write.Transaction,
             BranchLockTarget.Shared(write.Caller, write.BranchId, request.BusinessId,
                 ProviderPermissions.BranchStatusSet) with
-            { ChecksSuspensionItself = true }, ct);
+            { AllowsSuspended = true }, ct);
         if (!locked.IsSuccess) return Result<BranchWrite>.Fail(locked.Error);
         if (!await MatchesAsync(write, request.Precondition, ct))
             return Result<BranchWrite>.Fail(LiveStatusTags.Changed);

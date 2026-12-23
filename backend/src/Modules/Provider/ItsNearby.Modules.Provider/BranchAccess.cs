@@ -10,7 +10,7 @@ public sealed record BranchVersionedWrite(Guid Caller, Guid BranchId, int Versio
 public sealed record LockedBranch(BranchRow Branch, ScopedBusiness Business)
 {
     /// <summary>J04 (ST-081 design §4.1): staff suspended the branch or its business, so no provider writes.</summary>
-    public bool IsSuspended => Business.IsSuspended || Branch.Status == BranchStatuses.Suspended;
+    public bool IsSuspended => Business.SuspendsWritesTo(Branch);
 }
 
 /// <summary>
@@ -38,10 +38,10 @@ public sealed record BranchLockTarget(Guid Caller, Guid BranchId, Guid BusinessI
     string Permission)
 {
     /// <summary>
-    /// True when the caller decides itself what a suspension stops (the live status: a clear stays open, ST-081
-    /// design §4.1); otherwise the lock refuses a suspended branch or business.
+    /// True for a write the caller refuses itself when it must (the live status: a clear stays open, ST-081 design
+    /// §4.1); otherwise the lock refuses a suspended branch or business.
     /// </summary>
-    public bool ChecksSuspensionItself { get; init; }
+    public bool AllowsSuspended { get; init; }
 
     /// <summary>
     /// The business <c>FOR SHARE</c>, then the branch <c>FOR NO KEY UPDATE</c> (CS-45), as every branch write.
@@ -106,7 +106,7 @@ public sealed class BranchAccess(ProviderScope scope)
                 new ScopeCheck(target.Caller, business, branch.Id, target.Permission, branch.Status), ct))
             return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
         var locked = new LockedBranch(branch, business);
-        return locked.IsSuspended && !target.ChecksSuspensionItself
+        return locked.IsSuspended && !target.AllowsSuspended
             ? Result<LockedBranch>.Fail(ProviderErrors.Suspended)
             : Result<LockedBranch>.Ok(locked);
     }
