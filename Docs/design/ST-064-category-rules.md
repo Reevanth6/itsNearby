@@ -34,7 +34,7 @@ individuals (Q6, R1); PGs' registration (ST-114, waiting for the lawyer; PGs sta
 - **A new profile field, `is_closed_to_businesses`** (additive migration, its number taken at merge, inherited like the
   others). Data, not code: opening a category later is one row. `CategoryRules` gains `IsClosedToBusinesses`.
 - **Closed** (§8 Q1): every category that requires a credential, home tutors, the five individual care categories and the two
-  for document agents: 17 categories named below, and 6 kinds of doctor that inherit it.
+  for document agents: 16 categories named below, and 6 kinds of doctor that inherit it.
 
 | Rule | Categories |
 |---|---|
@@ -98,7 +98,7 @@ ST-081's branch and its parked account part change `VerificationDecider`, `Provi
 
 Each closed category refused at each moment, one that inherits the rule among them; a closed category beside an open primary;
 a category already held is no obstacle to other edits; the plumber-to-clinic change; a claim whose categories change while it
-waits; a claim approved after its category closed; the 17 and the 6 exactly, against the catalogue; open categories
+waits; a claim approved after its category closed; the 16 and the 6 exactly, against the catalogue; open categories
 unchanged; the picker with axe and keyboard.
 
 ## 8. Questions for the owner
