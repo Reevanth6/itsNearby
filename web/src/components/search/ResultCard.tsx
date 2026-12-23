@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { profilePath } from "@/lib/branch-path";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
+import { offerPath } from "@/lib/offer-path";
 import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
 import {
   placeText,
@@ -25,8 +26,8 @@ type ResultCardProps = {
 
 /**
  * One result (UX `ResultCard.ExactOffer`, `.Business`, `.PotentialSeller`). It shows what the API
- * sends and nothing about a plan or payment (SRCH-04.1). Its title links to the branch's profile,
- * by slug when the answer has one (ST-042, UX-WEB-02: no redirect); Call and Directions sit under
+ * sends and nothing about a plan or payment (SRCH-04.1). Its title links to the offer's page, or to
+ * the branch's profile, by slug when the answer has one (ST-042, UX-WEB-02: no redirect); Call and Directions sit under
  * it, outside the link.
  */
 export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardProps) {
@@ -36,6 +37,9 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
   const labels = trustLabelsOf(card).map((key) => t(locale, key));
   const kind = [card.brand, card.model, ...card.categories.map((category) => category.name)];
   const profileHref = profilePath(locale, card.branchId, card.slug);
+  // DEC-073 item 1: an offer's card opens the offer; its actions stay the business's.
+  const branch = { id: card.branchId, slug: card.slug };
+  const titleHref = card.offer === null ? profileHref : offerPath(locale, branch, card.offer);
   // Read as one (02 §2.1 a11y.result_card): what it is, its price and stock, each with how sure it
   // is, where, and its labels.
   const spokenCard = present([
@@ -52,7 +56,7 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
     <li ref={ref} className="result">
       <article aria-label={spokenCard.join(", ")}>
         <h3>
-          <Link href={profileHref}>
+          <Link href={titleHref}>
             <bdi>{card.title}</bdi>
           </Link>
         </h3>

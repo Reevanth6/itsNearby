@@ -67,7 +67,7 @@ function renderActions(props: Partial<ContactActionsProps> = {}, strict = false)
       locale="en"
       branchId={branchId}
       name="Sharma Hardware"
-      profilePath={profilePath}
+      returnPath={profilePath}
       locationType="STOREFRONT"
       isPermanentlyClosed={false}
       pendingAction={null}
@@ -198,6 +198,31 @@ describe("contact actions for signed-in users (DEC-033)", () => {
 
     await act(async () => {});
     expect(screen.queryAllByRole("link")).toHaveLength(0);
+    // ST-066 W2-U1: and says so, where it was silent.
+    expect(screen.getByRole("status")).toHaveTextContent("We couldn't load the contact details.");
+  });
+
+  it("Try again keeps its focus while it asks, then gives it to Call (W2-U1)", async () => {
+    auth.session = signedIn;
+    auth.getWithSession.mockRejectedValueOnce(new Error("offline"));
+    renderActions();
+    await act(async () => {});
+    let answer: (response: Response) => void = () => undefined;
+    auth.getWithSession.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const again = screen.getByRole("button", { name: "Try again" });
+    again.focus();
+    await act(async () => fireEvent.click(again));
+    expect(again).toHaveFocus();
+    await act(async () => answer(signedInAnswer()));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("link", { name: "Call Sharma Hardware" })).toHaveFocus();
+  });
+
+  it("takes no focus when the first read works", async () => {
+    auth.session = signedIn;
+    renderActions();
+    await screen.findByRole("link", { name: "Call Sharma Hardware" });
+    expect(document.body).toHaveFocus();
   });
 
   it("drops an answer for a user who has signed out meanwhile", async () => {

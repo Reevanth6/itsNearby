@@ -53,6 +53,9 @@
   margin: 16px 0;
 }
 .contact-bar .action {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   min-height: 48px;
@@ -115,6 +118,14 @@
   margin: 0 0 4px;
   font-size: 1.125rem;
 }
+/* A card's title opens the offer: a 48 px row for touch, as a search card's. */
+.profile .offer-card a {
+  display: inline-block;
+  min-height: 48px;
+  padding: 12px 0;
+  margin: -12px 0;
+  color: var(--fg);
+}
 .profile .offers-see-all,
 .profile .offers-more {
   display: inline-flex;
@@ -129,4 +140,29 @@
   background: var(--bg);
   color: var(--fg);
   cursor: pointer;
+}
+/* ST-066 s2: an offer's own page. */
+.offer-page .offer-price {
+  margin: 16px 0;
+  font-size: 1.125rem;
+}
+.offer-page .offer-description {
+  white-space: pre-line;
+}
+.offer-page .offer-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.offer-page .offer-facts dt {
+  color: var(--muted);
+}
+.offer-page .offer-facts dd {
+  margin: 0;
+}
+.offer-page .offer-batches {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
 }

@@ -1391,3 +1391,16 @@ developer got wrong, and the check that would have caught it.
   it: no count is said, and focus isn't lost with the button. *(same review, W1-U3)*
 - **A page whose read fails is still a page.** Check: its test finds the h1, a title and a way on (Try again, back).
   *(same review, W1-U6)*
+- **A page that isn't found gives nothing away in its metadata.** Check: for each `notFound()` after a read, the lookup
+  `generateMetadata` uses ends there too, and an e2e looks for the hidden name in the 404's HTML and RSC data.
+  *(security review of ST-066 s2, 2026-12-23, S-12: a hidden business's offer was named in its own 404)*
+- **What a visitor can cause isn't logged once per request.** Check: for each log line or thrown error a request can
+  reach, ask how often one visitor can make it; count it, with a test of 100. *(same review, S-13)*
+- **Text a search engine keeps says only what stays true.** Check: each metadata field with a price or a time is tried
+  with an ageing and a stale one. *(UX review of ST-066 s2, 2026-12-23, W2-U2)*
+- **Each state of a hook is drawn.** Check: grep a hook's status union, and find each value in the component or a comment
+  that says why it draws nothing. *(same review, W2-U1: a failed contacts read left an empty bar)*
+- **A closed business hides everything that tells people to act.** Check: grep the page's words for "Call", "join" and
+  "directions", and find each behind the same test as the actions. *(same review, W2-U3)*
+- **Importing a helper into a server page is proven by the build.** Check: run `pnpm build` before calling a new page
+  done. *(ST-066 s2: `isText` brought the browser's session with it; 3,991 unit tests passed)*

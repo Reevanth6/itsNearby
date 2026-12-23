@@ -62,6 +62,7 @@ const daysAgo = (days) =>
 function offer(number, overrides = {}) {
   return {
     id: `0193b000-0000-7000-8000-0000000f${String(number).padStart(4, "0")}`,
+    slug: `tap-${number}`,
     title: `Tap ${String(number).padStart(2, "0")}`,
     categoryId: plumbers.id,
     brand: "Jaquar",
@@ -127,6 +128,17 @@ const serviceAreaOffers = [
     publicLocation: { lat: 12.9111, lon: 77.5999 },
     contacts: [{ kind: "PHONE", value: "+919812345678" }],
     sku: "SKU-PRIVATE-1",
+    serviceDetails: { confirmedAt: daysAgo(9), freshness: "AGING" },
+    descriptionKn: "ಸೋರಿಕೆ ಸರಿಪಡಿಸುತ್ತೇವೆ",
+    batches: [
+      {
+        days: ["MON", "WED"],
+        startTime: "18:00",
+        endTime: "19:00",
+        ageGroup: "ADULTS",
+        level: "BEGINNER",
+      },
+    ],
   }),
   offer(52, { title: "Tap fitting", stock: undefined }),
 ];
@@ -190,13 +202,24 @@ const shop = (number, name, overrides) => {
 };
 const shops = new Map([
   shop(1, "Empty Shop"),
-  shop(2, "Closed Shop", { operationalStatus: "PERMANENTLY_CLOSED" }),
+  shop(2, "Closed Shop", {
+    operationalStatus: "PERMANENTLY_CLOSED",
+    offersPreview: [offer(62, { stock: undefined })],
+  }),
+  shop(5, "Resting Shop", {
+    operationalStatus: "TEMPORARILY_CLOSED",
+    offersPreview: [offer(65, { categoryId: "unreadable" })],
+  }),
+  shop(6, "Left Shop", {
+    managementStatus: "UNMANAGED",
+    offersPreview: [offer(66, { stock: undefined, price: storefrontOffers[1].price })],
+  }),
   // A shop that became a service area, its old address still in the answer (design §7).
   shop(4, "Moved Shop", {
     locationType: "SERVICE_AREA_ONLY",
     serviceArea: { summary: "Jayanagar", localityNames: ["Jayanagar"] },
     publicLocation: { lat: 12.9111, lon: 77.5999, addressText: "9th Block private" },
-    offersPreview: serviceAreaOffers,
+    offersPreview: [offer(61, { title: "Moved shop's tap", stock: undefined })],
   }),
   shop(3, "Unmanaged Shop", { managementStatus: "UNMANAGED", offersPreview: undefined }),
 ]);
@@ -258,6 +281,69 @@ const bySlug = {
   }),
 };
 
+/** ST-066 s2: API-21.3 for an offer above, its branch's summary with it; undefined for no other. */
+function offerDetail(id) {
+  const lists = [...branches.values(), ...shops.values()].map((of) => [
+    of,
+    of.id === storefrontId ? storefrontOffers : (of.offersPreview ?? []),
+  ]);
+  const [of, offers] = lists.find(([, listed]) => listed.some((item) => item.id === id)) ?? [];
+  if (of === undefined) return undefined;
+  return {
+    description: `Fitted the same day.\nOne year's warranty. ${MARKUP}`,
+    descriptionKn: null,
+    attributes: { material: "BRASS", warranty: 12, note: MARKUP, unknownKey: "never shown" },
+    batches: [],
+    ...offers.find((item) => item.id === id),
+    branch: {
+      id: of.id,
+      name: of.name,
+      slug: of.slug,
+      locationType: of.locationType,
+      localityName: "Jayanagar",
+      isVerifiedProvider: true,
+    },
+  };
+}
+
+/** API-60.2 for the offers' category: what gives their details labels and units. */
+const attribute = (key, dataType, label, more = {}) => ({
+  key,
+  dataType,
+  label,
+  unit: null,
+  isRequired: false,
+  isIdentity: false,
+  ...more,
+});
+const plumbersDetail = {
+  id: plumbers.id,
+  name: "Plumbers",
+  kind: "MIXED",
+  ancestors: [{ id: "home", name: "Home services" }],
+  attributes: [
+    attribute("material", "ENUM", "Material", {
+      enumOptions: [{ value: "BRASS", label: "Brass" }],
+    }),
+    attribute("warranty", "UNIT_NUMBER", "Warranty", { unit: "months" }),
+    attribute("note", "TEXT", "Note"),
+  ],
+  profile: {
+    allowedPriceTypes: ["FIXED"],
+    isStockTracked: true,
+    areBatchesAllowed: true,
+    isDirectoryOnly: false,
+    isRestricted: false,
+  },
+};
+
+/** S-12: an offer still answered though its business is hidden now, as the cache can hold one. */
+const HIDDEN_SHOPS_OFFER = "0193b000-0000-7000-8000-0000000fbeef";
+const HIDDEN_SHOP = "0193b000-0000-7000-8000-0000000000e9";
+
+/** An offer the API fails to answer, for the page's error state. */
+const UNREADABLE_OFFER = "0193b000-0000-7000-8000-0000000fdead";
+
 /** The answer for a path: [status, body]. */
 function answerOf(url) {
   const lang = url.searchParams.get("lang");
@@ -287,6 +373,18 @@ function answerOf(url) {
       isPermanentlyClosed: false,
     }));
     return [200, { items, nextCursor: null }];
+  }
+  if (url.pathname === `/v1/categories/${plumbers.id}`) return [200, plumbersDetail];
+  const offerMatch = /^\/v1\/offers\/([^/]+)$/.exec(url.pathname);
+  if (offerMatch) {
+    if (offerMatch[1] === UNREADABLE_OFFER) return [503, { status: 503 }];
+    if (offerMatch[1] === HIDDEN_SHOPS_OFFER) {
+      const hidden = { ...offerDetail(storefrontOffers[4].id), id: HIDDEN_SHOPS_OFFER };
+      const summary = { ...hidden.branch, id: HIDDEN_SHOP, name: "Hidden Shop", slug: "hidden" };
+      return [200, { ...hidden, slug: "secret", title: "Secret thing", branch: summary }];
+    }
+    const found = offerDetail(offerMatch[1]);
+    return found ? [200, found] : notFound();
   }
   const offersMatch = /^\/v1\/branches\/([^/]+)\/offers$/.exec(url.pathname);
   if (offersMatch) {

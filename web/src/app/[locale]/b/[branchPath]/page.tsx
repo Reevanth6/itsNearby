@@ -60,7 +60,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
             locale={lookup.locale}
             branchId={branch.id}
             name={namesOf(branch, lookup.locale).name}
-            profilePath={`/${lookup.locale}${canonicalPath}`}
+            returnPath={`/${lookup.locale}${canonicalPath}`}
             locationType={branch.locationType}
             isPermanentlyClosed={branch.operationalStatus === "PERMANENTLY_CLOSED"}
             pendingAction={action}
@@ -72,6 +72,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
             <ProfileOffers
               locale={lookup.locale}
               preview={offersPreviewOf(branch.offersPreview)}
+              branch={{ id: branch.id, slug: branch.slug }}
               name={namesOf(branch, lookup.locale).name}
               listPath={`/${lookup.locale}${canonicalPath}/offers`}
               now={Date.now()}

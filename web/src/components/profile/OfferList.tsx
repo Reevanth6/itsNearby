@@ -7,7 +7,7 @@ import { OfferCard } from "./OfferCard";
 
 type OfferListProps = {
   locale: Locale;
-  branchId: string;
+  branch: { id: string; slug: string | null };
   first: OffersPage;
   /** When the server drew the first page, so the browser's first render says the same. */
   now: number;
@@ -26,7 +26,7 @@ type Shown = { offers: readonly PublicOffer[]; nextCursor: string | null; now: n
  * the next one on a tap, asked for by the browser. Focus goes to the first card added, and the
  * status line says how many; a page that fails keeps the cards and offers Try again.
  */
-export function OfferList({ locale, branchId, first, now }: OfferListProps) {
+export function OfferList({ locale, branch, first, now }: OfferListProps) {
   const [shown, setShown] = useState<Shown>({ ...first, now });
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const [added, setAdded] = useState<{ focusId: string; count: number } | null>(null);
@@ -44,7 +44,7 @@ export function OfferList({ locale, branchId, first, now }: OfferListProps) {
     reading.current = attempt;
     setState("loading");
     setAdded(null);
-    const page = await readMoreOffers(branchId, locale, cursor, attempt.signal);
+    const page = await readMoreOffers(branch.id, locale, cursor, attempt.signal);
     if (attempt.signal.aborted) return;
     reading.current = null;
     if (page === null) return setState("failed");
@@ -74,6 +74,7 @@ export function OfferList({ locale, branchId, first, now }: OfferListProps) {
             ref={offer.id === added?.focusId ? focused : undefined}
             locale={locale}
             offer={offer}
+            branch={branch}
             now={shown.now}
             level={2}
           />

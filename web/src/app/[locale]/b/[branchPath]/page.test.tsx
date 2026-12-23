@@ -138,7 +138,7 @@ describe("branch profile page", () => {
       locale: "kn",
       branchId,
       name: "ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್",
-      profilePath: `/kn/b/${canonical}`,
+      returnPath: `/kn/b/${canonical}`,
       locationType: "STOREFRONT",
       isPermanentlyClosed: false,
       pendingAction: "directions",

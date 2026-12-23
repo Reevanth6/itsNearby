@@ -1,5 +1,6 @@
 import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
 import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
+import { isSlug } from "@/lib/slug";
 
 // What the results page shows of an API-20.1 answer (03 §4.7), checked field by field before
 // anything is rendered (CS-17): an answer of another shape is refused, one odd card is left out.
@@ -66,6 +67,8 @@ export type ResultCard = {
   name: string;
   /** The business's slug for the profile link `/b/{slug}-{branchId}`; null links by the id. */
   slug: string | null;
+  /** The offer an EXACT_OFFER card is about, for its page's path; null on every other card. */
+  offer: { id: string; slug: string | null } | null;
   brand: string | null;
   model: string | null;
   branchId: string;
@@ -183,6 +186,7 @@ function cardOf(value: unknown): ResultCard | null {
     title,
     name: textOrNull(card.name) ?? title,
     slug: cardSlugOf(card),
+    offer: isOffer ? { id, slug: isSlug(card.offerSlug) ? card.offerSlug : null } : null,
     brand: textOrNull(card.brand),
     model: textOrNull(card.model),
     branchId: card.branchId,

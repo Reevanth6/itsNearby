@@ -6,6 +6,8 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 // fixtures of stub-api.mjs, where the service-area plumber has localities only.
 
 const serviceAreaProfile = "/b/ravi-plumbing-0193b000-0000-7000-8000-0000000000cc";
+/** ST-066 s2: the plumber's own offer, whose answer wrongly holds all that must never be sent. */
+const leakRepair = `${serviceAreaProfile}/o/tap-51-0193b000-0000-7000-8000-0000000f0051`;
 /** A shop that became a service area; the API still sends its old address (ST-066 design §7). */
 const movedShop = "/b/shop-4-0193b000-0000-7000-8000-0000000000e4";
 /** A category page lists the service-area plumber next to storefronts (cards carry no point). */
@@ -14,6 +16,8 @@ const scannedPages = [
   `${serviceAreaProfile}/offers`,
   movedShop,
   `${movedShop}/offers`,
+  leakRepair,
+  `${movedShop}/o/tap-61-0193b000-0000-7000-8000-0000000f0061`,
   "/c/plumbers",
   "/c/plumbers/jayanagar",
 ].flatMap((path) => [`/en${path}`, `/kn${path}`]);
@@ -50,11 +54,19 @@ for (const path of scannedPages) {
   });
 }
 
-test("a list of a business that isn't public is a 404 that says nothing of it", async ({
+test("S-12: a hidden business's offer is a 404 that names neither", async ({ request }) => {
+  const path =
+    "/en/b/hidden-0193b000-0000-7000-8000-0000000000e9/o/secret-0193b000-0000-7000-8000-0000000fbeef";
+  for (const body of await served(request, path, 404))
+    expect(body).not.toMatch(/Secret thing|Hidden Shop/);
+});
+
+test("a list or an offer that isn't public is a 404 that says nothing of it", async ({
   request,
 }) => {
-  const path = "/en/b/any-0193b000-0000-7000-8000-00000000dead/offers";
-  for (const body of await served(request, path, 404)) expect(leaksIn(body)).toEqual([]);
+  const unknown = "0193b000-0000-7000-8000-00000000dead";
+  for (const path of [`/en/b/any-${unknown}/offers`, `/en${serviceAreaProfile}/o/any-${unknown}`])
+    for (const body of await served(request, path, 404)) expect(leaksIn(body), path).toEqual([]);
 });
 
 test("the scanned pages show the plumber they are about", async ({ page }) => {
@@ -64,6 +76,9 @@ test("the scanned pages show the plumber they are about", async ({ page }) => {
 
   await page.goto(`/en${serviceAreaProfile}/offers`);
   await expect(page.getByRole("heading", { level: 2, name: "Leak repair" })).toBeVisible();
+
+  await page.goto(`/en${leakRepair}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Leak repair");
 
   await page.goto("/en/c/plumbers");
   await expect(page.getByRole("link", { name: "Ravi Plumbing", exact: true })).toBeVisible();

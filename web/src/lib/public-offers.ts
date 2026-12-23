@@ -2,6 +2,7 @@ import { apiBaseUrl } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { queryString } from "@/lib/query";
 import { cardPriceFrom, cardStockFrom, type CardPrice, type CardStock } from "@/lib/search-answer";
+import { isSlug } from "@/lib/slug";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
 
 // A business's offers as customers see them (ST-066 design §3; API-21.1's `offersPreview`,
@@ -18,6 +19,8 @@ const MORE_TIMEOUT_MS = 15_000;
 
 export type PublicOffer = {
   id: string;
+  /** The words of its page's address (UX-WEB-02), the same in both languages; null for the id alone. */
+  slug: string | null;
   title: string;
   brand: string | null;
   model: string | null;
@@ -98,13 +101,14 @@ export async function readMoreOffers(
   }
 }
 
-function publicOfferOf(value: unknown): PublicOffer | null {
+export function publicOfferOf(value: unknown): PublicOffer | null {
   if (typeof value !== "object" || value === null) return null;
-  const { id, title, brand, model, price, stock, validUntil } = value as Fields;
+  const { id, slug, title, brand, model, price, stock, validUntil } = value as Fields;
   const checkedPrice = cardPriceFrom(price);
   if (!isWords(id) || !isWords(title) || checkedPrice === null) return null;
   return {
     id,
+    slug: isSlug(slug) ? slug : null,
     title,
     brand: wordsOrNull(brand),
     model: wordsOrNull(model),
@@ -114,5 +118,7 @@ function publicOfferOf(value: unknown): PublicOffer | null {
   };
 }
 
-const isWords = (value: unknown): value is string => typeof value === "string" && value !== "";
+/** Text that says something: an empty one is as good as none. */
+export const isWords = (value: unknown): value is string =>
+  typeof value === "string" && value !== "";
 const wordsOrNull = (value: unknown) => (isWords(value) ? value : null);
