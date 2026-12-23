@@ -33,3 +33,13 @@ internal sealed class RecordingLogger : ILogger
             recorder.Log(logLevel, eventId, state, exception, formatter);
     }
 }
+
+/// <summary>Gives a whole host's log lines to one <see cref="RecordingLogger"/>.</summary>
+internal sealed class RecordingProvider(RecordingLogger logs) : ILoggerProvider
+{
+    public ILogger CreateLogger(string categoryName) => logs;
+
+    public void Dispose()
+    {
+    }
+}

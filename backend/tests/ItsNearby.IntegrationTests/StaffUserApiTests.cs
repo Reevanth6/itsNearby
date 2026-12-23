@@ -342,15 +342,6 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
         Assert.DoesNotContain(EnforcementSteps.Note, written);
     }
 
-    private sealed class RecordingProvider(RecordingLogger logs) : ILoggerProvider
-    {
-        public ILogger CreateLogger(string categoryName) => logs;
-
-        public void Dispose()
-        {
-        }
-    }
-
     private static JsonElement BusinessOf(JsonElement person) =>
         Assert.Single(person.GetProperty("businesses").EnumerateArray());
 

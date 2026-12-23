@@ -159,7 +159,8 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
             new CommandDefinition("""
                 SELECT count(*)::int, min(looked_up_at) FROM identity.staff_user_lookups
                 WHERE staff_user_id = @caller AND looked_up_at > @since
-                """, new { caller, since = now - StaffUserLookupOptions.Window }, scope.Transaction, cancellationToken: ct));
+                """, new { caller, since = now - StaffUserLookupOptions.Window },
+                scope.Transaction, cancellationToken: ct));
         // The limit is at least 1, so a full hour has an oldest look-up.
         return count < dependencies.Options.PerHour
             ? null
