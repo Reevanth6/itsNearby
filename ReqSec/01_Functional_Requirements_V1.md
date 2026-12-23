@@ -435,7 +435,7 @@ AC-PROV-05: Given a holiday closure today, when filtering Open now, then branch 
 | Values | `AVAILABLE`, `BUSY`, `UNAVAILABLE` |
 | Set by | Owner/Branch Manager (Catalog Editor if delegated) |
 | Stored | `status, set_at (server), expires_at, set_by` |
-| Expiry | Provider chooses 1 h, 2 h, 4 h, until end of today's hours; PROVISIONAL default 2 h, max 12 h (OD-07) |
+| Expiry | Provider chooses 1 h, 2 h, 4 h, 8 h, 12 h or 24 h (DEC-062), or until end of today's hours; default 4 h, max 24 h (DEC-062, OD-07) |
 | After expiry | Displayed "Status not recently confirmed (last: Available, 3 h ago)"; excluded from "Available now" filter; never shown as current (INV-06) |
 | Unmanaged | Live status suppressed entirely (D037) |
 
@@ -521,11 +521,13 @@ AC-CAT-02: Given QUOTE service, then API `price.amount` is null and UI renders n
 
 | Category group | Stock fresh window | Price fresh window | Service details | Reminder |
 |---|---|---|---|---|
-| Everyday retail (FMCG/grocery) | 2 days | 14 days | — | at expiry −12 h |
-| Electrical / hardware | 7 days | 30 days | — | at expiry −1 day |
-| Appliances (products) | 7 days | 30 days | — | −1 day |
-| Home services / repair | n/a | 60 days | 90 days | −7 days |
-| Default | 7 days | 30 days | 90 days | −1 day |
+| Everyday retail (FMCG/grocery) | 1 day | 7 days | — | at expiry −12 h |
+| Electrical / hardware | 1 day | 7 days | — | at expiry −1 day |
+| Appliances (products) | 1 day | 7 days | — | −1 day |
+| Home services / repair | n/a | 7 days | 90 days | −7 days |
+| Default | 1 day | 7 days | 90 days | −1 day |
+
+DEC-062: stock and price windows are decided (1 day and 7 days); the service-details window and the reminders are unchanged.
 
 All values PROVISIONAL(OD-07), admin-configurable per category (inherit from parent).
 
@@ -734,7 +736,7 @@ AC-ANA-02: Given dashboard, then label reads "Call clicks", never "Leads" or "Sa
 
 | ID | Requirement |
 |---|---|
-| ENT-01 | Permanent free tier includes: verified listing, branches (≤ PROVISIONAL 50), basic catalog (PROVISIONAL ≤ 1,000 offers per branch), manual/template entry, CSV/XLSX import (V1 baseline, D032 note), baseline AI quota, hours/status, contact, reviews & replies, reports, analytics basic, in-app/push notifications. |
+| ENT-01 | Permanent free tier includes: verified listing, branches (≤ 5, DEC-062), basic catalog (PROVISIONAL ≤ 1,000 offers per branch), manual/template entry, CSV/XLSX import (V1 baseline, D032 note), baseline AI quota, hours/status, contact, reviews & replies, reports, analytics basic, in-app/push notifications. |
 | ENT-02 | Configurable premium entitlements (feature keys + limits) modeled; no V1 billing, no payment UI; no organic ranking effect. |
 | ENT-02.1 | Entitlement evaluation service `HasFeature(businessId, featureKey) / GetLimit(...)` with plan defaults and per-business overrides (admin, audited). |
 | ENT-02.2 | Candidate premium features (PROVISIONAL OD-12): extended analytics history, higher AI/import quotas, extra photos, multi-channel SMS/WhatsApp volume. Not: ranking, visibility, review handling. |
@@ -865,5 +867,5 @@ Exceptions: conflicting ownership evidence → CONFLICT_REVIEW / four-eyes; insi
 | OD-11 / A-10 | Retention | Deletion 30 d; evidence 1 y; audit 3 y |
 | OD-12 / A-12 | Entitlement matrix | 12 ENT-01 limits |
 | A-06 | Item identity/import overwrite | sku or name+brand+model; apply-valid-rows default |
-| A-13 | File/row limits | 5 MB / 5,000 rows; images 10 MB |
+| A-13 | File/row limits | 10 MB / 5,000 rows (DEC-062); images 10 MB |
 | V2-open | Transfer timeout, step-up | 7 days; OTP step-up 5 min |

@@ -1043,7 +1043,7 @@ CREATE TABLE entitle.feature_flags (
   key text PRIMARY KEY, description text NOT NULL, enabled boolean NOT NULL DEFAULT false, rollout_percent smallint NOT NULL DEFAULT 0 CHECK (rollout_percent BETWEEN 0 AND 100),
   allow_business_ids uuid[] NOT NULL DEFAULT '{}', updated_by uuid, [std]);
 ```
-**Build default (provisional) FREE plan features (OD-12, A-12):** `branches.max`=10, `offers.max_per_branch`=1000, `imports.per_month`=20, `ai_images.per_month`=200, `staff.max`=10, `analytics.history_days`=90; FREE includes verified listing, catalog, contact, reviews/replies, alerts to customers, notifications (in-app/push; SMS/WA per budget). PREMIUM features empty in V1. DB-10.1: The Search module MUST NOT have SELECT grant on `entitle.*` and `billing.*` (structural guarantee of D010/SRCH-04).
+**Build default (provisional) FREE plan features (OD-12, A-12):** `branches.max`=5 (DEC-062), `offers.max_per_branch`=1000, `imports.per_month`=20, `ai_images.per_month`=200, `staff.max`=10, `analytics.history_days`=90; FREE includes verified listing, catalog, contact, reviews/replies, alerts to customers, notifications (in-app/push; SMS/WA per budget). PREMIUM features empty in V1. DB-10.1: The Search module MUST NOT have SELECT grant on `entitle.*` and `billing.*` (structural guarantee of D010/SRCH-04).
 
 ### 3.11 Admin & audit (`admin`) — OPS-01, V2-AUD-01
 
