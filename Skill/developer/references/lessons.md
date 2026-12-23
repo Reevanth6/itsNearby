@@ -1454,3 +1454,6 @@ developer got wrong, and the check that would have caught it.
   before it, and a change is then refused. *(same review, S-17)*
 - **A status line said twice in the same words is said twice.** Check: do the same thing to two rows, and expect focus or an
   announcement both times. *(same review, S-16)*
+- **"No sideways scroll" is tested at 320 px, not only at the phone's width.** Check: the e2e measures each new page and open
+  form at both. *(CI of ST-081 slice 3, 2026-12-24: a select's longest option passed with Windows' fonts and overflowed
+  with Linux's)*

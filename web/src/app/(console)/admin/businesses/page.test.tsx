@@ -67,10 +67,9 @@ describe("FindBusinessPage", () => {
       "href",
       "/admin/businesses/business-1",
     );
-    expect(screen.getAllByRole("row").map((row) => row.textContent)).toEqual([
-      "BusinessLocalityStateVerification",
-      "Meera TailoringKoramangalaActiveVerified",
-      "Meera StoresArchivedVerified",
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Meera Tailoring, Koramangala. Active. Verified.",
+      "Meera Stores. Archived. Verified.",
     ]);
   });
 
@@ -82,7 +81,7 @@ describe("FindBusinessPage", () => {
     api.findBusinesses.mockResolvedValueOnce({ status: "done", value: [] });
     await search("nothing");
     expect(screen.getByRole("status")).toHaveTextContent("No business has a name like that.");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -114,7 +113,7 @@ describe("FindBusinessPage", () => {
     auth.session = { status: "signed-in", user: { id: "staff-2" } };
     await act(async () => rerender(<FindBusinessPage />));
     expect(field()).toHaveValue("");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
   it("tries again after no answer", async () => {

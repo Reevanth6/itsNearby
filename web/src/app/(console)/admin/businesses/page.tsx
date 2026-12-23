@@ -139,37 +139,20 @@ function Found({
   return (
     <>
       <p role="status">{found !== null && countLine(businesses.length)}</p>
-      {businesses.length > 0 && (
-        <table className="report">
-          <caption>{BUSINESSES_COPY.caption}</caption>
-          <thead>
-            <tr>
-              {BUSINESSES_COPY.columns.map((column) => (
-                <th key={column} scope="col">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {businesses.map((business) => (
-              <tr key={business.id}>
-                <th scope="row">
-                  <Link href={staffBusinessPath(business.id)}>{business.name}</Link>
-                </th>
-                <td>{business.localityName}</td>
-                <td>
-                  {labelOf(
-                    STATUS_LABELS,
-                    business.statuses.isArchived ? "ARCHIVED" : business.statuses.operational,
-                  )}
-                </td>
-                <td>{labelOf(STATUS_LABELS, business.statuses.verification)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      {/* A list, not a table: four columns don't fit a phone (WCAG 1.4.10). */}
+      <ul>
+        {businesses.map((business) => (
+          <li key={business.id}>
+            <Link href={staffBusinessPath(business.id)}>{business.name}</Link>
+            {business.localityName !== null && `, ${business.localityName}`}.{" "}
+            {labelOf(
+              STATUS_LABELS,
+              business.statuses.isArchived ? "ARCHIVED" : business.statuses.operational,
+            )}
+            . {labelOf(STATUS_LABELS, business.statuses.verification)}.
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

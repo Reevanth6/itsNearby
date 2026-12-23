@@ -393,8 +393,13 @@ table.report td {
 }
 .enforcement-form label {
   display: grid;
+  /* A select is as wide as its longest option unless the column may be narrower. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   margin-block: 0.75rem;
+}
+.enforcement-form label :is(select, input, textarea) {
+  width: 100%;
 }
 .enforcement-open,
 .enforcement-form :is(select, input, textarea, button) {

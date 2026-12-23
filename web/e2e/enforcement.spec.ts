@@ -139,11 +139,18 @@ async function expectSound(page: Page) {
     expect(broken, colorScheme).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: "light" });
-  const { scroll, client } = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
-  }));
-  expect(scroll).toBeLessThanOrEqual(client);
+  // At its own width, and at 320 px (WCAG 1.4.10): fonts differ, so a page that only just fits here
+  // is too wide elsewhere (CI, 2026-12-24).
+  const own = page.viewportSize()!;
+  for (const width of [own.width, 320]) {
+    await page.setViewportSize({ ...own, width });
+    const { scroll, client } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(scroll, `${width} px`).toBeLessThanOrEqual(client);
+  }
+  await page.setViewportSize(own);
 }
 
 test("an admin finds a business, suspends it with a new code, and sees why it is", async ({
