@@ -63,6 +63,9 @@ describe("FindBusinessPage", () => {
     await search("  meera ");
     expect(api.findBusinesses).toHaveBeenCalledWith("meera");
     expect(screen.getByRole("status")).toHaveTextContent("2 businesses found.");
+    expect(
+      screen.getByRole("list", { name: "Businesses found, nearest name first" }),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: "Meera Tailoring" })).toHaveAttribute(
       "href",
       "/admin/businesses/business-1",

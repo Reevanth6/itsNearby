@@ -140,19 +140,21 @@ function Found({
     <>
       <p role="status">{found !== null && countLine(businesses.length)}</p>
       {/* A list, not a table: four columns don't fit a phone (WCAG 1.4.10). */}
-      <ul>
-        {businesses.map((business) => (
-          <li key={business.id}>
-            <Link href={staffBusinessPath(business.id)}>{business.name}</Link>
-            {business.localityName !== null && `, ${business.localityName}`}.{" "}
-            {labelOf(
-              STATUS_LABELS,
-              business.statuses.isArchived ? "ARCHIVED" : business.statuses.operational,
-            )}
-            . {labelOf(STATUS_LABELS, business.statuses.verification)}.
-          </li>
-        ))}
-      </ul>
+      {businesses.length > 0 && (
+        <ul aria-label={BUSINESSES_COPY.listLabel}>
+          {businesses.map((business) => (
+            <li key={business.id}>
+              <Link href={staffBusinessPath(business.id)}>{business.name}</Link>
+              {business.localityName !== null && `, ${business.localityName}`}.{" "}
+              {labelOf(
+                STATUS_LABELS,
+                business.statuses.isArchived ? "ARCHIVED" : business.statuses.operational,
+              )}
+              . {labelOf(STATUS_LABELS, business.statuses.verification)}.
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

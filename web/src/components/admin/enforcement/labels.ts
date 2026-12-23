@@ -207,6 +207,7 @@ export const BUSINESSES_COPY = {
   search: "Search",
   searching: "Searching…",
   none: "No business has a name like that.",
+  listLabel: "Businesses found, nearest name first",
 } as const;
 
 export const BUSINESS_COPY = {
