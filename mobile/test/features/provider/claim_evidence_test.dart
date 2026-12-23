@@ -129,14 +129,23 @@ void main() {
     }
   });
 
-  testWidgets('a claim holding 5 files takes no more', (tester) async {
+  testWidgets('a reply holding 5 new files takes no more', (tester) async {
     await openEvidence(
       tester,
-      evidence: [for (var index = 0; index < 5; index++) evidenceJson(id: 'evidence-$index')],
+      evidence: [
+        for (var index = 0; index < 5; index++)
+          evidenceJson(id: 'evidence-$index', createdAt: '2027-01-01T00:00:00Z'),
+      ],
     );
 
-    expect(line('5 of 5 files'), findsOneWidget);
-    expect(line('Up to 5 files'), findsOneWidget);
+    expect(line('5 of 5 new files'), findsOneWidget);
+    expect(
+      line(
+        'A reply holds at most 5 new files. '
+        'To add another, remove one under “Your documents” below.',
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(OutlinedButton, 'Choose a file'), findsNothing);
   });
 }

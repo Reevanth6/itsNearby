@@ -7,9 +7,11 @@ import {
   submitClaim,
   withdrawClaim,
   type Claim,
+  type ClaimsOutcome,
 } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import { ConfirmSheet } from "../ConfirmSheet";
+import { describedBy } from "../described-by";
 import { namedLine } from "../named-line";
 import { useProviderLocale } from "../ProviderLocale";
 import { useFocusOnRefusal } from "../use-focus-on-refusal";
@@ -23,15 +25,19 @@ import { useAttemptKey, useClaimAction } from "./useClaimAction";
 
 type Props = { claim: Claim; onActed: (next: Claim) => void; onReload: () => void };
 
+/** An action that sends the claim's files waits while one is added or removed (W-UX8). */
+type SendingProps = Props & { isFilesBusy: boolean };
+
 const REPLY_MAX = 1_000;
 const APPEAL_MIN = 20;
 const APPEAL_MAX = 2_000;
 
 /** U37: always enabled; with something missing it says what, above the button, sending nothing. */
-export function SubmitClaim({ claim, onActed, onReload }: Props) {
+export function SubmitClaim({ claim, isFilesBusy, onActed, onReload }: SendingProps) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const action = useClaimAction(onActed);
+  const id = useId();
   const key = useAttemptKey(claim.evidence.map((item) => item.id).join(","));
   const [isMissingShown, setIsMissingShown] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
@@ -60,10 +66,12 @@ export function SubmitClaim({ claim, onActed, onReload }: Props) {
         </div>
       )}
       <ClaimsRefusalLine refusal={action.refusal} onReload={onReload} />
+      <FilesBusyLine id={`${id}-busy`} isShown={isFilesBusy} />
       <button
         type="button"
-        disabled={action.isSending || !isOnline}
+        disabled={action.isSending || isFilesBusy || !isOnline}
         aria-busy={action.isSending}
+        aria-describedby={isFilesBusy ? `${id}-busy` : undefined}
         onClick={submit}
       >
         {tp(locale, "wp.claim.submit")}
@@ -73,7 +81,7 @@ export function SubmitClaim({ claim, onActed, onReload }: Props) {
 }
 
 /** INFO_REQUESTED: a reply of 1–1000 characters, naming the files added since the request. */
-export function ReplyForm({ claim, onActed, onReload }: Props) {
+export function ReplyForm({ claim, isFilesBusy, onActed, onReload }: SendingProps) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const action = useClaimAction(onActed);
@@ -81,6 +89,7 @@ export function ReplyForm({ claim, onActed, onReload }: Props) {
   const [isEmptyShown, setIsEmptyShown] = useState(false);
   const id = useId();
   const replyFocus = useFocusOnRefusal();
+  const { title, reload } = useFormReload(action.clear, onReload);
   const send = () => {
     const trimmed = note.trim();
     if (trimmed === "") {
@@ -89,11 +98,15 @@ export function ReplyForm({ claim, onActed, onReload }: Props) {
       return;
     }
     const added = roundFiles(claim).map((item) => item.id);
-    void action.run((guard) => respondToClaim(claim.id, trimmed, added, guard));
+    void action.run(async (guard) =>
+      withFilesGone(await respondToClaim(claim.id, trimmed, added, guard), added.length),
+    );
   };
   return (
     <section aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{tp(locale, "wp.claim.reply")}</h2>
+      <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
+        {tp(locale, "wp.claim.reply")}
+      </h2>
       <form
         ref={replyFocus.form}
         noValidate
@@ -111,8 +124,14 @@ export function ReplyForm({ claim, onActed, onReload }: Props) {
           error={isEmptyShown && note.trim() === "" ? tp(locale, "wp.claim.replyRequired") : null}
           onChange={setNote}
         />
-        <ClaimsRefusalLine refusal={action.refusal} onReload={onReload} />
-        <button type="submit" disabled={action.isSending || !isOnline} aria-busy={action.isSending}>
+        <ClaimsRefusalLine refusal={action.refusal} onReload={reload} />
+        <FilesBusyLine id={`${id}-busy`} isShown={isFilesBusy} />
+        <button
+          type="submit"
+          disabled={action.isSending || isFilesBusy || !isOnline}
+          aria-busy={action.isSending}
+          aria-describedby={isFilesBusy ? `${id}-busy` : undefined}
+        >
           {tp(locale, "wp.claim.send")}
         </button>
       </form>
@@ -126,7 +145,7 @@ export function ReplyForm({ claim, onActed, onReload }: Props) {
  * keyed on the reason and the ids, so a retry is the same body and a changed file list is a new
  * attempt (design §4.7).
  */
-export function AppealForm({ claim, onActed, onReload }: Props) {
+export function AppealForm({ claim, isFilesBusy, onActed, onReload }: SendingProps) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const action = useClaimAction(onActed);
@@ -137,19 +156,23 @@ export function AppealForm({ claim, onActed, onReload }: Props) {
   const id = useId();
   const isShort = reason.trim().length < APPEAL_MIN;
   const appealFocus = useFocusOnRefusal();
+  const { title, reload } = useFormReload(action.clear, onReload);
   const send = () => {
     if (isShort) {
       setIsShortShown(true);
       appealFocus.refused();
       return;
     }
-    void action.run((guard) =>
-      appealClaim(claim.id, { reason: reason.trim(), evidenceIds: files }, key, guard),
+    const appeal = { reason: reason.trim(), evidenceIds: files };
+    void action.run(async (guard) =>
+      withFilesGone(await appealClaim(claim.id, appeal, key, guard), files.length),
     );
   };
   return (
     <section aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{tp(locale, "wp.claim.appeal")}</h2>
+      <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
+        {tp(locale, "wp.claim.appeal")}
+      </h2>
       <form
         ref={appealFocus.form}
         noValidate
@@ -177,19 +200,52 @@ export function AppealForm({ claim, onActed, onReload }: Props) {
         <ClaimsRefusalLine
           refusal={action.refusal}
           codes={{ appeal_not_allowed: { key: "wp.claim.changed" } }}
-          onReload={onReload}
+          onReload={reload}
         />
+        <FilesBusyLine id={`${id}-busy`} isShown={isFilesBusy} />
         <button
           type="submit"
-          disabled={action.isSending || !isOnline}
+          disabled={action.isSending || isFilesBusy || !isOnline}
           aria-busy={action.isSending}
-          aria-describedby={`${id}-files`}
+          aria-describedby={describedBy(`${id}-files`, `${id}-busy`, isFilesBusy)}
         >
           {tp(locale, "wp.claim.appeal")}
         </button>
       </form>
     </section>
   );
+}
+
+/**
+ * A reply or an appeal the API can't take as sent, with files in it: the text was checked here, so
+ * one of the files is gone (removed in another tab or on the phone). It reads as a claim that
+ * changed, with its reload, which keeps what was typed. Decided from what was sent, as the reload
+ * changes the files shown (A-UX4).
+ */
+function withFilesGone(outcome: ClaimsOutcome<Claim>, sentCount: number): ClaimsOutcome<Claim> {
+  return outcome.status === "invalid" && sentCount > 0
+    ? { status: "refused", code: "files_gone" }
+    : outcome;
+}
+
+/**
+ * A form's reload: its refusal goes with the button that was pressed, so focus moves to the form's
+ * title (A-UX4).
+ */
+function useFormReload(clearRefusal: () => void, onReload: () => void) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const reload = () => {
+    title.current?.focus();
+    clearRefusal();
+    onReload();
+  };
+  return { title, reload };
+}
+
+/** Why the button below is off. Not live: the upload and the removal say their own progress. */
+function FilesBusyLine({ id, isShown }: { id: string; isShown: boolean }) {
+  const { locale } = useProviderLocale();
+  return isShown ? <p id={id}>{tp(locale, "wp.claim.filesBusy")}</p> : null;
 }
 
 /** U39: the sheet says what happens; Withdraw goes once per attempt. */

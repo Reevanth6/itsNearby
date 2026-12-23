@@ -14,7 +14,7 @@ const replyMaxLength = 1000;
 
 /// SCR-MP-03's "Send to our team" for an INFO_REQUESTED claim (ST-054 m3b; UX SCR-MP-03 m3; PO
 /// AC-m3.2; design §9.8): the note the API requires (1 to 1000 characters after trimming) and the
-/// files added since the request. Off while a file is on its way ([isUploading]) and offline. No
+/// files added since the request. Off while a file is on its way ([isFilesBusy]) and offline. No
 /// key: the claim's move refuses a second reply (S-8). [onSent] reads the claim again and says
 /// so; a claim that changed, or a lost answer, reads it again with [onReRead], the form's own line
 /// beside the button saying why. After a lost answer an IN_REVIEW claim means it went.
@@ -22,13 +22,19 @@ class ReplyForm extends ConsumerStatefulWidget {
   const ReplyForm({
     super.key,
     required this.claim,
-    required this.isUploading,
+    required this.isFilesBusy,
+    required this.isStale,
     required this.onSent,
     required this.onReRead,
   });
 
   final ProviderClaim claim;
-  final bool isUploading;
+
+  /// A file is being added or removed, or the claim read after it: a reply now would miss it.
+  final bool isFilesBusy;
+
+  /// The claim shown may be old: its last read failed.
+  final bool isStale;
   final VoidCallback onSent;
   final VoidCallback onReRead;
 
@@ -37,7 +43,9 @@ class ReplyForm extends ConsumerStatefulWidget {
 }
 
 class _ReplyFormState extends ConsumerState<ReplyForm> {
+  static const _badRequestStatus = 400;
   static const _unprocessableStatus = 422;
+  static const _validationCode = 'validation_failed';
 
   final _note = TextEditingController();
   var _isSending = false;
@@ -58,7 +66,7 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
-    final canSend = !isOffline && !_isSending && !widget.isUploading;
+    final canSend = !isOffline && !_isSending && !widget.isFilesBusy && !widget.isStale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -88,7 +96,10 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
           onPressed: canSend ? _send : null,
           child: Text(strings.mpClaimSend),
         ),
-        if (isOffline) Text(strings.mpCommonNeedsConnection),
+        if (isOffline)
+          Text(strings.mpCommonNeedsConnection)
+        else if (widget.isFilesBusy)
+          Text(strings.mpClaimFilesBusy),
       ],
     );
   }
@@ -99,14 +110,13 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
       _result = '';
     });
     if (_isEmpty) return;
+    final files = widget.claim.newFiles;
     setState(() => _isSending = true);
     try {
-      await ref
-          .read(evidenceApiProvider)
-          .respond(widget.claim.id, _note.text.trim(), widget.claim.filesSinceRequest);
+      await ref.read(evidenceApiProvider).respond(widget.claim.id, _note.text.trim(), files);
       if (mounted) widget.onSent();
     } on ApiProblem catch (problem) {
-      if (mounted) _onRefused(problem);
+      if (mounted) _onRefused(problem, hasFiles: files.isNotEmpty);
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
@@ -115,9 +125,12 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
   /// A 422 (the claim moved on, or was answered elsewhere) reads it again and says so. A reply
   /// that may have gone also reads it again, keeping the note: if it went, the form goes with the
   /// INFO_REQUESTED status.
-  void _onRefused(ApiProblem problem) {
+  /// So does a reply refused with files in it: the note was checked here, so a file is gone (S-12).
+  void _onRefused(ApiProblem problem, {required bool hasFiles}) {
     final strings = AppLocalizations.of(context);
-    final isChanged = problem.status == _unprocessableStatus;
+    final isFileGone =
+        hasFiles && problem.status == _badRequestStatus && problem.code == _validationCode;
+    final isChanged = problem.status == _unprocessableStatus || isFileGone;
     setState(
       () => _result = isChanged ? strings.mpClaimChanged : claimFailureTextOf(strings, problem),
     );

@@ -89,8 +89,22 @@ void main() {
     expect(find.text('No files added yet.'), findsNothing);
   });
 
-  testWidgets('no files yet', (tester) async {
-    await openClaimScreen(tester);
+  testWidgets("a draft with no files says none yet: they're added on the web (A-UX2)", (
+    tester,
+  ) async {
+    await openClaimScreen(tester, claim: claimDetailJson(status: 'DRAFT'));
+
+    expect(find.text('No files added yet.'), findsOneWidget);
+    expect(find.text('No files are kept with this claim.'), findsNothing);
+  });
+
+  testWidgets('no files yet, while the claim takes them (W-UX7)', (tester) async {
+    await openClaimScreen(tester, claim: claimDetailJson(status: 'INFO_REQUESTED'));
+    await tester.scrollUntilVisible(
+      find.text('No files added yet.'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     expect(find.text('No files added yet.'), findsOneWidget);
   });
@@ -224,9 +238,13 @@ void main() {
       expect(find.text("The details in your documents don't match this business."), findsOneWidget);
       expect(find.text('You can appeal until Jan 18, 2027.'), findsOneWidget);
       expect(find.text('The address is in another area.'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Send appeal'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Write your appeal'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsNothing);
-      expectFullWidthAction(tester, find.widgetWithText(FilledButton, 'Send appeal'));
+      expectFullWidthAction(tester, find.widgetWithText(FilledButton, 'Write your appeal'));
     });
 
     for (final (reason, line) in [
@@ -241,7 +259,7 @@ void main() {
         );
 
         expect(find.text(line), findsOneWidget);
-        expect(find.widgetWithText(FilledButton, 'Send appeal'), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Write your appeal'), findsNothing);
       });
     }
 

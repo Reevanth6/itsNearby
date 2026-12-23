@@ -132,11 +132,16 @@ void main() {
     expect(_remove, findsNothing);
   });
 
-  testWidgets('a re-read that fails after a removal still ends the removal', (tester) async {
+  testWidgets('a re-read that fails after a removal holds the reply until Try again reads it', (
+    tester,
+  ) async {
     var isGone = false;
+    var isDown = true;
     await _open(
       tester,
-      answer: (_) => isGone ? const FakeResponse(500, {'code': 'internal'}) : requestedClaim(),
+      answer: (_) => isGone && isDown
+          ? const FakeResponse(500, {'code': 'internal'})
+          : requestedClaim(isSinceGone: isGone),
       answers: {
         removePath(): (_) {
           isGone = true;
@@ -150,7 +155,12 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('File removed'), findsOneWidget);
     expect(find.textContaining('went wrong'), findsNothing, reason: 'the removal itself was fine');
-    expect(_isOn(tester, _send), isTrue, reason: 'a reply to a file gone is refused and re-read');
+    expect(_isOn(tester, _send), isFalse, reason: 'it would name a file that is gone');
+
+    isDown = false;
+    await tapAndSettle(tester, find.widgetWithText(TextButton, 'Try again'));
+    expect(_isOn(tester, _send), isTrue);
+    expect(_remove, findsNothing);
   });
 
   testWidgets('a file the team has seen (409) says so under it and reads nothing again', (

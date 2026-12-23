@@ -35,7 +35,12 @@ type Phase =
   | { kind: "running"; stage: UploadStage; percent: number }
   | { kind: "ended"; end: UploadEnd };
 
-type Props = { claim: Claim; onChanged: () => void };
+type Props = {
+  claim: Claim;
+  onChanged: () => void;
+  /** True when an upload starts, false when it ends, however it ends (W-UX8). */
+  onBusy: (isBusy: boolean) => void;
+};
 
 const STAGE_KEYS: Readonly<Record<UploadStage, ProviderCopyKey>> = {
   preparing: "wp.upload.preparing",
@@ -43,7 +48,7 @@ const STAGE_KEYS: Readonly<Record<UploadStage, ProviderCopyKey>> = {
   checking: "wp.upload.checking",
 };
 
-export function EvidenceUpload({ claim, onChanged }: Props) {
+export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
   const { locale, session } = useProviderLocale();
   const isOnline = useIsOnline();
   const id = useId();
@@ -71,6 +76,7 @@ export function EvidenceUpload({ claim, onChanged }: Props) {
     if (task.current !== null) return;
     const controller = new AbortController();
     task.current = controller;
+    onBusy(true);
     setPhase({ kind: "running", stage: "preparing", percent: 0 });
     const end = await start({
       signal: controller.signal,
@@ -85,10 +91,11 @@ export function EvidenceUpload({ claim, onChanged }: Props) {
       return { kind: "problem", problem: "failed" };
     });
     task.current = null;
+    onBusy(false);
     setPhase({ kind: "ended", end });
     if (end.kind === "added" || end.kind === "aborted") lastRequest.current = null;
     if (end.kind === "added") clearForm();
-    if (end.kind === "added" || end.kind === "claim-changed") onChanged();
+    if (end.kind === "added" || end.kind === "claim-changed" || mayBeAttached(end)) onChanged();
   };
 
   const clearForm = () => {
@@ -249,6 +256,11 @@ export function EvidenceUpload({ claim, onChanged }: Props) {
       />
     </section>
   );
+}
+
+/** S-7: the claim is read again when the file may be on it, though the upload didn't say so. */
+function mayBeAttached(end: UploadEnd): boolean {
+  return (end.kind === "aborted" || end.kind === "problem") && end.mayBeAttached === true;
 }
 
 type FormProblem = "type" | "file" | "gstin" | "attest";

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import type { Claim } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
@@ -21,7 +22,13 @@ import { EvidenceSection } from "./EvidenceSection";
 // What each claim state says and lets the person do (ST-053 slice f; design §27.2, §28.3 U30,
 // U35–U38; DEC-059 items 2 and 3; AC-f3, AC-f4).
 
-type Props = { claim: Claim; onActed: (next: Claim) => void; onReload: () => void };
+type Props = {
+  claim: Claim;
+  /** The claim is being read again, so its files may not be the ones shown. */
+  isReading: boolean;
+  onActed: (next: Claim) => void;
+  onReload: () => void;
+};
 
 /** U35: "Status: …" and the one thing that matters now. */
 export function ClaimSummary({ claim }: { claim: Claim }) {
@@ -117,8 +124,20 @@ export function TeamNote({ note }: { note: string | null }) {
   );
 }
 
-export function ClaimPanel({ claim, onActed, onReload }: Props) {
+export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
   const { locale } = useProviderLocale();
+  // W-UX8: what sends the claim's files waits for each upload and removal, and for the read that
+  // shows its result: sent before, it would go without the file, or name one that is gone.
+  const [filesOnTheWay, setFilesOnTheWay] = useState(0);
+  const isFilesBusy = filesOnTheWay > 0 || isReading;
+  const files = (
+    <EvidenceSection
+      claim={claim}
+      onReload={onReload}
+      onBusy={(isBusy) => setFilesOnTheWay((count) => count + (isBusy ? 1 : -1))}
+    />
+  );
+  const sending = { claim, isFilesBusy, onActed, onReload };
   const withdraw = WITHDRAWABLE_STATUSES.has(claim.status) ? (
     <WithdrawClaim claim={claim} onActed={onActed} onReload={onReload} />
   ) : null;
@@ -126,8 +145,8 @@ export function ClaimPanel({ claim, onActed, onReload }: Props) {
     case "DRAFT":
       return (
         <>
-          <EvidenceSection claim={claim} onReload={onReload} />
-          <SubmitClaim claim={claim} onActed={onActed} onReload={onReload} />
+          {files}
+          <SubmitClaim {...sending} />
           {withdraw}
         </>
       );
@@ -135,8 +154,8 @@ export function ClaimPanel({ claim, onActed, onReload }: Props) {
       return (
         <>
           <TeamNote note={claim.infoRequested} />
-          <EvidenceSection claim={claim} onReload={onReload} />
-          <ReplyForm claim={claim} onActed={onActed} onReload={onReload} />
+          {files}
+          <ReplyForm {...sending} />
           {withdraw}
         </>
       );
@@ -145,8 +164,8 @@ export function ClaimPanel({ claim, onActed, onReload }: Props) {
         <>
           <TeamNote note={claim.decisionNote} />
           {/* ST-093: the files show either way; while appealable, new ones go with the appeal. */}
-          <EvidenceSection claim={claim} onReload={onReload} />
-          {claim.appealable && <AppealForm claim={claim} onActed={onActed} onReload={onReload} />}
+          {files}
+          {claim.appealable && <AppealForm {...sending} />}
         </>
       );
     case "APPROVED":
@@ -156,7 +175,7 @@ export function ClaimPanel({ claim, onActed, onReload }: Props) {
     case "APPEALED":
       return (
         <>
-          <EvidenceSection claim={claim} onReload={onReload} />
+          {files}
           {withdraw}
         </>
       );

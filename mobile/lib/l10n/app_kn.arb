@@ -425,8 +425,6 @@
   "mpClaimFileDailyLimit": "ಇಂದು ಅನುಮತಿಸಿದಷ್ಟು ಫೈಲ್‌ಗಳನ್ನು (20) ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ್ದೀರಿ. ನಾಳೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "mpClaimFileConnectionLost": "ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "mpClaimFileFailed": "ಈ ಫೈಲ್ ಅಪ್‌ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  "mpClaimFileMax": "ಗರಿಷ್ಠ 5 ಫೈಲ್‌ಗಳು",
-  "mpClaimFileCount": "5 ರಲ್ಲಿ {count} ಫೈಲ್‌ಗಳು",
   "mpClaimReply": "ನಿಮ್ಮ ಉತ್ತರ",
   "mpClaimReplyHint": "ಗರಿಷ್ಠ 1000 ಅಕ್ಷರಗಳು. ಹೊಸ ಫೈಲ್‌ಗಳಿದ್ದರೆ ಮೊದಲು ಮೇಲೆ ಸೇರಿಸಿ.",
   "mpClaimReplyRequired": "ಉತ್ತರ ಬರೆಯಿರಿ.",

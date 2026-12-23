@@ -28,9 +28,14 @@ import { EvidenceUpload } from "./EvidenceUpload";
 // while the claim takes files. No file is shown or opened here (Q7: no viewer). ST-093 (DEC-066):
 // each draft, reply and appeal holds its own 5, so the count and the limit are the round's.
 
-type Props = { claim: Claim; onReload: () => void };
+type Props = {
+  claim: Claim;
+  onReload: () => void;
+  /** Called with true when an upload or a removal starts, and once with false when it ends. */
+  onBusy: (isBusy: boolean) => void;
+};
 
-export function EvidenceSection({ claim, onReload }: Props) {
+export function EvidenceSection({ claim, onReload, onBusy }: Props) {
   const { locale } = useProviderLocale();
   // "File removed" is cleared by the next removal or upload, and said again after a removal, so it
   // never stands beside a later "Added" (architect review of slice f; U49, U58).
@@ -64,6 +69,7 @@ export function EvidenceSection({ claim, onReload }: Props) {
               claim={claim}
               item={item}
               onRemoved={removed}
+              onBusy={onBusy}
               onReload={onReload}
             />
           ))}
@@ -72,7 +78,7 @@ export function EvidenceSection({ claim, onReload }: Props) {
       <p role="status">{isRemovedSaid ? tp(locale, "wp.claim.evidence.removed") : ""}</p>
       {isEditable &&
         (inRound < MAX_EVIDENCE ? (
-          <EvidenceUpload claim={claim} onChanged={uploaded} />
+          <EvidenceUpload claim={claim} onChanged={uploaded} onBusy={onBusy} />
         ) : (
           <p>{tp(locale, fullKeyOf(claim.status))}</p>
         ))}
@@ -120,9 +126,10 @@ type RowProps = {
   item: ClaimEvidence;
   onRemoved: () => void;
   onReload: () => void;
+  onBusy: (isBusy: boolean) => void;
 };
 
-function EvidenceRow({ claim, item, onRemoved, onReload }: RowProps) {
+function EvidenceRow({ claim, item, onRemoved, onReload, onBusy }: RowProps) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const [isSending, setIsSending] = useState(false);
@@ -132,11 +139,18 @@ function EvidenceRow({ claim, item, onRemoved, onReload }: RowProps) {
   const remove = async () => {
     setIsSending(true);
     setRefusal(null);
+    onBusy(true);
     const outcome = await removeEvidence(claim.id, item.id, guard());
+    onBusy(false);
     setIsSending(false);
     // removeEvidence counts a 404 as removed (§28.1); anything else refused keeps the file listed.
-    if (outcome.status === "found") onRemoved();
-    else setRefusal(outcome);
+    if (outcome.status === "found") {
+      onRemoved();
+      return;
+    }
+    setRefusal(outcome);
+    // S-7: with no answer the file may be gone, so the claim is read again.
+    if (outcome.status === "offline" || outcome.status === "unavailable") onReload();
   };
   return (
     <li>
