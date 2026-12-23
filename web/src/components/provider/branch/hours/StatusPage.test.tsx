@@ -309,3 +309,14 @@ describe("the page coming back into view", () => {
     expect(api.readSchedule).toHaveBeenCalledTimes(2);
   });
 });
+
+// ST-081 slice 3 (design §4.1, J04): a status can be taken down, and none set.
+it.each([
+  ["business", aBusiness({ operationalStatus: "SUSPENDED" }), "PUBLISHED"],
+  ["branch", aBusiness(), "SUSPENDED"],
+])("lets a suspended %s's status be cleared, and none be set", async (_what, business, status) => {
+  list.readBusinessBranches.mockResolvedValue({ status: "found", value: [aBranch({ status })] });
+  await renderPage(aSchedule({ liveStatus: aStatus("BUSY", 0, 2) }), business);
+  expect(screen.getByText("Live status can't be set while it is suspended.")).toBeVisible();
+  expect(button("Clear live status")).toBeEnabled();
+});

@@ -17,6 +17,7 @@ const auth = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
+  onStateRefusal: () => () => {},
 }));
 
 const navigation = vi.hoisted(() => ({

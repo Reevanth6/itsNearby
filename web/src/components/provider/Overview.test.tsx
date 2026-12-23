@@ -162,7 +162,6 @@ describe("Overview", () => {
   });
 
   it.each([
-    ["SUSPENDED", "Your business is suspended. Contact support."],
     ["TEMPORARILY_CLOSED", "Temporarily closed"],
     ["PERMANENTLY_CLOSED", "Marked permanently closed. Contact support to reopen."],
   ])("says first that the business is %s", async (operationalStatus, says) => {
@@ -173,6 +172,22 @@ describe("Overview", () => {
     });
     expect(support !== null).toBe(operationalStatus !== "TEMPORARILY_CLOSED");
   });
+
+  it.each([
+    ["business", aBusiness({ operationalStatus: "SUSPENDED", publishedBranchCount: 0 }), "HIDDEN"],
+    ["branch", aBusiness({ publishedBranchCount: 0 }), "SUSPENDED"],
+  ])(
+    "asks nothing of the owner of a suspended %s, and doesn't say a shop is missing (ST-081)",
+    async (_what, business, status) => {
+      api.readBusinessBranches.mockResolvedValue({
+        status: "found",
+        value: [aBranch({ status, hasHours: false, publishBlockers: ["branch_not_publishable"] })],
+      });
+      await renderOverview(business);
+      expect(screen.queryByText(/no shop location/)).toBeNull();
+      expect(screen.queryByText(/Jayanagar/)).toBeNull();
+    },
+  );
 
   it("says it is loading the branches, then offers a retry when they can't be read", async () => {
     let answer: (outcome: ProviderOutcome<BranchSummary[]>) => void = () => {};

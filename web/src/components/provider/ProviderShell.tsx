@@ -12,6 +12,7 @@ import { branchesPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LanguageSwitch, LoadingState, PlainHeader } from "./ProviderParts";
 import { ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
+import { isSuspended, SuspendedNotice } from "./suspension";
 import { BusinessContext, useShellReads } from "./useProviderBusiness";
 
 // The frame of a business's pages (ST-053 slice b; design §12 "Shell", §17.3): a skip link; a
@@ -101,6 +102,7 @@ export function ProviderShell({
         <BusinessContext.Provider
           value={{ business: business.value, replace: reads.replace, reload: reads.reload }}
         >
+          {isSuspended(business.value) && <SuspendedNotice text="wp.suspended.business" />}
           {children}
         </BusinessContext.Provider>
       </main>

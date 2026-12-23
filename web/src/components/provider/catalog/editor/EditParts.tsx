@@ -350,6 +350,8 @@ export function lockedKeyOf(notice: Notice) {
   switch (notice.reason) {
     case "suspended":
       return "wp.offer.edit.suspendedNow" as const;
+    case "not-allowed":
+      return "wp.suspended.now" as const;
     case "unmanaged":
       return "wp.catalog.refused.unmanaged" as const;
     default:

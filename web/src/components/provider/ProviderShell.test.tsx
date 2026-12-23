@@ -13,10 +13,15 @@ import { useBusiness } from "./useProviderBusiness";
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,
   restoreSession: vi.fn(() => Promise.resolve()),
+  refusals: new Set<(path: string) => void>(),
 }));
 vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
+  onStateRefusal: (listener: (path: string) => void) => {
+    auth.refusals.add(listener);
+    return () => auth.refusals.delete(listener);
+  },
 }));
 
 const navigation = vi.hoisted(() => ({
@@ -60,6 +65,10 @@ function Page() {
     </>
   );
 }
+
+/** A change at `path` is refused for the state of what it is about. */
+const refused = (path = "/v1/provider/branches/branch-1") =>
+  auth.refusals.forEach((tell) => tell(path));
 
 const tree = () => (
   <ProviderLayout>
@@ -337,5 +346,65 @@ describe("ProviderShell", () => {
   it("refuses useBusiness outside the shell", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => render(<Page />)).toThrow("useBusiness outside the provider shell");
+  });
+});
+
+// ST-081 slice 3 (design §7, DEC-076): said once, above every page of the business.
+describe("a suspended business", () => {
+  it("says so in the owner's words above the page, with the way to support", async () => {
+    api.readBusiness.mockResolvedValue({
+      status: "found",
+      value: aBusiness({ operationalStatus: "SUSPENDED" }),
+    });
+    await renderShell();
+    const notice = screen.getByRole("note");
+    expect(notice).toHaveTextContent(
+      "itsNearby has suspended this business. Customers can't see it. Contact support.",
+    );
+    expect(within(notice).getByRole("link", { name: "Contact support" })).toHaveAttribute(
+      "href",
+      "/en/grievance",
+    );
+    expect(notice.compareDocumentPosition(screen.getByTestId("page"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("finds out when a change is refused, keeping the page as it is", async () => {
+    // Security review: staff suspended it while its owner had the page open.
+    const { unmount } = await renderShell();
+    const page = screen.getByTestId("page");
+    await act(async () => refused("/v1/admin/users/user-1/lock"));
+    expect(api.readBusiness).toHaveBeenCalledTimes(1);
+    api.readBusiness.mockResolvedValueOnce({ status: "unavailable" });
+    await act(async () => refused());
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    api.readBusiness.mockResolvedValue({
+      status: "found",
+      value: aBusiness({ operationalStatus: "SUSPENDED" }),
+    });
+    await act(async () => refused());
+    expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this business.");
+    expect(screen.getByTestId("page")).toBe(page);
+    unmount();
+    expect(auth.refusals.size).toBe(0);
+  });
+
+  it("drops what it finds out about a business that was left", async () => {
+    let answer: (value: ProviderOutcome<ProviderBusiness>) => void = () => {};
+    const { rerender } = await renderShell();
+    api.readBusiness.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await act(async () => refused());
+    navigation.businessId = "business-2";
+    await act(async () => rerender(tree()));
+    await act(async () =>
+      answer({ status: "found", value: aBusiness({ operationalStatus: "SUSPENDED" }) }),
+    );
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("says nothing for a business that isn't suspended", async () => {
+    await renderShell();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 });

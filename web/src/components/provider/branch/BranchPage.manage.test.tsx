@@ -354,3 +354,33 @@ describe("archiving (AC-c9)", () => {
     expect(within(sheet()).getByRole("alert")).toBeVisible();
   });
 });
+
+// ST-081 slice 3 (design §4.1, §7; J04): read, not changed; the API refuses every write too.
+describe("a suspended branch or business", () => {
+  it.each([
+    ["branch", aBusiness(), "SUSPENDED", true],
+    ["business", aBusiness({ operationalStatus: "SUSPENDED" }), "PUBLISHED", false],
+  ])(
+    "shows a suspended %s's details with every field off, and nothing to publish or hide",
+    async (_what, suspended, status, isSaidHere) => {
+      business = suspended;
+      await renderPage(aProviderBranch({ status }));
+      const name = screen.getByLabelText("Branch name");
+      expect(name).toBeDisabled();
+      for (const control of within(name.closest("fieldset")!).getAllByRole("button")) {
+        expect(control).toBeDisabled();
+      }
+      expect(screen.queryByRole("region", { name: "Before you publish" })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Publish|Hide|Archive/ })).toBeNull();
+      expect(screen.getByRole("link", { name: /Hours/ })).toBeVisible();
+      // The shell says it for the whole business.
+      expect(screen.queryByRole("note")?.textContent ?? "").toBe(
+        isSaidHere
+          ? "itsNearby has suspended this branch. Customers can't see it. Contact support." +
+              "Contact support"
+          : "",
+      );
+      business = aBusiness();
+    },
+  );
+});

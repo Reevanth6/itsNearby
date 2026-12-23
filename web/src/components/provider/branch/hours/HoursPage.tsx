@@ -10,6 +10,7 @@ import { branchPath, catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
 import { usePageTitle } from "../../ProviderParts";
 import { businessName, isKannadaName } from "../../ProviderShell";
+import { isSuspended, ReadOnlyWhile, SuspendedBranchNotice } from "../../suspension";
 import { useBusiness } from "../../useProviderBusiness";
 import { useBranchWrites } from "../useBranchWrites";
 import { hasKind } from "./hours-form";
@@ -79,48 +80,51 @@ function HoursDetails({ schedule, summary, branches, reads }: Gated) {
         {tp(locale, "wp.hours.title")}:{" "}
         <span lang={isKannadaName(summary.nameKn, locale) ? "kn" : undefined}>{name}</span>
       </h1>
-      {kinds.map((kind) => (
-        <WeekSection
-          key={kind}
-          kind={kind}
-          saved={schedule.regularHours}
-          reloads={reads.reloads}
-          writes={writes}
-          current={() => ({ id: branchId, version: version.current })}
-          onSaved={keep}
-          onReload={reads.reload}
-        />
-      ))}
-      {SCHEDULE_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => (
-        <button
-          key={kind}
-          type="button"
-          onClick={() =>
-            setKinds(SCHEDULE_KINDS.filter((shown) => shown === kind || kinds.includes(shown)))
-          }
-        >
-          {tp(locale, ADD_KIND[kind]!)}
-        </button>
-      ))}
-      <section aria-labelledby="special">
-        <h2 id="special">{tp(locale, "wp.special.title")}</h2>
-        <SpecialList
-          branchId={branchId}
-          rows={schedule.specialHours}
-          today={today}
-          writes={writes}
-          refresh={refresh}
-          onReload={reads.reload}
-        />
-        <SpecialAddForm
-          current={current}
-          others={others}
-          otherCount={new Set(branches.map((branch) => branch.id)).size - 1}
-          today={today}
-          writes={writes}
-          refresh={refresh}
-        />
-      </section>
+      <SuspendedBranchNotice business={business} branchStatus={summary.status} />
+      <ReadOnlyWhile isPaused={isSuspended(business, summary.status)}>
+        {kinds.map((kind) => (
+          <WeekSection
+            key={kind}
+            kind={kind}
+            saved={schedule.regularHours}
+            reloads={reads.reloads}
+            writes={writes}
+            current={() => ({ id: branchId, version: version.current })}
+            onSaved={keep}
+            onReload={reads.reload}
+          />
+        ))}
+        {SCHEDULE_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() =>
+              setKinds(SCHEDULE_KINDS.filter((shown) => shown === kind || kinds.includes(shown)))
+            }
+          >
+            {tp(locale, ADD_KIND[kind]!)}
+          </button>
+        ))}
+        <section aria-labelledby="special">
+          <h2 id="special">{tp(locale, "wp.special.title")}</h2>
+          <SpecialList
+            branchId={branchId}
+            rows={schedule.specialHours}
+            today={today}
+            writes={writes}
+            refresh={refresh}
+            onReload={reads.reload}
+          />
+          <SpecialAddForm
+            current={current}
+            others={others}
+            otherCount={new Set(branches.map((branch) => branch.id)).size - 1}
+            today={today}
+            writes={writes}
+            refresh={refresh}
+          />
+        </section>
+      </ReadOnlyWhile>
     </>
   );
 }

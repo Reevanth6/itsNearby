@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { onStateRefusal } from "@/lib/auth";
 import {
   readBusiness,
   readMyBusinesses,
@@ -62,6 +63,24 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
       isCurrent = false;
     };
   }, [businessId, userId, reloads]);
+
+  // A change refused for its state: staff may have suspended the business since it was read. Read
+  // quietly, so the page and what was typed stay; the shell then says why, and the forms are off.
+  useEffect(() => {
+    if (userId === null) return;
+    let isCurrent = true;
+    const stop = onStateRefusal((path) => {
+      // A change of a business's own, not a staff one or an account's.
+      if (!path.startsWith("/v1/provider/")) return;
+      void readBusiness(businessId).then((next) => {
+        if (isCurrent && next.status === "found") setBusiness(next);
+      });
+    });
+    return () => {
+      isCurrent = false;
+      stop();
+    };
+  }, [businessId, userId]);
 
   return {
     business,

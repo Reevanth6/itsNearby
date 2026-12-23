@@ -12,7 +12,13 @@ import { aBusiness } from "../fixtures";
 // Who may do what in a branch's catalog, as the API decides it (ST-053 slices e1 and e2; design
 // §38.8 D-E6 and D-E8, §41.10; BUG-020, BUG-021).
 
-const owner: CatalogRights = { canEdit: true, canWrite: true, canPublish: true, isManaged: true };
+const owner: CatalogRights = {
+  canEdit: true,
+  canWrite: true,
+  canPublish: true,
+  isManaged: true,
+  isSuspended: false,
+};
 
 describe("catalogRightsOf and canOpenBranch (S-77; ST-060 S-2, S-14 as built)", () => {
   // BUG-020: OfferService and OfferLifecycle check catalog.offer.edit, and PublishChecks refuses
@@ -31,7 +37,7 @@ describe("catalogRightsOf and canOpenBranch (S-77; ST-060 S-2, S-14 as built)", 
   ])("reads %s's rights from API-40.4's roles", (_, roles, rights, opensBranch) => {
     const business = aBusiness({ roles, permissions: [] });
 
-    expect(catalogRightsOf(business)).toEqual(rights);
+    expect(catalogRightsOf(business, "PUBLISHED")).toEqual(rights);
     expect(canOpenBranch(business)).toBe(opensBranch);
   });
 
@@ -39,10 +45,24 @@ describe("catalogRightsOf and canOpenBranch (S-77; ST-060 S-2, S-14 as built)", 
     ["unverified", { verificationStatus: "PENDING" }],
     ["unmanaged", { managementStatus: "UNMANAGED" }],
   ])("says an %s business isn't managed, and an owner can't write there", (_, change) => {
-    const rights = catalogRightsOf(aBusiness(change));
+    const rights = catalogRightsOf(aBusiness(change), "PUBLISHED");
 
     expect(rights.isManaged).toBe(false);
     expect(rights.canWrite).toBe(false);
+  });
+
+  // J04 (ST-081): the prices keep their freshness, so `isManaged` stays as it is.
+  it.each([
+    ["business", aBusiness({ operationalStatus: "SUSPENDED" }), "PUBLISHED"],
+    ["branch", aBusiness(), "SUSPENDED"],
+  ])("lets nobody change the offers of a suspended %s", (_what, business, branchStatus) => {
+    expect(catalogRightsOf(business, branchStatus)).toEqual({
+      canEdit: false,
+      canWrite: false,
+      canPublish: false,
+      isManaged: true,
+      isSuspended: true,
+    });
   });
 
   // BUG-021: OfferAccess lets a draft's creator create, edit and confirm on a business that isn't
@@ -50,11 +70,12 @@ describe("catalogRightsOf and canOpenBranch (S-77; ST-060 S-2, S-14 as built)", 
   it("lets a draft's creator write, never publish, on its unverified business", () => {
     const draft = aBusiness({ roles: ["DRAFT_CREATOR"], verificationStatus: "PENDING" });
 
-    expect(catalogRightsOf(draft)).toEqual({
+    expect(catalogRightsOf(draft, "DRAFT")).toEqual({
       canEdit: true,
       canWrite: true,
       canPublish: false,
       isManaged: false,
+      isSuspended: false,
     });
     expect(unmanagedNoticeOf(draft)).toBe("wp.catalog.draftsOnly");
   });

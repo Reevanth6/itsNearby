@@ -84,12 +84,8 @@ export function OperationalStatusForm() {
           <SupportLink />
         </>
       )}
-      {status === "SUSPENDED" && (
-        <>
-          <p>{tp(locale, "wp.profile.state.suspended")}</p>
-          <SupportLink />
-        </>
-      )}
+      {/* The shell says why, and whom to ask (ST-081). */}
+      {status === "SUSPENDED" && <p>{tp(locale, "wp.suspended.readOnly")}</p>}
       {isChoice(status) && status !== "PERMANENTLY_CLOSED" && (
         <StatusChoice
           business={business}

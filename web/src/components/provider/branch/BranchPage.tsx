@@ -22,6 +22,7 @@ import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
+import { isSuspended, ReadOnlyWhile, SuspendedBranchNotice } from "../suspension";
 import { useBusiness } from "../useProviderBusiness";
 import { hasPublicPoint } from "./branch-form";
 import { ManageSection, PublishSection } from "./BranchPublication";
@@ -132,6 +133,8 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
     amend: props.amend,
     onReload: props.reload,
   };
+  // J04: a suspended branch, or a branch of a suspended business, is read and not changed.
+  const isPaused = isSuspended(business, branch.status);
   return (
     <>
       <BranchSwitcher branch={branch} items={list ?? []} />
@@ -149,15 +152,18 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
           {tp(locale, "wp.catalog.link")}
         </Link>
       </nav>
-      <NameSection {...sectionProps} />
-      <TypeSection branch={branch} />
-      {hasPublicPoint(branch.locationType) && <LocationSection {...sectionProps} />}
-      {branch.locationType === SERVICE_AREA_ONLY && <PrivateAddressSection {...sectionProps} />}
-      {branch.locationType !== STOREFRONT && <ServiceAreaSection {...sectionProps} />}
-      <ContactsSection {...sectionProps} />
-      <PublishSection {...sectionProps} summary={summary} />
+      <SuspendedBranchNotice business={business} branchStatus={branch.status} />
+      <ReadOnlyWhile isPaused={isPaused}>
+        <NameSection {...sectionProps} />
+        <TypeSection branch={branch} />
+        {hasPublicPoint(branch.locationType) && <LocationSection {...sectionProps} />}
+        {branch.locationType === SERVICE_AREA_ONLY && <PrivateAddressSection {...sectionProps} />}
+        {branch.locationType !== STOREFRONT && <ServiceAreaSection {...sectionProps} />}
+        <ContactsSection {...sectionProps} />
+      </ReadOnlyWhile>
+      {!isPaused && <PublishSection {...sectionProps} summary={summary} />}
       <PreviewSection branch={branch} person={props.person} onReload={props.reload} />
-      <ManageSection {...sectionProps} />
+      {!isPaused && <ManageSection {...sectionProps} />}
     </>
   );
 }

@@ -66,6 +66,9 @@ test("AC-1: the profile shows ten, See all the whole list, and Show more the res
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(22);
   await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
   expect(api.callsTo("GET", `/v1/branches/${storefrontId}/offers`)).toHaveLength(1);
+  // Loaded by its own address, as a crawler does: after a click, the profile's own tag can still be
+  // in the page, because Next.js can stream metadata into the body (developer notes, §3).
+  await page.goto(`/en${profile}/offers`);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
 
