@@ -3,7 +3,17 @@ using System.Data.Common;
 namespace ItsNearby.Modules.Identity.Contracts;
 
 /// <summary>A user as staff may see them in a case (UX-AD-05): the phone masked, never whole.</summary>
-public sealed record StaffUserSummary(Guid Id, string MaskedPhone, string Status, DateTimeOffset CreatedAt);
+public sealed record StaffUserSummary(Guid Id, string MaskedPhone, string Status, DateTimeOffset CreatedAt)
+{
+    /// <summary>The account can sign in and be given a role; not locked, closed or deleted.</summary>
+    public bool IsActive => Status == AccountStatuses.Active;
+}
+
+/// <summary>The account statuses more than one module reads (03 §3.1 <c>users.status</c>).</summary>
+public static class AccountStatuses
+{
+    public const string Active = "ACTIVE";
+}
 
 /// <summary>
 /// Identity's answers about roles and users for another module's staff screens (ARC-02.1, ARC-02.3; architect
@@ -18,6 +28,13 @@ public interface IStaffQueries
 
     /// <summary>Whether the user holds any ACTIVE role on the business (OPS-01: no staff decide their own).</summary>
     Task<bool> HoldsBusinessRoleAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
+        Guid businessId, CancellationToken ct);
+
+    /// <summary>
+    /// Whether the user holds or ever held a role on the business (ST-081, J10): an admin whose role there ended
+    /// yesterday has the same stake in it today.
+    /// </summary>
+    Task<bool> HasHeldBusinessRoleAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
         Guid businessId, CancellationToken ct);
 
     /// <summary>The users that exist, masked; a missing id is left out.</summary>

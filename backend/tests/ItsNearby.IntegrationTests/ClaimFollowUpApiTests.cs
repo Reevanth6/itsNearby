@@ -130,7 +130,7 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
-            UPDATE provider.businesses SET operational_status = 'SUSPENDED'
+            UPDATE provider.businesses SET operational_status = 'SUSPENDED', suspended_from_status = 'ACTIVE'
             WHERE id = (SELECT business_id FROM provider.claims WHERE id = @claimId::uuid)
             """, new { claimId });
     }

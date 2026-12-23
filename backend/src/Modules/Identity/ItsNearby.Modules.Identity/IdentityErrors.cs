@@ -70,6 +70,25 @@ public static class IdentityErrors
     public static readonly Error TotpLocked =
         new("totp_locked", "Too many wrong codes. Try again later, or ask an admin to reset it.", 429);
 
+    /// <summary>ST-081 (API-90.15): the staff pages of a person.</summary>
+    public static readonly Error InvalidLookupPhone =
+        new(ErrorCodes.ValidationFailed, "Enter a 10-digit Indian mobile number.", 400)
+        {
+            Errors = [new FieldError("phone", "invalid", "Enter a 10-digit Indian mobile number.")]
+        };
+
+    public static readonly Error UserNotFound = new(ErrorCodes.NotFound, "No such person.", 404);
+
+    public static readonly Error UserConflictOfInterest = new("conflict_of_interest",
+        "This is you, another platform admin, or someone you share a business with, so another admin must do this.",
+        403);
+
+    public static readonly Error UserNotActive =
+        new(ErrorCodes.InvalidStateTransition, "Only an active account can be locked.", 422);
+
+    public static readonly Error UserNotLocked =
+        new(ErrorCodes.InvalidStateTransition, "This account isn't locked.", 422);
+
     public const string StaffFactorRequiredCode = "staff_factor_required";
 
     public static Error Validation(string message) => new(ErrorCodes.ValidationFailed, message, 400);

@@ -27,6 +27,13 @@ public sealed class StaffQueries : IStaffQueries
             """, new { userId, businessId, active = RoleAssignmentStatus.Active }, transaction,
             cancellationToken: ct));
 
+    public Task<bool> HasHeldBusinessRoleAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
+        Guid businessId, CancellationToken ct) =>
+        connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+            SELECT EXISTS (SELECT 1 FROM identity.role_assignments
+                           WHERE user_id = @userId AND business_id = @businessId)
+            """, new { userId, businessId }, transaction, cancellationToken: ct));
+
     public async Task<IReadOnlyList<StaffUserSummary>> SummariesAsync(DbConnection connection,
         DbTransaction? transaction, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
     {

@@ -231,7 +231,7 @@ public sealed class OfferDocumentSourceTests(PostgresFixture database) : OfferIn
         await DeliverAsync(ProviderEvents.BranchUpdated, branch.BranchId,
             BranchUpdated(branch, BranchChangedFields.Name));
         var branchDocument = await TryReadDocumentAsync(branch.BranchId);
-        await ExecuteAsync("UPDATE provider.businesses SET operational_status = 'SUSPENDED' WHERE id = @id",
+        await ExecuteAsync(Suspensions.OfBusiness,
             new { id = branch.BusinessId });
 
         await DeliverAsync(ProviderEvents.BusinessOperationalStatusChanged, branch.BusinessId);

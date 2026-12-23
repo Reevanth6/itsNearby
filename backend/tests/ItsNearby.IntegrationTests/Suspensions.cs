@@ -6,7 +6,10 @@ namespace ItsNearby.IntegrationTests;
 internal static class Suspensions
 {
     public const string OfBusiness =
-        "UPDATE provider.businesses SET operational_status = 'SUSPENDED' WHERE id = @id";
+        """
+        UPDATE provider.businesses SET operational_status = 'SUSPENDED', suspended_from_status = 'ACTIVE'
+        WHERE id = @id
+        """;
 
     public const string OfBranch = "UPDATE provider.branches SET status = 'SUSPENDED' WHERE id = @id";
 

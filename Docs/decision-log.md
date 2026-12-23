@@ -2,6 +2,17 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-079 The product owner is the Grievance Officer   (2026-12-23)
+Status: APPROVED (by owner)
+Question: Who is the Grievance Officer (LEG-01), and who answers a locked person's request for their data or for deletion?
+Decision: The product owner, for both, until they name someone else.
+Rationale / citations: owner, 2026-12-23: "Yes me, as grevience officer". Replaces DEC-047 Q2's placeholders once the details
+to publish are given. The repository is public, so the name, email and address go in the deploy settings
+(`Support:Grievances:OfficerName`, `OfficerEmail`), not here. There is no setting for the postal
+address that LEG-01 asks for: it is to be added before the pilot.
+Affects: launch row C2; `Docs/ops/runbooks/locked-account-data-rights.md`; the legal pages, the Terms and Android's Legal screen.
+Revisit when: the lawyer objects, or someone else joins to answer grievances.
+
 ## DEC-078 ST-064: seventeen categories are closed to businesses for the pilot   (2026-12-23)
 Status: APPROVED (by owner, 2026-12-23: "Agree to all", then "Go with your recommendation" on item 4)
 Question: `Docs/design/ST-064-category-rules.md` §8, three questions; and banks, from the code review (C-4).

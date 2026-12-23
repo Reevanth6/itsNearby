@@ -32,6 +32,16 @@ public sealed class RetentionOptionsTests
     }
 
     [Fact]
+    public void Staff_look_ups_must_be_kept_while_their_limit_counts_them()
+    {
+        var options = new IdentityRetentionOptions { StaffLookupHours = 0 };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.Contains("Identity:Retention:StaffLookupHours", error.Message);
+    }
+
+    [Fact]
     public void Sessions_must_be_kept_for_some_time_after_expiry()
     {
         var options = new IdentityRetentionOptions { SessionDaysAfterExpiry = 0 };

@@ -19,6 +19,9 @@ public sealed class IdentityRetentionOptions
     public int OtpChallengeHours { get; set; } = 24;
     public int SessionDaysAfterExpiry { get; set; } = 30;
 
+    /// <summary>ST-081: staff look-ups of people; at least the hour their limit counts.</summary>
+    public int StaffLookupHours { get; set; } = 24;
+
     public void EnsureValid()
     {
         if (TimeSpan.FromHours(OtpChallengeHours) < OtpLimits.LongestLookback)
@@ -27,6 +30,9 @@ public sealed class IdentityRetentionOptions
                 + $"({OtpLimits.LongestLookback.TotalHours} h): they count the challenges in it.");
         if (SessionDaysAfterExpiry <= 0)
             throw new InvalidOperationException($"{Section}:SessionDaysAfterExpiry must be greater than 0.");
+        if (TimeSpan.FromHours(StaffLookupHours) < StaffUserLookupOptions.Window)
+            throw new InvalidOperationException(
+                $"{Section}:StaffLookupHours must cover the look-up limit's window: it counts the rows in it.");
     }
 }
 
@@ -34,7 +40,8 @@ public sealed class IdentityRetentionOptions
 /// ARC-04.8 hourly purge of Identity's security records (ST-017). In foreign-key order: expired step-up grants (a
 /// grant lives 5 minutes, so none still points at a purged code), sign-in codes past their retention, grants of
 /// purged sessions, the sessions, export files past their window (a safety net if their own cleanup job died), and
-/// staff enrolment codes once used or expired (ST-091; the audit row keeps that one was issued).
+/// staff enrolment codes once used or expired (ST-091; the audit row keeps that one was issued), and
+/// staff look-ups of people after a day (ST-081: they count the hour's limit; the audit row stays).
 /// </summary>
 public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOptions options) : IJobHandler
 {
@@ -55,9 +62,11 @@ public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOpti
             DELETE FROM identity.sessions WHERE refresh_expires_at < @sessionsBefore;
             DELETE FROM identity.data_exports WHERE expires_at <= @now;
             DELETE FROM identity.staff_enrolment_codes WHERE expires_at <= @now OR used_at IS NOT NULL;
+            DELETE FROM identity.staff_user_lookups WHERE looked_up_at < @lookupsBefore;
             """, new
         {
-            now, codesBefore = now.AddHours(-options.OtpChallengeHours),
+            now, lookupsBefore = now.AddHours(-options.StaffLookupHours),
+            codesBefore = now.AddHours(-options.OtpChallengeHours),
             sessionsBefore = now.AddDays(-options.SessionDaysAfterExpiry)
         }, job.Transaction, cancellationToken: ct));
     }

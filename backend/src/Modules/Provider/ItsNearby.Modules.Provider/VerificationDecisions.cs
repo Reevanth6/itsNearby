@@ -93,6 +93,11 @@ public static class DecisionErrors
         "You linked this claim to its listing, so another staff member must decide it.",
         StatusCodes.Status403Forbidden);
 
+    /// <summary>ST-081 design §6: a locked or closed account would get no role from the approval.</summary>
+    public static readonly Error ClaimantNotActive = new("claimant_not_active",
+        "The claimant's account is locked or closed, so the claim can't be approved. Reject it, or unlock the account.",
+        StatusCodes.Status409Conflict);
+
     public static readonly Error VersionConflict = new(ErrorCodes.VersionConflict,
         "The claim changed since you opened it. Reload the case and decide again.",
         StatusCodes.Status412PreconditionFailed);

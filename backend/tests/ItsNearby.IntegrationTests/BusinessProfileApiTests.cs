@@ -200,7 +200,9 @@ public sealed class BusinessProfileApiTests(PostgresFixture database) : Business
         // Security S-15.
         await using var host = Host();
         var ready = await ReadyBranchAsync(host);
-        await ExecuteAsync($"UPDATE provider.businesses SET operational_status = '{operationalStatus}' WHERE id = @id",
+        await ExecuteAsync(operationalStatus == "SUSPENDED"
+            ? Suspensions.OfBusiness
+            : $"UPDATE provider.businesses SET operational_status = '{operationalStatus}' WHERE id = @id",
             ready.BusinessId);
 
         var response = await PatchAsync(host, ready.Owner.Token, ready.BusinessId,

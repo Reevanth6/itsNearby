@@ -68,7 +68,9 @@ The slow ones first, as each holds up something above.
 3. **Penetration test:** book it for when staging runs (B1).
 4. **Play Store:** say whether the account is personal and when it was opened (item 13).
 5. **Hosting:** a DigitalOcean account with billing, and Cloudflare for the domain (item 2).
-6. **People:** a Grievance Officer, and who moderates, answers support and is on call (C2, D5).
+6. **People:** the Grievance Officer is the product owner (DEC-079); the name, email and postal
+   address to publish come just before deployment (ask then: ST-084). Still needed: who moderates, answers
+   support and is on call (C2, D5).
 7. **Pilot area:** the marketing plan proposes Jayanagar (OD-02, A8).
 
 ## 5. Decisions (all approved, DEC-071)

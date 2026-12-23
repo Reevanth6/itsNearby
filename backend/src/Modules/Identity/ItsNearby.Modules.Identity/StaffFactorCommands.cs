@@ -60,6 +60,12 @@ public sealed class StaffFactorCommands(IDbConnectionFactory database, SecretHas
         await scope.Connection.ExecuteAsync(new CommandDefinition(
             "UPDATE identity.sessions SET staff_verified_at = NULL WHERE user_id = @UserId",
             new { command.UserId }, scope.Transaction, cancellationToken: ct));
+        // What its codes bought and nobody spent yet ends with it (ST-081 security review R-5).
+        await scope.Connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM identity.step_up_grants grants USING identity.sessions session
+            WHERE grants.session_id = session.id AND session.user_id = @UserId AND grants.purpose = @purpose
+            """, new { command.UserId, purpose = StepUpPurposes.StaffEnforcement }, scope.Transaction,
+            cancellationToken: ct));
         foreach (var factorId in revoked)
             await WriteAsync(scope, new AuditEntry(AuditActions.StaffFactorRevoked, AuditCategories.Security,
                 AuditTargets.StaffFactor, factorId, AuditActor.System, correlationId)

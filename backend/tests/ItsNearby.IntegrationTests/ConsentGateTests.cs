@@ -169,7 +169,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
         var admin = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal))
-            .Where(endpoint => !endpoint.RoutePattern.RawText!.StartsWith(StaffFactorRoutes, StringComparison.Ordinal))
+            .Where(endpoint => !WithoutFactor.Contains(endpoint.RoutePattern.RawText!))
             .ToList();
 
         Assert.NotEmpty(admin);
@@ -179,8 +179,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
             Assert.False(IsPublic(endpoint), Describe(endpoint));
             Assert.Contains(requirements, requirement => requirement is LiveSessionRequirement);
             Assert.Contains(requirements, requirement => requirement is RequiredConsentsRequirement);
-            Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
-                Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+            Assert.Equal(RolesFor(endpoint), Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
             // ST-091: and a session verified with the staff member's authenticator.
             Assert.Contains(requirements, requirement => requirement is StaffFactorRequirement);
         }
@@ -198,17 +197,29 @@ public sealed class ConsentGateTests(PostgresFixture database)
                          endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal)))
         {
             var requirements = (await EffectivePolicyAsync(host, endpoint)).Requirements;
-            Assert.Equal([StaffAccess.Moderator, StaffAccess.PlatformAdmin],
-                Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
+            Assert.Equal(RolesFor(endpoint), Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
             Assert.Contains(requirements, requirement => requirement is LiveSessionRequirement);
             if (!requirements.OfType<StaffFactorRequirement>().Any()) withoutFactor.Add(endpoint.RoutePattern.RawText!);
         }
 
-        Assert.Equal([StaffFactorRoutes + "/enrolment", StaffFactorRoutes + "/enrolment/confirm",
-            StaffFactorRoutes + "/verify"], withoutFactor.Order(StringComparer.Ordinal));
+        Assert.Equal(WithoutFactor, withoutFactor.Order(StringComparer.Ordinal));
     }
 
-    private const string StaffFactorRoutes = "/v1/admin/auth/totp";
+    private static readonly string[] WithoutFactor =
+        ["/v1/admin/auth/totp/enrolment", "/v1/admin/auth/totp/enrolment/confirm", "/v1/admin/auth/totp/verify"];
+
+    /// <summary>03 §4.15 "A": a PLATFORM_ADMIN alone, not a MODERATOR (ST-081 design §2).</summary>
+    private static readonly string[] AdminOnly =
+    [
+        "/v1/admin/auth/totp/step-up", "/v1/admin/businesses/{id:guid}/suspend",
+        "/v1/admin/businesses/{id:guid}/reinstate", "/v1/admin/branches/{id:guid}/suspend",
+        "/v1/admin/branches/{id:guid}/reinstate", "/v1/admin/users/search", "/v1/admin/users/{id:guid}",
+        "/v1/admin/users/{id:guid}/lock", "/v1/admin/users/{id:guid}/unlock"
+    ];
+
+    private static string[] RolesFor(RouteEndpoint endpoint) => AdminOnly.Contains(endpoint.RoutePattern.RawText!)
+        ? [StaffAccess.PlatformAdmin]
+        : [StaffAccess.Moderator, StaffAccess.PlatformAdmin];
 
     [Fact]
     public async Task Both_default_policies_carry_the_gate()

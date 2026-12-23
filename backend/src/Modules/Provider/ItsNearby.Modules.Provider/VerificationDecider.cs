@@ -100,6 +100,12 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         if (scope.Request.Decision == Decisions.Approve
             && locked.Business.VerificationStatus == BusinessStatuses.Verified)
             return ProviderErrors.TransferRequired;
+        // ST-081 design §6: OwnerRoleGrant gives an account that isn't ACTIVE no role, so the approval would leave the
+        // business verified with nobody owning it. A lock between this and the grant is ROLE_GRANT_SKIPPED.
+        if (scope.Request.Decision == Decisions.Approve
+            && !(await dependencies.Staff.SummariesAsync(scope.Connection, scope.Transaction,
+                [locked.Claim.ClaimantId], ct)).Any(claimant => claimant.IsActive))
+            return DecisionErrors.ClaimantNotActive;
         // ST-064: read under the business's lock, so it covers an old draft, a reclaimed or linked listing and a
         // category added while the claim waited.
         if (scope.Request.Decision == Decisions.Approve && await scope.ClosedCategories.RefusalOfBusinessAsync(
