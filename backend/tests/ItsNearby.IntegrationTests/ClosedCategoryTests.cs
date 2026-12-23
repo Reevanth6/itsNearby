@@ -246,12 +246,14 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
         var steps = new VerificationSteps(host, Database);
         var moderator = await steps.StaffAsync();
         var claim = await steps.SubmittedOwnPublishedClaimAsync();
+        var gone = Guid.CreateVersion7();
         await steps.ExecuteAsync("""
             INSERT INTO provider.business_categories (business_id, category_id, is_primary)
-            VALUES (@business, @category, false)
-            """, new { business = await BusinessOfAsync(claim.ClaimId), category = Guid.CreateVersion7() });
+            VALUES (@business, @gone, false)
+            """, new { business = await BusinessOfAsync(claim.ClaimId), gone });
 
-        await AssertClosedAsync(await steps.DecideAsync(moderator.Token, claim, Approve), "One of its categories");
+        await AssertClosedAsync(await steps.DecideAsync(moderator.Token, claim, Approve),
+            $"Category {gone}, no longer shown");
     }
 
     [Fact]

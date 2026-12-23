@@ -27,14 +27,15 @@ public sealed class ClosedCategoryCheck(CategoryRuleBook rules)
 {
     /// <summary>
     /// The refusal (422) when one of these categories is closed, naming it, else null. A category that isn't visible
-    /// any more has no rules to read, so it is refused too.
+    /// any more has no rules to read, so it is refused too, by its id, so that staff can find it. The text is English in
+    /// every language: a client shows its own words for <see cref="ClosedCategories.Code"/>.
     /// </summary>
     public Error? RefusalOf(IEnumerable<Guid> categoryIds)
     {
         foreach (var categoryId in categoryIds)
         {
             var category = rules.Find(categoryId);
-            if (category is null) return Refusal("One of its categories");
+            if (category is null) return Refusal($"Category {categoryId}, no longer shown");
             if (category.IsClosedToBusinesses) return Refusal(category.Name);
         }
         return null;

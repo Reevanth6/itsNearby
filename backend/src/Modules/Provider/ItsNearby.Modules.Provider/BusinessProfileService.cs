@@ -107,9 +107,10 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         var closedCategories = await dependencies.ClosedCategories.ReadAsync(ct);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var planned = await PlanAsync(new BusinessWrite(connection, transaction, update), closedCategories, ct);
+        var write = new BusinessWrite(connection, transaction, update);
+        var planned = await PlanAsync(write, closedCategories, ct);
         if (!planned.IsSuccess) return Result<ProviderBusinessDto>.Fail(planned.Error);
-        await ApplyAsync(new BusinessWrite(connection, transaction, update), planned.Value, ct);
+        await ApplyAsync(write, planned.Value, ct);
         // The row is locked and the caller holds business.profile.edit on it, so both reads find it.
         var changed = (await BusinessProfileRow.ReadAsync(connection, transaction, update.BusinessId, ct))!;
         var answer = (await AnswerAsync(connection, transaction, update.Caller, changed, ct))!;

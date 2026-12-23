@@ -1431,3 +1431,8 @@ developer got wrong, and the check that would have caught it.
 - **Check that nobody else is building the story, not only that its numbers are free.** Check: before starting and again before
   each commit, `git fetch`, then look for the story's id in every remote branch, open PR and worktree; push the claim on
   the backlog first. *(ST-081, 2026-12-23: two sessions built it for a day)*
+- **A refusal says which one, also when it has no name.** Check: for each "one of its…" in a message, give the id, and a test
+  reads it. *(architect hook on ST-064 slice 0, 9f4768d7: a category since hidden stopped an approval and nothing said
+  which)*
+- **Text a client may show says which languages it has.** Check: an error whose detail holds data in one language says in its
+  comment that clients key on the code. *(same review)*

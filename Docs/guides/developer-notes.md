@@ -855,6 +855,8 @@ Remove a story's section once its items are done.
   another refuses a category that needs a credential and is open.
 - **Every way a business gets a category goes through `ClosedCategories`** (draft, profile PATCH, claim submit, approval). A
   new one must call it too. The PATCH checks only what it adds, so a business already in a closed category stays editable.
+- **The refusal's text is English in every language** and names the category; a client keys on `category_closed`. A category no
+  longer shown is named by its id, so staff can find the row to fix.
 - **Tests that need a business in a closed category insert the row by SQL**, as `ClosedCategoryTests.EnterAsync` does.
 - **Migration 0069, not 0068:** ST-081's branch has 0068. The previous release ignores the new column.
 - Still open: slices a and b (credentials), after the pilot starts.
