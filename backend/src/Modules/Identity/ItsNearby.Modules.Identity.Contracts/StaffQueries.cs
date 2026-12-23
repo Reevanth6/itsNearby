@@ -6,10 +6,13 @@ namespace ItsNearby.Modules.Identity.Contracts;
 public sealed record StaffUserSummary(Guid Id, string MaskedPhone, string Status, DateTimeOffset CreatedAt)
 {
     /// <summary>The account can sign in and be given a role; not locked, closed or deleted.</summary>
-    public bool IsActive => Status == ActiveStatus;
+    public bool IsActive => Status == AccountStatuses.Active;
+}
 
-    /// <summary>Identity's status of such an account (<c>UserStatus.Active</c> is this one).</summary>
-    public const string ActiveStatus = "ACTIVE";
+/// <summary>The account statuses more than one module reads (03 §3.1 <c>users.status</c>).</summary>
+public static class AccountStatuses
+{
+    public const string Active = "ACTIVE";
 }
 
 /// <summary>

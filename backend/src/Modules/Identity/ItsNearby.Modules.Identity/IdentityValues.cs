@@ -33,7 +33,7 @@ public static class OtpChannels
 /// <summary>identity.users.status values in use (03 §3.1).</summary>
 public static class UserStatus
 {
-    public const string Active = StaffUserSummary.ActiveStatus;
+    public const string Active = AccountStatuses.Active;
 
     /// <summary>ST-081 (API-90.15): staff locked it; it can't sign in until they unlock it.</summary>
     public const string Locked = "LOCKED";

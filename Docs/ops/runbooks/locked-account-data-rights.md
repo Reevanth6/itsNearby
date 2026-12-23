@@ -3,7 +3,8 @@
 A locked person can't sign in, so they can't export or delete for themself (ST-081 design §5). The law still gives them both
 (DPDP). They ask through the grievance form, which needs no sign-in.
 
-**Owner of this procedure:** to be named by the owner before the pilot (launch list). **Time limit:** the grievance form's own.
+**Owner of this procedure:** the Grievance Officer, who is the product owner (DEC-078). **Time limit:** the grievance form's
+own: acknowledged within 24 hours, answered within 15 days.
 
 1. **Is it them?** Reply in the grievance ticket and ask for proof that they hold the account's number. Never write the number in
    the ticket, and never send data to a contact that isn't the account's.

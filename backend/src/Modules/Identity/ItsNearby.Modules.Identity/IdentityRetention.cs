@@ -30,8 +30,9 @@ public sealed class IdentityRetentionOptions
                 + $"({OtpLimits.LongestLookback.TotalHours} h): they count the challenges in it.");
         if (SessionDaysAfterExpiry <= 0)
             throw new InvalidOperationException($"{Section}:SessionDaysAfterExpiry must be greater than 0.");
-        if (StaffLookupHours <= 0)
-            throw new InvalidOperationException($"{Section}:StaffLookupHours must be greater than 0.");
+        if (TimeSpan.FromHours(StaffLookupHours) < StaffUserLookupOptions.Window)
+            throw new InvalidOperationException(
+                $"{Section}:StaffLookupHours must cover the look-up limit's window: it counts the rows in it.");
     }
 }
 

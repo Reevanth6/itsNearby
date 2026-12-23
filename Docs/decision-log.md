@@ -2,6 +2,17 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-078 The product owner is the Grievance Officer   (2026-12-23)
+Status: APPROVED (by owner)
+Question: Who is the Grievance Officer (LEG-01), and who answers a locked person's request for their data or for deletion?
+Decision: The product owner, for both, until they name someone else.
+Rationale / citations: owner, 2026-12-23: "Yes me, as grevience officer". Replaces DEC-047 Q2's placeholders once the details
+to publish are given. The repository is public, so the name, email and address go in the deploy settings
+(`Support:Grievances:OfficerName`, `OfficerEmail`), not here. There is no setting for the postal
+address that LEG-01 asks for: it is to be added before the pilot.
+Affects: launch row C2; `Docs/ops/runbooks/locked-account-data-rights.md`; the legal pages, the Terms and Android's Legal screen.
+Revisit when: the lawyer objects, or someone else joins to answer grievances.
+
 ## DEC-077 PG and co-living are business listings; the UX design is guided by the owner during ST-097   (2026-12-23)
 Status: APPROVED (by owner, 2026-12-23: "PG and co living can be business listing. UX PART i will guide during the story")
 Question: 08 §5 Q5 (no individual property listings; PGs and hostels listed as businesses only) was open for ST-114. And ST-097 was waiting for the owner's design approval before code.

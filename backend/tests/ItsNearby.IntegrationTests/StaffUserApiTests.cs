@@ -79,9 +79,20 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
         await FindAsync(host, admin, "+919000000001");
         host.Auth.Clock.Advance(TimeSpan.FromMinutes(10));
 
-        // CS-48: two at once for the one place left.
-        var racing = await Task.WhenAll(FindAsync(host, admin, "+919000000001"),
-            FindAsync(host, admin, "+919000000002"));
+        // CS-48: two at once for the one place left. The test holds the admin's turn until both wait for it.
+        HttpResponseMessage[] racing;
+        await using (var holder = await Database.DataSource.OpenConnectionAsync())
+        await using (var holding = await holder.BeginTransactionAsync())
+        {
+            await holder.ExecuteAsync(
+                "SELECT pg_advisory_xact_lock(hashtextextended('identity.staff-user-lookup:' || @UserId::text, 0))",
+                new { admin.UserId }, holding);
+            var finding = Task.WhenAll(FindAsync(host, admin, "+919000000001"),
+                FindAsync(host, admin, "+919000000002"));
+            Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(Database.DataSource, holder.ProcessID, 2));
+            await holding.CommitAsync();
+            racing = await finding;
+        }
         var other = await FindAsync(host, otherAdmin, "+919000000001");
         host.Auth.Clock.Advance(TimeSpan.FromMinutes(50));
         // The staff factor ends after 30 idle minutes (ST-091).

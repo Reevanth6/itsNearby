@@ -34,6 +34,9 @@ public sealed class StaffUserLookupOptions
 {
     public const string Section = "Identity:StaffUserLookup";
 
+    /// <summary>What the limit counts over; the look-ups' rows are kept at least this long.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromHours(1);
+
     public int PerHour { get; set; } = 60;
 
     public static StaffUserLookupOptions From(IConfiguration configuration)
@@ -156,11 +159,11 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
             new CommandDefinition("""
                 SELECT count(*)::int, min(looked_up_at) FROM identity.staff_user_lookups
                 WHERE staff_user_id = @caller AND looked_up_at > @since
-                """, new { caller, since = now.AddHours(-1) }, scope.Transaction, cancellationToken: ct));
+                """, new { caller, since = now - StaffUserLookupOptions.Window }, scope.Transaction, cancellationToken: ct));
         // The limit is at least 1, so a full hour has an oldest look-up.
         return count < dependencies.Options.PerHour
             ? null
-            : (int)Math.Ceiling((oldest!.Value.AddHours(1) - now.UtcDateTime).TotalSeconds);
+            : (int)Math.Ceiling((oldest!.Value + StaffUserLookupOptions.Window - now.UtcDateTime).TotalSeconds);
     }
 
     /// <summary>Never the number: the person found, or nobody.</summary>

@@ -1426,5 +1426,7 @@ developer got wrong, and the check that would have caught it.
   branch's suspension could be lifted blind)*
 - **A step skipped because of a state is done when the state ends.** Check: for each "skipped" outcome, a test that ends the
   state and finds the step done, or a command that does it. *(same review, S-10)*
+- **"Two at once" in a test is forced, not hoped for.** Check: the test holds the lock until both wait for it, and fails
+  when the lock is taken out of the code. *(ST-081 slice 2's break-checks: `Task.WhenAll` alone passed without the lock)*
 - **A test that says "not in the log" first proves that it hears the log.** Check: it asserts one line it expects. *(ST-081
   slice 2: the test host's level had silenced the requests)*
