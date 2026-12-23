@@ -1663,6 +1663,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.22 | `POST /v1/admin/auth/totp/enrolment` `{ enrolmentCode }` | M/A + step-up `ADMIN_ACTION`, no factor yet | `201 { secret, otpauthUri }`, shown once and never stored by a cache (`no-store`). The one-time enrolment code is issued out of band by the ops command (ST-091, DEC-040); `403 enrolment_code_invalid`, `409 staff_factor_active` |
 | API-90.23 | `POST /v1/admin/auth/totp/enrolment/confirm` `{ code }` | M/A, no factor yet | `204`: the factor becomes ACTIVE and this session is verified; audited `STAFF_FACTOR_ENROLLED`. `404` when no set-up is waiting (15 min) |
 | API-90.24 | `POST /v1/admin/auth/totp/verify` `{ code }` | M/A, no factor yet | `204`: this session is verified (`AUTH_LOGIN` with kind TOTP). `409 staff_factor_not_enrolled`, `401 totp_invalid`; five wrong codes lock for 15 min (`429 totp_locked`, `STAFF_FACTOR_LOCKED`); the third lock in 24 h stays until a reset. Every other `/v1/admin` endpoint answers `403 staff_factor_required` unless the session was verified in the last 12 h and used in the last 30 min (01 §1.3–1.4) |
+| API-90.25 | `POST /v1/admin/auth/totp/step-up` `{ code }` | A | `200 { stepUpToken, expiresAt }` (`no-store`): one grant, `STAFF_ENFORCEMENT`, 5 min, for one suspension or lock, sent as `X-Step-Up-Token`. A new code from the authenticator app, never by message (DEC-076); it shares API-90.24's count of wrong codes and its locks. Audited `AUTH_STEPUP` with kind TOTP |
 
 ### 4.16 V2 endpoints (flag-gated)
 

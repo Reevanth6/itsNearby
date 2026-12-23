@@ -54,23 +54,7 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
             return checkedCode.Outcome.As<StepUpGranted>();
         }
 
-        var token = SecretHasher.NewOpaqueToken();
-        var now = clock.UtcNow;
-        var expiresAt = now.AddMinutes(options.GrantMinutes);
-        await connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO identity.step_up_grants
-              (id, session_id, purpose, otp_challenge_id, expires_at, created_at, token_hash)
-            VALUES (@id, @sessionId, @purpose, @challengeId, @expiresAt, @now, @tokenHash)
-            """, new
-        {
-            id = ids.NewId(),
-            sessionId = caller.SessionId,
-            purpose = valid.Purpose,
-            challengeId = valid.ChallengeId,
-            expiresAt,
-            now,
-            tokenHash = SecretHasher.HashToken(token)
-        }, transaction, cancellationToken: ct));
+        var granted = await IssueAsync(scope, caller.SessionId, valid.Purpose, valid.ChallengeId, ct);
         // ARC-05.1, DEC-038: a step-up is a security event, audited in its own transaction.
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.AuthStepUp,
             AuditCategories.Security, AuditTargets.Session, caller.SessionId, actors.CurrentUser(caller.UserId),
@@ -78,7 +62,29 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         { Diff = new { kind = valid.Purpose } }, ct);
         await transaction.CommitAsync(ct);
         codes.RecordCommitted(checkedCode);
-        return Outcome<StepUpGranted>.Ok(new StepUpGranted(token, expiresAt));
+        return Outcome<StepUpGranted>.Ok(granted);
+    }
+
+    /// <summary>
+    /// A new grant in the caller's transaction, once it has checked the code: one sent to the phone
+    /// (<paramref name="challengeId"/>), or the authenticator app's (null). The caller audits it.
+    /// </summary>
+    internal async Task<StepUpGranted> IssueAsync(DbScope scope, Guid sessionId, string purpose, Guid? challengeId,
+        CancellationToken ct)
+    {
+        var token = SecretHasher.NewOpaqueToken();
+        var now = clock.UtcNow;
+        var expiresAt = now.AddMinutes(options.GrantMinutes);
+        await scope.Connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO identity.step_up_grants
+              (id, session_id, purpose, otp_challenge_id, expires_at, created_at, token_hash)
+            VALUES (@id, @sessionId, @purpose, @challengeId, @expiresAt, @now, @tokenHash)
+            """, new
+        {
+            id = ids.NewId(), sessionId, purpose, challengeId, expiresAt, now,
+            tokenHash = SecretHasher.HashToken(token)
+        }, scope.Transaction, cancellationToken: ct));
+        return new StepUpGranted(token, expiresAt);
     }
 
     /// <summary>

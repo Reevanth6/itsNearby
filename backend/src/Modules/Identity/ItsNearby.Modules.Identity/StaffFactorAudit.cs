@@ -73,6 +73,12 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
         { Diff = new { kind = TotpKind } }, ct);
     }
 
+    /// <summary>A code typed again for one sensitive action (AUTH_STEPUP on the session, ST-081 design §2).</summary>
+    public Task SteppedUpAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
+        WriteAsync(scope, new AuditEntry(AuditActions.AuthStepUp, AuditCategories.Security, AuditTargets.Session,
+            caller.SessionId, actors.CurrentUser(caller.UserId), actors.CurrentCorrelationId())
+        { Diff = new { kind = TotpKind } }, ct);
+
     /// <summary>A set-up still waiting, ended by its owner starting another.</summary>
     public Task ReplacedAsync(DbScope scope, SignedInSession caller, Guid factorId, CancellationToken ct) =>
         WriteAsync(scope, new AuditEntry(AuditActions.StaffFactorRevoked, AuditCategories.Security,

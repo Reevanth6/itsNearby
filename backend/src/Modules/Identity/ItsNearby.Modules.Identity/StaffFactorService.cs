@@ -22,7 +22,7 @@ public sealed record StaffFactorDependencies(IClock Clock, IIdGenerator Ids, Sta
 /// factor row, so guesses from several sessions share one count (CS-46); a wrong code's count is committed before
 /// the 401 (architect §9). A verified session, its audit rows and the used step commit together (CS-47).
 /// </summary>
-public sealed class StaffFactorService(IDbConnectionFactory database, IStepUpGrants stepUps,
+public sealed class StaffFactorService(IDbConnectionFactory database, StepUpService stepUps,
     StaffFactorAudit audit, StaffFactorDependencies dependencies)
 {
     private readonly StaffFactorOptions options = dependencies.Options;
@@ -68,46 +68,78 @@ public sealed class StaffFactorService(IDbConnectionFactory database, IStepUpGra
     /// <summary>API-90.23: the first code makes the factor ACTIVE and verifies this session.</summary>
     public Task<Outcome<bool>> ConfirmAsync(SignedInSession caller, StaffFactorCodeRequest request,
         CancellationToken ct) =>
-        CheckCodeAsync(caller, request.Code, StaffFactorStatuses.Pending, ct);
+        SignInAsync(caller, request.Code, StaffFactorStatuses.Pending, ct);
 
     /// <summary>API-90.24: a code verifies this session for staff endpoints.</summary>
     public Task<Outcome<bool>> VerifyAsync(SignedInSession caller, StaffFactorCodeRequest request,
         CancellationToken ct) =>
-        CheckCodeAsync(caller, request.Code, StaffFactorStatuses.Active, ct);
+        SignInAsync(caller, request.Code, StaffFactorStatuses.Active, ct);
 
-    private async Task<Outcome<bool>> CheckCodeAsync(SignedInSession caller, string? code, string expectedStatus,
+    /// <summary>
+    /// API-90.25 (ST-081 design §2, DEC-076): a new code buys one grant for one suspension or lock. It shares the
+    /// factor's lock and count of wrong codes, and leaves the session's 12-hour verification as it is (DEC-040).
+    /// </summary>
+    public async Task<Outcome<StepUpGranted>> StepUpAsync(SignedInSession caller, StaffFactorCodeRequest request,
         CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
+        var used = await UseCodeAsync(scope, caller, request.Code, StaffFactorStatuses.Active, ct);
+        if (!used.IsSuccess) return used.As<StepUpGranted>();
+        var granted = await stepUps.IssueAsync(scope, caller.SessionId, StepUpPurposes.StaffEnforcement, null, ct);
+        await audit.SteppedUpAsync(scope, caller, ct);
+        await transaction.CommitAsync(ct);
+        return Outcome<StepUpGranted>.Ok(granted);
+    }
+
+    private async Task<Outcome<bool>> SignInAsync(SignedInSession caller, string? code, string expectedStatus,
+        CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        var scope = new DbScope(connection, transaction);
+        var used = await UseCodeAsync(scope, caller, code, expectedStatus, ct);
+        if (!used.IsSuccess) return used.As<bool>();
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE identity.sessions SET staff_verified_at = @now, staff_seen_at = @now WHERE id = @SessionId",
+            new { now = dependencies.Clock.UtcNow, caller.SessionId }, transaction, cancellationToken: ct));
+        await audit.SignedInAsync(scope, caller, used.Value, isEnrolment: expectedStatus == StaffFactorStatuses.Pending,
+            ct);
+        await transaction.CommitAsync(ct);
+        return Outcome<bool>.Ok(true);
+    }
+
+    /// <summary>
+    /// Checks a code on the locked factor and marks its step used, in the caller's transaction. A wrong code's count
+    /// is committed here, before the refusal; on success the caller commits.
+    /// </summary>
+    private async Task<Outcome<LiveFactor>> UseCodeAsync(DbScope scope, SignedInSession caller, string? code,
+        string expectedStatus, CancellationToken ct)
+    {
         var factor = await LockLiveFactorAsync(scope, caller.UserId, ct);
         var now = dependencies.Clock.UtcNow;
         if (factor is null || !CanTakeCode(factor, expectedStatus, now))
-            return Outcome<bool>.Fail(expectedStatus == StaffFactorStatuses.Pending
+            return Outcome<LiveFactor>.Fail(expectedStatus == StaffFactorStatuses.Pending
                 ? IdentityErrors.StaffFactorNotPending
                 : IdentityErrors.StaffFactorNotEnrolled);
-        if (audit.IsLocked(factor, now)) return Outcome<bool>.Fail(IdentityErrors.TotpLocked);
+        if (audit.IsLocked(factor, now)) return Outcome<LiveFactor>.Fail(IdentityErrors.TotpLocked);
 
         var secret = dependencies.Secrets.Decrypt(factor.Id, factor.SecretCiphertext, factor.KeyVersion);
         if (Totp.MatchingStep(secret, code?.Trim() ?? "", now, factor.LastUsedStep) is not { } step)
         {
             var isLocked = await audit.RecordFailureAsync(scope, caller, factor, ct);
-            await transaction.CommitAsync(ct);
-            return Outcome<bool>.Fail(isLocked ? IdentityErrors.TotpLocked : IdentityErrors.TotpInvalid);
+            await scope.Transaction.CommitAsync(ct);
+            return Outcome<LiveFactor>.Fail(isLocked ? IdentityErrors.TotpLocked : IdentityErrors.TotpInvalid);
         }
-        await connection.ExecuteAsync(new CommandDefinition("""
+        await scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE identity.staff_factors
             SET status = @active, confirmed_at = coalesce(confirmed_at, @now), last_used_step = @step,
                 failed_attempts = 0
-            WHERE id = @Id;
-            UPDATE identity.sessions SET staff_verified_at = @now, staff_seen_at = @now WHERE id = @SessionId;
-            """, new { active = StaffFactorStatuses.Active, now, step, factor.Id, caller.SessionId }, transaction,
+            WHERE id = @Id
+            """, new { active = StaffFactorStatuses.Active, now, step, factor.Id }, scope.Transaction,
             cancellationToken: ct));
-        await audit.SignedInAsync(scope, caller, factor, isEnrolment: expectedStatus == StaffFactorStatuses.Pending,
-            ct);
-        await transaction.CommitAsync(ct);
-        return Outcome<bool>.Ok(true);
+        return Outcome<LiveFactor>.Ok(factor);
     }
 
     /// <summary>The factor is in the expected state, and a set-up is still within its time (S-3).</summary>

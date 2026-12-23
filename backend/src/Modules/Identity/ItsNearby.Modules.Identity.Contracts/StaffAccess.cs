@@ -12,4 +12,9 @@ public static class StaffAccess
 
     /// <summary>The authorization policy name for moderator-or-admin endpoints.</summary>
     public const string ModeratorOrPlatformAdmin = "staff-moderator-or-platform-admin";
+
+    /// <summary>
+    /// The same, for a PLATFORM_ADMIN alone (03 §4.15 "A"): a person's account, suspensions and locks (ST-081).
+    /// </summary>
+    public const string PlatformAdminOnly = "staff-platform-admin-only";
 }

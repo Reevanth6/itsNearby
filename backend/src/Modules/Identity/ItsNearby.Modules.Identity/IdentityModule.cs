@@ -137,6 +137,9 @@ public sealed class IdentityModule : IModule
             // ST-091: staff endpoints also need a TOTP-verified session; the enrolment endpoints only the role.
             authorization.AddPolicy(StaffAccess.ModeratorOrPlatformAdmin, policy => policy
                 .Combine(signedInWithConsents).AddRequirements(staffRole, new StaffFactorRequirement()));
+            authorization.AddPolicy(StaffAccess.PlatformAdminOnly, policy => policy
+                .Combine(signedInWithConsents).AddRequirements(new StaffRoleRequirement([StaffAccess.PlatformAdmin]),
+                    new StaffFactorRequirement()));
             authorization.AddPolicy(StaffFactorEndpoints.EnrolmentPolicy, policy => policy
                 .Combine(signedInWithConsents).AddRequirements(staffRole));
         });

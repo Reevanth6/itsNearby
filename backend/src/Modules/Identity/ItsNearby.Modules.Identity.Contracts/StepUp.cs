@@ -16,6 +16,13 @@ public static class StepUpPurposes
     public const string OwnerGrant = "OWNER_GRANT";
     public const string AdminAction = "ADMIN_ACTION";
 
+    /// <summary>
+    /// Suspending a business or locking a person (ST-081 design §2, DEC-076): confirmed with the authenticator app
+    /// alone, so it isn't in <see cref="All"/>, what a code by message may unlock.
+    /// </summary>
+    public const string StaffEnforcement = "STAFF_ENFORCEMENT";
+
+    /// <summary>The purposes a code sent to the phone unlocks (API-10.6).</summary>
     public static readonly string[] All =
         [AccountDeletion, DataExport, OwnershipTransfer, OwnerRemoval, OwnerGrant, AdminAction];
 }
