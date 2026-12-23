@@ -13,6 +13,7 @@ const show = (offers: unknown, locale: Locale = "en") =>
     <ProfileOffers
       locale={locale}
       preview={offersPreviewOf(offers)}
+      branch={{ id: "b-1", slug: "sharma" }}
       name="Sharma Hardware"
       listPath="/en/b/sharma/offers"
       now={NOW}
@@ -25,7 +26,9 @@ describe("what a business sells, on its profile", () => {
     show(apiOffers(9));
     const section = screen.getByRole("region", { name: "Products and services" });
     expect(within(section).getAllByRole("heading", { level: 3 })).toHaveLength(9);
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^See all/ })).toBeNull();
+    // ST-066 s2: a title opens the offer.
+    expect(screen.getAllByRole("link")).toHaveLength(9);
   });
 
   it("AC-1: a full preview may not be all, so See all leads to the list, named in full", () => {
@@ -47,7 +50,7 @@ describe("what a business sells, on its profile", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     show([...apiOffers(9), { id: "broken" }]);
     expect(screen.getAllByRole("listitem")).toHaveLength(9);
-    expect(screen.getByRole("link")).toHaveTextContent("See all");
+    expect(screen.getByRole("link", { name: /^See all/ })).toBeVisible();
   });
 
   it.each([
@@ -98,6 +101,6 @@ describe("what a business sells, on its profile", () => {
   it("in Kannada", () => {
     show(apiOffers(10), "kn");
     expect(screen.getByRole("region", { name: "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು" })).toBeVisible();
-    expect(screen.getByRole("link")).toHaveTextContent("ಎಲ್ಲವನ್ನೂ ನೋಡಿ");
+    expect(screen.getByRole("link", { name: /^ಎಲ್ಲವನ್ನೂ ನೋಡಿ/ })).toBeVisible();
   });
 });

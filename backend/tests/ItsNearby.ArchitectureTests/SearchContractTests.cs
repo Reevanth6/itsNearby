@@ -22,7 +22,7 @@ public sealed class SearchContractTests
         // SRCH-05.1: a potential seller's card leaves the offer fields out of the JSON entirely.
         var json = JsonSerializer.SerializeToElement(CardOf("POTENTIAL_SELLER", "STOREFRONT"), ApiJson);
 
-        string[] offerFields = ["price", "stock", "model", "brand", "offerId", "catalogItemId", "title"];
+        string[] offerFields = ["price", "stock", "model", "brand", "offerId", "catalogItemId", "offerSlug", "title"];
         Assert.All(offerFields, field => Assert.False(json.TryGetProperty(field, out _), field));
     }
 

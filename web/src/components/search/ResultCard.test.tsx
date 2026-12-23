@@ -40,6 +40,23 @@ describe("an offer", () => {
     expect(screen.getAllByTitle(/^9 Dec 2026, 1:30.pm$/i)).toHaveLength(2);
   });
 
+  it("DEC-073: its title opens the offer, its actions stay the business's", () => {
+    const offerId = "0193b000-0000-7000-8000-00000000f001";
+    const card = show(offerCard({ offerId, offerSlug: "crompton-fan", slug: "sharma" }));
+    const title = screen.getByRole("link", { name: "Crompton ceiling fan 1200 mm" });
+    expect(title.getAttribute("href")).toMatch(
+      new RegExp(`^/en/b/sharma-[^/]+/o/crompton-fan-${offerId}$`),
+    );
+    for (const link of card.querySelectorAll(".card-actions a"))
+      expect(link.getAttribute("href")).not.toContain("/o/");
+  });
+
+  it("a slug that isn't one is left out of the address", () => {
+    show(offerCard({ offerId: "f-1", offerSlug: "../x" }));
+    const title = screen.getByRole("link", { name: "Crompton ceiling fan 1200 mm" });
+    expect(title.getAttribute("href")).toMatch(/\/o\/f-1$/);
+  });
+
   it("isolates each provider text, the unit apart from the price (S-84)", () => {
     const card = show(
       offerCard({

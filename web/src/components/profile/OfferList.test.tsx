@@ -20,7 +20,12 @@ const page = (count: number, from: number, nextCursor: string | null): OffersPag
 });
 const show = (first: OffersPage) =>
   render(
-    <OfferList locale="en" branchId="b-1" first={first} now={Date.parse("2026-12-14T08:00:00Z")} />,
+    <OfferList
+      locale="en"
+      branch={{ id: "b-1", slug: "sharma" }}
+      first={first}
+      now={Date.parse("2026-12-14T08:00:00Z")}
+    />,
   );
 const titles = () =>
   screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
@@ -35,6 +40,11 @@ describe("the whole list of a business's offers", () => {
     expect(titles()).toEqual(["Fan 1", "Fan 2"]);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    // ST-066 s2: each title opens the offer's page, by the id alone when it has no slug.
+    expect(screen.getByRole("link", { name: "Fan 2" })).toHaveAttribute(
+      "href",
+      "/en/b/sharma-b-1/o/offer-2",
+    );
   });
 
   it("adds the next page, moves focus to its first card and says how many", async () => {

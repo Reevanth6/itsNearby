@@ -20,7 +20,7 @@ public sealed class PublicOfferPreviewTests(PostgresFixture database) : PublicOf
     private static readonly string[] HsrValues = ["27th Main", "HSR", "Sector 2", "lake park", "560102"];
 
     private static readonly string[] CardFields =
-        ["brand", "categoryId", "id", "images", "model", "price", "stock", "title"];
+        ["brand", "categoryId", "id", "images", "model", "price", "slug", "stock", "title"];
 
     [Fact]
     public async Task A_profile_previews_its_ten_newest_confirmed_offers()

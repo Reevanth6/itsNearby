@@ -9,15 +9,16 @@ import type { PublicBranch } from "@/lib/profile-api";
  * - `waiting`: the session isn't known yet, the signed-in read is under way, or reading is off.
  * - `sign-in`: a guest, or a signed-in user the API still answers as one (consents missing:
  *   DEC-006).
- * - `failed`: the signed-in read failed; the page offers nothing rather than a wrong action.
+ * - `failed`: the signed-in read failed; the page says so and offers `retry`, never a wrong action.
  */
 export type BranchContacts =
   | { status: "waiting" }
   | { status: "sign-in" }
-  | { status: "failed" }
+  | { status: "failed"; retry: () => void }
   | { status: "ready"; links: ContactLinks };
 
-type SignedInRead = { userId: string; result: BranchContacts };
+type ReadResult = Exclude<BranchContacts, { status: "failed" }> | { status: "failed" };
+type SignedInRead = { userId: string; result: ReadResult };
 
 /**
  * A branch's contacts for this visitor, read in the browser with the session and never on the
@@ -29,6 +30,7 @@ export function useBranchContacts(branchId: string, isEnabled: boolean): BranchC
   const session = useSession();
   const userId = session.status === "signed-in" ? session.user.id : null;
   const [read, setRead] = useState<SignedInRead | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (userId === null || !isEnabled) return;
@@ -39,14 +41,17 @@ export function useBranchContacts(branchId: string, isEnabled: boolean): BranchC
     return () => {
       isCurrent = false;
     };
-  }, [branchId, userId, isEnabled]);
+  }, [branchId, userId, isEnabled, attempt]);
 
   if (session.status === "unknown") return { status: "waiting" };
   if (userId === null) return { status: "sign-in" };
-  return read?.userId === userId ? read.result : { status: "waiting" };
+  if (read?.userId !== userId) return { status: "waiting" };
+  // A failure stays said while it is tried again, so its button keeps the focus.
+  if (read.result.status !== "failed") return read.result;
+  return { status: "failed", retry: () => setAttempt((count) => count + 1) };
 }
 
-async function readContacts(branchId: string): Promise<BranchContacts> {
+async function readContacts(branchId: string): Promise<ReadResult> {
   try {
     // getWithSession throws an ApiError for any answer that isn't 2xx: an error lands in `failed`.
     const response = await getWithSession(`/v1/branches/${encodeURIComponent(branchId)}`);

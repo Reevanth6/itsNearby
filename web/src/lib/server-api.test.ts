@@ -110,6 +110,21 @@ describe("guest reads", () => {
     expect(await serverApi.guestRead(branchRead)).toMatchObject({ status: "found" });
   });
 
+  it("says a visitor is over the API's limit once a minute, with how often (ST-066 S-13)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // A minute no other test has reached: the count is the process's.
+    vi.setSystemTime("2030-01-01T00:00:00Z");
+    fetchMock.mockImplementation(async () => json(429, {}));
+    const ask = () => serverApi.guestRead(branchRead);
+    for (let time = 0; time < 100; time += 1)
+      expect(await ask()).toEqual({ status: "unavailable" });
+    expect(vi.mocked(console.warn).mock.calls).toEqual([["Guest reads over the API's limit", 1]]);
+    vi.advanceTimersByTime(60_000);
+    await ask();
+    expect(console.warn).toHaveBeenLastCalledWith("Guest reads over the API's limit", 100);
+    expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+
   it("treats a list's 404 as a broken API", async () => {
     fetchMock.mockResolvedValue(json(404, {}));
 

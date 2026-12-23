@@ -75,7 +75,8 @@ type OffersProps = { locale: Locale; branch: PublicBranch; page: OffersPage };
 
 function Offers({ locale, branch, page }: OffersProps) {
   if (page.offers.length === 0) return <p>{t(locale, "offers.empty")}</p>;
-  return <OfferList locale={locale} branchId={branch.id} first={page} now={Date.now()} />;
+  const { id, slug } = branch;
+  return <OfferList locale={locale} branch={{ id, slug }} first={page} now={Date.now()} />;
 }
 
 export async function generateMetadata({ params }: OffersPageProps): Promise<Metadata> {

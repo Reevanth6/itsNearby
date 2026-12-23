@@ -22,6 +22,13 @@ public sealed record ResultCard
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? CatalogItemId { get; init; }
 
+    /// <summary>
+    /// The words of an offer's page address, from its English title (ST-066 design §2; <c>OfferSlug</c>); absent when
+    /// that gives none. <see cref="Slug"/> is the business's.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OfferSlug { get; init; }
+
     /// <summary>The offer's title on an offer card; the branch's name on a branch card is <see cref="Name"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Title { get; init; }

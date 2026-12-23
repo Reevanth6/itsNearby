@@ -37,7 +37,7 @@ test("the sitemap lists no Kannada page", async ({ request }) => {
   const part = await (await request.get("/sitemaps/0.xml")).text();
 
   expect(part).toContain(`/en${profile}</loc>`);
-  expect(part).not.toContain("/kn");
+  expect(part).not.toMatch(/\/kn[/<"]/);
 });
 
 test("the provider pages offer no other language", async ({ page }) => {

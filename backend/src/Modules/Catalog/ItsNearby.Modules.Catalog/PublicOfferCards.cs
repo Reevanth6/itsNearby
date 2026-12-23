@@ -27,7 +27,15 @@ public sealed record OfferDetailDto(
     IReadOnlyDictionary<string, JsonElement> Attributes,
     IReadOnlyList<OfferBatchDto> Batches,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfferServiceDetails? ServiceDetails,
-    OfferBranchSummary Branch);
+    OfferBranchSummary Branch)
+{
+    /// <summary>
+    /// The words of its page's address (<see cref="OfferSlug"/>), the same in both languages; absent when the English
+    /// title gives none, and the address is then the id alone.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Slug { get; init; }
+}
 
 /// <summary>The card's price with a product's MRP (owner Q17: on the detail only).</summary>
 public sealed record OfferDetailPrice(
@@ -102,7 +110,10 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             card.Stock, card.ValidUntil, card.Images, offer.Description, offer.DescriptionKn,
             AttributesOf(offer.Attributes), JsonSerializer.Deserialize<List<OfferBatchDto>>(offer.Batches, Json)!,
             offer.Kind == ItemKinds.Service ? reading.ServiceDetailsOf(offer) : null,
-            await BranchOf(branch, locale, ct));
+            await BranchOf(branch, locale, ct))
+        {
+            Slug = card.Slug
+        };
     }
 
     /// <summary>The title shown in the request's language (A-21), which a page is ordered by.</summary>
@@ -146,7 +157,10 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
                 offer.PriceMinHours, offer.Currency, Counted(offer, offer.PriceConfirmedAt),
                 FreshnessOf(offer, offer.PriceConfirmedAt, windows.PriceFreshFor));
             return new OfferCard(offer.Id, TitleOf(offer, Locale), offer.CategoryId, offer.Brand, offer.Model,
-                price, StockOf(offer, windows), Utc(offer.ValidUntil), []);
+                price, StockOf(offer, windows), Utc(offer.ValidUntil), [])
+            {
+                Slug = OfferSlug.Of(offer.Title)
+            };
         }
 
         public OfferServiceDetails ServiceDetailsOf(PublicOfferRow offer) =>

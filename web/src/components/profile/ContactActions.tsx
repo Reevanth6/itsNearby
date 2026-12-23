@@ -18,8 +18,8 @@ export type ContactActionsProps = {
   branchId: string;
   /** The business name, for the actions' accessible names ("Call Sharma Hardware"). */
   name: string;
-  /** The profile's canonical path, e.g. "/en/b/sharma-hardware-…": sign-in comes back here. */
-  profilePath: string;
+  /** The page's canonical path, e.g. "/en/b/sharma-hardware-…": sign-in comes back here. */
+  returnPath: string;
   locationType: LocationType;
   isPermanentlyClosed: boolean;
   /** The action a guest chose before signing in (`?action=`), run once when the contacts arrive. */
@@ -37,6 +37,11 @@ export function ContactActions(props: ContactActionsProps) {
   const contacts = useBranchContacts(props.branchId, !props.isPermanentlyClosed);
   usePendingAction(props, contacts.status === "ready" ? contacts.links : null);
   const bar = useBarRoom();
+  const isRetried = useRef(false);
+  useEffect(() => {
+    // Try again goes once it has worked, so focus moves to what it brought.
+    if (contacts.status === "ready" && isRetried.current) bar.current?.querySelector("a")?.focus();
+  }, [bar, contacts.status]);
   // The banner says calls and directions are off (SCR-MC-07; DEC-034 keeps the data, the page hides
   // the buttons).
   if (props.isPermanentlyClosed) return null;
@@ -45,20 +50,35 @@ export function ContactActions(props: ContactActionsProps) {
   return (
     <div ref={bar} className="contact-bar" role="group" aria-label={label}>
       {contacts.status === "sign-in" && <GuestActions {...props} />}
+      {contacts.status === "failed" && (
+        <>
+          <p role="status">{t(props.locale, "profile.contactsFailed")}</p>
+          <button
+            type="button"
+            className="action"
+            onClick={() => {
+              isRetried.current = true;
+              contacts.retry();
+            }}
+          >
+            {t(props.locale, "results.retry")}
+          </button>
+        </>
+      )}
       {contacts.status === "ready" && <SignedInActions {...props} links={contacts.links} />}
     </div>
   );
 }
 
-function GuestActions({ locale, name, profilePath, locationType }: ContactActionsProps) {
+function GuestActions({ locale, name, returnPath, locationType }: ContactActionsProps) {
   return (
     <>
-      <Link className="action" href={signInHref(locale, `${profilePath}?action=call`)}>
+      <Link className="action" href={signInHref(locale, `${returnPath}?action=call`)}>
         {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
       </Link>
       {/* A service area has no Directions at all, not even behind sign-in (UX review §13). */}
       {locationType !== "SERVICE_AREA_ONLY" && (
-        <Link className="action" href={signInHref(locale, `${profilePath}?action=directions`)}>
+        <Link className="action" href={signInHref(locale, `${returnPath}?action=directions`)}>
           {t(locale, "profile.signInForDirections")} <span className="visually-hidden">{name}</span>
         </Link>
       )}
