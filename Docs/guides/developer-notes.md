@@ -479,6 +479,12 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   (`IpGeolocationTests`' `WaitForCityAsync` and `StopLookupsAsync`). A wait that only times out hides the defect
   the test is there to catch.
 
+**Check a page's metadata after `page.goto`, never after a click** (CI of ST-081 slice 3, 2026-12-24)
+Next.js can stream a page's `<meta>` tags into the body instead of the head, and a click to the next page sometimes
+leaves them there: CI's trace of `profile-offers.spec.ts` shows the profile's `index` in the body beside the list's
+`noindex` in the head. Local runs, with a slow API too, always removed it, so a pass here proves nothing. Load the address
+itself, as a crawler does.
+
 ## 4. Runtime behaviour that surprises people
 
 **On Android a 503 is never asked again on its own** (`appRetryPolicy`, ST-036, DEC-025 item 2, 2026-12-12)

@@ -1457,3 +1457,5 @@ developer got wrong, and the check that would have caught it.
 - **"No sideways scroll" is tested at 320 px, not only at the phone's width.** Check: the e2e measures each new page and open
   form at both. *(CI of ST-081 slice 3, 2026-12-24: a select's longest option passed with Windows' fonts and overflowed
   with Linux's)*
+- **What a crawler reads is tested on a fresh load.** Check: each assertion on `<meta>` or JSON-LD follows a `page.goto` of that
+  address, not a click. *(CI of ST-081 slice 3, 2026-12-24: the previous page's `robots` tag was still there, in CI only)*
