@@ -1,7 +1,7 @@
 # ST-064 Category rules: credentials, and what a restricted category allows
 
-Status: **DRAFT 2, 2026-12-23**, revised once after the architect review (A-1 to A-8) and the security and product review
-(S-1 to S-8): both APPROVE WITH CHANGES. No code before the owner's answers in §8.
+Status: **APPROVED by the owner, 2026-12-23 (DEC-078)**; slice 0 built. Revised once after the architect review (A-1 to A-8) and the security and product review
+(S-1 to S-8): both APPROVE WITH CHANGES.
 
 Scope: 08 §2 and §5 (Q2, Q5, Q6, Q8, Q9, Q11, Q13), PROV-02.2, DEC-071 (R0 launch list, item 5: needed for the pilot, or
 "invite no one from those categories instead"), DEC-077 (PGs), ST-060 design §11.
@@ -34,7 +34,7 @@ individuals (Q6, R1); PGs' registration (ST-114, waiting for the lawyer; PGs sta
 - **A new profile field, `is_closed_to_businesses`** (additive migration, its number taken at merge, inherited like the
   others). Data, not code: opening a category later is one row. `CategoryRules` gains `IsClosedToBusinesses`.
 - **Closed** (§8 Q1): every category that requires a credential, home tutors, the five individual care categories and the two
-  for document agents: 16 categories named below, and 6 kinds of doctor that inherit it.
+  for document agents, and banks: 17 categories named below, and 6 kinds of doctor that inherit it.
 
 | Rule | Categories |
 |---|---|
@@ -42,7 +42,7 @@ individuals (Q6, R1); PGs' registration (ST-114, waiting for the lawyer; PGs sta
 | Q5 RERA | Real-estate agents |
 | Q8 trade licence, storefront only, pre-moderated | Spa & massage |
 | Q9 FSSAI | Home-made food & tiffin |
-| Q11 RBI | Money exchange, gold loan |
+| Q11 RBI; banks are only our own listings | Money exchange, gold loan, banks & ATMs |
 | Q6 individuals wait for R1 | Home tutors; babysitters & nannies, elder care, maids, cooks, personal drivers |
 | Q13 the label isn't built | RTO documentation agents, documentation agents |
 
@@ -52,16 +52,18 @@ individuals (Q6, R1); PGs' registration (ST-114, waiting for the lawyer; PGs sta
 |---|---|---|
 | Creating a draft | `BusinessDraftService` | |
 | Changing categories | `BusinessProfileService` | Only for categories **added**, whatever the business's status |
-| Approving a claim | `VerificationDecider`, categories read after the business lock | Covers old drafts, reclaims, linked claims and changes while a claim waits. The case says which category |
+| Opening a claim, and sending it in | `ClaimService`, `ClaimEvidenceService` | Opening it, so nobody uploads papers for nothing (code review S-1) |
+| Approving a claim | `VerificationDecider`, categories read after the business lock | Covers old drafts, reclaims, linked claims and changes while a claim waits. The API names the category; the moderator's page shows a case's categories with slice a |
 
-- Submitting a claim is refused too, as a courtesy, so nobody uploads papers for nothing. Publishing already needs a verified
+- Publishing already needs a verified
   business, and none was verified before this (nothing is deployed).
 - **A category with no rules (hidden or unknown) is refused**, as now. The rules are read before the transaction, from a
   snapshot up to 5 minutes old, and older while its reload fails (A-6); a category closed later puts nobody out.
-- **The web's category picker** leaves closed categories out for a business and says why at a search for one. Customers still
-  see them: the home page and search don't change.
+- **The web's category picker** finds a closed category all the same, with "We can't list this kind of business yet." in
+  place of its controls, and asks them not to choose another: left out, the person would search again or choose a wrong one. Customers still see them: the home
+  page and search don't change.
 - **Unclaimed listings** (ST-083's seeds) are inserted directly and aren't touched; an owner can't claim one in a closed
-  category until it opens (Q3).
+  category until it opens (Q3). Banks are the only closed ones seeded (DEC-078 item 4).
 
 ## 4. Slices a and b, in outline
 
@@ -98,10 +100,12 @@ ST-081's branch and its parked account part change `VerificationDecider`, `Provi
 
 Each closed category refused at each moment, one that inherits the rule among them; a closed category beside an open primary;
 a category already held is no obstacle to other edits; the plumber-to-clinic change; a claim whose categories change while it
-waits; a claim approved after its category closed; the 16 and the 6 exactly, against the catalogue; open categories
-unchanged; the picker with axe and keyboard.
+waits; a claim approved after its category closed; the 17 and the 6 exactly, against the catalogue; open categories
+unchanged; the picker's reason announced, with nothing to choose.
 
-## 8. Questions for the owner
+## 8. The owner's answers
+
+All three recommendations were agreed, and banks were closed too after the code review (DEC-078).
 
 | # | Question | Recommendation |
 |---|---|---|

@@ -117,7 +117,7 @@ Last updated: 2026-12-11
 | ST-061 | Offer promotions with expiry: a provider's own time-bound deal on its own offer | CAT-07 | TODO | | | After ST-066 (DEC-069). Design ready: `Docs/design/ST-061-offer-promotions.md`, reviewed and revised, with the owner's answers in DEC-070; the architect confirms the revision before code. |
 | ST-062 | **One-tap daily "All still correct ✓" confirmation** (in-app for R0) | idea 2, 01 §5.4 | TODO | | | Push version in R3. DEC-060: R0 one-tap confirmation is web-only; Android provider mode has no catalog in R0 (ST-109). |
 | ST-063 | **Provider impact card:** "N people called you this week" (k ≥ 10 rule) | idea 3, ANA-01 | TODO | | | |
-| ST-064 | Category behaviour rules enforced (restricted, directory-only, credentials) | 08 §5 Q1–Q15 | IN_PROGRESS | `st-064-category-rules` (design first) | | |
+| ST-064 | Category behaviour rules enforced (restricted, directory-only, credentials) | 08 §5 Q1–Q15 | IN_PROGRESS | `st-064-category-rules` (design: `Docs/design/ST-064-category-rules.md`, DEC-078) | `ClosedCategoryTests` | Slice 0 built: seventeen categories closed for the pilot. After it starts: slice a (credentials), then b (a verified business adds one). Moved out: offers in restricted categories need a story of their own, with the credential checked in Catalog (design §2). |
 | ST-065 | A provider's own spelling of a brand ("Havells India") is keyed by the brand's canonical name, so the exact-model path finds it | 07 SR-4, DEC-058, design ST-060 §23.14 item 11 | TODO | | | Changes stored identity keys and duplicate checks: its own design (architect, search-relevance), a key migration and the corpus run. |
 
 ### Epic 7: Trust and engagement

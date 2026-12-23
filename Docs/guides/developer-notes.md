@@ -848,6 +848,17 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)
+
+- **A category is closed to businesses by its profile row** (`is_closed_to_businesses`, migration 0069; NULL inherits).
+  Opening one is an UPDATE in a new migration, seen within `Taxonomy:CacheSeconds`. A test lists the 23 closed ones, and
+  another refuses a category that needs a credential and is open.
+- **Every way a business gets a category goes through `ClosedCategories`** (draft, profile PATCH, claim submit, approval). A
+  new one must call it too. The PATCH checks only what it adds, so a business already in a closed category stays editable.
+- **Tests that need a business in a closed category insert the row by SQL**, as `ClosedCategoryTests.EnterAsync` does.
+- **Migration 0069, not 0068:** ST-081's branch has 0068. The previous release ignores the new column.
+- Still open: slices a and b (credentials), after the pilot starts.
+
 ### ST-081 find and suspend (slice 1 of 3 built, 2026-12-23)
 
 - **Slice 1 (built): a suspended business or branch takes no provider write** (J04, DEC-076): `422

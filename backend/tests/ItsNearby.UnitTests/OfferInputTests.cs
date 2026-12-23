@@ -230,8 +230,8 @@ public sealed class OfferInputTests
     {
         const string reordered = "Silk\u202Eesuoh";
         var check = new FieldCheck(new CatalogOptions(), Now);
-        var rules = new ItsNearby.Modules.Taxonomy.Contracts.CategoryRules(Guid.NewGuid(), "SERVICE", ["FIXED"], false,
-            false, false, true, [new("weave", "TEXT", null, false, false)],
+        var rules = new ItsNearby.Modules.Taxonomy.Contracts.CategoryRules(Guid.NewGuid(), "Weaving", "SERVICE", ["FIXED"],
+            false, false, false, true, false, [new("weave", "TEXT", null, false, false)],
             new(TimeSpan.FromDays(30), TimeSpan.FromDays(3), TimeSpan.FromDays(90)));
 
         var codes = Codes(OfferFieldRules.Check(Create(new
@@ -263,8 +263,8 @@ public sealed class OfferInputTests
     {
         // S-3, security code review C-1: the fields with one case each before get the spellings too.
         var check = new FieldCheck(new CatalogOptions(), Now);
-        var rules = new ItsNearby.Modules.Taxonomy.Contracts.CategoryRules(Guid.NewGuid(), "SERVICE", ["FIXED"], false,
-            false, false, true, [new("weave", "TEXT", null, false, false)],
+        var rules = new ItsNearby.Modules.Taxonomy.Contracts.CategoryRules(Guid.NewGuid(), "Weaving", "SERVICE", ["FIXED"],
+            false, false, false, true, false, [new("weave", "TEXT", null, false, false)],
             new(TimeSpan.FromDays(30), TimeSpan.FromDays(3), TimeSpan.FromDays(90)));
 
         var units = Codes(OfferFieldRules.Check(Create(new { priceUnit = contact, priceUnitKn = contact }), check));

@@ -59,6 +59,9 @@ public sealed record ProfileRow
 
     /// <summary>08 G-3, owner Q9 (migration 0056): whether SERVICE offers may list class batches.</summary>
     public bool? AreBatchesAllowed { get; init; }
+
+    /// <summary>ST-064 (migration 0069): no business can enter the category yet.</summary>
+    public bool? IsClosedToBusinesses { get; init; }
 }
 
 /// <summary>An attribute a category's offers can carry (03 §3.3 attribute_definitions).</summary>

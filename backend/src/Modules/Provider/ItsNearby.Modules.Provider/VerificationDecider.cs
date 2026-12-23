@@ -22,10 +22,11 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         DecisionRequest request, CancellationToken ct)
     {
         if (Decisions.ProblemOf(request) is { } invalid) return Result<CaseDto>.Fail(invalid);
+        var closedCategories = await dependencies.ClosedCategories.ReadAsync(ct);
         await using (var connection = await database.OpenAsync(ct))
         {
             await using var transaction = await connection.BeginTransactionAsync(ct);
-            var scope = new DecisionScope(connection, transaction, caller, request);
+            var scope = new DecisionScope(connection, transaction, caller, request, closedCategories);
             var locked = await LockAsync(scope, caseId, ct);
             if (locked is null) return Result<CaseDto>.Fail(VerificationErrors.CaseNotFound);
             if (await ProblemOfAsync(scope, locked, claimVersion, ct) is { } problem)
@@ -99,6 +100,11 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         if (scope.Request.Decision == Decisions.Approve
             && locked.Business.VerificationStatus == BusinessStatuses.Verified)
             return ProviderErrors.TransferRequired;
+        // ST-064: read under the business's lock, so it covers an old draft, a reclaimed or linked listing and a
+        // category added while the claim waited.
+        if (scope.Request.Decision == Decisions.Approve && await scope.ClosedCategories.RefusalOfBusinessAsync(
+                scope.Connection, scope.Transaction, locked.Business.Id, ct) is { } closed)
+            return closed;
         if (locked.Case.AssignedTo is { } assignee && assignee != caller) return DecisionErrors.CaseAssignedToOther;
         return locked.Claim.Version == claimVersion ? null : DecisionErrors.VersionConflict;
     }
@@ -106,10 +112,10 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
 
 /// <summary>What <see cref="VerificationDecider"/> needs besides its database (CS-13).</summary>
 public sealed record DecisionDependencies(IIdGenerator Ids, IClock Clock, OutboxWriter Outbox, IAuditLog Audit,
-    IAuditActors Actors, IStaffQueries Staff, VerificationCaseReader Cases);
+    IAuditActors Actors, IStaffQueries Staff, VerificationCaseReader Cases, ClosedCategories ClosedCategories);
 
 internal sealed record DecisionScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, StaffCaller Caller,
-    DecisionRequest Request);
+    DecisionRequest Request, ClosedCategoryCheck ClosedCategories);
 
 internal sealed record LockedClaimRow(Guid Id, string Status, Guid ClaimantId, Guid? DecidedBy, int Version);
 

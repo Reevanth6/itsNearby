@@ -242,6 +242,7 @@ describe("refusals", () => {
     [new ApiError(409, "ownership_transfer_required", null), "listing-verified"],
     [new ApiError(422, "not_a_link_candidate", null), "not-a-match"],
     [new ApiError(422, "link_target_not_claimable", null), "already-claimed"],
+    [new ApiError(422, "category_closed", null), "closed-category"],
     [new ApiError(429, "rate_limited", 5), "too-many"],
     [new ApiError(503, "unavailable", null), "unavailable"],
     [new Error("network"), "unavailable"],

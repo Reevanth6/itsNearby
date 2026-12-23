@@ -1421,3 +1421,13 @@ developer got wrong, and the check that would have caught it.
   that takes its own lock; for each, a test where the write waits for the change, and one at a stale version. *(security
   review of ST-081 slice 1, 2026-12-23: two of five told the stale version before the suspension, and one of five was
   raced)*
+- **A rule at the front door is also at the side doors.** Check: for each "only X may be Y", list every writer of the column
+  that says Y (grep it), and test one that isn't the obvious one. *(ST-064, 2026-12-23: a check at verification would have
+  left a verified shop free to add "Clinics & doctors")*
+- **Refuse before you ask for something.** Check: walk the client's calls in order, and refuse at the first that knows the
+  answer, above all before a person uploads papers. *(security review of ST-064 slice 0, C-1)*
+- **A message says only what its reader can do.** Check: for each "ask them to…" or "you can change it later", find the screen
+  that does it. *(same review, C-2, C-3)*
+- **Check that nobody else is building the story, not only that its numbers are free.** Check: before starting and again before
+  each commit, `git fetch`, then look for the story's id in every remote branch, open PR and worktree; push the claim on
+  the backlog first. *(ST-081, 2026-12-23: two sessions built it for a day)*

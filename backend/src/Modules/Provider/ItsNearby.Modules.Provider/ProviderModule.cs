@@ -18,7 +18,8 @@ public sealed class ProviderModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
+        services.AddSingleton<ClosedCategories>() // ST-064: the categories no business can enter yet
+            .AddSingleton<ProfileStore>().AddSingleton<BusinessDraftService>().AddSingleton<ClaimService>()
             .AddSingleton<DuplicateCheckLimiter>().AddSingleton<ClaimEvidenceService>()
             // Checked at startup, like the other secrets (ARC-08.2): a host with a missing or bad key doesn't start.
             .AddFieldEncryptor(configuration)

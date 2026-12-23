@@ -24,16 +24,19 @@ public sealed class CategoryRuleBook(Func<Guid, CategoryRules?> rulesOf, Categor
 
 /// <summary>
 /// One visible category's rules. An empty <paramref name="AllowedPriceTypes"/> means the category takes no prices
-/// (08 §5 Q4 lawyers, Q11 banks).
+/// (08 §5 Q4 lawyers, Q11 banks). <paramref name="IsClosedToBusinesses"/> means that no business can enter it yet
+/// (ST-064, DEC-078); <paramref name="Name"/> is the English name, to say which one.
 /// </summary>
 public sealed record CategoryRules(
     Guid CategoryId,
+    string Name,
     string Kind,
     IReadOnlyList<string> AllowedPriceTypes,
     bool IsStockTracked,
     bool IsDirectoryOnly,
     bool IsRestricted,
     bool AreBatchesAllowed,
+    bool IsClosedToBusinesses,
     IReadOnlyList<AttributeRule> Attributes,
     CategoryFreshness Freshness);
 

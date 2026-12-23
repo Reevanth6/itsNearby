@@ -43,7 +43,7 @@ public sealed class PublicOfferReadingTests
         // 01 §5.4: a category with no rules of its own (hidden since the offer was published) falls back to the
         // platform's windows; a two-day-old price is FRESH by 30 days, STALE by the category's one hour.
         var hidden = Reading(null).CardOf(Row());
-        var shortRules = new CategoryRules(Guid.Empty, "PRODUCT", ["FIXED"], true, false, false, false, [],
+        var shortRules = new CategoryRules(Guid.Empty, "Fans", "PRODUCT", ["FIXED"], true, false, false, false, false, [],
             ShortWindows);
         var ruled = Reading(shortRules).CardOf(Row());
 
