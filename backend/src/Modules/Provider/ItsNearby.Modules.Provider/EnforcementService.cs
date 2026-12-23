@@ -70,6 +70,7 @@ public sealed class EnforcementService(IDbConnectionFactory database, IStaffEnfo
             return Result<EnforcementDto>.Fail(invalid);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        // Spends the grant; every refusal after it returns without a commit, so the grant comes back.
         if (await enforcement.RefusalAsync(connection, transaction, command.Admin, ct) is { } refusal)
             return Result<EnforcementDto>.Fail(refusal);
         var business = await connection.QuerySingleOrDefaultAsync<EnforcedRow>(new CommandDefinition(
@@ -112,6 +113,7 @@ public sealed class EnforcementService(IDbConnectionFactory database, IStaffEnfo
             return Result<EnforcementDto>.Fail(invalid);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        // Spends the grant; every refusal after it returns without a commit, so the grant comes back.
         if (await enforcement.RefusalAsync(connection, transaction, command.Admin, ct) is { } refusal)
             return Result<EnforcementDto>.Fail(refusal);
         // A branch never changes business, so its business is found first and locked before it (CS-45).

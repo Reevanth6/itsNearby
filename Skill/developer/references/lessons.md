@@ -1421,3 +1421,10 @@ developer got wrong, and the check that would have caught it.
   that takes its own lock; for each, a test where the write waits for the change, and one at a stale version. *(security
   review of ST-081 slice 1, 2026-12-23: two of five told the stale version before the suspension, and one of five was
   raced)*
+- **What staff did shows why, where the next staff member undoes it.** Check: for each staff action, open the page the next
+  one starts from and find the reason, the note and the date. *(security review of ST-081 slice 2, 2026-12-23, S-9: a
+  branch's suspension could be lifted blind)*
+- **A step skipped because of a state is done when the state ends.** Check: for each "skipped" outcome, a test that ends the
+  state and finds the step done, or a command that does it. *(same review, S-10)*
+- **A test that says "not in the log" first proves that it hears the log.** Check: it asserts one line it expects. *(ST-081
+  slice 2: the test host's level had silenced the requests)*

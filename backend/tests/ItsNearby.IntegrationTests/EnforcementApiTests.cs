@@ -174,6 +174,7 @@ public sealed class EnforcementApiTests(PostgresFixture database) : ProviderDash
 
     [Theory]
     [InlineData("role")]
+    [InlineData("former role")]
     [InlineData("creator")]
     [InlineData("claim")]
     public async Task An_admin_with_a_part_in_the_business_is_refused(string part)
@@ -182,15 +183,62 @@ public sealed class EnforcementApiTests(PostgresFixture database) : ProviderDash
         var steps = new EnforcementSteps(host, Database);
         var ready = await PublishedBranchAsync(host);
         var admin = await steps.AdminAsync();
-        if (part == "role")
+        if (part.EndsWith("role", StringComparison.Ordinal))
             await GrantAsync(admin.UserId, "CATALOG_EDITOR", ready.BusinessId.ToString(), ready.BranchId);
-        else await PartAsync(part, admin.UserId, ready.BusinessId);
+        if (part == "former role")
+            await ExecuteAsync("""
+                UPDATE identity.role_assignments SET status = 'REVOKED' WHERE user_id = @id AND role = 'CATALOG_EDITOR'
+                """, admin.UserId);
+        if (part is "creator" or "claim") await PartAsync(part, admin.UserId, ready.BusinessId);
 
         var business = await steps.ChangeAsync(admin, "businesses", ready.BusinessId, "suspend", "FRAUD");
         var branch = await steps.ChangeAsync(admin, "branches", ready.BranchId, "suspend", "FRAUD");
 
         await AssertProblemAsync(business, HttpStatusCode.Forbidden, "conflict_of_interest");
         await AssertProblemAsync(branch, HttpStatusCode.Forbidden, "conflict_of_interest");
+    }
+
+    [Fact]
+    public async Task A_retry_with_the_same_key_replays_the_answer_and_changes_nothing_more()
+    {
+        // API-03: the answer was lost on the way; the grant it spent isn't asked for again.
+        await using var host = Host();
+        var steps = new EnforcementSteps(host, Database);
+        var ready = await PublishedBranchAsync(host);
+        var admin = await steps.AdminAsync();
+        var (key, grant) = (Guid.NewGuid().ToString(), await steps.GrantAsync(admin));
+
+        var first = await steps.SendAsync(admin, $"businesses/{ready.BusinessId}/suspend", "FRAUD", grant, key: key);
+        var retry = await steps.SendAsync(admin, $"businesses/{ready.BusinessId}/suspend", "FRAUD", grant, key: key);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (first.StatusCode, retry.StatusCode));
+        Assert.True(retry.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal(["FRAUD"], await HistoryReasonsAsync(ready.BusinessId));
+    }
+
+    [Fact]
+    public async Task An_owners_save_that_came_first_is_kept_and_the_suspension_follows_it()
+    {
+        // Design §8: both lock the business first, so the suspension waits for the save, then holds.
+        await using var host = Host();
+        var steps = new EnforcementSteps(host, Database);
+        var ready = await PublishedBranchAsync(host);
+        var admin = await steps.AdminAsync();
+        await using var saving = await Database.DataSource.OpenConnectionAsync();
+        await using var transaction = await saving.BeginTransactionAsync();
+        await saving.ExecuteAsync("SELECT 1 FROM provider.businesses WHERE id = @id FOR SHARE",
+            new { id = ready.BusinessId }, transaction);
+
+        var suspending = steps.ChangeAsync(admin, "businesses", ready.BusinessId, "suspend", "FRAUD");
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(Database.DataSource, saving.ProcessID, 1));
+        await saving.ExecuteAsync("UPDATE provider.branches SET name = 'Saved first' WHERE id = @id",
+            new { id = ready.BranchId }, transaction);
+        await transaction.CommitAsync();
+
+        await OkAsync(await suspending);
+        Assert.Equal("Saved first", (await ReadAsync(host, ready.Owner.Token, ready.BranchId)).GetProperty("name")
+            .GetString());
+        Assert.False(await IsPublicAsync(ready.BranchId));
     }
 
     [Fact]

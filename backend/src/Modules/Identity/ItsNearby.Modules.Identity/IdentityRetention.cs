@@ -19,6 +19,9 @@ public sealed class IdentityRetentionOptions
     public int OtpChallengeHours { get; set; } = 24;
     public int SessionDaysAfterExpiry { get; set; } = 30;
 
+    /// <summary>ST-081: staff look-ups of people; at least the hour their limit counts.</summary>
+    public int StaffLookupHours { get; set; } = 24;
+
     public void EnsureValid()
     {
         if (TimeSpan.FromHours(OtpChallengeHours) < OtpLimits.LongestLookback)
@@ -27,6 +30,8 @@ public sealed class IdentityRetentionOptions
                 + $"({OtpLimits.LongestLookback.TotalHours} h): they count the challenges in it.");
         if (SessionDaysAfterExpiry <= 0)
             throw new InvalidOperationException($"{Section}:SessionDaysAfterExpiry must be greater than 0.");
+        if (StaffLookupHours <= 0)
+            throw new InvalidOperationException($"{Section}:StaffLookupHours must be greater than 0.");
     }
 }
 
@@ -59,7 +64,8 @@ public sealed class IdentityRetentionCleanup(IClock clock, IdentityRetentionOpti
             DELETE FROM identity.staff_user_lookups WHERE looked_up_at < @lookupsBefore;
             """, new
         {
-            now, lookupsBefore = now.AddDays(-1), codesBefore = now.AddHours(-options.OtpChallengeHours),
+            now, lookupsBefore = now.AddHours(-options.StaffLookupHours),
+            codesBefore = now.AddHours(-options.OtpChallengeHours),
             sessionsBefore = now.AddDays(-options.SessionDaysAfterExpiry)
         }, job.Transaction, cancellationToken: ct));
     }

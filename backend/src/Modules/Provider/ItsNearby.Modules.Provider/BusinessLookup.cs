@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
@@ -24,16 +25,22 @@ public sealed record BusinessPersonDto(Guid UserId, string MaskedPhone, string A
 /// A branch, archived ones included (DEC-053). A service-area branch shows its locality, never its address (LOC-05).
 /// </summary>
 public sealed record StaffBranchDto(Guid Id, string Name, string Status, string LocationType, string? LocalityName,
-    int Version, IReadOnlyList<string> OpenFlags);
+    int Version, IReadOnlyList<string> OpenFlags, SuspensionDto? Suspension);
+
+/// <summary>
+/// Why staff suspended it and when: the next admin reads this before lifting it (OPS-01.3). Null when it isn't
+/// suspended. Staff alone see it (D-12).
+/// </summary>
+public sealed record SuspensionDto(string? ReasonCode, string? Note, DateTimeOffset At);
 
 public sealed record StatusMoveDto(string Dimension, string? From, string To, string ReasonCode, DateTimeOffset At);
 
 /// <summary>
-/// Business 360's R0 part (SCR-AD-13; ST-081 design §3). <c>SuspensionReason</c> and the history's codes are staff's
-/// alone (D-12); <c>Version</c> is what a reinstate sends as If-Match.
+/// Business 360's R0 part (SCR-AD-13; ST-081 design §3). The history's codes are staff's alone (D-12);
+/// <c>Version</c> is what a reinstate sends as If-Match.
 /// </summary>
 public sealed record StaffBusinessDto(Guid Id, string Name, PreviousNamesDto? PreviousNames,
-    BusinessStatusesDto Statuses, string? SuspensionReason, bool HasRenameWaiting, int Version,
+    BusinessStatusesDto Statuses, SuspensionDto? Suspension, bool HasRenameWaiting, int Version,
     IReadOnlyList<BusinessPersonDto> People, IReadOnlyList<StaffBranchDto> Branches,
     IReadOnlyList<StatusMoveDto> History);
 
@@ -65,7 +72,7 @@ public static class BusinessSearch
 
 /// <summary>What <see cref="BusinessLookup"/> asks other modules (CS-13).</summary>
 public sealed record BusinessLookupDependencies(IStaffQueries Staff, IProviderRoles Roles,
-    ISearchVocabularySource Vocabulary);
+    ISearchVocabularySource Vocabulary, IAuditReads Audits);
 
 /// <summary>
 /// ST-081 design §3: staff find a business by name or id and read its page. Whoever has a part in the business can't
@@ -123,7 +130,6 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
             SELECT business.id, business.display_name AS name, business.previous_display_name AS previousName,
                    business.previous_display_name_kn AS previousNameKn,
                    business.previous_name_replaced_at AS previousReplacedAt,
-                   business.suspension_reason AS suspensionReason,
                    business.name_review_since IS NOT NULL AS hasRenameWaiting, business.created_by AS createdBy,
                    business.version, {StatusColumns}
             FROM provider.businesses business WHERE business.id = @businessId
@@ -131,8 +137,11 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
         if (business is null) return Result<StaffBusinessDto>.Fail(EnforcementErrors.BusinessNotFound);
         if (await parties.IsPartyAsync(connection, null, caller, businessId, ct))
             return Result<StaffBusinessDto>.Fail(EnforcementErrors.ConflictOfInterest);
+        var suspensions = await SuspensionsAsync(connection, AuditActions.BusinessSuspended,
+            business.Operational == OperationalStatuses.Suspended ? [business.Id] : [], ct);
         return Result<StaffBusinessDto>.Ok(new StaffBusinessDto(business.Id, business.Name, business.PreviousNames(),
-            business.Statuses(), business.SuspensionReason, business.HasRenameWaiting, business.Version,
+            business.Statuses(), suspensions.GetValueOrDefault(business.Id), business.HasRenameWaiting,
+            business.Version,
             await PeopleAsync(connection, business, ct), await BranchesAsync(connection, businessId, ct),
             await HistoryAsync(connection, businessId, ct)));
     }
@@ -158,10 +167,19 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
             ORDER BY archived_at NULLS FIRST, created_at, id
             """, new { businessId }, cancellationToken: ct))).ToList();
         var names = await LocalityNamesAsync(ct);
+        var suspensions = await SuspensionsAsync(connection, AuditActions.BranchSuspended,
+            rows.Where(row => row.Status == BranchStatuses.Suspended).Select(row => row.Id).ToList(), ct);
         return rows.Select(row => new StaffBranchDto(row.Id, row.Name, row.Status, row.LocationType,
             NameOf(names, row.LocalityId), row.Version,
-            new[] { row.LocationFlag, row.ContactFlag }.OfType<string>().ToList())).ToList();
+            new[] { row.LocationFlag, row.ContactFlag }.OfType<string>().ToList(),
+            suspensions.GetValueOrDefault(row.Id))).ToList();
     }
+
+    private async Task<Dictionary<Guid, SuspensionDto>> SuspensionsAsync(NpgsqlConnection connection, string action,
+        IReadOnlyCollection<Guid> suspendedIds, CancellationToken ct) =>
+        (await dependencies.Audits.LatestAsync(connection, null, action, suspendedIds, ct))
+        .ToDictionary(reason => reason.TargetId,
+            reason => new SuspensionDto(reason.ReasonCode, reason.Note, reason.At));
 
     private static async Task<IReadOnlyList<StatusMoveDto>> HistoryAsync(NpgsqlConnection connection, Guid businessId,
         CancellationToken ct) =>
@@ -205,7 +223,6 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
         public string? PreviousName { get; init; }
         public string? PreviousNameKn { get; init; }
         public DateTime? PreviousReplacedAt { get; init; }
-        public string? SuspensionReason { get; init; }
         public bool HasRenameWaiting { get; init; }
         public Guid? CreatedBy { get; init; }
         public int Version { get; init; }

@@ -74,7 +74,7 @@ public sealed class BusinessLookupApiTests(PostgresFixture database) : ProviderD
 
         Assert.Equal(("SUSPENDED", "FRAUD", "Meera Stores", false, await BusinessVersionAsync(ready.BusinessId)),
             (page.GetProperty("statuses").GetProperty("operational").GetString(),
-                page.GetProperty("suspensionReason").GetString(),
+                page.GetProperty("suspension").GetProperty("reasonCode").GetString(),
                 page.GetProperty("previousNames").GetProperty("displayName").GetString(),
                 page.GetProperty("hasRenameWaiting").GetBoolean(), page.GetProperty("version").GetInt32()));
         var people = page.GetProperty("people").EnumerateArray().ToList();
@@ -94,6 +94,31 @@ public sealed class BusinessLookupApiTests(PostgresFixture database) : ProviderD
     }
 
     [Fact]
+    public async Task The_next_admin_reads_why_a_branch_was_suspended_and_no_longer_once_it_is_lifted()
+    {
+        // OPS-01.3, security review R-2: nobody lifts a suspension blind.
+        await using var host = Host();
+        var steps = new EnforcementSteps(host, Database);
+        var (first, next) = (await steps.AdminAsync(), await steps.AdminAsync());
+        var ready = await PublishedBranchAsync(host);
+        var suspended = await OkAsync(await steps.ChangeAsync(first, "branches", ready.BranchId, "suspend",
+            "SAFETY"));
+
+        var page = await OkJsonAsync(host, next.Token, $"{Businesses}/{ready.BusinessId}");
+        await OkAsync(await steps.ChangeAsync(next, "branches", ready.BranchId, "reinstate", "RESOLVED",
+            suspended.GetProperty("version").GetInt32()));
+        var lifted = await OkJsonAsync(host, next.Token, $"{Businesses}/{ready.BusinessId}");
+
+        var suspension = Assert.Single(page.GetProperty("branches").EnumerateArray()).GetProperty("suspension");
+        Assert.Equal(("SAFETY", EnforcementSteps.Note), (suspension.GetProperty("reasonCode").GetString(),
+            suspension.GetProperty("note").GetString()));
+        Assert.InRange(suspension.GetProperty("at").GetDateTimeOffset(), DateTimeOffset.UtcNow.AddMinutes(-5),
+            DateTimeOffset.UtcNow.AddMinutes(5));
+        Assert.Equal(JsonValueKind.Null, Assert.Single(lifted.GetProperty("branches").EnumerateArray())
+            .GetProperty("suspension").ValueKind);
+    }
+
+    [Fact]
     public async Task A_listing_nobody_made_or_renamed_has_no_people_and_no_earlier_name()
     {
         await using var host = Host();
@@ -107,7 +132,7 @@ public sealed class BusinessLookupApiTests(PostgresFixture database) : ProviderD
 
         Assert.Empty(page.GetProperty("people").EnumerateArray());
         Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (page.GetProperty("previousNames").ValueKind,
-            page.GetProperty("suspensionReason").ValueKind));
+            page.GetProperty("suspension").ValueKind));
     }
 
     [Fact]

@@ -23,7 +23,7 @@ public static class EnforcementEventReasons
 public static class EnforcementErrors
 {
     public static readonly Error ConflictOfInterest = new(VerificationErrors.ConflictOfInterestCode,
-        "You hold a role on this business, created it or claimed it, so another admin must do this.",
+        "You hold or held a role on this business, created it or claimed it, so another admin must do this.",
         StatusCodes.Status403Forbidden);
 
     public static readonly Error BusinessNotFound = new(ErrorCodes.NotFound, "No such business.",

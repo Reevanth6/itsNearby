@@ -34,6 +34,8 @@ public sealed class RetentionOptionsTests
     [Fact]
     public void Sessions_must_be_kept_for_some_time_after_expiry()
     {
+        var noLookups = new IdentityRetentionOptions { StaffLookupHours = 0 };
+        Assert.Throws<InvalidOperationException>(noLookups.EnsureValid);
         var options = new IdentityRetentionOptions { SessionDaysAfterExpiry = 0 };
 
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);

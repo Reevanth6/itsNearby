@@ -17,6 +17,11 @@ public static class EnforcementRules
     public const int MinimumNoteLength = 10;
     public const int MaximumNoteLength = 1000;
 
+    // 03 §4.2's field codes, as every other form's.
+    private const string InvalidCode = "invalid";
+    private const string TooShortCode = "too_short";
+    private const string TooLongCode = "too_long";
+
     /// <summary>To suspend a business or a branch, or to lock a person.</summary>
     public static readonly IReadOnlySet<string> SuspendReasons = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -31,13 +36,13 @@ public static class EnforcementRules
     public static Error? ProblemOf(EnforcementRequest request, IReadOnlySet<string> reasons)
     {
         if (request.ReasonCode is null || !reasons.Contains(request.ReasonCode))
-            return Invalid("reasonCode", "invalid",
+            return Invalid("reasonCode", InvalidCode,
                 $"reasonCode must be one of {string.Join(", ", reasons.Order(StringComparer.Ordinal))}.");
         return (request.Note?.Trim().Length ?? 0) switch
         {
-            < MinimumNoteLength => Invalid("note", "too_short",
+            < MinimumNoteLength => Invalid("note", TooShortCode,
                 $"note must say why, in at least {MinimumNoteLength} characters."),
-            > MaximumNoteLength => Invalid("note", "too_long",
+            > MaximumNoteLength => Invalid("note", TooLongCode,
                 $"note must be at most {MaximumNoteLength} characters."),
             _ => null
         };

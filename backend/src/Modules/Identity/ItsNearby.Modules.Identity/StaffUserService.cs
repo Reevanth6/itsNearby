@@ -66,6 +66,7 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
             return Outcome<UserStatusDto>.Fail(invalid);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        // Spends the grant; every refusal after it returns without a commit, so the grant comes back.
         if (await enforcement.RefusalAsync(connection, transaction, admin, ct) is { } refusal)
             return Outcome<UserStatusDto>.Fail(refusal);
         var scope = new DbScope(connection, transaction);
@@ -77,6 +78,11 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
             return Outcome<UserStatusDto>.Fail(IdentityErrors.UserConflictOfInterest);
         if (status != change.Move.From) return Outcome<UserStatusDto>.Fail(change.Move.WrongState);
         await writer.MoveAsync(scope, admin.UserId, change, ct);
+        // A claim approved just before the lock left the business with no owner (design §6): the unlock mends it. The
+        // user row is held, so the grant's own consumer comes wholly before or after this.
+        if (change.Move == AccountMove.Unlock)
+            await writer.GrantOwnershipsAsync(scope, admin.UserId, change.UserId,
+                await reader.MissingOwnershipsAsync(scope, change.UserId, ct), ct);
         await transaction.CommitAsync(ct);
         return Outcome<UserStatusDto>.Ok(new UserStatusDto(change.UserId, change.Move.To));
     }

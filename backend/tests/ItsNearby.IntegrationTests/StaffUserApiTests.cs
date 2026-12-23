@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -108,6 +110,7 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
     [InlineData("self")]
     [InlineData("admin")]
     [InlineData("role")]
+    [InlineData("former role")]
     [InlineData("claim")]
     [InlineData("created")]
     public async Task Nobody_reaches_themself_an_admin_or_someone_they_share_a_business_with(string tie)
@@ -260,13 +263,85 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
 
         await AssertProblemAsync(refused, HttpStatusCode.Conflict, "claimant_not_active");
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
-        // The role follows by an event; until it does, or if it was skipped, the page says it is missing.
+        // The role follows by an event; until it does the page says it is missing.
         var page = await OkJsonAsync(host, admin.Token, $"/v1/admin/users/{claim.ClaimantId}");
         var business = Assert.Single(page.GetProperty("businesses").EnumerateArray());
         Assert.Equal(("APPROVED", true, true), (business.GetProperty("claimStatus").GetString(),
             business.GetProperty("isCreator").GetBoolean(),
             business.GetProperty("isOwnerRoleMissing").GetBoolean()));
     }
+
+    [Fact]
+    public async Task Unlocking_gives_an_approved_owner_the_role_the_lock_made_them_miss()
+    {
+        // Design §6, security review R-3: approved, then locked before OwnerRoleGrant ran, which skips them.
+        await using var host = Host();
+        var steps = new EnforcementSteps(host, Database);
+        var verification = new VerificationSteps(host, Database);
+        var claim = await verification.SubmittedOwnPublishedClaimAsync();
+        var admin = await steps.AdminAsync();
+        Assert.Equal(HttpStatusCode.OK, (await verification.DecideAsync(admin.Token, claim,
+            new { decision = "APPROVE", reasonCode = "DOCUMENTS_VERIFIED" })).StatusCode);
+        await OkAsync(await steps.ChangeAsync(admin, "users", claim.ClaimantId, "lock", "FRAUD"));
+        var locked = await OkJsonAsync(host, admin.Token, $"/v1/admin/users/{claim.ClaimantId}");
+
+        await OkAsync(await steps.ChangeAsync(admin, "users", claim.ClaimantId, "unlock", "MISTAKE"));
+
+        Assert.Equal(("FRAUD", EnforcementSteps.Note), (locked.GetProperty("lock").GetProperty("reasonCode")
+            .GetString(), locked.GetProperty("lock").GetProperty("note").GetString()));
+        Assert.True(BusinessOf(locked).GetProperty("isOwnerRoleMissing").GetBoolean());
+        var unlocked = await OkJsonAsync(host, admin.Token, $"/v1/admin/users/{claim.ClaimantId}");
+        Assert.Equal(JsonValueKind.Null, unlocked.GetProperty("lock").ValueKind);
+        Assert.Equal((false, "OWNER"), (BusinessOf(unlocked).GetProperty("isOwnerRoleMissing").GetBoolean(),
+            Assert.Single(BusinessOf(unlocked).GetProperty("roles").EnumerateArray()).GetString()));
+        Assert.Single(await AuditRowsAsync("ROLE_GRANTED", claim.ClaimantId));
+
+        // An owner whose role was taken away since isn't given it back.
+        await ExecuteAsync("UPDATE identity.role_assignments SET status = 'REVOKED' WHERE user_id = @id",
+            claim.ClaimantId);
+        await OkAsync(await steps.ChangeAsync(admin, "users", claim.ClaimantId, "lock", "FRAUD"));
+        await OkAsync(await steps.ChangeAsync(admin, "users", claim.ClaimantId, "unlock", "MISTAKE"));
+        Assert.Single(await AuditRowsAsync("ROLE_GRANTED", claim.ClaimantId));
+    }
+
+    [Fact]
+    public async Task The_number_and_the_staffs_code_and_note_reach_no_log()
+    {
+        // ARC-09.1, design §10: every line of the calls, down to Trace (the framework's, to Information).
+        var logs = new RecordingLogger();
+        var loud = new Dictionary<string, string?>
+        {
+            ["Logging:LogLevel:Default"] = "Trace", ["Logging:LogLevel:Microsoft.AspNetCore"] = "Information"
+        };
+        await using var host = new ProviderApiTestHost(Database, loud, new TestHostOverrides(
+            Services: services => services.AddSingleton<ILoggerProvider>(new RecordingProvider(logs))));
+        var steps = new EnforcementSteps(host, Database);
+        var admin = await steps.AdminAsync();
+        var person = await host.SignInAsUserAsync();
+        var phone = await PhoneOfAsync(person.UserId);
+
+        await FindAsync(host, admin, phone);
+        await FindAsync(host, admin, "12345");
+        await OkAsync(await steps.ChangeAsync(admin, "users", person.UserId, "lock", "ACCOUNT_COMPROMISED"));
+
+        var written = string.Join('\n', logs.Entries.Select(entry => entry.Message));
+        Assert.Contains("/v1/admin/users", written); // the recorder hears the requests
+        Assert.DoesNotContain(phone[3..], written);
+        Assert.DoesNotContain("ACCOUNT_COMPROMISED", written);
+        Assert.DoesNotContain(EnforcementSteps.Note, written);
+    }
+
+    private sealed class RecordingProvider(RecordingLogger logs) : ILoggerProvider
+    {
+        public ILogger CreateLogger(string categoryName) => logs;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private static JsonElement BusinessOf(JsonElement person) =>
+        Assert.Single(person.GetProperty("businesses").EnumerateArray());
 
     private static Task<HttpResponseMessage> FindAsync(ProviderApiTestHost host, StaffMember admin, string? phone) =>
         host.SendAsync(HttpMethod.Post, Search, admin.Token, new { phone });
@@ -288,8 +363,13 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
 
     private async Task TieAsync(string tie, Guid adminId, Guid businessId)
     {
-        if (tie == "role") await GrantAsync(adminId, "OWNER", businessId.ToString(), null);
+        if (tie.EndsWith("role", StringComparison.Ordinal))
+            await GrantAsync(adminId, "OWNER", businessId.ToString(), null);
         await using var connection = await Database.DataSource.OpenConnectionAsync();
+        if (tie == "former role")
+            await connection.ExecuteAsync("""
+                UPDATE identity.role_assignments SET status = 'REVOKED' WHERE user_id = @adminId AND role = 'OWNER'
+                """, new { adminId });
         if (tie == "created")
             await connection.ExecuteAsync("UPDATE provider.businesses SET created_by = @adminId WHERE id = @businessId",
                 new { adminId, businessId });

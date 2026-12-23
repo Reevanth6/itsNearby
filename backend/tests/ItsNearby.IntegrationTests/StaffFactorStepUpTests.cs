@@ -1,5 +1,6 @@
 using System.Net;
 using Dapper;
+using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using static ItsNearby.IntegrationTests.StaffFactorSteps;
@@ -91,6 +92,22 @@ public sealed class StaffFactorStepUpTests(PostgresFixture database)
             (asModerator.StatusCode, await AuthTestHost.ErrorCodeOf(asModerator)));
         Assert.Equal((HttpStatusCode.Forbidden, "staff_factor_required"),
             (unverified.StatusCode, await AuthTestHost.ErrorCodeOf(unverified)));
+    }
+
+    [Fact]
+    public async Task Resetting_the_authenticator_ends_what_its_codes_bought()
+    {
+        // Security review R-5.
+        await using var host = Host();
+        var admin = await StaffAsync(host, "PLATFORM_ADMIN");
+        host.Clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(HttpStatusCode.OK, (await StepUpAsync(host, admin, CodeNow(host, admin.Secret))).StatusCode);
+        Assert.Equal(1, await GrantCountAsync(admin.UserId));
+
+        var reset = await RunCommandAsync(host, StaffFactorVerbs.Reset, admin.UserId, isForced: true);
+
+        Assert.True(reset.IsDone, reset.Message);
+        Assert.Equal(0, await GrantCountAsync(admin.UserId));
     }
 
     [Fact]

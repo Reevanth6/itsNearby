@@ -14,15 +14,18 @@ public sealed record FindUserRequest(string? Phone);
 public sealed record FoundUserDto(StaffUserDto? User);
 
 /// <summary>
-/// A business the person has a part in. <c>IsOwnerRoleMissing</c>: their claim was approved and they hold no role
-/// there, as when their account wasn't active at the grant (ROLE_GRANT_SKIPPED).
+/// A business the person has a part in. <c>IsOwnerRoleMissing</c>: their claim was approved, nobody owns the business
+/// and they never did, as when their account was locked at the grant (ROLE_GRANT_SKIPPED). Unlocking gives the role.
 /// </summary>
 public sealed record StaffUserBusinessDto(Guid Id, string Name, string OperationalStatus, IReadOnlyList<string> Roles,
     bool IsCreator, string? ClaimStatus, bool IsOwnerRoleMissing);
 
 /// <summary>A person as an admin sees them (SCR-AD-14): the phone masked, always.</summary>
 public sealed record StaffUserDto(Guid Id, string MaskedPhone, string Status, bool IsStaff, DateTimeOffset CreatedAt,
-    IReadOnlyList<StaffUserBusinessDto> Businesses);
+    AccountLockDto? Lock, IReadOnlyList<StaffUserBusinessDto> Businesses);
+
+/// <summary>Why staff locked the account and when, for the next admin; null when it isn't locked.</summary>
+public sealed record AccountLockDto(string? ReasonCode, string? Note, DateTimeOffset At);
 
 public sealed record UserStatusDto(Guid Id, string Status);
 
@@ -49,7 +52,7 @@ public sealed record StaffUserDependencies(IIdGenerator Ids, IClock Clock, Staff
 public sealed record StaffUserRecorders(IAuditLog Audit, IAuditActors Actors);
 
 /// <summary>A person's page and the conflict of interest (ST-081 design §2, §3).</summary>
-public sealed class StaffUserReader(IStaffQueries staff, IUserBusinesses businesses)
+public sealed class StaffUserReader(IStaffQueries staff, IUserBusinesses businesses, IAuditReads audits)
 {
     private const string ApprovedClaim = "APPROVED";
 
@@ -57,38 +60,83 @@ public sealed class StaffUserReader(IStaffQueries staff, IUserBusinesses busines
     {
         var person = (await staff.SummariesAsync(scope.Connection, scope.Transaction, [userId], ct)).SingleOrDefault();
         if (person is null) return Outcome<StaffUserDto>.Fail(IdentityErrors.UserNotFound);
-        if (await IsTiedAsync(scope, caller, userId, ct))
+        var parts = await PartsAsync(scope, userId, ct);
+        if (await IsTiedAsync(scope, caller, userId, parts, ct))
             return Outcome<StaffUserDto>.Fail(IdentityErrors.UserConflictOfInterest);
-        var roles = await UserAccounts.RolesAsync(scope.Connection, scope.Transaction, userId, ct);
-        var ties = (await businesses.TiesAsync(scope.Connection, scope.Transaction, userId, ct))
-            .ToDictionary(tie => tie.BusinessId);
+        var roles = parts.Roles;
+        var ties = parts.Ties.ToDictionary(tie => tie.BusinessId);
         var rolesByBusiness = roles.Where(role => role.BusinessId is not null)
             .ToLookup(role => role.BusinessId!.Value, role => role.Role);
         var named = await businesses.SummariesAsync(scope.Connection, scope.Transaction,
             ties.Keys.Union(rolesByBusiness.Select(group => group.Key)).ToList(), ct);
+        var missing = await MissingOwnershipsAsync(scope, userId, parts.Ties, ct);
         return Outcome<StaffUserDto>.Ok(new StaffUserDto(person.Id, person.MaskedPhone, person.Status,
             IsStaff: roles.Any(role => role.BusinessId is null), person.CreatedAt,
+            await LockOfAsync(scope, person, ct),
             named.Select(business => PartOf(business, ties.GetValueOrDefault(business.Id),
-                rolesByBusiness[business.Id].Distinct().ToList())).ToList()));
+                rolesByBusiness[business.Id].Distinct().ToList(), missing.Contains(business.Id))).ToList()));
     }
 
     private static StaffUserBusinessDto PartOf(BusinessSummary business, UserBusinessTie? tie,
-        IReadOnlyList<string> roles) =>
+        IReadOnlyList<string> roles, bool isOwnerRoleMissing) =>
         new(business.Id, business.Name, business.OperationalStatus, roles, tie is { IsCreator: true },
-            tie?.ClaimStatus, IsOwnerRoleMissing: tie?.ClaimStatus == ApprovedClaim && roles.Count == 0);
+            tie?.ClaimStatus, isOwnerRoleMissing);
+
+    private async Task<AccountLockDto?> LockOfAsync(DbScope scope, StaffUserSummary person, CancellationToken ct) =>
+        person.Status != UserStatus.Locked
+            ? null
+            : (await audits.LatestAsync(scope.Connection, scope.Transaction, AuditActions.UserLocked, [person.Id],
+                ct)).Select(reason => new AccountLockDto(reason.ReasonCode, reason.Note, reason.At)).FirstOrDefault();
+
+    /// <summary>
+    /// The verified businesses whose approved claim is this person's and that nobody owns, and this person never did:
+    /// an owner whose role was taken away isn't given it back.
+    /// </summary>
+    public async Task<IReadOnlySet<Guid>> MissingOwnershipsAsync(DbScope scope, Guid userId, CancellationToken ct) =>
+        await MissingOwnershipsAsync(scope, userId,
+            await businesses.TiesAsync(scope.Connection, scope.Transaction, userId, ct), ct);
+
+    private static async Task<IReadOnlySet<Guid>> MissingOwnershipsAsync(DbScope scope, Guid userId,
+        IReadOnlyList<UserBusinessTie> ties, CancellationToken ct) =>
+        (await scope.Connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT approved.id FROM unnest(@approved) AS approved(id)
+            WHERE NOT EXISTS (SELECT 1 FROM identity.role_assignments assignment
+                              WHERE assignment.business_id = approved.id AND assignment.role = @owner
+                                AND (assignment.status = @active OR assignment.user_id = @userId))
+            """, new
+        {
+            approved = ties.Where(tie => tie is { IsVerified: true, ClaimStatus: ApprovedClaim })
+                .Select(tie => tie.BusinessId).ToArray(),
+            owner = BusinessRoles.Owner, active = RoleAssignmentStatus.Active, userId
+        }, scope.Transaction, cancellationToken: ct))).ToHashSet();
 
     /// <summary>Themself, another PLATFORM_ADMIN (ops commands do that), or anyone sharing a business.</summary>
     public async Task<bool> IsTiedAsync(DbScope scope, Guid caller, Guid userId, CancellationToken ct) =>
-        caller == userId
-        || await staff.HoldsRoleAsync(scope.Connection, scope.Transaction, userId, [StaffAccess.PlatformAdmin], ct)
-        || (await BusinessIdsAsync(scope, caller, ct)).Overlaps(await BusinessIdsAsync(scope, userId, ct));
+        await IsTiedAsync(scope, caller, userId, await PartsAsync(scope, userId, ct), ct);
 
-    private async Task<HashSet<Guid>> BusinessIdsAsync(DbScope scope, Guid userId, CancellationToken ct) =>
-    [
-        .. (await UserAccounts.RolesAsync(scope.Connection, scope.Transaction, userId, ct))
-            .Select(role => role.BusinessId).OfType<Guid>(),
-        .. (await businesses.TiesAsync(scope.Connection, scope.Transaction, userId, ct)).Select(tie => tie.BusinessId)
-    ];
+    private async Task<bool> IsTiedAsync(DbScope scope, Guid caller, Guid userId, UserParts parts,
+        CancellationToken ct) =>
+        caller == userId
+        || parts.Roles.Any(role => role.BusinessId is null && role.Role == StaffAccess.PlatformAdmin)
+        || (await PartsAsync(scope, caller, ct)).BusinessIds().Overlaps(parts.BusinessIds());
+
+    private async Task<UserParts> PartsAsync(DbScope scope, Guid userId, CancellationToken ct) =>
+        new(await UserAccounts.RolesAsync(scope.Connection, scope.Transaction, userId, ct),
+            await businesses.TiesAsync(scope.Connection, scope.Transaction, userId, ct),
+            (await scope.Connection.QueryAsync<Guid>(new CommandDefinition("""
+                SELECT DISTINCT business_id FROM identity.role_assignments
+                WHERE user_id = @userId AND business_id IS NOT NULL
+                """, new { userId }, scope.Transaction, cancellationToken: ct))).ToList());
+
+    /// <summary>
+    /// A person's ACTIVE roles, the businesses they created or claimed, and those they hold or ever held a role on: a
+    /// role that ended yesterday is still a shared business (J10).
+    /// </summary>
+    private sealed record UserParts(IReadOnlyList<RoleDto> Roles, IReadOnlyList<UserBusinessTie> Ties,
+        IReadOnlyList<Guid> EverHeldOn)
+    {
+        public HashSet<Guid> BusinessIds() => [.. EverHeldOn, .. Ties.Select(tie => tie.BusinessId)];
+    }
 }
 
 /// <summary>The look-up's count and audit row, and an account's move, each in the caller's transaction.</summary>
@@ -147,6 +195,32 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
             ReasonCode = change.Request.ReasonCode, ReasonText = change.Request.Note!.Trim(),
             Diff = new { from = change.Move.From, to = change.Move.To, count = ended }
         }, ct);
+    }
+
+    /// <summary>
+    /// ST-081 design §6: an unlocked person's skipped owner roles, as <see cref="OwnerRoleGrant"/> would have given
+    /// them. That consumer locks the same user row first, and the unique index lets one of the two insert.
+    /// </summary>
+    public async Task GrantOwnershipsAsync(DbScope scope, Guid caller, Guid userId,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct)
+    {
+        foreach (var businessId in businessIds)
+        {
+            await scope.Connection.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO identity.role_assignments (id, user_id, role, business_id, granted_by, granted_reason)
+                VALUES (@id, @userId, @owner, @businessId, @caller, @reason)
+                """, new
+            {
+                id = dependencies.Ids.NewId(), userId, owner = BusinessRoles.Owner, businessId, caller,
+                reason = OwnerRoleGrant.GrantedReason
+            }, scope.Transaction, cancellationToken: ct));
+            await AuditAsync(scope, new AuditEntry(AuditActions.RoleGranted, AuditCategories.Ownership,
+                AuditTargets.User, userId, ActorOf(caller), recorders.Actors.CurrentCorrelationId())
+            {
+                BusinessId = businessId, ReasonCode = OwnerRoleGrant.GrantedReason,
+                Diff = new { role = BusinessRoles.Owner }
+            }, ct);
+        }
     }
 
     private AuditActor ActorOf(Guid caller) =>

@@ -34,9 +34,9 @@ internal sealed class EnforcementSteps(ProviderApiTestHost host, PostgresFixture
 
     /// <summary>A change with the grant given, or none.</summary>
     public Task<HttpResponseMessage> SendAsync(StaffMember admin, string change, string reasonCode, string? grant,
-        int? version = null)
+        int? version = null, string? key = null)
     {
-        var headers = new Dictionary<string, string> { ["Idempotency-Key"] = Guid.NewGuid().ToString() };
+        var headers = new Dictionary<string, string> { ["Idempotency-Key"] = key ?? Guid.NewGuid().ToString() };
         if (grant is not null) headers["X-Step-Up-Token"] = grant;
         if (version is not null) headers["If-Match"] = $"\"{version}\"";
         return host.SendAsync(HttpMethod.Post, $"/v1/admin/{change}", admin.Token, new { reasonCode, note = Note },

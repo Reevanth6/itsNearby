@@ -848,14 +848,20 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-081 find and suspend (slice 1 of 3 built, 2026-12-23)
+### ST-081 find and suspend (slices 1 and 2 of 3 built, 2026-12-23)
 
 - **Slice 1 (built): a suspended business or branch takes no provider write** (J04, DEC-076): `422
   invalid_state_transition` with `ProviderRefusals.Suspended`, checked under the locks. A write that locks through
   `BranchAccess` or `OfferAccess` gets it for free; one that locks a business by itself checks `ScopedBusiness.IsSuspended`.
 - **A new `/v1/provider` write endpoint fails `Every_provider_write_endpoint_is_named_as_refused_or_open`** until it is
   named there: as refused, with a call in `SuspendedProviderWriteTests` or `SuspendedOfferWriteTests`, or as open.
-- **Nothing suspends yet but SQL:** staff's endpoints are slice 2. **Don't suspend a real business before slice 3:** the web
+- **Slice 2 (built): admins suspend and lock** (API-90.14, 90.15). A new change of this kind asks `IStaffEnforcement` first, in its
+  own transaction, and returns without a commit on every later refusal, so the grant comes back.
+- **A test that suspends by SQL sets `suspended_from_status` too** (0068's CHECK): use `Suspensions.OfBusiness`.
+- **Migration 0068 changed while the branch was open:** recreate a local database that ran an earlier one.
+- **For ST-086** (03 §3.1, §3.2): `businesses.suspended_from_*`, `identity.staff_user_lookups`.
+- **`IAuditReads` is for staff pages alone:** its codes and notes never go in an owner's or a customer's answer.
+- **Don't suspend a real business before slice 3:** the web
   still offers its buttons, and hiding a branch (`BranchPublication.tsx`, `isMaybeDone`) takes the refusal for "already
   hidden" and says that something else changed.
 - **Follow-up:** `DeletionProcessing` takes the user row `FOR UPDATE` and then deletes sessions, while a refresh holds the

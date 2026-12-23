@@ -5,7 +5,7 @@ namespace ItsNearby.Modules.Provider.Contracts;
 /// <summary>
 /// A business a user created or claimed: <paramref name="ClaimStatus"/> is their latest claim's, or null.
 /// </summary>
-public sealed record UserBusinessTie(Guid BusinessId, bool IsCreator, string? ClaimStatus);
+public sealed record UserBusinessTie(Guid BusinessId, bool IsCreator, bool IsVerified, string? ClaimStatus);
 
 /// <summary>A business as a staff page names it.</summary>
 public sealed record BusinessSummary(Guid Id, string Name, string OperationalStatus);
