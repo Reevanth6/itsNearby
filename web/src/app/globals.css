@@ -385,6 +385,38 @@ table.report td {
   text-align: start;
 }
 
+/* Suspending and locking (ST-081 slice 3): each form's fields one under the other, 48 px high. */
+.enforcement-form {
+  max-width: 40rem;
+  padding: 1rem;
+  border: 2px solid currentColor;
+}
+.enforcement-form label {
+  display: grid;
+  /* A select is as wide as its longest option unless the column may be narrower. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+}
+.enforcement-form label :is(select, input, textarea) {
+  width: 100%;
+}
+.enforcement-open,
+.enforcement-form :is(select, input, textarea, button) {
+  min-height: 48px;
+  padding: 8px 12px;
+  font: inherit;
+}
+.enforcement-form textarea {
+  min-height: 6rem;
+}
+.enforcement-reason {
+  overflow-wrap: anywhere;
+}
+.enforcement-branches > li {
+  margin-block-end: 1rem;
+}
+
 /* Search results (ST-035, SCR-WC-02). Touch targets of at least 48 px (NFR-11.1). */
 .visually-hidden {
   position: absolute;
@@ -690,6 +722,20 @@ html:lang(kn) {
 .confirm-sheet input:is([type="radio"], [type="checkbox"]) {
   inline-size: 1.25rem;
   block-size: 1.25rem;
+}
+
+/* ST-081: a suspended business's forms, as they are but disabled; no frame of its own. */
+.read-only {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The saved values are there to be read, not greyed away (NFR-11). */
+.read-only :is(input, select, textarea):disabled {
+  opacity: 1;
+  color: inherit;
 }
 
 /* The team's note keeps its line breaks and is never a link (ST-053 slice f, S-38, U41). */

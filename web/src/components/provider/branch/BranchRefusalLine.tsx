@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { NOT_ALLOWED_CODE } from "@/lib/branch-hours-api";
 import type { BranchRefusal } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
@@ -46,6 +47,15 @@ export function BranchRefusalLine({
     case "not-found":
       return <p role="alert">{tp(locale, "wp.common.noAccess")}</p>;
     case "refused":
+      if (refusal.code === NOT_ALLOWED_CODE)
+        return (
+          <div role="alert">
+            <p>{tp(locale, "wp.suspended.now")}</p>
+            <button type="button" onClick={onReload}>
+              {tp(locale, "wp.common.reloadLatest")}
+            </button>
+          </div>
+        );
       return <p role="alert">{t(locale, "err.GENERIC")}</p>;
     default:
       return <p role="alert">{t(locale, "err.NETWORK")}</p>;

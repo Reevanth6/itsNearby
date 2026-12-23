@@ -112,6 +112,11 @@ describe("OfferEditorPage's gate", () => {
       anOwner({ verificationStatus: "PENDING" }),
       /Until your business is verified/,
     ],
+    [
+      "is suspended",
+      anOwner({ operationalStatus: "SUSPENDED" }),
+      /can't be changed while it is suspended/,
+    ],
     ["isn't managed", anOwner({ managementStatus: "UNMANAGED" }), /isn't managed by its owner/],
   ])("says so when the business %s, with the way back", async (_, business, words) => {
     await renderNew(business);

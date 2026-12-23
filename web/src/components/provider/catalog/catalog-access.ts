@@ -1,5 +1,6 @@
 import { DRAFT, PAUSED, PUBLISHED, SUSPENDED, type ProviderOffer } from "@/lib/offers-api";
 import type { ProviderBusiness } from "@/lib/provider-api";
+import { isSuspended } from "../suspension";
 
 // What a catalog card offers (ST-053 slice e1; design §38.10, D-E6, D-E8; security S-77). The
 // buttons are display only: the API decides every write, and its refusals are still mapped.
@@ -38,13 +39,16 @@ export type CatalogRights = {
   /** `PublishChecks`: every catalog role publishes but a draft's creator (ST-060 S-2). */
   canPublish: boolean;
   isManaged: boolean;
+  /** J04: staff suspended the business or this branch, so nobody changes its offers. */
+  isSuspended: boolean;
 };
 
 const holdsAny = (business: ProviderBusiness, roles: readonly string[]) =>
   business.roles.some((role) => roles.includes(role));
 
-export function catalogRightsOf(business: ProviderBusiness): CatalogRights {
-  const canEdit = holdsAny(business, CATALOG_ROLES);
+export function catalogRightsOf(business: ProviderBusiness, branchStatus: string): CatalogRights {
+  const isPaused = isSuspended(business, branchStatus);
+  const canEdit = holdsAny(business, CATALOG_ROLES) && !isPaused;
   const isDraftCreator = business.roles.includes(DRAFT_CREATOR);
   const isManaged =
     business.verificationStatus === VERIFIED && business.managementStatus === MANAGED;
@@ -53,6 +57,7 @@ export function catalogRightsOf(business: ProviderBusiness): CatalogRights {
     canWrite: canEdit && (isManaged || isDraftCreator),
     canPublish: canEdit && !isDraftCreator,
     isManaged,
+    isSuspended: isPaused,
   };
 }
 

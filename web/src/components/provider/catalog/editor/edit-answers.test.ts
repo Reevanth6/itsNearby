@@ -27,15 +27,15 @@ describe("a refused write on the edit page", () => {
   it("S-105: a lock found now re-reads and locks; a category's code reads the category too", () => {
     expect(editRefusalOf({ status: "refused", code: "business_unmanaged" })).toEqual({
       kind: "locked",
-      isCategory: false,
+      reason: "unmanaged",
     });
     expect(editRefusalOf({ status: "refused", code: "invalid_state_transition" })).toEqual({
       kind: "locked",
-      isCategory: false,
+      reason: "not-allowed",
     });
     expect(editRefusalOf({ status: "refused", code: "category_restricted" })).toEqual({
       kind: "locked",
-      isCategory: true,
+      reason: "category",
     });
   });
 

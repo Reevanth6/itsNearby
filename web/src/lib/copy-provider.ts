@@ -18,6 +18,11 @@ import {
   kannadaOfferErrors,
   type OfferErrorsCopyKey,
 } from "@/lib/copy-offer-errors";
+import {
+  englishSuspension,
+  kannadaSuspension,
+  type SuspensionCopyKey,
+} from "@/lib/copy-suspension";
 import { format, type Locale } from "@/lib/i18n";
 
 // The provider dashboard's copy (ST-053 slice b; design §12, §20 U3/U5/U6, §21.4), as
@@ -102,7 +107,6 @@ export const englishProvider = {
   "wp.profile.state.reopensOn": "Reopens on (optional)",
   "wp.profile.state.notAccount": "These are separate from closing your account.",
   "wp.profile.state.permanentReadOnly": "Marked permanently closed. Contact support to reopen.",
-  "wp.profile.state.suspended": "Your business is suspended. Contact support.",
   "wp.profile.state.reasonLegend": "Why? (required)",
   "wp.profile.state.save": "Save business status",
   "wp.profile.reason.RENOVATION": "Renovation or repairs",
@@ -141,7 +145,8 @@ export type ProviderCopyKey =
   | CatalogCopyKey
   | OfferCopyKey
   | OfferEditCopyKey
-  | OfferErrorsCopyKey;
+  | OfferErrorsCopyKey
+  | SuspensionCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
 // (CS-31) back into one; this table is wrapped by hand.
@@ -230,7 +235,6 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.profile.state.notAccount": "ಇವು ನಿಮ್ಮ ಖಾತೆಯನ್ನು ಮುಚ್ಚುವುದಕ್ಕಿಂತ ಬೇರೆ.",
   "wp.profile.state.permanentReadOnly":
     "ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ. ಮತ್ತೆ ತೆರೆಯಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ.",
-  "wp.profile.state.suspended": "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ.",
   "wp.profile.state.reasonLegend": "ಯಾಕೆ? (ಕಡ್ಡಾಯ)",
   "wp.profile.state.save": "ವ್ಯಾಪಾರದ ಸ್ಥಿತಿ ಉಳಿಸಿ",
   "wp.profile.reason.RENOVATION": "ನವೀಕರಣ ಅಥವಾ ದುರಸ್ತಿ",
@@ -270,6 +274,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishOffer,
     ...englishOfferEdit,
     ...englishOfferErrors,
+    ...englishSuspension,
   },
   kn: {
     ...kannadaProvider,
@@ -281,6 +286,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaOffer,
     ...kannadaOfferEdit,
     ...kannadaOfferErrors,
+    ...kannadaSuspension,
   },
 };
 

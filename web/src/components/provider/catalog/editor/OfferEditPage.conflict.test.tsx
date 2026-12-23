@@ -251,6 +251,8 @@ describe("a lock found during an edit (S-105, E3-UX5 d)", () => {
       aFan({ status: "SUSPENDED", version: 6 }),
       /^Our team suspended this/,
     ],
+    // ST-081: the offer is as it was, so it is its business or branch that was suspended.
+    ["invalid_state_transition", aFan({ version: 6 }), /^This can't be changed now\. Nothing/],
     ["category_directory_only", aFan({ version: 6 }), /^Its category no longer takes/],
   ])("%s: re-reads, locks, and moves focus to the reason", async (code, next, reason) => {
     if (code.startsWith("category"))

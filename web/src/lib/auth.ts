@@ -227,7 +227,24 @@ export function sendWithSession(
   headers?: Record<string, string>,
   guard?: CallGuard,
 ): Promise<Response> {
-  return withToken(path, { method, body, headers }, guard);
+  return withToken(path, { method, body, headers }, guard).catch((error: unknown) => {
+    if (error instanceof ApiError && error.code === INVALID_STATE)
+      for (const listener of stateRefusalListeners) listener(path);
+    throw error;
+  });
+}
+
+const INVALID_STATE = "invalid_state_transition";
+const stateRefusalListeners = new Set<(path: string) => void>();
+
+/**
+ * Told, with its path, when a signed-in change is refused for the state of what it is about:
+ * someone changed that
+ * state since the page was read, such as staff suspending a business (ST-081 security review).
+ */
+export function onStateRefusal(listener: (path: string) => void): () => void {
+  stateRefusalListeners.add(listener);
+  return () => stateRefusalListeners.delete(listener);
 }
 
 /** The purposes a step-up grant is asked for (API-10.6); the API checks each action's own. */

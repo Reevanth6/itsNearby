@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ContactDecisionForm } from "@/components/admin/branches/ContactDecisionForm";
 import { PhoneChanges, PhonesTable } from "@/components/admin/branches/ContactDetails";
@@ -8,6 +9,7 @@ import { when } from "@/components/admin/branches/format";
 import { CONTACT_COPY, REASON_LABELS, labelOf } from "@/components/admin/branches/labels";
 import { contactPath } from "@/components/admin/branches/paths";
 import { useFlaggedItem, type FlaggedItem } from "@/components/admin/branches/useFlaggedItem";
+import { staffBusinessPath } from "@/components/admin/enforcement/labels";
 import { findContact, type ContactItem } from "@/lib/branch-review-api";
 
 // ST-051 slice 5 (§26.4, §29, §31, DEC-053): one flagged phone change. The phones are public
@@ -39,7 +41,8 @@ function ContactCheck({ item, flagged, pagePath }: Props) {
       </dl>
       <p>{CONTACT_COPY.context}</p>
       <p>
-        <strong>{CONTACT_COPY.takeover}</strong>
+        <strong>{CONTACT_COPY.takeover}</strong>{" "}
+        <Link href={staffBusinessPath(item.businessId)}>{CONTACT_COPY.openBusiness}</Link>
       </p>
       <PhonesTable item={item} />
       <PhoneChanges item={item} />

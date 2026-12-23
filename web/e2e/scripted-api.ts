@@ -23,7 +23,8 @@ const corsHeaders = {
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE",
   "Access-Control-Allow-Headers":
-    "authorization, content-type, accept-language, x-device-id, idempotency-key, if-match",
+    "authorization, content-type, accept-language, x-device-id, idempotency-key, if-match, " +
+    "x-step-up-token",
   // As the API exposes them (`Program.cs`), so a confirm's replay can be scripted (S-114).
   "Access-Control-Expose-Headers": "Retry-After, X-Correlation-Id, Idempotent-Replayed",
 };

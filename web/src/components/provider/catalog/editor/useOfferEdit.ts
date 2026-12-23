@@ -230,7 +230,7 @@ export function useOfferEdit(options: EditOptions) {
         if (cause.kind === "publish" && cause.afterPatch) return showNotPublished(refusal.summary);
         return show({ kind: "summary", summary: refusal.summary, isSavedNotPublished: false });
       case "locked":
-        return reread({ kind: "locked", reason: refusal.isCategory ? "category" : "unmanaged" });
+        return reread({ kind: "locked", reason: refusal.reason });
       default:
         return reread({ ...cause, how: refusal.kind } as Cause);
     }

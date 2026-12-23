@@ -34,7 +34,7 @@ export type Cause =
   | { kind: "publish"; how: "conflict" | "lost"; afterPatch: boolean }
   /** A confirm's 412 says what moved; its replay only when something did. */
   | { kind: "confirm"; how: "conflict" | "replay" }
-  | { kind: "locked"; reason: "unmanaged" | "category" };
+  | { kind: "locked"; reason: "unmanaged" | "not-allowed" | "category" };
 
 /** What the page shows beside the form, one at a time. */
 export type Notice =
@@ -45,7 +45,7 @@ export type Notice =
   | { kind: "conflict"; how: "conflict" | "lost"; isSavedNotPublished: boolean }
   /** The re-read had no answer: the form is held, and Try again reads again (E3-UX12). */
   | { kind: "held"; cause: Cause }
-  | { kind: "locked"; reason: "suspended" | "unmanaged" | "category" }
+  | { kind: "locked"; reason: "suspended" | "unmanaged" | "not-allowed" | "category" }
   | { kind: "signed-out" };
 
 export const NONE: Notice = { kind: "none" };

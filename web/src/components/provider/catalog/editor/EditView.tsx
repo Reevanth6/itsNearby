@@ -66,8 +66,9 @@ export function EditView(props: Props) {
   // D-E8: a closed category still confirms; the list and the page offer the same.
   const use = readOnlyOf(model) === "category" ? "closed" : "open";
   // E3-UX-B5: a lock for a business no longer managed confirms nothing either.
-  const isUnmanagedNow = edit.notice.kind === "locked" && edit.notice.reason === "unmanaged";
-  const actions = isUnmanagedNow ? NO_CONFIRMS : cardActionsOf(offer, rights, use);
+  // A closed category still confirms (D-E8); a business or offer that takes no change doesn't.
+  const isRefusedNow = edit.notice.kind === "locked" && edit.notice.reason !== "category";
+  const actions = isRefusedNow ? NO_CONFIRMS : cardActionsOf(offer, rights, use);
   const context: StampContext = { locale, edit, model, actions, now: props.now };
   const pathname = usePathname();
   useStampFocus(edit.stampShown);
@@ -123,12 +124,19 @@ function reasonOf(props: Props, unmanaged: ProviderCopyKey | null): ProviderCopy
   const locked = lockedKeyOf(props.edit.notice);
   if (locked !== null) return locked;
   if (props.model.base.offer.status === SUSPENDED) return "wp.catalog.suspended";
+  if (props.rights.isSuspended) return "wp.suspended.readOnly";
   if (!props.rights.canWrite)
     return !props.rights.canEdit || unmanaged === null
       ? "wp.offer.edit.readOnly.noRights"
       : unmanaged;
   return readOnlyOf(props.model) === null ? null : "wp.offer.edit.readOnly.category";
 }
+
+/** The reasons that say it themselves. */
+const SAYS_NOTHING_SAVED: ReadonlySet<ProviderCopyKey> = new Set([
+  "wp.offer.edit.suspendedNow",
+  "wp.suspended.now",
+]);
 
 /** E3-UX5 b, d: a static note; a lock found during an edit takes focus and says nothing saved. */
 function Reason(props: Props & { reason: ProviderCopyKey }) {
@@ -140,7 +148,7 @@ function Reason(props: Props & { reason: ProviderCopyKey }) {
   }, [isLockedNow]);
   return (
     <div ref={note} tabIndex={-1} className="notice">
-      {isLockedNow && props.reason !== "wp.offer.edit.suspendedNow" && (
+      {isLockedNow && !SAYS_NOTHING_SAVED.has(props.reason) && (
         <p>{tp(locale, "wp.offer.edit.lockedNow")}</p>
       )}
       <p>{tp(locale, props.reason)}</p>

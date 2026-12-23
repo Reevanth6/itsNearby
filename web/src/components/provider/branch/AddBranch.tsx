@@ -21,6 +21,7 @@ import { useProviderLocale } from "../ProviderLocale";
 import { usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName } from "../ProviderShell";
+import { isSuspended } from "../suspension";
 import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useBusiness } from "../useProviderBusiness";
 import { AddressFields } from "./AddressFields";
@@ -67,7 +68,11 @@ export function AddBranch() {
   return (
     <>
       <h1>{heading}</h1>
-      <NewBranchForm businessId={business.id} />
+      {isSuspended(business) ? (
+        <p>{tp(locale, "wp.suspended.readOnly")}</p>
+      ) : (
+        <NewBranchForm businessId={business.id} />
+      )}
     </>
   );
 }

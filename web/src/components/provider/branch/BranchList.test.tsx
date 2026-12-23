@@ -209,3 +209,9 @@ describe("BranchList", () => {
     expect(api.readBusinessBranches).toHaveBeenCalledTimes(2);
   });
 });
+
+it("offers no new branch while the business is suspended (ST-081, J04)", async () => {
+  await renderList([aBranch()], aBusiness({ operationalStatus: "SUSPENDED" }));
+  expect(screen.queryByRole("link", { name: "Add branch" })).toBeNull();
+  expect(screen.getByRole("table")).toBeVisible();
+});

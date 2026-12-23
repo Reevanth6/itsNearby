@@ -96,8 +96,9 @@ describe("ContactCheckPage", () => {
     await renderPage();
     expect(
       screen.getByText(
-        "If this looks like a takeover, don't mark it as checked. Leave it in the list and tell " +
-          "a Platform Admin.",
+        "If this looks like a takeover, don't mark it as checked. A Platform Admin can suspend " +
+          "the " +
+          "business and lock the account from the business's page.",
       ),
     ).toBeVisible();
   });

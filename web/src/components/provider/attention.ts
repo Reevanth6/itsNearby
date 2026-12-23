@@ -38,6 +38,8 @@ function statusLabel(status: string, locale: Locale): string {
  * waiting for staff, and no opening hours. These are what the heading counts.
  */
 export function attentionOf(branch: BranchSummary, locale: Locale): string[] {
+  // Its owner can do nothing about a suspended branch but ask (ST-081).
+  if (branch.status === "SUSPENDED") return [];
   const name = branchName(branch, locale);
   const rows: string[] = [];
   const count = branch.publishBlockers.length;
