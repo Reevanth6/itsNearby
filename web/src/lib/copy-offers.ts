@@ -29,9 +29,7 @@ export const kannadaOffers: Record<OffersCopyKey, string> = {
   "offers.showMore": "ಇನ್ನಷ್ಟು ತೋರಿಸಿ",
   "offers.loadingMore": "ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
   "offers.moreFailed": "ಇನ್ನಷ್ಟು ತರಲಾಗಲಿಲ್ಲ.",
-  "offers.unavailable":
-    "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ತರಲಾಗಲಿಲ್ಲ. " +
-    "ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "offers.unavailable": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ತರಲಾಗಲಿಲ್ಲ. " + "ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "offers.metaTitle": "{name}: ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು | itsNearby",
   "offer.listedUntil": "{date} ವರೆಗೆ ಪಟ್ಟಿಯಲ್ಲಿರುತ್ತದೆ",
   // Begins with the words on the link, so a person can say what they see (WCAG 2.5.3).

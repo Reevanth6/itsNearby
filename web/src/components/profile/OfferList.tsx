@@ -57,7 +57,8 @@ export function OfferList({ locale, branchId, first, now }: OfferListProps) {
       now: Date.now(),
     });
     setState("idle");
-    // With nothing new and no more to ask for, the button goes: focus stays in the list.
+    // With nothing new and no more to ask for, the button goes: focus stays in the list, which is
+    // never empty (the page draws none for a business with nothing listed).
     const last = shown.offers[shown.offers.length - 1];
     if (more.length > 0) setAdded({ focusId: more[0].id, count: more.length });
     else if (page.nextCursor === null) setAdded({ focusId: last.id, count: 0 });

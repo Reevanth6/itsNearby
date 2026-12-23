@@ -1700,7 +1700,7 @@ Remove a story's section once its items are done.
 - **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).
 - **`guestRead` keeps no 404** (S-7), so each ask for an unknown id reaches the API, under its per-IP limit.
 - **Anything fixed to the bottom of a phone** sets `--contact-bar-height` through `useBarRoom`; the page's padding and
-  scroll padding follow it. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
+  scroll padding follow it. One such bar a page: a second would overwrite the first's height. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
 - **Open for the story that makes a business UNMANAGED:** `PublicOfferCards.Counted` and Search's
   `OfferDocumentSource` leave out a confirmation from before the change, so DEC-071 item 4's "Last confirmed price
   ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.

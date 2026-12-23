@@ -62,6 +62,18 @@ describe("everything a business sells", () => {
     expect(screen.queryByText("Fan 1")).toBeNull();
   });
 
+  it("a closed business says only that, even when its list can't be read", async () => {
+    reads.getPublicBranch.mockResolvedValue({
+      status: "found",
+      value: storefront({ operationalStatus: "PERMANENTLY_CLOSED" }),
+    });
+    reads.getBranchOffers.mockResolvedValue({ status: "unavailable" });
+    render(await BranchOffers(props()));
+    expect(screen.getByText("Permanently closed")).toBeVisible();
+    expect(screen.queryByText(/couldn't load/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Try again" })).toBeNull();
+  });
+
   it("W1-U7: says when the business is closed for now, or nobody manages it", async () => {
     reads.getPublicBranch.mockResolvedValue({
       status: "found",

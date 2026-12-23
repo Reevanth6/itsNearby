@@ -30,12 +30,14 @@ export default async function BranchOffers({ params }: OffersPageProps) {
   const segment = branch === null ? branchPath : branchSegment(branch.id, branch.slug);
   const path = `/b/${segment}/offers`;
   if (branchPath !== segment) permanentRedirect(`/${locale}${path}`);
+  // DEC-071 item 3: nothing of a closed business is for sale; its banner says it has closed.
+  const isClosed = branch?.operationalStatus === "PERMANENTLY_CLOSED";
   return (
     <main className="profile">
       <SiteHeader locale={locale} path={path} />
       <h1>{t(locale, "offers.title")}</h1>
       {branch !== null && <Business locale={locale} branch={branch} />}
-      {branch === null || page === null ? (
+      {isClosed ? null : branch === null || page === null ? (
         <>
           <p>{t(locale, "offers.unavailable")}</p>
           <p>
@@ -72,8 +74,6 @@ function Business({ locale, branch }: { locale: Locale; branch: PublicBranch }) 
 type OffersProps = { locale: Locale; branch: PublicBranch; page: OffersPage };
 
 function Offers({ locale, branch, page }: OffersProps) {
-  // DEC-071 item 3: nothing of a closed business is for sale; its banner says it has closed.
-  if (branch.operationalStatus === "PERMANENTLY_CLOSED") return null;
   if (page.offers.length === 0) return <p>{t(locale, "offers.empty")}</p>;
   return <OfferList locale={locale} branchId={branch.id} first={page} now={Date.now()} />;
 }
