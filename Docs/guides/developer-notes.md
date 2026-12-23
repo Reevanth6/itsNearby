@@ -848,6 +848,13 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-081 find and suspend (design, 2026-12-23)
+
+- **A suspended business's owner can still write today** (found in the design review, D-1): contacts, hours, service areas,
+  branches and offers. Slice 1 blocks them (J04). Until then, don't rely on `SUSPENDED` to freeze anything.
+- **Follow-up:** `DeletionProcessing` takes the user row `FOR UPDATE` and then deletes sessions, while a refresh holds the
+  session and needs the user row for its foreign key: they can deadlock. `FOR NO KEY UPDATE` avoids it.
+
 ### ST-093 files in an appeal (design approved with changes, DEC-066; all merged: #178, #180, #186; IN_TEST)
 
 - **Open, from the architect hook reading slice a in BUG-023's merge of main (b5ea64f5, 2026-12-23)**, for its next change:
