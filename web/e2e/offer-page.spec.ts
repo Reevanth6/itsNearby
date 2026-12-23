@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
+import { isKannadaOffered, LOCALES, WIDEST_LOCALE } from "./languages";
 import { chooseKoramangala, FANS_URL } from "./results-helpers";
 import { enterCode, GOOD_CODE, requestCode, ScriptedApi } from "./scripted-api";
 
@@ -121,11 +122,12 @@ test("AC-8: any other address of it goes to its own once, with a known action", 
   });
   for (const from of [`${shop}/o/old-words-${idOf(6)}`, `${plumber}/o/${idOf(6)}`]) {
     redirects.length = 0;
-    await page.goto(`/kn${from}?action=directions`);
-    expect(new URL(page.url()).pathname).toBe(`/kn${pathOf(6)}`);
+    await page.goto(`/${WIDEST_LOCALE}${from}?action=directions`);
+    expect(new URL(page.url()).pathname).toBe(`/${WIDEST_LOCALE}${pathOf(6)}`);
     expect(new URL(page.url()).search).toBe("?action=directions");
     expect(redirects).toHaveLength(1);
   }
+  if (!isKannadaOffered) return;
   await page.getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(new RegExp(`/en${pathOf(6)}$`));
 });
@@ -181,7 +183,7 @@ test("AC-11: a guest's Call signs in and comes back here, ready to call", async 
   await expect.poll(() => api.callsTo("POST", "/v1/events/contact-click").length).toBe(1);
 });
 
-for (const locale of ["en", "kn"] as const) {
+for (const locale of LOCALES) {
   const states = {
     "a product": pathOf(5),
     "a service with batches": service,
@@ -204,10 +206,10 @@ for (const [name, path] of [
   ["a long name", pathOf(1)],
   ["a service", service],
 ])
-  test(`fits 360 px in Kannada at 200 % text, nothing under the bar: ${name}`, async ({ page }) => {
+  test(`fits 360 px at 200 % text, nothing under the bar: ${name}`, async ({ page }) => {
     await new ScriptedApi().attach(page);
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto(`/kn${path}`);
+    await page.goto(`/${WIDEST_LOCALE}${path}`);
     await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
     await expect(page.locator(".contact-bar").getByRole("link").first()).toBeVisible();
     expect(await pastTheWidth(page)).toEqual([]);

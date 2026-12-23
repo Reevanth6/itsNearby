@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isKannadaOffered } from "@/lib/offered-locales";
 import {
   consolePolicy,
   isConsolePath,
@@ -26,17 +27,24 @@ const settings: HeaderSettings = {
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (isConsolePath(pathname)) return withConsolePolicy(req, pathname);
-  if (pathname.startsWith("/kn/")) {
-    const englishOnly = pathname.slice("/kn".length);
-    // 308: permanent. Another /kn/legal/… path goes on to the router, which answers 404.
-    return ENGLISH_ONLY_PATHS.has(englishOnly)
-      ? NextResponse.redirect(new URL(`/en${englishOnly}${search}`, req.url), 308)
-      : NextResponse.next();
-  }
+  if (pathname === "/kn" || pathname.startsWith("/kn/")) return kannadaPath(req);
   return NextResponse.redirect(
     // Keep the query: /search?q=… and /signin?returnTo=… must survive the redirect.
     new URL(`/${localeFor(req, pathname)}${pathname === "/" ? "" : pathname}${search}`, req.url),
   );
+}
+
+/**
+ * While Kannada isn't offered every /kn page moves to the same page in English, so old and shared
+ * links work (ST-096): 307, since browsers would keep a 308 after Kannada is back. The target
+ * starts with /en, so it can't leave the site whatever the path holds.
+ */
+function kannadaPath(req: NextRequest): NextResponse {
+  const { pathname, search } = req.nextUrl;
+  const page = pathname.slice("/kn".length);
+  const isEnglishOnly = ENGLISH_ONLY_PATHS.has(page);
+  if (!isEnglishOnly && isKannadaOffered()) return NextResponse.next();
+  return NextResponse.redirect(new URL(`/en${page}${search}`, req.url), isEnglishOnly ? 308 : 307);
 }
 
 /**
@@ -54,13 +62,13 @@ function withConsolePolicy(req: NextRequest, pathname: string): NextResponse {
 }
 
 function localeFor(req: NextRequest, pathname: string): "en" | "kn" {
-  if (ENGLISH_ONLY_PATHS.has(pathname)) return "en";
+  if (ENGLISH_ONLY_PATHS.has(pathname) || !isKannadaOffered()) return "en";
   return req.headers.get("accept-language")?.toLowerCase().startsWith("kn") ? "kn" : "en";
 }
 
 export const config = {
-  // "/" and customer paths without a locale, the Kannada paths of the English-only pages, and the
-  // consoles (for their policy); never assets or APIs.
+  // "/" and customer paths without a locale, the Kannada paths, and the consoles (for their
+  // policy); never assets or APIs.
   matcher: [
     "/",
     "/search",
@@ -69,8 +77,8 @@ export const config = {
     "/c/:path*",
     "/legal/:path*",
     "/grievance",
-    "/kn/legal/:path*",
-    "/kn/grievance",
+    "/kn",
+    "/kn/:path*",
     // In any letter case: next.config's `headers()` matches paths without regard to case, so a
     // `/Provider` it leaves out must get the console policy here, not none (security S-45).
     "/:console([Pp][Rr][Oo][Vv][Ii][Dd][Ee][Rr]|[Aa][Dd][Mm][Ii][Nn])",

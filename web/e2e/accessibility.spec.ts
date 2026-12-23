@@ -9,13 +9,13 @@ import {
   pastTheWidth,
   signedInAs,
 } from "./catalog-kit";
+import { LOCALES, WIDEST_LOCALE } from "./languages";
 import { signedIn } from "./scripted-api";
 
 // UX-A11Y-01, NFR-11.2, ST-053 E3-UX18: axe finds nothing against WCAG 2.2 A and AA on the
-// customer's main pages and on every state of a branch's catalog and its editor, in English and
-// Kannada, light and dark. axe can't judge everything: the manual pass of UX-A11Y-01 stays.
+// customer's main pages and on every state of a branch's catalog and its editor, in each offered
+// language, light and dark. axe can't judge everything: the manual pass of UX-A11Y-01 stays.
 
-const LOCALES = ["en", "kn"] as const;
 type Locale = (typeof LOCALES)[number];
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -122,8 +122,8 @@ for (const locale of LOCALES) {
   });
 }
 
-test("E3-UX18: the read-only view in Kannada at 200 % text fits 360 px", async ({ context }) => {
-  const page = await openAs(context, "kn", EDIT_PATH, SUSPENDED);
+test("E3-UX18: the read-only view at 200 % text fits 360 px", async ({ context }) => {
+  const page = await openAs(context, WIDEST_LOCALE, EDIT_PATH, SUSPENDED);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await expect(page.locator("main dl").first()).toBeVisible();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { isKannadaOffered, needsKannada } from "./languages";
 import { enterCode, GOOD_CODE, requestCode, ScriptedApi, signedIn } from "./scripted-api";
 
 // ST-042 profile and result-card journeys (SCR-WC-05, ADR-12, DEC-033, UX-WEB-01/02, LOC-05.1).
@@ -47,10 +48,11 @@ test("a guest sees sign-in actions, the page's languages and no phone", async ({
     bar.getByRole("link", { name: "Sign in for directions Sharma Hardware" }),
   ).toBeVisible();
   await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
-  await expect(page.locator('link[rel="alternate"][hreflang="kn-IN"]')).toHaveAttribute(
-    "href",
-    new RegExp(`/kn/b/sharma-hardware-${storefrontId}$`),
-  );
+  if (isKannadaOffered)
+    await expect(page.locator('link[rel="alternate"][hreflang="kn-IN"]')).toHaveAttribute(
+      "href",
+      new RegExp(`/kn/b/sharma-hardware-${storefrontId}$`),
+    );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
     new RegExp(`${storefrontPath}$`),
@@ -58,6 +60,7 @@ test("a guest sees sign-in actions, the page's languages and no phone", async ({
 });
 
 test("the Kannada profile is in Kannada", async ({ page }) => {
+  needsKannada();
   await new ScriptedApi().attach(page);
   await page.goto(`/kn/b/sharma-hardware-${storefrontId}`);
 

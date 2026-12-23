@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { Locale } from "@/lib/i18n";
+import { isKannadaOffered } from "@/lib/offered-locales";
 
 // The site's public address and each page's canonical and language links (ST-042, UX-WEB-01).
 
@@ -16,12 +17,17 @@ export function absoluteUrl(path: string): string {
 }
 
 /**
- * The canonical link of `/{locale}{path}` and its hreflang alternates: en-IN, kn-IN and x-default
- * (English). `path` is the page below the locale, without a query.
+ * The canonical link of `/{locale}{path}` and its hreflang alternates: en-IN, kn-IN while Kannada
+ * is offered (ST-096), and x-default (English). `path` is the page below the locale, without a
+ * query.
  */
 export function pageAlternates(locale: Locale, path: string): NonNullable<Metadata["alternates"]> {
   return {
     canonical: `/${locale}${path}`,
-    languages: { "en-IN": `/en${path}`, "kn-IN": `/kn${path}`, "x-default": `/en${path}` },
+    languages: {
+      "en-IN": `/en${path}`,
+      ...(isKannadaOffered() && { "kn-IN": `/kn${path}` }),
+      "x-default": `/en${path}`,
+    },
   };
 }

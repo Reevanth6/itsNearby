@@ -16,6 +16,7 @@ import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/search/recent_searches.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/features/customer/results/results_controller.dart';
+import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -299,7 +300,7 @@ Future<void> pumpApp(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: ItsNearbyApp(locale: locale),
+      child: ItsNearbyApp(locale: locale, supportedLocales: AppLocalizations.supportedLocales),
     ),
   );
   await tester.pumpAndSettle();

@@ -18,6 +18,10 @@ import 'l10n/generated/app_localizations.dart';
 /// Brand seed colour for the Material 3 colour scheme.
 const brandSeedColor = Color(0xFF0B6E4F);
 
+/// The languages people are offered: English only at launch (DEC-071, ST-096), whatever the phone's
+/// language is. The Kannada strings stay in the app; adding `Locale('kn')` here brings them back.
+const offeredLocales = [Locale('en')];
+
 // Entry point only; the root it starts is tested via itsNearbyRoot() (mobile/coverage-exclusions.md).
 void main() => runApp(itsNearbyRoot(isReleaseBuild: kReleaseMode)); // coverage:ignore-line
 
@@ -29,10 +33,13 @@ Widget itsNearbyRoot({required bool isReleaseBuild}) {
 }
 
 class ItsNearbyApp extends ConsumerStatefulWidget {
-  const ItsNearbyApp({super.key, this.locale});
+  const ItsNearbyApp({super.key, this.locale, this.supportedLocales = offeredLocales});
 
   /// Forces a language (tests, later the in-app language setting). Null follows the device.
   final Locale? locale;
+
+  /// The languages the app can show; tests of the Kannada strings pass both.
+  final List<Locale> supportedLocales;
 
   @override
   ConsumerState<ItsNearbyApp> createState() => _ItsNearbyAppState();
@@ -62,7 +69,7 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
       theme: ThemeData(colorSchemeSeed: brandSeedColor),
       darkTheme: ThemeData(colorSchemeSeed: brandSeedColor, brightness: Brightness.dark),
       locale: widget.locale,
-      supportedLocales: AppLocalizations.supportedLocales,
+      supportedLocales: widget.supportedLocales,
       // Material and Cupertino delegates come from the standalone packages (Flutter 3.47+ split).
       localizationsDelegates: const [
         AppLocalizations.delegate,

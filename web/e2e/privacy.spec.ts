@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { LOCALES } from "./languages";
 
 // The privacy scanner over the public pages a guest gets (ST-042, LOC-05, ADR-12, security review
 // S-1, UX-WEB-04): everything the server sends for the page, its HTML (markup, metadata, JSON-LD)
@@ -20,7 +21,7 @@ const scannedPages = [
   `${movedShop}/o/tap-61-0193b000-0000-7000-8000-0000000f0061`,
   "/c/plumbers",
   "/c/plumbers/jayanagar",
-].flatMap((path) => [`/en${path}`, `/kn${path}`]);
+].flatMap((path) => LOCALES.map((locale) => `/${locale}${path}`));
 
 const leaks: { what: string; pattern: RegExp }[] = [
   // Bengaluru's latitudes and longitudes with 3 or more decimals, not a moment's seconds

@@ -13,3 +13,7 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// The tests cover both languages, as the Kannada pages stay in the code; what ships is English only
+// (ST-096), which `english-only.test.tsx` and the e2e's `english-only.spec.ts` cover.
+process.env.NEXT_PUBLIC_LANGUAGES = "en,kn";
