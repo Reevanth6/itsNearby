@@ -68,11 +68,15 @@ export default async function PrivacyPage({ params }: PageProps) {
       <h2>Who sees it</h2>
       <p>
         Your number is never shown to other users. Our staff see personal data only when their task
-        needs it, and every such view is recorded. We use service providers (hosting, SMS) who
-        process data only on our instructions. We do not sell your data.
+        needs it, and every such view is recorded. Our hosting provider processes data only on our
+        instructions. We do not sell your data.
       </p>
       <h2>Where it is stored</h2>
-      <p>Your data is stored in India.</p>
+      <p>
+        We keep your account and our records in India. To send you a sign-in code, we give your
+        mobile number and the code to our messaging provider and to WhatsApp (Meta), which may
+        process them outside India.
+      </p>
       <h2>Your rights</h2>
       <ul>
         <li>see the data we hold about you, and correct it;</li>

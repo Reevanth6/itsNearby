@@ -106,6 +106,15 @@ public sealed class CircuitBreaker(int failuresToOpen, TimeSpan openFor, IClock 
         }
     }
 
+    /// <summary>
+    /// Whether a call would be refused now. Changes nothing, unlike <see cref="AllowsCall"/>, so a caller may ask
+    /// before it does work that a refused call would waste.
+    /// </summary>
+    public bool IsOpen()
+    {
+        lock (gate) return clock.UtcNow < openUntil;
+    }
+
     public void RecordSuccess()
     {
         lock (gate)
@@ -133,6 +142,16 @@ public sealed class CircuitBreaker(int failuresToOpen, TimeSpan openFor, IClock 
 public sealed class ExternalCall(string adapter, ExternalCallOptions options, IClock clock)
 {
     private readonly CircuitBreaker breaker = new(options.FailuresToOpen, options.OpenFor, clock);
+
+    /// <summary>
+    /// True, counted as a rejected call, while the circuit is open: the caller gives up before it starts its own work.
+    /// </summary>
+    public bool RefusesNow()
+    {
+        if (!breaker.IsOpen()) return false;
+        ExternalCallMetrics.Record(adapter, ExternalCallOutcomes.Rejected);
+        return true;
+    }
 
     public async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
     {

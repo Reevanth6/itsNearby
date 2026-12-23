@@ -51,7 +51,11 @@ describe("legal pages (ST-080, LEG-04)", () => {
     render(await PrivacyPage(props("en")));
 
     expect(screen.getByText("Version 2026-12-05, not yet in effect")).toBeInTheDocument();
-    expect(screen.getByText("Your data is stored in India.")).toBeInTheDocument();
+    // Security ST-094 S-1: sign-in codes go through WhatsApp, so India alone can't be promised.
+    expect(screen.getByText(/We keep your account and our records in India\./)).toHaveTextContent(
+      "to our messaging provider and to WhatsApp (Meta), which may process them outside India.",
+    );
+    expect(screen.queryByText("Your data is stored in India.")).toBeNull();
   });
 
   it("names the officer and the 24 hour and 15 day promises, with no version of its own", async () => {

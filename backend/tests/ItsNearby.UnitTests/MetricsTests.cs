@@ -72,10 +72,14 @@ public sealed class MetricsTests : IDisposable
         otp.RecordZeros();
         otp.RecordSend(OtpMetrics.NotAccepted, OtpChannels.WhatsApp);
         otp.RecordVerify(IdentityErrors.OtpExpired, OtpChannels.Sms);
+        otp.RecordCapRefusal(OtpChannels.WhatsApp);
         otp.RecordVerify(IdentityErrors.OtpInvalid, channel: null);
 
         // Every send result exists at 0 per channel, for the success rate and the spend alert.
         Assert.Equal(6, metrics.All(OtpMetrics.SendsTotal).Count(measurement => measurement.Value == 0));
+        Assert.Equal(2, metrics.All(OtpMetrics.RefusedTotal).Count(measurement => measurement.Value == 0));
+        Assert.Equal(1, metrics.Sum(OtpMetrics.RefusedTotal, (OtpMetrics.ReasonTag, OtpMetrics.DailyCap),
+            (OtpMetrics.ChannelTag, "whatsapp")));
         Assert.Equal(1, metrics.Sum(OtpMetrics.SendsTotal, (OtpMetrics.ResultTag, OtpMetrics.NotAccepted),
             (OtpMetrics.ChannelTag, "whatsapp")));
         Assert.Equal(1, metrics.Sum(OtpMetrics.VerifiesTotal, (OtpMetrics.ResultTag, IdentityErrors.OtpExpired),

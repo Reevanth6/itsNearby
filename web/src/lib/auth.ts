@@ -263,7 +263,7 @@ export async function startChallenge(mobile: string, locale: Locale): Promise<Ch
 }
 
 /**
- * API-10.2: send the same challenge's code again (the API picks the SMS language from
+ * API-10.2: send the same challenge's code again (the API picks the message language from
  * Accept-Language).
  */
 export async function resendChallenge(

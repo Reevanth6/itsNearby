@@ -14,7 +14,7 @@ void main() {
       await openSignIn(tester);
 
       expect(find.widgetWithText(AppBar, 'Sign in'), findsOneWidget);
-      expect(find.text("We'll send a 6-digit code to your mobile number."), findsOneWidget);
+      expect(find.text("We'll send a 6-digit code to your WhatsApp."), findsOneWidget);
       expect(find.text('+91'), findsOneWidget);
       expect(find.text('I accept the Terms of Use and the Privacy Notice'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Terms of Use'), findsOneWidget);

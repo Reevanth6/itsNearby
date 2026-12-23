@@ -17,6 +17,19 @@ would itself say "fraud". (3) With the day's messages used up (DEC-074) or the p
 Affects: ST-081; 01 §1.3, API-90.14 and API-90.15 (the step-up), SM-04's "any → ARCHIVED", for ST-086.
 Revisit when: the pilot's first suspension, or an owner asks why and support can't answer.
 
+## DEC-074 Sign-in codes: 300 a day in the pilot; WhatsApp may process phone numbers outside India   (2026-12-23)
+Status: APPROVED (by owner)
+Question: (1) ADR-07's daily cap stops everyone's sign-in once it is used up, also when someone does it on purpose
+(security ST-094 D-1, S-2). What is it in the pilot, and is the trade accepted? (2) Codes on WhatsApp give the phone
+number to the messaging provider and to Meta, who may process it outside India (S-1). Is that accepted?
+Decision: (1) 300 codes a day, all phones together, with someone reachable to raise it; the trade, bounded spend against
+sign-in being off until midnight or a raise, is accepted. (2) Yes. The Privacy Notice says so, and its wording goes to
+the lawyer (C5) before a real code goes to a person.
+Rationale / citations: owner, 2026-12-23: "Yes to 1 and 2".
+Affects: `Identity:Otp:SendsPerDay`; the edge limit before the pilot (ST-084); the provider's data processing agreement,
+storage region and retention, asked for before the choice (ST-094 slice 2); 05 §4 and LEG-04's "data location (India)".
+Revisit when: the pilot nears 240 codes a day (the 80 % alert), before the public launch, or the lawyer objects.
+
 ## DEC-073 ST-066: what a customer sees of a business's products and services   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-066-customer-offers.md` §9, five questions.

@@ -21,9 +21,9 @@ public static class IdentityErrors
         new(ErrorCodes.InvalidStateTransition, "This sign-in request can no longer be resent.", 422);
     public static readonly Error SendFailed =
         new(ErrorCodes.DependencyUnavailable, "We couldn't send the code. Try again in a moment.", 503);
-    /// <summary>DEC-005: the client shows "SMS isn't working right now, try again later".</summary>
+    /// <summary>DEC-005's pause of a phone, or the day's codes are used up (ST-094); with Retry-After.</summary>
     public static readonly Error SendPaused =
-        new(ErrorCodes.DependencyUnavailable, "SMS isn't working right now. Try again later.", 503);
+        new(ErrorCodes.DependencyUnavailable, "We can't send codes right now. Try again later.", 503);
     /// <summary>03 §4.2: the action needs a fresh step-up grant (X-Step-Up-Token).</summary>
     public static readonly Error StepUpRequired =
         new(ErrorCodes.StepUpRequired, "Confirm it's you with a new code first.", 403);

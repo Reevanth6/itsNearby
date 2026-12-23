@@ -2,6 +2,7 @@ using Dapper;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Resilience;
 using ItsNearby.Infrastructure;
+using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 
 namespace ItsNearby.Modules.Identity;
@@ -13,15 +14,30 @@ public sealed record OtpMessage(Guid ChallengeId, string Phone, string Code, str
 /// No database connection is held during the provider call, so a slow provider can't exhaust the pool.
 /// A send that fails or times out marks the challenge SEND_FAILED; a later successful resend makes it
 /// PENDING again (SEND_FAILED → resend → SENT).
+/// One attempt with a deadline, behind a circuit breaker (ARC-06.1): a send isn't idempotent, and a second message
+/// costs money, so it is never retried here. A singleton, so the circuit covers every send this process makes.
 /// </summary>
 public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database, OtpOptions options,
-    OtpMetrics metrics, ILogger<OtpDispatch> logger)
+    OtpMetrics metrics, IClock clock, ILogger<OtpDispatch> logger)
 {
     /// <summary>The <c>external_calls_total</c> adapter label of the OTP sender (ARC-06.1).</summary>
     public const string AdapterName = "otp";
 
-    // TODO(R0, ST-010 follow-up with the real vendor, ARC-06.1): retry and a circuit breaker belong in a resilience
-    // decorator in ItsNearby.Adapters; external_calls_total is counted here until then (ST-082).
+    private readonly ExternalCall _calls = new(AdapterName, new ExternalCallOptions(
+        TimeSpan.FromSeconds(options.SendTimeoutSeconds), Retries: 0, options.FailuresToOpenCircuit,
+        TimeSpan.FromSeconds(options.CircuitOpenSeconds)), clock);
+
+    /// <summary>
+    /// True while the provider's circuit is open. Asked before anything is written: a send that can't go must not use
+    /// up the phone's limits or the day's cap, count towards DEC-005's pause, or replace a code that still works
+    /// (ST-094 design §6). Counted as a failed send, as the person got no code.
+    /// </summary>
+    public bool RefusesWhileProviderDown(string channel)
+    {
+        if (!_calls.RefusesNow()) return false;
+        metrics.RecordSend(OtpMetrics.Failed, channel);
+        return true;
+    }
 
     public async Task<bool> SendAsync(OtpMessage message, CancellationToken ct)
     {
@@ -49,20 +65,13 @@ public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database
     /// <summary>The provider's answer, or null when it failed or timed out.</summary>
     private async Task<SendResult?> TrySendAsync(OtpMessage message, CancellationToken ct)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(options.SendTimeoutSeconds));
         try
         {
-            var answer = await sender.SendAsync(message.Phone, message.Code, message.Locale,
-                Enum.Parse<OtpChannel>(message.Channel, ignoreCase: true), timeout.Token);
-            ExternalCallMetrics.Record(AdapterName, ExternalCallOutcomes.Success);
-            return answer;
+            return await _calls.RunAsync(callCt => sender.SendAsync(message.Phone, message.Code, message.Locale,
+                Enum.Parse<OtpChannel>(message.Channel, ignoreCase: true), callCt), ct);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            ExternalCallMetrics.Record(AdapterName, exception is OperationCanceledException
-                ? ExternalCallOutcomes.Timeout
-                : ExternalCallOutcomes.Failure);
             // Provider error or our timeout; a cancelled request is not swallowed. Never log the code, and
             // only the masked phone (ARC-06.4, ARC-09.1); the vendor's error by its status only, as its text can
             // quote the number or the message (ST-082, security review S-3).
