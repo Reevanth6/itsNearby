@@ -42,6 +42,12 @@ export type GuestRead = {
 
 class UnavailableError extends Error {}
 
+/**
+ * Thrown so that no 404 is kept: Next's file cache never evicts, and each made-up id would be a new
+ * file in it (ST-066 security review S-7).
+ */
+class NotFoundError extends Error {}
+
 type TimedAnswer<T> = { answer: Lookup<T>; readAt: number };
 
 /** An answer with when it was asked for, so its age never leaves out the time it took. */
@@ -70,6 +76,7 @@ export async function guestRead<T>(read: GuestRead): Promise<Lookup<T>> {
     const cached = await cachedRead();
     return (isExpired(cached) ? await readOnce() : cached).answer;
   } catch (error) {
+    if (error instanceof NotFoundError) return { status: "notFound" };
     console.warn(
       "Guest read failed",
       read.path,
@@ -99,7 +106,7 @@ async function fetchAsGuest<T>(
     headers: forwardedFor === null ? {} : { "X-Forwarded-For": forwardedFor },
     signal: timeoutSignal(GUEST_READ_TIMEOUT_MS),
   });
-  if (isNotFoundAnAnswer && response.status === 404) return { status: "notFound" };
+  if (isNotFoundAnAnswer && response.status === 404) throw new NotFoundError();
   // Thrown, not returned, so unstable_cache keeps no unavailable answer for 5 minutes.
   if (!response.ok) throw new UnavailableError(`status ${response.status}`);
   return { status: "found", value: (await response.json()) as T };

@@ -80,8 +80,13 @@
    keeps room so the bar never covers the last lines. */
 @media (max-width: 640px) {
   /* Room only while the bar shows something: a closed branch or an empty bar leaves none. */
+  /* A link reached by keyboard scrolls clear of the bar (WCAG 2.2 AA, 2.4.11). */
+  html:has(.contact-bar:not(:empty)) {
+    scroll-padding-bottom: calc(var(--contact-bar-height, 88px) + 8px);
+  }
   .profile:has(.contact-bar:not(:empty)) {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    /* The bar's own height, as ContactActions measures it: it wraps at large text. */
+    padding-bottom: calc(var(--contact-bar-height, 88px) + 8px);
   }
   .contact-bar {
     position: fixed;
@@ -97,4 +102,31 @@
   .contact-bar:empty {
     display: none;
   }
+}
+/* ST-066: what the business sells; its links and "Show more" are 48 px targets (NFR-11.1). */
+.profile .results {
+  padding: 0;
+  list-style: none;
+}
+.profile .offer-card {
+  margin: 0 0 12px;
+}
+.profile .offer-card :is(h2, h3) {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+}
+.profile .offers-see-all,
+.profile .offers-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+.profile .offers-more {
+  padding: 8px 20px;
+  font: inherit;
+  border: 1px solid var(--accent);
+  border-radius: 24px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
 }

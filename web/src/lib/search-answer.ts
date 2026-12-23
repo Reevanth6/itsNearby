@@ -243,6 +243,10 @@ function hasValidDetails(card: Fields): boolean {
   );
 }
 
+/** A price or a stock of a card, or null for any other shape (ST-066: the offer answers too). */
+export const cardPriceFrom = (value: unknown) => (isPrice(value) ? priceOf(fieldsOf(value)) : null);
+export const cardStockFrom = (value: unknown) => (isStock(value) ? stockOf(fieldsOf(value)) : null);
+
 function priceOf(price: Fields | null): CardPrice | null {
   if (price === null) return null;
   const shared = {

@@ -165,6 +165,10 @@ header.top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). */
+  flex-wrap: wrap;
+  gap: 0 12px;
+  overflow-wrap: anywhere;
 }
 /* Touch targets of at least 48 px (NFR-11.1). */
 header.top .brand {

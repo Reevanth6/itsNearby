@@ -850,6 +850,13 @@ Remove a story's section once its items are done.
 
 ### ST-093 files in an appeal (design approved with changes, DEC-066; all merged: #178, #180, #186; IN_TEST)
 
+- **Open, from the architect hook reading slice a in BUG-023's merge of main (b5ea64f5, 2026-12-23)**, for its next change:
+  - MINOR: `add_evidence.dart:119` keeps re-reads in one flag, `_isReReading`. When two overlap, the first to end calls
+    `onBusy(false)` while the other still reads, so the appeal can be sent before the claim shows the file (S-7). Count
+    them, as the web's `filesOnTheWay` does, and test two reads ending in reverse order.
+  - MINOR: `claim_screen.dart:104` builds every child at once since it left `ListView`; `ClaimTimeline(history)` has no
+    bound. Say the bound here, or page the timeline.
+
 - **Follow-ups from the architect hook** (ST-053 e3b's merge of main, 1770af3e; its findings are fixed in slice w):
   total evidence on one claim is bounded only by its rounds (DEC-066), so check the case view's list against ADR-02's
   growth notes as volume grows; the removed race test
@@ -1685,6 +1692,20 @@ Remove a story's section once its items are done.
   the write's transaction there (slice a2's hours write does).
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
+
+### ST-066 what a business sells, for customers (slice s1 on `st-066-s1-web-profile`, 2026-12-23)
+
+- **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
+  `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
+- **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).
+- **`guestRead` keeps no 404** (S-7), so each ask for an unknown id reaches the API, under its per-IP limit.
+- **Anything fixed to the bottom of a phone** sets `--contact-bar-height` through `useBarRoom`; the page's padding and
+  scroll padding follow it. One such bar a page: a second would overwrite the first's height. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
+- **Open for the story that makes a business UNMANAGED:** `PublicOfferCards.Counted` and Search's
+  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-073 item 4's "Last confirmed price
+  ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.
+- **Next answers an RSC request 200 even when its page is a 404**; test a 404's status on the HTML.
+- **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.
 
 ### ST-060 offers (slices 1–6 merged in PRs #143, #146, #147, #149, #152, #153; 2026-12-20)
 

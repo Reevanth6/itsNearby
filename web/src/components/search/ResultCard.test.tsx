@@ -28,7 +28,8 @@ describe("an offer", () => {
     const card = show(offerCard());
 
     expect(card).toHaveAccessibleName(
-      "Crompton ceiling fan 1200 mm, ₹1,899, In stock, 1.2 km, " +
+      "Crompton ceiling fan 1200 mm, ₹1,899, Confirmed yesterday, In stock, " +
+        "Confirmed yesterday, 1.2 km, " +
         "Provider confirmed, Verified business",
     );
     expect(card).toHaveTextContent("Crompton · Hill Briz · Fans");
@@ -78,6 +79,27 @@ describe("an offer", () => {
       /^Stock not recently confirmed$/,
     );
     expect(card).not.toHaveTextContent("In stock");
+    // ST-066 U-8: the name says stale stock once, and never when it was last confirmed.
+    expect(card).toHaveAccessibleName(/Confirmed yesterday, Stock not recently confirmed, 1\.2 km/);
+  });
+
+  it("a stale price names the day it was last confirmed (ST-066, 01 §5.4)", () => {
+    const price = {
+      type: "FIXED",
+      amount: 1899,
+      confirmedAt: "2026-10-01T20:00:00Z",
+      freshness: "STALE",
+    };
+    expect(show(offerCard({ price }))).toHaveTextContent(
+      "₹1,899 · Last confirmed price (2 Oct 2026)",
+    );
+  });
+
+  it("an enquiry says nothing of a confirmation", () => {
+    const price = { type: "QUOTE", confirmedAt: "2026-12-09T08:00:00Z", freshness: "STALE" };
+    const card = show(offerCard({ price, stock: undefined }));
+    expect(card).toHaveTextContent("Price on enquiry");
+    expect(card).not.toHaveTextContent(/confirmed (price|yesterday)|Not recently/i);
   });
 
   it("says a stale price is, also when nobody knows since when", () => {
@@ -110,7 +132,8 @@ describe("a shop whose point was found from its address (ST-051 UX §12/§19)", 
     const card = show(offerCard({ distanceKm: 2.43, isLocationApproximate: true }));
 
     expect(card).toHaveAccessibleName(
-      "Crompton ceiling fan 1200 mm, ₹1,899, In stock, About 2.4 km, " +
+      "Crompton ceiling fan 1200 mm, ₹1,899, Confirmed yesterday, In stock, " +
+        "Confirmed yesterday, About 2.4 km, " +
         "Provider confirmed, Verified business",
     );
     expect(screen.getByText("~2.4 km")).toHaveAttribute("aria-hidden", "true");

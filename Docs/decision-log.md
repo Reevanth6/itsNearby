@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-073 ST-066: what a customer sees of a business's products and services   (2026-12-23)
+Status: APPROVED (by owner)
+Question: `Docs/design/ST-066-customer-offers.md` §9, five questions.
+Decision:
+1. A search card for a product or service opens its own page, with the business one tap further. 02 §4.1, SCR-MC-07's
+   entry and J01 step 7 say the business: this replaces them, on the web and Android.
+2. No search inside one shop's list in R0; again once a shop passes about 100 offers.
+3. A permanently closed business shows no list; an offer's page keeps the closed banner, with no price or stock.
+4. An unmanaged listing reads "Last confirmed price ({date})" and shows no stock line (01 §5.4's words over 02's).
+5. Android's slice (s3) is part of R0 and must be ready with it. (DEC-071, the same day, makes the 1 January pilot web
+   only, so s3 is for the public launch unless the owner says otherwise.)
+Rationale / citations: owner, 2026-12-23: "I agree with your recommendation. And android most be ready by Jan".
+Affects: ST-066; ST-035, ST-036 (the cards); 02 §4.1, SCR-MC-07, V2-LIF-03.1's stock words and J01, for ST-086.
+Revisit when: a real shop passes 100 offers.
 ## DEC-072 ST-086: the eight value conflicts are settled   (2026-12-23)
 Status: APPROVED (by owner, one answer per conflict, 2026-12-23)
 Question: The requirement documents disagree on eight values (ST-086). Which value does the product use?
@@ -28,7 +42,6 @@ Rationale / citations: owner, 2026-12-23: "Agree to all 4, but try to see if 1st
 Affects: the backlog's order; `Docs/launch-readiness.md`; DEC-061 (its "launch in days" isn't confirmed: Meta raises a
 new business's limit only after a verification it gives no time for); NFR-05 and NFR-11 until Kannada returns.
 Revisit when: 30 December (the pilot's go or no-go), or WhatsApp refuses or delays the verification.
-
 
 ## DEC-070 Promotions are a shop's own deals; the design's ten recommendations are taken   (2026-12-23)
 Status: APPROVED (by owner)
