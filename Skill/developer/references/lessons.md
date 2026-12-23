@@ -1430,3 +1430,18 @@ developer got wrong, and the check that would have caught it.
   when the lock is taken out of the code. *(ST-081 slice 2's break-checks: `Task.WhenAll` alone passed without the lock)*
 - **A test that says "not in the log" first proves that it hears the log.** Check: it asserts one line it expects. *(ST-081
   slice 2: the test host's level had silenced the requests)*
+- **A rule at the front door is also at the side doors.** Check: for each "only X may be Y", list every writer of the column
+  that says Y (grep it), and test one that isn't the obvious one. *(ST-064, 2026-12-23: a check at verification would have
+  left a verified shop free to add "Clinics & doctors")*
+- **Refuse before you ask for something.** Check: walk the client's calls in order, and refuse at the first that knows the
+  answer, above all before a person uploads papers. *(security review of ST-064 slice 0, C-1)*
+- **A message says only what its reader can do.** Check: for each "ask them to…" or "you can change it later", find the screen
+  that does it. *(same review, C-2, C-3)*
+- **Check that nobody else is building the story, not only that its numbers are free.** Check: before starting and again before
+  each commit, `git fetch`, then look for the story's id in every remote branch, open PR and worktree; push the claim on
+  the backlog first. *(ST-081, 2026-12-23: two sessions built it for a day)*
+- **A refusal says which one, also when it has no name.** Check: for each "one of its…" in a message, give the id, and a test
+  reads it. *(architect hook on ST-064 slice 0, 9f4768d7: a category since hidden stopped an approval and nothing said
+  which)*
+- **Text a client may show says which languages it has.** Check: an error whose detail holds data in one language says in its
+  comment that clients key on the code. *(same review)*

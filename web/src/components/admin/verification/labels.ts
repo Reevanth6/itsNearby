@@ -101,6 +101,9 @@ export const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
   "not-a-match": "That listing isn't a match for this business any more. Reload the case.",
   "already-claimed":
     "The claimant already has an open claim on that listing. Reject this one instead.",
+  "closed-category":
+    "This business is in a category we can't list yet, such as a clinic or a spa. Reject the claim, " +
+    "and say that we can't list this kind of business yet.",
   unavailable: "The service isn't answering. Try again in a moment.",
 };
 

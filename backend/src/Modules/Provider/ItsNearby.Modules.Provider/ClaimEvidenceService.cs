@@ -102,6 +102,7 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     public async Task<Result<ClaimDto>> SubmitAsync(Guid caller, Guid claimId, Guid correlationId,
         CancellationToken ct)
     {
+        var closedCategories = await dependencies.ClosedCategories.ReadAsync(ct);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var target = await connection.QuerySingleOrDefaultAsync<Guid?>(new CommandDefinition(
@@ -116,6 +117,9 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             """, new { claimId }, transaction, cancellationToken: ct));
         if (!ClaimStateMachine.CanMove(claim.Status, ClaimStatuses.Submitted, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
+        // ST-064: opening the claim refused it already; this is for a category added or closed since.
+        if (await closedCategories.RefusalOfBusinessAsync(connection, transaction, businessId, ct) is { } closed)
+            return Result<ClaimDto>.Fail(closed);
         var attachedTypes = (await connection.QueryAsync<string>(new CommandDefinition(
             "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @claimId",
             new { claimId }, transaction, cancellationToken: ct))).ToList();
@@ -287,4 +291,4 @@ public sealed class ClaimReviewOptions
 /// What <see cref="ClaimEvidenceService"/> needs besides its stores (CS-13: four parameters at most).
 /// </summary>
 public sealed record ClaimEvidenceDependencies(IIdGenerator Ids, IClock Clock, ClaimReviewOptions Review,
-    ClaimAudit Audit);
+    ClaimAudit Audit, ClosedCategories ClosedCategories);

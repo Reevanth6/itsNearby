@@ -97,6 +97,38 @@ describe("CategoryPicker after the UX review (U53)", () => {
     expect(screen.queryByText("Main category")).toBeNull();
   });
 
+  it("ST-064: finds a closed category with the reason and nothing to choose", async () => {
+    const clinics = {
+      ...tailoring("Clinics & doctors"),
+      id: "c-2",
+      slug: "c-2",
+      isClosedToBusinesses: true,
+    };
+    const open = { ...tailoring("Tailoring"), isClosedToBusinesses: false };
+    taxonomy.getCategories.mockResolvedValue({ status: "found", value: [clinics, open] });
+    await renderPicker();
+    const said = screen.getAllByRole("status").at(-1);
+    expect(said).toHaveTextContent("Clinics & doctors: We can't list this kind of business yet.");
+    expect(said).toHaveTextContent("please don't choose another category for it");
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: "Main category: Tailoring" })).toBeVisible();
+  });
+
+  it("ST-064: a category closed after it was chosen stays chosen", async () => {
+    await renderPicker();
+    await act(async () =>
+      fireEvent.click(screen.getByRole("radio", { name: "Main category: Tailoring" })),
+    );
+    taxonomy.getCategories.mockResolvedValue({
+      status: "found",
+      value: [{ ...tailoring("Tailoring"), isClosedToBusinesses: true }],
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find" })));
+    expect(screen.getByRole("radio", { name: "Main category: Tailoring" })).toBeChecked();
+    expect(screen.queryByText(/We can't list/)).toBeNull();
+  });
+
   it("re-names a chosen category in the new language; its KN box names its words", async () => {
     await renderPicker();
     await act(async () =>

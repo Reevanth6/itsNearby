@@ -33,7 +33,7 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 | 3 | **ST-095** Backups and a restore drill | yes | D1 had no story |
 | 3a | **ST-096** Hide Kannada: the language switch, `/kn` pages and Kannada text | yes | DEC-071: English only |
 | 4 | ST-066 A shop's products and services on its page | yes | Search shows them, but the shop's page doesn't (DEC-069) |
-| 5 | ST-064 Category rules: the credentials | yes | Offers are already refused in restricted and directory-only categories. The credential a category requires (a medical registration, RERA, FSSAI; 08 §5 Q2, Q5, Q8, Q9) is stored and not checked at verification. For the pilot, invite no one from those categories instead |
+| 5 | ST-064 Category rules: the credentials | yes | Offers are already refused in restricted and directory-only categories. The credential a category requires (a medical registration, RERA, FSSAI; 08 §5 Q2, Q5, Q8, Q9) is stored and not checked at verification. For the pilot these categories are closed to businesses (DEC-078); the check itself comes after it starts |
 | 6 | ST-081, trimmed: find a user or business, and suspend it | yes | Without it there is no way to stop a fraudulent listing or a stolen account. Feature flags and taxonomy editing can wait |
 | 7 | ST-082 and ST-090, the rest: alerts and the audit log | yes | D3, B4: an outage or a failed deletion must be noticed |
 | 8 | ST-088 Crash and error reporting | yes | App faults reach only the phone's own log today |
@@ -68,7 +68,7 @@ The slow ones first, as each holds up something above.
 3. **Penetration test:** book it for when staging runs (B1).
 4. **Play Store:** say whether the account is personal and when it was opened (item 13).
 5. **Hosting:** a DigitalOcean account with billing, and Cloudflare for the domain (item 2).
-6. **People:** the Grievance Officer is the product owner (DEC-078); the name, email and postal
+6. **People:** the Grievance Officer is the product owner (DEC-079); the name, email and postal
    address to publish come just before deployment (ask then: ST-084). Still needed: who moderates, answers
    support and is on call (C2, D5).
 7. **Pilot area:** the marketing plan proposes Jayanagar (OD-02, A8).

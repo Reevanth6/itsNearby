@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { CATEGORY_CLOSED } from "@/lib/category-closed";
 import type { ClaimsRefusal } from "@/lib/claims-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
@@ -61,7 +62,17 @@ export function ClaimsRefusalLine({ refusal, codes = {}, formFields = [], onRelo
       const isShownByForm =
         refusal.fields.length > 0 &&
         refusal.fields.every((item) => formFields.includes(item.field));
-      return isShownByForm ? null : <p role="alert">{t(locale, "err.GENERIC")}</p>;
+      if (isShownByForm) return null;
+      // ST-064: a claim on a business in a closed category; no change to the claim cures it.
+      if (refusal.fields.some((item) => item.code === CATEGORY_CLOSED)) {
+        return (
+          <div role="alert">
+            <p>{tp(locale, "wp.category.closed")}</p>
+            <SupportLink />
+          </div>
+        );
+      }
+      return <p role="alert">{t(locale, "err.GENERIC")}</p>;
     }
     case "signed-out":
       return (

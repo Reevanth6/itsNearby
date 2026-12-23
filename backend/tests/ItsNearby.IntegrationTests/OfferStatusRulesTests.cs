@@ -18,8 +18,8 @@ public sealed class OfferStatusRulesTests
 
     private static CategoryRules Rules(bool isStockTracked = true, string[]? priceTypes = null,
         bool isDirectoryOnly = false) =>
-        new(Guid.NewGuid(), "MIXED", priceTypes ?? ["FIXED", "QUOTE"], isStockTracked, isDirectoryOnly, false, false,
-            [], Windows);
+        new(Guid.NewGuid(), "Fans", "MIXED", priceTypes ?? ["FIXED", "QUOTE"], isStockTracked, isDirectoryOnly, false,
+            false, false, [], Windows);
 
     private static PublishFacts Facts(CategoryRules? rules = null, string kind = "PRODUCT", string price = "FIXED",
         string? stock = "IN_STOCK", DateTimeOffset? validUntil = null, DateTimeOffset? confirmedAt = null,
