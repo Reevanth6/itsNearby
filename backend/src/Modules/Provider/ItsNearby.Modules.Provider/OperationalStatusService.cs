@@ -106,6 +106,8 @@ public sealed class OperationalStatusService(IDbConnectionFactory database, Prov
         await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
             SELECT count(*)::int FROM provider.business_status_history
             WHERE business_id = @businessId AND dimension = @dimension AND occurred_at > now() - interval '1 day'
+              -- Staff's suspensions don't use up the owner's changes (ST-081 design §4).
+              AND to_status <> 'SUSPENDED' AND from_status IS DISTINCT FROM 'SUSPENDED'
             """, new { businessId, dimension = OperationalDimension }, transaction, cancellationToken: ct))
         >= dependencies.Options.OperationalStatus.ChangesPerDay
             ? TooManyChanges

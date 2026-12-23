@@ -112,7 +112,8 @@ public sealed class StaffFactorService(IDbConnectionFactory database, StepUpServ
 
     /// <summary>
     /// Checks a code on the locked factor and marks its step used, in the caller's transaction. A wrong code's count
-    /// is committed here, before the refusal; on success the caller commits.
+    /// is committed here, so <b>a failed outcome leaves the transaction ended</b>: the caller writes nothing before
+    /// this call and returns the failure at once. On success the caller commits.
     /// </summary>
     private async Task<Outcome<LiveFactor>> UseCodeAsync(DbScope scope, SignedInSession caller, string? code,
         string expectedStatus, CancellationToken ct)

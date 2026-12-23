@@ -13,7 +13,7 @@ namespace ItsNearby.Modules.Identity;
 /// </summary>
 public static class StaffFactorEndpoints
 {
-    /// <summary>Staff role, live session and consents, without the factor: only the three endpoints of the group use it.</summary>
+    /// <summary>Staff role, live session and consents, without the factor: only the group's three endpoints.</summary>
     internal const string EnrolmentPolicy = "staff-factor-enrolment";
 
     public static void Map(IEndpointRouteBuilder app)

@@ -209,7 +209,12 @@ public sealed class ConsentGateTests(PostgresFixture database)
         ["/v1/admin/auth/totp/enrolment", "/v1/admin/auth/totp/enrolment/confirm", "/v1/admin/auth/totp/verify"];
 
     /// <summary>03 §4.15 "A": a PLATFORM_ADMIN alone, not a MODERATOR (ST-081 design §2).</summary>
-    private static readonly string[] AdminOnly = ["/v1/admin/auth/totp/step-up"];
+    private static readonly string[] AdminOnly =
+    [
+        "/v1/admin/auth/totp/step-up", "/v1/admin/businesses/{id:guid}/suspend",
+        "/v1/admin/businesses/{id:guid}/reinstate", "/v1/admin/branches/{id:guid}/suspend",
+        "/v1/admin/branches/{id:guid}/reinstate"
+    ];
 
     private static string[] RolesFor(RouteEndpoint endpoint) => AdminOnly.Contains(endpoint.RoutePattern.RawText!)
         ? [StaffAccess.PlatformAdmin]

@@ -1652,7 +1652,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.11 | Templates: `GET/POST/PATCH /v1/admin/catalog-templates`, `POST /v1/admin/license-sources` | A | |
 | API-90.12 | Freshness: `GET/PUT /v1/admin/freshness-policies` | A | |
 | API-90.13 | Flags & entitlements: `GET /v1/admin/feature-flags`, `PATCH /v1/admin/feature-flags/{key}`, `GET/PUT /v1/admin/plans/{code}/features`, `POST /v1/admin/businesses/{id}/entitlements` | A + step-up | audited |
-| API-90.14 | Business enforcement: `POST /v1/admin/businesses/{id}/suspend`, `/reinstate`, `POST /v1/admin/branches/{id}/suspend` | A + step-up | `{ reasonCode, note }` |
+| API-90.14 | Business enforcement: `POST /v1/admin/businesses/{id}/suspend`, `/reinstate`, `POST /v1/admin/branches/{id}/suspend`, `/reinstate` | A + step-up `STAFF_ENFORCEMENT` (API-90.25), Idem | `{ reasonCode, note }`, note 10 to 1,000 characters; reinstate takes `If-Match`. `200 { id, status, version }`; `403 conflict_of_interest`, `422 invalid_state_transition` (ST-081, DEC-076) |
 | API-90.15 | Users: `GET /v1/admin/users?phone`, `POST /v1/admin/users/{id}/lock`, `/unlock`, `POST /v1/admin/role-assignments` (staff roles) | A + step-up | |
 | API-90.16 | Audit: `GET /v1/admin/audit-events?targetType&targetId&actorId&from&to&category` | A | read access itself audited |
 | API-90.17 | Ops: `GET /v1/admin/ops/dead-letters`, `POST /v1/admin/ops/dead-letters/{id}/replay`, `POST /v1/admin/ops/search-index/rebuild` `{ scope: ALL|BRANCH, id? }`, `GET /v1/admin/ops/queues` | A | |

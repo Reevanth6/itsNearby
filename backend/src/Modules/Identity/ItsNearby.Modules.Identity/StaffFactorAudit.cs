@@ -1,5 +1,6 @@
 using Dapper;
 using ItsNearby.Modules.Admin.Contracts;
+using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Logging;
 
@@ -77,7 +78,11 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
     public Task SteppedUpAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
         WriteAsync(scope, new AuditEntry(AuditActions.AuthStepUp, AuditCategories.Security, AuditTargets.Session,
             caller.SessionId, actors.CurrentUser(caller.UserId), actors.CurrentCorrelationId())
-        { Diff = new { kind = TotpKind } }, ct);
+        {
+            // The message step-up's kind is its purpose; this one's says the code came from the app (DEC-076). The
+            // app confirms one purpose alone, STAFF_ENFORCEMENT, which the reason code names.
+            ReasonCode = StepUpPurposes.StaffEnforcement, Diff = new { kind = TotpKind }
+        }, ct);
 
     /// <summary>A set-up still waiting, ended by its owner starting another.</summary>
     public Task ReplacedAsync(DbScope scope, SignedInSession caller, Guid factorId, CancellationToken ct) =>

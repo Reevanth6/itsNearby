@@ -7,7 +7,9 @@ This is the single place to see **what is done and what is pending**. Stories ar
 - **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md). What R0 needs and what can wait: [r0-launch-list.md](r0-launch-list.md) (DEC-071).
 - **R0 working order from 2026-12-23 (DEC-071), which comes before the order listed below:** ST-094, ST-084, ST-095,
   ST-096, ST-066, ST-064, ST-081 (find and suspend only), ST-082, ST-090, ST-088, ST-060, then ST-071 ("Report wrong
-  info" only), ST-083, ST-092, ST-087, ST-085. After the public launch: ST-061, ST-062, ST-063, ST-065, ST-070,
+  info" only), ST-083, ST-092, ST-087, ST-085. **Also before the pilot, after ST-081** (owner, 2026-12-23: "I want good
+  UX before launch"; "finish the staff tools first"): ST-097 (the web first, as the pilot is web only), then the rental
+  stories ST-110 to ST-114. After the public launch: ST-061, ST-062, ST-063, ST-065, ST-070,
   ST-072, ST-086.
 
 Last updated: 2026-12-11

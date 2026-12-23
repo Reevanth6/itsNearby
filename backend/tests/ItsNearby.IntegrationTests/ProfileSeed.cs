@@ -47,7 +47,7 @@ internal static class ProfileSeed
            'Taps, pipes and tanks since 1998.', 'FIRST_PARTY', 'VERIFIED', @verifiedAt, 'PUBLISHED', 'ACTIVE',
            'MANAGED', NULL, @Plumbing::uuid, 'https://sharma.example', gen_random_uuid(), NULL, @seededAt),
           (@SuspendedBusiness::uuid, 'Suspended Plumbing', NULL, NULL, 'st040-suspended', NULL, 'FIRST_PARTY',
-           'UNVERIFIED', NULL, 'PUBLISHED', 'SUSPENDED', 'MANAGED', 'Fraud check', @Plumbing::uuid, NULL, NULL, NULL,
+           'UNVERIFIED', NULL, 'PUBLISHED', 'ACTIVE', 'MANAGED', NULL, @Plumbing::uuid, NULL, NULL, NULL,
            @seededAt),
           (@HiddenBusiness::uuid, 'Hidden Plumbing', NULL, NULL, 'st040-hidden', NULL, 'FIRST_PARTY',
            'UNVERIFIED', NULL, 'HIDDEN', 'ACTIVE', 'MANAGED', NULL, @Plumbing::uuid, NULL, NULL, NULL, @seededAt),
@@ -57,6 +57,10 @@ internal static class ProfileSeed
           (@ClosedBusiness::uuid, 'Closed Plumbing', NULL, NULL, 'st040-closed', NULL, 'ADMIN_SEEDED',
            'UNVERIFIED', NULL, 'PUBLISHED', 'TEMPORARILY_CLOSED', 'UNMANAGED', NULL, @Plumbing::uuid, NULL, NULL,
            NULL, @seededAt);
+
+        UPDATE provider.businesses
+        SET operational_status = 'SUSPENDED', suspended_from_status = 'ACTIVE', suspension_reason = 'FRAUD'
+        WHERE id = @SuspendedBusiness::uuid;
 
         INSERT INTO provider.business_categories (business_id, category_id, is_primary)
         VALUES (@MainBusiness::uuid, @Plumbing::uuid, true), (@ClosedBusiness::uuid, @Plumbing::uuid, true);

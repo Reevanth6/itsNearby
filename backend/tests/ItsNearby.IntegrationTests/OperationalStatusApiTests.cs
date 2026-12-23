@@ -73,7 +73,7 @@ public sealed class OperationalStatusApiTests(PostgresFixture database) : Provid
 
     [Theory]
     [InlineData("operational_status = 'ACTIVE'")]
-    [InlineData("operational_status = 'SUSPENDED'")]
+    [InlineData("operational_status = 'SUSPENDED', suspended_from_status = 'ACTIVE'")]
     [InlineData("management_status = 'UNMANAGED'")]
     public async Task An_open_business_is_not_opened_again_and_staffs_states_are_refused(string businessState)
     {
