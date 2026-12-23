@@ -8,14 +8,15 @@ import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'claim_text.dart';
 
-/// SCR-MP-03's files: each one's type and the review's word on it, never the file or its
-/// reference (UX, S-4). While the claim is INFO_REQUESTED, a file added since the request has
-/// "Remove" (API-40.19b; design ST-054 §9.9), one at a time and never while [isBlocked] (a file on
-/// its way, a withdrawal sent) or offline. [onBusy] tells the screen a removal is on its way, so
-/// its reply never names the file. The list says "File removed" in its own line, under its title
-/// (the screen's line is out of sight here), and a refusal under its file; [onReRead] reads the
-/// claim again once a file went, when the claim changed, or when the answer was lost, and the
-/// removal stays on its way until that read ends, so a reply never sends a file already gone.
+/// SCR-MP-03's files: each one's type and the review's word on it, never the file or its reference
+/// (UX, S-4). While the claim takes files, for a reply or an appeal (ST-093), each file added for
+/// it reads "New" and has "Remove" (API-40.19b; design ST-054 §9.9), one at a time and never while
+/// [isBlocked] (a file on its way, a withdrawal sent) or offline. [onBusy] tells the screen a
+/// removal is on its way, so its reply never names the file. The list says "File removed" in its
+/// own line, under its title (the screen's line is out of sight here), and a refusal under its
+/// file; [onReRead] reads the claim again once a file went, when the claim changed, or when the
+/// answer was lost, and the removal stays on its way until that read ends, so a reply never sends
+/// a file already gone.
 class EvidenceList extends ConsumerStatefulWidget {
   const EvidenceList({
     super.key,
@@ -46,12 +47,22 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
   /// Why the last removal didn't go, under its file (UX N6: in the screen, announced).
   ({String evidenceId, String text})? _refusal;
 
+  /// A draft takes files too, on the web.
+  bool get _mayGetFiles => widget.claim.takesFiles || widget.claim.status == 'DRAFT';
+
+  /// "File removed" doesn't stand beside the next upload's "Added" (A-UX8).
+  @override
+  void didUpdateWidget(EvidenceList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isBlocked && !oldWidget.isBlocked) _result = '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
     final canRemove = !isOffline && !widget.isBlocked && _removingId == null;
-    final removable = widget.claim.filesSinceRequest.toSet();
+    final added = widget.claim.newFiles.toSet();
     final evidence = widget.claim.evidence;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +72,8 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
           child: Text(strings.mpClaimEvidenceTitle, style: Theme.of(context).textTheme.titleSmall),
         ),
         Semantics(container: true, liveRegion: true, child: Text(_result)),
-        if (evidence.isEmpty) Text(strings.mpClaimEvidenceNone),
+        if (evidence.isEmpty)
+          Text(_mayGetFiles ? strings.mpClaimEvidenceNone : strings.mpClaimEvidenceNoneKept),
         for (final item in evidence) ...[
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -69,11 +81,12 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
             title: Text(evidenceTypeText(strings, item.evidenceType)),
             subtitle: Text(
               [
+                if (added.contains(item.id)) strings.mpClaimFileNew,
                 evidenceStatusText(strings, item.status),
                 if (item.hasReference) strings.mpClaimGstinAdded,
               ].join(' · '),
             ),
-            trailing: removable.contains(item.id)
+            trailing: added.contains(item.id)
                 ? _RemoveButton(
                     typeText: evidenceTypeText(strings, item.evidenceType),
                     onPressed: canRemove ? () => _remove(item) : null,

@@ -37,6 +37,7 @@ const chain = vi.hoisted(() => ({
 vi.mock("./upload-chain", () => chain);
 
 const onReload = vi.fn();
+const onBusy = vi.fn<(isBusy: boolean) => void>();
 
 /** An upload the test ends, with the context it was given. */
 function heldUpload(mock: typeof chain.uploadEvidence | typeof chain.resumeEvidence) {
@@ -55,7 +56,7 @@ async function renderSection(claim: Claim = aClaim()) {
   return act(async () =>
     render(
       <ProviderLocaleProvider>
-        <EvidenceSection claim={claim} onReload={onReload} />
+        <EvidenceSection claim={claim} onReload={onReload} onBusy={onBusy} />
       </ProviderLocaleProvider>,
     ),
   );
@@ -85,6 +86,7 @@ function setOnline(isOnline: boolean) {
 
 beforeEach(() => {
   onReload.mockReset();
+  onBusy.mockReset();
   api.removeEvidence.mockReset();
   chain.uploadEvidence.mockReset();
   chain.resumeEvidence.mockReset();

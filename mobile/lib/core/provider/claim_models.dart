@@ -97,16 +97,22 @@ class ProviderClaim {
   /// The evidence types a file may be attached as: the documents, then the photo (UX U33).
   List<String> get attachableTypes => [for (final group in requiredEvidence) ...group.anyOf];
 
-  /// The files added since the latest information request, which a reply sends (API-40.22; the
-  /// web's `isRemovable`). Empty unless the claim is INFO_REQUESTED.
-  List<String> get filesSinceRequest {
-    if (status != 'INFO_REQUESTED') return const [];
-    final requestedAt = [
+  /// Whether files can be added now (API-40.19): for a reply, or for an appeal not yet sent
+  /// (ST-093, DEC-066). A draft's files are added on the web.
+  bool get takesFiles => status == 'INFO_REQUESTED' || (status == 'REJECTED' && isAppealable);
+
+  /// The files of the reply or the appeal being written: those added since the latest information
+  /// request, or since the rejection (`EvidenceRules.RoundStartedAtSql`; the web's `roundFiles`).
+  /// They are what it sends, what its "n of 5" counts and what can be removed. Empty when the
+  /// claim takes no files.
+  List<String> get newFiles {
+    if (!takesFiles) return const [];
+    final reachedAt = [
       for (final step in history)
-        if (step.status == 'INFO_REQUESTED') step.at,
+        if (step.status == status) step.at,
     ];
-    if (requestedAt.isEmpty) return const [];
-    final latest = requestedAt.reduce((last, at) => at.isAfter(last) ? at : last);
+    if (reachedAt.isEmpty) return const [];
+    final latest = reachedAt.reduce((last, at) => at.isAfter(last) ? at : last);
     return [
       for (final item in evidence)
         if (item.createdAt.isAfter(latest)) item.id,
@@ -155,7 +161,7 @@ class ClaimEvidence {
   /// A GSTIN was given with it; the GSTIN itself is never read back.
   final bool hasReference;
 
-  /// When it was attached: a reply sends those attached since the request.
+  /// When it was attached: a reply or an appeal sends those attached since its round began.
   final DateTime createdAt;
 }
 

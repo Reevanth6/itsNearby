@@ -148,6 +148,7 @@ export const englishClaims = {
   "wp.claim.appealFiles":
     "{count, plural, one {# new file goes} other {# new files go}} with your appeal.",
   "wp.claim.appealNoFiles": "No new files go with your appeal.",
+  "wp.claim.filesBusy": "Your files are being updated. You can send once that's done.",
   "wp.claim.appealTooShort": "Write at least 20 characters.",
   "wp.claim.appeal": "Send appeal",
   "wp.claim.approved": "We've confirmed you run this business.",
@@ -365,6 +366,7 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
   "wp.claim.appealFiles": englishClaims["wp.claim.appealFiles"],
   "wp.claim.appealNoFiles": englishClaims["wp.claim.appealNoFiles"],
+  "wp.claim.filesBusy": englishClaims["wp.claim.filesBusy"],
   "wp.claim.appealTooShort": "ಕನಿಷ್ಠ 20 ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಿರಿ.",
   "wp.claim.appeal": "ಮೇಲ್ಮನವಿ ಕಳುಹಿಸಿ",
   "wp.claim.approved": "ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ನಾವು ದೃಢಪಡಿಸಿದ್ದೇವೆ.",

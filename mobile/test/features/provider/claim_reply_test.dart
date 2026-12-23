@@ -152,4 +152,37 @@ void main() {
 
     expectFullWidthAction(tester, _send);
   });
+
+  testWidgets('S-12: a file gone elsewhere (400) reads the claim again and keeps the note', (
+    tester,
+  ) async {
+    final app = await openClaimScreen(
+      tester,
+      claim: requestedClaim(),
+      answers: {
+        respondPath(): (_) => const FakeResponse(400, {'code': 'validation_failed'}),
+      },
+    );
+    final readsBefore = claimReads(app);
+    await tester.enterText(_note, 'Here it is.');
+    await tapAndSettle(tester, _send);
+
+    expect(find.text("This claim has changed. Here's the latest."), findsOneWidget);
+    expect(claimReads(app), readsBefore + 1);
+    expect(tester.widget<TextField>(_note).controller!.text, 'Here it is.');
+  });
+
+  testWidgets('the same refusal with no file in the reply says why as it came', (tester) async {
+    await openClaimScreen(
+      tester,
+      claim: claimDetailJson(status: 'INFO_REQUESTED'),
+      answers: {
+        respondPath(): (_) => const FakeResponse(400, {'code': 'validation_failed'}),
+      },
+    );
+    await tester.enterText(_note, 'Here it is.');
+    await tapAndSettle(tester, _send);
+
+    expect(find.text('Something went wrong. Try again.'), findsOneWidget);
+  });
 }

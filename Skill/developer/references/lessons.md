@@ -1353,3 +1353,26 @@ developer got wrong, and the check that would have caught it.
   list what can start the wait (the parent's state, the row's own creation) and measure from the later one, with a
   test that adds a new row to an old parent and reads about 0. *(architect hook on ST-093 slice b, seen in ST-053
   e3b's merge, 2026-12-22: a file added on day 10 of an appeal window read as 10 days late)*
+- **A wait for a write ends with the read that shows it, however the write ended.** Check: list each way the write can
+  end (done, refused, cancelled, no answer, the read after it failing) and test that the action that depends on it
+  stays off until a read succeeds. *(security review of ST-093 slice a, 2026-12-22, S-7: a cancel during the attach
+  let an appeal go without a file the server had taken)*
+- **A form or a running call isn't a child of a lazy list.** Check: grep `ListView(` in a screen the diff adds a form
+  or an upload to; use a `SingleChildScrollView`, or keep the state in the screen, and test it scrolled far away and
+  back. *(same review, S-8: a lazy list disposed the form out of sight, which cancelled its upload)*
+- **A result is said where it can be seen.** Check: each place a screen sets its result line is one function that also
+  brings the line into sight, and the test uses `hitTestable()`, not only `findsOneWidget`. *(UX review of ST-093
+  slice a, 2026-12-22, A-UX3: one path scrolled to the top, the refused one didn't)*
+- **An error mapped from what is shown changes when the page does.** Check: a refusal's meaning is decided from what
+  was sent, when the answer comes, and a reload clears it, with a test that asserts no alert is left. *(same review,
+  A-UX4)*
+- **A screen that sends the person back keeps what they typed.** Check: for each "go back to…" line, a test types,
+  goes back, returns and finds the text. *(same review, A-UX1)*
+- **A break-check counts only from a passing baseline, one run at a time.** Check: the script runs the tests
+  unbroken first and stops if they fail, prints the names of the tests that fail, and never starts while another run
+  is on; afterwards the diff against a snapshot taken before it is empty. *(ST-093 slice a, 2026-12-23: a failing
+  baseline made every break look caught, and a stopped run left a broken line in the web's upload chain)*
+- **A rule for one screen holds on every screen that does the same thing.** Check: when a diff stops an action in some
+  state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
+  and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
+  appeal screen over it didn't)*
