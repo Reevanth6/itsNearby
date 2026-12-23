@@ -2,6 +2,14 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-077 PG and co-living are business listings; the UX design is guided by the owner during ST-097   (2026-12-23)
+Status: APPROVED (by owner, 2026-12-23: "PG and co living can be business listing. UX PART i will guide during the story")
+Question: 08 §5 Q5 (no individual property listings; PGs and hostels listed as businesses only) was open for ST-114. And ST-097 was waiting for the owner's design approval before code.
+Decision: (1) PG, hostel, co-living and service-apartment listings are business listings, as 08 §5 Q5 already says. ST-114 is unblocked for the listing itself. The registration credential rules still need the lawyer (launch item C1). (2) The UX revision (ST-097) is not gated on a separate design approval. The owner guides the design while the story is built.
+Rationale / citations: owner, 2026-12-23. Settles DEC-075's open questions 1 and 2 in part.
+Affects: ST-114 (BLOCKED → TODO); ST-097 (design approval moved into the story); ST-064 credential rules for PG and co-living.
+Revisit when: the lawyer's review (C1) changes the registration rules for PG or co-living businesses.
+
 ## DEC-076 ST-081: suspending a shop and locking a person   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-081-find-and-suspend.md` §9, and one change to DEC-051.
