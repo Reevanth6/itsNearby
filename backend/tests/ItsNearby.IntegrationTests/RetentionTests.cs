@@ -57,6 +57,20 @@ public sealed class RetentionTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Staff_look_ups_of_people_go_after_a_day()
+    {
+        // ST-081 design §3: they count the hour's limit; the audit row is the record.
+        var staff = await SeedUserAsync();
+        var gone = await SeedLookupAsync(staff, TimeSpan.FromHours(25));
+        var kept = await SeedLookupAsync(staff, TimeSpan.FromHours(23));
+
+        await RunIdentityPurgeAsync();
+
+        Assert.False(await ExistsAsync("identity.staff_user_lookups", gone));
+        Assert.True(await ExistsAsync("identity.staff_user_lookups", kept));
+    }
+
+    [Fact]
     public async Task Sessions_go_30_days_after_their_refresh_expiry()
     {
         // 05 §4: sessions/refresh tokens expiry + 30 d.
@@ -346,6 +360,15 @@ public sealed class RetentionTests(PostgresFixture database)
             INSERT INTO identity.otp_challenges (id, phone_e164, purpose, code_hash, channel, expires_at, created_at)
             VALUES (@id, @phone, 'LOGIN', '\x00'::bytea, 'SMS', @expiresAt, @createdAt)
             """, new { id, phone = AuthTestHost.NewPhone(), expiresAt = createdAt.AddMinutes(5), createdAt });
+        return id;
+    }
+
+    private async Task<Guid> SeedLookupAsync(Guid staffUserId, TimeSpan ago)
+    {
+        var id = Guid.CreateVersion7();
+        await ExecuteAsync("""
+            INSERT INTO identity.staff_user_lookups (id, staff_user_id, looked_up_at) VALUES (@id, @staffUserId, @at)
+            """, new { id, staffUserId, at = _clock.UtcNow - ago });
         return id;
     }
 

@@ -1,7 +1,7 @@
 # ST-081 Find and suspend: design (the part R0 needs)
 
 Status: APPROVED WITH CHANGES (architect and security-privacy, one combined review, 2026-12-23; all taken, §11). The
-owner agreed to §9 and to §4.1's change of DEC-051 (DEC-076). Slice 1 is built. Scope from DEC-071: find a business or a person, suspend and lock, and undo both. Requirements:
+owner agreed to §9 and to §4.1's change of DEC-051 (DEC-076). Slices 1 and 2 are built. Scope from DEC-071: find a business or a person, suspend and lock, and undo both. Requirements:
 OPS-01, OPS-01.1 to OPS-01.4, RPT-02.3, J04; 02 UX-AD-03, UX-AD-05, SCR-AD-13, SCR-AD-14; 03 API-90.14, API-90.15, SM-03,
 SM-04, ARC-05; DEC-040, DEC-053, DEC-056. **Not here, so ST-081's row stays open:** feature flags, taxonomy editing, the
 audit log viewer, staff roles from the console, and the rest of Business 360 (location and contact history, private
@@ -46,13 +46,13 @@ addresses).
 
 | Call | Who | Answer |
 |---|---|---|
-| `GET /v1/admin/businesses?q=` | staff | Up to 20 by name (trigram, 3 characters or more, `%` and `_` escaped) or id: id, name, locality, the statuses. A `q` that looks like a phone number is refused, so none reaches an address |
+| `GET /v1/admin/businesses?q=` | staff | Up to 20 by name (trigram, 3 characters or more, `%` and `_` escaped) or id: id, name, locality, the statuses. A `q` that looks like a phone number is refused; by then it is in the address, so the page checks before it sends (slice 3) |
 | `GET /v1/admin/businesses/{id}` | staff, no party to it | Names, also those before the last approved rename (DEC-056); the statuses and version; owners and creator (user id, masked phone, account status); every branch, archived included, with status, version and locality; open review flags; its status history with the staff's reason codes |
 | `POST /v1/admin/users/search` `{ phone }` | admin | The account of exactly that number, or nothing: id, masked phone, status, staff or not, created, its businesses with the role. **POST, not `GET ?phone`:** a number in an address ends up in logs and history |
 | `GET /v1/admin/users/{id}` | admin | The same, for a link from a business; also a `ROLE_GRANT_SKIPPED` (§6) |
 
 - Phones are always masked. A service-area branch shows its locality, never its private address (LOC-05).
-- Each phone search is one row in `admin_user_lookups` (migration 0068: staff id, found user id or null, time) and one
+- Each phone search is one row in `identity.staff_user_lookups` (migration 0068: staff id, found user id or null, time) and one
   `USER_LOOKED_UP` audit row, committed with the answer, also when nothing was found; never the number. At most 60 an hour for
   each staff member, counted under a lock per staff member; rows older than a day are deleted.
 - New read contracts: Identity gives Provider a business's owners; Provider gives Identity a user's business names.
@@ -105,6 +105,7 @@ addresses).
 ## 5. Locking a person
 
 `POST /v1/admin/users/{id}/lock`, `/unlock`, with the same guards and `{ reasonCode, note }`; `ACTIVE → LOCKED → ACTIVE`.
+Unlocking takes no `If-Match` either, unlike lifting a suspension: signing in raises the version of a locked account too.
 
 - **Locks:** the user row `FOR NO KEY UPDATE` (`FOR UPDATE` would deadlock with a session refresh), then, in a separate later
   statement, every session revoked. A refresh under way could still commit a session after that, so **unlocking revokes every
@@ -119,8 +120,11 @@ addresses).
 
 Approving one would make the business verified with nobody owning it: the role is skipped for an account that isn't active,
 and a later claim is told the business is taken. So `APPROVE` is refused under the lock with `409 claimant_not_active`, and the
-case shows the account's status. If someone is locked between an approval and the role's grant, their page shows
-`ROLE_GRANT_SKIPPED`, with a runbook step.
+case shows the account's status.
+
+**If someone is locked between an approval and the role's grant,** the grant is skipped (`ROLE_GRANT_SKIPPED`). Their page
+says `isOwnerRoleMissing`, and **unlocking them gives the role**, once: only for a verified business nobody owns, whose approved
+claim is theirs, and never to someone whose owner role was taken away. No runbook step is needed.
 
 ## 7. Web
 
@@ -180,3 +184,9 @@ Only a full admin can suspend: 01's role matrix already says so.
 | D-13: deletion and data rights while locked | §5 |
 | D-14 to D-19 LOW | §3, §4, §9 |
 | Follow-up, not this story: `DeletionProcessing` can deadlock with a refresh in the same way | the developer notes |
+
+### 11.1 Slice 2's code review (2026-12-23)
+
+`Docs/security/reviews/ST-081.md`, S-8 to S-14. What it changed here: a suspension's code, note and date are on the page, for
+the business and each branch (§3); unlocking gives a skipped owner role (§6); a role once held is still a conflict of
+interest (§2); resetting an authenticator ends what its codes bought (§2).

@@ -35,6 +35,14 @@ public sealed class ProviderRoles : IProviderRoles
             """, new { businessId, owner = ProviderRoleNames.Owner, active = RoleAssignmentStatus.Active },
             transaction, cancellationToken: ct));
 
+    public async Task<IReadOnlyList<Guid>> OwnersOfAsync(DbConnection connection, Guid businessId,
+        CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT user_id FROM identity.role_assignments
+            WHERE business_id = @businessId AND role = @owner AND status = @active ORDER BY user_id
+            """, new { businessId, owner = ProviderRoleNames.Owner, active = RoleAssignmentStatus.Active },
+            cancellationToken: ct))).ToList();
+
     public Task<bool> AnyWithoutOwnerAsync(DbConnection connection, DbTransaction? transaction,
         IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
         connection.ExecuteScalarAsync<bool>(new CommandDefinition("""

@@ -142,7 +142,7 @@ public sealed class BranchDocumentSourceTests(PostgresFixture database) : Branch
 
     [Theory]
     [InlineData("publication_status = 'HIDDEN'", null)]
-    [InlineData("operational_status = 'SUSPENDED'", null)]
+    [InlineData("operational_status = 'SUSPENDED', suspended_from_status = 'ACTIVE'", null)]
     [InlineData("operational_status = 'TEMPORARILY_CLOSED'", "TEMPORARILY_CLOSED")]
     public async Task A_business_no_longer_public_takes_its_branchs_document_and_a_closed_one_keeps_it(
         string businessChange, string? operationalStatus)

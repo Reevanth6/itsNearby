@@ -172,6 +172,22 @@ public static class AuditActions
     /// <summary>ST-053 slice b0b: a staff decision met a business no longer VERIFIED and dropped its rename.</summary>
     public const string BusinessRenameDropped = "BUSINESS_RENAME_DROPPED";
 
+    /// <summary>
+    /// ST-081 slice 2 (OPS-01.3, API-90.14): staff suspended a business or a branch, or lifted it (MODERATION).
+    /// </summary>
+    public const string BusinessSuspended = "BUSINESS_SUSPENDED";
+    public const string BusinessReinstated = "BUSINESS_REINSTATED";
+    public const string BranchSuspended = "BRANCH_SUSPENDED";
+    public const string BranchReinstated = "BRANCH_REINSTATED";
+
+    /// <summary>
+    /// API-90.15: an admin looked a phone number up (PRIVACY; who was found, never the number), and locked or unlocked
+    /// a person (SECURITY; how many sessions ended).
+    /// </summary>
+    public const string UserLookedUp = "USER_LOOKED_UP";
+    public const string UserLocked = "USER_LOCKED";
+    public const string UserUnlocked = "USER_UNLOCKED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -183,6 +199,7 @@ public static class AuditActions
         BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
-        BusinessRenameDropped, EvidenceRemoved
+        BusinessRenameDropped, EvidenceRemoved, BusinessSuspended, BusinessReinstated, BranchSuspended,
+        BranchReinstated, UserLookedUp, UserLocked, UserUnlocked
     };
 }

@@ -1,10 +1,10 @@
 using System.Text;
-using ItsNearby.SharedKernel;
 
-namespace ItsNearby.Modules.Provider;
+namespace ItsNearby.SharedKernel;
 
 /// <summary>
-/// A phone typed for the duplicate check (PROV-01.1), as the E.164 form branch contacts store: +91 and ten digits.
+/// A phone typed for the duplicate check (PROV-01.1) or a staff look-up (API-90.15), as the E.164 form branch contacts
+/// and accounts store: +91 and ten digits.
 /// Spellings of one number normalise to one value (security review ST-050 S-3; lesson: try a limit with other
 /// spellings): any digit script, full-width forms, spaces, dashes, a leading 0 or 91.
 /// </summary>
