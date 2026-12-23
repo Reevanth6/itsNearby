@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-072 ST-066: what a customer sees of a business's products and services   (2026-12-23)
+## DEC-073 ST-066: what a customer sees of a business's products and services   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-066-customer-offers.md` §9, five questions.
 Decision:
@@ -16,6 +16,13 @@ Decision:
 Rationale / citations: owner, 2026-12-23: "I agree with your recommendation. And android most be ready by Jan".
 Affects: ST-066; ST-035, ST-036 (the cards); 02 §4.1, SCR-MC-07, V2-LIF-03.1's stock words and J01, for ST-086.
 Revisit when: a real shop passes 100 offers.
+## DEC-072 ST-086: the eight value conflicts are settled   (2026-12-23)
+Status: APPROVED (by owner, one answer per conflict, 2026-12-23)
+Question: The requirement documents disagree on eight values (ST-086). Which value does the product use?
+Decision: (1) Live status durations: 1, 2, 4, 8, 12 or 24 hours; default 4 hours; maximum 24 hours (was 12 h in 01 §4.7; 2 h default in 01 and OD-07). (2) Free branches per account: 5 (neither 01 ENT-01's 50 nor 03 OD-12's 10). (3) Review photos: 3 per review (no change). (4) Import file: 10 MB and 5,000 rows (A-13 was 5 MB). (5) Search interpretation threshold: 0.7; below it, "Did you mean" is shown, never a silent reading (02 SRCH-03.2 was 0.6). (6) Freshness windows: stock 1 day, price 7 days, for every category group; service details (90 days) and reminders unchanged (01 §5.4 was stock 2–7 days, price 14–60 days). (7) Guest reports: 3 per day per device and 10 per day per IP (02 was 5 per device). (8) Free catalogue: 1,000 offers per branch (no change).
+Rationale / citations: owner answers in the 2026-12-23 session, one question per conflict, with examples. Backlog ST-086 row (8 value conflicts).
+Affects: ReqSec 00 (OD-07, A-13), ReqSec 01 (§4.7 expiry, §5.4 freshness table, ENT-01, OD-07, A-13), ReqSec 02 (SRCH-03.2, live-status duration, guest report limit), ReqSec 03 (OD-12 branch limit). Freshness at 1 day means stock is "stale" after 2 days; this hides more items from the in-stock filter. Live status 24 h is longer than the 12 h that 01 had. ST-086 stays open for its other items (the "list and map" wording, the other doc fixes).
+Revisit when: a pilot shows that 1-day stock freshness is too strict for providers, or that 5 free branches blocks a real chain.
 
 ## DEC-071 R0 goes in two steps, pilot then public; what waits; two missing stories; English only   (2026-12-23)
 Status: APPROVED (by owner)

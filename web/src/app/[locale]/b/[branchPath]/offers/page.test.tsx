@@ -47,7 +47,7 @@ describe("everything a business sells", () => {
     expect(reads.getBranchOffers).toHaveBeenCalledWith(branchId, "en");
   });
 
-  it("says when there is nothing, and when the business has closed (DEC-072)", async () => {
+  it("says when there is nothing, and when the business has closed (DEC-073)", async () => {
     reads.getBranchOffers.mockResolvedValue(offers(0));
     const { unmount } = render(await BranchOffers(props()));
     expect(screen.getByText("No products or services listed yet.")).toBeVisible();

@@ -1702,7 +1702,7 @@ Remove a story's section once its items are done.
 - **Anything fixed to the bottom of a phone** sets `--contact-bar-height` through `useBarRoom`; the page's padding and
   scroll padding follow it. One such bar a page: a second would overwrite the first's height. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
 - **Open for the story that makes a business UNMANAGED:** `PublicOfferCards.Counted` and Search's
-  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-072 item 4's "Last confirmed price
+  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-073 item 4's "Last confirmed price
   ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.
 - **Next answers an RSC request 200 even when its page is a 404**; test a 404's status on the HTML.
 - **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.

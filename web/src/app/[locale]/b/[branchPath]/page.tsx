@@ -66,7 +66,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
             pendingAction={action}
           />
         }
-        // DEC-072 item 3: nothing of a closed business is for sale.
+        // DEC-073 item 3: nothing of a closed business is for sale.
         offers={
           branch.operationalStatus !== "PERMANENTLY_CLOSED" && (
             <ProfileOffers
