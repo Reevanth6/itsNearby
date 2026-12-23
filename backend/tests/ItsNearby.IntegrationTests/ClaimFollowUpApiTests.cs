@@ -95,6 +95,47 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
     }
 
     [Fact]
+    public async Task A_claim_on_a_suspended_business_can_still_be_appealed()
+    {
+        // J04: every provider write is refused while a business is suspended, except an appeal.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "The licence names another shop.");
+        await SuspendBusinessOfAsync(claimId);
+
+        var appeal = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason });
+
+        Assert.Equal(HttpStatusCode.Created, appeal.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_claim_on_a_suspended_business_can_still_be_answered_and_withdrawn()
+    {
+        // ST-081 design §4.1: a claim already open goes on.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "INFO_REQUESTED", "More, please.", caseStatus: "WAITING_ON_CLAIMANT");
+        await SuspendBusinessOfAsync(claimId);
+
+        var answer = await host.PostAsync($"/v1/provider/claims/{claimId}/respond", claimant, new { note = "Here." });
+        var withdrawal = await host.PostAsync($"/v1/provider/claims/{claimId}/withdraw", claimant);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (answer.StatusCode, withdrawal.StatusCode));
+    }
+
+    /// <summary>The seeded business is written afresh for each test (InitializeAsync).</summary>
+    private async Task SuspendBusinessOfAsync(string claimId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            UPDATE provider.businesses SET operational_status = 'SUSPENDED'
+            WHERE id = (SELECT business_id FROM provider.claims WHERE id = @claimId::uuid)
+            """, new { claimId });
+    }
+
+    [Fact]
     public async Task A_rejected_claim_is_appealed_once_into_the_appeal_queue()
     {
         await using var host = new ProviderApiTestHost(database);

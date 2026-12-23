@@ -54,6 +54,7 @@ public sealed class OperationalStatusService(IDbConnectionFactory database, Prov
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var business = await AllowedBusinessAsync(connection, transaction, update, BusinessLock.ForUpdate, ct);
         if (business is null) return Result<BusinessOperationalStatusDto>.Fail(BusinessNotFound);
+        if (business.IsSuspended) return Result<BusinessOperationalStatusDto>.Fail(ProviderErrors.Suspended);
         if (business.Version != update.Version)
             return Result<BusinessOperationalStatusDto>.Fail(ProviderErrors.VersionConflict);
         var refusal = RefusalOf(business, change.Value)
@@ -81,13 +82,13 @@ public sealed class OperationalStatusService(IDbConnectionFactory database, Prov
     }
 
     /// <summary>
-    /// SM-03 on the locked row: staff alone set or lift SUSPENDED, nobody manages an UNMANAGED listing (D037), a
-    /// permanent closure is one-way for the owner (DEC-054 item 3), and an open business can't be opened again.
+    /// SM-03 on the locked row, not SUSPENDED (refused before the version is looked at): nobody manages an
+    /// UNMANAGED listing (D037), a permanent closure is one-way for the owner (DEC-054 item 3), and an open business
+    /// can't be opened again.
     /// </summary>
     private static Error? RefusalOf(ScopedBusiness business, OperationalStatusChange change)
     {
-        if (business.OperationalStatus == OperationalStatuses.Suspended
-            || business.ManagementStatus == ManagementStatuses.Unmanaged)
+        if (business.ManagementStatus == ManagementStatuses.Unmanaged)
             return Refused("This business's status can't be changed here. Contact support.");
         if (business.OperationalStatus == OperationalStatuses.PermanentlyClosed)
             return Refused("The business is marked permanently closed. Contact support to reopen it.");

@@ -848,10 +848,16 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-081 find and suspend (design, 2026-12-23)
+### ST-081 find and suspend (slice 1 of 3 built, 2026-12-23)
 
-- **A suspended business's owner can still write today** (found in the design review, D-1): contacts, hours, service areas,
-  branches and offers. Slice 1 blocks them (J04). Until then, don't rely on `SUSPENDED` to freeze anything.
+- **Slice 1 (built): a suspended business or branch takes no provider write** (J04, DEC-075): `422
+  invalid_state_transition` with `ProviderRefusals.Suspended`, checked under the locks. A write that locks through
+  `BranchAccess` or `OfferAccess` gets it for free; one that locks a business by itself checks `ScopedBusiness.IsSuspended`.
+- **A new `/v1/provider` write endpoint fails `Every_provider_write_endpoint_is_named_as_refused_or_open`** until it is
+  named there: as refused, with a call in `SuspendedProviderWriteTests` or `SuspendedOfferWriteTests`, or as open.
+- **Nothing suspends yet but SQL:** staff's endpoints are slice 2. **Don't suspend a real business before slice 3:** the web
+  still offers its buttons, and hiding a branch (`BranchPublication.tsx`, `isMaybeDone`) takes the refusal for "already
+  hidden" and says that something else changed.
 - **Follow-up:** `DeletionProcessing` takes the user row `FOR UPDATE` and then deletes sessions, while a refresh holds the
   session and needs the user row for its foreign key: they can deadlock. `FOR NO KEY UPDATE` avoids it.
 
@@ -2106,8 +2112,8 @@ Remove a story's section once its items are done.
     PUBLISHED branch, so that test grants its creator OWNER first. Move it to the base class when it changes next.
   - **A raw SQL `UPDATE` of a branch in a test moves its `version`** (`platform.touch_row`): read the branch again
     before sending `If-Match`.
-  - **An owner may archive a branch staff SUSPENDED** (DEC-051 item 4, owner 2026-12-17). ST-081's Business 360
-    must show an archived branch's history, including its suspension (DEC-053).
+  - **An owner can't archive a branch staff SUSPENDED** (DEC-075, which replaced DEC-051 item 4). ST-081's Business 360
+    still shows an archived branch's history (DEC-053).
   - **A re-save of the same service areas still sends `BranchUpdated`** (`serviceAreas`): the coverage is rebuilt
     and compared nowhere. The reindex it causes is idempotent; contacts compare before and after.
   - **`Error.Errors`** (SharedKernel) puts a 03 §4.2 `errors[]` of `{field, code, message}` in problem+json only

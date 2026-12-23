@@ -71,19 +71,6 @@ public sealed class BranchLocationWaitTests(PostgresFixture database) : BranchRe
     }
 
     [Fact]
-    public async Task A_suspended_shop_moved_far_waits_too()
-    {
-        await using var host = Host();
-        var shop = await PublishedShopAsync(host);
-        await ExecuteAsync("UPDATE provider.branches SET status = 'SUSPENDED' WHERE id = @id", shop.BranchId);
-
-        var moved = await ProviderApiTestHost.JsonAsync(await MoveFarAsync(host, shop));
-
-        Assert.Equal("MOVED_FAR", ReviewReasonOf(moved));
-        Assert.True((await FlagsAsync(shop.BranchId)).HasPendingPoint);
-    }
-
-    [Fact]
     public async Task While_a_point_waits_a_name_patch_keeps_it_and_a_new_locality_alone_is_refused()
     {
         // F10: a patch's defaults come from the public row, so only a new publicLocation replaces what waits.

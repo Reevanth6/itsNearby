@@ -22,11 +22,19 @@ public static class ProviderPermissions
     public const string CatalogStockConfirm = "catalog.stock.confirm";
 }
 
+/// <summary>What more than one module tells a provider in the same words.</summary>
+public static class ProviderRefusals
+{
+    /// <summary>J04 (ST-081 design §4.1): the same for every reason, which staff alone see (D-12).</summary>
+    public const string Suspended = "This business is suspended. Contact support.";
+}
+
 /// <summary>
 /// A branch as an offer write needs it (ST-060 design §10): its ids from the branch row, never from the request
 /// (S-1); its status; its business's verification and management; and whether the caller's access comes from a role
 /// or from being the creator of a never-published draft nobody owns (S-13). Catalog refuses a role holder's writes to
-/// a business that isn't VERIFIED and MANAGED (S-14); the creator's path is S-13's.
+/// a business that isn't VERIFIED and MANAGED (S-14); the creator's path is S-13's. It refuses everyone's writes while
+/// <paramref name="IsSuspended"/>: staff suspended the branch or its business (J04, ST-081 design §4.1).
 /// </summary>
 public sealed record CatalogBranch(
     Guid BranchId,
@@ -34,7 +42,8 @@ public sealed record CatalogBranch(
     string BranchStatus,
     string BusinessVerificationStatus,
     string BusinessManagementStatus,
-    bool IsDraftCreator);
+    bool IsDraftCreator,
+    bool IsSuspended);
 
 /// <summary>
 /// Provider's permission check for Catalog (ARC-02.1, ST-060 design §10, security review S-1). Each reads on the

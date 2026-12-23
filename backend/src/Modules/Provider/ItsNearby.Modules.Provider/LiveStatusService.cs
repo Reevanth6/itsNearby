@@ -66,7 +66,7 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        // A clear works in any business state, so a status left from before a closure can still be taken down.
+        // A clear works in any state, so a status left from before a closure or a suspension can still be taken down.
         var locked = await LockAsync(new BranchWrite(connection, transaction, target.BranchId, target.Caller),
             new LockRequest(businessId.Value, target.Precondition, IsClearing: true), ct);
         if (!locked.IsSuccess) return Result<bool>.Fail(locked.Error);
@@ -120,15 +120,16 @@ public sealed class LiveStatusService(IDbConnectionFactory database, BranchAcces
     {
         var locked = await access.LockAnyVersionAsync(write.Connection, write.Transaction,
             BranchLockTarget.Shared(write.Caller, write.BranchId, request.BusinessId,
-                ProviderPermissions.BranchStatusSet),
-            ct);
-        if (locked is null) return Result<BranchWrite>.Fail(ProviderErrors.BranchNotFound);
+                ProviderPermissions.BranchStatusSet) with
+            { ChecksSuspensionItself = true }, ct);
+        if (!locked.IsSuccess) return Result<BranchWrite>.Fail(locked.Error);
         if (!await MatchesAsync(write, request.Precondition, ct))
             return Result<BranchWrite>.Fail(LiveStatusTags.Changed);
-        var business = locked.Business;
-        var isShown = business.ManagementStatus == ManagementStatuses.Managed
-                      && business.OperationalStatus == OperationalStatuses.Active;
-        return request.IsClearing || isShown
+        if (request.IsClearing) return Result<BranchWrite>.Ok(write);
+        if (locked.Value.IsSuspended) return Result<BranchWrite>.Fail(ProviderErrors.Suspended);
+        var business = locked.Value.Business;
+        return business.ManagementStatus == ManagementStatuses.Managed
+               && business.OperationalStatus == OperationalStatuses.Active
             ? Result<BranchWrite>.Ok(write)
             : Result<BranchWrite>.Fail(NotShown);
     }

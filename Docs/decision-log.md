@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-075 ST-081: suspending a shop and locking a person   (2026-12-23)
+Status: APPROVED (by owner)
+Question: `Docs/design/ST-081-find-and-suspend.md` §9, and one change to DEC-051.
+Decision:
+1. A suspended owner sees one message, whatever the reason: "itsNearby has suspended this business. Customers can't see
+   it. Contact support."
+2. Locking a person leaves their shops visible; staff suspend a shop separately.
+3. Staff confirm a suspension or a lock with their authenticator app's code, not a code by message.
+4. An owner can no longer archive a branch that staff suspended. This replaces DEC-051 item 4.
+Rationale / citations: owner, 2026-12-23: "Yes to all", on the recommendations. (1) Leaving the reason out only for fraud
+would itself say "fraud". (3) With the day's messages used up (DEC-074) or the provider down, nobody could suspend.
+(4) Archiving deletes the private address and clears the review flags, which staff may need.
+Affects: ST-081; 01 §1.3, API-90.14 and API-90.15 (the step-up), SM-04's "any → ARCHIVED", for ST-086.
+Revisit when: the pilot's first suspension, or an owner asks why and support can't answer.
+
 ## DEC-073 ST-066: what a customer sees of a business's products and services   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-066-customer-offers.md` §9, five questions.
@@ -371,7 +386,7 @@ Decision:
 2. **Fixed reason codes:** unpublish `TEMPORARILY_CLOSED`, `UPDATING_DETAILS`, `OTHER`; archive
    `CLOSED_PERMANENTLY`, `MOVED`, `DUPLICATE`, `OTHER`. Audited; no free text.
 3. **The phone flag doesn't block publishing;** a location under review still does (design §5).
-4. **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
+4. *(Replaced by DEC-075 item 4.)* **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
    SM-04's "any → ARCHIVED" stands as built. The archived rows stay as history for staff (PROV-04.3).
 Rationale / citations: owner, 2026-12-17, on the recommendations. API-40.13, API-40.14, SM-04, 01 §4.5, ST-083.
 Affects: ST-051 slice 4 (design §16), ST-083 (publishes unclaimed listings unverified), ST-053 and ST-054 (the

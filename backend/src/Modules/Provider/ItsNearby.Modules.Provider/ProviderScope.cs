@@ -11,7 +11,11 @@ namespace ItsNearby.Modules.Provider;
 /// slice a2: API-40.12 and API-40.15).
 /// </summary>
 public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string VerificationStatus, string PublicationStatus,
-    string ManagementStatus, string OperationalStatus, int Version);
+    string ManagementStatus, string OperationalStatus, int Version)
+{
+    /// <summary>J04: staff suspended the business; only they lift it (SM-03).</summary>
+    public bool IsSuspended => OperationalStatus == OperationalStatuses.Suspended;
+}
 
 /// <summary>The <c>businesses.publication_status</c> value the creator rule reads (03 §3.2).</summary>
 public static class BusinessPublicationStatuses
