@@ -1353,6 +1353,10 @@ developer got wrong, and the check that would have caught it.
   list what can start the wait (the parent's state, the row's own creation) and measure from the later one, with a
   test that adds a new row to an old parent and reads about 0. *(architect hook on ST-093 slice b, seen in ST-053
   e3b's merge, 2026-12-22: a file added on day 10 of an appeal window read as 10 days late)*
+- **A cache's limit is proven past its end, not only inside it.** Check: for each cache with a stated age, a test asks
+  once after the limit and finds the new answer on the **first** read; a stand-in for a library's cache copies what
+  its source does with an expired entry. *(BUG-023, architect review of ST-066, 2026-12-23: `unstable_cache` answers
+  with an expired entry of any age, and the stand-in never expired one)*
 - **A wait for a write ends with the read that shows it, however the write ended.** Check: list each way the write can
   end (done, refused, cancelled, no answer, the read after it failing) and test that the action that depends on it
   stays off until a read succeeds. *(security review of ST-093 slice a, 2026-12-22, S-7: a cancel during the attach

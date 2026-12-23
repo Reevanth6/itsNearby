@@ -11,6 +11,8 @@ import { timeoutSignal } from "@/lib/timeout";
 // - One answer per URL for 5 minutes, whoever asks: unstable_cache keyed on the path and query
 //   only. A fetch that sets a per-visitor header would be cached per visitor (architect review
 //   §11), so the fetch inside is no-store.
+// - Never older than that: unstable_cache answers with an expired entry of any age and refreshes it
+//   behind, so an answer carries when it was read, and an old one is read again first (BUG-023).
 // - The visitor's address goes to the API so guest limits apply per visitor, read only from the
 //   header the trusted edge sets (WEB_CLIENT_IP_HEADER); without that setting nothing is forwarded
 //   (security review S-2). The visitor whose request misses the cache is the one charged.
@@ -40,17 +42,33 @@ export type GuestRead = {
 
 class UnavailableError extends Error {}
 
+type TimedAnswer<T> = { answer: Lookup<T>; readAt: number };
+
+/** An answer with when it was asked for, so its age never leaves out the time it took. */
+async function timed<T>(reading: Promise<Lookup<T>>): Promise<TimedAnswer<T>> {
+  const readAt = Date.now();
+  return { answer: await reading, readAt };
+}
+
+const isExpired = ({ readAt }: TimedAnswer<unknown>) =>
+  Date.now() - readAt >= GUEST_READ_REVALIDATE_SECONDS * 1000;
+
 /** A guest GET through the shared 5-minute cache; an unavailable answer is never cached. */
 export async function guestRead<T>(read: GuestRead): Promise<Lookup<T>> {
   const url = `${read.path}${queryString(read.params ?? {})}`;
   const forwardedFor = await visitorAddress();
-  const cachedRead = unstable_cache(
-    () => fetchAsGuest<T>(url, forwardedFor, read.isNotFoundAnAnswer),
-    ["guest-read", url],
-    { revalidate: GUEST_READ_REVALIDATE_SECONDS, tags: read.tags },
-  );
+  // One read an attempt: the page waits for the same one that refreshes the cache behind it.
+  let reading: Promise<TimedAnswer<T>> | undefined;
+  const readOnce = () =>
+    (reading ??= timed(fetchAsGuest<T>(url, forwardedFor, read.isNotFoundAnAnswer)));
+  // "2": an entry stored before BUG-023's fix holds no time, so its key is left behind.
+  const cachedRead = unstable_cache(readOnce, ["guest-read-2", url], {
+    revalidate: GUEST_READ_REVALIDATE_SECONDS,
+    tags: read.tags,
+  });
   try {
-    return await cachedRead();
+    const cached = await cachedRead();
+    return (isExpired(cached) ? await readOnce() : cached).answer;
   } catch (error) {
     console.warn(
       "Guest read failed",
