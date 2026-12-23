@@ -121,17 +121,15 @@ public sealed class BranchPublicationApiTests(PostgresFixture database) : Branch
     [Theory]
     [InlineData("UPDATE provider.businesses SET publication_status = 'HIDDEN' WHERE id = @id", true,
         "business_not_publishable")]
-    [InlineData("UPDATE provider.businesses SET operational_status = 'SUSPENDED' WHERE id = @id", true,
-        "business_not_publishable")]
     [InlineData("UPDATE provider.businesses SET verification_status = 'REVOKED' WHERE id = @id", true,
         "business_not_verified")]
-    [InlineData("UPDATE provider.branches SET status = 'SUSPENDED' WHERE id = @id", false, "branch_not_publishable")]
     [InlineData("DELETE FROM provider.service_areas WHERE branch_id = @id", false, "service_area_missing")]
     [InlineData("UPDATE provider.branch_contacts SET is_public = false WHERE branch_id = @id", false,
         "public_phone_missing")]
     public async Task Each_check_is_made_under_the_locks(string change, bool onTheBusiness, string code)
     {
-        // States staff or other stories set: suspension, a revoked verification, a location under review (§5).
+        // States staff or other stories set (a suspension is SuspendedProviderWriteTests'): a revoked
+        // verification, a location under review (§5).
         await using var host = Host();
         var ready = await ReadyBranchAsync(host);
         await ExecuteAsync(change, onTheBusiness ? ready.BusinessId : ready.BranchId);

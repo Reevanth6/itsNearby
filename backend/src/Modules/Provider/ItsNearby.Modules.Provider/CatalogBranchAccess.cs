@@ -48,7 +48,8 @@ public sealed class CatalogBranchAccess(ProviderScope scope) : ICatalogBranchAcc
             new ScopeCheck(found.Caller, business, found.Branch.Id, permission, found.Branch.Status), ct);
         return answer.IsAllowed
             ? new CatalogBranch(found.Branch.Id, business.Id, found.Branch.Status, business.VerificationStatus,
-                business.ManagementStatus, answer.IsDraftCreator)
+                business.ManagementStatus, answer.IsDraftCreator,
+                business.SuspendsWritesTo(found.Branch))
             : null;
     }
 }

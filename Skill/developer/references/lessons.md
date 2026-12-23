@@ -1417,3 +1417,7 @@ developer got wrong, and the check that would have caught it.
   "directions", and find each behind the same test as the actions. *(same review, W2-U3)*
 - **Importing a helper into a server page is proven by the build.** Check: run `pnpm build` before calling a new page
   done. *(ST-066 s2: `isText` brought the browser's session with it; 3,991 unit tests passed)*
+- **A rule added to several services is checked in the same place in each, and raced in each.** Check: list every service
+  that takes its own lock; for each, a test where the write waits for the change, and one at a stale version. *(security
+  review of ST-081 slice 1, 2026-12-23: two of five told the stale version before the suspension, and one of five was
+  raced)*

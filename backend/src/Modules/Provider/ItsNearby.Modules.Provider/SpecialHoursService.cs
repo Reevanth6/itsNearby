@@ -50,13 +50,13 @@ public sealed class SpecialHoursService(IDbConnectionFactory database, BranchAcc
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var locked = await access.LockAnyVersionAsync(connection, transaction, LockOf(target, businessId.Value), ct);
-        if (locked is null) return Result<SpecialHoursAdded>.Fail(ProviderErrors.BranchNotFound);
+        if (!locked.IsSuccess) return Result<SpecialHoursAdded>.Fail(locked.Error);
         var write = new BranchWrite(connection, transaction, target.BranchId, target.Caller);
         var refusal = await RefusalAsync(write, checkedRow.Value, today, ct);
         if (refusal is not null) return Result<SpecialHoursAdded>.Fail(refusal);
         var row = await InsertAsync(write, checkedRow.Value, ct);
-        var version = await RecordAsync(write, locked, new BranchAudit(AuditActions.SpecialHoursChanged,
-            locked.Business.Id, new { status = SpecialHoursChanges.Created, kind = row.Kind }), ct);
+        var version = await RecordAsync(write, locked.Value, new BranchAudit(AuditActions.SpecialHoursChanged,
+            locked.Value.Business.Id, new { status = SpecialHoursChanges.Created, kind = row.Kind }), ct);
         await transaction.CommitAsync(ct);
         return Result<SpecialHoursAdded>.Ok(new SpecialHoursAdded(row, version));
     }
@@ -70,7 +70,10 @@ public sealed class SpecialHoursService(IDbConnectionFactory database, BranchAcc
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var locked = await access.LockAnyVersionAsync(connection, transaction, LockOf(target, businessId.Value), ct);
-        if (locked is null) return Result<int>.Fail(NotFound);
+        // A 404 is this endpoint's own, the same for a missing branch and missing special hours; any other refusal
+        // (a suspension) is said as it came.
+        if (!locked.IsSuccess)
+            return Result<int>.Fail(locked.Error.Code == ErrorCodes.NotFound ? NotFound : locked.Error);
         var write = new BranchWrite(connection, transaction, target.BranchId, target.Caller);
         var row = await connection.QuerySingleOrDefaultAsync<SpecialHoursRow>(new CommandDefinition("""
             SELECT id, date_from AS dateFrom, date_to AS dateTo, kind FROM provider.branch_special_hours
@@ -80,8 +83,8 @@ public sealed class SpecialHoursService(IDbConnectionFactory database, BranchAcc
         var today = OpeningHours.LocalDate(dependencies.Clock.UtcNow);
         if (row.DateTo < today) return Result<int>.Fail(PastRow);
         var change = await EndOrDeleteAsync(write, row, today, ct);
-        var version = await RecordAsync(write, locked, new BranchAudit(AuditActions.SpecialHoursChanged,
-            locked.Business.Id, new { status = change, kind = row.Kind }), ct);
+        var version = await RecordAsync(write, locked.Value, new BranchAudit(AuditActions.SpecialHoursChanged,
+            locked.Value.Business.Id, new { status = change, kind = row.Kind }), ct);
         await transaction.CommitAsync(ct);
         return Result<int>.Ok(version);
     }

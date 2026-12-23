@@ -116,7 +116,7 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         return Result<ProviderBusinessDto>.Ok(answer);
     }
 
-    /// <summary>Security S-15: staff alone lift a suspension; a permanent closure is one-way for the owner.</summary>
+    /// <summary>Security S-15: a permanent closure is one-way for the owner.</summary>
     public static readonly Error NotEditable = new(ErrorCodes.InvalidStateTransition,
         "This business can't be changed here. Contact support.", StatusCodes.Status422UnprocessableEntity);
 
@@ -127,8 +127,10 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         if (row is null || !await scope.AllowsAsync(connection, transaction,
                 new ScopeCheck(update.Caller, row.ToScoped(), null, ProviderPermissions.BusinessProfileEdit), ct))
             return Result<PlannedChange>.Fail(BusinessNotFound);
+        if (row.OperationalStatus == OperationalStatuses.Suspended)
+            return Result<PlannedChange>.Fail(ProviderErrors.Suspended);
         if (row.Version != update.Version) return Result<PlannedChange>.Fail(ProviderErrors.VersionConflict);
-        if (row.OperationalStatus is OperationalStatuses.Suspended or OperationalStatuses.PermanentlyClosed)
+        if (row.OperationalStatus == OperationalStatuses.PermanentlyClosed)
             return Result<PlannedChange>.Fail(NotEditable);
 
         var current = row.Fields();

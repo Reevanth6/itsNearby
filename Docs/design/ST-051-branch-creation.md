@@ -537,6 +537,9 @@ on one branch (the lock). Unit tests for the request rules and the GeoJSON check
   | `serviceAreas` | `service_area_missing` | a SERVICE_AREA_ONLY or HYBRID branch with no service area |
   | `publicLocation` | `location_under_review` | `location_review_reason` is set (§5; cleared by staff in slice 5) |
 
+  Since ST-081 slice 1, a suspended business or branch is refused before this list, with one sentence and no `errors[]`
+  (J04); the two rows stay for API-40.6b's `publishBlockers`.
+
   Hours missing is a warning, `hours_missing`, in the answer's `warnings`. `Error` gains an optional `errors` list
   that problem+json writes only when set, so no other answer changes. Publishing a branch that is already
   PUBLISHED changes nothing and answers 200.

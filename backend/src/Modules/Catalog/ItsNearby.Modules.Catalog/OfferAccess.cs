@@ -55,8 +55,9 @@ public sealed class OfferAccess(IDbConnectionFactory database, ICatalogBranchAcc
         string permission, CancellationToken ct) => access.CheckAsync(connection, caller, branchId, permission, ct);
 
     /// <summary>
-    /// The locked check (design §10, §14): still allowed and, under <see cref="ManagementRule.RequiresManaged"/>, a
-    /// role holder's business VERIFIED and MANAGED (S-14). A draft's creator is governed by the creator rule (S-13).
+    /// The locked check (design §10, §14): still allowed, not suspended by staff whatever the rule (J04) and, under
+    /// <see cref="ManagementRule.RequiresManaged"/>, a role holder's business VERIFIED and MANAGED (S-14). A draft's
+    /// creator is governed by the creator rule (S-13).
     /// </summary>
     public async Task<Result<CatalogBranch>> LockAsync(OfferWrite write, Guid branchId, string permission,
         ManagementRule rule, CancellationToken ct)
@@ -64,6 +65,7 @@ public sealed class OfferAccess(IDbConnectionFactory database, ICatalogBranchAcc
         var branch = await access.LockAsync(write.Connection, write.Transaction, write.Caller, branchId, permission,
             ct);
         if (branch is null) return Result<CatalogBranch>.Fail(CatalogErrors.NotFound);
+        if (branch.IsSuspended) return Result<CatalogBranch>.Fail(CatalogErrors.SuspendedBusiness);
         return rule == ManagementRule.AnyManagement || branch.IsDraftCreator || IsVerifiedAndManaged(branch)
             ? Result<CatalogBranch>.Ok(branch)
             : Result<CatalogBranch>.Fail(CatalogErrors.Unmanaged);
