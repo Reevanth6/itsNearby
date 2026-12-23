@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ContactActions } from "@/components/profile/ContactActions";
+import { ProfileOffers } from "@/components/profile/ProfileOffers";
 import { ProfileView } from "@/components/profile/ProfileView";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Lookup } from "@/lib/api";
@@ -11,6 +12,7 @@ import { profileActionOf } from "@/lib/profile-action";
 import { categoryName, getPublicBranch, namesOf, type PublicBranch } from "@/lib/profile-api";
 import { localBusinessJsonLd } from "@/lib/profile-json-ld";
 import { isProfileIndexable } from "@/lib/profile-robots";
+import { offersPreviewOf } from "@/lib/public-offers";
 import { absoluteUrl, pageAlternates, siteUrl } from "@/lib/site";
 
 type SearchParam = string | string[] | undefined;
@@ -63,6 +65,18 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
             isPermanentlyClosed={branch.operationalStatus === "PERMANENTLY_CLOSED"}
             pendingAction={action}
           />
+        }
+        // DEC-071 item 3: nothing of a closed business is for sale.
+        offers={
+          branch.operationalStatus !== "PERMANENTLY_CLOSED" && (
+            <ProfileOffers
+              locale={lookup.locale}
+              preview={offersPreviewOf(branch.offersPreview)}
+              name={namesOf(branch, lookup.locale).name}
+              listPath={`/${lookup.locale}${canonicalPath}/offers`}
+              now={Date.now()}
+            />
+          )
         }
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd) }} />

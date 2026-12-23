@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   approximateDistanceText,
   confirmedAtText,
-  confirmedText,
+  dateText,
+  priceConfirmedText,
+  stockConfirmedText,
   distanceText,
   priceRangeText,
   relativeTime,
@@ -80,18 +82,40 @@ describe("stock (01 §3.3)", () => {
   it("says nothing for an unknown status", () => expect(stock("UNKNOWN", "STALE")).toBeNull());
 });
 
-describe("when it was confirmed (UX-DS-02, UX-DS-03)", () => {
+describe("when it was confirmed (UX-DS-02, UX-DS-03, 01 §5.4)", () => {
+  const fixed = {
+    type: "FIXED",
+    amountInr: 100,
+    maxAmountInr: null,
+    unit: null,
+    minHours: null,
+  } as const;
   it.each([
     ["2026-12-08T11:00:00Z", "FRESH", "Confirmed 2 days ago"],
-    ["2026-12-09T11:00:00Z", "AGING", "Confirmed yesterday"],
+    ["2026-12-09T11:00:00Z", "AGING", "Confirmed yesterday – may have changed"],
     ["2026-12-10T09:30:00Z", "FRESH", "Confirmed 2 hours ago"],
     ["2026-12-10T11:59:00Z", "FRESH", "Confirmed now"],
-    ["2026-12-08T11:00:00Z", "STALE", "Not recently confirmed"],
+    // 01:30 the next day in India.
+    ["2026-12-08T20:00:00Z", "STALE", "Last confirmed price (9 Dec 2026)"],
     [null, "STALE", "Not recently confirmed"],
     [null, "FRESH", null],
     ["soon", "FRESH", null],
   ] as const)("%s, %s", (confirmedAt, freshness, text) => {
-    expect(confirmedText("en", { confirmedAt, freshness }, NOW)).toBe(text);
+    expect(priceConfirmedText("en", { ...fixed, confirmedAt, freshness }, NOW)).toBe(text);
+    // A stock says the same, but a stale one says so in place of its status.
+    const stock = { status: "IN_STOCK", confirmedAt, freshness } as const;
+    expect(stockConfirmedText("en", stock, NOW)).toBe(freshness === "STALE" ? null : text);
+  });
+
+  it.each(["FRESH", "AGING", "STALE"] as const)("a quote says nothing: %s", (freshness) => {
+    const quote = { type: "QUOTE", confirmedAt: "2026-12-08T11:00:00Z", freshness } as const;
+    expect(priceConfirmedText("en", quote, NOW)).toBeNull();
+  });
+
+  it("a day alone is India's, and nothing when it can't be told", () => {
+    expect(dateText("en", "2026-12-14T18:29:59Z")).toBe("14 Dec 2026");
+    expect(dateText("en", null)).toBeNull();
+    expect(dateText("en", "soon")).toBeNull();
   });
 
   it("a time ahead of this device's clock is now", () => {

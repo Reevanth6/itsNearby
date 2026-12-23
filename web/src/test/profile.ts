@@ -36,6 +36,7 @@ export function storefront(overrides: Partial<PublicBranch> = {}): PublicBranch 
     managementStatus: "MANAGED",
     operationalStatus: "OPERATIONAL",
     lastUpdatedAt: "2026-12-10T08:00:00Z",
+    offersPreview: [],
     ...overrides,
   };
 }

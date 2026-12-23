@@ -6,44 +6,64 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 // fixtures of stub-api.mjs, where the service-area plumber has localities only.
 
 const serviceAreaProfile = "/b/ravi-plumbing-0193b000-0000-7000-8000-0000000000cc";
+/** A shop that became a service area; the API still sends its old address (ST-066 design §7). */
+const movedShop = "/b/shop-4-0193b000-0000-7000-8000-0000000000e4";
 /** A category page lists the service-area plumber next to storefronts (cards carry no point). */
-const scannedPages = [serviceAreaProfile, "/c/plumbers", "/c/plumbers/jayanagar"].flatMap(
-  (path) => [`/en${path}`, `/kn${path}`],
-);
+const scannedPages = [
+  serviceAreaProfile,
+  `${serviceAreaProfile}/offers`,
+  movedShop,
+  `${movedShop}/offers`,
+  "/c/plumbers",
+  "/c/plumbers/jayanagar",
+].flatMap((path) => [`/en${path}`, `/kn${path}`]);
 
 const leaks: { what: string; pattern: RegExp }[] = [
-  // Bengaluru's latitudes and longitudes with 3 or more decimals.
-  { what: "a coordinate", pattern: /\b(1[23]|7[78])\.\d{3,}/ },
+  // Bengaluru's latitudes and longitudes with 3 or more decimals, not a moment's seconds
+  // ("T09:41:12.713Z").
+  { what: "a coordinate", pattern: /(?<!:\d\d:)\b(1[23]|7[78])\.\d{3,}/ },
   { what: "a point's field", pattern: /"(lat|lon|latitude|longitude|geo|publicLocation)"/ },
   { what: "an address", pattern: /addressText|streetAddress|PostalAddress|4th Main|9th Block/ },
+  { what: "the provider's own stock facts", pattern: /SKU-PRIVATE|"sku"|"quantity"|4321/ },
   { what: "a dialer link", pattern: /tel:/i },
   { what: "a phone number", pattern: /\+91|"telephone"|(?<![\d.])[6-9]\d{9}(?!\d)/ },
 ];
 
 /** The page as the server sends it to a browser, and its RSC payload for a client navigation. */
-async function served(request: APIRequestContext, path: string): Promise<string[]> {
+async function served(request: APIRequestContext, path: string, status = 200): Promise<string[]> {
   const html = await request.get(path);
   const payload = await request.get(path, { headers: { RSC: "1" } });
-  expect(html.status(), path).toBe(200);
+  expect(html.status(), path).toBe(status);
+  // Next answers a payload 200 whatever its page is.
   expect(payload.status(), `${path} (RSC)`).toBe(200);
   return [await html.text(), await payload.text()];
 }
 
+const leaksIn = (body: string) =>
+  leaks
+    .map(({ what, pattern }) => ({ what, match: pattern.exec(body)?.[0] }))
+    .filter(({ match }) => match !== undefined);
+
 for (const path of scannedPages) {
   test(`${path} sends no point, address or phone to a guest`, async ({ request }) => {
-    for (const body of await served(request, path)) {
-      const found = leaks
-        .map(({ what, pattern }) => ({ what, match: pattern.exec(body)?.[0] }))
-        .filter(({ match }) => match !== undefined);
-      expect(found, path).toEqual([]);
-    }
+    for (const body of await served(request, path)) expect(leaksIn(body), path).toEqual([]);
   });
 }
+
+test("a list of a business that isn't public is a 404 that says nothing of it", async ({
+  request,
+}) => {
+  const path = "/en/b/any-0193b000-0000-7000-8000-00000000dead/offers";
+  for (const body of await served(request, path, 404)) expect(leaksIn(body)).toEqual([]);
+});
 
 test("the scanned pages show the plumber they are about", async ({ page }) => {
   await page.goto(`/en${serviceAreaProfile}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ravi Plumbing");
   await expect(page.getByText("Jayanagar, JP Nagar, BTM Layout", { exact: false })).toBeVisible();
+
+  await page.goto(`/en${serviceAreaProfile}/offers`);
+  await expect(page.getByRole("heading", { level: 2, name: "Leak repair" })).toBeVisible();
 
   await page.goto("/en/c/plumbers");
   await expect(page.getByRole("link", { name: "Ravi Plumbing", exact: true })).toBeVisible();

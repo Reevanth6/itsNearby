@@ -7,10 +7,11 @@ type ServerApi = typeof import("./server-api");
 const API = "http://localhost:5080";
 
 /**
- * A stand-in for Next's data cache: one entry per key, thrown results not kept, like
- * unstable_cache.
+ * A stand-in for Next's data cache: one entry per key, thrown results not kept, and an entry past
+ * `revalidate` answered as it is, whatever its age, while the work runs behind it, like
+ * unstable_cache (Next 15, `unstable-cache.js`: "return stale immediately"; BUG-023).
  */
-const cacheEntries = new Map<string, unknown>();
+const cacheEntries = new Map<string, { value: unknown; storedAt: number }>();
 const cacheOptions: unknown[] = [];
 let requestHeaders: Headers;
 let serverApi: ServerApi;
@@ -18,11 +19,17 @@ let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
 vi.mock("next/cache", () => ({
   unstable_cache:
-    (work: () => Promise<unknown>, keyParts: string[], options: unknown) => async () => {
+    (work: () => Promise<unknown>, keyParts: string[], options: { revalidate: number }) =>
+    async () => {
       cacheOptions.push(options);
       const key = keyParts.join("|");
-      if (!cacheEntries.has(key)) cacheEntries.set(key, await work());
-      return cacheEntries.get(key);
+      const refresh = async () =>
+        void cacheEntries.set(key, { value: await work(), storedAt: Date.now() });
+      const entry = cacheEntries.get(key);
+      if (entry === undefined) await refresh();
+      else if (Date.now() - entry.storedAt >= options.revalidate * 1000)
+        void refresh().catch(() => undefined);
+      return (entry ?? cacheEntries.get(key))!.value;
     },
 }));
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
@@ -57,6 +64,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -92,6 +100,14 @@ describe("guest reads", () => {
     fetchMock.mockResolvedValue(json(404, { code: "not_found" }));
 
     expect(await serverApi.guestRead(branchRead)).toEqual({ status: "notFound" });
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps no 404, so made-up ids fill no cache (ST-066 S-7)", async () => {
+    fetchMock.mockResolvedValueOnce(json(404, {})).mockResolvedValueOnce(json(200, { id: "b" }));
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "notFound" });
+    expect(cacheEntries.size).toBe(0);
+    expect(await serverApi.guestRead(branchRead)).toMatchObject({ status: "found" });
   });
 
   it("treats a list's 404 as a broken API", async () => {
@@ -120,6 +136,50 @@ describe("guest reads", () => {
       value: { id: "b-1" },
     });
     expect(console.warn).toHaveBeenCalledWith("Guest read failed", branchRead.path, "status 503");
+  });
+});
+
+// BUG-023, DEC-041: a page is at most 5 minutes old, however long nobody asked for it.
+describe("an answer past its 5 minutes", () => {
+  const MINUTE = 60_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    fetchMock.mockResolvedValueOnce(json(200, { price: 2499 }));
+  });
+
+  it("is still the cached one just before, read once", async () => {
+    await serverApi.guestRead(branchRead);
+    vi.advanceTimersByTime(5 * MINUTE - 1);
+    expect(await serverApi.guestRead(branchRead)).toEqual({
+      status: "found",
+      value: { price: 2499 },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("is read again, once, before the first visitor sees it", async () => {
+    await serverApi.guestRead(branchRead);
+    vi.advanceTimersByTime(14 * 24 * 60 * MINUTE);
+    fetchMock.mockImplementation(async () => json(200, { price: 1999 }));
+    const now = { status: "found", value: { price: 1999 } };
+    expect(await serverApi.guestRead(branchRead)).toEqual(now);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await serverApi.guestRead(branchRead)).toEqual(now);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("says not found at once for what was removed meanwhile", async () => {
+    await serverApi.guestRead(branchRead);
+    vi.advanceTimersByTime(5 * MINUTE);
+    fetchMock.mockImplementation(async () => json(404, {}));
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "notFound" });
+  });
+
+  it("is unavailable, never old, when the API doesn't answer", async () => {
+    await serverApi.guestRead(branchRead);
+    vi.advanceTimersByTime(5 * MINUTE);
+    fetchMock.mockImplementation(async () => json(503, {}));
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "unavailable" });
   });
 });
 

@@ -10,6 +10,7 @@ import { displayPhone, spokenPhone } from "@/lib/phone";
 import type { ProfileAction } from "@/lib/profile-action";
 import type { LocationType } from "@/lib/profile-api";
 import { signInHref } from "@/lib/returnTo";
+import { useBarRoom } from "./use-bar-room";
 import { useBranchContacts } from "./use-branch-contacts";
 
 export type ContactActionsProps = {
@@ -35,13 +36,14 @@ export function ContactActions(props: ContactActionsProps) {
   // A closed branch reads no contacts and runs no pending action (SCR-MC-07, DEC-034).
   const contacts = useBranchContacts(props.branchId, !props.isPermanentlyClosed);
   usePendingAction(props, contacts.status === "ready" ? contacts.links : null);
+  const bar = useBarRoom();
   // The banner says calls and directions are off (SCR-MC-07; DEC-034 keeps the data, the page hides
   // the buttons).
   if (props.isPermanentlyClosed) return null;
 
   const label = format(t(props.locale, "a11y.contactBar"), { name: props.name });
   return (
-    <div className="contact-bar" role="group" aria-label={label}>
+    <div ref={bar} className="contact-bar" role="group" aria-label={label}>
       {contacts.status === "sign-in" && <GuestActions {...props} />}
       {contacts.status === "ready" && <SignedInActions {...props} links={contacts.links} />}
     </div>

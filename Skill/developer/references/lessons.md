@@ -1376,3 +1376,14 @@ developer got wrong, and the check that would have caught it.
   state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
   and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
   appeal screen over it didn't)*
+- **"None" is said only when the answer says none.** Check: where a parser leaves out items it can't read, "empty" and
+  "see all" are decided from what was sent, and a test sends only unreadable items. *(UX and security reviews of ST-066
+  s1, 2026-12-23, W1-U5 and S-8: an unreadable answer read as "No products or services listed yet")*
+- **A cache never keeps an answer that a made-up address can ask for.** Check: for each cache keyed by an id from the
+  URL, a test asks for an unknown id and finds the cache empty. *(security review of ST-066 s1, S-7)*
+- **Something fixed over the page leaves room for scrolling, for its real height and for the keyboard.** Check: an e2e at
+  200 % text finds the last line, and a link reached by Tab, clear of it (WCAG 2.4.11). *(UX review of ST-066 s1, W1-U1)*
+- **A list that grows handles a page with nothing new.** Check: tests for a page of repeats, with and without more after
+  it: no count is said, and focus isn't lost with the button. *(same review, W1-U3)*
+- **A page whose read fails is still a page.** Check: its test finds the h1, a title and a way on (Try again, back).
+  *(same review, W1-U6)*

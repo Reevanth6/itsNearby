@@ -1,0 +1,50 @@
+import { format, t, type Locale } from "@/lib/i18n";
+import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
+import type { PublicOffer } from "@/lib/public-offers";
+import { dateText, stockText } from "@/lib/result-text";
+import { PriceFact, StockFact } from "../OfferFacts";
+import { IsolatedList } from "../PriceLine";
+
+type OfferCardProps = {
+  ref?: React.Ref<HTMLHeadingElement>;
+  locale: Locale;
+  offer: PublicOffer;
+  now: number;
+  /** The heading's level under its section: 3 on the profile, 2 on the list. */
+  level: 2 | 3;
+};
+
+/**
+ * One product or service of a business (ST-066 design §3, SCR-MC-07): its title, brand and model,
+ * price, stock and how long it is listed, each provider text isolated (S-84).
+ */
+export function OfferCard({ ref, locale, offer, now, level }: OfferCardProps) {
+  const Heading = level === 2 ? "h2" : "h3";
+  const kind = [offer.brand, offer.model].filter((text) => text !== null);
+  const stock = offer.stock === null ? null : stockText(locale, offer.stock);
+  const until = dateText(locale, offer.validUntil);
+  return (
+    <li className="result offer-card">
+      <Heading ref={ref} tabIndex={ref === undefined ? undefined : -1}>
+        <bdi>{offer.title}</bdi>
+      </Heading>
+      {kind.length > 0 && (
+        <p className="muted">
+          <IsolatedList texts={kind} separator=" · " />
+        </p>
+      )}
+      <PriceFact
+        words={offerPriceText(locale, cardPriceInput(offer.price))}
+        price={offer.price}
+        locale={locale}
+        now={now}
+      />
+      {offer.stock !== null && stock !== null && (
+        <StockFact text={stock} stock={offer.stock} locale={locale} now={now} />
+      )}
+      {until !== null && (
+        <p className="muted">{format(t(locale, "offer.listedUntil"), { date: until })}</p>
+      )}
+    </li>
+  );
+}

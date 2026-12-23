@@ -54,6 +54,83 @@ function branch(overrides) {
   };
 }
 
+// Its seconds look like a latitude, so every run proves the scanner tells them apart.
+const daysAgo = (days) =>
+  new Date(Date.now() - days * 86_400_000).toISOString().replace(/:[\d.]+Z$/, ":12.713Z");
+
+/** ST-066: an offer card of API-21.1's preview and API-21.2's list. */
+function offer(number, overrides = {}) {
+  return {
+    id: `0193b000-0000-7000-8000-0000000f${String(number).padStart(4, "0")}`,
+    title: `Tap ${String(number).padStart(2, "0")}`,
+    categoryId: plumbers.id,
+    brand: "Jaquar",
+    model: `J-${number}`,
+    price: {
+      type: "FIXED",
+      amount: 100 * number,
+      currency: "INR",
+      confirmedAt: daysAgo(2),
+      freshness: "FRESH",
+    },
+    stock: { status: "IN_STOCK", confirmedAt: daysAgo(2), freshness: "FRESH" },
+    images: [],
+    ...overrides,
+  };
+}
+
+const MARKUP = "</script><script>window.hacked=1</script>";
+
+/** The storefront's 22 offers: each freshness, a quote, and names that must break and be text. */
+const storefrontOffers = [
+  offer(1, {
+    title: "Thermostaticshowermixervalveassembly",
+    price: {
+      type: "STARTING_AT",
+      amount: 299,
+      maxAmount: 999,
+      unit: "squarefootinstalled",
+      currency: "INR",
+      confirmedAt: daysAgo(9),
+      freshness: "AGING",
+    },
+    validUntil: "2027-03-31T18:29:59Z",
+  }),
+  offer(2, {
+    price: { type: "FIXED", amount: 450, confirmedAt: "2026-09-01T08:00:00Z", freshness: "STALE" },
+    stock: { status: "IN_STOCK", confirmedAt: "2026-09-01T08:00:00Z", freshness: "STALE" },
+  }),
+  offer(3, { price: { type: "QUOTE", currency: "INR", freshness: "STALE" }, stock: undefined }),
+  // Markup and a right-to-left override in every text of the provider's: only ever text (S-10).
+  offer(4, {
+    title: `Bad title ${MARKUP}`,
+    brand: `Bad brand ${MARKUP}`,
+    model: `Bad model ${MARKUP}`,
+    price: {
+      type: "FIXED",
+      amount: 5,
+      unit: `Bad unit \u202e${MARKUP}`,
+      currency: "INR",
+      freshness: "STALE",
+    },
+  }),
+  ...Array.from({ length: 18 }, (_, index) => offer(index + 5)),
+];
+const OFFERS_PAGE = 20;
+
+/** Two offers of the service area, one with all that must never be sent, as an API bug would. */
+const serviceAreaOffers = [
+  offer(51, {
+    title: "Leak repair",
+    stock: { status: "IN_STOCK", quantity: 4321, confirmedAt: null, freshness: "FRESH" },
+    addressText: "9th Block private",
+    publicLocation: { lat: 12.9111, lon: 77.5999 },
+    contacts: [{ kind: "PHONE", value: "+919812345678" }],
+    sku: "SKU-PRIVATE-1",
+  }),
+  offer(52, { title: "Tap fitting", stock: undefined }),
+];
+
 const branches = new Map([
   [
     storefrontId,
@@ -67,6 +144,7 @@ const branches = new Map([
       locationType: "STOREFRONT",
       publicLocation: { lat: 12.9254, lon: 77.5936, addressText: "12, 4th Main, Jayanagar" },
       directionsAvailable: true,
+      offersPreview: storefrontOffers.slice(0, 10),
     }),
   ],
   [
@@ -87,6 +165,7 @@ const branches = new Map([
       // phone in a guest answer. The privacy scanner proves the pages drop them (LOC-05, S-1).
       publicLocation: { lat: 12.9111, lon: 77.5999, addressText: "9th Block private" },
       contacts: [{ kind: "PHONE", value: "+919812345678", isPrimary: true }],
+      offersPreview: serviceAreaOffers,
     }),
   ],
   [
@@ -102,6 +181,26 @@ const branches = new Map([
     }),
   ],
 ]);
+
+/** ST-066: shops in each state of the offers' pages, in no list, search or sitemap. */
+const shop = (number, name, overrides) => {
+  const id = `0193b000-0000-7000-8000-0000000000e${number}`;
+  const of = { id, slug: `shop-${number}`, name, businessName: name, locationType: "STOREFRONT" };
+  return [id, branch({ ...of, directionsAvailable: true, offersPreview: [], ...overrides })];
+};
+const shops = new Map([
+  shop(1, "Empty Shop"),
+  shop(2, "Closed Shop", { operationalStatus: "PERMANENTLY_CLOSED" }),
+  // A shop that became a service area, its old address still in the answer (design §7).
+  shop(4, "Moved Shop", {
+    locationType: "SERVICE_AREA_ONLY",
+    serviceArea: { summary: "Jayanagar", localityNames: ["Jayanagar"] },
+    publicLocation: { lat: 12.9111, lon: 77.5999, addressText: "9th Block private" },
+    offersPreview: serviceAreaOffers,
+  }),
+  shop(3, "Unmanaged Shop", { managementStatus: "UNMANAGED", offersPreview: undefined }),
+]);
+const UNREADABLE_SHOP = "0193b000-0000-7000-8000-0000000000e3";
 
 function providerCard(found, distanceKm) {
   return {
@@ -189,9 +288,19 @@ function answerOf(url) {
     }));
     return [200, { items, nextCursor: null }];
   }
+  const offersMatch = /^\/v1\/branches\/([^/]+)\/offers$/.exec(url.pathname);
+  if (offersMatch) {
+    const all = { [storefrontId]: storefrontOffers, [serviceAreaId]: serviceAreaOffers };
+    if (offersMatch[1] === UNREADABLE_SHOP) return [503, { status: 503 }];
+    const offers = shops.get(offersMatch[1])?.offersPreview ?? all[offersMatch[1]];
+    if (offers === undefined) return notFound();
+    const nextCursor = offers.length > OFFERS_PAGE ? "page-2" : null;
+    return [200, { items: offers.slice(0, OFFERS_PAGE), nextCursor }];
+  }
   const branchMatch = /^\/v1\/branches\/([^/]+)$/.exec(url.pathname);
   if (branchMatch) {
-    const found = branches.get(decodeURIComponent(branchMatch[1]));
+    const id = decodeURIComponent(branchMatch[1]);
+    const found = branches.get(id) ?? shops.get(id);
     return found ? [200, found] : notFound();
   }
   return [503, { status: 503, code: "dependency_unavailable" }];

@@ -231,3 +231,27 @@ Architect, security, UX and product owner: each APPROVE WITH CHANGES, no blocker
 | P-1: Q1 changes 02 and J01 | §9 |
 | P-5, P-6 | §2, §8 |
 | Architect's Q3 and Q4 | §4: the sitemap is a follow-up; labels come from the category read |
+
+## 11. Slice s1 as built (web: the profile's section and the list, 2026-12-23)
+
+1. **The section (`ProfileOffers`, `OfferCard`)** is passed into `ProfileView` under the hours. `offersPreviewOf` checks
+   the answer: a card of another shape is left out, but **what was sent** decides "See all" and "nothing listed", and an
+   answer that can't be read says so. The section is drawn on the server, so "2 days ago" is right when the page is asked
+   for; no client code comes with it.
+2. **The list (`…/offers`, `OfferList`)**: the first 20 from the server, then 20 on a tap. Focus goes to the first card
+   added, or the last one when nothing new came and the button goes. A failed page's button says "Try again". The page
+   says when the business is closed or unmanaged, and keeps its heading and a way on when a read fails.
+3. **One set of words (`priceConfirmedText`, `stockConfirmedText`, `OfferFacts`)** for the search card and these. The
+   search card's spoken name now says each fact's freshness.
+4. **`guestRead` keeps no 404**, for every page (S-7), brought forward from s2: §6's reason holds for the list too.
+5. **The contact bar (U-5, brought forward from s2):** `useBarRoom` gives the page the bar's real height as its room and
+   as its scroll padding, so neither the last line nor a focused link is under it.
+6. **Found by the layout tests:** the site header ran past 360 px in Kannada at 200 % text; it wraps now, on every page.
+7. **Q4 waits for the API:** `PublicOfferCards.Counted` leaves out a confirmation from before a management change, so
+   an unmanaged listing would read "Not recently confirmed", not "Last confirmed price ({date})". No story makes a
+   business with offers UNMANAGED yet; the one that does sends the date (developer notes).
+8. **Reviews:** UX (W1-U1 to U11) and security (S-7 to S-11, `Docs/security/reviews/ST-066.md`), both APPROVE WITH
+   CHANGES; all taken.
+9. **Tests:** unit and page tests at 100 %; `profile-offers.spec.ts` (the journey, axe on each state in both languages
+   and colour schemes, 360 px at 200 % text, the bar as guest and signed in) and `privacy.spec.ts` (the list, a shop that
+   became a service area, a 404).

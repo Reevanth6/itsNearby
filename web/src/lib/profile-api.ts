@@ -44,6 +44,8 @@ export type PublicBranch = {
   managementStatus: "MANAGED" | "UNMANAGED";
   operationalStatus: OperationalStatus;
   lastUpdatedAt: string;
+  /** Up to 10 offer cards, checked by `publicOffersOf` before they are drawn (ST-066). */
+  offersPreview?: unknown;
 };
 
 /**
