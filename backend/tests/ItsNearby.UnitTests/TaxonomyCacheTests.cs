@@ -268,7 +268,8 @@ public sealed class TaxonomyCacheTests : IDisposable
                 AreReviewsEnabled = true,
                 ReviewDimensions = [],
                 ArePromotionsAllowed = true,
-                AreBatchesAllowed = false
+                AreBatchesAllowed = false,
+                IsClosedToBusinesses = false
             };
             FreshnessRow[] defaultFreshness =
             [

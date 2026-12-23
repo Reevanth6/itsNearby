@@ -27,6 +27,8 @@ export type Category = {
   cluster: string | null;
   hasChildren: boolean;
   iconUrl: string | null;
+  /** ST-064: no business can enter it yet. Absent from the previous API, which means open. */
+  isClosedToBusinesses?: boolean;
 };
 
 /** DEC-010 `GET /v1/category-clusters` item, named in the requested language. */

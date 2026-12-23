@@ -4,9 +4,12 @@ namespace ItsNearby.Modules.Taxonomy;
 
 public sealed record ItemsResponse<T>(IReadOnlyList<T> Items);
 
-/// <summary>API-20.6 item, unchanged from 03.</summary>
-public sealed record CategoryItem(
-    Guid Id, string Slug, string Name, string Kind, string? Cluster, bool HasChildren, string? IconUrl);
+/// <summary>
+/// API-20.6 item. <c>IsClosedToBusinesses</c> (ST-064, additive) lets a shop's category picker say that this kind of
+/// business can't be listed yet; customers browse it all the same.
+/// </summary>
+public sealed record CategoryItem(Guid Id, string Slug, string Name, string Kind, string? Cluster, bool HasChildren,
+    string? IconUrl, bool IsClosedToBusinesses);
 
 /// <summary>DEC-010 `GET /v1/category-clusters` item.</summary>
 public sealed record ClusterItem(string Code, string Name, bool IsRestricted);
@@ -26,7 +29,8 @@ public sealed record CategoryProfile(
     bool AreReviewsEnabled,
     IReadOnlyList<string> ReviewDimensions,
     bool ArePromotionsAllowed,
-    bool AreBatchesAllowed);
+    bool AreBatchesAllowed,
+    bool IsClosedToBusinesses);
 
 /// <summary>A category in a breadcrumb.</summary>
 public sealed record CategoryReference(Guid Id, string Slug, string Name);

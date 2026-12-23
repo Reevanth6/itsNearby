@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { FieldProblem } from "@/lib/auth";
+import { CATEGORY_CLOSED } from "@/lib/category-closed";
 import { createBusiness, type ClaimsOutcome, type CreatedBusiness } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import { ClaimsRefusalLine } from "../claim/ClaimsRefusalLine";
@@ -211,6 +212,7 @@ function categoryProblem(
   const problem = fields.find(
     (item) => item.field === "categoryIds" || item.field === "primaryCategoryId",
   );
+  if (problem?.code === CATEGORY_CLOSED) return tp(locale, "wp.category.closed");
   if (problem !== undefined) return tp(locale, "wp.error.invalid");
   return isPrimaryMissing ? tp(locale, "wp.onb.basics.primaryRequired") : null;
 }

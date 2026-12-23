@@ -13,7 +13,7 @@ namespace ItsNearby.Modules.Provider;
 /// (security review ST-050 S-1).
 /// </summary>
 public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids, ClaimReviewOptions review,
-    ClaimAudit audit)
+    ClaimAudit audit, ClosedCategories closedCategories)
 {
     /// <summary>PROV-01.3: open claims a user may hold at once.</summary>
     public const int MaximumOpenClaims = 3;
@@ -39,6 +39,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     public async Task<Result<ClaimDto>> CreateAsync(Guid caller, CreateClaimRequest request, CancellationToken ct)
     {
         if (RequestProblem(request) is { } problem) return Result<ClaimDto>.Fail(problem);
+        var closedCheck = await closedCategories.ReadAsync(ct);
 
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -51,6 +52,9 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         if (business is null) return Result<ClaimDto>.Fail(ProviderErrors.NotFound);
         if (business.VerificationStatus == BusinessStatuses.Verified)
             return Result<ClaimDto>.Fail(ProviderErrors.TransferRequired);
+        // ST-064: here, not only when it is sent in, so nobody uploads papers for a business we can't list yet.
+        if (await closedCheck.RefusalOfBusinessAsync(connection, transaction, business.Id, ct) is { } closed)
+            return Result<ClaimDto>.Fail(closed);
         var claimType = ClaimTypeFor(business);
         // ST-053 §28.1 A1: a client can't tell an unmanaged listing from another, so it may leave the type out and
         // the server's is taken; a type it does send must still be the one the business takes.

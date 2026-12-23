@@ -12,7 +12,7 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>What <see cref="BusinessProfileService"/> needs besides its stores (CS-13).</summary>
 public sealed record BusinessProfileDependencies(ISearchVocabularySource Vocabulary, IProviderRoles Roles,
-    OperationalStatusRecorders Recorders, BranchEventWriter BranchEvents);
+    OperationalStatusRecorders Recorders, BranchEventWriter BranchEvents, ClosedCategories ClosedCategories);
 
 /// <summary>
 /// The business as the people who run it read and change it (API-40.1, API-40.4; ST-053 design §17.2, §21.2, as
@@ -104,11 +104,13 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     /// </summary>
     public async Task<Result<ProviderBusinessDto>> UpdateAsync(BusinessProfileUpdate update, CancellationToken ct)
     {
+        var closedCategories = await dependencies.ClosedCategories.ReadAsync(ct);
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var planned = await PlanAsync(connection, transaction, update, ct);
+        var write = new BusinessWrite(connection, transaction, update);
+        var planned = await PlanAsync(write, closedCategories, ct);
         if (!planned.IsSuccess) return Result<ProviderBusinessDto>.Fail(planned.Error);
-        await ApplyAsync(new BusinessWrite(connection, transaction, update), planned.Value, ct);
+        await ApplyAsync(write, planned.Value, ct);
         // The row is locked and the caller holds business.profile.edit on it, so both reads find it.
         var changed = (await BusinessProfileRow.ReadAsync(connection, transaction, update.BusinessId, ct))!;
         var answer = (await AnswerAsync(connection, transaction, update.Caller, changed, ct))!;
@@ -120,9 +122,10 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     public static readonly Error NotEditable = new(ErrorCodes.InvalidStateTransition,
         "This business can't be changed here. Contact support.", StatusCodes.Status422UnprocessableEntity);
 
-    private async Task<Result<PlannedChange>> PlanAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        BusinessProfileUpdate update, CancellationToken ct)
+    private async Task<Result<PlannedChange>> PlanAsync(BusinessWrite write, ClosedCategoryCheck closedCategories,
+        CancellationToken ct)
     {
+        var (connection, transaction, update) = write;
         var row = await BusinessProfileRow.ReadAsync(connection, transaction, update.BusinessId, ct);
         if (row is null || !await scope.AllowsAsync(connection, transaction,
                 new ScopeCheck(update.Caller, row.ToScoped(), null, ProviderPermissions.BusinessProfileEdit), ct))
@@ -140,6 +143,9 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         var fields = BusinessFieldRules.Check(Merge(current, waiting, update.Request),
             await dependencies.Vocabulary.GetAsync(ct));
         if (!fields.IsSuccess) return Result<PlannedChange>.Fail(fields.Error);
+        // ST-064: only what this change adds; a category closed since the business entered it doesn't stop other edits.
+        if (closedCategories.RefusalOf(fields.Value.CategoryIds.Except(current.CategoryIds)) is { } closed)
+            return Result<PlannedChange>.Fail(closed);
         var namesNeedReview = !row.IsPrivateDraft;
         return Result<PlannedChange>.Ok(new PlannedChange(row.Id,
             BusinessProfilePlanner.Plan(current, waiting, fields.Value, namesNeedReview), namesNeedReview));
