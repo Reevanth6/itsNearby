@@ -269,7 +269,7 @@ public sealed class ClientErrorTests
             _series.Where(series => series.Kind == kind && series.Surface == surface).Sum(series => series.Value);
 
         public ILogger CreateLogger(string categoryName) =>
-            categoryName == typeof(ClientErrorMetrics).FullName ? new LineLogger(_lines, _failedCalls) : Quiet.Instance;
+            categoryName == typeof(ClientErrorRequest).FullName ? new LineLogger(_lines, _failedCalls) : Quiet.Instance;
 
         public void Dispose()
         {

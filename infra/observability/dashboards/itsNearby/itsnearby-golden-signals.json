@@ -441,7 +441,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (surface, kind) (increase(client_errors_total[30m]))",
+          "expr": "sum by (surface, kind) (increase(client_errors_total{job=~\"(.+/)?itsnearby-api\"}[30m]))",
           "legendFormat": "{{surface}} {{kind}}",
           "datasource": {
             "type": "prometheus",

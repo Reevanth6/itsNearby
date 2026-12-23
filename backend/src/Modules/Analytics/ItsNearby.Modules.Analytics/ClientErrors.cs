@@ -140,7 +140,7 @@ public static partial class ClientErrorRules
 
     private static bool IsStep(ClientErrorStep? step) =>
         step?.Kind is { } kind && StepKinds.Contains(kind) && step.What is not null
-        && step.Status is null or 0 or (>= 100 and <= 599) && step!.SecondsBefore is >= 0 and <= MaximumSecondsBefore;
+        && step.Status is null or 0 or (>= 100 and <= 599) && step.SecondsBefore is >= 0 and <= MaximumSecondsBefore;
 
     // Fewer digits than a phone has, so that Name_98450_12345 isn't a name.
     private static bool IsSymbol(string symbol) =>

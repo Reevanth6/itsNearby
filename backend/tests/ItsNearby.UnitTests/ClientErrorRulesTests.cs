@@ -235,6 +235,20 @@ public sealed class ClientErrorRulesTests
         Assert.Equal(25, taken);
     }
 
+    [Fact]
+    public void One_sender_s_refused_reports_leave_the_total_for_everyone_else()
+    {
+        using var limiter = new ClientErrorLimiter(new AnalyticsOptions
+        {
+            ClientErrors = new() { PerAddressPerMinute = 5, TotalPerMinute = 40 }
+        });
+
+        Assert.Equal(5, Enumerable.Range(0, 500).Count(_ => limiter.TryAcquire("198.51.100.7")));
+
+        // Others may fall in its group or in each other's, hence not all twenty.
+        Assert.InRange(Enumerable.Range(1, 20).Count(host => limiter.TryAcquire($"203.0.113.{host}")), 15, 20);
+    }
+
     [Theory]
     [InlineData(nameof(ClientErrorOptions.PerAddressPerMinute), 0)]
     [InlineData(nameof(ClientErrorOptions.PerAddressPerHour), 0)]

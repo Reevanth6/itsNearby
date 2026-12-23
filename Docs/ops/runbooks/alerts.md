@@ -111,7 +111,8 @@ days (at least 10 an hour): SMS pumping or a client retry loop costs money.
 ## web-faults
 
 **Web faults (P2).** Browsers reported 3 or more faults on one part of the site (customer, provider, admin) in 30 minutes
-(`client_errors_total`). Anyone can send a report, so check before you believe a number.
+(`client_errors_total`). Anyone can send three, so check before you act: does the release exist (`git show`), and do the lines
+come from more than one browser?
 1. Logs: search for `Web fault`. Each line has the page, the kind of failure, the name in our code, the place in the
    script, the release, the browser, and the last steps. At most 5 lines an hour for each different fault.
 2. A failed call (`FailedCallId`)? Search the API's logs for that correlation id: that is the call that failed, with its own error.

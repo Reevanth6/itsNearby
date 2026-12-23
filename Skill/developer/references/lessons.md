@@ -1469,3 +1469,5 @@ developer got wrong, and the check that would have caught it.
   a signed-in caller. *(same review, C-4)*
 - **A guard that no test can reach is removed.** Check: before adding a check, send the request it is for and see who answers.
   *(ST-088 a: the content type was already refused by routing)*
+- **What one limit refuses doesn't count in the next.** Check: with two limits in a row, a test sends far too many from one
+  sender and then one from another. *(architect hook on ST-088 a, d46c02a2: one sender's refused reports used up the total)*

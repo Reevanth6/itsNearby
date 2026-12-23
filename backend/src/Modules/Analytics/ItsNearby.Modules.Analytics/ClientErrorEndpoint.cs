@@ -18,7 +18,7 @@ namespace ItsNearby.Modules.Analytics;
 /// signed-in user's id hashed. The address is used for the limit and the user agent for its family and version; neither is kept.
 /// It has its own limit in place of the guests' one, so a failing page doesn't cost the visitor their searches (S-2).
 /// </summary>
-public static partial class ClientErrorEndpoint
+public static class ClientErrorEndpoint
 {
     /// <summary>More than the largest honest report; checked before the body is parsed.</summary>
     public const int MaximumBodyBytes = 8 * 1024;
@@ -99,7 +99,7 @@ public static partial class ClientErrorEndpoint
             report.Release, report.ReactCode, report.Problem, report.Symbol,
             UnreadAnswer = ClientErrorRules.CodeOf(report.Code),
             Frames = report.Frames?.Select(frame => frame! with { File = ClientErrorRules.FileOf(frame.File!) }),
-            Steps = report.Steps?.Select(step => step! with { What = KnownPlaceOf(step, services.Endpoints) }),
+            Steps = report.Steps?.Select(step => step! with { What = KnownPlaceOf(step, services.Calls) }),
             Browser = BrowserNames.BrowserOf(userAgent), System = BrowserNames.SystemOf(userAgent),
             report.Screen, report.Locale, report.IsOnline, report.IsSignedIn
         }, LogJson);
@@ -112,16 +112,11 @@ public static partial class ClientErrorEndpoint
     /// <summary>
     /// A step's page or call, if we have such a one. A call's ids arrive as <c>{id}</c>, whatever we call them.
     /// </summary>
-    private static string KnownPlaceOf(ClientErrorStep step, EndpointDataSource endpoints)
+    private static string KnownPlaceOf(ClientErrorStep step, KnownCalls calls)
     {
         if (step.Kind == "page") return ClientErrorRules.PageOf(step.What);
-        var isCall = endpoints.Endpoints.OfType<RouteEndpoint>()
-            .Any(endpoint => CallOf(endpoint.RoutePattern.RawText!) == step.What);
-        return isCall ? step.What! : ClientErrorRules.Unknown;
+        return calls.Contains(step.What!) ? step.What! : ClientErrorRules.Unknown;
     }
-
-    private static string CallOf(string pattern) =>
-        "/" + ParameterPattern().Replace(pattern, "{id}").Trim('/');
 
     private static IResult Invalid(HttpContext context, ClientErrorServices services, string field)
     {
@@ -133,6 +128,16 @@ public static partial class ClientErrorEndpoint
 
     private static IResult Refuse(HttpContext context, string code, string message, int status) =>
         Problems.ToResult(context, new Error(code, message, status));
+}
+
+/// <summary>Our own API's paths, each parameter as <c>{id}</c>; worked out once, at the first report that asks.</summary>
+public sealed partial class KnownCalls(EndpointDataSource endpoints)
+{
+    private readonly Lazy<HashSet<string>> _calls = new(() => endpoints.Endpoints.OfType<RouteEndpoint>()
+        .Select(endpoint => "/" + ParameterPattern().Replace(endpoint.RoutePattern.RawText!, "{id}").Trim('/'))
+        .ToHashSet(StringComparer.Ordinal));
+
+    public bool Contains(string call) => _calls.Value.Contains(call);
 
     [GeneratedRegex(@"\{[^}]*\}")]
     private static partial Regex ParameterPattern();
@@ -140,4 +145,4 @@ public static partial class ClientErrorEndpoint
 
 /// <summary>What the endpoint works with (CS-13: one parameter for them).</summary>
 internal sealed record ClientErrorServices(ClientErrorLimiter Limiter, ClientErrorLogQuota Quota,
-    ClientErrorMetrics Metrics, EndpointDataSource Endpoints, ILogger<ClientErrorMetrics> Logger);
+    ClientErrorMetrics Metrics, KnownCalls Calls, ILogger<ClientErrorRequest> Logger);

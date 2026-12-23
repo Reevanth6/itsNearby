@@ -12,9 +12,7 @@ public sealed class ClientErrorOptions
 
     public int PerAddressPerHour { get; set; } = 60;
 
-    /// <summary>
-    /// From all addresses together: with IPv6 one sender can have thousands, each with a count to keep (S-2).
-    /// </summary>
+    /// <summary>From all addresses together: with IPv6 one sender can have thousands (S-2).</summary>
     public int TotalPerMinute { get; set; } = 300;
 
     /// <summary>Log lines for one fault in an hour; the counter keeps counting.</summary>
@@ -49,27 +47,36 @@ public sealed class ClientErrorOptions
 
 /// <summary>
 /// Reports an address may send. Its own allowance, not the guests' (03 §4.3): a page that fails must not also use up
-/// the visitor's searches. Phones behind one carrier address share it, so what is lost is a report, never a page. Idle
-/// addresses are dropped by the runtime.
+/// the visitor's searches. Phones behind one carrier address share it, so what is lost is a report, never a page.
 /// </summary>
 public sealed class ClientErrorLimiter(AnalyticsOptions options) : IDisposable
 {
+    /// <summary>
+    /// Addresses are counted in this many groups, so the memory is bounded however many there are; two that fall in one
+    /// share its allowance.
+    /// </summary>
+    private const int AddressGroups = 4096;
+
     private readonly FixedWindowRateLimiter _total = new(new FixedWindowRateLimiterOptions
     {
         PermitLimit = options.ClientErrors.TotalPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
     });
 
-    private readonly PartitionedRateLimiter<string> _limiter = PartitionedRateLimiter.CreateChained(
+    private readonly PartitionedRateLimiter<int> _limiter = PartitionedRateLimiter.CreateChained(
         Windows(options.ClientErrors.PerAddressPerMinute, TimeSpan.FromMinutes(1)),
         Windows(options.ClientErrors.PerAddressPerHour, TimeSpan.FromHours(1)));
 
-    /// <summary>The total first, so that no more addresses are kept than it lets through.</summary>
+    /// <summary>
+    /// The address's own first: what it refuses must not use up the total, or one sender would stop everyone's reports
+    /// (architect hook on d46c02a2).
+    /// </summary>
     public bool TryAcquire(string address)
     {
+        // The hash is seeded for each process, so nobody can choose to share another's group.
+        using var own = _limiter.AttemptAcquire((int)((uint)address.GetHashCode() % AddressGroups));
+        if (!own.IsAcquired) return false;
         using var total = _total.AttemptAcquire();
-        if (!total.IsAcquired) return false;
-        using var own = _limiter.AttemptAcquire(address);
-        return own.IsAcquired;
+        return total.IsAcquired;
     }
 
     public void Dispose()
@@ -78,8 +85,8 @@ public sealed class ClientErrorLimiter(AnalyticsOptions options) : IDisposable
         _limiter.Dispose();
     }
 
-    private static PartitionedRateLimiter<string> Windows(int permits, TimeSpan window) =>
-        PartitionedRateLimiter.Create<string, string>(address => RateLimitPartition.GetFixedWindowLimiter(address,
+    private static PartitionedRateLimiter<int> Windows(int permits, TimeSpan window) =>
+        PartitionedRateLimiter.Create<int, int>(group => RateLimitPartition.GetFixedWindowLimiter(group,
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 }));
 }
 
