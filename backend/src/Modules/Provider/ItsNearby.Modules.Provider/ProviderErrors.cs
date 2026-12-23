@@ -1,4 +1,5 @@
 using System.Globalization;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Http;
 
@@ -79,6 +80,10 @@ public static class ProviderErrors
 
     public static readonly Error BranchVersionConflict = new(ErrorCodes.VersionConflict,
         "The branch changed since you read it. Read it again and retry.", StatusCodes.Status412PreconditionFailed);
+
+    /// <summary>J04 (ST-081 design §4.1): every provider write to a business or branch that staff suspended.</summary>
+    public static readonly Error Suspended = new(ErrorCodes.InvalidStateTransition, ProviderRefusals.Suspended,
+        StatusCodes.Status422UnprocessableEntity);
 
     /// <summary>01 §4.4: a GPS fix worse than the limit; the phone tries again.</summary>
     public static Error LocationAccuracyTooLow(int maximumMetres) => new(LocationAccuracyTooLowCode,

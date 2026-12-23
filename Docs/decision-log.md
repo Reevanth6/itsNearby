@@ -2,13 +2,28 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-076 PG and co-living are business listings; the UX design is guided by the owner during ST-097   (2026-12-23)
+## DEC-077 PG and co-living are business listings; the UX design is guided by the owner during ST-097   (2026-12-23)
 Status: APPROVED (by owner, 2026-12-23: "PG and co living can be business listing. UX PART i will guide during the story")
 Question: 08 §5 Q5 (no individual property listings; PGs and hostels listed as businesses only) was open for ST-114. And ST-097 was waiting for the owner's design approval before code.
 Decision: (1) PG, hostel, co-living and service-apartment listings are business listings, as 08 §5 Q5 already says. ST-114 is unblocked for the listing itself. The registration credential rules still need the lawyer (launch item C1). (2) The UX revision (ST-097) is not gated on a separate design approval. The owner guides the design while the story is built.
 Rationale / citations: owner, 2026-12-23. Settles DEC-075's open questions 1 and 2 in part.
 Affects: ST-114 (BLOCKED → TODO); ST-097 (design approval moved into the story); ST-064 credential rules for PG and co-living.
 Revisit when: the lawyer's review (C1) changes the registration rules for PG or co-living businesses.
+
+## DEC-076 ST-081: suspending a shop and locking a person   (2026-12-23)
+Status: APPROVED (by owner)
+Question: `Docs/design/ST-081-find-and-suspend.md` §9, and one change to DEC-051.
+Decision:
+1. A suspended owner sees one message, whatever the reason: "itsNearby has suspended this business. Customers can't see
+   it. Contact support."
+2. Locking a person leaves their shops visible; staff suspend a shop separately.
+3. Staff confirm a suspension or a lock with their authenticator app's code, not a code by message.
+4. An owner can no longer archive a branch that staff suspended. This replaces DEC-051 item 4.
+Rationale / citations: owner, 2026-12-23: "Yes to all", on the recommendations. (1) Leaving the reason out only for fraud
+would itself say "fraud". (3) With the day's messages used up (DEC-074) or the provider down, nobody could suspend.
+(4) Archiving deletes the private address and clears the review flags, which staff may need.
+Affects: ST-081; 01 §1.3, API-90.14 and API-90.15 (the step-up), SM-04's "any → ARCHIVED", for ST-086.
+Revisit when: the pilot's first suspension, or an owner asks why and support can't answer.
 
 ## DEC-075 Keep the R0 UX revision (ST-097) and the rental providers (ST-110 to ST-114) in R0   (2026-12-23)
 Status: APPROVED (by owner, "Keep all in R0", 2026-12-23)
@@ -30,7 +45,6 @@ Rationale / citations: owner, 2026-12-23: "Yes to 1 and 2".
 Affects: `Identity:Otp:SendsPerDay`; the edge limit before the pilot (ST-084); the provider's data processing agreement,
 storage region and retention, asked for before the choice (ST-094 slice 2); 05 §4 and LEG-04's "data location (India)".
 Revisit when: the pilot nears 240 codes a day (the 80 % alert), before the public launch, or the lawyer objects.
-
 
 ## DEC-073 ST-066: what a customer sees of a business's products and services   (2026-12-23)
 Status: APPROVED (by owner)
@@ -401,7 +415,7 @@ Decision:
 2. **Fixed reason codes:** unpublish `TEMPORARILY_CLOSED`, `UPDATING_DETAILS`, `OTHER`; archive
    `CLOSED_PERMANENTLY`, `MOVED`, `DUPLICATE`, `OTHER`. Audited; no free text.
 3. **The phone flag doesn't block publishing;** a location under review still does (design §5).
-4. **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
+4. *(Replaced by DEC-076 item 4.)* **An owner may archive a branch staff SUSPENDED** (owner, 2026-12-17, after the architect's follow-up on PR #134):
    SM-04's "any → ARCHIVED" stands as built. The archived rows stay as history for staff (PROV-04.3).
 Rationale / citations: owner, 2026-12-17, on the recommendations. API-40.13, API-40.14, SM-04, 01 §4.5, ST-083.
 Affects: ST-051 slice 4 (design §16), ST-083 (publishes unclaimed listings unverified), ST-053 and ST-054 (the

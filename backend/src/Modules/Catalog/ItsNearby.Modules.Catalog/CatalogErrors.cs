@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Http;
 
@@ -35,6 +36,10 @@ public static class CatalogErrors
     /// <summary>S-14: a role holder writes offers only for a VERIFIED, MANAGED business.</summary>
     public static readonly Error Unmanaged = Unprocessable(BusinessUnmanaged,
         "Offers can be changed only while the business is verified and managed.");
+
+    /// <summary>J04 (ST-081 design §4.1): staff suspended the branch or its business.</summary>
+    public static readonly Error SuspendedBusiness = Unprocessable(ErrorCodes.InvalidStateTransition,
+        ProviderRefusals.Suspended);
 
     public static readonly Error DirectoryOnly = Unprocessable(CategoryDirectoryOnly,
         "This category lists providers only, with no offers.");

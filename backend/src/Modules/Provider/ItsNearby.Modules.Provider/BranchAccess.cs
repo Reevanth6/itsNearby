@@ -7,7 +7,11 @@ namespace ItsNearby.Modules.Provider;
 public sealed record BranchVersionedWrite(Guid Caller, Guid BranchId, int Version);
 
 /// <summary>A branch and its business, locked for a write in that order (design §13, CS-45).</summary>
-public sealed record LockedBranch(BranchRow Branch, ScopedBusiness Business);
+public sealed record LockedBranch(BranchRow Branch, ScopedBusiness Business)
+{
+    /// <summary>J04 (ST-081 design §4.1): staff suspended the branch or its business, so no provider writes.</summary>
+    public bool IsSuspended => Business.SuspendsWritesTo(Branch);
+}
 
 /// <summary>
 /// A write's locks: the version read, the business, how the business is held, and the permission needed.
@@ -33,6 +37,12 @@ public sealed record BranchLockRequest(BranchVersionedWrite Write, Guid Business
 public sealed record BranchLockTarget(Guid Caller, Guid BranchId, Guid BusinessId, BusinessLock BusinessLock,
     string Permission)
 {
+    /// <summary>
+    /// True for a write the caller refuses itself when it must (the live status: a clear stays open, ST-081 design
+    /// §4.1); otherwise the lock refuses a suspended branch or business.
+    /// </summary>
+    public bool AllowsSuspended { get; init; }
+
     /// <summary>
     /// The business <c>FOR SHARE</c>, then the branch <c>FOR NO KEY UPDATE</c> (CS-45), as every branch write.
     /// </summary>
@@ -76,25 +86,28 @@ public sealed class BranchAccess(ProviderScope scope)
         BranchLockRequest request, CancellationToken ct)
     {
         var locked = await LockAnyVersionAsync(connection, transaction, request.Target, ct);
-        if (locked is null) return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
-        return locked.Branch.Version == request.Write.Version
-            ? Result<LockedBranch>.Ok(locked)
+        if (!locked.IsSuccess) return locked;
+        return locked.Value.Branch.Version == request.Write.Version
+            ? locked
             : Result<LockedBranch>.Fail(ProviderErrors.BranchVersionConflict);
     }
 
     /// <summary>
-    /// The same locks, in the same order, and the same check on the locked rows, for a write that names no version;
-    /// null when the caller may not, the caller's 404.
+    /// The same locks, in the same order, and the same check on the locked rows, for a write that names no version:
+    /// a 404 when the caller may not, then 422 while staff have the branch or its business suspended (J04).
     /// </summary>
-    public async Task<LockedBranch?> LockAnyVersionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        BranchLockTarget target, CancellationToken ct)
+    public async Task<Result<LockedBranch>> LockAnyVersionAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, BranchLockTarget target, CancellationToken ct)
     {
         var business = await ProviderScope.BusinessAsync(connection, transaction, target.BusinessId,
             target.BusinessLock, ct);
         var branch = await BranchRows.ReadAsync(connection, transaction, target.BranchId, ct);
-        return business is not null && branch is not null && await scope.AllowsAsync(connection, transaction,
-            new ScopeCheck(target.Caller, business, branch.Id, target.Permission, branch.Status), ct)
-            ? new LockedBranch(branch, business)
-            : null;
+        if (business is null || branch is null || !await scope.AllowsAsync(connection, transaction,
+                new ScopeCheck(target.Caller, business, branch.Id, target.Permission, branch.Status), ct))
+            return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
+        var locked = new LockedBranch(branch, business);
+        return locked.IsSuspended && !target.AllowsSuspended
+            ? Result<LockedBranch>.Fail(ProviderErrors.Suspended)
+            : Result<LockedBranch>.Ok(locked);
     }
 }

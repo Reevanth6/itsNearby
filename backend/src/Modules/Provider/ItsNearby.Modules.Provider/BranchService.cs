@@ -54,6 +54,7 @@ public sealed class BranchService(IDbConnectionFactory database, BranchAccess ac
         if (business is null || !await access.Scope.AllowsAsync(connection, transaction,
                 new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct))
             return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchNotFound);
+        if (business.IsSuspended) return Result<ProviderBranchDto>.Fail(ProviderErrors.Suspended);
         if (await BranchRows.CountAsync(connection, transaction, business.Id, ct) >= Options.MaxBranchesPerBusiness)
             return Result<ProviderBranchDto>.Fail(ProviderErrors.BranchLimitReached(Options.MaxBranchesPerBusiness));
 
