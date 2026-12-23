@@ -377,6 +377,23 @@ describe("signed-in calls (API-30.7, ST-033)", () => {
     expect(bodyAt(1)).toEqual({ isRecordingEnabled: false });
   });
 
+  it("tells who listens when a change is refused for a state, and only then (ST-081)", async () => {
+    await signIn("access-1");
+    const told = vi.fn();
+    const stop = auth.onStateRefusal(told);
+    fetchMock.mockResolvedValueOnce(problem(422, "invalid_state_transition"));
+    await expect(auth.sendWithSession("/v1/x", "PUT", {})).rejects.toMatchObject({
+      code: "invalid_state_transition",
+    });
+    expect(told).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(problem(412, "version_conflict"));
+    await expect(auth.sendWithSession("/v1/x", "PUT", {})).rejects.toThrow();
+    stop();
+    fetchMock.mockResolvedValueOnce(problem(422, "invalid_state_transition"));
+    await expect(auth.sendWithSession("/v1/x", "PUT", {})).rejects.toThrow();
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses with 401 unauthenticated when there is no session", async () => {
     fetchMock.mockResolvedValueOnce(problem(401, "unauthenticated"));
 

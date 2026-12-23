@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aStaffBusiness } from "@/components/admin/enforcement/fixtures";
 import type * as EnforcementApi from "@/lib/enforcement-api";
@@ -14,9 +14,12 @@ vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
 }));
-const api = vi.hoisted(() => ({ findBusinesses: vi.fn<typeof EnforcementApi.findBusinesses>() }));
+const api = vi.hoisted(() => ({
+  findBusinesses: vi.fn<typeof EnforcementApi.findBusinesses>(),
+  mayEnforce: vi.fn<typeof EnforcementApi.mayEnforce>(),
+}));
 vi.mock("@/lib/enforcement-api", () => ({
-  findBusinesses: api.findBusinesses,
+  ...api,
   isPhoneLike: (text: string) => text.startsWith("98"),
 }));
 
@@ -31,6 +34,7 @@ const archived = {
 
 beforeEach(() => {
   auth.session = { status: "signed-in", user: { id: "staff-1" } };
+  api.mayEnforce.mockReset().mockResolvedValue(true);
   api.findBusinesses.mockReset().mockResolvedValue({ status: "done", value: [active, archived] });
 });
 
@@ -83,7 +87,7 @@ describe("FindBusinessPage", () => {
 
   it.each([
     ["ab", /at least 3 characters\.$/],
-    ["98765 43210", /would stay in the browser's history/],
+    ["98765 43210", /would stay in our logs/],
   ])("sends nothing for %s, and says why on the field", async (text, message) => {
     render(<FindBusinessPage />);
     await search(text);
@@ -93,6 +97,24 @@ describe("FindBusinessPage", () => {
     expect(api.findBusinesses).not.toHaveBeenCalled();
     fireEvent.change(field(), { target: { value: "meera" } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers the person search to a Platform Admin alone", async () => {
+    await act(async () => render(<FindBusinessPage />));
+    expect(screen.getByRole("link", { name: "Find a person" })).toBeVisible();
+    cleanup();
+    api.mayEnforce.mockResolvedValue(false);
+    await act(async () => render(<FindBusinessPage />));
+    expect(screen.queryByRole("link", { name: "Find a person" })).not.toBeInTheDocument();
+  });
+
+  it("keeps nothing of one person's search for the next (UX-AD-05)", async () => {
+    const { rerender } = render(<FindBusinessPage />);
+    await search("meera");
+    auth.session = { status: "signed-in", user: { id: "staff-2" } };
+    await act(async () => rerender(<FindBusinessPage />));
+    expect(field()).toHaveValue("");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("tries again after no answer", async () => {

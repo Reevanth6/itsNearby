@@ -33,7 +33,8 @@ export default function FindPersonPage() {
       pagePath={USERS_PATH}
     >
       <h1>{USERS_COPY.title}</h1>
-      <Search />
+      {/* Another person signed in from another tab starts with an empty page (UX-AD-05). */}
+      <Search key={session.user?.id} />
       <p>
         <Link href={BUSINESSES_PATH}>{BUSINESSES_COPY.title}</Link>
       </p>

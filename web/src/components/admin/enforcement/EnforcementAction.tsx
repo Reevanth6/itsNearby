@@ -60,20 +60,22 @@ export function EnforcementAction(props: Props) {
   return (
     <ActionForm
       {...props}
-      onCancel={() => {
+      onCancel={(isUnknown) => {
         isCancelled.current = true;
         setIsOpen(false);
+        // The change may have been made: the page is read again rather than left as it was.
+        if (isUnknown) props.onReload();
       }}
       onDone={(line) => {
         // Gone before the page is read again, so nothing can be sent twice.
         setIsOpen(false);
-        props.onDone(line);
+        props.onDone(props.subject === undefined ? line : `${props.subject}: ${line}`);
       }}
     />
   );
 }
 
-function ActionForm(props: Props & { onCancel: () => void }) {
+function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   const { change, subject, returnTo, onDone, onReload, onCancel } = props;
   const ids = useId();
   const copy = actionCopy(change);
@@ -105,6 +107,7 @@ function ActionForm(props: Props & { onCancel: () => void }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSending) return;
     if (reasonCode === "") {
       return refuse({ field: "reason", text: FORM_COPY.noReason }, reasonField.current);
     }
@@ -206,7 +209,7 @@ function ActionForm(props: Props & { onCancel: () => void }) {
           <StaffRefusalNotice
             refusal={refusal}
             returnTo={returnTo}
-            texts={REFUSAL_TEXT}
+            texts={isRetry ? { ...REFUSAL_TEXT, unavailable: FORM_COPY.lost } : REFUSAL_TEXT}
             // "Try again" is the form's own button, which sends the same change again.
             retryLabels={refusal === "changed" ? RETRY_LABELS : {}}
             onRetry={() => {
@@ -215,10 +218,11 @@ function ActionForm(props: Props & { onCancel: () => void }) {
             }}
           />
         )}
-        <button type="submit" disabled={isSending}>
+        {/* Not `disabled`: that would drop the keyboard while it sends (WCAG 2.4.3). */}
+        <button type="submit" aria-disabled={isSending}>
           {isSending ? FORM_COPY.saving : isRetry ? RETRY_LABELS.unavailable : copy.confirm}
         </button>{" "}
-        <button type="button" disabled={isSending} onClick={onCancel}>
+        <button type="button" disabled={isSending} onClick={() => onCancel(isRetry)}>
           {FORM_COPY.cancel}
         </button>
       </form>

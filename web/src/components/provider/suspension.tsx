@@ -49,9 +49,9 @@ export function SuspendedBranchNotice({
  * it, also ones added later (HTML's `fieldset disabled`).
  */
 export function ReadOnlyWhile({ isPaused, children }: { isPaused: boolean; children: ReactNode }) {
-  if (!isPaused) return children;
+  // Always the same element, so a suspension that arrives while someone types keeps their words.
   return (
-    <fieldset disabled className="read-only">
+    <fieldset role="presentation" disabled={isPaused} className="read-only">
       {children}
     </fieldset>
   );

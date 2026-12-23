@@ -15,6 +15,7 @@ import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
 import { businessName } from "./ProviderShell";
+import { isSuspended } from "./suspension";
 import { useBusiness } from "./useProviderBusiness";
 
 // SCR-WP-01 (ST-053 slice b; design §12, §17.3, §20 U3/U4; AC-b3, AC-b4): the business's state,
@@ -30,6 +31,13 @@ export function Overview() {
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
+  // A suspended branch isn't a missing one (ST-081): nothing here is for its owner to add.
+  const list = branches.read?.status === "found" ? branches.read.value : [];
+  const isShopMissing =
+    business.verificationStatus === "VERIFIED" &&
+    business.publishedBranchCount === 0 &&
+    !isSuspended(business) &&
+    !list.some((branch) => isSuspended(business, branch.status));
   return (
     <>
       <h1>{heading}</h1>
@@ -37,7 +45,7 @@ export function Overview() {
       <section aria-labelledby="verification">
         <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
         <p>{verificationLine(business.verificationStatus, locale)}</p>
-        {business.verificationStatus === "VERIFIED" && business.publishedBranchCount === 0 && (
+        {isShopMissing && (
           // DEC-059 item 3: until a shop location can be added (slice c), customers can't find it.
           <p>{tp(locale, "wp.claim.approvedNoShop")}</p>
         )}
@@ -50,7 +58,7 @@ export function Overview() {
         )}
         {business.verificationStatus === "REVOKED" && <SupportLink />}
       </section>
-      <Attention branches={branches.read} onRetry={branches.reload} />
+      {!isSuspended(business) && <Attention branches={branches.read} onRetry={branches.reload} />}
       <section aria-labelledby="free-tier">
         <h2 id="free-tier">{tp(locale, "wp.overview.free.title")}</h2>
         <p>{tp(locale, "wp.overview.free.body")}</p>

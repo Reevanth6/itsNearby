@@ -25,7 +25,7 @@ export type EditRefusal =
   | { kind: "signed-out" }
   | { kind: "not-found" }
   /** SUSPENDED, unmanaged or the category closed since it was read: re-read and lock (S-105). */
-  | { kind: "locked"; isCategory: boolean }
+  | { kind: "locked"; reason: "category" | "unmanaged" | "not-allowed" }
   | { kind: "summary"; summary: Summary };
 
 const TRY_LATER: Refusal = { key: "wp.common.tryLater", field: null };
@@ -60,9 +60,10 @@ export function editRefusalOf(refusal: OfferRefusal): EditRefusal {
             },
           };
     case "refused":
-      if (refusal.code === UNMANAGED_CODE || refusal.code === NOT_ALLOWED_CODE)
-        return { kind: "locked", isCategory: false };
-      if (CATEGORY_CODES.has(refusal.code)) return { kind: "locked", isCategory: true };
+      if (refusal.code === UNMANAGED_CODE) return { kind: "locked", reason: "unmanaged" };
+      // Its state, or its business's: suspended since it was read (ST-081).
+      if (refusal.code === NOT_ALLOWED_CODE) return { kind: "locked", reason: "not-allowed" };
+      if (CATEGORY_CODES.has(refusal.code)) return { kind: "locked", reason: "category" };
       return summaryOf(refusalOf(refusal.code));
     default:
       // A 413, or a blocked publish where none was asked: one plain sentence.

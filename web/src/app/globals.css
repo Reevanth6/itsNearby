@@ -727,6 +727,12 @@ html:lang(kn) {
   border: 0;
 }
 
+/* The saved values are there to be read, not greyed away (NFR-11). */
+.read-only :is(input, select, textarea):disabled {
+  opacity: 1;
+  color: inherit;
+}
+
 /* The team's note keeps its line breaks and is never a link (ST-053 slice f, S-38, U41). */
 .provider-note {
   white-space: pre-line;

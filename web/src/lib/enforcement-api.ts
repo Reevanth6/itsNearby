@@ -184,15 +184,16 @@ export async function mayEnforce(): Promise<boolean> {
   }
 }
 
-const PHONE_DIGITS = 7;
+/** Eight digits or more in a row, whatever spaces, dots, dashes or brackets stand between them. */
+const PHONE_RUN = /\d(?:[\s().+-]*\d){7}/;
+const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
- * Text that is mostly a phone number: refused before it is sent, as a search text is part of an
- * address, which stays in history and logs (security S-13). A name with a number in it passes.
+ * Text that holds a phone number: refused before it is sent, as a search text is part of an
+ * address, which stays in logs (security S-13). A short number in a name passes, and so does an id.
  */
 export function isPhoneLike(text: string): boolean {
-  const digits = text.normalize("NFKC").replace(/\D/g, "").length;
-  return digits >= PHONE_DIGITS && !/\p{L}/u.test(text);
+  return !ID.test(text) && PHONE_RUN.test(text.normalize("NFKC"));
 }
 
 async function attempt<T>(call: () => Promise<T>): Promise<EnforcementOutcome<T>> {

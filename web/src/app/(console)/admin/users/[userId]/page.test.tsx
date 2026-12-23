@@ -102,6 +102,22 @@ describe("StaffUserPage", () => {
     expect(screen.getByRole("button", { name: "Unlock this account" })).toBeVisible();
   });
 
+  it("says that it read the page again after someone else's change", async () => {
+    await renderPage();
+    api.enforce.mockResolvedValueOnce({ status: "refused", refusal: "changed" });
+    await press("Lock this account");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "FRAUD" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Note/ }), {
+      target: { value: "Why this was done." },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /Code/ }), {
+      target: { value: "123456" },
+    });
+    await press("Lock");
+    await press("Reload");
+    expect(screen.getByRole("status")).toHaveTextContent("This page now shows how things are.");
+  });
+
   it("offers no change on a deleted account", async () => {
     api.readStaffUser.mockResolvedValue({
       status: "done",

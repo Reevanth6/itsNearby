@@ -6,6 +6,7 @@ export const englishSuspension = {
     "itsNearby has suspended this business. Customers can't see it. Contact support.",
   "wp.suspended.branch":
     "itsNearby has suspended this branch. Customers can't see it. Contact support.",
+  "wp.suspended.now": "This can't be changed now. Nothing was saved. Reload to see why.",
   "wp.suspended.readOnly": "It can't be changed while it is suspended.",
   "wp.suspended.liveStatus": "Live status can't be set while it is suspended.",
 } as const;

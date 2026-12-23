@@ -183,6 +183,56 @@ describe("StaffBusinessPage", () => {
     ]);
   });
 
+  it("keeps what it did, and the page, when the new read gets no answer", async () => {
+    await renderPage();
+    api.readStaffBusiness.mockResolvedValueOnce({ status: "refused", refusal: "unavailable" });
+    await send("Suspend this business", "Suspend", "FRAUD");
+    expect(screen.getByRole("status")).toHaveTextContent("The business is suspended.");
+    expect(screen.getByRole("alert")).toHaveTextContent("it may show how things were before.");
+    expect(screen.getByRole("heading", { name: "People" })).toBeVisible();
+    api.readStaffBusiness.mockResolvedValue({ status: "done", value: aSuspendedBusiness() });
+    await press("Try again");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lift the suspension" })).toBeVisible();
+  });
+
+  it("says and focuses each branch's result, also when the words are the same", async () => {
+    api.readStaffBusiness.mockResolvedValue({
+      status: "done",
+      value: aStaffBusiness({
+        branches: [
+          aStaffBranch({ name: "HSR shop" }),
+          aStaffBranch({ id: "branch-2", name: "HSR shop" }),
+        ],
+      }),
+    });
+    await renderPage();
+    const [first, second] = screen.getAllByRole("button", { name: "Suspend: HSR shop" });
+    for (const opener of [first, second]) {
+      await act(async () => fireEvent.click(opener));
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "FRAUD" } });
+      fireEvent.change(screen.getByRole("textbox", { name: /Note/ }), {
+        target: { value: "Why this was done." },
+      });
+      fireEvent.change(screen.getByRole("textbox", { name: /Code/ }), {
+        target: { value: "123456" },
+      });
+      await press("Suspend");
+      expect(screen.getByRole("status")).toHaveTextContent("HSR shop: The branch is suspended.");
+      expect(screen.getByRole("status")).toHaveFocus();
+    }
+  });
+
+  it("says that it read the page again after someone else's change", async () => {
+    await renderPage();
+    api.enforce.mockResolvedValueOnce({ status: "refused", refusal: "changed" });
+    await send("Suspend this business", "Suspend", "FRAUD");
+    api.readStaffBusiness.mockResolvedValue({ status: "done", value: aSuspendedBusiness() });
+    await press("Reload");
+    expect(screen.getByRole("status")).toHaveTextContent("This page now shows how things are.");
+    expect(screen.getByRole("status")).toHaveFocus();
+  });
+
   it("offers a Moderator no change, and says who can", async () => {
     api.mayEnforce.mockResolvedValue(false);
     await renderPage();
@@ -190,6 +240,9 @@ describe("StaffBusinessPage", () => {
       screen.getByText("Only a Platform Admin can suspend a business or a branch."),
     ).toBeVisible();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    // Nor a link to a page that would refuse them.
+    expect(section("People").queryByRole("link")).not.toBeInTheDocument();
+    expect(section("People").getByRole("listitem")).toHaveTextContent("+91XXXXXX3210, owner");
   });
 
   it("offers no change on an archived business, and says what is missing", async () => {

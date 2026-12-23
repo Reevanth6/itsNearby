@@ -13,10 +13,15 @@ import { useBusiness } from "./useProviderBusiness";
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,
   restoreSession: vi.fn(() => Promise.resolve()),
+  refusals: new Set<() => void>(),
 }));
 vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
+  onStateRefusal: (listener: () => void) => {
+    auth.refusals.add(listener);
+    return () => auth.refusals.delete(listener);
+  },
 }));
 
 const navigation = vi.hoisted(() => ({
@@ -359,6 +364,37 @@ describe("a suspended business", () => {
     expect(notice.compareDocumentPosition(screen.getByTestId("page"))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it("finds out when a change is refused, keeping the page as it is", async () => {
+    // Security review: staff suspended it while its owner had the page open.
+    const { unmount } = await renderShell();
+    const page = screen.getByTestId("page");
+    api.readBusiness.mockResolvedValueOnce({ status: "unavailable" });
+    await act(async () => auth.refusals.forEach((tell) => tell()));
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    api.readBusiness.mockResolvedValue({
+      status: "found",
+      value: aBusiness({ operationalStatus: "SUSPENDED" }),
+    });
+    await act(async () => auth.refusals.forEach((tell) => tell()));
+    expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this business.");
+    expect(screen.getByTestId("page")).toBe(page);
+    unmount();
+    expect(auth.refusals.size).toBe(0);
+  });
+
+  it("drops what it finds out about a business that was left", async () => {
+    let answer: (value: ProviderOutcome<ProviderBusiness>) => void = () => {};
+    const { rerender } = await renderShell();
+    api.readBusiness.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await act(async () => auth.refusals.forEach((tell) => tell()));
+    navigation.businessId = "business-2";
+    await act(async () => rerender(tree()));
+    await act(async () =>
+      answer({ status: "found", value: aBusiness({ operationalStatus: "SUSPENDED" }) }),
+    );
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 
   it("says nothing for a business that isn't suspended", async () => {

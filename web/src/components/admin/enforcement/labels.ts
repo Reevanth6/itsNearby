@@ -123,8 +123,8 @@ const ACTIONS: Readonly<Record<ActionKey, ActionCopy>> = {
     open: "Lift the suspension",
     heading: "Lift the suspension",
     consequence:
-      "The business goes back to how it was before: open, or closed if it was closed. Customers " +
-      "see it again, and the owner can make changes.",
+      "The business goes back to how it was before: open, closed or hidden. The owner can make " +
+      "changes again.",
     confirm: "Lift the suspension",
     done: "The suspension is lifted. Search and its pages follow within a few minutes.",
     reasons: LIFTING,
@@ -142,7 +142,9 @@ const ACTIONS: Readonly<Record<ActionKey, ActionCopy>> = {
   "branches.reinstate": {
     open: "Lift the suspension",
     heading: "Lift this branch's suspension",
-    consequence: "Customers see this branch again, and the owner can change it.",
+    consequence:
+      "The branch is published again, and the owner can change it. Customers see it unless the " +
+      "whole business is hidden or suspended.",
     confirm: "Lift the suspension",
     done: "The branch is published again. Search and its pages follow within a few minutes.",
     reasons: LIFTING,
@@ -184,17 +186,23 @@ export const FORM_COPY = {
   codeHint: "Each change needs a new code. If you just used one, wait for the next.",
   noCode: "Enter the 6 digits your authenticator app shows now.",
   cancel: "Cancel",
+  lost: "We don't know if it was saved: no answer came. Press Try again to find out.",
   saving: "Saving…",
+} as const;
+
+export const FRAME_COPY = {
+  stale: "We couldn't read this page again, so it may show how things were before.",
+  reloaded: "This page now shows how things are.",
 } as const;
 
 export const BUSINESSES_COPY = {
   title: "Find a business",
   guest: "to find a business.",
   label: "Business name or id",
-  hint: "At least 3 characters. To look up a phone number, go to Find a person.",
+  hint: "At least 3 characters. For a phone number, a Platform Admin uses Find a person.",
   tooShort: "Type at least 3 characters.",
   phone:
-    "Don't type a phone number here: it would stay in the browser's history. Use Find a person.",
+    "Don't type a phone number here: it would stay in our logs. A Platform Admin can look it up under Find a person.",
   search: "Search",
   searching: "Searching…",
   none: "No business has a name like that.",
@@ -260,7 +268,7 @@ export const REFUSAL_TEXT: Readonly<Record<EnforcementRefusal, string>> = {
     "Too many wrong codes. Wait 15 minutes, or ask another admin to make this change now.",
   "code-again": "That confirmation ran out. Enter a new code.",
   "rate-limited": "That's the most searches you can make in an hour. Try again later.",
-  unavailable: "The service isn't answering. Nothing may have been saved. Try again in a moment.",
+  unavailable: "The service isn't answering. Try again in a moment.",
 };
 
 export const RETRY_LABELS: Readonly<Partial<Record<EnforcementRefusal, string>>> = {

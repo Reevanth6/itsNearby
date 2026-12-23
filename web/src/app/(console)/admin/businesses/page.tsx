@@ -12,6 +12,7 @@ import {
   staffBusinessPath,
 } from "@/components/admin/enforcement/labels";
 import { Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
+import { useMayEnforce } from "@/components/admin/enforcement/useStaffRead";
 import { restoreSession, useSession } from "@/lib/auth";
 import {
   findBusinesses,
@@ -27,6 +28,7 @@ const MIN_LENGTH = 3;
 
 export default function FindBusinessPage() {
   const session = useSession();
+  const may = useMayEnforce();
   useEffect(() => {
     void restoreSession();
   }, []);
@@ -38,10 +40,13 @@ export default function FindBusinessPage() {
       pagePath={BUSINESSES_PATH}
     >
       <h1>{BUSINESSES_COPY.title}</h1>
-      <Search />
-      <p>
-        <Link href={USERS_PATH}>{USERS_COPY.title}</Link>
-      </p>
+      {/* Another person signed in from another tab starts with an empty page (UX-AD-05). */}
+      <Search key={session.user?.id} />
+      {may === true && (
+        <p>
+          <Link href={USERS_PATH}>{USERS_COPY.title}</Link>
+        </p>
+      )}
     </StaffFrame>
   );
 }
@@ -71,6 +76,7 @@ function Search() {
     }
     const mine = ++latest.current;
     setIsSearching(true);
+    setFound(null);
     const outcome = await findBusinesses(typed);
     if (mine !== latest.current) return;
     setIsSearching(false);

@@ -21,7 +21,8 @@ export default function AdminHome() {
           <Link href="/admin/businesses">Find a business (and suspend it)</Link>
         </li>
         <li>
-          <Link href="/admin/users">Find a person (and lock the account)</Link>
+          <Link href="/admin/users">Find a person (and lock the account)</Link>: Platform Admins
+          only
         </li>
         <li>Taxonomy management</li>
         <li>Reports and moderation</li>

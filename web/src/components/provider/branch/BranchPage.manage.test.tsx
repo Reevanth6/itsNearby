@@ -370,6 +370,7 @@ describe("a suspended branch or business", () => {
       for (const control of within(name.closest("fieldset")!).getAllByRole("button")) {
         expect(control).toBeDisabled();
       }
+      expect(screen.queryByRole("region", { name: "Before you publish" })).toBeNull();
       expect(screen.queryByRole("button", { name: /Publish|Hide|Archive/ })).toBeNull();
       expect(screen.getByRole("link", { name: /Hours/ })).toBeVisible();
       // The shell says it for the whole business.

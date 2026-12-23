@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
 import { when } from "@/components/admin/branches/format";
 import { EnforcementAction } from "@/components/admin/enforcement/EnforcementAction";
 import {
   CLAIM_LABELS,
+  FRAME_COPY,
   ROLE_LABELS,
   STATUS_LABELS,
   USERS_PATH,
@@ -15,7 +15,14 @@ import {
   staffBusinessPath,
   staffUserPath,
 } from "@/components/admin/enforcement/labels";
-import { DoneLine, Reason, Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
+import {
+  DoneLine,
+  Reason,
+  Refusal,
+  StaffFrame,
+  StaleNotice,
+  useSaid,
+} from "@/components/admin/enforcement/StaffFrame";
 import { useStaffRead } from "@/components/admin/enforcement/useStaffRead";
 import { readStaffUser, type StaffUser, type StaffUserBusiness } from "@/lib/enforcement-api";
 
@@ -26,7 +33,8 @@ const LOCKED = "LOCKED";
 
 export default function StaffUserPage() {
   const { userId } = useParams<{ userId: string }>();
-  const { session, loaded, reload } = useStaffRead(userId, readStaffUser);
+  const { session, loaded, isStale, reload } = useStaffRead(userId, readStaffUser);
+  const { said, say } = useSaid(userId);
   const pagePath = staffUserPath(userId);
   const title =
     loaded?.status === "done" ? `${USER_COPY.title}: ${loaded.value.maskedPhone}` : USER_COPY.title;
@@ -41,12 +49,20 @@ export default function StaffUserPage() {
         <Link href={USERS_PATH}>{USER_COPY.back}</Link>
       </p>
       <h1>{title}</h1>
+      <DoneLine said={said} />
+      <StaleNotice isStale={isStale} onRetry={reload} />
       {loaded === null && <p aria-busy="true">{USER_COPY.loading}</p>}
       {loaded?.status === "refused" && (
         <Refusal refusal={loaded.refusal} pagePath={pagePath} onRetry={reload} />
       )}
       {loaded?.status === "done" && (
-        <Person key={loaded.value.id} user={loaded.value} pagePath={pagePath} reload={reload} />
+        <Person
+          key={loaded.value.id}
+          user={loaded.value}
+          pagePath={pagePath}
+          reload={reload}
+          say={say}
+        />
       )}
     </StaffFrame>
   );
@@ -56,16 +72,16 @@ function Person({
   user,
   pagePath,
   reload,
+  say,
 }: {
   user: StaffUser;
   pagePath: string;
   reload: () => void;
+  say: (line: string) => void;
 }) {
-  const [done, setDone] = useState<string | null>(null);
   const isLocked = user.status === LOCKED;
   return (
     <>
-      <DoneLine line={done} />
       <dl>
         <dt>Account</dt>
         <dd>{labelOf(STATUS_LABELS, user.status)}</dd>
@@ -86,10 +102,13 @@ function Person({
           change={{ kind: "users", id: user.id, action: isLocked ? "unlock" : "lock" }}
           returnTo={pagePath}
           onDone={(line) => {
-            setDone(line);
+            say(line);
             reload();
           }}
-          onReload={reload}
+          onReload={() => {
+            say(FRAME_COPY.reloaded);
+            reload();
+          }}
         />
       )}
       <section aria-labelledby="businesses-heading">

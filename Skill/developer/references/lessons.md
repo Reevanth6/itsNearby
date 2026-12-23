@@ -1447,3 +1447,10 @@ developer got wrong, and the check that would have caught it.
   comment that clients key on the code. *(same review)*
 - **A page that changes something is looked at after the change, not only before.** Check: a screenshot of each state, read
   line by line. *(ST-081 slice 3: a suspended business's page still said "Shown to customers: Published")*
+- **What a change did is said by something that outlives the next read.** Check: a test where the change succeeds and the
+  re-read gets no answer. *(security and UX review of ST-081 slice 3, 2026-12-24, S-15: a suspension that was made read
+  "Nothing may have been saved")*
+- **A page open since before is a state too.** Check: for each state staff can set, a test where the owner's page was read
+  before it, and a change is then refused. *(same review, S-17)*
+- **A status line said twice in the same words is said twice.** Check: do the same thing to two rows, and expect focus or an
+  announcement both times. *(same review, S-16)*

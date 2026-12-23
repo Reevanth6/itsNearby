@@ -132,7 +132,7 @@ describe("EnforcementAction", () => {
     open();
     fill();
     await press("Suspend");
-    expect(screen.getByRole("alert")).toHaveTextContent("Nothing may have been saved.");
+    expect(screen.getByRole("alert")).toHaveTextContent("We don't know if it was saved");
     expect(reasonField()).toBeDisabled();
     expect(
       screen.queryByRole("textbox", { name: "Code from your authenticator app" }),
@@ -141,6 +141,15 @@ describe("EnforcementAction", () => {
     expect(api.buyGrant).toHaveBeenCalledTimes(1);
     expect(api.enforce.mock.calls[1]).toEqual(api.enforce.mock.calls[0]);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the page again on Cancel after a lost answer, as the change may be made", async () => {
+    api.enforce.mockResolvedValueOnce({ status: "refused", refusal: "unavailable" });
+    open();
+    fill();
+    await press("Suspend");
+    await press("Cancel");
+    expect(onReload).toHaveBeenCalledTimes(1);
   });
 
   it("offers a reload when someone else changed it first", async () => {
@@ -160,7 +169,12 @@ describe("EnforcementAction", () => {
     const { unmount } = open();
     fill();
     await press("Suspend");
-    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    // It keeps the keyboard while it sends, and a second press sends nothing.
+    const sending = screen.getByRole("button", { name: "Saving…" });
+    expect(sending).toHaveAttribute("aria-disabled", "true");
+    expect(sending).toBeEnabled();
+    await press("Saving…");
+    expect(api.buyGrant).toHaveBeenCalledTimes(1);
     unmount();
     await act(async () => answer({ status: "done", value: "grant-1" }));
     expect(api.enforce).not.toHaveBeenCalled();

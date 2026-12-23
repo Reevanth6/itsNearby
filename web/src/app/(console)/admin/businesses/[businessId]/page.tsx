@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
 import { when } from "@/components/admin/branches/format";
 import { REASON_LABELS as FLAG_LABELS } from "@/components/admin/branches/labels";
 import { EnforcementAction } from "@/components/admin/enforcement/EnforcementAction";
@@ -10,13 +9,21 @@ import {
   BUSINESSES_PATH,
   BUSINESS_COPY,
   DIMENSION_LABELS,
+  FRAME_COPY,
   REASON_LABELS,
   STATUS_LABELS,
   labelOf,
   staffBusinessPath,
   staffUserPath,
 } from "@/components/admin/enforcement/labels";
-import { DoneLine, Reason, Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
+import {
+  DoneLine,
+  Reason,
+  Refusal,
+  StaffFrame,
+  StaleNotice,
+  useSaid,
+} from "@/components/admin/enforcement/StaffFrame";
 import { useMayEnforce, useStaffRead } from "@/components/admin/enforcement/useStaffRead";
 import { renamePath } from "@/components/admin/renames/labels";
 import {
@@ -33,7 +40,8 @@ const SUSPENDED = "SUSPENDED";
 
 export default function StaffBusinessPage() {
   const { businessId } = useParams<{ businessId: string }>();
-  const { session, loaded, reload } = useStaffRead(businessId, readStaffBusiness);
+  const { session, loaded, isStale, reload } = useStaffRead(businessId, readStaffBusiness);
+  const { said, say } = useSaid(businessId);
   const pagePath = staffBusinessPath(businessId);
   return (
     <StaffFrame
@@ -46,6 +54,8 @@ export default function StaffBusinessPage() {
         <Link href={BUSINESSES_PATH}>{BUSINESS_COPY.back}</Link>
       </p>
       <h1>{loaded?.status === "done" ? loaded.value.name : BUSINESS_COPY.title}</h1>
+      <DoneLine said={said} />
+      <StaleNotice isStale={isStale} onRetry={reload} />
       {loaded === null && <p aria-busy="true">{BUSINESS_COPY.loading}</p>}
       {loaded?.status === "refused" && (
         <Refusal refusal={loaded.refusal} pagePath={pagePath} onRetry={reload} />
@@ -56,6 +66,7 @@ export default function StaffBusinessPage() {
           business={loaded.value}
           pagePath={pagePath}
           reload={reload}
+          say={say}
         />
       )}
     </StaffFrame>
@@ -64,18 +75,25 @@ export default function StaffBusinessPage() {
 
 type PartProps = { business: StaffBusiness; pagePath: string; reload: () => void };
 
-function Business({ business, pagePath, reload }: PartProps) {
+function Business({
+  business,
+  pagePath,
+  reload,
+  say,
+}: PartProps & { say: (line: string) => void }) {
   const may = useMayEnforce();
-  const [done, setDone] = useState<string | null>(null);
   const onDone = (line: string) => {
-    setDone(line);
+    say(line);
+    reload();
+  };
+  const onReload = () => {
+    say(FRAME_COPY.reloaded);
     reload();
   };
   const { statuses } = business;
   const change = { kind: "businesses", id: business.id } as const;
   return (
     <>
-      <DoneLine line={done} />
       <dl>
         <dt>State</dt>
         <dd>{labelOf(STATUS_LABELS, statuses.isArchived ? "ARCHIVED" : statuses.operational)}</dd>
@@ -114,14 +132,14 @@ function Business({ business, pagePath, reload }: PartProps) {
           }
           returnTo={pagePath}
           onDone={onDone}
-          onReload={reload}
+          onReload={onReload}
         />
       )}
-      <People business={business} />
+      <People business={business} canOpen={may !== false} />
       <Branches
         business={business}
         pagePath={pagePath}
-        reload={reload}
+        reload={onReload}
         mayEnforce={may === true && !statuses.isArchived}
         onDone={onDone}
       />
@@ -137,7 +155,7 @@ function shownLine(statuses: BusinessStatuses): string {
   return labelOf(STATUS_LABELS, statuses.publication);
 }
 
-function People({ business }: { business: StaffBusiness }) {
+function People({ business, canOpen }: { business: StaffBusiness; canOpen: boolean }) {
   return (
     <section aria-labelledby="people-heading">
       <h2 id="people-heading">People</h2>
@@ -145,7 +163,12 @@ function People({ business }: { business: StaffBusiness }) {
       <ul>
         {business.people.map((person) => (
           <li key={person.userId}>
-            <Link href={staffUserPath(person.userId)}>{person.maskedPhone}</Link>,{" "}
+            {canOpen ? (
+              <Link href={staffUserPath(person.userId)}>{person.maskedPhone}</Link>
+            ) : (
+              person.maskedPhone
+            )}
+            ,{" "}
             {[person.isOwner && "owner", person.isCreator && "created the listing"]
               .filter(Boolean)
               .join(", ")}
