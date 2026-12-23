@@ -4,7 +4,7 @@ This is the single place to see **what is done and what is pending**. Stories ar
 
 - **Updated by:** the developer, when a story starts, moves to review or is done; the tester, when verification is done.
 - **Bugs:** tracked in [bugs.md](bugs.md). A story with an open S1/S2 bug cannot be `DONE`.
-- **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md).
+- **Launch:** gated separately by [../launch-readiness.md](../launch-readiness.md). What R0 needs and what can wait: [r0-launch-list.md](r0-launch-list.md) (proposed).
 
 Last updated: 2026-12-11
 
