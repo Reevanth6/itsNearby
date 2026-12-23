@@ -442,6 +442,31 @@ groups:
         annotations:
           summary: 'An API process serves a taxonomy older than 3 reload periods (15 minutes).'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#taxonomy-stale
+      - uid: itsnearby-web-faults
+        title: Web faults
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum by (surface) (increase(client_errors_total{job=~"(.+/)?itsnearby-api"}[30m]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [2.5] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Browsers reported 3 or more faults on the web in 30 minutes.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#web-faults
       - uid: itsnearby-grievance-sla
         title: Grievance SLA
         condition: C

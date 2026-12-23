@@ -1,7 +1,7 @@
 # ST-088 Crash and error reporting
 
-Status: **DRAFT 2, 2026-12-23**, revised once after the architect review (A-1 to A-10) and the security, privacy and UX
-review (S-1 to S-6): both APPROVE WITH CHANGES. No code before the owner's answers in §8.
+Status: **APPROVED by the owner, 2026-12-23 (DEC-080)**, who asked for more detail (§3). Revised once after the architect review (A-1 to A-10) and the security, privacy and UX
+review (S-1 to S-6): both APPROVE WITH CHANGES.
 
 Scope: CS-17, ARC-09.1, NFR-09; the pilot needs it (R0 launch list, item 8). The pilot is web only (DEC-071), so the web
 comes first and Android before its own launch.
@@ -28,7 +28,7 @@ comes first and Android before its own launch.
 
 **Recommendation: our own API for the web now; choose Android's service before the Android launch.** No company joins the
 Privacy Notice a week before the pilot, and nothing leaves the browser that we didn't choose. **What we give up:** the
-error's message, automatic grouping, and replays; and the counts can be forged, as anyone can call the endpoint. Faro is the
+error's own words, automatic grouping, and replays; and the counts can be forged, as anyone can call the endpoint. Faro is the
 next step if grouping by hand becomes work. Vendor facts are from searches on 2026-12-23; check them again before paying. An
 ADR records this with slice a (A-7).
 
@@ -42,15 +42,20 @@ the refusal logs the reason only, never the value (S-3).
 | `kind` | `render`, `script`, `promise`, `unreadable-answer` |
 | `name` | A listed error type (`TypeError`, …), else `other` |
 | `reactCode` | 1 to 4 digits, from React's exact prefix: a minified React error means nothing without it (A-5) |
-| `status`, `code` | An HTTP status; a fixed code of ours for an answer we couldn't read, which has no error object (A-4) |
+| `problem`, `symbol` | The kind of failure, from a list the browser matches the message against (`read-of-undefined`, `not-a-function`, `not-defined`, `load-failed`, `chunk-failed`, `too-deep`), and the name in our code it is about, as an identifier: "read-of-undefined, `offers`" |
+| `code` | From a list: which of our answers couldn't be read, as that has no error object (A-4); an unknown one is `other` |
+| `steps` | Up to 10 before it, oldest first: a page (its template) or a call to our API (its template and status), and how many seconds before |
+| `correlationId` | Of the last call that failed: the API's own log holds the rest |
+| `screen`, `locale`, `isOnline`, `isSignedIn` | `small`, `medium` or `large`; `en` or `kn`; yes or no |
 | `route` | A known page template, else `unknown`; never an address or query. A test finds every `page.tsx` in the list (A-9) |
-| `release` | The build's id, by shape |
-| `frames` | Up to 10 of `/_next/static/…` chunk, line, column, by strict shape |
+| `release` | The git commit the web was built from, 40 characters, or `local` |
+| `frames` | Up to 10 of `/_next/static/…` script, line, column: the build's own file names, with the folders of a page we know |
 | `digest` | Next.js's, when the server failed. The server reports those itself, so the browser sends none that has one |
 
-- **Never the message.** It can hold what someone typed, a phone or an address, and no pattern finds those.
+- **Never the message.** It can hold what someone typed, a phone or an address, and no pattern finds those. `problem` and
+  `symbol` keep what is useful in the engines' own messages; any other message is `other`.
 - **The person:** no user id, session or device id. The API sees the IP and user agent as for any call; it uses them for the
-  limit and the browser's family and major version, and stores neither.
+  limit and for the browser's and system's family and version, and stores neither.
 
 ## 4. How it works
 
@@ -65,10 +70,10 @@ the refusal logs the reason only, never the value (S-3).
   to its console. Traces from the web's server (NFR-09) are a story of their own.
 - **API:** `client_errors_total` by `kind` and `surface` (customer, provider, admin), at 0 from the start, and one log line with
   the rest (A-1). No table.
-- **Limits (S-2):** 4 KB, checked before the body is read; a small allowance of its own for each IP prefix, **outside the
+- **Limits (S-2):** 8 KB, checked before the body is parsed; a small allowance of its own for each IP prefix, **outside the
   visitor's search allowance**, so an error never causes a 429; log lines capped an hour for each distinct error, with room
   kept for new ones, so a flood can't hide a real one. Each replica counts its own.
-- **Alert:** 3 in 30 minutes, not urgent (P2 by day), with a dashboard panel by release. Tuned in the pilot. Real alerts need
+- **Alert:** 3 in 30 minutes, not urgent (P2 by day), with a dashboard panel by surface and kind; the release is in the log line. Tuned in the pilot. Real alerts need
   staging (ST-084) and ST-082's last slice; until then the rule runs in the local stack.
 - **Minified places:** source maps come from the deployed build, kept in private storage and never served (ST-084). Not as CI
   artifacts: **the repository is public**, so its artifacts can be downloaded (S-1).
@@ -77,6 +82,9 @@ the refusal logs the reason only, never the value (S-3).
 
 - Whether guests may be reported without consent, and the words for the Privacy Notice, go to the lawyer (C5): nothing in the
   notice mentions diagnostics today.
+- **What is left (code review S-3, S-4):** `symbol` could hold a typed word if our code looked something up by it, so slice b leaves
+  out computed names; and a failed call's correlation id leads to our own line about that call, which holds a signed-in
+  user's id hashed. The lawyer is told both.
 - The privacy canary watches these log lines too.
 
 ## 6. Slices
@@ -93,7 +101,9 @@ report never spends the search allowance; a flood of one error leaves room for a
 and stays quiet; the preflight; the API down; an error that isn't an `Error`; Safari's and Firefox's stacks; no report twice or
 about the reporter; each screen with axe, keyboard and its Try again, in both root layouts of a production build.
 
-## 8. Questions for the owner
+## 8. The owner's answers
+
+Both agreed, with more detail in the reports (DEC-080).
 
 | # | Question | Recommendation |
 |---|---|---|

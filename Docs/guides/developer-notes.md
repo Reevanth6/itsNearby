@@ -854,6 +854,18 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-088 error reporting (DEC-080, ADR-18; slice a, the API, on `st-088-error-reporting`, 2026-12-23)
+
+- **A new page of the web goes on `ClientErrorRules.Pages`**, or a unit test fails: it compares the list with
+  `web/src/app/**/page.tsx`. Until the API knows a page, its faults say `unknown`, so a web deployed first is still heard.
+- **`POST /v1/events/client-error` skips the guests' limit** and has its own (`Analytics:ClientErrors`), so a failing page
+  doesn't use up the visitor's searches. Each API replica counts its own.
+- **A report's fields are from lists or strict shapes.** To send something new, add a rule in `ClientErrorRules` with a test
+  that a phone number and a sentence are refused. Never log a refused value, only its field.
+- **An API path in a step is matched against our own routes** with every parameter as `{id}`; any other becomes `unknown`.
+- Still open: slice b (the web's reporter, the three error screens, the web server's half); source maps with ST-084; Android's
+  service before its launch.
+
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 
 ### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)

@@ -418,7 +418,45 @@
         }
       },
       "id": 10
+    },
+    {
+      "type": "timeseries",
+      "title": "Web faults by surface and kind",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "w": 24,
+        "h": 8,
+        "x": 0,
+        "y": 28
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (surface, kind) (increase(client_errors_total[30m]))",
+          "legendFormat": "{{surface}} {{kind}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "id": 11
     }
   ],
-  "description": "ST-082 slice 3 (design \u00a712). Aggregates only: no ids, no log lines (security review S-9)."
+  "description": "ST-082 slice 3 (design §12). Aggregates only: no ids, no log lines (security review S-9)."
 }

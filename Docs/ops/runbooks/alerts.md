@@ -108,6 +108,19 @@ days (at least 10 an hour): SMS pumping or a client retry loop costs money.
 2. Rate-limit refusals (security dashboard, 429s) and the per-phone and per-IP limits (T-01).
 3. Tighten limits or block at Cloudflare; tell the owner the cost so far (sends × the vendor price).
 
+## web-faults
+
+**Web faults (P2).** Browsers reported 3 or more faults on one part of the site (customer, provider, admin) in 30 minutes
+(`client_errors_total`). Anyone can send a report, so check before you believe a number.
+1. Logs: search for `Web fault`. Each line has the page, the kind of failure, the name in our code, the place in the
+   script, the release, the browser, and the last steps. At most 5 lines an hour for each different fault.
+2. A failed call (`FailedCallId`)? Search the API's logs for that correlation id: that is the call that failed, with its own error.
+3. Open the page as the steps say, in that browser and screen size. One release only: roll it back. Every browser at
+   once, with `load-failed` or `chunk-failed`: look at the API and the CDN first, not at the web's code.
+4. Many different places, or pages that work: likely forged. Our logs hold no address: find the sender in Cloudflare, on
+   `POST /v1/events/client-error`, and block it there.
+5. Too noisy or too quiet for the pilot? Change the 2.5 in the rule, and say why here.
+
 ## privacy-canary-hit
 
 **Privacy canary hit (P1).** The privacy canary saw its seeded branch's private address marker, or a point within

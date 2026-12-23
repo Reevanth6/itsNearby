@@ -283,6 +283,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
             "GET /v2/billing/wallet", // V2 placeholder: guests get 404 feature_disabled while V2 is off (API-01.7)
             "POST /v1/auth/otp/challenges", "POST /v1/auth/otp/challenges/{challengeId:guid}/resend",
             "POST /v1/auth/otp/verify", "POST /v1/auth/token/refresh",
+            "POST /v1/events/client-error", // ST-088, DEC-080: a fault in the web, from anyone's browser
             "POST /v1/grievances/", "POST /v1/grievances/status" // ST-080: LEG-01, guests too
         ], guests);
     }
