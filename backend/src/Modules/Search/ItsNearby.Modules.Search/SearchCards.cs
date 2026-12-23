@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -139,6 +140,7 @@ internal static class SearchCards
         {
             OfferId = candidate.Id,
             CatalogItemId = candidate.CatalogItemId,
+            OfferSlug = OfferSlug.Of(candidate.Title),
             Title = NameIn(context.Lang, candidate.Title, candidate.TitleKn),
             Brand = candidate.Brand,
             Model = candidate.Model,

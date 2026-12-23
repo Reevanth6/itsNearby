@@ -5,6 +5,7 @@ import {
   getWithSession,
   sendWithSession,
 } from "@/lib/auth";
+import { isNumber, isObject, isText, isTextOrNull } from "@/lib/shape";
 
 // A branch's reads and writes for the provider pages (ST-053 slice c1; design §33.2, §33.10;
 // API-40.6, API-40.6a, API-40.7). Every call takes the page's guard, so nothing is read or sent
@@ -248,14 +249,7 @@ export function shaped<T>(body: unknown, isExpected: (value: unknown) => value i
   throw new Error("Unexpected branch answer");
 }
 
-export function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-export const isText = (value: unknown): value is string => typeof value === "string";
-export const isTextOrNull = (value: unknown): boolean => value === null || isText(value);
-export const isNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
+export { isNumber, isObject, isText, isTextOrNull } from "@/lib/shape";
 
 function isPoint(value: unknown): value is { lat: number; lon: number } {
   return isObject(value) && isNumber(value.lat) && isNumber(value.lon);

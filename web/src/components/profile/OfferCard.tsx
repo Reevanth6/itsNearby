@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { format, t, type Locale } from "@/lib/i18n";
+import { offerPath } from "@/lib/offer-path";
 import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
 import type { PublicOffer } from "@/lib/public-offers";
 import { dateText, stockText } from "@/lib/result-text";
@@ -9,6 +11,7 @@ type OfferCardProps = {
   ref?: React.Ref<HTMLHeadingElement>;
   locale: Locale;
   offer: PublicOffer;
+  branch: { id: string; slug: string | null };
   now: number;
   /** The heading's level under its section: 3 on the profile, 2 on the list. */
   level: 2 | 3;
@@ -18,7 +21,7 @@ type OfferCardProps = {
  * One product or service of a business (ST-066 design §3, SCR-MC-07): its title, brand and model,
  * price, stock and how long it is listed, each provider text isolated (S-84).
  */
-export function OfferCard({ ref, locale, offer, now, level }: OfferCardProps) {
+export function OfferCard({ ref, locale, offer, branch, now, level }: OfferCardProps) {
   const Heading = level === 2 ? "h2" : "h3";
   const kind = [offer.brand, offer.model].filter((text) => text !== null);
   const stock = offer.stock === null ? null : stockText(locale, offer.stock);
@@ -26,7 +29,9 @@ export function OfferCard({ ref, locale, offer, now, level }: OfferCardProps) {
   return (
     <li className="result offer-card">
       <Heading ref={ref} tabIndex={ref === undefined ? undefined : -1}>
-        <bdi>{offer.title}</bdi>
+        <Link href={offerPath(locale, branch, offer)}>
+          <bdi>{offer.title}</bdi>
+        </Link>
       </Heading>
       {kind.length > 0 && (
         <p className="muted">

@@ -5,8 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 // ST-091: one six-digit code field, as authenticator apps and WhatsApp show it. The form owns the
 // field; the caller decides what the code does and returns the message to show, or null.
 // `one-time-code` only for a WhatsApp code: phones offer the last code there, which in an
-// authenticator
-// field would be a wrong code that counts towards the lock.
+// authenticator field would be a wrong code that counts towards the lock.
 
 const UNEXPECTED_FAILURE = "Something went wrong. Try again.";
 

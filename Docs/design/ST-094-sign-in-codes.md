@@ -62,6 +62,9 @@ DEC-005, DEC-061, DEC-071.
     the public launch. Without them about five IPv4 addresses would use up even 2,000 codes in a day, and one machine with an IPv6
     /48 (65,536 networks of /64) in minutes.
 - A share kept back for step-up isn't built for R0.
+- **Accepted once, at the deploy:** IPv6 clients' per-IP counts start again from zero, as their key changes.
+- **Revisit** when send p95 rises or the cap passes about 50,000 a day: every send waits its turn for the day's one row.
+  Split the row, or count in Valkey (ADR-02).
 
 ## 5. Alerts
 
@@ -82,6 +85,7 @@ DEC-005, DEC-061, DEC-071.
 - Creating and resending ask it first, before any read or write. While it is open the answer is `503` with no
   `Retry-After`, and nothing is written: no challenge, no new code in place of one that works, nothing against the
   phone's limits, DEC-005's pause or the day's cap. It counts as a failed send and a rejected call.
+- The question and the call can disagree for a moment as the open period ends; that costs at most one call.
 - If the circuit opens between that question and the call, it is an ordinary `SEND_FAILED`, for the few requests under
   way.
 

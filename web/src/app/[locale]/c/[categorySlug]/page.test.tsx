@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("the city page (SCR-WC-03)", () => {
-  it("titles the page and lists the places as cards linking to their profiles", async () => {
+  it("titles the page and lists the places as cards linking to their pages", async () => {
     const { container } = render(await CategoryCityPage(cityParams()));
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Plumbing in Bengaluru");
@@ -55,7 +55,7 @@ describe("the city page (SCR-WC-03)", () => {
     const links = within(list).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/en/b/ravi-plumbing-0193d000-0000-7000-8000-000000000002",
-      "/en/b/0193d000-0000-7000-8000-000000000001",
+      "/en/b/0193d000-0000-7000-8000-000000000001/o/0193c000-0000-7000-8000-000000000001",
     ]);
     // Guests' cards here carry no actions: Call and Directions live on the profile.
     expect(container.querySelector(".card-actions")).toBeNull();

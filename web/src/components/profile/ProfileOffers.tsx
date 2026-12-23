@@ -6,6 +6,7 @@ import { OfferCard } from "./OfferCard";
 type ProfileOffersProps = {
   locale: Locale;
   preview: OffersPreview;
+  branch: { id: string; slug: string | null };
   /** The business's name as the page shows it, for "See all"'s own name. */
   name: string;
   /** The whole list, `/{locale}/b/{branch}/offers`. */
@@ -17,7 +18,14 @@ type ProfileOffersProps = {
  * What a business sells, on its profile (ST-066 design §3, SCR-MC-07's catalog section). A full
  * preview may not be everything, so only then "See all" leads to the list.
  */
-export function ProfileOffers({ locale, preview, name, listPath, now }: ProfileOffersProps) {
+export function ProfileOffers({
+  locale,
+  preview,
+  branch,
+  name,
+  listPath,
+  now,
+}: ProfileOffersProps) {
   const { offers } = preview;
   return (
     <section className="profile-offers" aria-labelledby="offers-title">
@@ -27,7 +35,14 @@ export function ProfileOffers({ locale, preview, name, listPath, now }: ProfileO
       ) : (
         <ul className="results" role="list">
           {offers.map((offer) => (
-            <OfferCard key={offer.id} locale={locale} offer={offer} now={now} level={3} />
+            <OfferCard
+              key={offer.id}
+              locale={locale}
+              offer={offer}
+              branch={branch}
+              now={now}
+              level={3}
+            />
           ))}
         </ul>
       )}

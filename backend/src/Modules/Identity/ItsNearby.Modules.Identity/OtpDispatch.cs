@@ -32,7 +32,7 @@ public sealed class OtpDispatch(IOtpSender sender, IDbConnectionFactory database
     /// up the phone's limits or the day's cap, count towards DEC-005's pause, or replace a code that still works
     /// (ST-094 design §6). Counted as a failed send, as the person got no code.
     /// </summary>
-    public bool IsProviderDown(string channel)
+    public bool RefusesWhileProviderDown(string channel)
     {
         if (!_calls.RefusesNow()) return false;
         metrics.RecordSend(OtpMetrics.Failed, channel);

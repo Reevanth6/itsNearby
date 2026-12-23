@@ -27,7 +27,8 @@ public sealed class OtpChallengeService(
         var validation = Validate(request);
         if (!validation.IsSuccess) return validation.As<ChallengeCreated>();
         var valid = validation.Value;
-        if (dispatch.IsProviderDown(valid.Channel)) return Outcome<ChallengeCreated>.Fail(IdentityErrors.SendFailed);
+        if (dispatch.RefusesWhileProviderDown(valid.Channel))
+            return Outcome<ChallengeCreated>.Fail(IdentityErrors.SendFailed);
         var now = clock.UtcNow;
         var challenge = new NewChallenge(ids.NewId(), valid.Phone, valid.Purpose, SecretHasher.NewOtpCode(),
             valid.Channel, LimitedIpHashOf(origin), origin.DeviceId, now,
@@ -44,6 +45,7 @@ public sealed class OtpChallengeService(
             var refusal = await limits.RefusalAsync<ChallengeCreated>(scope, subjects, ct);
             if (refusal is not null) return refusal;
             await InsertAsync(scope, challenge, ct);
+            // Returning without the commit rolls back what was written above: no challenge is kept (CS-47).
             if (!await dailyCap.TryCountAsync(scope, challenge.Channel, ct))
                 return Outcome<ChallengeCreated>.Unavailable(OtpDailyCap.RetryAfterSeconds);
             await transaction.CommitAsync(ct);
@@ -59,7 +61,8 @@ public sealed class OtpChallengeService(
 
     public async Task<Outcome<ChallengeResent>> ResendAsync(Guid challengeId, string locale, CancellationToken ct)
     {
-        if (dispatch.IsProviderDown(options.Channel)) return Outcome<ChallengeResent>.Fail(IdentityErrors.SendFailed);
+        if (dispatch.RefusesWhileProviderDown(options.Channel))
+            return Outcome<ChallengeResent>.Fail(IdentityErrors.SendFailed);
         var now = clock.UtcNow;
         var code = SecretHasher.NewOtpCode();
         ResendableChallenge challenge;
@@ -73,6 +76,7 @@ public sealed class OtpChallengeService(
             var refusal = await ResendRefusalAsync(scope, challenge, now, ct);
             if (refusal is not null) return refusal;
             await ReplaceCodeAsync(scope, challenge.Id, code, now, ct);
+            // Rolled back too, so the code already sent still works (CS-47).
             if (!await dailyCap.TryCountAsync(scope, challenge.Channel, ct))
                 return Outcome<ChallengeResent>.Unavailable(OtpDailyCap.RetryAfterSeconds);
             await transaction.CommitAsync(ct);

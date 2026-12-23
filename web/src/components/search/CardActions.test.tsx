@@ -36,13 +36,17 @@ describe("a card's link to its profile (UX-WEB-02)", () => {
   it("goes straight to the canonical path by slug, in the page's language", () => {
     show(offerCard({ name: "Sharma Hardware", slug: "sharma-hardware" }), "kn");
 
-    expect(hrefOf("Crompton ceiling fan 1200 mm")).toBe(`/kn/b/sharma-hardware-${offerBranch}`);
+    expect(hrefOf("Crompton ceiling fan 1200 mm")).toBe(
+      `/kn/b/sharma-hardware-${offerBranch}/o/0193c000-0000-7000-8000-000000000001`,
+    );
   });
 
-  it("goes by the id alone without a slug, which the profile redirects", () => {
+  it("goes by the ids alone without slugs, which the page redirects", () => {
     show(offerCard());
 
-    expect(hrefOf("Crompton ceiling fan 1200 mm")).toBe(`/en/b/${offerBranch}`);
+    expect(hrefOf("Crompton ceiling fan 1200 mm")).toBe(
+      `/en/b/${offerBranch}/o/0193c000-0000-7000-8000-000000000001`,
+    );
   });
 
   it("keeps the actions out of the title's link", () => {

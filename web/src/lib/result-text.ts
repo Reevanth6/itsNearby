@@ -89,7 +89,7 @@ export function priceConfirmedText(locale: Locale, price: CardPrice, now: number
 }
 
 /** The same for a stock; null once stale, as `stockText` then says so in place of the status. */
-export function stockConfirmedText(locale: Locale, stock: CardStock, now: number): string | null {
+export function stockConfirmedText(locale: Locale, stock: Confirmed, now: number): string | null {
   return stock.freshness === "STALE" ? null : confirmedAgoText(locale, stock, now);
 }
 
