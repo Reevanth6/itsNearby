@@ -157,7 +157,7 @@ describe("step 1: phone and consents", () => {
   it.each([
     [
       new ApiError(503, "dependency_unavailable", 30),
-      "Couldn't send SMS. Try again shortly.",
+      "Couldn't send the code. Try again shortly.",
       false,
     ],
     [new ApiError(400, "validation_failed", null), "Enter a 10-digit Indian mobile number", true],

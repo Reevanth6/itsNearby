@@ -42,7 +42,7 @@ class _CodeStepState extends State<CodeStep> {
           controller: _code,
           autofocus: true,
           keyboardType: TextInputType.number,
-          // Android and iOS offer the code from the SMS above the keyboard (SCR-MC-18 autofill).
+          // Android and iOS offer a code they saw above the keyboard (SCR-MC-18 autofill).
           autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,

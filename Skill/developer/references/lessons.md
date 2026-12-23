@@ -1380,3 +1380,26 @@ developer got wrong, and the check that would have caught it.
   state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
   and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
   appeal screen over it didn't)*
+- **"None" is said only when the answer says none.** Check: where a parser leaves out items it can't read, "empty" and
+  "see all" are decided from what was sent, and a test sends only unreadable items. *(UX and security reviews of ST-066
+  s1, 2026-12-23, W1-U5 and S-8: an unreadable answer read as "No products or services listed yet")*
+- **A cache never keeps an answer that a made-up address can ask for.** Check: for each cache keyed by an id from the
+  URL, a test asks for an unknown id and finds the cache empty. *(security review of ST-066 s1, S-7)*
+- **Something fixed over the page leaves room for scrolling, for its real height and for the keyboard.** Check: an e2e at
+  200 % text finds the last line, and a link reached by Tab, clear of it (WCAG 2.4.11). *(UX review of ST-066 s1, W1-U1)*
+- **A list that grows handles a page with nothing new.** Check: tests for a page of repeats, with and without more after
+  it: no count is said, and focus isn't lost with the button. *(same review, W1-U3)*
+- **A page whose read fails is still a page.** Check: its test finds the h1, a title and a way on (Try again, back).
+  *(same review, W1-U6)*
+- **A new shared limit is checked for who can use it up on purpose.** Check: for each cap, quota or lock that all users
+  share, write what one attacker spends to reach it, by IPv4 address, by IPv6 /64 and by made-up device id, and what
+  stops for everyone then. *(design review of ST-094, 2026-12-23, D-1: the per-IP limit hashed the whole IPv6 address,
+  so one machine could use up the day's sign-in codes)*
+- **A dependency known to be down is asked about before the first write.** Check: where a circuit breaker or a health
+  flag guards a call, the refusal comes before any row, counter or replaced secret, and a test shows each unchanged.
+  *(same review, D-2: a refused resend would have replaced a code that worked)*
+- **A gauge over a limit reads the limit from where it was applied.** Check: when one process counts and another
+  reports, the limit is stored with the count, never read from the reporter's own settings. *(same review, D-3)*
+- **A new outcome of a counter is added to every rule that divides by it.** Check: grep `rules.yaml` for the counter and
+  decide, for each ratio, whether the outcome is in the numerator. *(same review, D-4: rejected calls would have
+  silenced the vendor alert)*

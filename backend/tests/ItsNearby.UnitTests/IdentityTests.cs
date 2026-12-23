@@ -149,6 +149,8 @@ public sealed class IdentityTests
         Assert.Equal((3, 60, 10, 5), (otp.LockedChallengesBeforeBlock, otp.PhoneBlockMinutes,
             otp.VerifyRequestsPerIpPerMinute, otp.SendTimeoutSeconds));
         Assert.Equal((2, 15), (otp.SendFailuresBeforePause, otp.SendFailurePauseMinutes)); // DEC-005
+        Assert.Equal((2_000, "WHATSAPP"), (otp.SendsPerDay, otp.Channel)); // ADR-07, DEC-061
+        Assert.Equal((5, 30), (otp.FailuresToOpenCircuit, otp.CircuitOpenSeconds)); // ARC-06.1
         Assert.Equal((15, 30, 90),
             (sessions.AccessTokenMinutes, sessions.RefreshSlidingDays, sessions.RefreshAbsoluteDays));
     }
@@ -168,6 +170,9 @@ public sealed class IdentityTests
     [InlineData(nameof(OtpOptions.SendTimeoutSeconds))]
     [InlineData(nameof(OtpOptions.SendFailuresBeforePause))]
     [InlineData(nameof(OtpOptions.SendFailurePauseMinutes))]
+    [InlineData(nameof(OtpOptions.SendsPerDay))]
+    [InlineData(nameof(OtpOptions.FailuresToOpenCircuit))]
+    [InlineData(nameof(OtpOptions.CircuitOpenSeconds))]
     public void A_zero_otp_limit_stops_startup(string optionName)
     {
         var options = new OtpOptions();
@@ -176,6 +181,17 @@ public sealed class IdentityTests
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
 
         Assert.Contains($"Identity:Otp:{optionName}", error.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("whatsapp")]
+    [InlineData("EMAIL")]
+    public void An_unknown_otp_channel_stops_startup(string channel)
+    {
+        var error = Assert.Throws<InvalidOperationException>(new OtpOptions { Channel = channel }.EnsureValid);
+
+        Assert.Contains("Identity:Otp:Channel must be one of SMS, WHATSAPP", error.Message);
     }
 
     [Theory]

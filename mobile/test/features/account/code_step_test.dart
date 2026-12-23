@@ -177,9 +177,9 @@ void main() {
 
     for (final (description, answer, message) in [
       (
-        'an SMS that cannot be sent',
+        'a code that cannot be sent',
         problem(503, 'dependency_unavailable'),
-        "Couldn't send SMS. Try again shortly.",
+        "Couldn't send the code. Try again shortly.",
       ),
       ('a blocked account', problem(403, 'forbidden'), "This account can't sign in."),
       ('an unexpected failure', problem(500, 'internal'), 'Something went wrong. Try again.'),

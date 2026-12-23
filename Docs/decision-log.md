@@ -2,6 +2,42 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-074 Sign-in codes: 300 a day in the pilot; WhatsApp may process phone numbers outside India   (2026-12-23)
+Status: APPROVED (by owner)
+Question: (1) ADR-07's daily cap stops everyone's sign-in once it is used up, also when someone does it on purpose
+(security ST-094 D-1, S-2). What is it in the pilot, and is the trade accepted? (2) Codes on WhatsApp give the phone
+number to the messaging provider and to Meta, who may process it outside India (S-1). Is that accepted?
+Decision: (1) 300 codes a day, all phones together, with someone reachable to raise it; the trade, bounded spend against
+sign-in being off until midnight or a raise, is accepted. (2) Yes. The Privacy Notice says so, and its wording goes to
+the lawyer (C5) before a real code goes to a person.
+Rationale / citations: owner, 2026-12-23: "Yes to 1 and 2".
+Affects: `Identity:Otp:SendsPerDay`; the edge limit before the pilot (ST-084); the provider's data processing agreement,
+storage region and retention, asked for before the choice (ST-094 slice 2); 05 §4 and LEG-04's "data location (India)".
+Revisit when: the pilot nears 240 codes a day (the 80 % alert), before the public launch, or the lawyer objects.
+
+
+## DEC-073 ST-066: what a customer sees of a business's products and services   (2026-12-23)
+Status: APPROVED (by owner)
+Question: `Docs/design/ST-066-customer-offers.md` §9, five questions.
+Decision:
+1. A search card for a product or service opens its own page, with the business one tap further. 02 §4.1, SCR-MC-07's
+   entry and J01 step 7 say the business: this replaces them, on the web and Android.
+2. No search inside one shop's list in R0; again once a shop passes about 100 offers.
+3. A permanently closed business shows no list; an offer's page keeps the closed banner, with no price or stock.
+4. An unmanaged listing reads "Last confirmed price ({date})" and shows no stock line (01 §5.4's words over 02's).
+5. Android's slice (s3) is part of R0 and must be ready with it. (DEC-071, the same day, makes the 1 January pilot web
+   only, so s3 is for the public launch unless the owner says otherwise.)
+Rationale / citations: owner, 2026-12-23: "I agree with your recommendation. And android most be ready by Jan".
+Affects: ST-066; ST-035, ST-036 (the cards); 02 §4.1, SCR-MC-07, V2-LIF-03.1's stock words and J01, for ST-086.
+Revisit when: a real shop passes 100 offers.
+## DEC-072 ST-086: the eight value conflicts are settled   (2026-12-23)
+Status: APPROVED (by owner, one answer per conflict, 2026-12-23)
+Question: The requirement documents disagree on eight values (ST-086). Which value does the product use?
+Decision: (1) Live status durations: 1, 2, 4, 8, 12 or 24 hours; default 4 hours; maximum 24 hours (was 12 h in 01 §4.7; 2 h default in 01 and OD-07). (2) Free branches per account: 5 (neither 01 ENT-01's 50 nor 03 OD-12's 10). (3) Review photos: 3 per review (no change). (4) Import file: 10 MB and 5,000 rows (A-13 was 5 MB). (5) Search interpretation threshold: 0.7; below it, "Did you mean" is shown, never a silent reading (02 SRCH-03.2 was 0.6). (6) Freshness windows: stock 1 day, price 7 days, for every category group; service details (90 days) and reminders unchanged (01 §5.4 was stock 2–7 days, price 14–60 days). (7) Guest reports: 3 per day per device and 10 per day per IP (02 was 5 per device). (8) Free catalogue: 1,000 offers per branch (no change).
+Rationale / citations: owner answers in the 2026-12-23 session, one question per conflict, with examples. Backlog ST-086 row (8 value conflicts).
+Affects: ReqSec 00 (OD-07, A-13), ReqSec 01 (§4.7 expiry, §5.4 freshness table, ENT-01, OD-07, A-13), ReqSec 02 (SRCH-03.2, live-status duration, guest report limit), ReqSec 03 (OD-12 branch limit). Freshness at 1 day means stock is "stale" after 2 days; this hides more items from the in-stock filter. Live status 24 h is longer than the 12 h that 01 had. ST-086 stays open for its other items (the "list and map" wording, the other doc fixes).
+Revisit when: a pilot shows that 1-day stock freshness is too strict for providers, or that 5 free branches blocks a real chain.
+
 ## DEC-071 R0 goes in two steps, pilot then public; what waits; two missing stories; English only   (2026-12-23)
 Status: APPROVED (by owner)
 Question: the four decisions of `Docs/delivery/r0-launch-list.md` §5.
@@ -20,7 +56,6 @@ Rationale / citations: owner, 2026-12-23: "Agree to all 4, but try to see if 1st
 Affects: the backlog's order; `Docs/launch-readiness.md`; DEC-061 (its "launch in days" isn't confirmed: Meta raises a
 new business's limit only after a verification it gives no time for); NFR-05 and NFR-11 until Kannada returns.
 Revisit when: 30 December (the pilot's go or no-go), or WhatsApp refuses or delays the verification.
-
 
 ## DEC-070 Promotions are a shop's own deals; the design's ten recommendations are taken   (2026-12-23)
 Status: APPROVED (by owner)

@@ -1,5 +1,6 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
+import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishTrust, kannadaTrust } from "./copy-trust";
 
@@ -153,7 +154,7 @@ const english = {
   "nav.signOutEverywhere.confirm": "Sign out everywhere",
   "nav.signOutEverywhere.cancel": "Cancel",
   "signin.title": "Sign in",
-  "signin.intro": "We'll send a 6-digit code to your mobile number.",
+  "signin.intro": "We'll send a 6-digit code to your WhatsApp.",
   "signin.phone.label": "Mobile number",
   "signin.phone.invalid": "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
   "signin.consent.legal": "I accept the Terms of Use and the Privacy Notice",
@@ -179,10 +180,11 @@ const english = {
   "err.OTP_EXPIRED": "Code expired. Request a new one.",
   "err.OTP_ATTEMPTS_USED": "No attempts left. Request a new code.",
   "err.OTP_RATE_LIMITED": "Too many attempts. Try again in {seconds} s.",
-  "err.OTP_DELIVERY_FAILED": "Couldn't send SMS. Try again shortly.",
+  "err.OTP_DELIVERY_FAILED": "Couldn't send the code. Try again shortly.",
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": "We couldn't reach itsNearby. Check your connection and try again.",
   "err.GENERIC": "Something went wrong. Try again.",
+  ...englishOffers,
   ...englishProfile,
   ...englishTrust,
 } as const;
@@ -332,7 +334,8 @@ const kannada: Record<CopyKey, string> = {
   "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
   "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
-  "signin.intro": "ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ 6 ಅಂಕಿಯ ಕೋಡ್ ಕಳುಹಿಸುತ್ತೇವೆ.",
+  // English until Kannada work resumes: the Kannada line names no WhatsApp (DEC-061, DEC-071).
+  "signin.intro": english["signin.intro"],
   "signin.phone.label": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
   "signin.phone.invalid": "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಆರಂಭವಾಗುವ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
   "signin.consent.legal": "ಬಳಕೆಯ ನಿಯಮಗಳು ಮತ್ತು ಗೌಪ್ಯತಾ ಸೂಚನೆಯನ್ನು ನಾನು ಒಪ್ಪುತ್ತೇನೆ",
@@ -358,10 +361,12 @@ const kannada: Record<CopyKey, string> = {
   "err.OTP_EXPIRED": "ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸ ಕೋಡ್ ಕೇಳಿ.",
   "err.OTP_ATTEMPTS_USED": "ಪ್ರಯತ್ನಗಳು ಮುಗಿದಿವೆ. ಹೊಸ ಕೋಡ್ ಕೇಳಿ.",
   "err.OTP_RATE_LIMITED": "ಹಲವು ಪ್ರಯತ್ನಗಳು. {seconds} ಸೆಕೆಂಡುಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  "err.OTP_DELIVERY_FAILED": "SMS ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  // English until Kannada work resumes: the Kannada line said SMS (DEC-061, DEC-071).
+  "err.OTP_DELIVERY_FAILED": english["err.OTP_DELIVERY_FAILED"],
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": "itsNearby ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  ...kannadaOffers,
   ...kannadaProfile,
   ...kannadaTrust,
 };

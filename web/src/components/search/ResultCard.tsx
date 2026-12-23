@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { profilePath } from "@/lib/branch-path";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
-import { cardPriceInput, offerPriceText, type PriceWords } from "@/lib/offer-price";
+import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
 import {
-  confirmedAtText,
-  confirmedText,
   placeText,
+  priceConfirmedText,
+  stockConfirmedText,
   stockText,
   type PlaceText,
 } from "@/lib/result-text";
-import type { ResultCard as Card, CardPrice } from "@/lib/search-answer";
-import { IsolatedList, PriceLine } from "../PriceLine";
+import type { ResultCard as Card } from "@/lib/search-answer";
+import { PriceFact, StockFact } from "../OfferFacts";
+import { IsolatedList } from "../PriceLine";
 import { CardActions } from "./CardActions";
 
 type ResultCardProps = {
@@ -35,11 +36,14 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
   const labels = trustLabelsOf(card).map((key) => t(locale, key));
   const kind = [card.brand, card.model, ...card.categories.map((category) => category.name)];
   const profileHref = profilePath(locale, card.branchId, card.slug);
-  // Read as one (02 §2.1 a11y.result_card): what it is, its price, where, and its labels.
+  // Read as one (02 §2.1 a11y.result_card): what it is, its price and stock, each with how sure it
+  // is, where, and its labels.
   const spokenCard = present([
     card.title,
     price?.spoken ?? null,
+    card.price && priceConfirmedText(locale, card.price, now),
     stock,
+    stock && card.stock && stockConfirmedText(locale, card.stock, now),
     place?.spoken ?? null,
     ...labels,
   ]);
@@ -57,17 +61,11 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
           <IsolatedList texts={present(kind)} separator=" · " />
         </p>
         {/* Price and stock each with their own freshness (UX-DS-04, CAT-06). */}
-        {price !== null && (
-          <PriceFact price={price} confirmed={card.price} locale={locale} now={now} />
+        {price !== null && card.price !== null && (
+          <PriceFact words={price} price={card.price} locale={locale} now={now} />
         )}
-        {stock !== null && (
-          // Stale stock's own text says so, in place of the status (01 §3.3).
-          <Fact
-            text={stock}
-            confirmed={card.stock?.freshness === "STALE" ? null : card.stock}
-            locale={locale}
-            now={now}
-          />
+        {stock !== null && card.stock !== null && (
+          <StockFact text={stock} stock={card.stock} locale={locale} now={now} />
         )}
         {place !== null && <Place place={place} />}
         {card.rating !== null && <p>{format(t(locale, "card.rating"), card.rating)}</p>}
@@ -101,50 +99,6 @@ function Place({ place }: { place: PlaceText }) {
       <span aria-hidden="true">{place.shown}</span>
       <span className="visually-hidden">{place.spoken}</span>
     </p>
-  );
-}
-
-type Confirmed = Pick<CardPrice, "confirmedAt" | "freshness">;
-type ConfirmationProps = { confirmed: Confirmed; locale: Locale; now: number };
-type FactProps = { text: string; confirmed: Confirmed | null; locale: Locale; now: number };
-
-/** The price, its unit isolated, with its notes and when it was last confirmed. */
-function PriceFact({ price, confirmed, ...rest }: Omit<FactProps, "text"> & { price: PriceWords }) {
-  return (
-    <>
-      <p>
-        <strong>
-          <PriceLine parts={price.parts} />
-        </strong>
-        {confirmed !== null && <Confirmation confirmed={confirmed} {...rest} />}
-      </p>
-      {price.notes.map((note) => (
-        <p key={note} className="muted">
-          {note}
-        </p>
-      ))}
-    </>
-  );
-}
-
-/** A stock status, with when the provider last confirmed it. */
-function Fact({ text, confirmed, ...rest }: FactProps) {
-  return (
-    <p>
-      <strong>{text}</strong>
-      {confirmed !== null && <Confirmation confirmed={confirmed} {...rest} />}
-    </p>
-  );
-}
-
-function Confirmation({ confirmed, locale, now }: ConfirmationProps) {
-  const text = confirmedText(locale, confirmed, now);
-  if (text === null) return null;
-  return (
-    <span className="muted" title={confirmedAtText(locale, confirmed.confirmedAt)}>
-      {" "}
-      · {text}
-    </span>
   );
 }
 

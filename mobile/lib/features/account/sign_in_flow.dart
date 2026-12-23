@@ -103,7 +103,7 @@ class SignInFlow extends ChangeNotifier {
     _changed();
   }
 
-  /// "Send code" for a 10-digit mobile number, with the SMS in [languageCode].
+  /// "Send code" for a 10-digit mobile number, with the message in [languageCode].
   Future<void> send(String mobile, String languageCode) async {
     _isUnderAgeNoticeShown = false;
     if (!_mobilePattern.hasMatch(mobile)) {

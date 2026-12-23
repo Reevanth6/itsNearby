@@ -100,6 +100,14 @@ describe("guest reads", () => {
     fetchMock.mockResolvedValue(json(404, { code: "not_found" }));
 
     expect(await serverApi.guestRead(branchRead)).toEqual({ status: "notFound" });
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps no 404, so made-up ids fill no cache (ST-066 S-7)", async () => {
+    fetchMock.mockResolvedValueOnce(json(404, {})).mockResolvedValueOnce(json(200, { id: "b" }));
+    expect(await serverApi.guestRead(branchRead)).toEqual({ status: "notFound" });
+    expect(cacheEntries.size).toBe(0);
+    expect(await serverApi.guestRead(branchRead)).toMatchObject({ status: "found" });
   });
 
   it("treats a list's 404 as a broken API", async () => {

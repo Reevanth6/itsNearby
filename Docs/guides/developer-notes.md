@@ -848,7 +848,32 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
+### ST-094 real sign-in codes (slice 1 on `st-094-otp-sender`, 2026-12-23)
+
+- **Codes go out on one channel**, `Identity:Otp:Channel` (WhatsApp, DEC-061). A request naming another gets 400, and a
+  challenge on a channel no longer used isn't resent (422).
+- **All sign-ins share a daily cap** (ADR-07): `Identity:Otp:SendsPerDay` (300, DEC-074), counted in `identity.otp_daily_sends`, one row
+  a day (Asia/Kolkata) and channel. At the cap everyone gets 503 with `Retry-After: 900`. Tests and the perf stack
+  raise it, as they all count on one day: a test of the cap moves its clock to days of its own (`OtpDailyCapTests`).
+- **The day's row is locked last**, after the challenge row and the phone, IP and device locks. A new send path keeps
+  that order and counts through `OtpDailyCap` in the same transaction.
+- **An open circuit is asked before anything is written** (`OtpDispatch.IsProviderDown`): a send that can't go must not
+  use a limit, the cap or DEC-005's pause, or replace a code that works. `CircuitBreaker.IsOpen` changes nothing;
+  `AllowsCall` does.
+- **The per-IP OTP limit counts an IPv6 address by its /64** (`IpPrefixes`), so `otp_challenges.ip_hash` no longer equals
+  the same client's `sessions.ip_hash` on IPv6.
+- **Neither host starts in Production yet:** `Otp` is still a fake (slice 2). `Adapters:Push:Provider = "Off"` settles push.
+- **Missing:** the edge rate limit before the pilot (ST-084), and 01 §1.2's bot check before the public launch. The privacy notice now
+  names WhatsApp messages; the lawyer has to see it (C5).
+
 ### ST-093 files in an appeal (design approved with changes, DEC-066; all merged: #178, #180, #186; IN_TEST)
+
+- **Open, from the architect hook reading slice a in BUG-023's merge of main (b5ea64f5, 2026-12-23)**, for its next change:
+  - MINOR: `add_evidence.dart:119` keeps re-reads in one flag, `_isReReading`. When two overlap, the first to end calls
+    `onBusy(false)` while the other still reads, so the appeal can be sent before the claim shows the file (S-7). Count
+    them, as the web's `filesOnTheWay` does, and test two reads ending in reverse order.
+  - MINOR: `claim_screen.dart:104` builds every child at once since it left `ListView`; `ClaimTimeline(history)` has no
+    bound. Say the bound here, or page the timeline.
 
 - **Follow-ups from the architect hook** (ST-053 e3b's merge of main, 1770af3e; its findings are fixed in slice w):
   total evidence on one claim is bounded only by its rounds (DEC-066), so check the case view's list against ADR-02's
@@ -1685,6 +1710,20 @@ Remove a story's section once its items are done.
   the write's transaction there (slice a2's hours write does).
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
+
+### ST-066 what a business sells, for customers (slice s1 on `st-066-s1-web-profile`, 2026-12-23)
+
+- **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
+  `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
+- **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).
+- **`guestRead` keeps no 404** (S-7), so each ask for an unknown id reaches the API, under its per-IP limit.
+- **Anything fixed to the bottom of a phone** sets `--contact-bar-height` through `useBarRoom`; the page's padding and
+  scroll padding follow it. One such bar a page: a second would overwrite the first's height. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
+- **Open for the story that makes a business UNMANAGED:** `PublicOfferCards.Counted` and Search's
+  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-073 item 4's "Last confirmed price
+  ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.
+- **Next answers an RSC request 200 even when its page is a 404**; test a 404's status on the HTML.
+- **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.
 
 ### ST-060 offers (slices 1–6 merged in PRs #143, #146, #147, #149, #152, #153; 2026-12-20)
 

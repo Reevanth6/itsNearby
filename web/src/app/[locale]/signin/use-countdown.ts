@@ -21,7 +21,7 @@ export type Countdown = { seconds: number; start: (seconds: number) => void };
 
 /**
  * Seconds left until a deadline, re-read from the clock every second and whenever the page becomes
- * visible again: phones pause timers while the user reads the SMS in another app.
+ * visible again: phones pause timers while the user reads the message in another app.
  */
 export function useCountdown(): Countdown {
   const [deadlineMs, setDeadlineMs] = useState(0);

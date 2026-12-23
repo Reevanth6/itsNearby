@@ -44,7 +44,8 @@ public sealed class IdentityModule : IModule
         services.AddSingleton(otpOptions).AddSingleton(sessionOptions).AddSingleton(securityOptions)
             .AddSingleton(stepUpOptions).AddSingleton(privacyOptions)
             .AddSingleton<ILegalPolicies>(new ConfiguredLegalPolicies(privacyOptions));
-        services.AddSingleton(accessTokens).AddSingleton<SecretHasher>().AddSingleton<OtpLimits>();
+        services.AddSingleton(accessTokens).AddSingleton<SecretHasher>().AddSingleton<OtpLimits>()
+            .AddSingleton<OtpDailyCap>();
         services.AddInstrumentsAtStart<OtpMetrics>();
         services.AddSingleton<OtpDispatch>().AddSingleton<OtpChallengeService>().AddSingleton<UserAccounts>();
         services.AddSingleton<SessionService>().AddSingleton<OtpCodeChecker>().AddSingleton<OtpVerifier>();
@@ -76,6 +77,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
         // ARC-04.8 hourly purge of sign-in codes, sessions and expired exports (ST-017).
         services.AddSingleton<IJobHandler, IdentityRetentionCleanup>().AddSingleton(IdentityRetentionCleanup.Schedule);
+        services.AddSingleton<IDatabaseGaugeSource, OtpDailyCapGauge>(); // ADR-07's 80 % alert (ST-094)
         // ST-052: an approved claim makes its claimant OWNER (design §7).
         services.AddEventConsumer<OwnerRoleGrant>();
     }
@@ -168,7 +170,7 @@ public sealed class IdentityModule : IModule
     private static void AddVerifyRateLimit(IServiceCollection services, OtpOptions otpOptions) =>
         services.Configure<RateLimiterOptions>(rateLimits => rateLimits.AddPolicy(OtpVerifyRateLimitPolicy,
             context => RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                IpPrefixes.KeyOf(context.Connection.RemoteIpAddress),
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = otpOptions.VerifyRequestsPerIpPerMinute,

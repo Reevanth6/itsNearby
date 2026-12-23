@@ -317,6 +317,14 @@ CREATE TABLE identity.otp_challenges (
 CREATE INDEX ix_otp_phone_created ON identity.otp_challenges(phone_e164, created_at DESC);
 CREATE INDEX ix_otp_pending_exp   ON identity.otp_challenges(expires_at) WHERE status='PENDING';
 
+CREATE TABLE identity.otp_daily_sends (  -- ADR-07's daily cap, all phones together (ST-094)
+  day date NOT NULL,                       -- in Asia/Kolkata
+  channel text NOT NULL CHECK (channel IN ('SMS','WHATSAPP')),
+  sends integer NOT NULL CHECK (sends >= 0),
+  daily_cap integer NOT NULL CHECK (daily_cap > 0),
+  PRIMARY KEY (day, channel)
+);
+
 CREATE TABLE identity.sessions (
   id              uuid PRIMARY KEY,
   user_id         uuid NOT NULL REFERENCES identity.users(id),
@@ -1043,7 +1051,7 @@ CREATE TABLE entitle.feature_flags (
   key text PRIMARY KEY, description text NOT NULL, enabled boolean NOT NULL DEFAULT false, rollout_percent smallint NOT NULL DEFAULT 0 CHECK (rollout_percent BETWEEN 0 AND 100),
   allow_business_ids uuid[] NOT NULL DEFAULT '{}', updated_by uuid, [std]);
 ```
-**Build default (provisional) FREE plan features (OD-12, A-12):** `branches.max`=10, `offers.max_per_branch`=1000, `imports.per_month`=20, `ai_images.per_month`=200, `staff.max`=10, `analytics.history_days`=90; FREE includes verified listing, catalog, contact, reviews/replies, alerts to customers, notifications (in-app/push; SMS/WA per budget). PREMIUM features empty in V1. DB-10.1: The Search module MUST NOT have SELECT grant on `entitle.*` and `billing.*` (structural guarantee of D010/SRCH-04).
+**Build default (provisional) FREE plan features (OD-12, A-12):** `branches.max`=5 (DEC-062), `offers.max_per_branch`=1000, `imports.per_month`=20, `ai_images.per_month`=200, `staff.max`=10, `analytics.history_days`=90; FREE includes verified listing, catalog, contact, reviews/replies, alerts to customers, notifications (in-app/push; SMS/WA per budget). PREMIUM features empty in V1. DB-10.1: The Search module MUST NOT have SELECT grant on `entitle.*` and `billing.*` (structural guarantee of D010/SRCH-04).
 
 ### 3.11 Admin & audit (`admin`) — OPS-01, V2-AUD-01
 
@@ -1417,7 +1425,7 @@ Notation for tables below: **Auth** G = guest allowed, C = signed-in customer (a
 
 | # | Method & path | Auth | Idem | Request | Response 2xx | Errors |
 |---|---|---|---|---|---|---|
-| API-10.1 | `POST /v1/auth/otp/challenges` | G | — | `{ phone: E.164 (+91 required V1), purpose: LOGIN|STEP_UP|BRANCH_PHONE_VERIFY, channel?: SMS|WHATSAPP, locale }` | `202 { challengeId, expiresAt, resendAvailableAt, maskedPhone }` | 400, 429 rate_limited, 503 dependency_unavailable |
+| API-10.1 | `POST /v1/auth/otp/challenges` | G | — | `{ phone: E.164 (+91 required V1), purpose: LOGIN|STEP_UP|BRANCH_PHONE_VERIFY, channel?: the one in use (WHATSAPP, DEC-061), locale }` | `202 { challengeId, expiresAt, resendAvailableAt, maskedPhone }` | 400, 429 rate_limited, 503 dependency_unavailable |
 | API-10.2 | `POST /v1/auth/otp/challenges/{id}/resend` | G | — | — | `202 {resendAvailableAt}` | 404, 422 invalid_state_transition, 429 |
 | API-10.3 | `POST /v1/auth/otp/verify` | G | — | `{ challengeId, code: ^\d{6}$, deviceId, clientType }` | `200 { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, user: MeDto, isNewUser }` | 401 otp_invalid/otp_expired/otp_already_used, 429 |
 | API-10.4 | `POST /v1/auth/token/refresh` | G | — | `{ refreshToken }` | `200` same as verify (rotated) | 401 (reuse revokes family) |

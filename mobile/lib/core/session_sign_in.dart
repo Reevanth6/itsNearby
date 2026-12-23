@@ -35,7 +35,7 @@ class Challenge {
 /// The sign-in and consent calls (ID-02, ID-02.0), kept apart from the session and its tokens
 /// (CS-10). They change the session only through the notifier's own locked steps.
 extension SessionSignIn on SessionNotifier {
-  /// API-10.1: send a sign-in code to +91 and the 10 digits; the SMS is in [languageCode].
+  /// API-10.1: send a sign-in code to +91 and the 10 digits; the message is in [languageCode].
   Future<Challenge> startChallenge(String mobile, String languageCode) async {
     final deviceId = await _store.deviceId();
     final answer = await _send(
@@ -46,7 +46,7 @@ extension SessionSignIn on SessionNotifier {
     return readAnswer(answer, Challenge.fromJson);
   }
 
-  /// API-10.2: the same challenge's code again; the API picks the SMS language from
+  /// API-10.2: the same challenge's code again; the API picks the message language from
   /// Accept-Language. Returns when the next resend is allowed.
   Future<DateTime> resendChallenge(String challengeId, String languageCode) async {
     final answer = await _send(

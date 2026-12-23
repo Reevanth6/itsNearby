@@ -132,7 +132,7 @@ void main() {
       },
     );
 
-    test('a resend asks for the SMS language and gives the next resend time', () async {
+    test('a resend asks for the message language and gives the next resend time', () async {
       final nextResend = await session().resendChallenge('challenge/1', 'kn');
 
       final request = api.requests.single;

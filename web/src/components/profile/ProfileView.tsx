@@ -6,14 +6,20 @@ import { ProfileHours } from "./ProfileHours";
 import { ProfileLocation } from "./ProfileLocation";
 import "./profile.css";
 
-type ProfileViewProps = { locale: Locale; branch: PublicBranch; actions?: React.ReactNode };
+type ProfileViewProps = {
+  locale: Locale;
+  branch: PublicBranch;
+  actions?: React.ReactNode;
+  /** What the business sells (ST-066), under the hours. */
+  offers?: React.ReactNode;
+};
 
 /**
  * SCR-MC-07 on the web (ST-042 design §3): the header, banners, actions, open now, hours and
  * location. Rendered on the server from the guest answer; the client components get only the fields
  * they show (UX-WEB-04).
  */
-export function ProfileView({ locale, branch, actions }: ProfileViewProps) {
+export function ProfileView({ locale, branch, actions, offers }: ProfileViewProps) {
   const { name, businessName } = namesOf(branch, locale);
   const isUnmanaged = branch.managementStatus === "UNMANAGED";
 
@@ -45,6 +51,7 @@ export function ProfileView({ locale, branch, actions }: ProfileViewProps) {
       {branch.description && <p>{branch.description}</p>}
       <ProfileLocation locale={locale} branch={branch} />
       <ProfileHours locale={locale} hours={branch.hours} />
+      {offers}
 
       {isUnmanaged && (
         <p>
@@ -56,7 +63,8 @@ export function ProfileView({ locale, branch, actions }: ProfileViewProps) {
   );
 }
 
-function StatusBanner({
+/** What a closed business says first; nothing while it is open. */
+export function StatusBanner({
   locale,
   status,
 }: {

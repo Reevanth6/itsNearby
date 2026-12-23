@@ -76,7 +76,7 @@ public sealed class OtpMetricsTests(PostgresFixture database) : IDisposable
             (await host.RequestChallengeAsync(AuthTestHost.NewPhone())).StatusCode);
 
         Assert.Equal(1, metrics.Sum(OtpMetrics.SendsTotal, (OtpMetrics.ResultTag, sendResult),
-            (OtpMetrics.ChannelTag, "sms")));
+            (OtpMetrics.ChannelTag, "whatsapp")));
         Assert.Equal([callOutcome], OtpCalls());
     }
 

@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Lookup } from "@/lib/api";
 import type { PublicBranch } from "@/lib/profile-api";
 import { expectNotFound } from "@/test/expect-not-found";
 import { branchId, serviceArea, storefront } from "@/test/profile";
+import { apiOffers } from "@/test/public-offers";
 import BranchProfile, { generateMetadata } from "./page";
 
 // ST-042 (design §2-§3, SCR-WC-05, UX-WEB-01..04, LOC-05, ADR-12): the branch profile page.
@@ -54,6 +55,39 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("what the business sells (ST-066)", () => {
+  it("is under the hours, from the profile's own answer, with the list's path", async () => {
+    getPublicBranch.mockResolvedValue({
+      status: "found",
+      value: storefront({ offersPreview: apiOffers(10) }),
+    });
+    await renderProfile("en");
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((it) => it.textContent);
+    expect(headings.at(-1)).toBe("Products and services");
+    expect(headings.indexOf("Opening hours")).toBeGreaterThanOrEqual(0);
+    expect(screen.getByRole("link", { name: /^See all products/ })).toHaveAttribute(
+      "href",
+      `/en/b/${canonical}/offers`,
+    );
+  });
+
+  it("says when nothing is listed, and is left out once the business has closed", async () => {
+    await renderProfile("en");
+    expect(screen.getByText("No products or services listed yet.")).toBeVisible();
+    cleanup();
+    getPublicBranch.mockResolvedValue({
+      status: "found",
+      value: storefront({
+        operationalStatus: "PERMANENTLY_CLOSED",
+        offersPreview: apiOffers(3),
+      }),
+    });
+    await renderProfile("en");
+    expect(screen.queryByText("Products and services")).toBeNull();
+    expect(screen.queryByText("Fan 1")).toBeNull();
+  });
 });
 
 describe("branch profile page", () => {

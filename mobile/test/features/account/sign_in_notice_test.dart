@@ -37,7 +37,12 @@ void main() {
   });
 
   for (final (code, request, message, field) in [
-    ('dependency_unavailable', SignInRequest.send, "Couldn't send SMS. Try again shortly.", null),
+    (
+      'dependency_unavailable',
+      SignInRequest.send,
+      "Couldn't send the code. Try again shortly.",
+      null,
+    ),
     (
       'validation_failed',
       SignInRequest.send,

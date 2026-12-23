@@ -139,7 +139,10 @@ public static class AdapterRegistration
 
         services.AddSingleton<DevOtpInbox>();
         services.AddSingleton<IOtpSender, FakeOtpSender>();
-        services.AddSingleton<IPushSender, FakePushSender>();
+        if (ProviderOf(configuration, "Push") == OffPushSender.ProviderName)
+            services.AddSingleton<IPushSender, OffPushSender>();
+        else
+            services.AddSingleton<IPushSender, FakePushSender>();
         AddGeocoder(services, configuration);
         if (ProviderOf(configuration, "ObjectStorage") == S3StorageOptions.ProviderName)
             services.AddSingleton(S3StorageOptions.From(configuration)).AddSingleton<IObjectStorage, S3ObjectStorage>();
@@ -179,6 +182,7 @@ public static class AdapterRegistration
 
     private static readonly HashSet<(string Name, string Provider)> RealProviders =
     [
+        ("Push", OffPushSender.ProviderName),
         ("Geocoder", PhotonOptions.ProviderName),
         ("IpGeolocator", DbIpOptions.ProviderName),
         ("ObjectStorage", S3StorageOptions.ProviderName),

@@ -11,6 +11,9 @@ const perLocale = <T>(make: (tag: string) => T): Record<Locale, T> => ({
   kn: make("kn-IN"),
 });
 const RELATIVE_TIME = perLocale((tag) => new Intl.RelativeTimeFormat(tag, { numeric: "auto" }));
+const DATE = perLocale(
+  (tag) => new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeZone: "Asia/Kolkata" }),
+);
 const DATE_AND_TIME = perLocale(
   (tag) =>
     new Intl.DateTimeFormat(tag, {
@@ -68,27 +71,50 @@ export function stockText(locale: Locale, stock: CardStock): string | null {
   return t(locale, `card.stock.${stock.status}`);
 }
 
+type Confirmed = Pick<CardStock, "confirmedAt" | "freshness">;
+
 /**
- * "Confirmed 2 days ago", or "Not recently confirmed" once the API says it is stale (UX-DS-03: the
- * page never works freshness out itself); null when there is nothing to say.
+ * How sure a price is (ST-066 design §3, 01 §5.4), by the freshness the API sends: the page never
+ * works it out itself (UX-DS-03). "Confirmed 2 days ago", "… – may have changed" while ageing, and
+ * once stale "Last confirmed price ({date})", or "Not recently confirmed" when no confirmation
+ * counts. A quote says nothing: there is no price to be sure of.
  */
-export function confirmedText(
-  locale: Locale,
-  { confirmedAt, freshness }: Pick<CardPrice, "confirmedAt" | "freshness">,
-  now: number,
-): string | null {
-  if (freshness === "STALE") return t(locale, "trust.notRecentlyConfirmed");
-  const at = confirmedAt === null ? Number.NaN : Date.parse(confirmedAt);
-  return Number.isNaN(at)
-    ? null
-    : format(t(locale, "card.confirmed"), { time: relativeTime(locale, at, now) });
+export function priceConfirmedText(locale: Locale, price: CardPrice, now: number): string | null {
+  if (price.type === "QUOTE") return null;
+  if (price.freshness !== "STALE") return confirmedAgoText(locale, price, now);
+  const date = dateText(locale, price.confirmedAt);
+  return date === null
+    ? t(locale, "trust.notRecentlyConfirmed")
+    : format(t(locale, "trust.lastConfirmedPrice"), { date });
+}
+
+/** The same for a stock; null once stale, as `stockText` then says so in place of the status. */
+export function stockConfirmedText(locale: Locale, stock: CardStock, now: number): string | null {
+  return stock.freshness === "STALE" ? null : confirmedAgoText(locale, stock, now);
+}
+
+function confirmedAgoText(locale: Locale, { confirmedAt, freshness }: Confirmed, now: number) {
+  const at = momentOf(confirmedAt);
+  if (at === null) return null;
+  const key = freshness === "AGING" ? "card.confirmedAging" : "card.confirmed";
+  return format(t(locale, key), { time: relativeTime(locale, at, now) });
+}
+
+/** "14 Dec 2026", the day in India; null when it can't be told. */
+export function dateText(locale: Locale, moment: string | null): string | null {
+  const at = momentOf(moment);
+  return at === null ? null : DATE[locale].format(at);
+}
+
+function momentOf(moment: string | null): number | null {
+  const at = moment === null ? Number.NaN : Date.parse(moment);
+  return Number.isNaN(at) ? null : at;
 }
 
 /** UX-DS-02: the confirmation's date and time in India; undefined when it can't be told. */
 export function confirmedAtText(locale: Locale, confirmedAt: string | null): string | undefined {
-  const at = confirmedAt === null ? Number.NaN : Date.parse(confirmedAt);
-  if (Number.isNaN(at)) return undefined;
-  return DATE_AND_TIME[locale].format(at);
+  const at = momentOf(confirmedAt);
+  return at === null ? undefined : DATE_AND_TIME[locale].format(at);
 }
 
 /** "2 days ago", in whole days from one day on, else in whole hours; a future time is "now". */
