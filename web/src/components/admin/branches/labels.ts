@@ -123,10 +123,11 @@ export const CONTACT_COPY = {
   context:
     "These phones are already shown to customers. Marking this as checked only removes it from " +
     "the list.",
-  // Security S-15 and DEC-053 item 5: until ST-081's suspension and account lock exist here.
+  // Security S-15 and DEC-053 item 5: the remedies are ST-081's, on the business's page.
   takeover:
-    "If this looks like a takeover, don't mark it as checked. Leave it in the list and tell a " +
-    "Platform Admin.",
+    "If this looks like a takeover, don't mark it as checked. A Platform Admin can suspend the " +
+    "business and lock the account from the business's page.",
+  openBusiness: "Open the business",
   action: "Mark as checked",
   confirm: confirming("The phones stay as they are, and this branch leaves the list."),
   done: "This branch is no longer in the list.",

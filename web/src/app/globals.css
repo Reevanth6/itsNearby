@@ -385,6 +385,32 @@ table.report td {
   text-align: start;
 }
 
+/* Suspending and locking (ST-081 slice 3): each form's fields one under the other, 48 px high. */
+.enforcement-form {
+  max-width: 40rem;
+  padding: 1rem;
+  border: 2px solid currentColor;
+}
+.enforcement-form label {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.75rem;
+}
+.enforcement-form :is(select, input, textarea, button) {
+  min-height: 48px;
+  padding: 8px 12px;
+  font: inherit;
+}
+.enforcement-form textarea {
+  min-height: 6rem;
+}
+.enforcement-reason {
+  overflow-wrap: anywhere;
+}
+.enforcement-branches > li {
+  margin-block-end: 1rem;
+}
+
 /* Search results (ST-035, SCR-WC-02). Touch targets of at least 48 px (NFR-11.1). */
 .visually-hidden {
   position: absolute;

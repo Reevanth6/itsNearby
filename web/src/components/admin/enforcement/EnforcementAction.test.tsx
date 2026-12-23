@@ -1,0 +1,194 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { EnforcementChange } from "@/lib/enforcement-api";
+import type * as EnforcementApi from "@/lib/enforcement-api";
+import { EnforcementAction } from "./EnforcementAction";
+
+// ST-081 slice 3 (design §2, §7; UX-AD-03): what will happen, the reason, the note, a new code.
+
+const api = vi.hoisted(() => ({
+  buyGrant: vi.fn<typeof EnforcementApi.buyGrant>(),
+  enforce: vi.fn<typeof EnforcementApi.enforce>(),
+}));
+vi.mock("@/lib/enforcement-api", () => api);
+
+const suspend: EnforcementChange = { kind: "businesses", id: "business-1", action: "suspend" };
+const note = "Two callers never got what they paid for.";
+const onDone = vi.fn();
+const onReload = vi.fn();
+
+beforeEach(() => {
+  onDone.mockReset();
+  onReload.mockReset();
+  api.buyGrant.mockReset().mockResolvedValue({ status: "done", value: "grant-1" });
+  api.enforce.mockReset().mockResolvedValue({ status: "done", value: "SUSPENDED" });
+});
+
+function open(change: EnforcementChange = suspend, name = "Suspend this business") {
+  const rendered = render(
+    <EnforcementAction
+      change={change}
+      returnTo="/admin/businesses/business-1"
+      onDone={onDone}
+      onReload={onReload}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name }));
+  return rendered;
+}
+
+const reasonField = () => screen.getByRole("combobox", { name: "Reason" });
+const noteField = () => screen.getByRole("textbox", { name: "Note for other staff (required)" });
+const codeField = () => screen.getByRole("textbox", { name: "Code from your authenticator app" });
+
+function fill(code = "123456") {
+  fireEvent.change(reasonField(), { target: { value: "FRAUD" } });
+  fireEvent.change(noteField(), { target: { value: `  ${note} ` } });
+  fireEvent.change(codeField(), { target: { value: code } });
+}
+
+async function press(name: string) {
+  await act(async () => fireEvent.click(screen.getByRole("button", { name })));
+}
+
+describe("EnforcementAction", () => {
+  it("says what will happen before it asks for anything, and takes the keyboard", () => {
+    open();
+    expect(screen.getByRole("heading", { name: "Suspend this business" })).toHaveFocus();
+    expect(screen.getByText(/Customers stop seeing the business/)).toBeVisible();
+  });
+
+  it("goes back to its button on Cancel, with nothing sent", async () => {
+    open();
+    await press("Cancel");
+    expect(screen.getByRole("button", { name: "Suspend this business" })).toHaveFocus();
+    expect(api.buyGrant).not.toHaveBeenCalled();
+  });
+
+  it("buys a grant with the code, spends it on the change, and says it is done", async () => {
+    open();
+    fill();
+    await press("Suspend");
+    expect(api.buyGrant).toHaveBeenCalledWith("123456");
+    const [change, reason, sent] = api.enforce.mock.calls[0];
+    expect(change).toEqual(suspend);
+    expect(reason).toEqual({ reasonCode: "FRAUD", note: `  ${note} ` });
+    expect(sent.grant).toBe("grant-1");
+    expect(sent.idempotencyKey).not.toBe("");
+    expect(onDone).toHaveBeenCalledWith(expect.stringContaining("The business is suspended."));
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a reason", () => fireEvent.change(reasonField(), { target: { value: "" } }), reasonField],
+    ["a note", () => fireEvent.change(noteField(), { target: { value: " short " } }), noteField],
+    ["a whole code", () => fireEvent.change(codeField(), { target: { value: "12a3" } }), codeField],
+  ])("asks for %s first, on its field, and spends no code", async (_what, spoil, field) => {
+    open();
+    fill();
+    spoil();
+    await press("Suspend");
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveAttribute("aria-invalid", "true");
+    expect(field()).toHaveAccessibleDescription(
+      expect.stringContaining(screen.getByRole("alert").textContent as string),
+    );
+    expect(api.buyGrant).not.toHaveBeenCalled();
+    fireEvent.change(noteField(), { target: { value: note } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers only the reasons of what it does", () => {
+    open({ kind: "users", id: "user-9", action: "unlock" }, "Unlock this account");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Choose a reason",
+      "The problem is solved",
+      "It was a mistake",
+      "Other",
+    ]);
+  });
+
+  it.each([
+    ["when it buys", api.buyGrant, "code-invalid" as const, /isn't right, or was used already/],
+    ["when it spends", api.enforce, "code-again" as const, /ran out/],
+  ])("empties a refused code and asks for the next, %s", async (_when, call, refusal, text) => {
+    call.mockResolvedValueOnce({ status: "refused", refusal });
+    open();
+    fill();
+    await press("Suspend");
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(codeField()).toHaveValue("");
+    expect(codeField()).toHaveFocus();
+    expect(noteField()).toHaveValue(`  ${note} `);
+    fireEvent.change(codeField(), { target: { value: "654321" } });
+    await press("Suspend");
+    expect(api.buyGrant).toHaveBeenLastCalledWith("654321");
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the same change, key and grant again when the answer was lost", async () => {
+    // API-03: the change may be made and the code is spent, so a new one would only fail.
+    api.enforce.mockResolvedValueOnce({ status: "refused", refusal: "unavailable" });
+    open();
+    fill();
+    await press("Suspend");
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing may have been saved.");
+    expect(reasonField()).toBeDisabled();
+    expect(
+      screen.queryByRole("textbox", { name: "Code from your authenticator app" }),
+    ).not.toBeInTheDocument();
+    await press("Try again");
+    expect(api.buyGrant).toHaveBeenCalledTimes(1);
+    expect(api.enforce.mock.calls[1]).toEqual(api.enforce.mock.calls[0]);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a reload when someone else changed it first", async () => {
+    api.enforce.mockResolvedValueOnce({ status: "refused", refusal: "changed" });
+    open();
+    fill();
+    await press("Suspend");
+    await press("Reload");
+    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(codeField()).toHaveValue("");
+  });
+
+  it("neither spends the grant nor says anything once the page is left", async () => {
+    let answer: (value: { status: "done"; value: string }) => void = () => {};
+    api.buyGrant.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const { unmount } = open();
+    fill();
+    await press("Suspend");
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    unmount();
+    await act(async () => answer({ status: "done", value: "grant-1" }));
+    expect(api.enforce).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("doesn't answer for a page that was left while the change was sent", async () => {
+    let answer: (value: { status: "done"; value: string }) => void = () => {};
+    api.enforce.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const { unmount } = open();
+    fill();
+    await press("Suspend");
+    unmount();
+    await act(async () => answer({ status: "done", value: "SUSPENDED" }));
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("names the branch on its button among others", () => {
+    render(
+      <EnforcementAction
+        change={{ kind: "branches", id: "branch-1", action: "suspend" }}
+        subject="Koramangala shop"
+        returnTo="/admin/businesses/business-1"
+        onDone={onDone}
+        onReload={onReload}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Suspend: Koramangala shop" }));
+    expect(screen.getByRole("heading")).toHaveTextContent("Suspend this branch: Koramangala shop");
+  });
+});

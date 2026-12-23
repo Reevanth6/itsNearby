@@ -17,6 +17,12 @@ export default function AdminHome() {
             Names to check (new names of verified businesses)
           </Link>
         </li>
+        <li>
+          <Link href="/admin/businesses">Find a business (and suspend it)</Link>
+        </li>
+        <li>
+          <Link href="/admin/users">Find a person (and lock the account)</Link>
+        </li>
         <li>Taxonomy management</li>
         <li>Reports and moderation</li>
         <li>Audit log</li>

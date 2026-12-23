@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { staffBusinessPath } from "@/components/admin/enforcement/labels";
 import { appealMarksOf } from "@/components/admin/verification/appeal-files";
 import { EscalateForm, LinkForm } from "@/components/admin/verification/CaseActions";
 import { DecisionForm } from "@/components/admin/verification/DecisionForm";
@@ -283,6 +284,8 @@ function CaseFacts({ found }: { found: VerificationCase }) {
           .map(plainOf)
           .join(", ")}
         {business.isClaimantsDraft ? " (the claimant's own draft)" : ""}
+        {". "}
+        <Link href={staffBusinessPath(business.id)}>Open the business</Link>
       </dd>
     </dl>
   );
