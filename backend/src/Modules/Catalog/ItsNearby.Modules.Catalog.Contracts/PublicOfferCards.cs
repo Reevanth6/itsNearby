@@ -34,7 +34,15 @@ public sealed record OfferCard(
     OfferCardPrice Price,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfferCardStock? Stock,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ValidUntil,
-    IReadOnlyList<object> Images);
+    IReadOnlyList<object> Images)
+{
+    /// <summary>
+    /// The words of its page's address (<see cref="OfferSlug"/>), the same in both languages; absent when the English
+    /// title gives none, and the address is then the id alone.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Slug { get; init; }
+}
 
 /// <summary>
 /// A card's price (01 §5.2): a QUOTE has no amount, range, unit or minimum hours (AC-CAT-02).

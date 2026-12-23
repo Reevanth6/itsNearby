@@ -255,3 +255,30 @@ Architect, security, UX and product owner: each APPROVE WITH CHANGES, no blocker
 9. **Tests:** unit and page tests at 100 %; `profile-offers.spec.ts` (the journey, axe on each state in both languages
    and colour schemes, 360 px at 200 % text, the bar as guest and signed in) and `privacy.spec.ts` (the list, a shop that
    became a service area, a 404).
+
+## 12. Slice s2 as built (the slug, and the web page of an offer, 2026-12-23)
+
+1. **The slug (`OfferSlug`, Catalog's contracts):** one rule, from the English title, cut at a word within 60
+   characters (a longer first word is cut inside), absent when nothing is left. It is on `OfferCard`, `OfferDetailDto` and the search card (`offerSlug`, as
+   `slug` there is the business's). It is computed when read: no column, no migration.
+2. **The page** as §4 says. The lookup ends in one of three: found, elsewhere (the path names another branch, so it only
+   redirects) or unavailable. A hidden branch is a 404 **in the lookup**, not in the page: Next puts a found page's
+   metadata into its 404's data, so the title and the business would still have been sent (S-12). A redirect reads the
+   offer's own business first, as its address holds both names.
+3. **Can't be read:** the page throws, so the answer is a 500 with `error.tsx`. Its error has a fixed digest
+   (`OFFER_UNAVAILABLE`) and no stack, and `guestRead` logs the API's 429s once a minute with a count (S-13).
+4. **What a search engine keeps:** a price in the description only while FRESH or on enquiry, as a snippet lives for
+   days; "Call" alone for a service area (`offer-metadata.ts`).
+5. **A closed business** also shows no batches: "Call to join" is no use when calls are off.
+6. **"Service details: Confirmed…"** stands just above the first thing it covers, and is left out when there is none.
+7. **On every page with the contact bar:** a contacts read that failed says so with Try again, where it was silent.
+8. **`lib/shape.ts`** holds the field checks that were in `branches-api.ts`: a server page can't import that file, which
+   brings the browser's session with it. Only `next build` says so, not the unit tests.
+9. **Reviews:** UX (W2-U1 to U12) and security (S-12 to S-16), both APPROVE WITH CHANGES; all taken, S-15 on the page's
+   own answer only (the lists' ids come from the same API and go under a fixed path).
+10. **Tests:** `OfferSlugTests` and the contract tests; `offerPath]/page.test.tsx` and `states.test.tsx`,
+    `offer-detail`, `offer-facts`, `offer-json-ld`, `offer-metadata`, `offer-page-api`, `business-link`; the e2e
+    `offer-page.spec.ts` (search to offer and back, each redirect, the 404 and the 500, sign-in to call, axe on every
+    state) and `privacy.spec.ts`.
+11. **Left for later:** an offers sitemap (§4), and API-21.3 in the k6 reads (§8), which needs offers in the perf data
+    (ST-060's open dataset v5).

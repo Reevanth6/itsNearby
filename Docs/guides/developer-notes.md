@@ -1693,7 +1693,7 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
-### ST-066 what a business sells, for customers (slice s1 on `st-066-s1-web-profile`, 2026-12-23)
+### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
   `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
@@ -1705,6 +1705,17 @@ Remove a story's section once its items are done.
   `OfferDocumentSource` leave out a confirmation from before the change, so DEC-073 item 4's "Last confirmed price
   ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.
 - **Next answers an RSC request 200 even when its page is a 404**; test a 404's status on the HTML.
+- **An offer's address has one maker, `OfferSlug.Of`** in Catalog's contracts, from the English title. No client makes a
+  slug; the id is the key, and any other words redirect once.
+- **A page that may end in `notFound()` ends there in the lookup its metadata shares** (S-12). Next puts the metadata of
+  a page that throws `notFound()` later into the 404's data.
+- **A server page can't import a file that imports `lib/auth.ts`**, even for one helper, and only `next build` says so.
+  Field checks are in `lib/shape.ts`.
+- **`guestRead`'s count of 429s is one web process's.** With several replicas, sum the log lines or count in a metric
+  (ST-082).
+- **A thrown error's `digest` is what alerts see**: `OFFER_UNAVAILABLE` for an offer the API didn't answer.
+- **A back-to-results e2e chooses an area first** (`chooseKoramangala`): without one, a line added above the list moves
+  it by 69 px.
 - **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.
 
 ### ST-060 offers (slices 1–6 merged in PRs #143, #146, #147, #149, #152, #153; 2026-12-20)

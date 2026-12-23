@@ -41,7 +41,9 @@ public sealed class SearchApiTests(PostgresFixture database) : SearchApiTestBase
         Assert.True(exact.GetProperty("availabilityConfirmed").GetBoolean());
         Assert.Equal(4.0, exact.GetProperty("distanceKm").GetDouble(), 1);
         Assert.Equal(mayStock.BranchId, potential.GetProperty("branchId").GetGuid());
-        Assert.All(new[] { "price", "stock", "model", "brand", "offerId", "title" },
+        // ST-066 A-1: the words of the offer's page address.
+        Assert.Equal("havells-ceiling-fan", exact.GetProperty("offerSlug").GetString());
+        Assert.All(new[] { "price", "stock", "model", "brand", "offerId", "offerSlug", "title" },
             field => Assert.False(potential.TryGetProperty(field, out _), field));
         Assert.False(potential.GetProperty("availabilityConfirmed").GetBoolean());
         Assert.Equal("Product availability not confirmed", potential.GetProperty("disclaimer").GetString());

@@ -11,8 +11,8 @@ Decision:
 2. No search inside one shop's list in R0; again once a shop passes about 100 offers.
 3. A permanently closed business shows no list; an offer's page keeps the closed banner, with no price or stock.
 4. An unmanaged listing reads "Last confirmed price ({date})" and shows no stock line (01 §5.4's words over 02's).
-5. Android's slice (s3) is part of R0 and must be ready with it. (DEC-071, the same day, makes the 1 January pilot web
-   only, so s3 is for the public launch unless the owner says otherwise.)
+5. Android's slice (s3) comes after the web-only pilot, for the public launch (owner, 2026-12-23: "android after the
+   website-only pilot", after DEC-071 made the pilot web only; it was first "must be ready by Jan").
 Rationale / citations: owner, 2026-12-23: "I agree with your recommendation. And android most be ready by Jan".
 Affects: ST-066; ST-035, ST-036 (the cards); 02 §4.1, SCR-MC-07, V2-LIF-03.1's stock words and J01, for ST-086.
 Revisit when: a real shop passes 100 offers.

@@ -1,7 +1,7 @@
 import { apiBaseUrl } from "@/lib/api";
-import { isObject, isText } from "@/lib/branches-api";
 import type { Locale } from "@/lib/i18n";
 import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
+import { isObject, isText } from "@/lib/shape";
 import { timeoutSignal } from "@/lib/timeout";
 
 // The category an offer is made in, as the editor needs it (ST-053 slice e2; design §41.10, D-E15,

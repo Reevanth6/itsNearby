@@ -16,6 +16,7 @@ describe("the offers of an answer", () => {
     expect(publicOffersOf([apiOffer({ validUntil: "2026-12-31T18:29:59Z", sku: "S-1" })])).toEqual([
       {
         id: "offer-1",
+        slug: null,
         title: "Ceiling fan",
         brand: "Crompton",
         model: "Hill Briz",
@@ -40,6 +41,7 @@ describe("the offers of an answer", () => {
     expect(publicOffersOf([bare])).toEqual([
       {
         id: "o",
+        slug: null,
         title: "Wiring",
         brand: null,
         model: null,
@@ -60,6 +62,15 @@ describe("the offers of an answer", () => {
   ])("leaves out one of another shape: %s", (_name, wrong) => {
     expect(publicOffersOf([wrong, apiOffer()]).map((offer) => offer.id)).toEqual(["offer-1"]);
     expect(console.warn).toHaveBeenCalledWith("Offers left out: unexpected shape", 1);
+  });
+
+  it.each([
+    ["ceiling-fan", "ceiling-fan"],
+    ["../admin", null],
+    ["Fan", null],
+    [7, null],
+  ])("takes a slug only as the API writes them: %j", (slug, kept) => {
+    expect(publicOffersOf([apiOffer({ slug })])[0].slug).toBe(kept);
   });
 
   it("a stock of another shape is no stock", () => {

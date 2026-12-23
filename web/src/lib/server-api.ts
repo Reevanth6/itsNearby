@@ -41,6 +41,8 @@ export type GuestRead = {
 };
 
 class UnavailableError extends Error {}
+/** The API's guest limit (429): the visitor's doing or their network's, not a fault of ours. */
+class RateLimitedError extends UnavailableError {}
 
 /**
  * Thrown so that no 404 is kept: Next's file cache never evicts, and each made-up id would be a new
@@ -54,6 +56,18 @@ type TimedAnswer<T> = { answer: Lookup<T>; readAt: number };
 async function timed<T>(reading: Promise<Lookup<T>>): Promise<TimedAnswer<T>> {
   const readAt = Date.now();
   return { answer: await reading, readAt };
+}
+
+const RATE_LIMITED_LOG_MS = 60_000;
+let rateLimited = { count: 0, loggedAt: Number.NEGATIVE_INFINITY };
+
+/** One line a minute with how many, so a visitor over the limit can't bury real faults (S-13). */
+function countRateLimited() {
+  rateLimited.count += 1;
+  const now = Date.now();
+  if (now - rateLimited.loggedAt < RATE_LIMITED_LOG_MS) return;
+  console.warn("Guest reads over the API's limit", rateLimited.count);
+  rateLimited = { count: 0, loggedAt: now };
 }
 
 const isExpired = ({ readAt }: TimedAnswer<unknown>) =>
@@ -77,6 +91,10 @@ export async function guestRead<T>(read: GuestRead): Promise<Lookup<T>> {
     return (isExpired(cached) ? await readOnce() : cached).answer;
   } catch (error) {
     if (error instanceof NotFoundError) return { status: "notFound" };
+    if (error instanceof RateLimitedError) {
+      countRateLimited();
+      return { status: "unavailable" };
+    }
     console.warn(
       "Guest read failed",
       read.path,
@@ -108,6 +126,7 @@ async function fetchAsGuest<T>(
   });
   if (isNotFoundAnAnswer && response.status === 404) throw new NotFoundError();
   // Thrown, not returned, so unstable_cache keeps no unavailable answer for 5 minutes.
+  if (response.status === 429) throw new RateLimitedError();
   if (!response.ok) throw new UnavailableError(`status ${response.status}`);
   return { status: "found", value: (await response.json()) as T };
 }
