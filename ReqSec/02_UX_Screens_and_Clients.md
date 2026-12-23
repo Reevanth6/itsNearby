@@ -360,7 +360,7 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 - **Sub-requirements:**
   - SRCH-02.1 Suggestions appear for Kannada script, Latin transliteration ("nalli repair", "plumber beku") and mixed text, regardless of UI language.
   - SRCH-03.1 When the parser extracts a location from the query, show the chip "In {place} · Use my location instead" before submission. After submission the results header reflects it, and tapping "Use my location instead" reruns with the device or chip origin.
-  - SRCH-03.2 When interpretation confidence is below the threshold (returned by the API as `interpretation.confidence < 0.6`, Build default (provisional), A-09), show "Showing results for '{x}'. Search instead for '{original}'". Never silently substitute.
+  - SRCH-03.2 When interpretation confidence is below the threshold (returned by the API as `interpretation.confidence < 0.7`, DEC-062 and A-09), show "Showing results for '{x}'. Search instead for '{original}'". Never silently substitute.
 - **Validation:** query trimmed, 1–120 characters, emoji stripped; empty submit is disabled.
 - **States:** suggestion API failure → silently hide suggestions, submit still works; offline → recents only.
 - **Analytics:** `search_suggestion_selected`, `search_submitted`.
@@ -532,7 +532,7 @@ Provider mode is optimised for frequent, quick upkeep tasks (status, reconfirmat
 - Links: PROV-03, J03, J10.
 
 ### SCR-MP-04 Live status and hours
-- **Live status:** three large buttons (Available / Busy / Unavailable) plus duration (1 h, 4 h, until closing, 24 h). The maximum is 24 h (Build default (provisional), OD-07). Shows "Expires at {time}". The server timestamp is authoritative.
+- **Live status:** three large buttons (Available / Busy / Unavailable) plus duration (1 h, 2 h, 4 h, 8 h, 12 h or 24 h). The default is 4 h and the maximum 24 h (DEC-062, OD-07). Shows "Expires at {time}". The server timestamp is authoritative.
 - **Hours:** weekly grid (multiple intervals per day, overnight allowed), holidays (date + closed/special hours), emergency availability toggle with hours/phone. Validation: an interval's end comes after its start unless the overnight flag is set; no overlapping intervals; holiday dates are in the future or today.
 - **Offline:** status change is queued with a visible "Pending – will send when online" label. It is discarded if the queued duration has already expired.
 - **Links:** D012, PROV-05, PROV-06.
@@ -825,7 +825,7 @@ Global rules:
 | Interpretation confidence threshold | 0.6 | A-09, OD-08 |
 | Coverage boundary | Backend polygon config | OD-02 |
 | OTP limits | 5 attempts, 3 resends/15 min, 5 min expiry, 30 s resend | OD-05 |
-| Guest report limit / challenge | 5 per day per device; attestation/captcha | OD-05, A-08 |
+| Guest report limit / challenge | 3 per day per device, 10 per day per IP (DEC-062, RPT-01.1); attestation/captcha | OD-05, A-08 |
 | Upload limits | Photo ≤10 MB; import ≤10 MB / 5,000 rows | A-13 |
 | Live status max duration | 24 h | OD-07 |
 | Alert TTL / max alerts | 30 days / 20 | OD-07 |

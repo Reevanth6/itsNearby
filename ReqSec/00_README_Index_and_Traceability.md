@@ -192,7 +192,7 @@ None of the values below is confirmed. Each one must be configurable and revisit
 | OD-04 / A-03 | Maps/Places vendor, caching | Third-party results ≤40% and ≤20 per query, always labelled unverified; cache TTL follows provenance; adapter plus local fake | 01 §3; 03 §1.7 |
 | OD-05 / A-04 | OTP/push/SMS/WhatsApp vendors, DLT | Decided by DEC-061: WhatsApp Business API for OTP, alerts and marketing at launch (provider Interakt or Gupshup, to choose); SMS and DLT deferred. OTP is 6 digits, 5-minute TTL, 5 attempts, 3 resends per 15 min, 30 s between resends. Provider channel order: in-app/push, then WhatsApp, then SMS (SMS only when built) | 01 §1.2; 03 DB-01.1; 02 SCR-MC-18 |
 | OD-06 / A-05 | Hosting, sizing, budget, rate limits | Rate limits per 03 §4.3; India cloud region | 03 §1.9, §4.3 |
-| OD-07 | Freshness windows, alert TTL | Freshness windows per 01 §5.4; live status default 2 h; alerts: 30-day TTL, max 20 active, radius 1–20 km | 01 §5.4, ENG-03; 03 §4.9 |
+| OD-07 | Freshness windows, alert TTL | Freshness windows per 01 §5.4 (DEC-062: stock 1 day, price 7 days); live status 1, 2, 4, 8, 12 or 24 h, default 4 h, max 24 h (DEC-062); alerts: 30-day TTL, max 20 active, radius 1–20 km | 01 §5.4, ENG-03; 03 §4.9 |
 | OD-08 / A-09 | Ranking rubric, fallback, sponsored policy | Weights per 01 §3.6; MIN_COUNT 10, MIN_EXACT 3, MIN_REL 0.5. Sponsored slot disabled (`billing.sponsored` OFF) | 01 §3.4–3.6; 04 §3.2 |
 | OD-09 / A-02 | Verification evidence, SLAs, staffing | Evidence rule per 01 §4.3; 3-business-day review SLA | 01 §4.3 |
 | OD-10 / A-07 | AI vendor and quotas | 100 AI operations per business per month (free tier); AI is optional and the provider must accept suggestions | 01 §6 |
@@ -201,7 +201,7 @@ None of the values below is confirmed. Each one must be configurable and revisit
 | OD-13 | Stack ratification, offline, push opt-in | Stack as in 03 §1.1; offline cache of the last 20 profiles plus saved items; push permission requested in context; Western Arabic numerals | 02 §2, §5 |
 | OD-14 | NFR measurement windows, launch gates | Per 05 §1 and §11 | 05 |
 | A-06 | Item identity, import overwrite | Match by `sku`, otherwise name+brand+model; import applies valid rows by default | 01 §5.6–5.7 |
-| A-13 | File/row limits | Import file 5 MB / 5,000 rows; image 10 MB | 01 §5.6, §6 |
+| A-13 | File/row limits | Import file 10 MB / 5,000 rows (DEC-062); image 10 MB | 01 §5.6, §6 |
 | A-01, A-08, A-14 | Architecture assumptions | As stated inline in 03 (modular monolith, adapters, PostGIS search) | 03 |
 | V2-OI-01 | Credit vs INR | 1 credit = ₹1.00, versioned per price | 04 §2 |
 | V2-OI-02 | Billable catalog, allowances, caps | Seed catalog 04 §3.2; 30-day notice before a price increase; no default spend cap | 04 §2–3 |
