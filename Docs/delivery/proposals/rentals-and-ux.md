@@ -30,7 +30,7 @@ The design proposal is in the private artifact "itsNearby R0 UX revision" (not i
 Rental providers for houses, bikes, cars and other things, showing the provider's details, costs and availability.
 
 ### 2.2 What the existing documents already allow
-- The catalogue already has rental categories: bike and car rental (3.20, merged with self-drive rentals in 3.10), furniture and appliance rental (3.12), costume and ethnic-wear rental (3.1), event equipment rental (3.22), and PG and stays (3.22). These are in ReqSec 08.
+- The catalogue already has rental categories: bike and car rental (3.20, merged with self-drive rentals in 3.10), furniture and appliance rental (3.12), costume and ethnic-wear rental (3.6), event equipment rental (3.22), and PG and stays (3.22). These are in ReqSec 08.
 - Price types exist: FIXED, STARTING_AT, HOURLY and QUOTE (SRCH-08.1). A rental price can be a STARTING_AT price with a free-text unit such as "per day" or "per month", so no new price type is needed.
 - Availability already has a freshness model (INV-06, CAT-06), so a rental's availability can follow the same stale rules.
 
