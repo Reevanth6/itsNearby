@@ -1,113 +1,113 @@
 # ST-064 Category rules: credentials, and what a restricted category allows
 
-Status: **DRAFT for review, 2026-12-23.** No code before the reviews and the owner's answers in §9.
+Status: **DRAFT 2, 2026-12-23**, revised once after the architect review (A-1 to A-8) and the security and product review
+(S-1 to S-8): both APPROVE WITH CHANGES. No code before the owner's answers in §8.
 
-Scope: 08 §2 and §5 (Q2, Q3, Q5, Q8, Q9, Q11, Q13), PROV-02.2, DEC-071 (R0 launch list, item 5: needed for the pilot, or
-"invite no one from those categories instead"), DEC-077 (PGs), ST-060 design §11 (what it left to this story).
+Scope: 08 §2 and §5 (Q2, Q5, Q6, Q8, Q9, Q11, Q13), PROV-02.2, DEC-071 (R0 launch list, item 5: needed for the pilot, or
+"invite no one from those categories instead"), DEC-077 (PGs), ST-060 design §11.
 
 ## 1. What exists, and what is missing
 
-- **The rules are stored and mostly unread.** Each category's profile has `required_credential` (`MEDICAL_REGISTRATION`,
-  `RERA_REGISTRATION`, `TRADE_LICENCE`, `FSSAI_REGISTRATION`, `RBI_REGISTRATION`), `is_restricted`, `is_directory_only` and
-  `allowed_location_types`. Only offers read any of it: a restricted or directory-only category takes none.
+- **The rules are stored and mostly unread.** Each category's profile has `required_credential`, `is_restricted`,
+  `is_directory_only` and `allowed_location_types`. Only offers read any of it.
 - **Verification ignores the credential.** Every claim needs one of the same five documents and a storefront photo
-  (`EvidenceRules`). A clinic is approved on an electricity bill, and the moderator isn't told a registration is needed.
-- **A verified business can add any category.** `PATCH /v1/provider/businesses/{id}` checks only that the category is visible.
-  A verified plumber can become "Clinics & doctors" in one save, with the Verified badge. So a check at verification alone is
-  no protection.
-- **A storefront-only category (spa, Q8) can have a service-area branch.**
+  (`EvidenceRules`). A clinic is approved on an electricity bill, and the moderator's case doesn't show the categories.
+- **A verified business can add any visible category** (`PATCH /v1/provider/businesses/{id}`): a verified plumber can become
+  "Clinics & doctors", with the Verified badge. A check at verification alone is no protection.
+- **A credential isn't the only rule unenforced** (S-4): individual tutors, maids, nannies, cooks, drivers and attendants are
+  R1's (Q6) and can list today; document agents list without the label "Not a government office" that Q13 requires.
 
-## 2. The rule
+## 2. Slices
 
-**A business is shown in a category that requires a credential only while it holds that credential, accepted by staff.**
-
-- It is checked wherever a category reaches the public: a claim's approval, a verified business's category change, and
-  publishing a branch. Not in search or the profile's reads, which would hide a category without anyone knowing why.
-- The credential belongs to the business and its kind, not to the category: one medical registration covers a clinic that is
-  also a hospital. Several doctors in a clinic: one registration is enough for the listing (Q2 says "a").
-- It comes from the category's **effective** profile (after inheritance), through `ICategoryRuleSource`, which gains
-  `RequiredCredential` and `AllowedLocationTypes`. A category that gains a rule later doesn't unpublish anyone: the next
-  category change, approval or publish asks for it, and staff can list who lacks it.
-
-## 3. Slices
-
-| Slice | Contents |
-|---|---|
-| a, backend | `business_credentials`; the credential as claim evidence; approval, category change and publish check it |
-| b, web | The claim form asks for it; the moderator's case shows it and decides it; the profile form says why a category is refused |
-| c, backend and web | What each restricted category may offer (§6); "Not a government office" (Q13); spa's storefront rule (Q8) |
-
-Slices a and b make the pilot safe for these categories. **Without them, slice a's refusals alone do**: nobody can enter
-them. Slice c can follow the pilot.
-
-**Not here:** automatic checks with NMC, RERA or FSSAI; expiry reminders; pre-moderation of a spa's photos and text (ST-071);
-review rules (ST-070); promotions (ST-061); individuals with ID checks (Q6, R1); the PG registration's rules (lawyer, C1).
-
-## 4. The credential
-
-- **`provider.business_credentials`** (migration, number taken at merge): business, kind, the number encrypted
-  (`FieldEncryptor`, as a GSTIN is) with its last 4 characters for the owner's screen, status `SUBMITTED`, `ACCEPTED`,
-  `REJECTED` or `REVOKED`, the claim it came with, an optional expiry date, who decided and when. One `ACCEPTED` row for each
-  business and kind.
-- **As evidence:** a new type, `PROFESSIONAL_REGISTRATION`, a file with the number as its reference. A claim on a business
-  whose categories need a credential must carry it, besides the document and the photo.
-  - The number's shape is checked where the authority fixes one: FSSAI is 14 digits. The others vary by state and council, so
-    only length and characters are checked, and the moderator compares the number with the paper.
-  - Home food is made at home: a storefront photo would show a private home. For a business with only service-area
-    categories the FSSAI paper stands in for it (LOC-05, INV-03).
-- **Retention:** the file goes with the claim's evidence, a year after the decision (OD-11). The number stays while the
-  business is listed, as the reason it may be; it goes with the business.
-- **Public:** nothing in slices a and b. Showing "Registration checked" or the number is the owner's question Q3.
-
-## 5. Where it is checked
-
-| Moment | Check | Refusal |
+| Slice | Contents | When |
 |---|---|---|
-| Submitting a claim | The needed credential is attached | 422 `evidence_incomplete`, naming the kind |
-| Approving a claim | Every kind its categories need is accepted, in this decision or earlier | 409 `credential_missing` |
-| Changing a verified business's categories | Every kind the **added** categories need is `ACCEPTED` | 422 `credential_required`, naming the category |
-| Publishing a branch | As approval | a checklist item, `CREDENTIAL_REQUIRED` |
+| 0 | **Closed categories:** no business can enter them | The pilot |
+| a | The credential: stored, asked for with a claim, decided by staff; categories open one by one | After the pilot starts |
+| b | A verified business sends a credential to add a category: its own queue, as renames have | After a |
 
-- **A verified business that wants such a category** sends the paper from its profile page, and staff decide it in the
-  verification queue as a new case kind. The category is added by the owner once it is accepted.
-- **At the same moment:** all four read the credentials under the business's row lock, which a decision on a credential
-  also takes. So a revocation can't land between the check and the write.
-- **Revoking** (a licence that lapsed or was false): staff mark it `REVOKED` with a reason, and suspend the shop if it must go
-  (ST-081). Revoking alone hides nothing, and the page says so.
+**Moved out:** offers in restricted categories (its own story: Catalog must then check the credential itself, on create, edit,
+copy and publish, as an offer's category needn't be the business's, A-4); spa's pre-moderation (ST-071); promotions (ST-061);
+individuals (Q6, R1); PGs' registration (ST-114, waiting for the lawyer; PGs stay as they are).
 
-## 6. What a restricted category may offer (slice c)
+## 3. Slice 0: closed categories
 
-Today every restricted category refuses offers. By rule instead:
+- **A new profile field, `is_closed_to_businesses`** (additive migration, its number taken at merge, inherited like the
+  others). Data, not code: opening a category later is one row. `CategoryRules` gains `IsClosedToBusinesses`.
+- **Closed** (§8 Q1): every category that requires a credential, home tutors, the five individual care categories and the two
+  for document agents: 17 categories named below, and 6 kinds of doctor that inherit it.
 
-| Category | Offers |
+| Rule | Categories |
 |---|---|
-| Doctors, clinics, hospitals, AYUSH (Q2) | Services at a starting price only |
-| Pharmacies (Q3) | Products, no prescription drugs: a name search can't tell, so a notice, a report reason and moderation |
-| Real-estate agents, PGs (Q5) | None: single properties and rooms aren't listed |
-| Spa (Q8), home food (Q9), astrology (Q10), document agents (Q13) | As any category |
-| Individual tutors and carers (Q6) | None until R1 |
+| Q2 medical registration | Clinics & doctors (and its 6 kinds), hospitals & nursing homes, AYUSH |
+| Q5 RERA | Real-estate agents |
+| Q8 trade licence, storefront only, pre-moderated | Spa & massage |
+| Q9 FSSAI | Home-made food & tiffin |
+| Q11 RBI | Money exchange, gold loan |
+| Q6 individuals wait for R1 | Home tutors; babysitters & nannies, elder care, maids, cooks, personal drivers |
+| Q13 the label isn't built | RTO documentation agents, documentation agents |
 
-This needs a rule per category, not one flag: a new profile column, `are_offers_allowed`.
+- **Refused, 422 `category_closed`,** in the business's words: "We can't list this kind of business yet."
 
-## 7. Security and privacy
+| Moment | Where | Note |
+|---|---|---|
+| Creating a draft | `BusinessDraftService` | |
+| Changing categories | `BusinessProfileService` | Only for categories **added**, whatever the business's status |
+| Approving a claim | `VerificationDecider`, categories read after the business lock | Covers old drafts, reclaims, linked claims and changes while a claim waits. The case says which category |
 
-- A registration number identifies a person (a doctor). It is encrypted, never logged, never in an event, an audit row or a
-  URL, and a moderator's reading of it counts and is audited like other evidence (OPS-01.2).
-- A conflict of interest is refused as for claims.
-- A refusal names the kind of credential, never what another business holds.
+- Submitting a claim is refused too, as a courtesy, so nobody uploads papers for nothing. Publishing already needs a verified
+  business, and none was verified before this (nothing is deployed).
+- **A category with no rules (hidden or unknown) is refused**, as now. The rules are read before the transaction, from a
+  snapshot up to 5 minutes old, and older while its reload fails (A-6); a category closed later puts nobody out.
+- **The web's category picker** leaves closed categories out for a business and says why at a search for one. Customers still
+  see them: the home page and search don't change.
+- **Unclaimed listings** (ST-083's seeds) are inserted directly and aren't touched; an owner can't claim one in a closed
+  category until it opens (Q3).
 
-## 8. Tests
+## 4. Slices a and b, in outline
 
-Each of §5's moments with the credential missing, submitted, accepted, rejected and revoked; a category that inherits its
-rule; a category added beside the primary one; two kinds at once; the plumber-to-clinic change; a revocation racing each
-moment; a home-food claim without a storefront photo; no number in any log, event, audit row or public answer; the claim form
-and the moderator's page with axe and keyboard.
+- **`provider.business_credentials`:** business, **kind**, the number encrypted with its last 4 characters, status, the claim
+  or request it came with, an optional expiry, who decided. A separate table, as evidence is purged with its claim.
+- **As evidence:** a type that stores its kind, so a business that needs two says which paper is which (A-3). A spa's trade
+  licence may be the one it also gives as its document.
+- **Only this claim's credential counts, or one accepted by the approval that verified the business** (S-1): evidence can be
+  marked accepted within a rejection, and one claimant's paper must not serve another.
+- **Lock order:** claimant, business advisory lock, claims, cases, business row, credentials (A-5).
+- **Moderators see** the categories as they are now and the kind each needs (S-6).
+- **Revoking** leaves the listing and its Verified badge up, so the page leads staff at once to suspend the shop or remove the
+  category (S-8).
+- **Retention (S-2):** an unaccepted number goes with its evidence. An accepted one needs an end after archiving, revocation
+  or the owner's deletion, set with the lawyer and added to 05 §4 (C1, C5). Evidence of an approved claim is kept 3 years,
+  not one.
+- **A spa stays closed** until its storefront rule and pre-moderation both exist (S-3, A-8).
+- **Businesses that visit their customers:** whether they need a storefront photo is a question for every one of them, plumbers
+  too, not only home food (S-7). Evidence is private, so this is about collecting less, not about a leak. It changes
+  PROV-02.2.
 
-## 9. Questions for the owner
+## 5. Security and privacy
+
+- A registration number identifies a person: encrypted, never logged, never in an event, an audit row or a URL; reading it is
+  audited like other evidence.
+- A refusal says what we can't list yet, never what another business holds.
+
+## 6. Overlap with other work
+
+ST-081's branch and its parked account part change `VerificationDecider`, `ProviderModule` and `BusinessProfileApiTests`. Slice
+0's check in `ProblemOfAsync` is one line beside theirs; whichever merges second resolves it.
+
+## 7. Tests of slice 0
+
+Each closed category refused at each moment, one that inherits the rule among them; a closed category beside an open primary;
+a category already held is no obstacle to other edits; the plumber-to-clinic change; a claim whose categories change while it
+waits; a claim approved after its category closed; the 17 and the 6 exactly, against the catalogue; open categories
+unchanged; the picker with axe and keyboard.
+
+## 8. Questions for the owner
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | For the pilot: build the full check (slices a and b), or only close these categories (slice a's refusals, about a third of the work)? | **Close them now, build the check after the pilot starts.** The launch list already says to invite no one from them. ST-097 and the rentals wait behind this |
-| Q2 | May a home-food seller verify without a storefront photo? | **Yes, with the FSSAI paper**: the photo would show a private home |
-| Q3 | Do customers see that a registration was checked? | **"Registration checked", without the number**, once a lawyer agrees to the words |
-| Q4 | A verified shop's licence turns out false or lapsed: does the shop disappear by itself? | **No: staff decide**, and suspend it if needed |
+| Q1 | Close the categories of §3 for the pilot and build the credential check after it starts? The cost: no real clinic, estate agent, spa, home-food seller, tutor, maid or driver can join until then | **Yes** |
+| Q2 | Eye clinics, physiotherapy, diagnostic labs, home nursing and counselling need no registration in the approved rules. Leave them open? | **Yes for the pilot, by invitation**; ask the lawyer which need one |
+| Q3 | May seeded listings (ST-083) include clinics and others in closed categories? | **No**, until they can be claimed |
+
+Later, with slice a: the storefront photo for sellers who visit their customers; what customers are told of a checked
+registration, with the lawyer; how long a number is kept.
