@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-071 ST-066: what a customer sees of a business's products and services   (2026-12-23)
+## DEC-072 ST-066: what a customer sees of a business's products and services   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-066-customer-offers.md` §9, five questions.
 Decision:
@@ -11,10 +11,30 @@ Decision:
 2. No search inside one shop's list in R0; again once a shop passes about 100 offers.
 3. A permanently closed business shows no list; an offer's page keeps the closed banner, with no price or stock.
 4. An unmanaged listing reads "Last confirmed price ({date})" and shows no stock line (01 §5.4's words over 02's).
-5. Android's slice (s3) is part of R0 and must be ready with it.
+5. Android's slice (s3) is part of R0 and must be ready with it. (DEC-071, the same day, makes the 1 January pilot web
+   only, so s3 is for the public launch unless the owner says otherwise.)
 Rationale / citations: owner, 2026-12-23: "I agree with your recommendation. And android most be ready by Jan".
 Affects: ST-066; ST-035, ST-036 (the cards); 02 §4.1, SCR-MC-07, V2-LIF-03.1's stock words and J01, for ST-086.
 Revisit when: a real shop passes 100 offers.
+
+## DEC-071 R0 goes in two steps, pilot then public; what waits; two missing stories; English only   (2026-12-23)
+Status: APPROVED (by owner)
+Question: the four decisions of `Docs/delivery/r0-launch-list.md` §5.
+Decision:
+1. The public launch is no longer dated 2027-01-01. A closed pilot with invited shops comes first, on the three
+   conditions of the marketing strategy (§12, no. 3): listing built and tested; the lawyer's sign-off on the Privacy
+   Notice and Terms (C5); the security review of evidence handling. It is the written exception that lets the pilot run
+   in production before the tracker reads READY (ADR-04). 1 January is still tried for as the pilot's start: invited
+   shops, web only, decided on 30 December against the launch list's §6.
+2. After the public launch: ST-061, ST-062, ST-063, ST-065, ST-070, ST-072 and ST-086. ST-070, ST-072 and the CAT-07
+   parts in ST-061 and ST-062 are P0: this is their written exception (launch row A1).
+3. Added to R0: ST-094 (real sign-in codes on WhatsApp, and a push setting that is off), ST-095 (backups and a restore
+   drill) and ST-096 (Kannada hidden).
+4. R0 launches in English only. Kannada is hidden (ST-096), and A3, A6, C4 and C5 ask for English only.
+Rationale / citations: owner, 2026-12-23: "Agree to all 4, but try to see if 1st Jan launch possible too".
+Affects: the backlog's order; `Docs/launch-readiness.md`; DEC-061 (its "launch in days" isn't confirmed: Meta raises a
+new business's limit only after a verification it gives no time for); NFR-05 and NFR-11 until Kannada returns.
+Revisit when: 30 December (the pilot's go or no-go), or WhatsApp refuses or delays the verification.
 
 ## DEC-070 Promotions are a shop's own deals; the design's ten recommendations are taken   (2026-12-23)
 Status: APPROVED (by owner)

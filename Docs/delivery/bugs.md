@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-22
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 0 | 1 |
-| S3 minor | 8 | 6 | 5 |
+| S3 minor | 8 | 7 | 5 |
 | S4 cosmetic | 0 | 2 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-023 | A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time | S3 | FIXED | ST-042 (found in ST-066) | DEC-041, INV-06 | 2026-12-23, web main 5b950e20 (architect and security design review of ST-066) | branch fix/bug-023-guest-read-age | `web/src/lib/server-api.test.ts::is read again, once, before the first visitor sees it`, `::says not found at once for what was removed meanwhile`, `::is unavailable, never old, when the API doesn't answer` | |
 | BUG-022 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | FIXED | ST-093 (code of ST-050/ST-053) | CS-45 | 2026-12-22, main 9cc4bb0a (architect design review of ST-093) | | | |
 | BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | FIXED | ST-053 | ST-060 S-13, S-14 (`OfferAccess.cs:67`) | 2026-12-22, web main a03ae976 (architect review of the e2 plan, D-E2-1) | branch st-053-slice-e2 | `catalog-rules.test.ts::lets a draft's creator write, never publish, on its unverified business`, `::offers a draft's creator the confirms and the stock save (BUG-021)`, `CatalogPage.actions.test.tsx::offers a draft's creator the confirms and says its offers stay drafts` | |
 | BUG-020 | A branch manager or catalog editor reads "Only the business owner can publish", but the API lets them publish | S3 | FIXED | ST-053 | ST-060 S-2 (`PublishChecks.cs:40`) | 2026-12-22, web main a03ae976 (security review of the e2 plan) | branch st-053-slice-e2 | `catalog-rules.test.ts::reads a branch manager's rights from API-40.4's roles` (and a catalog editor's), `CatalogPage.actions.test.tsx::offers a catalog editor the stock, the price and Publish (S-77, BUG-020)` | |
@@ -83,6 +84,23 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-023: A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time
+Severity: S3        Status: FIXED (branch fix/bug-023-guest-read-age)        Story: ST-042 (found in ST-066)
+IDs violated: DEC-041 (a page is up to 5 minutes old), INV-06 (nothing old shown as current)
+Client / version: web on main 5b950e20
+Role / language / location: guest, any
+Steps to reproduce:
+  1. Open a category page, and leave it unvisited while a price on it changes.
+  2. More than 5 minutes later, open it again.
+Expected: the new price.
+Actual: the old one, however old; only the next visitor gets the new one. Next's `unstable_cache` answers with an
+  expired entry at once and refreshes it behind. Category and area pages, the legal versions and the sitemap are
+  affected; a profile only when its refresh after an edit (DEC-046) fails, or for what no refresh covers.
+Fix: `guestRead` keeps when an answer was read, and reads an expired one again before answering. Seen on a production
+  build with the limit at 3 s: after 20 quiet seconds the first page was 21 s old without the fix, 0 s with it.
+  With the API down, an expired page is now unavailable where it was old.
+Verification: pending tester.
 
 ### BUG-022: The evidence retention job can deadlock with a claimant's file removal or with an appeal decision
 Severity: S3        Status: FIXED (branch st-093-appeal-files)        Story: ST-093 (fixed in its backend slice; code of ST-050 and ST-053)

@@ -848,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-093 files in an appeal (design approved with changes, DEC-066; backend slice b on `st-093-appeal-files`, 2026-12-22)
+### ST-093 files in an appeal (design approved with changes, DEC-066; all merged: #178, #180, #186; IN_TEST)
 
 - **Open, from the architect hook reading slice a in BUG-023's merge of main (b5ea64f5, 2026-12-23)**, for its next change:
   - MINOR: `add_evidence.dart:119` keeps re-reads in one flag, `_isReReading`. When two overlap, the first to end calls
@@ -883,7 +883,7 @@ Remove a story's section once its items are done.
 - **Test data:** `ClaimRetentionTests`' `MoveAsync` and `ClaimSteps.DecideAsync` date the decision back but not the
   files, so with a decision in the past the claim's files count as added after it. Date the decision `TimeSpan.Zero`
   when a test needs files from before the rejection.
-- **Web (slice w, `st-093-web`):** `claim-text.ts`' `roundStartedAt` mirrors `RoundStartedAtSql` from the claim's
+- **Web (slice w, #180):** `claim-text.ts`' `roundStartedAt` mirrors `RoundStartedAtSql` from the claim's
   `history` (the latest line into its status; none counts every file), and `isInRound`, `roundFiles` and
   `appealFileIds` follow from it: one source for the count, the limit, Remove and the ids a reply or appeal sends.
   `EDITABLE_STATUSES` and `isRemovable` are gone (use `takesFiles`, `isInRound`). The count shows only while the
@@ -900,7 +900,7 @@ Remove a story's section once its items are done.
   also reads it (the file may have joined). If that read fails, the page and what was typed stay, nothing is sent and
   a retry is offered. Web: `ClaimPanel`'s `isFilesBusy` (a count of uploads and removals, or `isReading`). Android:
   `ClaimScreen`'s `_isUploading`, `_isRemoving` and the read's error.
-- **Android (slice a, `st-093-android`):** `ProviderClaim.newFiles` and `takesFiles` are the round, as the web's
+- **Android (slice a, #186):** `ProviderClaim.newFiles` and `takesFiles` are the round, as the web's
   `roundFiles`. The claim screen is a `SingleChildScrollView`, not a lazy list: a lazy one disposes a form out of
   sight, and with it an upload or the end of a removal (S-8). `AppealScreen` watches `claimProvider`, so its count
   follows the claim; the claim screen keeps the typed reason while the person goes back for a file. A `400` with
@@ -1702,7 +1702,7 @@ Remove a story's section once its items are done.
 - **Anything fixed to the bottom of a phone** sets `--contact-bar-height` through `useBarRoom`; the page's padding and
   scroll padding follow it. One such bar a page: a second would overwrite the first's height. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
 - **Open for the story that makes a business UNMANAGED:** `PublicOfferCards.Counted` and Search's
-  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-071 item 4's "Last confirmed price
+  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-072 item 4's "Last confirmed price
   ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.
 - **Next answers an RSC request 200 even when its page is a 404**; test a 404's status on the HTML.
 - **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.
@@ -2346,7 +2346,8 @@ Remove a story's section once its items are done.
   overwrites that header and the firewall lets only the edge reach the web (security review ST-042 S-2); add the
   web server's network to the API's `TrustedProxies` at the same time.
 - **Server reads use `guestRead` (`web/src/lib/server-api.ts`), not `fetch` with `next.revalidate`:** a fetch that
-  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`) and
+  sets a per-visitor header is cached per visitor. `guestRead` caches per URL for 300 s (`unstable_cache`, which alone
+  would answer with an expired entry of any age; `guestRead` reads it again first, BUG-023) and
   throws inside on a failed answer, so an unavailable API isn't cached.
 - **The profile's open now trusts the API until `hours.nextChange`** (`web/src/lib/profile-state.ts`) and only
   then recounts with the port: the profile lists special hours from today, so a holiday that ended yesterday (whose
