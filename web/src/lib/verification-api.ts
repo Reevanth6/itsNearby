@@ -152,6 +152,7 @@ export type Refusal =
   | "listing-verified"
   | "not-a-match"
   | "already-claimed"
+  | "closed-category"
   | "unavailable";
 
 export type Outcome<T> = { status: "done"; value: T } | { status: "refused"; refusal: Refusal };
@@ -378,6 +379,7 @@ export function refusalOf(error: unknown): Refusal {
       return "changed";
     case 422:
       if (error.code === "not_a_link_candidate") return "not-a-match";
+      if (error.code === "category_closed") return "closed-category";
       return error.code === "link_target_not_claimable" ? "already-claimed" : "not-now";
     case 429:
       return "too-many";

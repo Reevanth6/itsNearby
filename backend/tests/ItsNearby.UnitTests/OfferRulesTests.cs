@@ -17,8 +17,8 @@ public sealed class OfferRulesTests
 
     private static CategoryRules Rules(string kind = "MIXED", bool isStockTracked = true, bool areBatchesAllowed = true,
         string[]? priceTypes = null, IReadOnlyList<AttributeRule>? attributes = null) =>
-        new(Guid.NewGuid(), kind, priceTypes ?? ["FIXED", "STARTING_AT", "HOURLY", "QUOTE"], isStockTracked, false,
-            false, areBatchesAllowed, attributes ?? [], Windows);
+        new(Guid.NewGuid(), "Plumbing", kind, priceTypes ?? ["FIXED", "STARTING_AT", "HOURLY", "QUOTE"],
+            isStockTracked, false, false, areBatchesAllowed, false, attributes ?? [], Windows);
 
     private static FieldCheck NewCheck(CatalogOptions? options = null) => new(options ?? new CatalogOptions(), Now);
 

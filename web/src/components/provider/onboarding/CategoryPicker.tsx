@@ -9,7 +9,9 @@ import { useCategories } from "../use-categories";
 // The business's categories (ST-053 slice f; design §27.2 step 2, §28.3 U46; PROV-07, API-20.6):
 // a search within the published categories, the main one as a radio and up to 5 more as
 // checkboxes, with a count. What is chosen stays listed whatever is searched next. "Proposed new
-// category" has no API, so the hint says to choose the closest (Q5).
+// category" has no API, so the hint says to choose the closest (Q5). A kind of business we can't
+// list yet (ST-064) is found all the same, with the reason in place of its controls: left out, the
+// person would search again or choose a wrong one.
 
 export type ChosenCategory = { id: string; name: string };
 
@@ -48,7 +50,12 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
     ...more.filter((item) => item.id !== primary?.id),
   ].map(named);
   const chosenIds = new Set(chosen.map((item) => item.id));
-  const results = foundNow.filter((item) => !chosenIds.has(item.id));
+  const results = foundNow.filter(
+    (item) => !chosenIds.has(item.id) && item.isClosedToBusinesses !== true,
+  );
+  const closed = foundNow.filter(
+    (item) => !chosenIds.has(item.id) && item.isClosedToBusinesses === true,
+  );
   const rows = [...chosen, ...results.map((item) => ({ id: item.id, name: item.name }))];
   const isMoreFull = more.length >= MAX_MORE_CATEGORIES;
 
@@ -127,6 +134,21 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
           </li>
         ))}
       </ul>
+      {/* Always here, so that a screen reader hears what a search put in it. */}
+      <div role="status">
+        {closed.length > 0 && (
+          <>
+            <ul>
+              {closed.map((category) => (
+                <li key={category.id}>
+                  {category.name}: {tp(locale, "wp.category.closed")}
+                </li>
+              ))}
+            </ul>
+            <p>{tp(locale, "wp.category.closedNote")}</p>
+          </>
+        )}
+      </div>
       {found === null && <div aria-busy="true" className="provider-skeleton" />}
       {found?.status === "found" && found.value.length === 0 && (
         <p>{tp(locale, "wp.onb.basics.noCategory")}</p>

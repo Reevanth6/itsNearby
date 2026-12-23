@@ -122,7 +122,7 @@ describe("BasicsStep", () => {
     expect(screen.getByLabelText("Business name")).toHaveAttribute("aria-invalid", "true");
     const picker = screen.getByRole("group", { name: "Categories" });
     expect(picker).toHaveAccessibleDescription(
-      "Can't find yours? Choose the closest. You can change it later. Choose the main category.",
+      "Can't find yours? Choose the closest. Choose the main category.",
     );
   });
 
@@ -235,9 +235,23 @@ describe("BasicsStep", () => {
     );
     expect(screen.getByLabelText("Description (optional)")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("group", { name: "Categories" })).toHaveAccessibleDescription(
-      "Can't find yours? Choose the closest. You can change it later. Check this field.",
+      "Can't find yours? Choose the closest. Check this field.",
     );
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ST-064: says why a category was refused as closed since it was chosen", async () => {
+    api.createBusiness.mockResolvedValue({
+      status: "invalid",
+      fields: [{ field: "categoryIds", code: "category_closed" }],
+    } as ClaimsOutcome<CreatedBusiness>);
+    await renderStep();
+    await click(primaryRadio("Tailoring"));
+    await click(button("Continue"));
+    expect(screen.getByRole("group", { name: "Categories" })).toHaveAccessibleDescription(
+      expect.stringContaining("We can't list this kind of business yet."),
+    );
+    expect(screen.queryByText("Check this field.")).toBeNull();
   });
 
   it("says the main category's refusal on the picker too", async () => {
@@ -289,6 +303,9 @@ describe("BasicsStep", () => {
     expect(button("Continue")).toBeDisabled();
   });
 });
+
+/** The count of the others chosen: the picker's first status; the second is for closed ones. */
+const chosenCount = () => screen.getAllByRole("status")[0];
 
 describe("CategoryPicker", () => {
   it("API-20.6: lists the root categories first, then what a search finds", async () => {
@@ -342,21 +359,19 @@ describe("CategoryPicker", () => {
     await click(primaryRadio("Tailoring"));
     expect(alsoBox("Tailoring")).toBeDisabled();
     await click(alsoBox("Boutique"));
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "More categories (optional): 1 of 5 chosen",
-    );
+    expect(chosenCount()).toHaveTextContent("More categories (optional): 1 of 5 chosen");
     await click(primaryRadio("Boutique"));
     expect(latest.primary).toEqual({ id: "c-4", name: "Boutique" });
     expect(latest.more).toEqual([]);
     expect(alsoBox("Tailoring")).toBeEnabled();
-    expect(screen.getByRole("status")).toHaveTextContent("0 of 5 chosen");
+    expect(chosenCount()).toHaveTextContent("0 of 5 chosen");
   });
 
   it("PROV-07: takes at most 5 more, and one can be taken off again", async () => {
     await renderStep();
     await click(primaryRadio("Tailoring"));
     for (const category of categories.slice(1, 6)) await click(alsoBox(category.name));
-    expect(screen.getByRole("status")).toHaveTextContent("5 of 5 chosen");
+    expect(chosenCount()).toHaveTextContent("5 of 5 chosen");
     expect(alsoBox("Ironing")).toBeDisabled();
     expect(alsoBox("Dyeing")).toBeEnabled();
     await click(alsoBox("Dyeing"));

@@ -130,7 +130,8 @@ public static class TaxonomyEndpoints
     {
         var row = category.Row;
         return new CategoryItem(row.Id, row.Slug, NameOf(row, locale), row.Kind, row.Cluster,
-            taxonomy.HasChildren(row.Id), row.IconKey is null ? null : $"/icons/{row.IconKey}.svg");
+            taxonomy.HasChildren(row.Id), row.IconKey is null ? null : $"/icons/{row.IconKey}.svg",
+            taxonomy.ProfileOf(category).IsClosedToBusinesses);
     }
 
     private static AttributeDefinitionItem AttributeOf(AttributeRow attribute, string locale) =>

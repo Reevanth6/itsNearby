@@ -41,6 +41,13 @@ describe("ClaimsRefusalLine", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("ST-064: says that this kind of business can't be listed yet, with support", async () => {
+    const closed = { field: "categoryIds", code: "category_closed" };
+    await renderLine({ status: "invalid", fields: [closed] });
+    expect(screen.getByRole("alert")).toHaveTextContent("We can't list this kind of business yet.");
+    expect(screen.getByRole("link", { name: "Contact support" })).toBeVisible();
+  });
+
   it("U31: a listed code says its line, with support only when it asks for it", async () => {
     const codes = {
       first: { key: "wp.claim.evidence.removeSeen" },

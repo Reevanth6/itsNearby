@@ -20,8 +20,9 @@ public sealed class CategoryRuleSource(TaxonomyCache cache) : ICategoryRuleSourc
     {
         if (snapshot.Find(categoryId) is not { } category) return null;
         var profile = snapshot.ProfileOf(category);
-        return new CategoryRules(category.Id, category.Row.Kind, profile.AllowedPriceTypes, profile.IsStockTracked,
-            profile.IsDirectoryOnly, profile.IsRestricted, profile.AreBatchesAllowed,
+        return new CategoryRules(category.Id, category.Row.NameEn, category.Row.Kind, profile.AllowedPriceTypes,
+            profile.IsStockTracked, profile.IsDirectoryOnly, profile.IsRestricted, profile.AreBatchesAllowed,
+            profile.IsClosedToBusinesses,
             snapshot.AttributesOf(category).Select(attribute => new AttributeRule(attribute.Key, attribute.DataType,
                 attribute.EnumValues, attribute.IsRequired, attribute.IsIdentity)).ToList(),
             snapshot.FreshnessOf(category));
