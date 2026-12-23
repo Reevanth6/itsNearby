@@ -1,7 +1,7 @@
 # ST-066: what a business sells, for customers
 
-Status: **revised after the reviews of 2026-12-23 (§10), waiting for the owner's answers in §9.** Before ST-061
-(DEC-069). A rule that rests on an answer is written as recommended and marked (Q*n*).
+Status: **revised after the reviews of 2026-12-23 (§10); the owner took §9's recommendations the same day, with Android
+in R0 (DEC-071).** Before ST-061 (DEC-069). A rule that rests on an answer is marked (Q*n*).
 
 Sources: 02 SCR-MC-07 (the catalog section), SCR-MC-08, SCR-WC-05, SCR-WC-07, §4.2 (UX-WEB-01 to 04, the metadata
 table), AC-UX-03, AC-UX-08; 01 §5.2 to §5.4; 03 API-21.1 to API-21.3; CAT-01.1, CAT-02.1, CAT-06, LOC-05, INV-06,
@@ -196,7 +196,7 @@ Each slice: 100 % coverage, seen-failing tests, architect and security reviews, 
   contact bar, guest and signed in. Android goldens at 1.0, 1.5 and 2.0.
 - **Performance:** API-21.3 joins the k6 reads (NFR-02).
 
-## 9. Questions for the owner
+## 9. Questions for the owner (answered in DEC-071)
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -204,7 +204,7 @@ Each slice: 100 % coverage, seen-failing tests, architect and security reviews, 
 | Q2 | Search inside one shop's list? | **Not in R0**; again once a shop passes about 100 offers |
 | Q3 | A permanently closed business's products? | **No section; an offer's page keeps its banner, with no price or stock** |
 | Q4 | An unmanaged listing's words? 01: "Last confirmed price". 02: "Last listed price", "Stock not confirmed" | **01's price words, and no stock line** |
-| Q5 | If R0's date holds, must Android (s3) be in it? | The owner's call |
+| Q5 | If R0's date holds, must Android (s3) be in it? | **Yes** (owner) |
 
 The copy, English and Kannada, is the UX review's table, taken into each slice's plan (DEC-031 drafts for ST-106).
 
