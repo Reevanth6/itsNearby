@@ -26,6 +26,7 @@ import { useProviderLocale } from "../../ProviderLocale";
 import { usePageTitle } from "../../ProviderParts";
 import { ProviderRefusalNotice } from "../../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../../ProviderShell";
+import { SuspendedBranchNotice } from "../../suspension";
 import { useBusiness } from "../../useProviderBusiness";
 import { useBranchWrites } from "../useBranchWrites";
 import { ScheduleGate, type Gated } from "./ScheduleGate";
@@ -151,6 +152,7 @@ function StatusDetails({ schedule, summary, reads }: Gated) {
         {tp(locale, "wp.status.title")}:{" "}
         <span lang={isKannadaName(summary.nameKn, locale) ? "kn" : undefined}>{name}</span>
       </h1>
+      <SuspendedBranchNotice business={business} branchStatus={summary.status} />
       <CurrentLine locale={locale} schedule={schedule} line={line} now={clock.now} />
       {blocked !== null ? (
         <p role="note">{tp(locale, blocked)}</p>

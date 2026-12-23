@@ -61,7 +61,7 @@ export function OfferEditorPage({ branchId }: { branchId: string }) {
         onRetry={branches.reload}
       />
     );
-  const rights = catalogRightsOf(business);
+  const rights = catalogRightsOf(business, summary.status);
   if (!rights.canWrite) return <CannotAdd business={business} summary={summary} rights={rights} />;
   return <EditorStart key={branchId} summary={summary} rights={rights} />;
 }
@@ -76,11 +76,13 @@ function CannotAdd(props: {
   rights: CatalogRights;
 }) {
   const { locale } = useProviderLocale();
-  const key = !props.rights.canEdit
-    ? "wp.offer.new.noRole"
-    : props.business.verificationStatus !== "VERIFIED"
-      ? "wp.offer.new.unverified"
-      : "wp.offer.new.notManaged";
+  const key = props.rights.isSuspended
+    ? "wp.suspended.readOnly"
+    : !props.rights.canEdit
+      ? "wp.offer.new.noRole"
+      : props.business.verificationStatus !== "VERIFIED"
+        ? "wp.offer.new.unverified"
+        : "wp.offer.new.notManaged";
   return (
     <>
       <h1>{tp(locale, "wp.offer.new.title")}</h1>

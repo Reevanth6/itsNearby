@@ -70,6 +70,19 @@ export const ROLE_LABELS: Readonly<Record<string, string>> = {
   CATALOG_EDITOR: "Catalog editor",
 };
 
+export const CLAIM_LABELS: Readonly<Record<string, string>> = {
+  DRAFT: "Started a claim",
+  SUBMITTED: "Claim sent",
+  IN_REVIEW: "Claim in review",
+  INFO_REQUESTED: "Claim waits for their answer",
+  APPROVED: "Claim approved",
+  REJECTED: "Claim rejected",
+  WITHDRAWN: "Claim withdrawn",
+  APPEALED: "Claim appealed",
+  REVOKED: "Claim taken away",
+  EXPIRED: "Claim expired",
+};
+
 export const DIMENSION_LABELS: Readonly<Record<string, string>> = {
   OPERATIONAL: "Open or closed",
   MANAGEMENT: "Who manages it",
@@ -87,9 +100,14 @@ export type ActionCopy = {
   reasons: readonly string[];
 };
 
-type ActionKey = `${EnforcementChange["kind"]}.${EnforcementChange["action"]}`;
+/** Exactly the pairs EnforcementChange allows, so the compiler asks for the words of each. */
+type ActionKey = EnforcementChange extends infer Change
+  ? Change extends EnforcementChange
+    ? `${Change["kind"]}.${Change["action"]}`
+    : never
+  : never;
 
-const ACTIONS: Readonly<Partial<Record<ActionKey, ActionCopy>>> = {
+const ACTIONS: Readonly<Record<ActionKey, ActionCopy>> = {
   "businesses.suspend": {
     open: "Suspend this business",
     heading: "Suspend this business",
@@ -152,8 +170,7 @@ const ACTIONS: Readonly<Partial<Record<ActionKey, ActionCopy>>> = {
 };
 
 export function actionCopy(change: EnforcementChange): ActionCopy {
-  // Every pair EnforcementChange allows has its words above (labels.test.ts).
-  return ACTIONS[`${change.kind}.${change.action}`] as ActionCopy;
+  return ACTIONS[`${change.kind}.${change.action}` as ActionKey];
 }
 
 export const FORM_COPY = {
@@ -192,6 +209,8 @@ export const BUSINESS_COPY = {
   back: "Find another business",
   adminOnly: "Only a Platform Admin can suspend a business or a branch.",
   suspendedOn: "Suspended on",
+  notShown: "No",
+  notShownSuspended: "No, while it is suspended. Its branches are hidden too.",
   noReason: "The reason wasn't recorded.",
   noPeople: "Nobody owns or created it: the listing came from our own data.",
   noBranches: "No branches.",

@@ -65,6 +65,17 @@ describe("FindPersonPage", () => {
     },
   );
 
+  it("shows only the latest search's answer, and keeps a number being corrected", async () => {
+    let answerFirst: (value: { status: "done"; value: null }) => void = () => {};
+    api.findUser.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
+    render(<FindPersonPage />);
+    await search("9876543210");
+    fireEvent.change(field(), { target: { value: "9876543211" } });
+    await act(async () => fireEvent.submit(screen.getByRole("search")));
+    await act(async () => answerFirst({ status: "done", value: null }));
+    expect(screen.getByRole("status")).toHaveTextContent("Account found");
+  });
+
   it("says why it can't search, and tries again", async () => {
     api.findUser.mockResolvedValueOnce({ status: "refused", refusal: "unavailable" });
     render(<FindPersonPage />);

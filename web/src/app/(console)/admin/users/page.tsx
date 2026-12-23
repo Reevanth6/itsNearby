@@ -48,6 +48,8 @@ function Search() {
   const [isSearching, setIsSearching] = useState(false);
   const [found, setFound] = useState<EnforcementOutcome<StaffUser | null> | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  // Only the latest search's answer shows (CS-40).
+  const latest = useRef(0);
 
   async function search() {
     const digits = MOBILE.exec(phone.normalize("NFKC").replace(/[\s()-]/g, ""))?.[1];
@@ -56,9 +58,11 @@ function Search() {
       field.current?.focus();
       return;
     }
+    const mine = ++latest.current;
     setIsSearching(true);
     setFound(null);
     const outcome = await findUser(`+91${digits}`);
+    if (mine !== latest.current) return;
     setIsSearching(false);
     setFound(outcome);
     if (outcome.status === "done" && outcome.value !== null) setPhone("");

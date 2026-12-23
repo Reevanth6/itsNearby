@@ -66,16 +66,9 @@ function verificationLine(status: string, locale: Locale): string {
   return isProviderCopyKey(key) ? tp(locale, key) : status;
 }
 
-/** A suspended or closed business says so first; an open one says nothing here. */
+/** A closed business says so first; the shell says that one is suspended, on every page. */
 function OperationalBanner({ business, locale }: { business: ProviderBusiness; locale: Locale }) {
   switch (business.operationalStatus) {
-    case "SUSPENDED":
-      return (
-        <div role="note">
-          <p>{tp(locale, "wp.profile.state.suspended")}</p>
-          <SupportLink />
-        </div>
-      );
     case "TEMPORARILY_CLOSED":
       return <p role="note">{t(locale, "profile.temporarilyClosed")}</p>;
     case "PERMANENTLY_CLOSED":

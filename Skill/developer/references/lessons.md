@@ -1445,3 +1445,5 @@ developer got wrong, and the check that would have caught it.
   which)*
 - **Text a client may show says which languages it has.** Check: an error whose detail holds data in one language says in its
   comment that clients key on the code. *(same review)*
+- **A page that changes something is looked at after the change, not only before.** Check: a screenshot of each state, read
+  line by line. *(ST-081 slice 3: a suspended business's page still said "Shown to customers: Published")*

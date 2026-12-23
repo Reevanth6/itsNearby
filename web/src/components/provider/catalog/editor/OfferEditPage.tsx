@@ -55,7 +55,7 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
   const notices = useOfferNotice();
   const scope = useScope(summary.id);
   const startFocus = useStartFocus(scope, offerId);
-  const rights = catalogRightsOf(business);
+  const rights = catalogRightsOf(business, summary.status);
   const listPath = catalogPath(business.id, summary.id);
   const [now] = useState(() => Date.now());
   const onSaved = (

@@ -393,3 +393,11 @@ describe("what the form says beside the inputs", () => {
     expect(screen.queryByRole("group", { name: /Class batches/ })).toBeNull();
   });
 });
+
+it("a suspended business's offer: its values as text, the reason, and no write (ST-081)", async () => {
+  await renderEdit(anOwner({ operationalStatus: "SUSPENDED" }));
+  expect(screen.getByText("It can't be changed while it is suspended.")).toBeVisible();
+  noButton("Save changes");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(writes()).toBe(0);
+});

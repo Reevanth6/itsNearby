@@ -396,6 +396,7 @@ table.report td {
   gap: 0.25rem;
   margin-block: 0.75rem;
 }
+.enforcement-open,
 .enforcement-form :is(select, input, textarea, button) {
   min-height: 48px;
   padding: 8px 12px;
@@ -716,6 +717,14 @@ html:lang(kn) {
 .confirm-sheet input:is([type="radio"], [type="checkbox"]) {
   inline-size: 1.25rem;
   block-size: 1.25rem;
+}
+
+/* ST-081: a suspended business's forms, as they are but disabled; no frame of its own. */
+.read-only {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* The team's note keeps its line breaks and is never a link (ST-053 slice f, S-38, U41). */

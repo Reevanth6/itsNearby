@@ -1,7 +1,7 @@
 # ST-081 Find and suspend: design (the part R0 needs)
 
 Status: APPROVED WITH CHANGES (architect and security-privacy, one combined review, 2026-12-23; all taken, §11). The
-owner agreed to §9 and to §4.1's change of DEC-051 (DEC-076). Slices 1 and 2 are built. Scope from DEC-071: find a business or a person, suspend and lock, and undo both. Requirements:
+owner agreed to §9 and to §4.1's change of DEC-051 (DEC-076). All three slices are built. Scope from DEC-071: find a business or a person, suspend and lock, and undo both. Requirements:
 OPS-01, OPS-01.1 to OPS-01.4, RPT-02.3, J04; 02 UX-AD-03, UX-AD-05, SCR-AD-13, SCR-AD-14; 03 API-90.14, API-90.15, SM-03,
 SM-04, ARC-05; DEC-040, DEC-053, DEC-056. **Not here, so ST-081's row stays open:** feature flags, taxonomy editing, the
 audit log viewer, staff roles from the console, and the rest of Business 360 (location and contact history, private
@@ -132,6 +132,7 @@ claim is theirs, and never to someone whose owner role was taken away. No runboo
   action opens a form: the reason, the note, what will happen in plain words, the authenticator code, then "Suspend"
   (UX-AD-03, OPS-01.3). The result is said, and focus moves to it. The phone review page and the verification case link to the
   business.
+- **A suspended branch** of an open business says the same on its own pages, with "this branch" for "this business".
 - **The owner's dashboard:** every page of a suspended business is read-only, with "itsNearby has suspended this business.
   Customers can't see it. Contact support." and the grievance form's link. **The same words for every reason:** leaving a reason
   out only for fraud would itself say "fraud" (D-12). Staff explain, case by case, in the grievance reply. No message is sent:

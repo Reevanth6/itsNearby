@@ -7,6 +7,7 @@ const HOUR_MS = 3_600_000;
 const MANAGED = "MANAGED";
 const ACTIVE = "ACTIVE";
 const PUBLISHED = "PUBLISHED";
+const SUSPENDED = "SUSPENDED";
 
 /** What the current line says: a status still current, none, or one that has run out (INV-06). */
 export type StatusLine = "current" | "none" | "expired";
@@ -32,6 +33,7 @@ export function endOf(now: number, durationHours: number): Date {
 
 /** Why the status can't be set now, as a copy key; null when it can (N11, AC-d12, AC-d13). */
 export type BlockReason =
+  | "wp.suspended.liveStatus"
   | "wp.status.blocked.unmanaged"
   | "wp.status.blocked.closed"
   | "wp.status.blocked.notPublished"
@@ -43,6 +45,9 @@ export function blockReasonOf(facts: {
   branchStatus: string | null;
   isOnline: boolean;
 }): BlockReason | null {
+  // J04: said before what else would refuse it, as the API does (ST-081 design §4.1).
+  if (facts.operationalStatus === SUSPENDED || facts.branchStatus === SUSPENDED)
+    return "wp.suspended.liveStatus";
   // LiveStatusService: a status nobody would see is refused (D037, architect F14).
   if (facts.managementStatus !== MANAGED) return "wp.status.blocked.unmanaged";
   if (facts.operationalStatus !== ACTIVE) return "wp.status.blocked.closed";

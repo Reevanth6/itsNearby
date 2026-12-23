@@ -121,7 +121,7 @@ describe("who sees it", () => {
 
   it.each([
     ["PERMANENTLY_CLOSED", "Marked permanently closed. Contact support to reopen."],
-    ["SUSPENDED", "Your business is suspended. Contact support."],
+    ["SUSPENDED", "It can't be changed while it is suspended."],
   ])("is read-only for a %s business", async (operationalStatus, says) => {
     await renderForm(aBusiness({ operationalStatus }));
     expect(screen.getByRole("region", { name: "Is your business open?" })).toHaveTextContent(says);

@@ -236,3 +236,19 @@ describe("what a row offers (D-E6, D-E8, S-77)", () => {
     expect(screen.queryByRole("button", { name: "Save stock" })).toBeNull();
   });
 });
+
+// ST-081 slice 3 (J04): the list shows; nothing on it can be changed.
+it("offers no change to a suspended branch's offers, and says why", async () => {
+  list.readBusinessBranches.mockResolvedValue({
+    status: "found",
+    value: [aBranch({ status: "SUSPENDED" })],
+  });
+  await renderRoute(anOwner());
+  expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this branch.");
+  expect(rowTitle("Ceiling fan")).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Add a product/ })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /Delete|Pause|Publish|Still|Save stock/ }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: /Search|Apply|Show/ })).toBeEnabled();
+});

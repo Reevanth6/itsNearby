@@ -398,3 +398,9 @@ describe("AddBranch", () => {
     expect(screen.getByLabelText("ಗ್ರಾಹಕರ ಸ್ಥಳಕ್ಕೆ ಸೇವೆ")).toBeVisible();
   });
 });
+
+it("has no form while the business is suspended (ST-081, J04)", async () => {
+  await act(async () => render(pageElement(aBusiness({ operationalStatus: "SUSPENDED" }))));
+  expect(screen.getByText("It can't be changed while it is suspended.")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});

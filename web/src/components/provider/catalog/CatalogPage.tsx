@@ -24,6 +24,7 @@ import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
+import { SuspendedBranchNotice } from "../suspension";
 import { useBusiness } from "../useProviderBusiness";
 
 // SCR-WP-09, a branch's products and services (ST-053 slice e1; design §38.2, §38.10, D-E6 to
@@ -61,7 +62,7 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const rights = catalogRightsOf(business);
+  const rights = catalogRightsOf(business, summary.status);
   // D-E6: an unmanaged business's prices and stock all read STALE, a draft's creator's too, so a
   // "needs confirming" filter would list every row. It follows the freshness, not `canWrite`.
   const choices = { categoryIds: business.categoryIds, isManaged: rights.isManaged };
@@ -123,8 +124,11 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
         {tp(locale, "wp.catalog.title")}:{" "}
         <bdi lang={isKannadaName(summary.nameKn, locale) ? "kn" : undefined}>{name}</bdi>
       </h1>
-      {!isPublic && <p className="notice">{tp(locale, "wp.catalog.notPublic")}</p>}
-      {notice !== null && <p className="notice">{tp(locale, notice)}</p>}
+      <SuspendedBranchNotice business={business} branchStatus={summary.status} />
+      {!isPublic && !rights.isSuspended && (
+        <p className="notice">{tp(locale, "wp.catalog.notPublic")}</p>
+      )}
+      {notice !== null && !rights.isSuspended && <p className="notice">{tp(locale, notice)}</p>}
       <SavedLine scope={scope} />
       {/* B18: a filter that finds nothing leaves the way to add, too. */}
       {canAdd && (rows.length > 0 || hasFilter(filter)) && (

@@ -262,3 +262,16 @@ describe("the hours page", () => {
     expect(screen.getByRole("button", { name: "Delete 26 Jan" })).toBeVisible();
   });
 });
+
+// ST-081 slice 3 (J04): the hours show, and none can be changed.
+it("shows a suspended branch's hours with every control off, and says why", async () => {
+  list.readBusinessBranches.mockResolvedValue({
+    status: "found",
+    value: [aBranch({ status: "SUSPENDED" })],
+  });
+  await renderPage();
+  expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this branch.");
+  const controls = screen.getAllByRole("button");
+  expect(controls.length).toBeGreaterThan(0);
+  for (const control of controls) expect(control).toBeDisabled();
+});

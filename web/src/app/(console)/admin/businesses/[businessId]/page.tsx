@@ -19,7 +19,12 @@ import {
 import { DoneLine, Reason, Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
 import { useMayEnforce, useStaffRead } from "@/components/admin/enforcement/useStaffRead";
 import { renamePath } from "@/components/admin/renames/labels";
-import { readStaffBusiness, type StaffBranch, type StaffBusiness } from "@/lib/enforcement-api";
+import {
+  readStaffBusiness,
+  type BusinessStatuses,
+  type StaffBranch,
+  type StaffBusiness,
+} from "@/lib/enforcement-api";
 
 // SCR-AD-13, the part R0 needs (ST-081 slice 3; design §3, §7): one business, who is behind it,
 // its branches and history, and suspending it or one branch.
@@ -75,7 +80,7 @@ function Business({ business, pagePath, reload }: PartProps) {
         <dt>State</dt>
         <dd>{labelOf(STATUS_LABELS, statuses.isArchived ? "ARCHIVED" : statuses.operational)}</dd>
         <dt>Shown to customers</dt>
-        <dd>{labelOf(STATUS_LABELS, statuses.publication)}</dd>
+        <dd>{shownLine(statuses)}</dd>
         <dt>Verification</dt>
         <dd>{labelOf(STATUS_LABELS, statuses.verification)}</dd>
         <dt>Management</dt>
@@ -123,6 +128,13 @@ function Business({ business, pagePath, reload }: PartProps) {
       <History business={business} />
     </>
   );
+}
+
+/** Whether customers see it now: a suspension hides a published business too. */
+function shownLine(statuses: BusinessStatuses): string {
+  if (statuses.isArchived) return BUSINESS_COPY.notShown;
+  if (statuses.operational === SUSPENDED) return BUSINESS_COPY.notShownSuspended;
+  return labelOf(STATUS_LABELS, statuses.publication);
 }
 
 function People({ business }: { business: StaffBusiness }) {

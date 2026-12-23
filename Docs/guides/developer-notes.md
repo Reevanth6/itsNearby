@@ -848,7 +848,7 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 
 Remove a story's section once its items are done.
 
-### ST-081 find and suspend (slices 1 and 2 of 3 built, 2026-12-23)
+### ST-081 find and suspend (all three slices built, 2026-12-23)
 
 ### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)
 
@@ -877,9 +877,12 @@ Remove a story's section once its items are done.
   earlier 0068, or 0069 without it.
 - **For ST-086** (03 §3.1, §3.2): `businesses.suspended_from_*`, `identity.staff_user_lookups`.
 - **`IAuditReads` is for staff pages alone:** its codes and notes never go in an owner's or a customer's answer.
-- **Don't suspend a real business before slice 3:** the web
-  still offers its buttons, and hiding a branch (`BranchPublication.tsx`, `isMaybeDone`) takes the refusal for "already
-  hidden" and says that something else changed.
+- **The owner's pages ask `isSuspended(business, branch status)`** (`components/provider/suspension.tsx`). A new form goes inside
+  `ReadOnlyWhile`, which the browser disables whole; the shell says why, once, above every page. A live status can still be
+  cleared.
+- **The console's form keeps its code's grant and key after a lost answer** (`useEnforcement`), so "Try again" replays the change:
+  the code is spent, and a new one would only fail.
+- **The scripted API of the e2e answers 401 to what a test didn't script,** which signs the page out: script each read.
 - **Follow-up:** `DeletionProcessing` takes the user row `FOR UPDATE` and then deletes sessions, while a refresh holds the
   session and needs the user row for its foreign key: they can deadlock. `FOR NO KEY UPDATE` avoids it.
 

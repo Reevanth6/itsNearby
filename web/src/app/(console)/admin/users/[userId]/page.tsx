@@ -6,6 +6,7 @@ import { useState } from "react";
 import { when } from "@/components/admin/branches/format";
 import { EnforcementAction } from "@/components/admin/enforcement/EnforcementAction";
 import {
+  CLAIM_LABELS,
   ROLE_LABELS,
   STATUS_LABELS,
   USERS_PATH,
@@ -107,19 +108,6 @@ function Person({
     </>
   );
 }
-
-const CLAIM_LABELS: Readonly<Record<string, string>> = {
-  DRAFT: "Started a claim",
-  SUBMITTED: "Claim sent",
-  IN_REVIEW: "Claim in review",
-  INFO_REQUESTED: "Claim waits for their answer",
-  APPROVED: "Claim approved",
-  REJECTED: "Claim rejected",
-  WITHDRAWN: "Claim withdrawn",
-  APPEALED: "Claim appealed",
-  REVOKED: "Claim taken away",
-  EXPIRED: "Claim expired",
-};
 
 /** Their part in it: roles first, then whether they made the listing, then their latest claim. */
 function partOf(business: StaffUserBusiness): string {

@@ -13,6 +13,7 @@ import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
+import { isSuspended } from "../suspension";
 import { useBusiness } from "../useProviderBusiness";
 import { useBusinessBranches } from "./useBusinessBranches";
 
@@ -32,7 +33,7 @@ export function BranchList() {
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
-  const canAdd = business.permissions.includes(CREATE_BRANCH_PERMISSION);
+  const canAdd = business.permissions.includes(CREATE_BRANCH_PERMISSION) && !isSuspended(business);
   const read = branches.read;
   return (
     <>

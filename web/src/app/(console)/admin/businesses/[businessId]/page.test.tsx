@@ -127,6 +127,7 @@ describe("StaffBusinessPage", () => {
       action: "suspend",
     });
     expect(screen.getByRole("status")).toHaveTextContent("The business is suspended.");
+    expect(screen.getByText(/^No, while it is suspended\./)).toBeVisible();
     expect(screen.getByRole("status")).toHaveFocus();
     expect(screen.getByText(/Suspended on 23 Dec 2026/).closest("p")).toHaveTextContent(
       "Fraud. “Two callers never got what they paid for.”",
@@ -199,6 +200,7 @@ describe("StaffBusinessPage", () => {
     });
     await renderPage();
     expect(screen.getByText("Archived")).toBeVisible();
+    expect(screen.getByText("No")).toBeVisible();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText(/the listing came from our own data/)).toBeVisible();
     expect(screen.getByText("No branches.")).toBeVisible();

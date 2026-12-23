@@ -162,7 +162,6 @@ describe("Overview", () => {
   });
 
   it.each([
-    ["SUSPENDED", "Your business is suspended. Contact support."],
     ["TEMPORARILY_CLOSED", "Temporarily closed"],
     ["PERMANENTLY_CLOSED", "Marked permanently closed. Contact support to reopen."],
   ])("says first that the business is %s", async (operationalStatus, says) => {

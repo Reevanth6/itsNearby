@@ -61,7 +61,7 @@ export function BusinessProfileForm({ categoryNames }: { categoryNames: string[]
 
 function ReadOnlyDetails({ business, locale }: { business: ProviderBusiness; locale: Locale }) {
   // An owner of a suspended or closed business holds the permission but can't edit now (canEdit);
-  // the status section on the page says why, so this line is only for a role without it.
+  // the page says why (the shell, or the status section), so this line is only for a role without it.
   const holdsEditPermission = business.permissions.includes("business.profile.edit");
   return (
     <>

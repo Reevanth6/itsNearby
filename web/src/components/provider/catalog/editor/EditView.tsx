@@ -123,6 +123,7 @@ function reasonOf(props: Props, unmanaged: ProviderCopyKey | null): ProviderCopy
   const locked = lockedKeyOf(props.edit.notice);
   if (locked !== null) return locked;
   if (props.model.base.offer.status === SUSPENDED) return "wp.catalog.suspended";
+  if (props.rights.isSuspended) return "wp.suspended.readOnly";
   if (!props.rights.canWrite)
     return !props.rights.canEdit || unmanaged === null
       ? "wp.offer.edit.readOnly.noRights"

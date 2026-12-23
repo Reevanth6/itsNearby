@@ -339,3 +339,30 @@ describe("ProviderShell", () => {
     expect(() => render(<Page />)).toThrow("useBusiness outside the provider shell");
   });
 });
+
+// ST-081 slice 3 (design §7, DEC-076): said once, above every page of the business.
+describe("a suspended business", () => {
+  it("says so in the owner's words above the page, with the way to support", async () => {
+    api.readBusiness.mockResolvedValue({
+      status: "found",
+      value: aBusiness({ operationalStatus: "SUSPENDED" }),
+    });
+    await renderShell();
+    const notice = screen.getByRole("note");
+    expect(notice).toHaveTextContent(
+      "itsNearby has suspended this business. Customers can't see it. Contact support.",
+    );
+    expect(within(notice).getByRole("link", { name: "Contact support" })).toHaveAttribute(
+      "href",
+      "/en/grievance",
+    );
+    expect(notice.compareDocumentPosition(screen.getByTestId("page"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("says nothing for a business that isn't suspended", async () => {
+    await renderShell();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+});
