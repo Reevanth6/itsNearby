@@ -124,12 +124,15 @@ const lookupOf = cache(
     if (offerRead.status === "notFound") notFound();
     if (offerRead.status === "unavailable") return { status: "unavailable", locale };
     const offer = offerRead.value;
-    if (offer.branch.id !== branchSegment.id) return { status: "elsewhere", locale, offer };
-    // Here, not in the page: Next puts a found page's metadata into its 404's data, and a hidden
-    // business must not be named there (S-12).
-    if (branchRead.status === "notFound") notFound();
-    if (branchRead.status === "unavailable") return { status: "unavailable", locale };
-    return { status: "found", locale, offer, branch: branchRead.value };
+    const isElsewhere = offer.branch.id !== branchSegment.id;
+    const own = isElsewhere ? await getPublicBranch(offer.branch.id, locale) : branchRead;
+    // A hidden business is named nowhere (S-12): not in the address a redirect would give, nor in
+    // this 404's data, where Next puts a found page's metadata.
+    if (own.status === "notFound") notFound();
+    if (own.status === "unavailable") return { status: "unavailable", locale };
+    return isElsewhere
+      ? { status: "elsewhere", locale, offer }
+      : { status: "found", locale, offer, branch: own.value };
   },
 );
 

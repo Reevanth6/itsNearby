@@ -26,9 +26,9 @@ type ResultCardProps = {
 
 /**
  * One result (UX `ResultCard.ExactOffer`, `.Business`, `.PotentialSeller`). It shows what the API
- * sends and nothing about a plan or payment (SRCH-04.1). Its title links to the offer's page, or to
- * the branch's profile, by slug when the answer has one (ST-042, UX-WEB-02: no redirect); Call and Directions sit under
- * it, outside the link.
+ * sends and nothing about a plan or payment (SRCH-04.1). Its title links to the offer's page, or
+ * to the branch's profile, by slug when the answer has one (ST-042, UX-WEB-02: no redirect); Call
+ * and Directions sit under it, outside the link.
  */
 export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardProps) {
   const price = card.price === null ? null : offerPriceText(locale, cardPriceInput(card.price));

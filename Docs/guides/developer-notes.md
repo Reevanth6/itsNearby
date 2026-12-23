@@ -1711,6 +1711,8 @@ Remove a story's section once its items are done.
   a page that throws `notFound()` later into the 404's data.
 - **A server page can't import a file that imports `lib/auth.ts`**, even for one helper, and only `next build` says so.
   Field checks are in `lib/shape.ts`.
+- **`guestRead`'s count of 429s is one web process's.** With several replicas, sum the log lines or count in a metric
+  (ST-082).
 - **A thrown error's `digest` is what alerts see**: `OFFER_UNAVAILABLE` for an offer the API didn't answer.
 - **A back-to-results e2e chooses an area first** (`chooseKoramangala`): without one, a line added above the list moves
   it by 69 px.

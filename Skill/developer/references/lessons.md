@@ -1392,8 +1392,9 @@ developer got wrong, and the check that would have caught it.
 - **A page whose read fails is still a page.** Check: its test finds the h1, a title and a way on (Try again, back).
   *(same review, W1-U6)*
 - **A page that isn't found gives nothing away in its metadata.** Check: for each `notFound()` after a read, the lookup
-  `generateMetadata` uses ends there too, and an e2e looks for the hidden name in the 404's HTML and RSC data.
-  *(security review of ST-066 s2, 2026-12-23, S-12: a hidden business's offer was named in its own 404)*
+  `generateMetadata` uses ends there too, and an e2e looks for the hidden name in the 404's HTML and RSC data, and in
+  the `Location` of every redirect that leads there. *(security review of ST-066 s2, 2026-12-23, S-12: a hidden
+  business's offer was named in its own 404; the architect hook: and in the redirect from another path)*
 - **What a visitor can cause isn't logged once per request.** Check: for each log line or thrown error a request can
   reach, ask how often one visitor can make it; count it, with a test of 100. *(same review, S-13)*
 - **Text a search engine keeps says only what stays true.** Check: each metadata field with a price or a time is tried

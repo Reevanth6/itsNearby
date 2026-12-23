@@ -59,6 +59,13 @@ test("S-12: a hidden business's offer is a 404 that names neither", async ({ req
     "/en/b/hidden-0193b000-0000-7000-8000-0000000000e9/o/secret-0193b000-0000-7000-8000-0000000fbeef";
   for (const body of await served(request, path, 404))
     expect(body).not.toMatch(/Secret thing|Hidden Shop/);
+  // Nor by a redirect from another business's path, whose address would hold both names.
+  const elsewhere = `/en${serviceAreaProfile}/o/0193b000-0000-7000-8000-0000000fbeef`;
+  const answer = await request.get(elsewhere, { maxRedirects: 0 });
+  expect(answer.status()).toBe(404);
+  expect(JSON.stringify(answer.headers()) + (await answer.text())).not.toMatch(
+    /secret|hidden-0193/i,
+  );
 });
 
 test("a list or an offer that isn't public is a 404 that says nothing of it", async ({

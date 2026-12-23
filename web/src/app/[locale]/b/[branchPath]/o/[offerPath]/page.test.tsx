@@ -251,12 +251,20 @@ describe("its address (UX-WEB-02, AC-8)", () => {
     await goes(OfferPage(props({ ...asked, action: "//evil" })), `/en${canonical}`);
   });
 
-  it("another business's outage or absence doesn't stop that", async () => {
+  it("another business's outage or absence doesn't stop that; its own does (S-12)", async () => {
+    const branch = "0193b000-0000-7000-8000-0000000000ff";
+    const isIn = (own: Lookup<PublicBranch>, other: Lookup<PublicBranch>) =>
+      reads.getPublicBranch.mockImplementation(async (id) => (id === branchId ? own : other));
     for (const status of ["notFound", "unavailable"] as const) {
-      reads.getPublicBranch.mockResolvedValue({ status });
-      const branch = "0193b000-0000-7000-8000-0000000000ff";
+      isIn(found(storefront()), { status });
       await goes(OfferPage(props({ branch })), `/en${canonical}`);
     }
+    // An address with a hidden business's name would tell it.
+    isIn({ status: "notFound" }, found(storefront()));
+    await expectNotFound(OfferPage(props({ branch })));
+    await expectNotFound(generateMetadata(props({ branch })));
+    isIn({ status: "unavailable" }, found(storefront()));
+    await expect(OfferPage(props({ branch }))).rejects.toThrow("The offer couldn't be read");
   });
 
   it("is the id alone for an offer without a slug", async () => {

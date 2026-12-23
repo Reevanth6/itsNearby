@@ -259,11 +259,12 @@ Architect, security, UX and product owner: each APPROVE WITH CHANGES, no blocker
 ## 12. Slice s2 as built (the slug, and the web page of an offer, 2026-12-23)
 
 1. **The slug (`OfferSlug`, Catalog's contracts):** one rule, from the English title, cut at a word within 60
-   characters, absent when nothing is left. It is on `OfferCard`, `OfferDetailDto` and the search card (`offerSlug`, as
+   characters (a longer first word is cut inside), absent when nothing is left. It is on `OfferCard`, `OfferDetailDto` and the search card (`offerSlug`, as
    `slug` there is the business's). It is computed when read: no column, no migration.
 2. **The page** as §4 says. The lookup ends in one of three: found, elsewhere (the path names another branch, so it only
    redirects) or unavailable. A hidden branch is a 404 **in the lookup**, not in the page: Next puts a found page's
-   metadata into its 404's data, so the title and the business would still have been sent (S-12).
+   metadata into its 404's data, so the title and the business would still have been sent (S-12). A redirect reads the
+   offer's own business first, as its address holds both names.
 3. **Can't be read:** the page throws, so the answer is a 500 with `error.tsx`. Its error has a fixed digest
    (`OFFER_UNAVAILABLE`) and no stack, and `guestRead` logs the API's 429s once a minute with a count (S-13).
 4. **What a search engine keeps:** a price in the description only while FRESH or on enquiry, as a snippet lives for
