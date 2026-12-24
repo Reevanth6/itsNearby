@@ -103,7 +103,9 @@ describe("contact actions for guests (ADR-12, ID-01.1)", () => {
       "href",
       `/en/signin?returnTo=${encodeURIComponent(`${profilePath}?action=call`)}`,
     );
-    expect(screen.getByRole("link", { name: "Directions Sharma Hardware" })).toHaveAttribute(
+    expect(
+      screen.getByRole("link", { name: "Directions Sharma Hardware, sign in first" }),
+    ).toHaveAttribute(
       "href",
       `/en/signin?returnTo=${encodeURIComponent(`${profilePath}?action=directions`)}`,
     );

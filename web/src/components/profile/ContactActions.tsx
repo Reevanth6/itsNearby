@@ -85,7 +85,11 @@ function GuestActions({ locale, name, returnPath, locationType }: ContactActions
         <Link className="action" href={signInHref(locale, `${returnPath}?action=directions`)}>
           <Icon name="directions" />
           <span>
-            {t(locale, "common.action.directions")} <span className="visually-hidden">{name}</span>
+            {/* The button is one word; where it leads is still said (WCAG 2.4.4). */}
+            {t(locale, "common.action.directions")}{" "}
+            <span className="visually-hidden">
+              {name}, {t(locale, "a11y.signInFirst")}
+            </span>
           </span>
         </Link>
       )}

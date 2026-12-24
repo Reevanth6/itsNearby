@@ -87,11 +87,12 @@ function LiveStatus({
   // An expired status is never shown as the status it was (PROV-06.1).
   if (live.kind === "expired") return <p>{t(locale, "trust.notRecentlyConfirmed")}</p>;
   const setAt = Date.parse(live.setAt);
+  const status = t(locale, `live.${live.status}`);
+  if (Number.isNaN(setAt)) return <p>{status}</p>;
+  const time = relativeTime(locale, setAt, now.getTime());
   return (
     <p>
-      {t(locale, `live.${live.status}`)}
-      {!Number.isNaN(setAt) &&
-        ` · ${format(t(locale, "live.updated"), { time: relativeTime(locale, setAt, now.getTime()) })}`}
+      {status} · {format(t(locale, "live.updated"), { time })}
     </p>
   );
 }

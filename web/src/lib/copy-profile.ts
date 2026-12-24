@@ -56,6 +56,7 @@ export const englishProfile = {
   "category.metaDescription": `{title}: places, opening hours and prices on ${BRAND_NAME}.`,
   "category.unavailable": "We couldn't load this page. Try again shortly.",
   "a11y.phone": "Phone {digits}",
+  "a11y.signInFirst": "sign in first",
   "a11y.contactBar": "Contact {name}",
 } as const;
 
@@ -112,5 +113,6 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.metaDescription": `{title}: ಸ್ಥಳಗಳು, ತೆರೆಯುವ ಸಮಯ ಮತ್ತು ಬೆಲೆಗಳು ${BRAND_NAME} ನಲ್ಲಿ.`,
   "category.unavailable": "ಈ ಪುಟವನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "a11y.phone": "ಫೋನ್ {digits}",
+  "a11y.signInFirst": "ಮೊದಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "a11y.contactBar": "{name} ಸಂಪರ್ಕಿಸಿ",
 };

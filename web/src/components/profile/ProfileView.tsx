@@ -17,8 +17,8 @@ type ProfileViewProps = {
 
 /**
  * SCR-MC-07 on the web (ST-042 design §3, ST-097c): the header, banners, open now, actions,
- * location, what it sells and hours. Rendered on the server from the guest answer; the client components get only the fields
- * they show (UX-WEB-04).
+ * location, what it sells and hours. Rendered on the server from the guest answer; the client
+ * components get only the fields they show (UX-WEB-04).
  */
 export function ProfileView({ locale, branch, actions, offers }: ProfileViewProps) {
   const { name, businessName } = namesOf(branch, locale);

@@ -1508,3 +1508,6 @@ developer got wrong, and the check that would have caught it.
 - **A planted value that must never appear is one that chance can't write.** Check: match it as a whole value, or plant
   a word; then scan a moment and an id that hold its digits. *(browser suite of ST-097 slice 3, 2026-12-24: "4321" was
   found inside the page's time in milliseconds)*
+- **A shorter label keeps its meaning for a screen reader.** Check: for each word taken off a link or a button, the
+  accessible name still says where it leads or what it does. *(architect hook on ST-097 slice 3, 37519a50: "Sign in for
+  directions" became "Directions" and led to sign-in unsaid)*
