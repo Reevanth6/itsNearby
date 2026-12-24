@@ -158,6 +158,18 @@ describe("the standee's page", () => {
     expect(drawing()).toHaveAccessibleName(/Scan for services and prices/);
   });
 
+  it("offers to read again when a category comes in another shape", async () => {
+    taxonomy.getCategory.mockResolvedValueOnce({
+      status: "found",
+      value: { slug: "tailoring-stitching" } as CategoryDetail,
+    });
+    await renderPage();
+
+    await click("Try again");
+
+    expect(drawing()).toHaveAccessibleName(/Scan for services and prices/);
+  });
+
   it("says prices and hours when a category is hidden or there is none", async () => {
     taxonomy.getCategory.mockResolvedValue({ status: "notFound" });
     await renderPage();

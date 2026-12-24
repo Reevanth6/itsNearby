@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getCategory } from "@/lib/api";
+import { getCategory, type CategoryDetail, type Lookup } from "@/lib/api";
 import { standeeLine, type StandeeLine } from "@/lib/standee";
 
 type LineRead = { status: "found"; value: StandeeLine } | { status: "unavailable" };
@@ -17,18 +17,13 @@ export function useStandeeLine(categoryIds: readonly string[]) {
   useEffect(() => {
     let isCurrent = true;
     const ids = key === "" ? [] : key.split(",");
-    void Promise.all(ids.map((id) => getCategory(id, "en"))).then((answers) => {
-      if (!isCurrent) return;
-      const outcome: LineRead = answers.some((answer) => answer.status === "unavailable")
-        ? { status: "unavailable" }
-        : {
-            status: "found",
-            value: standeeLine(
-              answers.map((answer) => (answer.status === "found" ? answer.value : null)),
-            ),
-          };
-      setRead({ key, outcome });
-    });
+    const show = (outcome: LineRead) => {
+      if (isCurrent) setRead({ key, outcome });
+    };
+    Promise.all(ids.map((id) => getCategory(id, "en")))
+      .then((answers) => show(lineOf(answers)))
+      // An answer of another shape: said as one that couldn't be read, not left loading (CS-15).
+      .catch(() => show({ status: "unavailable" }));
     return () => {
       isCurrent = false;
     };
@@ -37,4 +32,10 @@ export function useStandeeLine(categoryIds: readonly string[]) {
     read: read?.key === key ? read.outcome : null,
     reload: () => setAttempt((count) => count + 1),
   };
+}
+
+function lineOf(answers: Lookup<CategoryDetail>[]): LineRead {
+  if (answers.some((answer) => answer.status === "unavailable")) return { status: "unavailable" };
+  const categories = answers.map((answer) => (answer.status === "found" ? answer.value : null));
+  return { status: "found", value: standeeLine(categories) };
 }
