@@ -1511,3 +1511,9 @@ developer got wrong, and the check that would have caught it.
 - **A shorter label keeps its meaning for a screen reader.** Check: for each word taken off a link or a button, the
   accessible name still says where it leads or what it does. *(architect hook on ST-097 slice 3, 37519a50: "Sign in for
   directions" became "Directions" and led to sign-in unsaid)*
+- **A part of a page refuses as the page does.** Check: for each read a new part makes, try a lost session, a 403 and an
+  outage; each shows the notice the whole page would. *(architect hook on ST-097 slice 5, 06d2bebf: a lost session in the
+  overview's products said only "couldn't load")*
+- **A browser test's own clicks move the page.** Check: a test about the scroll position reaches its controls without a
+  scroll, and runs 20 times before it is trusted. *(ST-097 slice 5, 2026-12-24: "never scrolled" had been scrolled to
+  "Show results", and failed once in twenty runs after #204 was merged)*

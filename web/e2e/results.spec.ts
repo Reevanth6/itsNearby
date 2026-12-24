@@ -3,7 +3,6 @@ import {
   card,
   chooseKoramangala,
   chooseSavedHome,
-  chooseTenKm,
   countDroppedMarks,
   expectScrolledTo,
   FANS_URL,
@@ -95,15 +94,16 @@ test("Back to a list that was never scrolled shows its top", async ({ page }) =>
   await chooseKoramangala(page);
   await page.goto(FANS_URL);
   await expect(card(page, "fan 1")).toBeVisible();
-  await chooseTenKm(page);
-  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  // Not by a control that Playwright would first scroll to.
+  await tapVerified(page);
+  await expect(page).toHaveURL(`${FANS_URL}&verifiedOnly=true`);
   await scrollToCard25(page);
 
   await page.goBack();
 
-  await expect(page.getByRole("button", { name: "Remove filter: Within 10 km" })).toHaveCount(0);
+  await expect(page).toHaveURL(FANS_URL);
   await expect(card(page, "fan 1")).toBeAttached();
-  expect(await scrollY(page)).toBe(0);
+  await expect.poll(() => scrollY(page)).toBe(0);
 });
 
 test("the same words searched again after going back home ask again, at the top", async ({

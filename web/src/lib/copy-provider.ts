@@ -83,7 +83,6 @@ export const englishProvider = {
   "wp.overview.attention.statusExpired":
     "{branch}: Not recently confirmed (last: {status}, {time})",
   "wp.today.allOffers": "See all products and services",
-  "wp.today.offersFailed": "We couldn't load your products and services.",
   "wp.overview.free.title": "Your listing is free forever",
   "wp.overview.free.body":
     "Your listing, branches, hours, status and catalog don't need any payment.",
@@ -211,7 +210,6 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.overview.attention.statusExpired":
     "{branch}: ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ " + "(ಕೊನೆಯದು: {status}, {time})",
   "wp.today.allOffers": "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ನೋಡಿ",
-  "wp.today.offersFailed": "ನಿಮ್ಮ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ತರಲಾಗಲಿಲ್ಲ.",
   "wp.overview.free.title": "ನಿಮ್ಮ ಪಟ್ಟಿ ಎಂದೆಂದಿಗೂ ಉಚಿತ",
   "wp.overview.free.body":
     "ನಿಮ್ಮ ಪಟ್ಟಿ, ಶಾಖೆಗಳು, ಸಮಯ, ಸ್ಥಿತಿ " +

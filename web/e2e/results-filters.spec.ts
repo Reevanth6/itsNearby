@@ -105,6 +105,14 @@ test("the page fits 320 px, and axe finds nothing on it", async ({ page }) => {
   expect(await pastTheWidth(page)).toEqual([]);
 });
 
+test("on a wide window Show results is in reach without scrolling", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a phone has the filters in a sheet");
+  await scriptApi(page);
+  await page.goto(FANS_URL);
+
+  await expect(page.getByRole("button", { name: "Show results" })).toBeInViewport({ ratio: 1 });
+});
+
 test("on a wide window the search is in the header's bar, and the picker opens over the page", async ({
   page,
   isMobile,

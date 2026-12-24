@@ -162,12 +162,22 @@ describe("the products", () => {
   it("say they couldn't be read, and are read again", async () => {
     readOffers.mockResolvedValueOnce({ status: "unavailable" });
     await show();
-    expect(products()).toHaveTextContent("We couldn't load your products and services.");
+    expect(rows()).toHaveLength(0);
 
     await act(async () =>
       fireEvent.click(within(products()).getByRole("button", { name: "Try again" })),
     );
 
     expect(rows()).toHaveLength(2);
+  });
+
+  it("ask to sign in again when the session is refused, back to this page", async () => {
+    readOffers.mockResolvedValue({ status: "signed-out" });
+    await show();
+
+    expect(within(products()).getByRole("link", { name: /sign in/i })).toHaveAttribute(
+      "href",
+      `/en/signin?returnTo=${encodeURIComponent("/provider/b/business-1")}`,
+    );
   });
 });

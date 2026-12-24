@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { PriceLine } from "@/components/PriceLine";
 import { readSchedule } from "@/lib/branch-hours-api";
 import { tp } from "@/lib/copy-provider";
@@ -15,7 +15,7 @@ import { StatusPanel } from "../branch/hours/StatusPanel";
 import { useKeyedRead } from "../branch/hours/useKeyedRead";
 import { canOpenBranch, catalogRightsOf } from "../catalog/catalog-access";
 import { offerNameOf, priceInputOf, statusWords, stockWords } from "../catalog/catalog-text";
-import { useOfferList } from "../catalog/useOfferList";
+import { readRefusalOf, useOfferList } from "../catalog/useOfferList";
 import { catalogPath, newOfferPath, offerEditPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState } from "../ProviderParts";
@@ -46,11 +46,12 @@ export function TodayBranch({ summary, children }: BranchProps) {
 function TodayStatus({ summary }: { summary: BranchSummary }) {
   const { locale } = useProviderLocale();
   const pathname = usePathname();
+  const titleId = useId();
   const reads = useKeyedRead(summary.id, readSchedule);
   const { read } = reads;
   return (
-    <section aria-labelledby="today-status">
-      <h2 id="today-status">
+    <section aria-labelledby={titleId}>
+      <h2 id={titleId}>
         {tp(locale, "wp.status.title")}: <bdi>{branchName(summary, locale)}</bdi>
       </h2>
       {read === null ? (
@@ -67,31 +68,31 @@ function TodayStatus({ summary }: { summary: BranchSummary }) {
 function TodayOffers({ summary }: { summary: BranchSummary }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const pathname = usePathname();
+  const titleId = useId();
   const list = useOfferList(summary.id, NO_FILTER);
-  const offers = list.read?.status === "found" ? list.read.offers : [];
+  const { read } = list;
+  const offers = read?.status === "found" ? read.offers : [];
   const canAdd = catalogRightsOf(business, summary.status).canWrite;
   return (
-    <section aria-labelledby="today-offers">
+    <section aria-labelledby={titleId}>
       <div className="section-head">
-        <h2 id="today-offers">{tp(locale, "wp.catalog.title")}</h2>
+        <h2 id={titleId}>{tp(locale, "wp.catalog.title")}</h2>
         {canAdd && (
           <Link className="action primary" href={newOfferPath(business.id, summary.id)}>
             {tp(locale, "wp.catalog.add")}
           </Link>
         )}
       </div>
-      {list.read === null && <LoadingState onRetry={list.reload} />}
-      {list.read !== null && list.read.status !== "found" && (
-        <p>
-          {tp(locale, "wp.today.offersFailed")}{" "}
-          <button type="button" onClick={list.reload}>
-            {tp(locale, "wp.common.retry")}
-          </button>
-        </p>
+      {read === null && <LoadingState onRetry={list.reload} />}
+      {read !== null && read.status !== "found" && (
+        <ProviderRefusalNotice
+          refusal={readRefusalOf(read)}
+          returnTo={pathname}
+          onRetry={list.reload}
+        />
       )}
-      {list.read?.status === "found" && offers.length === 0 && (
-        <p>{tp(locale, "wp.catalog.empty")}</p>
-      )}
+      {read?.status === "found" && offers.length === 0 && <p>{tp(locale, "wp.catalog.empty")}</p>}
       {offers.length > 0 && (
         <ul className="today-offers">
           {offers.slice(0, OFFERS_SHOWN).map((offer) => (

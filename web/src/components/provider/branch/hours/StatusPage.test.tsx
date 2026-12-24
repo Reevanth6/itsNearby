@@ -143,8 +143,11 @@ describe("the live-status page", () => {
 
   it("q7: moves each length's end time on with the clock, and keeps the one chosen", async () => {
     await renderPage();
+    const chosen = () => document.querySelector("summary strong");
+    expect(chosen()).toHaveTextContent(/^2 hours/);
     fireEvent.click(radio(/^1 hour/));
     expect(radio(/^1 hour/)).toBeChecked();
+    expect(chosen()).toHaveTextContent(/^1 hour/);
     await later(60_000);
     expect(radio(`1 hour (until about ${at(NOW + 60_000 + HOUR_MS)})`)).toBeChecked();
   });
@@ -218,6 +221,8 @@ describe("the live-status page", () => {
       foundValue(aSchedule({ isOpenNow: false, untilClosingEndsAt: null })),
     );
     await act(async () => fireEvent.focus(window));
+    // The fold's line says the length that a tap now sets.
+    expect(screen.getByText(/^2 hours/, { selector: "summary strong" })).toBeInTheDocument();
     expect(radio("Until closing")).not.toBeChecked();
     expect(radio(/^2 hours/)).toBeChecked();
   });

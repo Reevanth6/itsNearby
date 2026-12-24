@@ -277,7 +277,7 @@ describe("a branch's day on the overview (ST-097a)", () => {
   ];
   const today = () => screen.queryByTestId("today");
 
-  it("shows the only branch's, with what needs attention in it, and nothing to choose", async () => {
+  it("shows the only branch's, what needs attention in it, and nothing to choose", async () => {
     await renderOverview();
 
     expect(today()).toHaveAttribute("data-branch", "branch-1");

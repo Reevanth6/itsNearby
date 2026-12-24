@@ -163,7 +163,7 @@ a.action.primary,
 :where(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--fg);
 }
-:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
@@ -1060,7 +1060,7 @@ table.report td {
   flex-basis: 100%;
   margin: 0;
 }
-/* Always in reach at the sheet's foot, however long the form. */
+/* Always in reach at the foot of the sheet, or of the window beside the list, however long the form. */
 .filter-actions {
   position: sticky;
   bottom: 0;
@@ -1095,9 +1095,6 @@ table.report td {
   }
   .filter-side h2 {
     margin: 0 0 4px;
-  }
-  .filter-side .filter-actions {
-    position: static;
   }
   .filter-button,
   .choice-row.quick-filters {

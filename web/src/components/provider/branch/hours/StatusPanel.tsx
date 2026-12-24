@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { CallGuard } from "@/lib/auth";
 import {
   clearLiveStatus,
@@ -242,7 +242,7 @@ function LengthChoice(props: {
   const { locale } = useProviderLocale();
   const pathname = usePathname();
   const { untilClosingEndsAt, isOpenNow } = props.schedule;
-  const reasonId = "until-closing-reason";
+  const reasonId = useId();
   if (props.optionsRefusal !== null)
     return (
       <ProviderRefusalNotice

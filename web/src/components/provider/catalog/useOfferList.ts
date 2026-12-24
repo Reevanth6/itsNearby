@@ -156,3 +156,10 @@ function readOf(current: Shown | undefined, refusal: OfferRefusal | undefined): 
   if (current === undefined) return null;
   return { status: "found", offers: current.ids.map((id) => current.byId[id]) };
 }
+
+/** A read is never blocked or too large; were it, it is a fault like any other. */
+export function readRefusalOf(refusal: OfferRefusal) {
+  return refusal.status === "blocked" || refusal.status === "too-large"
+    ? { status: "unavailable" as const }
+    : refusal;
+}
