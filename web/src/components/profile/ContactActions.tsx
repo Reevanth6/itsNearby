@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
+import { SignInLink } from "@/components/signin/SignInLink";
 import { sendContactClick, type ContactKind } from "@/lib/contact-click";
 import type { ContactLinks } from "@/lib/contact-links";
 import { format, t, type Locale } from "@/lib/i18n";
@@ -10,7 +10,6 @@ import { openExternal } from "@/lib/navigate";
 import { displayPhone, spokenPhone } from "@/lib/phone";
 import type { ProfileAction } from "@/lib/profile-action";
 import type { LocationType } from "@/lib/profile-api";
-import { signInHref } from "@/lib/returnTo";
 import { useBarRoom } from "./use-bar-room";
 import { useBranchContacts } from "./use-branch-contacts";
 
@@ -74,15 +73,25 @@ export function ContactActions(props: ContactActionsProps) {
 function GuestActions({ locale, name, returnPath, locationType }: ContactActionsProps) {
   return (
     <>
-      <Link className="action" href={signInHref(locale, `${returnPath}?action=call`)}>
+      <SignInLink
+        locale={locale}
+        className="action"
+        returnTo={`${returnPath}?action=call`}
+        title={format(t(locale, "signin.toCall"), { name })}
+      >
         <Icon name="phone" />
         <span>
           {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
         </span>
-      </Link>
+      </SignInLink>
       {/* A service area has no Directions at all, not even behind sign-in (UX review §13). */}
       {locationType !== "SERVICE_AREA_ONLY" && (
-        <Link className="action" href={signInHref(locale, `${returnPath}?action=directions`)}>
+        <SignInLink
+          locale={locale}
+          className="action"
+          returnTo={`${returnPath}?action=directions`}
+          title={format(t(locale, "signin.forDirections"), { name })}
+        >
           <Icon name="directions" />
           <span>
             {/* The button is one word; where it leads is still said (WCAG 2.4.4). */}
@@ -91,7 +100,7 @@ function GuestActions({ locale, name, returnPath, locationType }: ContactActions
               {name}, {t(locale, "a11y.signInFirst")}
             </span>
           </span>
-        </Link>
+        </SignInLink>
       )}
     </>
   );

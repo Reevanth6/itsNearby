@@ -290,12 +290,51 @@ header.top {
   gap: 0 12px;
   padding: 8px 0;
   overflow-wrap: anywhere;
-  background: var(--bg);
-  box-shadow: 0 0 0 100vmax var(--bg);
-  clip-path: inset(0 -100vmax);
+  /* As wide as the window, painted outside its box: no sideways scroll, and nothing clipped. */
+  border-image: conic-gradient(var(--bg) 0 0) fill 0 / 0 / 0 100vmax;
 }
 main:has(> header.top) {
   padding-top: 0;
+}
+header.top nav a {
+  padding: 0 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+header.top nav a:hover {
+  text-decoration: underline;
+}
+header.top nav a.sign-in {
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--fg);
+  color: var(--bg);
+}
+.account-menu {
+  position: relative;
+}
+.account-choices {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgb(15 20 30 / 18%);
+}
+.account-choices button {
+  display: block;
+  width: 100%;
+  border-color: transparent;
+  text-align: start;
+}
+.account-choices button:hover {
+  background: var(--sunken);
 }
 /* The logo: the pin, then the drawn wordmark, whose "Step" follows the text's colour. */
 .brand-logo {
@@ -380,6 +419,90 @@ header.top nav button.link {
 }
 .signin button:disabled {
   opacity: 0.6;
+}
+.signin .phone > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--canvas);
+  font-weight: 700;
+}
+.signin > label:not(.check) {
+  font-weight: 700;
+}
+.signin .check {
+  padding: 4px 0;
+}
+.signin p {
+  margin: 0;
+}
+/* Six boxes behind one field: each letter is as wide as a box and its gap. The field is wider than
+   the boxes by the caret's room, or the sixth digit would push the first out of its box. */
+.signin input.code-boxes {
+  --cell: min(48px, calc((100vw - 72px) / 6));
+  width: calc(6 * var(--cell) + 1.5rem);
+  max-width: none;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 56" preserveAspectRatio="none" fill="none" stroke="%237e8794" stroke-width="1.5"><rect x="1" y="1" width="40" height="54" rx="10"/><rect x="49" y="1" width="40" height="54" rx="10"/><rect x="97" y="1" width="40" height="54" rx="10"/><rect x="145" y="1" width="40" height="54" rx="10"/><rect x="193" y="1" width="40" height="54" rx="10"/><rect x="241" y="1" width="40" height="54" rx="10"/></svg>')
+    0 0 / calc(6 * var(--cell)) 100% no-repeat;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: calc(var(--cell) - 1ch);
+  text-indent: calc((var(--cell) * 0.875 - 1ch) / 2);
+}
+.signin input.code-boxes[aria-invalid="true"] {
+  outline: 2px solid var(--error);
+  outline-offset: 4px;
+}
+.signin-page {
+  max-width: 452px;
+}
+.signin-page .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--fg);
+}
+.signin-sheet {
+  width: 100%;
+  max-width: 452px;
+  max-height: 94dvh;
+  margin: auto auto 0;
+  padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.signin-sheet::backdrop {
+  background: rgb(15 20 30 / 60%);
+}
+.signin-sheet h2 {
+  margin: 12px 0 8px;
+  font-size: 1.375rem;
+}
+.signin-sheet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.signin-sheet-top button {
+  border-color: transparent;
+}
+@media (min-width: 641px) {
+  .signin-sheet {
+    margin: auto;
+    border-radius: 24px;
+  }
 }
 .error {
   color: var(--error);

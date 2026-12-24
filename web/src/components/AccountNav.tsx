@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ConfirmSheet } from "@/components/provider/ConfirmSheet";
+import { SignInLink } from "@/components/signin/SignInLink";
 import { restoreSession, signOut, useSession } from "@/lib/auth";
 import { t, type Locale } from "@/lib/i18n";
-import { signInHref } from "@/lib/returnTo";
 
 /**
- * Header links: "Sign in" for guests (back to this page afterwards); once signed in, "Sign out" and
- * "Sign out of all devices", which asks first (DEC-060 item 6).
+ * The header's "Sign in" for guests (back to this page afterwards); once signed in, "Account" with
+ * "Sign out" and "Sign out of all devices", which asks first (DEC-060 item 6).
  */
 export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: string }) {
   const session = useSession();
@@ -23,7 +22,11 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
   // Nothing until the session is known: a returning user never sees "Sign in" flash first.
   if (session.status === "unknown") return null;
   if (session.status !== "signed-in")
-    return <Link href={signInHref(locale, returnTo)}>{t(locale, "nav.signIn")}</Link>;
+    return (
+      <SignInLink locale={locale} returnTo={returnTo} className="sign-in">
+        {t(locale, "nav.signIn")}
+      </SignInLink>
+    );
 
   async function signOutEverywhere() {
     setIsSending(true);
@@ -38,12 +41,14 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
 
   return (
     <>
-      <button type="button" className="link" onClick={() => void signOut()}>
-        {t(locale, "nav.signOut")}
-      </button>
-      <button type="button" className="link" onClick={() => setIsConfirming(true)}>
-        {t(locale, "nav.signOutEverywhere")}
-      </button>
+      <AccountMenu label={t(locale, "nav.account")}>
+        <button type="button" onClick={() => void signOut()}>
+          {t(locale, "nav.signOut")}
+        </button>
+        <button type="button" onClick={() => setIsConfirming(true)}>
+          {t(locale, "nav.signOutEverywhere")}
+        </button>
+      </AccountMenu>
       <ConfirmSheet
         isOpen={isConfirming}
         title={t(locale, "nav.signOutEverywhere.title")}
@@ -56,5 +61,47 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
         onConfirm={() => void signOutEverywhere()}
       />
     </>
+  );
+}
+
+/** A button that shows its choices under it; Esc, or going elsewhere, hides them. */
+function AccountMenu({ label, children }: { label: string; children: ReactNode }) {
+  const [isOpen, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const choicesId = useId();
+  return (
+    <div
+      className="account-menu"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !isOpen) return;
+        setOpen(false);
+        button.current?.focus();
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={choicesId}
+        onClick={() => setOpen(!isOpen)}
+      >
+        {label}
+      </button>
+      <div
+        id={choicesId}
+        className="account-choices"
+        hidden={!isOpen}
+        // Chosen: the button takes the focus first, so a question asked next gives it back there.
+        onClickCapture={() => {
+          button.current?.focus();
+          setOpen(false);
+        }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }

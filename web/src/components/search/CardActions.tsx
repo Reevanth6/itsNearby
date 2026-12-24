@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/Icon";
+import { SignInLink } from "@/components/signin/SignInLink";
 import { sendContactClick } from "@/lib/contact-click";
-import { t, type CopyKey, type Locale } from "@/lib/i18n";
-import { signInHref } from "@/lib/returnTo";
+import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import type { ResultCard } from "@/lib/search-answer";
 
 type CardActionsProps = {
@@ -33,16 +33,26 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
   if (contact.access === "SIGN_IN_REQUIRED") {
     return (
       <div className="card-actions">
-        <Link className="action" href={signInHref(locale, `${profileHref}?action=call`)}>
+        <SignInLink
+          locale={locale}
+          className="action"
+          returnTo={`${profileHref}?action=call`}
+          title={format(t(locale, "signin.toCall"), { name: card.name })}
+        >
           <ActionName
             locale={locale}
             icon="phone"
             copyKey="profile.signInToCall"
             name={card.name}
           />
-        </Link>
+        </SignInLink>
         {contact.hasDirections && (
-          <Link className="action" href={signInHref(locale, directionsHref)}>
+          <SignInLink
+            locale={locale}
+            className="action"
+            returnTo={directionsHref}
+            title={format(t(locale, "signin.forDirections"), { name: card.name })}
+          >
             <ActionName
               locale={locale}
               icon="directions"
@@ -50,7 +60,7 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
               // One word on the button; where it leads is still said (WCAG 2.4.4).
               name={`${card.name}, ${t(locale, "a11y.signInFirst")}`}
             />
-          </Link>
+          </SignInLink>
         )}
       </div>
     );

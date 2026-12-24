@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   recordRequiredConsents,
@@ -24,13 +23,21 @@ import {
 import { secondsUntil, useRequestCountdowns } from "./use-countdown";
 
 // SCR-WC-12 / SCR-MC-18 OTP sign-in. Step 1: +91 mobile, Terms/Privacy and 18+ (LEG-02, LEG-04).
-// Step 2: the 6-digit code. Then back to where the user came from, query included (ADR-12).
+// Step 2: the 6-digit code. Then back to where the user came from, query included (ADR-12). The
+// sign-in page and the sheet over a page (ST-097d) show the same steps.
 
 const MOBILE = /^[6-9]\d{9}$/;
 const CODE = /^\d{6}$/;
 
-export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: string }) {
-  const router = useRouter();
+type SignInFormProps = {
+  locale: Locale;
+  /** Signed in, with the consents recorded: on to where the person was going. */
+  onSignedIn: () => void;
+  /** Stays a guest (LEG-02); without it, a link to the home page. */
+  onBrowse?: () => void;
+};
+
+export function SignInForm({ locale, onSignedIn, onBrowse }: SignInFormProps) {
   const [mobile, setMobile] = useState("");
   const [consents, setConsents] = useState<PhoneConsents>({ acceptsLegal: false, isAdult: false });
   const [isUnderAgeNoticeShown, setIsUnderAgeNoticeShown] = useState(false);
@@ -92,7 +99,7 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
       }
       // ID-02.0: the gate needs these before any signed-in feature; a retry repeats only this.
       await recordRequiredConsents();
-      router.replace(returnTo);
+      onSignedIn();
     });
   }
 
@@ -155,6 +162,7 @@ export function SignInForm({ locale, returnTo }: { locale: Locale; returnTo: str
           onSend={(event) => void send(event)}
           invalidField={shownNotice?.field}
           isUnderAgeNoticeShown={isUnderAgeNoticeShown}
+          onBrowse={onBrowse}
         />
       )}
       {shownNotice && (

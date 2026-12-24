@@ -42,6 +42,8 @@ export function CodeStep(props: CodeStepProps) {
       <label htmlFor="signin-code">{text("signin.code.label")}</label>
       <input
         id="signin-code"
+        // One field drawn as six boxes, so autofill, paste and a screen reader work (ST-097 §3).
+        className="code-boxes"
         name="code"
         value={props.code}
         onChange={(event) => props.onCodeChange(event.target.value.replace(/\D/g, "").slice(0, 6))}

@@ -10,7 +10,7 @@ import {
   inSeconds,
   MOBILE,
   reachCodeStep,
-  RETURN_TO,
+  onSignedIn,
   submitCode,
   tick,
 } from "@/test/sign-in-form";
@@ -29,10 +29,8 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
   ...auth,
 }));
 
-const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
-
 beforeEach(() => {
+  onSignedIn.mockClear();
   vi.useFakeTimers();
   auth.startChallenge.mockImplementation(async () => challengeOf("challenge-1"));
   auth.resendChallenge.mockImplementation(async () => ({ resendAvailableAt: inSeconds(30) }));
@@ -53,7 +51,7 @@ describe("step 2: the code", () => {
 
     expect(auth.verifyCode).toHaveBeenCalledWith("challenge-1", "123456");
     expect(auth.recordRequiredConsents).toHaveBeenCalledOnce();
-    expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
+    expect(onSignedIn).toHaveBeenCalledOnce();
   });
 
   it("accepts digits only, at most 6", async () => {
@@ -187,7 +185,7 @@ describe("step 2: the code", () => {
     expect(button("Resend code in 240 s")).toBeDisabled();
     expect(button("Verify and sign in")).toBeEnabled();
     await submitCode("123456");
-    expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
+    expect(onSignedIn).toHaveBeenCalledOnce();
   });
 
   it("retries only the consents when recording them failed after a good code", async () => {
@@ -195,13 +193,13 @@ describe("step 2: the code", () => {
     await reachCodeStep();
     await submitCode("123456");
     expect(errorAlert()).toHaveTextContent(`We couldn't reach ${BRAND_NAME}.`);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(onSignedIn).not.toHaveBeenCalled();
 
     await click("Verify and sign in");
 
     expect(auth.verifyCode).toHaveBeenCalledOnce(); // the code is spent; it is not sent again
     expect(auth.recordRequiredConsents).toHaveBeenCalledTimes(2);
-    expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
+    expect(onSignedIn).toHaveBeenCalledOnce();
   });
 
   it("waits as long as the API says, then resends in the page language", async () => {
@@ -273,7 +271,7 @@ describe("step 2: the code", () => {
 
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(auth.verifyCode).toHaveBeenLastCalledWith("challenge-1", "654321");
-    expect(router.replace).toHaveBeenCalledWith(RETURN_TO);
+    expect(onSignedIn).toHaveBeenCalledOnce();
   });
 
   it("waits for that sign-out before starting over", async () => {
@@ -303,6 +301,6 @@ describe("step 2: the code", () => {
     expect(button("Verify and sign in")).toBeDisabled();
     expect(button("Change number")).toBeDisabled();
     await act(async () => finish());
-    expect(router.replace).toHaveBeenCalled();
+    expect(onSignedIn).toHaveBeenCalled();
   });
 });

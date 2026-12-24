@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BrandLogo } from "@/components/BrandLogo";
 import { isLocale, t } from "@/lib/i18n";
 import { safeReturnTo } from "@/lib/returnTo";
-import { SignInForm } from "./SignInForm";
+import { SignInPageForm } from "./SignInPageForm";
 
 type SignInPageProps = {
   params: Promise<{ locale: string }>;
@@ -18,9 +20,12 @@ export default async function SignInPage({ params, searchParams }: SignInPagePro
   const { returnTo } = await searchParams;
 
   return (
-    <main>
+    <main className="signin-page">
+      <Link href={`/${locale}`} className="brand">
+        <BrandLogo />
+      </Link>
       <h1>{t(locale, "signin.title")}</h1>
-      <SignInForm locale={locale} returnTo={safeReturnTo(returnTo, locale)} />
+      <SignInPageForm locale={locale} returnTo={safeReturnTo(returnTo, locale)} />
     </main>
   );
 }

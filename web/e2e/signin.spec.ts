@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { pastTheWidth } from "./catalog-kit";
 import { needsKannada } from "./languages";
 import {
   enterCode,
@@ -13,23 +15,24 @@ import {
 
 // ST-013 web sign-in (SCR-WC-12, ADR-12, DEC-009) against the scripted API of scripted-api.ts.
 
-test("a guest signs in from the home header and comes back signed in", async ({ page }) => {
+test("a guest signs in from the home header, over the page, and stays on it", async ({ page }) => {
   const api = new ScriptedApi();
   await api.attach(page);
   await page.goto("/en");
 
   await page.getByRole("link", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/en\/signin\?returnTo=%2Fen$/);
+  const sheet = page.getByRole("dialog", { name: "Sign in" });
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(/\/en$/);
   await requestCode(page, "9999900001");
   await expect(page.getByText("We sent a code to +91******0001.")).toBeVisible();
   await enterCode(page, "000000");
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "Incorrect code. 4 attempts left.",
-  );
+  await expect(sheet.getByRole("alert")).toHaveText("Incorrect code. 4 attempts left.");
   await enterCode(page, GOOD_CODE);
 
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/en$/);
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   expect(api.callsTo("POST", "/v1/auth/otp/challenges")[0].body).toEqual({
     phone: "+919999900001",
     purpose: "LOGIN",
@@ -125,8 +128,8 @@ test("two tabs opened at once both stay signed in, refreshing one at a time (DEC
 
   await Promise.all([first.goto("/en"), second.goto("/en")]);
 
-  await expect(first.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
-  await expect(second.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Account" })).toBeVisible();
+  await expect(second.getByRole("button", { name: "Account" })).toBeVisible();
   // Overlapping refreshes would present the same cookie twice, which signs the user out everywhere
   // (DB-01.2).
   expect(mostAtOnce).toBe(1);
@@ -144,8 +147,9 @@ test("signing out ends the session on the API and in every tab", async ({ contex
   const other = await context.newPage();
   await page.goto("/en");
   await other.goto("/en");
-  await expect(other.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Account" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
@@ -154,3 +158,53 @@ test("signing out ends the session on the API and in every tab", async ({ contex
   expect(logout).toHaveLength(1);
   expect(logout[0].headers.authorization).toBe("Bearer access-1");
 });
+
+test.describe("the sheet (ST-097d)", () => {
+  const sheet = (page: Page) => page.getByRole("dialog", { name: "Sign in" });
+
+  test("closes with Esc, and the focus goes back", async ({ page }) => {
+    const api = new ScriptedApi();
+    await api.attach(page);
+    await page.goto("/en");
+    const link = page.getByRole("link", { name: "Sign in" });
+
+    await link.click();
+    await expect(sheet(page).locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(link).toBeFocused();
+    expect(api.callsTo("POST", "/v1/auth/otp/challenges")).toHaveLength(0);
+  });
+
+  test("axe finds nothing on either step, and both fit 320 px", async ({ page }) => {
+    await new ScriptedApi().attach(page);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/en");
+    await page.getByRole("link", { name: "Sign in" }).click();
+    await expect(sheet(page)).toBeVisible();
+    await expectAccessible(page);
+    expect(await pastTheWidth(page)).toEqual([]);
+
+    await requestCode(page, "9999900001");
+    await page.getByLabel(english.code).fill("123456");
+
+    await expectAccessible(page);
+    expect(await pastTheWidth(page)).toEqual([]);
+    // The sixth digit doesn't push the first out of its box.
+    expect(await page.getByLabel(english.code).evaluate((field) => field.scrollLeft)).toBe(0);
+  });
+});
+
+async function expectAccessible(page: Page) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(" | ")}`),
+      colorScheme,
+    ).toEqual([]);
+  }
+}
