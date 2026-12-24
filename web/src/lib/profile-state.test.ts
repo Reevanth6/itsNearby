@@ -64,6 +64,7 @@ describe("live status on the profile", () => {
     expect(liveStatusNow({ liveStatus: live }, new Date("2026-12-14T10:59:00+05:30"))).toEqual({
       kind: "current",
       status: "AVAILABLE",
+      setAt: live.setAt,
     });
   });
 

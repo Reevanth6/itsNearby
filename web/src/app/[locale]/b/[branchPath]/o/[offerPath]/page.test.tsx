@@ -17,6 +17,10 @@ const reads = vi.hoisted(() => ({
   getOfferCategory: vi.fn<(...args: string[]) => Promise<Lookup<OfferCategory>>>(),
   getPublicBranch: vi.fn<(...args: string[]) => Promise<Lookup<PublicBranch>>>(),
 }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ back: vi.fn() }),
+}));
 vi.mock("@/lib/offer-page-api", () => ({
   getPublicOffer: reads.getPublicOffer,
   getOfferCategory: reads.getOfferCategory,

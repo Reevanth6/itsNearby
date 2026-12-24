@@ -11,6 +11,7 @@ import { format, t, type Locale } from "@/lib/i18n";
 import type { Origin } from "@/lib/location";
 import { offeredCategoryName } from "@/lib/offered-categories";
 import { correctSearchUrl, keepSearchOrigin } from "@/lib/results-history";
+import { leaveResults } from "@/lib/results-return";
 import { signInHref } from "@/lib/returnTo";
 import { isAnotherPlace, planSearch } from "@/lib/search-plan";
 import type { ResultsView } from "@/lib/search-run";
@@ -64,6 +65,7 @@ type ResultsProps = {
 export function SearchResults({ locale, category, startSuggestions }: ResultsProps) {
   const { raw, state, query } = useUrlSearch(category);
   const visitor = useOrigin(locale);
+  useEffect(() => leaveResults, []);
   const session = useSession();
   const keptPoint = useKeptPoint(usePathname(), raw);
   const plan = planSearch({ locale, state, keptPoint, origin: visitor.origin, session });

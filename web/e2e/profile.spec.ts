@@ -44,9 +44,7 @@ test("a guest sees sign-in actions, the page's languages and no phone", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sharma Hardware");
   const bar = page.getByRole("group", { name: "Contact Sharma Hardware" });
   await expect(bar.getByRole("link", { name: "Sign in to call Sharma Hardware" })).toBeVisible();
-  await expect(
-    bar.getByRole("link", { name: "Sign in for directions Sharma Hardware" }),
-  ).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Directions Sharma Hardware" })).toBeVisible();
   await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
   if (isKannadaOffered)
     await expect(page.locator('link[rel="alternate"][hreflang="kn-IN"]')).toHaveAttribute(

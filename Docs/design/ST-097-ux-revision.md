@@ -73,6 +73,8 @@ Android follows before its own launch (the pilot is web only, DEC-071).
   documents at p95 150 ms (`perf/history/search-availability/2026-12-13T014758Z_cef46ac.json`), under the 500 ms limit.
 - **Small differences from the drawings (slice 2):** the side form has "Clear all" and "Show results", since its price
   fields can't search at each key; a result's brand and model have a line; the title "Results for …" stays above the list.
+- **Small differences from the drawings (slice 3):** a shop with WhatsApp has a third button; the description stands above
+  the products; signed in, the header still has its two sign-out links, and gets an "Account" menu with slice 4.
 - **"For businesses"** isn't in the phone header: it needs a visible place on the home page.
 - **The shop's QR standee:** ST-098. Nothing is printed before the name and the web
   address are final, since a printed code can't be changed.

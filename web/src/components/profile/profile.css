@@ -6,7 +6,9 @@
   margin-bottom: 4px;
 }
 .profile .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin: 4px 0;
   padding: 2px 10px;
   border: 1px solid var(--verified);
@@ -26,19 +28,135 @@
 .profile .banner p {
   margin: 4px 0;
 }
-/* Keeps its height while the browser works the state out, so nothing below jumps
-   (UX review §13). */
-.profile .open-now {
-  min-height: 3em;
+.profile .badge .icon {
+  width: 14px;
+  height: 14px;
+}
+.profile h1 {
+  margin: 16px 0 4px;
+}
+.profile header p {
+  margin: 4px 0;
+}
+/* Open or closed first (ST-097c). It keeps its height while the browser works the state out, so
+   nothing below jumps (UX review §13). */
+.open-now {
+  min-height: 3.5em;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+}
+.open-now p {
+  margin: 0;
+}
+.open-now p:first-child {
+  font-weight: 700;
+}
+.open-now.good {
+  background: var(--good-ground);
+  color: var(--good);
+}
+.open-now.careful {
+  background: var(--careful-ground);
+  color: var(--careful);
+}
+.open-now.bad {
+  background: var(--bad-ground);
+  color: var(--bad);
+}
+.profile-layout {
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+/* A grid column is as wide as its widest word unless it may be narrower. */
+.profile-layout > * {
+  min-width: 0;
+}
+.profile-card,
+.profile .profile-offers {
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.profile-card .open-now {
+  margin: 0;
+}
+.profile-location p {
+  margin: 12px 0 0;
+}
+.profile-location .address {
+  display: flex;
+  gap: 8px;
+  font-weight: 600;
+}
+.profile :is(.profile-offers, .hours) > h2 {
+  margin: 0 0 8px;
+}
+.profile-main > p {
+  margin: 0 0 16px;
+}
+.profile .week .today {
+  font-weight: 700;
+}
+.hours-today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hours-today p {
+  min-height: 1.45em;
+  margin: 0;
+}
+/* On a phone the week waits for a tap; without scripts there is no tap, so it shows. */
+@media (max-width: 1023px) and (scripting: enabled) {
+  .profile .week:not(.open) {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  main.shop-page {
+    max-width: 1160px;
+  }
+  .hours-today {
+    display: none;
+  }
+  .profile-layout {
+    grid-template-columns: minmax(0, 1fr) 370px;
+    grid-template-areas:
+      "main contact"
+      "main hours";
+    grid-template-rows: auto 1fr;
+    gap: 16px 24px;
+    align-items: start;
+  }
+  .profile-contact {
+    grid-area: contact;
+  }
+  .profile-main {
+    grid-area: main;
+  }
+  .profile-hours {
+    grid-area: hours;
+  }
 }
 .profile .week {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 16px;
-  margin: 0;
+  gap: 0;
+  margin: 8px 0 0;
 }
 .profile .week div {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
 }
 .profile .week dd {
   margin: 0;
@@ -59,10 +177,13 @@
   font: inherit;
   cursor: pointer;
   display: inline-flex;
+  flex: 1 1 8rem;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 48px;
   min-width: 48px;
-  padding: 8px 20px;
+  padding: 8px 12px;
   border-radius: 12px;
   background: var(--accent);
   color: var(--on-accent);
@@ -79,13 +200,16 @@
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
-.contact-bar .phone,
 .contact-bar p {
   margin: 0;
 }
+/* "Call" and the number share the button, so it is the wider one. */
+.contact-bar .call {
+  flex: 2 1 13rem;
+}
 .contact-bar .phone {
   font-variant-numeric: tabular-nums;
-  user-select: all;
+  white-space: nowrap;
 }
 /* On a phone the bar stays at the bottom of the screen, above the home indicator; the page
    keeps room so the bar never covers the last lines. */
@@ -122,9 +246,23 @@
 .profile .offer-card {
   margin: 0 0 12px;
 }
+/* On the profile the offers are rows of one card; their own page keeps a card for each. */
+.profile .profile-offers .results {
+  gap: 0;
+  margin: 0;
+}
+.profile .profile-offers .offer-card {
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  box-shadow: none;
+}
 .profile .offer-card :is(h2, h3) {
+  flex: 1 1 9rem;
   margin: 0 0 4px;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 /* A card's title opens the offer: a 48 px row for touch, as a search card's. */
 .profile .offer-card a {

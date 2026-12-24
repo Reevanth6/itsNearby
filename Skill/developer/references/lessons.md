@@ -1505,3 +1505,6 @@ developer got wrong, and the check that would have caught it.
   that the API, a store or a provider makes keeps its own constant, and a test compares it with its source.
   *(architect hook on ST-097 slice 1, acf476a5: the staff page asked for the code of an authenticator entry that doesn't
   exist, and the test data had been renamed with it)*
+- **A planted value that must never appear is one that chance can't write.** Check: match it as a whole value, or plant
+  a word; then scan a moment and an id that hold its digits. *(browser suite of ST-097 slice 3, 2026-12-24: "4321" was
+  found inside the page's time in milliseconds)*

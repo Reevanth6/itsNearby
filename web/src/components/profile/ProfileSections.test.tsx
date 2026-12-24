@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { serviceArea, storefront } from "@/test/profile";
 import { ProfileHours } from "./ProfileHours";
@@ -13,10 +13,8 @@ describe("profile hours", () => {
     };
     render(<ProfileHours locale="en" hours={hours} />);
 
-    const week = screen.getByRole("heading", { name: "Opening hours" })
-      .nextElementSibling as HTMLElement;
-    expect(within(week).getByText("Monday").nextSibling).toHaveTextContent("9:00 am – 6:00 pm");
-    expect(within(week).getByText("Sunday").nextSibling).toHaveTextContent("Closed");
+    expect(screen.getByText("Monday").nextSibling).toHaveTextContent("9:00 am – 6:00 pm");
+    expect(screen.getByText("Sunday").nextSibling).toHaveTextContent("Closed");
   });
 
   it("says hours are not provided without weekly hours", () => {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Icon } from "@/components/Icon";
 import { sendContactClick, type ContactKind } from "@/lib/contact-click";
 import type { ContactLinks } from "@/lib/contact-links";
 import { format, t, type Locale } from "@/lib/i18n";
@@ -74,12 +75,18 @@ function GuestActions({ locale, name, returnPath, locationType }: ContactActions
   return (
     <>
       <Link className="action" href={signInHref(locale, `${returnPath}?action=call`)}>
-        {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
+        <Icon name="phone" />
+        <span>
+          {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
+        </span>
       </Link>
       {/* A service area has no Directions at all, not even behind sign-in (UX review §13). */}
       {locationType !== "SERVICE_AREA_ONLY" && (
         <Link className="action" href={signInHref(locale, `${returnPath}?action=directions`)}>
-          {t(locale, "profile.signInForDirections")} <span className="visually-hidden">{name}</span>
+          <Icon name="directions" />
+          <span>
+            {t(locale, "common.action.directions")} <span className="visually-hidden">{name}</span>
+          </span>
         </Link>
       )}
     </>
@@ -96,20 +103,21 @@ function SignedInActions({
   const tap = (kind: ContactKind) => () => sendContactClick(branchId, kind);
   return (
     <>
+      {/* The number in full (ID-01.1), read digit by digit (SCR-WC-05, UX review §13). */}
       {links.call !== null && (
-        <>
-          <a className="action" href={links.call.href} onClick={tap("CALL")}>
+        <a className="action call" href={links.call.href} onClick={tap("CALL")}>
+          <Icon name="phone" />
+          <span>
             {t(locale, "common.action.call")} <span className="visually-hidden">{name}</span>
-          </a>
-          {/* Shown in full so it can be copied on a desktop; read digit by digit
-              (SCR-WC-05, UX review §13). */}
-          <p className="phone">
-            <span aria-hidden="true">{displayPhone(links.call.phone)}</span>
+            <span className="phone" aria-hidden="true">
+              {displayPhone(links.call.phone)}
+            </span>
             <span className="visually-hidden">
+              {", "}
               {format(t(locale, "a11y.phone"), { digits: spokenPhone(links.call.phone) })}
             </span>
-          </p>
-        </>
+          </span>
+        </a>
       )}
       {links.call === null && pendingAction === "call" && <p>{t(locale, "profile.noPhone")}</p>}
       {links.whatsAppHref !== null && (
@@ -131,7 +139,10 @@ function SignedInActions({
           rel="noopener noreferrer"
           onClick={tap("DIRECTIONS")}
         >
-          {t(locale, "common.action.directions")} <span className="visually-hidden">{name}</span>
+          <Icon name="directions" />
+          <span>
+            {t(locale, "common.action.directions")} <span className="visually-hidden">{name}</span>
+          </span>
         </a>
       )}
     </>

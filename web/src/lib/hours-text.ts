@@ -52,6 +52,19 @@ export function momentDay(locale: Locale, moment: Date): string {
   }).format(moment);
 }
 
+const INDIA_DATE = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: INDIA_TIME_ZONE,
+});
+
+/** A moment's date in Bengaluru, "YYYY-MM-DD", and its ISO day (1 = Monday). */
+export function indiaDate(moment: Date): { date: string; dayOfWeek: number } {
+  const date = INDIA_DATE.format(moment);
+  return { date, dayOfWeek: new Date(`${date}T00:00:00Z`).getUTCDay() || 7 };
+}
+
 /** "14 Dec" for a "YYYY-MM-DD" date. */
 export function dateText(locale: Locale, date: string): string {
   return new Intl.DateTimeFormat(intlLocale(locale), {

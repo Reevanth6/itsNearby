@@ -880,7 +880,13 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slice 1 in PR #203; slice 2 on `st-097-home-search`, 2026-12-24)
+### ST-097 the StepNear look (slices 1 and 2 merged, #203 and #204; slice 3 on `st-097-shop-page`, 2026-12-24)
+
+- **"Back to results" shows only on the page opened straight from the list** (`web/src/lib/results-return.ts`): the list
+  sets a mark as it goes, which lives until that turn ends. A `loading.tsx` or a `Suspense` around a shop's or an offer's
+  page would open it a turn later, and the button would never show.
+- **On a phone the week's hours wait for a tap** by CSS (`profile.css`), so they are always in the page: a crawler and a
+  browser without scripts get them. Which day is today is told in the browser, as the page is cached.
 
 - **The filter form is on the results page twice in the code, once on the screen:** at the side from 1024 px, else in the
   sheet, which is made anew each time it opens. In a unit test, which has no CSS, look inside one of the two.

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { BackToResults } from "@/components/BackToResults";
 import { ContactActions } from "@/components/profile/ContactActions";
 import { ProfileOffers } from "@/components/profile/ProfileOffers";
 import { ProfileView } from "@/components/profile/ProfileView";
@@ -51,8 +52,9 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
     absoluteUrl(`/${lookup.locale}${canonicalPath}`),
   );
   return (
-    <main>
+    <main className="shop-page">
       <SiteHeader locale={lookup.locale} path={canonicalPath} />
+      <BackToResults locale={lookup.locale} />
       <ProfileView
         locale={lookup.locale}
         branch={branch}

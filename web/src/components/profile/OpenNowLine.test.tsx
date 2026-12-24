@@ -111,13 +111,50 @@ describe("open now line", () => {
       },
     });
     showAt("2026-12-14T10:00:00", branch);
-    expect(screen.getByText("Busy right now")).toBeInTheDocument();
+    expect(screen.getByText("Busy right now · Updated 1 hour ago")).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(NOW_REFRESH_MS);
     });
-    expect(screen.queryByText("Busy right now")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Busy right now/)).not.toBeInTheDocument();
     expect(screen.getByText("Not recently confirmed")).toBeInTheDocument();
+  });
+
+  it("says a status without a time that can be read, and no time", () => {
+    const liveStatus = {
+      status: "AVAILABLE" as const,
+      isCurrent: true,
+      setAt: "soon",
+      expiresAt: "2026-12-14T12:00:00+05:30",
+    };
+    showAt("2026-12-14T10:00:00", storefront({ liveStatus }));
+
+    expect(screen.getByText("Available now")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["good", "2026-12-14T10:00:00", "AVAILABLE"],
+    ["careful", "2026-12-14T10:00:00", "BUSY"],
+    ["careful", "2026-12-14T10:00:00", "UNAVAILABLE"],
+    // Closed is closed, whatever the status still says.
+    ["bad", "2026-12-14T20:00:00", "AVAILABLE"],
+  ] as const)("is %s at %s while %s (ST-097c)", (tone, time, status) => {
+    const liveStatus = {
+      status,
+      isCurrent: true,
+      setAt: "2026-12-14T09:00:00+05:30",
+      expiresAt: "2026-12-14T23:00:00+05:30",
+    };
+    const { container } = showAt(time, storefront({ liveStatus }));
+
+    expect(container.firstElementChild).toHaveClass("open-now", tone);
+  });
+
+  it("has no colour when the hours aren't provided", () => {
+    const hours = { regular: [], special: [], openNow: null, nextChange: null };
+    const { container } = showAt("2026-12-14T10:00:00", storefront({ hours }));
+
+    expect(container.firstElementChild).toHaveClass("open-now", "plain");
   });
 
   it("stops its timers when it unmounts", () => {

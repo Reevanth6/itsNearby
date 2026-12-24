@@ -18,6 +18,11 @@ vi.mock("@/lib/profile-api", async (importOriginal) => ({
   getPublicBranch,
 }));
 
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ back: vi.fn() }),
+}));
+
 // The actions read contacts in the browser; their own tests cover them. Here: what the page passes.
 vi.mock("@/components/profile/ContactActions", () => ({
   ContactActions: (props: object) => (
@@ -59,15 +64,14 @@ afterEach(() => {
 });
 
 describe("what the business sells (ST-066)", () => {
-  it("is under the hours, from the profile's own answer, with the list's path", async () => {
+  it("comes before the hours (ST-097c), from the profile's own answer, with the list's path", async () => {
     getPublicBranch.mockResolvedValue({
       status: "found",
       value: storefront({ offersPreview: apiOffers(10) }),
     });
     await renderProfile("en");
     const headings = screen.getAllByRole("heading", { level: 2 }).map((it) => it.textContent);
-    expect(headings.at(-1)).toBe("Products and services");
-    expect(headings.indexOf("Opening hours")).toBeGreaterThanOrEqual(0);
+    expect(headings).toEqual(["Products and services", "Opening hours"]);
     expect(screen.getByRole("link", { name: /^See all products/ })).toHaveAttribute(
       "href",
       `/en/b/${canonical}/offers`,

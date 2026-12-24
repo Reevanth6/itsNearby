@@ -1,9 +1,10 @@
 "use client";
 
 import { momentDay, momentTime } from "@/lib/hours-text";
-import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
+import { format, t, type Locale } from "@/lib/i18n";
 import type { PublicBranch } from "@/lib/profile-api";
 import { liveStatusNow, openStateNow } from "@/lib/profile-state";
+import { relativeTime } from "@/lib/result-text";
 import { useNow } from "./use-now";
 
 type OpenNowLineProps = {
@@ -24,7 +25,10 @@ export function OpenNowLine({ locale, branch, isBusinessClosed }: OpenNowLinePro
   const now = useNow();
 
   return (
-    <div className="open-now" aria-live="polite">
+    <div
+      className={now === null ? "open-now" : `open-now ${toneOf(branch, isBusinessClosed, now)}`}
+      aria-live="polite"
+    >
       {now !== null && (
         <>
           <p>{openText(locale, branch, isBusinessClosed, now)}</p>
@@ -33,6 +37,15 @@ export function OpenNowLine({ locale, branch, isBusinessClosed }: OpenNowLinePro
       )}
     </div>
   );
+}
+
+/** The box's colour, never the only sign (UX-DS-01): green only for open and not busy or away. */
+function toneOf(branch: OpenNowLineProps["branch"], isBusinessClosed: boolean, now: Date): string {
+  const { openNow } = openStateNow(branch, now, isBusinessClosed);
+  if (openNow === null) return "plain";
+  if (!openNow) return "bad";
+  const live = liveStatusNow(branch, now);
+  return live?.kind === "current" && live.status !== "AVAILABLE" ? "careful" : "good";
 }
 
 function openText(
@@ -72,7 +85,13 @@ function LiveStatus({
   const live = liveStatusNow(branch, now);
   if (live === null) return null;
   // An expired status is never shown as the status it was (PROV-06.1).
-  const key: CopyKey =
-    live.kind === "current" ? `live.${live.status}` : "trust.notRecentlyConfirmed";
-  return <p>{t(locale, key)}</p>;
+  if (live.kind === "expired") return <p>{t(locale, "trust.notRecentlyConfirmed")}</p>;
+  const setAt = Date.parse(live.setAt);
+  return (
+    <p>
+      {t(locale, `live.${live.status}`)}
+      {!Number.isNaN(setAt) &&
+        ` · ${format(t(locale, "live.updated"), { time: relativeTime(locale, setAt, now.getTime()) })}`}
+    </p>
+  );
 }

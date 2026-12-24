@@ -77,7 +77,9 @@ test("AC-17: a search card opens the offer, and Back returns to the same place",
   await expect(page).toHaveURL(new RegExp(`/en${pathOf(15)}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tap 15");
   await expect(page.getByRole("article")).toContainText("₹1,500 · Confirmed 2 days ago");
-  await page.goBack();
+  // ST-097c: the page's own way back does what the browser's does.
+  await page.getByRole("button", { name: "Back to results" }).click();
+  await expect(page).toHaveURL(FANS_URL);
   await expect(title).toBeInViewport();
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(5);
   expect(api.callsTo("GET", "/v1/search")).toHaveLength(1);
