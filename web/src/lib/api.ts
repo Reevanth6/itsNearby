@@ -1,3 +1,5 @@
+import { reportFailedRead } from "@/lib/faults/server";
+import { apiFetch } from "@/lib/faults/steps";
 import { queryString } from "@/lib/query";
 import { timeoutSignal } from "@/lib/timeout";
 
@@ -129,6 +131,11 @@ export async function getCategory(id: string, lang: string): Promise<Lookup<Cate
   });
 }
 
+/** A page the server drew without this answer (ST-088); in the browser it is a step instead. */
+function reportOnServer(path: string, status: number) {
+  if (typeof window === "undefined") reportFailedRead(path, status);
+}
+
 type TaxonomyRequest = {
   params: Record<string, string | undefined>;
   /** What the warning names when the request fails ("Category request failed"). */
@@ -142,13 +149,14 @@ async function getTaxonomy<T>(
   { params, logSubject, isNotFoundAnAnswer }: TaxonomyRequest,
 ): Promise<Lookup<T>> {
   try {
-    const response = await fetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
+    const response = await apiFetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
       next: { revalidate: TAXONOMY_REVALIDATE_SECONDS },
       signal: timeoutSignal(TAXONOMY_TIMEOUT_MS),
     });
     if (isNotFoundAnAnswer && response.status === 404) return { status: "notFound" };
     if (!response.ok) {
       console.warn(`${logSubject} request failed`, response.status);
+      reportOnServer(path, response.status);
       return { status: "unavailable" };
     }
     return { status: "found", value: (await response.json()) as T };
@@ -156,6 +164,7 @@ async function getTaxonomy<T>(
     // API unreachable or too slow: render the unavailable state instead of failing the page, but
     // leave a trace.
     console.warn(`${logSubject} request failed`, error);
+    reportOnServer(path, 0);
     return { status: "unavailable" };
   }
 }

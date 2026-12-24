@@ -1,4 +1,5 @@
 import { ApiError, getWithSession, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { randomId } from "@/lib/random-id";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
@@ -184,6 +185,7 @@ class UnexpectedAnswer extends Error {}
 function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Grievance answer could not be read");
+  reportUnreadable("admin");
   throw new UnexpectedAnswer();
 }
 

@@ -32,7 +32,7 @@ export default defineConfig({
     },
     {
       command: `pnpm exec next start -p ${port}`,
-      env: { WEB_SERVER_API_BASE_URL: stubApi },
+      env: { WEB_SERVER_API_BASE_URL: stubApi, OTEL_EXPORTER_OTLP_ENDPOINT: stubApi },
       url: `http://localhost:${port}/en`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

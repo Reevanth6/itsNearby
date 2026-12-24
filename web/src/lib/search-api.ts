@@ -1,5 +1,7 @@
 import { apiBaseUrl } from "@/lib/api";
 import { accessToken, refreshSession } from "@/lib/auth";
+import { apiFetch } from "@/lib/faults/steps";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import type { Locale } from "@/lib/i18n";
 import { roundedPoint, type Point } from "@/lib/location";
 import { searchPageOf, type SearchPage } from "@/lib/search-answer";
@@ -107,7 +109,7 @@ export function searchApiQuery({ state, origin, lang, cursor, limit }: SearchReq
 async function send(request: SearchRequest, signal: AbortSignal): Promise<SearchOutcome> {
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}/v1/search?${searchApiQuery(request)}`, {
+    response = await apiFetch(`${apiBaseUrl()}/v1/search?${searchApiQuery(request)}`, {
       headers: await authorization(request.isSignedIn),
       signal: firstSignal([signal, timeoutSignal(SEARCH_TIMEOUT_MS)]),
     });
@@ -146,6 +148,7 @@ async function outcomeOf(response: Response, signal: AbortSignal): Promise<Searc
     if (signal.aborted) throw signal.reason;
     // Not JSON: a proxy's error page, or an answer cut off on the way.
     console.warn("Search answered something that isn't JSON", response.status);
+    reportUnreadable("search");
     return failed;
   }
   if (!response.ok) return refusalOf(response.status, body, correlationId) ?? failed;

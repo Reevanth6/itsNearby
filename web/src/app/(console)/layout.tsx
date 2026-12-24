@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FaultWatch } from "@/components/faults/FaultWatch";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
 import "../globals.css";
 
@@ -18,6 +19,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   return (
     <html lang="en">
       <body>
+        <FaultWatch />
         <ForgetSearches />
         {children}
       </body>

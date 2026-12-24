@@ -1,5 +1,7 @@
 import { apiBaseUrl } from "@/lib/api";
 import { accessToken, getSession } from "@/lib/auth";
+import { apiFetch } from "@/lib/faults/steps";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { singleSpaced, type RecentSearch } from "@/lib/recent-searches";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
@@ -118,7 +120,7 @@ export async function fetchSuggestions(
       if (token !== null) headers.Authorization = `Bearer ${token}`;
     }
     const query = new URLSearchParams({ q: text.trim(), lang });
-    const response = await fetch(`${apiBaseUrl()}/v1/search/suggestions?${query}`, {
+    const response = await apiFetch(`${apiBaseUrl()}/v1/search/suggestions?${query}`, {
       headers,
       signal: firstSignal([signal, timeoutSignal(SUGGESTION_TIMEOUT_MS)]),
     });
@@ -127,6 +129,7 @@ export async function fetchSuggestions(
     if (isSuggestions(answer)) return answer;
     // So a changed API shows up. Not the answer itself: it can hold the user's recent searches.
     console.warn("Search suggestions answer could not be read");
+    reportUnreadable("suggestions");
     return NO_SUGGESTIONS;
   } catch (error) {
     if (signal.aborted) throw error;

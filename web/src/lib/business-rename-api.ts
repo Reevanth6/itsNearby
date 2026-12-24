@@ -5,6 +5,7 @@ import {
   type BranchRefusal,
   type ReviewPage,
 } from "@/lib/branch-review-api";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 
 // The staff review of verified businesses' renames (ST-053 slice b0b; design §21.3, §22.2, §24;
 // DEC-055, DEC-056). The API enforces the staff roles, the staff factor and every rule; these
@@ -104,6 +105,7 @@ async function attempt<T>(call: () => Promise<T>): Promise<BranchOutcome<T>> {
 function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Business rename answer could not be read");
+  reportUnreadable("admin");
   throw new Error("Unexpected business rename answer");
 }
 

@@ -1474,3 +1474,18 @@ developer got wrong, and the check that would have caught it.
 - **The formatter runs before the push, not in CI.** Check: `dotnet format whitespace --verify-no-changes --include` on the
   files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
   any test, for one object initializer)*
+- **Break-checks start from a clean run, and stop without one.** Check: the script runs the tests unbroken first and exits if
+  they fail. *(ST-088 b, 2026-12-24: one error left on `window` failed every run, so 26 of 27 breaks looked caught; two weren't)*
+- **A mock that returns a rejected promise handles it.** Check: to prove a `.catch`, spy on the promise's own `catch`, or stub
+  with a plain function. *(same story)*
+- **A pattern for our own files is tried with a file from each part of the site.** Check: take the names from a real build,
+  route groups and all, and expect the place itself in the e2e, not only that a report came. *(security review of ST-088 b,
+  W-1: `(console)` never matched, and the console's e2e passed)*
+- **What an error screen reads of the page is read while it is drawn.** Check: the test fails a mounted page through a real error
+  boundary, not the screen alone. *(same review, W-2)*
+- **A side request on the server is tried on a static page being redrawn.** Check: build, wait out `revalidate`, start with the
+  API down, open the page twice, and read the log. *(same review, W-3)*
+- **A listener for the page's first moments is tested on a first load.** Check: an e2e that causes the event before any click.
+  *(same review, W-4)*
+- **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
+  and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*

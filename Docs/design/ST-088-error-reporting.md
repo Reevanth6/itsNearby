@@ -78,6 +78,21 @@ the refusal logs the reason only, never the value (S-3).
 - **Minified places:** source maps come from the deployed build, kept in private storage and never served (ST-084). Not as CI
   artifacts: **the repository is public**, so its artifacts can be downloaded (S-1).
 
+**Slice b as built (2026-12-24), where it says more than the above:**
+
+- `web/src/lib/faults/`: `report.ts` sends, `describe.ts` reads the error, `steps.ts` remembers pages and calls (`apiFetch`
+  replaces `fetch` in the readers), `unreadable.ts` hears of answers in an unknown shape, `server.ts` is the web server's half.
+- **Languages:** the admin console's screen is in English, as its frame is; a provider page's is in the language chosen for
+  those pages; the last screen (`global-error.tsx`) takes its language and its way home from the address.
+- **The web server's lines wait in memory and a timer sends them every 2 seconds:** a request made while a page is drawn
+  turns a static page into a dynamic one, and Next.js then stops redrawing it. A stop loses 2 seconds of them, not the console's.
+- **Not reported:** a call the page gave up, anything while offline, a script error with no place of ours in it, and in the
+  browser an error the server has already reported (it has a `digest`).
+- **The server's faults are log lines, not counts:** `client_errors_total` and its alert are about browsers. A line starts
+  with "Web server fault".
+- **Settings, set with ST-084:** `NEXT_PUBLIC_RELEASE` (the full commit, at build; else `local`), and
+  `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` when the web server runs.
+
 ## 5. Privacy
 
 - Whether guests may be reported without consent, and the words for the Privacy Notice, go to the lawyer (C5): nothing in the

@@ -1,4 +1,5 @@
 import { ApiError, getWithSession, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
 // The staff checks of flagged branches (ST-051 slice 5; design §26.3, §26.4, §31; security S-16,
@@ -171,6 +172,7 @@ class UnexpectedAnswer extends Error {}
 function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Branch review answer could not be read");
+  reportUnreadable("admin");
   throw new UnexpectedAnswer();
 }
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aPublicBody, aServiceAreaBody } from "@/components/provider/branch/preview-fixtures";
 import type { CallGuard } from "@/lib/auth";
+import { onUnreadable } from "@/lib/faults/unreadable";
 import { privateFieldsOf, readPreview } from "./branch-preview-api";
 
 // ST-053 slice c2 (design §33.10 item 8; AC-c6; security S-55, architect M3): the preview read,
@@ -99,7 +100,11 @@ describe("the preview read", () => {
     ],
   ])("AC-c6, M3: refuses a body that holds %s, and logs only the paths", async (_, leak) => {
     auth.getWithSession.mockResolvedValue(json(aPublicBody(leak)));
+    const heard = vi.fn();
+    onUnreadable(heard);
     expect(await readPreview(shop(), "en", guard)).toEqual({ status: "unavailable" });
+    onUnreadable(null);
+    expect(heard).toHaveBeenCalledExactlyOnceWith("provider");
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).toContain("Branch preview held private fields");
     expect(logged).not.toMatch(/2nd Cross|560034|"y"|"z"/);

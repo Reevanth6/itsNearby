@@ -1,4 +1,5 @@
 import { apiBaseUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/faults/steps";
 import type { Locale } from "@/lib/i18n";
 import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 import { isObject, isText } from "@/lib/shape";
@@ -61,7 +62,9 @@ const CATEGORY_KINDS: readonly string[] = ["PRODUCT", "SERVICE", "MIXED"];
 export async function readOfferCategory(id: string, locale: Locale): Promise<OfferCategoryRead> {
   const path = `/v1/categories/${encodeURIComponent(id)}?lang=${locale}`;
   try {
-    const response = await fetch(`${apiBaseUrl()}${path}`, { signal: timeoutSignal(TIMEOUT_MS) });
+    const response = await apiFetch(`${apiBaseUrl()}${path}`, {
+      signal: timeoutSignal(TIMEOUT_MS),
+    });
     if (response.status === 404) return { status: "gone" };
     if (!response.ok) return { status: "unavailable" };
     const category = offerCategoryOf(await response.json());

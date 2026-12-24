@@ -854,7 +854,7 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
-### ST-088 error reporting (DEC-080, ADR-18; slice a, the API, on `st-088-error-reporting`, 2026-12-23)
+### ST-088 error reporting (DEC-080, ADR-18; the API and the web built, 2026-12-24)
 
 - **A new page of the web goes on `ClientErrorRules.Pages`**, or a unit test fails: it compares the list with
   `web/src/app/**/page.tsx`. Until the API knows a page, its faults say `unknown`, so a web deployed first is still heard.
@@ -863,8 +863,19 @@ Remove a story's section once its items are done.
 - **A report's fields are from lists or strict shapes.** To send something new, add a rule in `ClientErrorRules` with a test
   that a phone number and a sentence are refused. Never log a refused value, only its field.
 - **An API path in a step is matched against our own routes** with every parameter as `{id}`; any other becomes `unknown`.
-- Still open: slice b (the web's reporter, the three error screens, the web server's half); source maps with ST-084; Android's
-  service before its launch.
+- **Call our API from the web with `apiFetch`, not `fetch`**, so the call is a step in a report. Beside a "could not be read"
+  warning, call `reportUnreadable(code)`; both are safe in server pages.
+- **A new page, code, error type or kind of failure goes on both lists**, the web's (`web/src/lib/faults/`) and
+  `ClientErrorRules`: `contract.test.ts` compares them. Deploy the API first, as it refuses a type or kind it doesn't know.
+- **Never call `fetch` for a side matter while a page is drawn on the server**: Next.js then takes a static page for a dynamic
+  one and stops redrawing it, with only "Page changed from static to dynamic" in the log. Queue it, as `server.ts` does.
+- **A script's hash can hold ten digits in a row** (`layout-2001f9663653791a.js`). `e2e/privacy.spec.ts` reads past it; our logs
+  mask those digits as a phone, so find the file by the rest of its name.
+- **Never import `report.ts` in a server page**: it brings the browser's session. `server.ts` is for the server.
+- **In a test, an error dispatched on `window` with no listener fails the whole run**, though every test in it passes. Break-checks
+  need a clean run first, or everything looks caught.
+- Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
+  Android's service before its launch.
 
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 
