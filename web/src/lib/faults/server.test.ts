@@ -130,6 +130,36 @@ describe("the web server's faults", () => {
       expect(fetchMock).toHaveBeenCalledOnce();
     });
 
+    it("starts one timer however often it is asked, which doesn't hold a stop up", async () => {
+      const unref = vi.fn();
+      const start = vi.spyOn(globalThis, "setInterval");
+      start.mockReturnValueOnce({ unref } as unknown as ReturnType<typeof setInterval>);
+      register();
+      register();
+      expect(start).toHaveBeenCalledOnce();
+      expect(unref).toHaveBeenCalledOnce();
+    });
+
+    it("starts in the middleware's runtime too, whose timers are numbers", () => {
+      vi.spyOn(globalThis, "setInterval").mockReturnValueOnce(
+        7 as unknown as ReturnType<typeof setInterval>,
+      );
+      expect(register).not.toThrow();
+    });
+
+    it("shares its lines with instrumentation.ts's own copy of the module", async () => {
+      register();
+      reportFailedRead("/v1/search", 503);
+      vi.resetModules();
+      const copy = await import("./server");
+      copy.reportFailedRead("/v1/search", 503); // told already
+      copy.reportFailedRead("/v1/search", 500);
+      await wait();
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const sent = fetchMock.mock.lastCall?.[1]?.body as string;
+      expect(sent.match(/Web server fault/g)).toHaveLength(2);
+    });
+
     it("keeps 200 waiting at most", async () => {
       register();
       for (let status = 1; status <= 210; status++) reportFailedRead("/v1/search", status);

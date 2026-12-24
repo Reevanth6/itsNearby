@@ -869,6 +869,9 @@ Remove a story's section once its items are done.
   `ClientErrorRules`: `contract.test.ts` compares them. Deploy the API first, as it refuses a type or kind it doesn't know.
 - **Never call `fetch` for a side matter while a page is drawn on the server**: Next.js then takes a static page for a dynamic
   one and stops redrawing it, with only "Page changed from static to dynamic" in the log. Queue it, as `server.ts` does.
+- **The web server's sender runs in the middleware's runtime too, on purpose:** a middleware that throws takes every admin and
+  provider page down, and its faults wait in that runtime's own memory (tried on a build, 2026-12-24).
+- **Lines that Grafana refuses aren't sent again.** For a gap there, read the web container's own log for "Web server fault".
 - **A script's hash can hold ten digits in a row** (`layout-2001f9663653791a.js`). `e2e/privacy.spec.ts` reads past it; our logs
   mask those digits as a phone, so find the file by the rest of its name.
 - **Never import `report.ts` in a server page**: it brings the browser's session. `server.ts` is for the server.

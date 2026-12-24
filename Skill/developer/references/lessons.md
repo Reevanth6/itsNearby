@@ -1489,3 +1489,8 @@ developer got wrong, and the check that would have caught it.
   *(same review, W-4)*
 - **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
   and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*
+- **State a module keeps is shared, all of it, when the framework loads the module twice.** Check: a test that imports a second
+  copy (`vi.resetModules`) and expects one line, one timer. *(architect hook on ST-088 b, d808e610: the queue was shared, the
+  once-a-minute rule wasn't)*
+- **A timer has one owner and doesn't hold a stop up.** Check: a test that starts it twice and finds one, and `unref` called.
+  *(same review)*

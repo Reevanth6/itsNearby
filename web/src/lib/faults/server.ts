@@ -32,12 +32,15 @@ const SEND_TIMEOUT_MS = 5_000;
 const RENDERING = new Set(["render", "route", "action", "middleware", "proxy"]);
 const WARNING = 13; // OpenTelemetry's severity number
 
-let lastSent = new Map<string, number>();
-
-type WaitingLine = { line: string; at: number };
+type Kept = {
+  /** When each line was last told. */
+  lastTold: Map<string, number>;
+  waiting: { line: string; at: number }[];
+  timer?: unknown;
+};
 /** On globalThis, as Next.js gives instrumentation.ts a copy of this module of its own. */
-const shared = globalThis as { itsNearbyWaitingFaults?: WaitingLine[] };
-const waiting = () => (shared.itsNearbyWaitingFaults ??= []);
+const shared = globalThis as { itsNearbyFaults?: Kept };
+const kept = (): Kept => (shared.itsNearbyFaults ??= { lastTold: new Map(), waiting: [] });
 
 /** From `onRequestError`: `path` is the address asked for, only looked through, never sent. */
 export function reportServerError(error: unknown, path: string, routePath: string, type: string) {
@@ -61,31 +64,39 @@ export function reportUnreadableOnServer(code: AnswerCode): void {
   report({ kind: "unreadable-answer", code });
 }
 
-/** For tests: a new minute. */
+/** For tests: a server that has just started. */
 export function forgetServerFaults(): void {
-  lastSent = new Map();
-  waiting().length = 0;
+  clearInterval(shared.itsNearbyFaults?.timer as number | undefined);
+  shared.itsNearbyFaults = undefined;
 }
 
 function report(fault: ServerFault) {
   const line = JSON.stringify(fault);
   const now = Date.now();
-  if (now - (lastSent.get(line) ?? Number.NEGATIVE_INFINITY) < EVERY_MS) return;
-  if (lastSent.size >= MAX_KEPT) lastSent = new Map(); // bounded; at worst a line comes twice
-  lastSent.set(line, now);
+  const { lastTold, waiting } = kept();
+  if (now - (lastTold.get(line) ?? Number.NEGATIVE_INFINITY) < EVERY_MS) return;
+  if (lastTold.size >= MAX_KEPT) lastTold.clear(); // bounded; at worst a line comes twice
+  lastTold.set(line, now);
   console.warn("Web server fault", line);
   // Only kept here: a request made while a page is drawn would turn a static page into a dynamic
   // one, and Next.js would stop drawing it (review M-2). `startSending`'s timer sends it.
-  if (waiting().length < MAX_WAITING) waiting().push({ line, at: now });
+  if (waiting.length < MAX_WAITING) waiting.push({ line, at: now });
 }
 
-/** Once, when the web server starts and outside any page's drawing. */
+/**
+ * When the web server starts, outside any page's drawing. In each of Next.js's runtimes, as the
+ * middleware's has a memory of its own, and its faults wait there.
+ */
 export function startSending(): void {
-  if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) setInterval(() => void sendWaiting(), SEND_EVERY_MS);
+  if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT || kept().timer !== undefined) return;
+  const timer: unknown = setInterval(() => void sendWaiting(), SEND_EVERY_MS);
+  kept().timer = timer;
+  // It must not keep a server that is stopping alive. The middleware's timer is a plain number.
+  (timer as { unref?: () => void }).unref?.();
 }
 
 async function sendWaiting(): Promise<void> {
-  const lines = waiting().splice(0);
+  const lines = kept().waiting.splice(0);
   if (lines.length === 0) return;
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT as string;
   try {
@@ -108,7 +119,7 @@ async function sendWaiting(): Promise<void> {
 }
 
 /** The lines in OTLP's JSON encoding. */
-function logRecords(lines: readonly WaitingLine[]) {
+function logRecords(lines: Kept["waiting"]) {
   const text = (value: string) => ({ stringValue: value });
   return {
     resourceLogs: [
