@@ -27,6 +27,7 @@ const everything: SearchState = {
   maxPriceInr: 2500,
   minRating: 4,
   verifiedOnly: true,
+  openNow: true,
   sort: "PRICE_LOW",
 };
 
@@ -35,7 +36,7 @@ describe("the results URL is the search (SCR-WC-02, SRCH-06, DEC-026)", () => {
     expect(writeSearchState(everything)).toBe(
       "q=ceiling+fan&queryPlace=OFF&lat=12.935&lon=77.624&r=10" +
         `&categoryId=${CATEGORY_ID}&priceType=FIXED%2CHOURLY` +
-        "&minPrice=500&maxPrice=2500&minRating=4&verifiedOnly=true&sort=PRICE_LOW",
+        "&minPrice=500&maxPrice=2500&minRating=4&verifiedOnly=true&openNow=true&sort=PRICE_LOW",
     );
   });
 

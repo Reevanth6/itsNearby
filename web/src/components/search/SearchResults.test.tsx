@@ -204,7 +204,7 @@ describe("when an area is needed (DEC-016)", () => {
   it("with nothing typed there is nothing to search, also after an area is chosen", async () => {
     await open("");
     expect(screen.getByText("Type what you are looking for.")).toBeVisible();
-    expect(screen.queryByRole("group", { name: "Distance" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Quick filters" })).toBeNull();
 
     await click("Choose your area, search location");
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -264,14 +264,14 @@ describe("the URL is the search", () => {
   it("a control makes another search, and the header's links follow it", async () => {
     await open(FROM_KORAMANGALA);
 
-    await click("10 km");
+    await click("Verified");
 
-    expect(query()).toBe(`${FROM_KORAMANGALA}&r=10`);
+    expect(query()).toBe(`${FROM_KORAMANGALA}&verifiedOnly=true`);
     expect(api.asked[0].signal.aborted).toBe(true);
-    expect(api.asked[1].request.state.radiusKm).toBe(10);
+    expect(api.asked[1].request.state.verifiedOnly).toBe(true);
     expect(screen.getByRole("link", { name: "ಕನ್ನಡ" })).toHaveAttribute(
       "href",
-      `/kn/search?${FROM_KORAMANGALA}&r=10`,
+      `/kn/search?${FROM_KORAMANGALA}&verifiedOnly=true`,
     );
   });
 

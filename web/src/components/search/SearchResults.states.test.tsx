@@ -193,7 +193,7 @@ describe("what the visitor sees", () => {
     await open(FROM_KORAMANGALA);
     act(() => vi.advanceTimersByTime(8_000));
 
-    await click("10 km");
+    await click("Verified");
 
     expect(screen.queryByText(/slow connection/)).toBeNull();
     act(() => vi.advanceTimersByTime(7_999));

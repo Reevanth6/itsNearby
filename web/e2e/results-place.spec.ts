@@ -3,6 +3,7 @@ import {
   card,
   chooseIndiranagarNow,
   chooseSavedHome,
+  chooseTenKm,
   FANS_URL,
   keptOrigin,
   KORAMANGALA,
@@ -33,7 +34,7 @@ test("a search from a saved place keeps the place out of the link (DEC-026 item 
   expect(asked.at(-1)!.searchParams.get("lat")).toBe("12.935");
 
   // Another search from there, and back.
-  await page.getByRole("button", { name: "10 km" }).click();
+  await chooseTenKm(page);
   await expect(page).toHaveURL("/en/search?q=fan&r=10");
   await expect.poll(() => asked.at(-1)!.searchParams.get("radiusKm")).toBe("10");
   expect(asked.at(-1)!.searchParams.get("lat")).toBe("12.935");
@@ -238,7 +239,7 @@ test("Back to an older entry after a reload still searches from the place it kee
   await chooseSavedHome(page, KORAMANGALA);
   await page.goto("/en/search?q=fan");
   await expect(card(page, "fan 1")).toBeVisible();
-  await page.getByRole("button", { name: "10 km" }).click();
+  await chooseTenKm(page);
   await expect(page).toHaveURL("/en/search?q=fan&r=10");
   await expect.poll(() => asked.at(-1)?.searchParams.get("radiusKm")).toBe("10");
   // The visitor has chosen another place since: the reloaded page reads it.

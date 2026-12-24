@@ -880,7 +880,16 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slice 1 on `st-097-ux-revision`, 2026-12-24)
+### ST-097 the StepNear look (slice 1 in PR #203; slice 2 on `st-097-home-search`, 2026-12-24)
+
+- **The filter form is on the results page twice in the code, once on the screen:** at the side from 1024 px, else in the
+  sheet, which is made anew each time it opens. In a unit test, which has no CSS, look inside one of the two.
+- **On a wide window the results page is a grid**, and `header.top` is `display: contents` in it, so that the search sits
+  in the header's bar. A new direct child of that `main` takes the full width by itself.
+- **"Open now" on a card is the API's `openNow`**; `todayHours` only adds the time (`web/src/lib/card-hours.ts`). A list
+  restored after up to 30 minutes can be that old.
+- **Write an icon's numbers short** (`12.5`, not `12.500`): the privacy scanner reads `12.` or `77.` with three decimals
+  as a place in Bengaluru.
 
 - **The name on the web is `BRAND_NAME` (`web/src/lib/brand.ts`)**; a test fails if it is typed anywhere else. The drawn
   wordmark in `BrandLogo.tsx` changes with it. Browser tests may import it too: it is a plain constant.

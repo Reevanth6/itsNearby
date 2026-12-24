@@ -1,98 +1,102 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SEARCH, type SearchState } from "@/lib/search-url";
-import { SearchControls } from "./SearchControls";
+import { ActiveFilters, FilterButton, FilterSide, QuickFilters } from "./SearchControls";
 
-// ST-035 (LOC-03, SRCH-08, 01 §3.5): every control is another search.
+// ST-097b, ST-035 (LOC-03, SRCH-08, 01 §3.5, DEC-082): every control is another search.
 
 const CATEGORY_ID = "0193b000-0000-7000-8000-000000000011";
 const onChange = vi.fn<(next: SearchState) => void>();
 const fan: SearchState = { ...EMPTY_SEARCH, q: "fan" };
-const controls = (state: SearchState, categoryName: string | null = null) => (
-  <SearchControls locale="en" state={state} categoryName={categoryName} onChange={onChange} />
-);
-const button = (name: string) => screen.getByRole("button", { name });
-const apply = () => fireEvent.click(button("Apply filters"));
+const side = (state: SearchState) => <FilterSide locale="en" state={state} onChange={onChange} />;
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const tick = (role: "checkbox" | "radio", name: string) =>
+  fireEvent.click(screen.getByRole(role, { name }));
+const type = (name: string, value: string) =>
+  fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+const apply = () => fireEvent.click(button("Show results"));
 
-beforeEach(() => onChange.mockClear());
+beforeEach(() => {
+  onChange.mockClear();
+  // jsdom has the element but not its modal behaviour: stand in for the browser's.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+});
 
-describe("radius and sort", () => {
-  it("shows the chosen radius, and changes it (LOC-03)", () => {
-    render(controls({ ...fan, radiusKm: 10 }));
-    const radius = within(screen.getByRole("group", { name: "Distance" }));
-    expect(radius.getByRole("button", { pressed: true })).toHaveTextContent("10 km");
-
-    fireEvent.click(radius.getByRole("button", { name: "Auto" }));
-
-    expect(onChange).toHaveBeenCalledWith({ ...fan, radiusKm: null });
-  });
-
-  it("changes the order", () => {
-    render(controls(fan));
-    const sort = within(screen.getByRole("group", { name: "Sort by" }));
-
-    fireEvent.click(sort.getByRole("button", { name: "Price, low to high" }));
-
-    expect(onChange).toHaveBeenCalledWith({ ...fan, sort: "PRICE_LOW" });
-  });
-
-  it("doesn't search again for what is already chosen", () => {
-    render(controls(fan));
-
-    fireEvent.click(button("Auto"));
-
-    expect(onChange).not.toHaveBeenCalled();
-  });
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
 
 describe("the filters", () => {
-  it("are applied together, and the panel closes with the focus kept", () => {
-    const { container } = render(controls(fan));
-    container.querySelector("details")!.open = true;
+  it("are applied together, and nothing is searched before", () => {
+    render(side(fan));
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Hourly" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Fixed price" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "From" }), { target: { value: " 500 " } });
-    fireEvent.change(screen.getByRole("textbox", { name: "To" }), { target: { value: "2500" } });
-    fireEvent.click(screen.getByRole("radio", { name: "4 stars and up" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Verified businesses only" }));
+    tick("radio", "10 km");
+    tick("radio", "Price, low to high");
+    tick("checkbox", "Open now");
+    tick("checkbox", "Verified businesses only");
+    type("From", " 500 ");
+    type("To", "2500");
+    tick("checkbox", "Hourly");
+    tick("checkbox", "Fixed price");
+    tick("radio", "4 stars and up");
+    expect(onChange).not.toHaveBeenCalled();
     apply();
 
-    expect(onChange).toHaveBeenCalledWith({
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
       ...fan,
-      priceTypes: ["FIXED", "HOURLY"],
+      radiusKm: 10,
+      sort: "PRICE_LOW",
+      openNow: true,
+      verifiedOnly: true,
       minPriceInr: 500,
       maxPriceInr: 2500,
+      priceTypes: ["FIXED", "HOURLY"],
       minRating: 4,
-      verifiedOnly: true,
     });
-    expect(container.querySelector("details")!.open).toBe(false);
-    expect(container.querySelector("summary")).toHaveFocus();
   });
 
   it("show what the URL says, also after Back", () => {
     const { rerender } = render(
-      controls({ ...fan, priceTypes: ["QUOTE"], minPriceInr: 100, verifiedOnly: true }),
+      side({ ...fan, radiusKm: 20, priceTypes: ["QUOTE"], minPriceInr: 100, openNow: true }),
     );
-    const verifiedOnly = () => screen.getByRole("checkbox", { name: "Verified businesses only" });
+    expect(screen.getByRole("radio", { name: "20 km" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Price on enquiry" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "From" })).toHaveValue("100");
-    expect(verifiedOnly()).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Open now" })).toBeChecked();
 
-    rerender(controls(fan));
+    rerender(side(fan));
 
+    expect(screen.getByRole("radio", { name: "Auto" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Price on enquiry" })).not.toBeChecked();
     expect(screen.getByRole("textbox", { name: "From" })).toHaveValue("");
-    expect(verifiedOnly()).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Open now" })).not.toBeChecked();
   });
 
-  it("turn Verified only off when it is unticked (DEC-026 item 5)", () => {
-    render(controls({ ...fan, verifiedOnly: true }));
+  it("go off when unticked (DEC-026 item 5)", () => {
+    render(side({ ...fan, verifiedOnly: true, openNow: true, radiusKm: 5 }));
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Verified businesses only" }));
+    tick("checkbox", "Verified businesses only");
+    tick("checkbox", "Open now");
+    tick("radio", "Auto");
     apply();
 
-    expect(onChange).toHaveBeenCalledWith({ ...fan, verifiedOnly: false });
+    expect(onChange).toHaveBeenCalledWith(fan);
+  });
+
+  it("are all cleared with one tap, the words and the category kept", () => {
+    const search = { ...fan, categoryId: CATEGORY_ID };
+    render(side({ ...search, minRating: 3, sort: "DISTANCE", maxPriceInr: 900, openNow: true }));
+
+    fireEvent.click(button("Clear all"));
+
+    expect(onChange).toHaveBeenCalledWith(search);
   });
 
   it.each([
@@ -100,9 +104,9 @@ describe("the filters", () => {
     ["more than 1 crore", "", "10000001"],
     ["the lower price last", "900", "100"],
   ])("refuse a price that is %s, next to it, and search nothing", (_case, min, max) => {
-    render(controls(fan));
-    fireEvent.change(screen.getByRole("textbox", { name: "From" }), { target: { value: min } });
-    fireEvent.change(screen.getByRole("textbox", { name: "To" }), { target: { value: max } });
+    render(side(fan));
+    type("From", min);
+    type("To", max);
 
     apply();
 
@@ -111,48 +115,144 @@ describe("the filters", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("offers none the API or the load tests aren't ready for (DEC-026 items 5 and 8)", () => {
-    const { container } = render(controls(fan));
+  it("don't offer In stock only, which is off for R0 (DEC-026 item 5)", () => {
+    const { container } = render(side(fan));
 
-    // Verified only is offered since its measurement (DEC-026 item 5); In stock only isn't.
-    expect(container).not.toHaveTextContent(/open now|in stock|available/i);
+    expect(container).not.toHaveTextContent(/in stock|available/i);
   });
 
-  it("offer Verified only in Kannada too", () => {
-    render(<SearchControls locale="kn" state={fan} categoryName={null} onChange={onChange} />);
+  it("are offered in Kannada too", () => {
+    render(<FilterSide locale="kn" state={fan} onChange={onChange} />);
 
     expect(screen.getByRole("checkbox", { name: "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ" })).not.toBeChecked();
   });
 });
 
+describe("the sheet on a phone", () => {
+  const sheet = (state: SearchState) => (
+    <FilterButton locale="en" state={state} onChange={onChange} />
+  );
+  const dialog = () => screen.queryByRole("dialog", { name: "Filters" });
+
+  it("opens over the page, searches on Show results, and closes", () => {
+    render(sheet(fan));
+    expect(dialog()).toBeNull();
+
+    fireEvent.click(button("Filters"));
+    expect(dialog()).toBeVisible();
+    tick("radio", "5 km");
+    apply();
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...fan, radiusKm: 5 });
+    expect(dialog()).toBeNull();
+  });
+
+  it("closed without Show results, it changes nothing and forgets what was ticked", () => {
+    render(sheet(fan));
+    fireEvent.click(button("Filters"));
+    tick("checkbox", "Open now");
+
+    fireEvent.click(button("Close filters"));
+    fireEvent.click(button("Filters"));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("checkbox", { name: "Open now" })).not.toBeChecked();
+  });
+
+  it("closed by the browser (Esc), it can be opened again", () => {
+    render(sheet(fan));
+    fireEvent.click(button("Filters"));
+
+    fireEvent(dialog()!, new Event("close"));
+    expect(dialog()).toBeNull();
+    fireEvent.click(button("Filters"));
+
+    expect(dialog()).toBeVisible();
+  });
+
+  it("stays open on a price it can't use", () => {
+    render(sheet(fan));
+    fireEvent.click(button("Filters"));
+    type("From", "cheap");
+
+    apply();
+
+    expect(within(dialog()!).getByRole("alert")).toBeVisible();
+  });
+
+  it("says how many filters are on, a price range as one", () => {
+    const { rerender } = render(sheet({ ...fan, minPriceInr: 1, maxPriceInr: 9 }));
+    expect(button("Filters (1)")).toBeVisible();
+
+    rerender(
+      sheet({
+        ...fan,
+        radiusKm: 5,
+        sort: "DISTANCE",
+        priceTypes: ["FIXED", "QUOTE"],
+        maxPriceInr: 9,
+        minRating: 3,
+        verifiedOnly: true,
+        openNow: true,
+      }),
+    );
+    expect(button("Filters (7)")).toBeVisible();
+  });
+});
+
+describe("the quick buttons", () => {
+  it.each<[string, Partial<SearchState>]>([
+    ["Open now", { openNow: true }],
+    ["Nearest", { sort: "DISTANCE" }],
+    ["Lowest price", { sort: "PRICE_LOW" }],
+    ["Verified", { verifiedOnly: true }],
+  ])("%s goes on with one tap and off with the next", (name, on) => {
+    const quick = (state: SearchState) => (
+      <QuickFilters locale="en" state={state} onChange={onChange} />
+    );
+    const { rerender } = render(quick(fan));
+    expect(button(name)).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(button(name));
+    expect(onChange).toHaveBeenLastCalledWith({ ...fan, ...on });
+
+    rerender(quick({ ...fan, ...on }));
+    expect(button(name)).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(button(name));
+    expect(onChange).toHaveBeenLastCalledWith(fan);
+  });
+});
+
 describe("active filters, each removed with one tap (01 §3.5)", () => {
+  const active = (state: SearchState, categoryName: string | null = null) => (
+    <ActiveFilters locale="en" state={state} categoryName={categoryName} onChange={onChange} />
+  );
   const filtered: SearchState = {
     ...fan,
     categoryId: CATEGORY_ID,
+    radiusKm: 10,
     priceTypes: ["FIXED", "HOURLY"],
     minPriceInr: 500,
     maxPriceInr: 2500,
     minRating: 3,
-    verifiedOnly: true,
   };
 
   it.each<[string, Partial<SearchState>]>([
     ["Plumbing", { categoryId: null }],
+    ["Within 10 km", { radiusKm: null }],
     ["Hourly", { priceTypes: ["FIXED"] }],
     ["₹500 to ₹2,500", { minPriceInr: null, maxPriceInr: null }],
     ["3 stars and up", { minRating: null }],
-    ["Verified businesses only", { verifiedOnly: false }],
   ])("%s", (name, without) => {
-    render(controls(filtered, "Plumbing"));
+    render(active(filtered, "Plumbing"));
 
     fireEvent.click(button(`Remove filter: ${name}`));
 
     expect(onChange).toHaveBeenCalledWith({ ...filtered, ...without });
   });
 
-  it("none active, none shown", () => {
-    render(controls(fan));
+  it("none active, none shown; what a quick button shows isn't repeated", () => {
+    render(active({ ...fan, openNow: true, verifiedOnly: true, sort: "DISTANCE" }));
 
-    expect(screen.queryByRole("button", { name: /Remove filter/ })).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { clusterIcon } from "@/components/Icon";
 import { LinkGrid } from "@/components/LinkGrid";
 import type { Cluster, Lookup } from "@/lib/api";
 import { t, type Locale } from "@/lib/i18n";
@@ -16,12 +17,14 @@ export function CategoryShortcuts({ locale, clusters }: ShortcutsProps) {
           key: cluster.code,
           href: `/${locale}/categories?cluster=${encodeURIComponent(cluster.code)}`,
           label: cluster.name,
+          icon: clusterIcon(cluster.code),
         }))
       : [];
   const allCategories = {
     key: "all",
     href: `/${locale}/categories`,
     label: t(locale, "home.allCategories"),
+    icon: "grid" as const,
   };
 
   return (
