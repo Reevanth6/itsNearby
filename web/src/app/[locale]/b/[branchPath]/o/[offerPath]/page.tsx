@@ -16,7 +16,7 @@ import { offerMetaDescription, offerMetaTitle } from "@/lib/offer-metadata";
 import { getOfferCategory, getPublicOffer } from "@/lib/offer-page-api";
 import { offerPagePath } from "@/lib/offer-path";
 import { profileActionOf } from "@/lib/profile-action";
-import { getPublicBranch, namesOf, type PublicBranch } from "@/lib/profile-api";
+import { getPublicBranch, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
 import { absoluteUrl, pageAlternates, siteUrl } from "@/lib/site";
 
 type SearchParam = string | string[] | undefined;
@@ -80,7 +80,7 @@ export default async function OfferPage({ params, searchParams }: OfferPageProps
           <ContactActions
             locale={locale}
             branchId={branch.id}
-            name={namesOf(branch, locale).name}
+            name={shopTitleOf(branch, locale).full}
             returnPath={`/${locale}${pagePath}`}
             locationType={branch.locationType}
             isPermanentlyClosed={!isForSale(branch)}

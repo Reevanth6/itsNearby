@@ -122,6 +122,8 @@ export function LocationSection(props: SectionProps) {
   );
 }
 
+const DRAFT = "DRAFT";
+
 /** What customers see now, and a location waiting for staff (AC-c10, m7: the save's answer). */
 function SavedLocation({ branch }: { branch: ProviderBranch }) {
   const { locale } = useProviderLocale();
@@ -137,7 +139,15 @@ function SavedLocation({ branch }: { branch: ProviderBranch }) {
       {branch.isLocationApproximate && <p>{tp(locale, "wp.branch.approximate")}</p>}
       {branch.locationReview !== null && (
         <div role="note">
-          <p>{tp(locale, "wp.branch.locationWaiting")}</p>
+          <p>
+            {tp(
+              locale,
+              // A draft was never shown, so there is no earlier location (BUG-028).
+              branch.status === DRAFT
+                ? "wp.branch.locationWaitingNew"
+                : "wp.branch.locationWaiting",
+            )}
+          </p>
           {pending !== null && (
             <p>{tp(locale, "wp.branch.pendingAddress", { address: pending })}</p>
           )}

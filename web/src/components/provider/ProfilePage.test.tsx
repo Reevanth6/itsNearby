@@ -40,7 +40,9 @@ function category(name: string): Lookup<CategoryDetail> {
 
 const page = (business: ProviderBusiness) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <BusinessProfilePage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>

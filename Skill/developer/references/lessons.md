@@ -1520,3 +1520,12 @@ developer got wrong, and the check that would have caught it.
 - **One thing at a time uses the web build.** Check: before `playwright test`, no build of the same folder is still running,
   also one that a time limit moved to the background; after an overlap, build from an empty `.next`. *(ST-097 slice 6,
   2026-12-24: 106 browser tests failed without styles while a build ran beside them)*
+- **A link to the next step is on the page the person lands on.** Check: for each step a person can leave, a test starts from the
+  front page with that state and finds the way on. *(BUG-024: "Start verification" was on a list that a person with one
+  business is sent past)*
+- **A choice the server always refuses isn't offered.** Check: for each "refused until X" in the notes, look at the screen that
+  offers it. *(BUG-025: the notes knew that no locality could be used)*
+- **A status shown is one the server sets.** Check: for each status the copy words, find the write that makes it. *(BUG-026:
+  nothing sets a business to PENDING)*
+- **A break-check that is cut off leaves its break behind.** Check: after a time limit, `git diff` on the last file it named,
+  before anything else. *(BUG-027's check, 2026-12-24)*

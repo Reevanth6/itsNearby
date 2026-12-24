@@ -44,7 +44,9 @@ async function mount(business: ProviderBusiness = aBusiness()) {
   return act(async () =>
     render(
       <ProviderLocaleProvider>
-        <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+        <BusinessContext.Provider
+          value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+        >
           <BranchesPage />
         </BusinessContext.Provider>
       </ProviderLocaleProvider>,
@@ -167,7 +169,9 @@ describe("BranchList", () => {
     await act(async () =>
       view.rerender(
         <ProviderLocaleProvider>
-          <BusinessContext.Provider value={{ business: other, replace: vi.fn(), reload: vi.fn() }}>
+          <BusinessContext.Provider
+            value={{ business: other, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+          >
             <BranchesPage />
           </BusinessContext.Provider>
         </ProviderLocaleProvider>,

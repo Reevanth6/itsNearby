@@ -47,7 +47,9 @@ async function show(business: ProviderBusiness = aBusiness()) {
   await act(async () =>
     render(
       <ProviderLocaleProvider>
-        <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+        <BusinessContext.Provider
+          value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+        >
           <TodayBranch summary={aBranch({ id: "branch-1", name: "Jayanagar" })}>
             <p>attention</p>
           </TodayBranch>

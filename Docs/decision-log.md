@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-084 A shop's page is titled by the shop, then its branch; areas served are set by distance for now   (2026-12-24)
+Status: APPROVED (by owner, 2026-12-24: "yes to all", to the questions after the pilot-journeys test)
+Question: "Jayanagar" was the title of Sri Balaji Electricals' page, as owners name a branch by its area; and "Localities you
+serve" refused every locality (BUG-025).
+Decision:
+1. A shop's page, its tab, its search-engine data and the owner's preview say the business first, then the branch. When one
+   name holds the other, that one says both, by the rule search cards have (`BranchNames`).
+2. The form for areas served offers a distance only. Localities come back once they have boundaries (DEC-014); a branch that
+   lists some already keeps them.
+Rationale / citations: test-cases/pilot-journeys-2026-12-24.md; 02 SCR-MC-07; ST-042 design §3, which this changes; SQ-8.
+Affects: ST-042, ST-053, ST-066 s3 and ST-043 (Android's profile still says the branch first; before its launch).
+Revisit when: localities have boundaries, or the Android launch is planned.
+
 ## DEC-082 The StepNear screens are approved; each owner can make a QR standee; no launch date for now   (2026-12-24)
 Status: APPROVED (by owner)
 Question: Five questions on the redrawn screens of ST-097.

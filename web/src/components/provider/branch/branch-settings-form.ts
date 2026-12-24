@@ -64,16 +64,32 @@ export function hasDrawnArea(branch: Pick<ProviderBranch, "serviceAreas">): bool
   return branch.serviceAreas.some((area) => area.kind === POLYGON);
 }
 
+/**
+ * Whether the branch already lists localities. Only then does the form show them: none can be added
+ * until our localities have their boundaries, as the API refuses each one (BUG-025, DEC-014).
+ */
+export function hasLocalities(branch: Pick<ProviderBranch, "serviceAreas">): boolean {
+  return branch.serviceAreas.some((area) => area.kind === LOCALITIES);
+}
+
 export function minRadiusKmOf(locationType: string): number {
   return locationType === SERVICE_AREA_ONLY ? MIN_SERVICE_ONLY_RADIUS_KM : MIN_RADIUS_KM;
 }
 
-export function areaProblems(values: AreaValues, locationType: string, locale: Locale): Problems {
+export function areaProblems(
+  values: AreaValues,
+  branch: Pick<ProviderBranch, "locationType" | "serviceAreas">,
+  locale: Locale,
+): Problems {
   const radius = values.radiusKm.trim();
+  const min = minRadiusKmOf(branch.locationType);
   if (radius === "" && values.localities.length === 0)
-    return { radiusKm: tp(locale, "wp.area.error.needed") };
+    return {
+      radiusKm: hasLocalities(branch)
+        ? tp(locale, "wp.area.error.needed")
+        : tp(locale, "wp.area.error.radius", { min, max: MAX_RADIUS_KM }),
+    };
   const problems: Problems = {};
-  const min = minRadiusKmOf(locationType);
   const km = Number(radius);
   if (radius !== "" && !(Number.isFinite(km) && km >= min && km <= MAX_RADIUS_KM))
     problems.radiusKm = tp(locale, "wp.area.error.radius", { min, max: MAX_RADIUS_KM });

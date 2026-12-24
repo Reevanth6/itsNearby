@@ -81,6 +81,8 @@ export const englishBranches = {
   "wp.branch.saveLocation": "Save location",
   "wp.branch.locationWaiting":
     "Waiting for our team to check this location. Customers still see the previous location.",
+  "wp.branch.locationWaitingNew":
+    "Waiting for our team to check this location. You can publish the branch after that.",
   "wp.branch.pendingAddress": "Waiting to be checked: {address}",
   "wp.branch.changedElsewhere":
     "Someone else changed this branch while you were editing this section. Save to replace it " +
@@ -179,6 +181,8 @@ export const kannadaBranches: Record<BranchesCopyKey, string> = {
   "wp.branch.locationWaiting":
     "ಈ ಸ್ಥಳವನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸಬೇಕಿದೆ. ಅಲ್ಲಿಯವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಹಿಂದಿನ ಸ್ಥಳವೇ " +
     "ಕಾಣಿಸುತ್ತದೆ.",
+  "wp.branch.locationWaitingNew":
+    "ಈ ಸ್ಥಳವನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸಬೇಕಿದೆ. ನಂತರ ನೀವು ಶಾಖೆಯನ್ನು ಪ್ರಕಟಿಸಬಹುದು.",
   "wp.branch.pendingAddress": "ಪರಿಶೀಲನೆಗೆ ಕಾಯುತ್ತಿದೆ: {address}",
   "wp.branch.changedElsewhere":
     "ನೀವು ಈ ಭಾಗವನ್ನು ಬದಲಿಸುತ್ತಿದ್ದಾಗ ಬೇರೆಯವರು ಈ ಶಾಖೆಯನ್ನು ಬದಲಿಸಿದ್ದಾರೆ. ನೀವು " +

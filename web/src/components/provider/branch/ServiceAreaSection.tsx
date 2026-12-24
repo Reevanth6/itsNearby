@@ -14,6 +14,7 @@ import {
   areasOf,
   areaValuesOf,
   hasDrawnArea,
+  hasLocalities,
   isSameArea,
   MAX_RADIUS_KM,
   minRadiusKmOf,
@@ -26,7 +27,7 @@ import { TextInput } from "./TextInput";
 import { useBranchSection } from "./useBranchSection";
 
 // Where a service-area or hybrid branch works (ST-053 slice c2; AC-c5; design §33.3, §33.10 item
-// 6): a distance around its locality, localities chosen with the customer site's search, or both.
+// 6): a distance around its locality, and the localities it lists already (BUG-025).
 // A drawn area (the app's) can't be edited here; a save replaces it, so it asks first (M1).
 
 export function ServiceAreaSection(props: SectionProps) {
@@ -56,30 +57,36 @@ export function ServiceAreaSection(props: SectionProps) {
   };
   const save = () => {
     setIsTrimmed(false);
-    if (!section.check(areaProblems(section.values, branch.locationType, locale))) return;
+    if (!section.check(areaProblems(section.values, branch, locale))) return;
     if (hasDrawnArea(branch)) setIsConfirming(true);
     else void send();
   };
   const min = minRadiusKmOf(branch.locationType);
+  const isListing = hasLocalities(branch);
   return (
     <SectionForm id="branch-area" title="wp.area.title" section={section} onSave={save}>
-      <p>{tp(locale, "wp.area.hint")}</p>
+      <p>{tp(locale, isListing ? "wp.area.hint" : "wp.area.hintDistance")}</p>
       <SavedAreas branch={branch} />
       <TextInput
         label="wp.area.radius"
-        hint={tp(locale, "wp.area.radiusHint", { min, max: MAX_RADIUS_KM })}
+        hint={tp(locale, isListing ? "wp.area.radiusHint" : "wp.area.radiusOnlyHint", {
+          min,
+          max: MAX_RADIUS_KM,
+        })}
         value={section.values.radiusKm}
         problem={section.problems.radiusKm}
         isDisabled={section.isSending}
         inputMode="decimal"
         onChange={(radiusKm) => section.change({ ...section.values, radiusKm })}
       />
-      <LocalityList
-        localities={section.values.localities}
-        problem={section.problems.localities}
-        isDisabled={section.isSending}
-        onChange={(localities) => section.change({ ...section.values, localities })}
-      />
+      {isListing && (
+        <LocalityList
+          localities={section.values.localities}
+          problem={section.problems.localities}
+          isDisabled={section.isSending}
+          onChange={(localities) => section.change({ ...section.values, localities })}
+        />
+      )}
       {isTrimmed && <p role="note">{tp(locale, "wp.area.trimmed")}</p>}
       {!isConfirming && <BranchRefusalLine refusal={section.refusal} onReload={props.onReload} />}
       <ConfirmSheet

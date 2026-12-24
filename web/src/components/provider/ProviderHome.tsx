@@ -11,7 +11,7 @@ import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, PlainHeader, usePageTitle } from "./ProviderParts";
 import { DASHBOARD_PATH, ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
 import { businessPath, isKannadaName, listedName } from "./ProviderShell";
-import { hasOpenClaim, YourClaims } from "./YourClaims";
+import { canStartVerification, hasOpenClaim, YourClaims } from "./YourClaims";
 
 // `/provider` (ST-053 slices b and f; design §17.3, §27.2, §30 item 5, §30.1 item 8; AC-b1, AC-b2):
 // the person's claims and businesses, read together. One business and no open claim goes straight
@@ -105,20 +105,12 @@ function Heading({ hasBusinesses }: { hasBusinesses: boolean }) {
 function Businesses(props: { businesses: MyBusiness[]; claims: ClaimSummary[] | null }) {
   const { businesses, claims } = props;
   const { locale } = useProviderLocale();
-  const claimed = new Set(
-    (claims ?? []).filter((claim) => hasOpenClaim([claim])).map((claim) => claim.target.businessId),
-  );
   return (
     <section aria-labelledby="your-businesses">
       <h2 id="your-businesses">{tp(locale, "wp.home.businesses")}</h2>
       <ul>
         {businesses.map((business) => {
           const name = listedName(business, locale);
-          const canStart =
-            claims !== null &&
-            business.roles.includes("DRAFT_CREATOR") &&
-            business.verificationStatus === "UNVERIFIED" &&
-            !claimed.has(business.id);
           return (
             <li key={business.id}>
               <Link
@@ -127,7 +119,7 @@ function Businesses(props: { businesses: MyBusiness[]; claims: ClaimSummary[] | 
               >
                 {name}
               </Link>
-              {canStart && (
+              {canStartVerification(business, claims) && (
                 <>
                   {" "}
                   <Link

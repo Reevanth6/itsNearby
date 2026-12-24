@@ -57,7 +57,7 @@ Share sheet and Report (their stories), the instant refresh on `BranchUpdated` (
 
 ## 3. Profile page content (SCR-MC-07, web)
 
-In order: header (name, business name if different, badges: verified / unmanaged; categories; operational status);
+In order: header (the business's name, then the branch's unless one holds the other (DEC-084), badges: verified / unmanaged; categories; operational status);
 `ContactActions`; live status and open now (client); hours (week, special days); location block (storefront: the
 public address text and locality, no map; service area: "Serves: {localities}" and approximate radius, no address;
 hybrid: both blocks); "Is this your business? Claim it" link to `/provider/onboarding` when unmanaged (PROV-01);

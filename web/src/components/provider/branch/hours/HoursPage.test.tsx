@@ -54,7 +54,9 @@ vi.mock("@/lib/branch-hours-api", async (importOriginal) => ({
 
 const frame = (children: React.ReactNode) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       {children}
     </BusinessContext.Provider>
   </ProviderLocaleProvider>

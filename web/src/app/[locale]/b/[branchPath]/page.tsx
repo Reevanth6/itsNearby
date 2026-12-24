@@ -11,7 +11,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { jsonLdText } from "@/lib/json-ld";
 import { profileActionOf } from "@/lib/profile-action";
-import { categoryName, getPublicBranch, namesOf, type PublicBranch } from "@/lib/profile-api";
+import { categoryName, getPublicBranch, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
 import { localBusinessJsonLd } from "@/lib/profile-json-ld";
 import { isProfileIndexable } from "@/lib/profile-robots";
 import { offersPreviewOf } from "@/lib/public-offers";
@@ -62,7 +62,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
           <ContactActions
             locale={lookup.locale}
             branchId={branch.id}
-            name={namesOf(branch, lookup.locale).name}
+            name={shopTitleOf(branch, lookup.locale).full}
             returnPath={`/${lookup.locale}${canonicalPath}`}
             locationType={branch.locationType}
             isPermanentlyClosed={branch.operationalStatus === "PERMANENTLY_CLOSED"}
@@ -76,7 +76,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
               locale={lookup.locale}
               preview={offersPreviewOf(branch.offersPreview)}
               branch={{ id: branch.id, slug: branch.slug }}
-              name={namesOf(branch, lookup.locale).name}
+              name={shopTitleOf(branch, lookup.locale).full}
               listPath={`/${lookup.locale}${canonicalPath}/offers`}
               now={Date.now()}
             />
@@ -95,7 +95,7 @@ export async function generateMetadata({
   const lookup = await lookupOf(locale, branchPath);
   if (lookup.status === "unavailable") return { robots: { index: false, follow: true } };
   const { branch } = lookup;
-  const { name } = namesOf(branch, lookup.locale);
+  const { full: name } = shopTitleOf(branch, lookup.locale);
   const primary = branch.categories[0];
   return {
     metadataBase: siteUrl(),

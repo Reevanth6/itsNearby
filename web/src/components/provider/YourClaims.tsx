@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ClaimsOutcome, ClaimSummary } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
+import type { MyBusiness } from "@/lib/provider-api";
 import { OPEN_STATUSES, statusText } from "./claim/claim-text";
 import { namedLine } from "./named-line";
 import { claimPath } from "./paths";
@@ -30,6 +31,22 @@ export function listedClaims(claims: readonly ClaimSummary[]): ClaimSummary[] {
 /** Whether any claim is open: then home never jumps to the one business (§30 item 5). */
 export function hasOpenClaim(claims: readonly ClaimSummary[]): boolean {
   return claims.some((claim) => OPEN_STATUSES.has(claim.status));
+}
+
+/**
+ * Whether the person can start verifying a business: a draft they made, with no open claim on it.
+ * Never while the claims are unread (`null`), as they may hide an open one.
+ */
+export function canStartVerification(
+  business: Pick<MyBusiness, "id" | "roles" | "verificationStatus">,
+  claims: readonly ClaimSummary[] | null,
+): boolean {
+  return (
+    claims !== null &&
+    business.roles.includes("DRAFT_CREATOR") &&
+    business.verificationStatus === "UNVERIFIED" &&
+    !hasOpenClaim(claims.filter((claim) => claim.target.businessId === business.id))
+  );
 }
 
 type Props = { read: ClaimsOutcome<ClaimSummary[]>; onRetry: () => void };

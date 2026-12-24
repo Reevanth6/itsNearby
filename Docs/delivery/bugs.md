@@ -11,9 +11,9 @@ Last updated: 2026-12-23
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 2 | 0 | 1 |
-| S3 minor | 10 | 7 | 5 |
-| S4 cosmetic | 2 | 2 | 0 |
+| S2 major | 1 | 2 | 1 |
+| S3 minor | 8 | 9 | 5 |
+| S4 cosmetic | 0 | 4 | 0 |
 
 ## Lifecycle
 
@@ -37,12 +37,13 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | NEW | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | | | |
-| BUG-028 | A new branch's location notice speaks of a previous location | S4 | NEW | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | | | |
-| BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | NEW | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | | | |
-| BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | NEW | ST-053 | J03, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | | | |
-| BUG-025 | "Localities you serve" refuses every locality, and doesn't say which | S2 | NEW | ST-051 | PROV-04, J06, SQ-8, DEC-014 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | | | |
-| BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | NEW | ST-053 | J03, J04, PROV-03 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | | | |
+| BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | NEW | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | | | |
+| BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
+| BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
+| BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | FIXED | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `ProviderShell.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | |
+| BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | FIXED | ST-053 | J03, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.test.tsx` (BUG-026) | |
+| BUG-025 | "Localities you serve" refuses every locality, and doesn't say which | S2 | FIXED | ST-051 | PROV-04, J06, SQ-8, DEC-014 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.area.test.tsx` (BUG-025), `branch-settings-form.test.ts` | |
+| BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | FIXED | ST-053 | J03, J04, PROV-03 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.test.tsx` (BUG-024) | |
 | BUG-023 | A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time | S3 | FIXED | ST-042 (found in ST-066) | DEC-041, INV-06 | 2026-12-23, web main 5b950e20 (architect and security design review of ST-066) | branch fix/bug-023-guest-read-age | `web/src/lib/server-api.test.ts::is read again, once, before the first visitor sees it`, `::says not found at once for what was removed meanwhile`, `::is unavailable, never old, when the API doesn't answer` | |
 | BUG-022 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | FIXED | ST-093 (code of ST-050/ST-053) | CS-45 | 2026-12-22, main 9cc4bb0a (architect design review of ST-093) | | | |
 | BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | FIXED | ST-053 | ST-060 S-13, S-14 (`OfferAccess.cs:67`) | 2026-12-22, web main a03ae976 (architect review of the e2 plan, D-E2-1) | branch st-053-slice-e2 | `catalog-rules.test.ts::lets a draft's creator write, never publish, on its unverified business`, `::offers a draft's creator the confirms and the stock save (BUG-021)`, `CatalogPage.actions.test.tsx::offers a draft's creator the confirms and says its offers stay drafts` | |
@@ -91,9 +92,21 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-030: A signed-in owner is refused "Too many requests" after half a minute of ordinary use
+
+Severity: S2        Status: NEW        Story: ST-001
+
+- **IDs violated:** 03 §4.3 (the 60 a minute are for guests), 05 T-06
+- **Role / language / client:** owner / en / web, desktop
+- **Steps:** 1. Sign in as an owner with one branch. 2. Open the overview, branches, the branch, its hours, its products and the profile, one about every 4 seconds, again and again.
+- **Expected:** An owner's ordinary work isn't refused, and one person's use doesn't refuse another's.
+- **Actual:** The first 429 came 33 seconds in, on the ninth page; by 66 seconds 11 of 96 calls were refused. A page makes 4 to 8 calls. The limiter (`Program.cs`, 20 at once and 60 a minute) counts by address, signed in or not, so a shop's Wi-Fi, or customers behind one mobile network's address, share it.
+- **Note for the fix:** a limit of its own for each signed-in user, and what guests behind one address may do, are for the architect and the security review. The local stack sees one address for everybody; behind Cloudflare the client's own is used (ST-084).
+- **Found:** 2026-12-25, while verifying BUG-024 to BUG-029 on the real local stack
+
 ### BUG-029: The web's unit tests send fault reports to whatever API runs on port 5080
 
-Severity: S4        Status: NEW        Story: ST-088
+Severity: S4        Status: FIXED        Story: ST-088
 
 - **IDs violated:** ARC-08.1 (test harness)
 - **Role / language / client:** none / vitest
@@ -101,10 +114,12 @@ Severity: S4        Status: NEW        Story: ST-088
 - **Expected:** A unit test calls no server.
 - **Actual:** The API logs "Web fault render Error on unknown": the offer page's error screen reports for real in `states.test.tsx`, as its `fetch` isn't replaced.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
+- **Fix:** PR #211: the tests' set-up refuses a `fetch` that a test didn't replace.
+- **Regression test:** web `src/test/no-network.test.ts`
 
 ### BUG-028: A new branch's location notice speaks of a previous location
 
-Severity: S4        Status: NEW        Story: ST-053
+Severity: S4        Status: FIXED        Story: ST-053
 
 - **IDs violated:** UX copy
 - **Role / language / client:** owner / en / web
@@ -112,10 +127,12 @@ Severity: S4        Status: NEW        Story: ST-053
 - **Expected:** Words for a branch that has never been public.
 - **Actual:** "Customers still see the previous location.", on a page that also says that customers can't see the branch.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
+- **Fix:** PR #211: a draft's notice says it can be published after the check.
+- **Regression test:** web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028)
 
 ### BUG-027: Right after a branch is published, its products page says customers can't see it
 
-Severity: S3        Status: NEW        Story: ST-053
+Severity: S3        Status: FIXED        Story: ST-053
 
 - **IDs violated:** J04, SCR-WP
 - **Role / language / client:** owner / en / web
@@ -123,10 +140,12 @@ Severity: S3        Status: NEW        Story: ST-053
 - **Expected:** No such notice: the branch is public, and was in search at the same moment.
 - **Actual:** "Customers can't see this branch yet, so they don't see these either, even when published." It stays until the page is reloaded.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
+- **Fix:** PR #211: the shell reads the business again after a branch is published, hidden or archived.
+- **Regression test:** web `ProviderShell.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027)
 
 ### BUG-026: The overview says "Not submitted for verification yet" after the claim was submitted
 
-Severity: S3        Status: NEW        Story: ST-053
+Severity: S3        Status: FIXED        Story: ST-053
 
 - **IDs violated:** J03, SCR-WP
 - **Role / language / client:** owner / en / web
@@ -134,10 +153,12 @@ Severity: S3        Status: NEW        Story: ST-053
 - **Expected:** "Being checked. This usually takes up to 3 working days." (`wp.overview.verification.PENDING`).
 - **Actual:** "Not submitted for verification yet.", above a link to a claim that says "Submitted – waiting for review". The backend never sets the business to PENDING while a claim is open, so that line is never shown.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
+- **Fix:** PR #211: the overview says where the open claim stands.
+- **Regression test:** web `Overview.test.tsx` (BUG-026)
 
 ### BUG-025: "Localities you serve" refuses every locality, and doesn't say which
 
-Severity: S2        Status: NEW        Story: ST-051
+Severity: S2        Status: FIXED        Story: ST-051
 
 - **IDs violated:** PROV-04, J06, SQ-8, DEC-014
 - **Role / language / client:** owner / en / a branch "Service at the customer's place"
@@ -145,10 +166,12 @@ Severity: S2        Status: NEW        Story: ST-051
 - **Expected:** The localities are saved, or the choice isn't offered.
 - **Actual:** 422 `locality_boundary_missing`: "One of these localities can't be used as an area yet. Remove it…". None of the 1,632 localities has a boundary, so it always fails, and nobody can tell which one to remove. A distance alone works. The developer notes know the refusal; the screen still offers it.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
+- **Fix:** PR #211: the form offers a distance only, unless the branch lists localities already (DEC-084).
+- **Regression test:** web `BranchPage.area.test.tsx` (BUG-025), `branch-settings-form.test.ts`
 
 ### BUG-024: A new owner whose only business isn't verified yet is offered no way to verify it
 
-Severity: S2        Status: NEW        Story: ST-053
+Severity: S2        Status: FIXED        Story: ST-053
 
 - **IDs violated:** J03, J04, PROV-03
 - **Role / language / client:** owner / en / web, desktop
@@ -156,6 +179,8 @@ Severity: S2        Status: NEW        Story: ST-053
 - **Expected:** The way on to verification, as `ProviderHome` offers it ("Start verification", ST-053 §28.1): without it the business is never published.
 - **Actual:** `/provider` sends a person with one business and no open claim straight to its overview, past the list that holds the link. The overview says "Nothing needs your attention" and "Not submitted for verification yet.", and no page of the business links to verification. The same holds after a claim is withdrawn, by the same code (read, not tried). The only way through is to add a business again and claim the one it finds.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
+- **Fix:** PR #211: ST-053's overview offers verification in "Needs your attention", for the person who made the draft and has no open claim on it.
+- **Regression test:** web `Overview.test.tsx` (BUG-024)
 
 ### BUG-023: A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time
 Severity: S3        Status: FIXED (branch fix/bug-023-guest-read-age)        Story: ST-042 (found in ST-066)

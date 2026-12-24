@@ -52,7 +52,9 @@ function signedIn(preferredLocale = "en"): Session {
 
 const overview = (business: ProviderBusiness) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <OverviewPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -251,6 +253,57 @@ describe("Overview", () => {
     claimsApi.listClaims.mockResolvedValue({ status: "unavailable" });
     await renderOverview(aBusiness({ id: "business-2" }));
     expect(screen.queryByRole("link", { name: "See your claim" })).toBeNull();
+  });
+
+  const draft = (changes: Partial<ProviderBusiness> = {}) =>
+    aBusiness({ verificationStatus: "UNVERIFIED", roles: ["DRAFT_CREATOR"], ...changes });
+  const claims = (...value: ClaimSummary[]) =>
+    claimsApi.listClaims.mockResolvedValue({ status: "found", value });
+  const verification = () => screen.getByRole("region", { name: "Verification" });
+
+  it("BUG-024: a new owner's only business leads on to its verification", async () => {
+    // Another business's claim and a withdrawn one don't count.
+    claims(
+      aClaimSummary({ status: "SUBMITTED", target: { businessId: "business-2", name: "Ravi" } }),
+      aClaimSummary({ status: "WITHDRAWN" }),
+    );
+    await renderOverview(draft());
+    expect(screen.getByRole("heading", { name: "Needs your attention (1)" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Verify your business, so that customers can find it" }),
+    ).toHaveAttribute("href", "/provider/onboarding?step=relationship&business=business-1");
+    expect(verification()).toHaveTextContent("Not submitted for verification yet.");
+  });
+
+  it.each([
+    ["DRAFT", "Not submitted yet"],
+    ["SUBMITTED", "Being checked. This usually takes up to 3 working days."],
+    ["IN_REVIEW", "Being checked. This usually takes up to 3 working days."],
+    ["INFO_REQUESTED", "We need more from you"],
+    ["APPEALED", "Appeal sent – being reviewed again"],
+  ])("BUG-026: with a claim that is %s, says %s", async (status, says) => {
+    claims(aClaimSummary({ status }));
+    await renderOverview(draft());
+    expect(verification()).toHaveTextContent(says);
+    expect(verification()).not.toHaveTextContent("Not submitted for verification yet.");
+    expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();
+  });
+
+  it("doesn't guess while the claims are unread, or can't be read", async () => {
+    claimsApi.listClaims.mockReturnValue(new Promise(() => {}));
+    const { unmount } = await renderOverview(draft());
+    expect(verification()).not.toHaveTextContent("Not submitted");
+    expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();
+    unmount();
+    claimsApi.listClaims.mockResolvedValue({ status: "unavailable" });
+    await renderOverview(draft());
+    expect(verification()).toHaveTextContent(/couldn't load your claims/i);
+    expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();
+  });
+
+  it("offers verification only to the person who made the draft", async () => {
+    await renderOverview(draft({ roles: ["BRANCH_MANAGER"] }));
+    expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();
   });
 
   it("DEC-059 item 3: verified with no published branch, customers can't find it", async () => {

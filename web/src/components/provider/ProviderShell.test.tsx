@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BusinessLayout from "@/app/(console)/provider/b/[businessId]/layout";
 import ProviderLayout from "@/app/(console)/provider/layout";
@@ -7,7 +7,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import type { MyBusiness, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { aBusiness, aMyBusiness } from "./fixtures";
 import { useProviderLocale } from "./ProviderLocale";
-import { useBusiness } from "./useProviderBusiness";
+import { useBusiness, useShellReads } from "./useProviderBusiness";
 
 // ST-053 slice b (design §12 "Shell", §17.3, AC-b2, AC-b10, §18 F7, S-11): a business's frame.
 
@@ -277,6 +277,48 @@ describe("ProviderShell", () => {
     );
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.getByRole("button", { name: "ಕನ್ನಡ" })).toBeInTheDocument();
+  });
+
+  it("BUG-027: reads the business again when a page asks, and keeps the page meanwhile", async () => {
+    let refresh = () => {};
+    function Asking() {
+      const state = useBusiness();
+      refresh = state.refresh;
+      return <p data-testid="state">{state.business.publicationStatus}</p>;
+    }
+    api.readBusiness.mockResolvedValue({
+      status: "found",
+      value: aBusiness({ publicationStatus: "DRAFT" }),
+    });
+    await act(async () =>
+      render(
+        <ProviderLayout>
+          <BusinessLayout>
+            <Asking />
+          </BusinessLayout>
+        </ProviderLayout>,
+      ),
+    );
+    const shown = screen.getByTestId("state");
+    expect(shown).toHaveTextContent("DRAFT");
+    let answer: (outcome: ProviderOutcome<ProviderBusiness>) => void = () => {};
+    api.readBusiness.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    act(() => refresh());
+    expect(shown).toBeInTheDocument();
+    await act(async () =>
+      answer({ status: "found", value: aBusiness({ publicationStatus: "PUBLISHED" }) }),
+    );
+    expect(shown).toHaveTextContent("PUBLISHED");
+    // One that can't be read leaves what is shown.
+    api.readBusiness.mockResolvedValue({ status: "unavailable" });
+    await act(async () => refresh());
+    expect(shown).toHaveTextContent("PUBLISHED");
+  });
+
+  it("reads nothing for nobody: a refresh once signed out", () => {
+    const { result } = renderHook(() => useShellReads("business-1", null));
+    act(() => result.current.refresh());
+    expect(api.readBusiness).not.toHaveBeenCalled();
   });
 
   it("asks to sign in again when the session is refused", async () => {

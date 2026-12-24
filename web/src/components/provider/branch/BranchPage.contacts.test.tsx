@@ -71,7 +71,9 @@ vi.mock("@/lib/branch-settings-api", async (importOriginal) => ({
 vi.mock("@/lib/branch-preview-api", () => ({ readPreview: () => new Promise(() => {}) }));
 const page = () => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>

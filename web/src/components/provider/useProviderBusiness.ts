@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { onStateRefusal } from "@/lib/auth";
 import {
   readBusiness,
@@ -20,6 +20,11 @@ export type BusinessState = {
   /** After a save: the API's answer, so the next save names its version. */
   replace: (next: ProviderBusiness) => void;
   reload: () => void;
+  /**
+   * Reads it again and keeps the page meanwhile: after a branch is published, hidden or archived,
+   * which can change the business's own state (BUG-027).
+   */
+  refresh: () => void;
 };
 
 export const BusinessContext = createContext<BusinessState | null>(null);
@@ -36,6 +41,7 @@ export type ShellReads = {
   businesses: MyBusiness[];
   replace: (next: ProviderBusiness) => void;
   reload: () => void;
+  refresh: () => void;
 };
 
 /** The business and the switcher's list, read again for another business or person. */
@@ -43,6 +49,7 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
   const [business, setBusiness] = useState<ProviderOutcome<ProviderBusiness> | null>(null);
   const [businesses, setBusinesses] = useState<MyBusiness[]>([]);
   const [reloads, setReloads] = useState(0);
+  const readQuietly = useRef(() => {});
 
   useEffect(() => {
     setBusiness(null);
@@ -69,12 +76,13 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
   useEffect(() => {
     if (userId === null) return;
     let isCurrent = true;
-    const stop = onStateRefusal((path) => {
-      // A change of a business's own, not a staff one or an account's.
-      if (!path.startsWith("/v1/provider/")) return;
+    readQuietly.current = () =>
       void readBusiness(businessId).then((next) => {
         if (isCurrent && next.status === "found") setBusiness(next);
       });
+    const stop = onStateRefusal((path) => {
+      // A change of a business's own, not a staff one or an account's.
+      if (path.startsWith("/v1/provider/")) readQuietly.current();
     });
     return () => {
       isCurrent = false;
@@ -87,5 +95,6 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
     businesses,
     replace: (next) => setBusiness({ status: "found", value: next }),
     reload: () => setReloads((count) => count + 1),
+    refresh: () => readQuietly.current(),
   };
 }

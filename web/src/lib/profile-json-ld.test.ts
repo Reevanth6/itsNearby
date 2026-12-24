@@ -30,6 +30,8 @@ describe("LocalBusiness JSON-LD", () => {
       opens: "09:00",
       closes: "18:00",
     });
+    const branch = storefront({ name: "Jayanagar" });
+    expect(localBusinessJsonLd(branch, "en", url).name).toBe("Sharma Hardware – Jayanagar");
   });
 
   it("gives a service area only the places it serves (LOC-05)", () => {

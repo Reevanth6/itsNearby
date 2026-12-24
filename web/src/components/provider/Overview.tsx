@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { listClaims, type ClaimSummary } from "@/lib/claims-api";
+import { listClaims, type ClaimsOutcome, type ClaimSummary } from "@/lib/claims-api";
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { attentionOf, branchName, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
 import { canOpenBranch } from "./catalog/catalog-access";
-import { branchPath, catalogPath, claimPath } from "./paths";
+import { statusText } from "./claim/claim-text";
+import { branchPath, catalogPath, claimPath, verificationPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
@@ -18,16 +19,24 @@ import { businessName } from "./ProviderShell";
 import { isSuspended } from "./suspension";
 import { TodayBranch } from "./today/TodayBranch";
 import { useBusiness } from "./useProviderBusiness";
+import { canStartVerification, hasOpenClaim } from "./YourClaims";
 
 // SCR-WP-01 (ST-053 slice b; design §12, §17.3, §20 U3/U4; AC-b3, AC-b4): the business's state,
 // what needs attention, and the free-tier card, which is never hidden (ENT-01, UX-INV-09). No KPI
 // tiles (PO §13 Q3). ST-097a: a branch's live status and products come first (SCR-MP-01).
 
+type Claims = ClaimsOutcome<ClaimSummary[]> | null;
+
+/** Sent, and waiting for our team. */
+const IN_OUR_HANDS: ReadonlySet<string> = new Set(["SUBMITTED", "IN_REVIEW"]);
+
 export function Overview() {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const branches = useBusinessBranches(business.id, locale);
-  const claim = useLatestClaim(business.id);
+  const claims = useClaims(business.id);
+  // API-40.21 lists the newest first.
+  const claim = claims?.status === "found" ? (claims.value[0] ?? null) : null;
   const [chosenId, setChosenId] = useState<string | null>(null);
   const heading = tp(locale, "wp.shell.overview");
   usePageTitle(
@@ -45,7 +54,11 @@ export function Overview() {
   const today = list?.filter((branch) => !isSuspended(business, branch.status)) ?? [];
   const shown = today.find((branch) => branch.id === chosenId) ?? today[0];
   const attention = !isSuspended(business) && (
-    <Attention branches={branches.read} onRetry={branches.reload} />
+    <Attention
+      branches={branches.read}
+      onRetry={branches.reload}
+      canVerify={canStartVerification(business, claims?.status === "found" ? claims.value : null)}
+    />
   );
   return (
     <>
@@ -77,7 +90,7 @@ export function Overview() {
         <div>
           <section aria-labelledby="verification">
             <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
-            <p>{verificationLine(business.verificationStatus, locale)}</p>
+            <p>{verificationLine(business.verificationStatus, claims, locale)}</p>
             {isShopMissing && (
               // DEC-059 item 3: until a shop location can be added (slice c), customers can't find
               // it.
@@ -102,7 +115,20 @@ export function Overview() {
   );
 }
 
-function verificationLine(status: string, locale: Locale): string {
+/**
+ * Where the verification stands. The business stays UNVERIFIED while a claim is looked at, so an
+ * open claim says it (BUG-026); until the claims are read, nothing is said that may be wrong.
+ */
+function verificationLine(status: string, claims: Claims, locale: Locale): string {
+  if (status === "UNVERIFIED") {
+    if (claims === null) return "";
+    if (claims.status !== "found") return tp(locale, "wp.home.claimsFailed");
+    const open = claims.value.find((claim) => hasOpenClaim([claim]));
+    if (open !== undefined)
+      return IN_OUR_HANDS.has(open.status)
+        ? tp(locale, "wp.overview.verification.PENDING")
+        : statusText(open.status, locale);
+  }
   const key = `wp.overview.verification.${status}`;
   const shortKey = `${key}.short`;
   if (isProviderCopyKey(shortKey)) return tp(locale, shortKey);
@@ -129,6 +155,8 @@ function OperationalBanner({ business, locale }: { business: ProviderBusiness; l
 function Attention(props: {
   branches: ProviderOutcome<BranchSummary[]> | null;
   onRetry: () => void;
+  /** The business waits for its owner to start its verification (BUG-024). */
+  canVerify: boolean;
 }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
@@ -139,7 +167,12 @@ function Attention(props: {
     return <ProviderRefusalNotice refusal={branches} returnTo={pathname} onRetry={props.onRetry} />;
   }
   const now = new Date();
-  const rows = branches.value.flatMap((branch) =>
+  const verify = {
+    key: "verify",
+    text: tp(locale, "wp.overview.attention.verify"),
+    href: verificationPath(business.id),
+  };
+  const branchRows = branches.value.flatMap((branch) =>
     attentionOf(branch, locale).map((text) => ({
       key: `${branch.id}:${text}`,
       text,
@@ -148,6 +181,7 @@ function Attention(props: {
         : catalogPath(business.id, branch.id),
     })),
   );
+  const rows = props.canVerify ? [verify, ...branchRows] : branchRows;
   const recent = branches.value.flatMap((branch) => {
     const text = recentlyEndedOf(branch, now, locale);
     return text === null ? [] : [{ key: branch.id, text }];
@@ -181,22 +215,22 @@ function Attention(props: {
 }
 
 /**
- * The newest claim on this business (§28.1: by `target.businessId`, since a claim can be moved to
- * another business), for the verification line's link. A failed read only leaves the link out.
+ * The person's claims on this business, newest first (§28.1: by `target.businessId`, since a claim
+ * can be moved to another business); null until they are read.
  */
-function useLatestClaim(businessId: string): ClaimSummary | null {
-  const [claim, setClaim] = useState<ClaimSummary | null>(null);
+function useClaims(businessId: string): Claims {
+  const [claims, setClaims] = useState<Claims>(null);
   useEffect(() => {
-    setClaim(null);
+    setClaims(null);
     let isCurrent = true;
     void listClaims().then((read) => {
-      if (!isCurrent || read.status !== "found") return;
-      // API-40.21 lists the newest first.
-      setClaim(read.value.find((item) => item.target.businessId === businessId) ?? null);
+      if (!isCurrent) return;
+      const isOnThis = (claim: ClaimSummary) => claim.target.businessId === businessId;
+      setClaims(read.status === "found" ? { ...read, value: read.value.filter(isOnThis) } : read);
     });
     return () => {
       isCurrent = false;
     };
   }, [businessId]);
-  return claim;
+  return claims;
 }
