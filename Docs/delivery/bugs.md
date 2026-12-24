@@ -40,7 +40,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | NEW | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | | | |
 | BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
 | BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
-| BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | FIXED | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `ProviderShell.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | |
+| BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | FIXED | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `ProviderShell.refresh.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | |
 | BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | FIXED | ST-053 | J03, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.test.tsx` (BUG-026) | |
 | BUG-025 | "Localities you serve" refuses every locality, and doesn't say which | S2 | FIXED | ST-051 | PROV-04, J06, SQ-8, DEC-014 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.area.test.tsx` (BUG-025), `branch-settings-form.test.ts` | |
 | BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | FIXED | ST-053 | J03, J04, PROV-03 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.test.tsx` (BUG-024) | |
@@ -141,7 +141,7 @@ Severity: S3        Status: FIXED        Story: ST-053
 - **Actual:** "Customers can't see this branch yet, so they don't see these either, even when published." It stays until the page is reloaded.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
 - **Fix:** PR #211: the shell reads the business again after a branch is published, hidden or archived.
-- **Regression test:** web `ProviderShell.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027)
+- **Regression test:** web `ProviderShell.refresh.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027)
 
 ### BUG-026: The overview says "Not submitted for verification yet" after the claim was submitted
 

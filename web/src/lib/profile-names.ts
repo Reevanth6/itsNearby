@@ -22,9 +22,9 @@ const JOINER = " – ";
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 
 /**
- * Whose page it is (DEC-084): the business first, then its branch, which an owner often names only by
- * its area ("Jayanagar"). When one name holds the other as whole words, that one says both, by the
- * same rule as the API's `BranchNames`, so a page and its search card agree.
+ * Whose page it is (DEC-084): the business first, then its branch, which an owner often names only
+ * by its area ("Jayanagar"). When one name holds the other as whole words, that one says both, by
+ * the same rule as the API's `BranchNames`, so a page and its search card agree.
  */
 export function shopTitleOf(
   branch: Parameters<typeof namesOf>[0],
@@ -47,7 +47,7 @@ export function shopTitleOf(
   return { title: businessName, branchLine: name, full: businessName + JOINER + name };
 }
 
-/** Compared after NFKC and without case; joiners (ZWJ, ZWNJ) are ignored, as search ignores them. */
+/** Compared after NFKC, without case or joiners (ZWJ, ZWNJ), as search compares them. */
 function wordsOf(name: string): string[] {
   return (
     name

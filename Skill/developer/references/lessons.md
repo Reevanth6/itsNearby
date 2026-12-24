@@ -1473,7 +1473,8 @@ developer got wrong, and the check that would have caught it.
   sender and then one from another. *(architect hook on ST-088 a, d46c02a2: one sender's refused reports used up the total)*
 - **The formatter runs before the push, not in CI.** Check: `dotnet format whitespace --verify-no-changes --include` on the
   files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
-  any test, for one object initializer)*
+  any test, for one object initializer; #211: for the web, one e2e file, as only `src` had been formatted. `self-check.sh`
+  now lists each web file that isn't)*
 - **Break-checks start from a clean run, and stop without one.** Check: the script runs the tests unbroken first and exits if
   they fail. *(ST-088 b, 2026-12-24: one error left on `window` failed every run, so 26 of 27 breaks looked caught; two weren't)*
 - **A mock that returns a rejected promise handles it.** Check: to prove a `.catch`, spy on the promise's own `catch`, or stub

@@ -2,6 +2,7 @@
 # The part of the developer's self-check before review that a machine can do. It lists, for the current change:
 #   - CS-31: added lines over 120 characters (C#, SQL) or 100 (TypeScript, Dart);
 #   - CS-10: source files the change made longer that are now over 400 lines;
+#   - web files of the change that Prettier would lay out differently, which CI refuses (CS-34);
 #   - added lines holding a hidden control or bidi character (write it as an escape);
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
 #     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting").
@@ -9,7 +10,7 @@
 # review round isn't spent on these. It only reads.
 #
 # Usage: bash Skill/developer/scripts/self-check.sh [base]
-#   base  the branch the work started from (default: main). The working tree, staged or not, and new untracked
+#   base  the branch the work started from (default: origin/main, as a local main falls behind). The working tree, staged or not, and new untracked
 #         files are compared with the commit where the current branch left that branch.
 # Exit code: 0 when it lists nothing, 1 when it lists something, 2 when it can't run.
 set -euo pipefail
@@ -19,7 +20,7 @@ readonly wide_line_limit=120   # CS-31: C#, SQL
 readonly narrow_line_limit=100 # CS-31: TypeScript, Dart
 readonly file_line_limit=400   # CS-10: every source file, tests included
 
-base="${1:-main}"
+base="${1:-origin/main}"
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "self-check: not inside a git checkout" >&2
   exit 2
@@ -159,6 +160,21 @@ casts_added() {
   '
 }
 
+# Prints "path: not formatted" for each file of web/ in the change, wherever it is in there, that CI's
+# `prettier --check .` would refuse. Line ends are left out, as a Windows checkout has its own.
+unformatted_web_files() {
+  local prettier="$repo_root/web/node_modules/.bin/prettier"
+  if [[ ! -x "$prettier" ]]; then
+    echo "self-check: web/node_modules isn't installed, so the web's formatting wasn't checked." >&2
+    return 0
+  fi
+  {
+    git diff --name-only --diff-filter=AMR -z "$start" -- web
+    git ls-files --others --exclude-standard -z -- web
+  } | (cd web && sed -z 's|^web/||'     | xargs -0 -r "$prettier" --list-different --ignore-unknown --end-of-line auto || true)     | while IFS= read -r file; do printf 'web/%s: not formatted
+' "$file"; done
+}
+
 long_lines="$(
   long_added_lines "$wide_line_limit" '*.cs' '*.sql'
   long_added_lines "$narrow_line_limit" '*.ts' '*.tsx' '*.dart'
@@ -166,6 +182,12 @@ long_lines="$(
 long_files="$(grown_long_files "$file_line_limit" '*.cs' '*.ts' '*.tsx' '*.dart')"
 hidden_characters="$(hidden_characters_added '*.cs' '*.sql' '*.ts' '*.tsx' '*.dart' '*.sh' '*.py')"
 
+unformatted="$(unformatted_web_files)"
+
+if [[ -n "$unformatted" ]]; then
+  echo "$unformatted"
+  echo "self-check: $(wc -l <<<"$unformatted" | tr -d ' ') web file(s) aren't formatted; run"     "\"pnpm exec prettier --write --end-of-line auto\" on them." >&2
+fi
 if [[ -n "$long_lines" ]]; then
   echo "$long_lines"
   echo "self-check: $(wc -l <<<"$long_lines" | tr -d ' ') added line(s) over the CS-31 limit; wrap them." >&2
@@ -191,8 +213,8 @@ if [[ -n "$hidden_characters" ]]; then
   echo "self-check: $(wc -l <<<"$hidden_characters" | tr -d ' ') added line(s) hold a hidden control or bidi" \
     "character; write each as an escape." >&2
 fi
-if [[ -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" ]]; then
+if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" ]]; then
   exit 1
 fi
-echo "self-check: no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
+echo "self-check: every web file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
   "holds a hidden character."

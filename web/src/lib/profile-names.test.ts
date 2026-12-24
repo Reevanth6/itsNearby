@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { shopTitleOf } from "./profile-names";
 
-// Whose page it is (DEC-084). The cases are the API's own (`BranchNamesTests`), so that a shop's page
-// and its search card say the same name.
+// Whose page it is (DEC-084). The cases are the API's own (`BranchNamesTests`), so that a shop's
+// page and its search card say the same name.
 
 const branch = (
   businessName: string,
