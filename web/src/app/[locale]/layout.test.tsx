@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
+import { BRAND_NAME } from "@/lib/brand";
 import { expectNotFound } from "@/test/expect-not-found";
 import LocaleLayout, { dynamicParams, generateMetadata, generateStaticParams } from "./layout";
 
@@ -48,7 +49,7 @@ describe("customer root layout", () => {
   it("uses translated title and description", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: "kn" }) });
 
-    expect(metadata.title).toBe("itsNearby");
+    expect(metadata.title).toBe(BRAND_NAME);
     expect(metadata.description).toBe("ಬೆಂಗಳೂರಿನಲ್ಲಿ ನಿಮ್ಮ ಹತ್ತಿರದ ಉತ್ಪನ್ನಗಳು, ಅಂಗಡಿಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ಹುಡುಕಿ");
   });
 

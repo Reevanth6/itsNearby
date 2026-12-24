@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import BusinessProfilePage from "@/app/(console)/provider/b/[businessId]/profile/page";
 import type { CategoryDetail, Lookup } from "@/lib/api";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { ProviderBusiness } from "@/lib/provider-api";
 import { aBusiness } from "./fixtures";
 import { ProviderLocaleProvider } from "./ProviderLocale";
@@ -66,7 +67,7 @@ describe("ProfilePage", () => {
     );
     expect(screen.getByRole("region", { name: "Is your business open?" })).toBeVisible();
     expect(taxonomy.getCategory).toHaveBeenCalledWith("category-2", "en");
-    expect(document.title).toBe("Business profile – Meera Tailors – itsNearby");
+    expect(document.title).toBe(`Business profile – Meera Tailors – ${BRAND_NAME}`);
   });
 
   it("asks for nothing when there are no categories", async () => {

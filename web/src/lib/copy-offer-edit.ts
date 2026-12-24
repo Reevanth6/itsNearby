@@ -2,9 +2,11 @@
 // `wp.offer.edit.*` and the few list and form keys the edit adds. The words are the UX review's
 // (§43.10); the Kannada are drafts under DEC-031 until a fluent reader confirms them (ST-106).
 
+import { BRAND_NAME } from "./brand";
+
 export const englishOfferEdit = {
   "wp.offer.edit.title": "Edit {title}",
-  "wp.offer.edit.pageTitle": "Edit a product or service – {branch} – {business} – itsNearby",
+  "wp.offer.edit.pageTitle": `Edit a product or service – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.edit.notFound": "This product or service wasn't found. It may have been deleted.",
   "wp.offer.edit.readFailed": "We couldn't load this product or service. Try again.",
   "wp.offer.kind.is": "Kind: {kind}",
@@ -120,7 +122,7 @@ export type OfferEditCopyKey = keyof typeof englishOfferEdit;
 export const kannadaOfferEdit: Record<OfferEditCopyKey, string> = {
   "wp.offer.edit.title": "{title} ತಿದ್ದಿ",
   "wp.offer.edit.pageTitle":
-    "ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಯನ್ನು ತಿದ್ದಿ – {branch} – {business} – itsNearby",
+    `ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಯನ್ನು ತಿದ್ದಿ – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.edit.notFound": "ಈ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸಿಗಲಿಲ್ಲ. ಅದನ್ನು ಅಳಿಸಿರಬಹುದು.",
   "wp.offer.edit.readFailed": "ಈ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಯನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "wp.offer.kind.is": "ಬಗೆ: {kind}",

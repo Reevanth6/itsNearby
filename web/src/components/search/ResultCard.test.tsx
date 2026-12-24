@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { Locale } from "@/lib/i18n";
 import { searchPageOf } from "@/lib/search-answer";
 import { offerCard, potentialSellerCard, providerCard, searchAnswer } from "@/test/search";
@@ -35,7 +36,7 @@ describe("an offer", () => {
     expect(card).toHaveTextContent("Crompton · Hill Briz · Fans");
     expect(card).toHaveTextContent("₹1,899 · Confirmed yesterday");
     expect(card).toHaveTextContent("In stock · Confirmed yesterday");
-    expect(card).toHaveTextContent("4.3 out of 5, itsNearby reviews: 27");
+    expect(card).toHaveTextContent(`4.3 out of 5, ${BRAND_NAME} reviews: 27`);
     // 08:00 UTC, as a clock in Bengaluru shows it.
     expect(screen.getAllByTitle(/^9 Dec 2026, 1:30.pm$/i)).toHaveLength(2);
   });

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClaimStatusPage from "@/app/(console)/provider/claims/[claimId]/page";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { AppealBody, Claim, ClaimsOutcome } from "@/lib/claims-api";
 import { aClaim, anEvidence } from "../claim-fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
@@ -131,7 +132,7 @@ describe("reading the claim", () => {
     ];
     await renderPage(aClaim({ status: "SUBMITTED", history }));
     expect(screen.getByText("Status: Submitted – waiting for review")).toBeVisible();
-    expect(document.title).toBe("Your claim – Lakshmi Stores – itsNearby");
+    expect(document.title).toBe(`Your claim – Lakshmi Stores – ${BRAND_NAME}`);
     const items = within(screen.getByRole("region", { name: "What happened" })).getAllByRole(
       "listitem",
     );

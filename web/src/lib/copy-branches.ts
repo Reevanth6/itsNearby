@@ -3,6 +3,8 @@
 // missing Kannada key fails the type check (NFR-11.4). Kannada strings are drafts under DEC-031
 // until a fluent reader confirms them (ST-106).
 
+import { BRAND_NAME } from "./brand";
+
 export const englishBranches = {
   "wp.branches.title": "Branches",
   "wp.branches.add": "Add branch",
@@ -83,7 +85,7 @@ export const englishBranches = {
   "wp.branch.changedElsewhere":
     "Someone else changed this branch while you were editing this section. Save to replace it " +
     "with what you typed, or reload to see theirs.",
-  "wp.branch.pageTitle": "{branch} – {business} – itsNearby",
+  "wp.branch.pageTitle": `{branch} – {business} – ${BRAND_NAME}`,
   "wp.error.required": "Enter this.",
   "wp.error.pincode": "Enter a Bengaluru pincode (560xxx or 562xxx).",
   "wp.error.nameLength": "Use 2 to {max} characters.",
@@ -181,7 +183,7 @@ export const kannadaBranches: Record<BranchesCopyKey, string> = {
   "wp.branch.changedElsewhere":
     "ನೀವು ಈ ಭಾಗವನ್ನು ಬದಲಿಸುತ್ತಿದ್ದಾಗ ಬೇರೆಯವರು ಈ ಶಾಖೆಯನ್ನು ಬದಲಿಸಿದ್ದಾರೆ. ನೀವು " +
     "ಟೈಪ್ ಮಾಡಿದ್ದನ್ನು ಉಳಿಸಿ, ಅಥವಾ ಅವರದನ್ನು ನೋಡಲು ಮರುಲೋಡ್ ಮಾಡಿ.",
-  "wp.branch.pageTitle": "{branch} – {business} – itsNearby",
+  "wp.branch.pageTitle": `{branch} – {business} – ${BRAND_NAME}`,
   "wp.error.required": "ಇದನ್ನು ನಮೂದಿಸಿ.",
   "wp.error.pincode": "ಬೆಂಗಳೂರಿನ ಪಿನ್‌ಕೋಡ್ ನಮೂದಿಸಿ (560xxx ಅಥವಾ 562xxx).",
   "wp.error.nameLength": "2 ರಿಂದ {max} ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ.",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BRAND_NAME } from "@/lib/brand";
 import { requireEnglish } from "@/lib/legal-route";
 import { GrievanceForm } from "./GrievanceForm";
 import { RestoreSession } from "./RestoreSession";
@@ -9,7 +10,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 // The form is for people, not crawlers (02 §4.1); the legal pages are the indexable ones.
 export const metadata: Metadata = {
-  title: "Raise or check a grievance · itsNearby",
+  title: `Raise or check a grievance · ${BRAND_NAME}`,
   robots: { index: false, follow: true },
 };
 

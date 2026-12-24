@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import { searchPageOf } from "@/lib/search-answer";
 import { expectNotFound } from "@/test/expect-not-found";
 import { offerCard, providerCard, searchAnswer } from "@/test/search";
@@ -105,7 +106,7 @@ describe("the city page (SCR-WC-03)", () => {
 
   it("gives its metadata", async () => {
     expect(await cityMetadata(cityParams("kn"))).toMatchObject({
-      title: "ಬೆಂಗಳೂರಿನಲ್ಲಿ Plumbing | itsNearby",
+      title: `ಬೆಂಗಳೂರಿನಲ್ಲಿ Plumbing | ${BRAND_NAME}`,
       alternates: { canonical: "/kn/c/plumbing" },
       robots: { index: false, follow: true },
     });

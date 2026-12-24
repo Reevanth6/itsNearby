@@ -5,11 +5,13 @@
 // (ST-106). Prettier counts Kannada's vowel signs as no width and would join lines over 100
 // characters (CS-31), so the Kannada table is wrapped by hand and left to Prettier unformatted.
 
+import { BRAND_NAME } from "./brand";
+
 export const englishBranchHours = {
   "wp.branch.moreLabel": "This branch's hours and status",
   "wp.branch.hoursLink": "Hours and holidays",
   "wp.branch.statusLink": "Live status",
-  "wp.hours.pageTitle": "Hours – {branch} – {business} – itsNearby",
+  "wp.hours.pageTitle": `Hours – {branch} – {business} – ${BRAND_NAME}`,
   "wp.hours.title": "Hours and holidays",
   "wp.hours.back": "Back to {branch}",
   "wp.hours.kind.OPENING": "Opening hours",
@@ -90,7 +92,7 @@ export const englishBranchHours = {
   "wp.special.result.refused": "It was refused.",
   "wp.special.result.view": "View {branch}",
   "wp.special.result.retry": "Try again for these",
-  "wp.status.pageTitle": "Live status – {branch} – {business} – itsNearby",
+  "wp.status.pageTitle": `Live status – {branch} – {business} – ${BRAND_NAME}`,
   "wp.status.title": "Live status",
   "wp.status.none": "No live status set. Customers see your hours only.",
   "wp.status.current": "Showing: {status}, until {time}",
@@ -125,7 +127,7 @@ export const kannadaBranchHours: Record<BranchHoursCopyKey, string> = {
   "wp.branch.moreLabel": "ಈ ಶಾಖೆಯ ಸಮಯ ಮತ್ತು ಸ್ಥಿತಿ",
   "wp.branch.hoursLink": "ಸಮಯ ಮತ್ತು ರಜೆಗಳು",
   "wp.branch.statusLink": "ಲೈವ್ ಸ್ಥಿತಿ",
-  "wp.hours.pageTitle": "ಸಮಯ – {branch} – {business} – itsNearby",
+  "wp.hours.pageTitle": `ಸಮಯ – {branch} – {business} – ${BRAND_NAME}`,
   "wp.hours.title": "ಸಮಯ ಮತ್ತು ರಜೆಗಳು",
   "wp.hours.back": "{branch}ಗೆ ಹಿಂತಿರುಗಿ",
   "wp.hours.kind.OPENING": "ತೆರೆಯುವ ಸಮಯ",
@@ -210,7 +212,7 @@ export const kannadaBranchHours: Record<BranchHoursCopyKey, string> = {
   "wp.special.result.refused": "ಇದನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ.",
   "wp.special.result.view": "{branch} ನೋಡಿ",
   "wp.special.result.retry": "ಇವುಗಳಿಗೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
-  "wp.status.pageTitle": "ಲೈವ್ ಸ್ಥಿತಿ – {branch} – {business} – itsNearby",
+  "wp.status.pageTitle": `ಲೈವ್ ಸ್ಥಿತಿ – {branch} – {business} – ${BRAND_NAME}`,
   "wp.status.title": "ಲೈವ್ ಸ್ಥಿತಿ",
   "wp.status.none": "ಲೈವ್ ಸ್ಥಿತಿ ಹೊಂದಿಸಿಲ್ಲ. ಗ್ರಾಹಕರು ನಿಮ್ಮ ಸಮಯವನ್ನು ಮಾತ್ರ ನೋಡುತ್ತಾರೆ.",
   "wp.status.current": "ತೋರಿಸುತ್ತಿದೆ: {status}, {time}ವರೆಗೆ",

@@ -2,6 +2,8 @@
 // merged into `tp()`'s dictionaries by copy-provider.ts. Kannada strings are drafts under DEC-031
 // until a fluent reader confirms them (ST-106).
 
+import { BRAND_NAME } from "./brand";
+
 export const englishClaims = {
   "wp.onb.title": "Create or claim your business",
   "wp.onb.steps": "Steps",
@@ -78,7 +80,7 @@ export const englishClaims = {
   "wp.claim.reason.MISMATCH": "The details in your documents don't match this business.",
   "wp.claim.reason.SUSPECTED_FRAUD": "We couldn't confirm that these documents are genuine.",
   "wp.claim.reason.DUPLICATE":
-    "This business is already listed on itsNearby. Search for it and claim that listing.",
+    `This business is already listed on ${BRAND_NAME}. ` + "Search for it and claim that listing.",
   "wp.claim.reason.OTHER": "See the message from our team below.",
   "wp.claim.findListing": "Find the listing",
   "wp.claim.reason.CONFLICT_RESOLVED":
@@ -295,7 +297,7 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.reason.MISMATCH": "ನಿಮ್ಮ ದಾಖಲೆಗಳಲ್ಲಿನ ವಿವರಗಳು ಈ ವ್ಯಾಪಾರಕ್ಕೆ ಹೊಂದುತ್ತಿಲ್ಲ.",
   "wp.claim.reason.SUSPECTED_FRAUD": "ಈ ದಾಖಲೆಗಳು ಅಸಲಿ ಎಂದು ನಮಗೆ ದೃಢಪಡಿಸಲು ಆಗಲಿಲ್ಲ.",
   "wp.claim.reason.DUPLICATE":
-    "ಈ ವ್ಯಾಪಾರ ಈಗಾಗಲೇ itsNearby ನಲ್ಲಿದೆ. ಅದನ್ನು ಹುಡುಕಿ, ಆ ಪಟ್ಟಿಯನ್ನು ಕ್ಲೇಮ್ ಮಾಡಿ.",
+    `ಈ ವ್ಯಾಪಾರ ಈಗಾಗಲೇ ${BRAND_NAME} ನಲ್ಲಿದೆ. ಅದನ್ನು ಹುಡುಕಿ, ಆ ಪಟ್ಟಿಯನ್ನು ಕ್ಲೇಮ್ ಮಾಡಿ.`,
   "wp.claim.reason.OTHER": "ಕೆಳಗಿನ ನಮ್ಮ ತಂಡದ ಸಂದೇಶ ನೋಡಿ.",
   "wp.claim.findListing": "ಪಟ್ಟಿಯನ್ನು ಹುಡುಕಿ",
   "wp.claim.reason.CONFLICT_RESOLVED":

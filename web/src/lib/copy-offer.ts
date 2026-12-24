@@ -3,12 +3,15 @@
 // reader confirms them (ST-106). Stock words are the list's (`wp.catalog.stock.*`, DEC-065), and
 // price words the customer site's (`trust.*`, D-E17).
 
+import { BRAND_NAME } from "./brand";
+
 export const englishOffer = {
   "wp.offer.new.title": "Add a product or service",
-  "wp.offer.new.pageTitle": "Add a product or service – {branch} – {business} – itsNearby",
+  "wp.offer.new.pageTitle": `Add a product or service – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.new.unverified": "Until your business is verified, you can't add products or services.",
   "wp.offer.new.notManaged":
-    "Your business isn't managed by its owner on itsNearby right now, so products and services " +
+    `Your business isn't managed by its owner on ${BRAND_NAME} right now, so products and ` +
+    "services " +
     "can't be added.",
   "wp.offer.new.noRole": "You can see this branch's products and services, but not add them.",
   "wp.offer.category.legend": "Category",
@@ -159,12 +162,12 @@ export type OfferCopyKey = keyof typeof englishOffer;
 // prettier-ignore
 export const kannadaOffer: Record<OfferCopyKey, string> = {
   "wp.offer.new.title": "ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ",
-  "wp.offer.new.pageTitle": "ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ – {branch} – {business} – itsNearby",
+  "wp.offer.new.pageTitle": `ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.new.unverified":
     "ನಿಮ್ಮ ವ್ಯಾಪಾರ ಪರಿಶೀಲನೆಯಾಗುವವರೆಗೆ " +
     "ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆಗಳನ್ನು ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ.",
   "wp.offer.new.notManaged":
-    "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ itsNearby ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು " +
+    `ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ ${BRAND_NAME} ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ` +
     "ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ಉತ್ಪನ್ನ ಅಥವಾ " +
     "ಸೇವೆಗಳನ್ನು ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ.",
   "wp.offer.new.noRole":

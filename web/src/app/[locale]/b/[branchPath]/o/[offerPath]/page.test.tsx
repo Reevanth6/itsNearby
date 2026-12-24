@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { OfferCategory } from "@/lib/offer-category";
 import type { OfferDetail } from "@/lib/offer-detail";
 import type { PublicBranch } from "@/lib/profile-api";
@@ -174,7 +175,7 @@ describe("one product or service", () => {
     expect(screen.queryByText(/stock/i)).toBeNull();
     expect(screen.queryByText("Verified business")).toBeNull();
     expect((await generateMetadata(props())).title).toBe(
-      "Ceiling fan at Sharma Hardware | itsNearby",
+      `Ceiling fan at Sharma Hardware | ${BRAND_NAME}`,
     );
   });
 
@@ -223,7 +224,7 @@ describe("a business that isn't selling as usual", () => {
     branchIs({ managementStatus: "UNMANAGED" });
     offerIs({ price: { ...apiOfferDetail().price, freshness: "STALE" }, stock: undefined });
     await show();
-    expect(screen.getByText(/isn't currently managed on itsNearby/)).toBeVisible();
+    expect(screen.getByText(new RegExp(`isn't currently managed on ${BRAND_NAME}`))).toBeVisible();
     expect(screen.getByRole("article")).toHaveTextContent("Last confirmed price (13 Dec 2026)");
   });
 
@@ -274,7 +275,7 @@ describe("its address (UX-WEB-02, AC-8)", () => {
 
   it("is the same in both languages, and in its title and links", async () => {
     expect(await generateMetadata(props({ locale: "kn" }))).toMatchObject({
-      title: "Ceiling fan – Sharma Hardware, Jayanagar | itsNearby",
+      title: `Ceiling fan – Sharma Hardware, Jayanagar | ${BRAND_NAME}`,
       alternates: {
         canonical: `/kn${canonical}`,
         languages: { "en-IN": `/en${canonical}`, "kn-IN": `/kn${canonical}` },
@@ -282,7 +283,7 @@ describe("its address (UX-WEB-02, AC-8)", () => {
       robots: { index: true, follow: true },
     });
     expect((await generateMetadata(props())).description).toBe(
-      "₹2,499 at Sharma Hardware. Call or get directions on itsNearby.",
+      `₹2,499 at Sharma Hardware. Call or get directions on ${BRAND_NAME}.`,
     );
   });
 });

@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { GrievanceCategory } from "@/lib/grievance-api";
 
 // English copy of the grievance page: English only in R0 (Kannada deferred, DEC-047 Q1).
@@ -32,7 +33,7 @@ export function formatDue(iso: string): string {
 export function problemText(error: unknown, notFound: string): string {
   if (!(error instanceof ApiError)) return "Something went wrong. Please try again.";
   if (error.status === 0)
-    return "We couldn't reach itsNearby. Check your connection and try again.";
+    return `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`;
   if (error.status === 404) return notFound;
   if (error.status === 429) return `Too many tries for now. Please try again ${waitText(error)}.`;
   if (error.status === 400) return "Please check the details and try again.";

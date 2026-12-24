@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { restoreSession, useSession } from "@/lib/auth";
+import { AUTHENTICATOR_ENTRY } from "@/lib/brand";
 import { signInHref } from "@/lib/returnTo";
 import { authenticatorHref, safeAdminReturn, verify } from "@/lib/staff-factor";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
@@ -45,7 +46,9 @@ export function AuthenticatorScreen() {
     );
   return (
     <>
-      <p>Open your authenticator app and enter the 6-digit code it shows for itsNearby.</p>
+      <p>
+        Open your authenticator app and enter the 6-digit code it shows for {AUTHENTICATOR_ENTRY}.
+      </p>
       <CodeForm
         label="Authenticator code"
         submitLabel="Continue"

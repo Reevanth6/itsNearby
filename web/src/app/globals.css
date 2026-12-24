@@ -1,24 +1,57 @@
+/* The StepNear look (ST-097, DEC-081; Docs/design/ST-097-ux-revision.md): tokens, then every
+   control's base. Amber is a ground for ink, never a text colour: on white it is 1.8:1. */
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/inter-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* The rupee sign alone: Inter keeps it in an 85 kB file that every price would fetch. */
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/inter-rupee.woff2") format("woff2");
+  unicode-range: U+20B9;
+}
+
 :root {
+  color-scheme: light dark;
+  --canvas: #f7f8fa;
   --bg: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #5f6368;
-  --accent: #0b6e4f;
-  --card: #f5f7f6;
-  --error: #b3261e;
-  --on-accent: #ffffff;
-  font-family: system-ui, "Noto Sans Kannada", sans-serif;
+  --fg: #0f141e;
+  --muted: #4a5260;
+  --sunken: #eef0f4;
+  --hairline: #e6e9ee;
+  --edge: #7e8794;
+  --accent: #ffb300;
+  --accent-pressed: #e6a100;
+  --on-accent: #0f141e;
+  --verified: #7a5500;
+  --verified-ground: #fff8e1;
+  --error: #b71c1c;
+  --shadow: 0 1px 2px rgb(15 20 30 / 4%), 0 6px 18px rgb(15 20 30 / 6%);
+  font-family: Inter, system-ui, "Noto Sans Kannada", sans-serif;
+  line-height: 1.45;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121212;
-    --fg: #ececec;
-    --muted: #a0a4a8;
-    --accent: #4cc39a;
-    --card: #1e1e1e;
-    --error: #f2b8b5;
-    /* Dark text on the light dark-mode accent: white would be about 2.2:1 (NFR-11.1). */
-    --on-accent: #0b1f17;
+    --canvas: #0f141e;
+    --bg: #1a2130;
+    --fg: #f3f5f8;
+    --muted: #b3bbc8;
+    --sunken: #262f41;
+    --hairline: #2f394c;
+    --edge: #8791a1;
+    --accent-pressed: #ffc233;
+    --verified: #ffd46b;
+    --verified-ground: #3a2f12;
+    --error: #ffb4ab;
+    --shadow: none;
   }
 }
 
@@ -27,7 +60,7 @@
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--fg);
   /* A name of one long word breaks rather than run past a 360 px screen at 200 % text (#181). */
   overflow-wrap: break-word;
@@ -37,8 +70,69 @@ main {
   margin: 0 auto;
   padding: 24px 16px;
 }
+:where(h1, h2, h3) {
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+}
+:where(h1) {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+:where(h2) {
+  font-size: 1.25rem;
+}
+:where(h3) {
+  font-size: 1.0625rem;
+}
 a {
-  color: var(--accent);
+  color: var(--fg);
+  text-underline-offset: 3px;
+}
+/* Every control's base, with no weight of its own (`:where`), so any rule below still wins. */
+:where(button:not(.link, .offer-summary-link)) {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+:where(button[type="submit"]:not(.link, .offer-summary-link, .secondary)) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+:where(button[type="submit"]:not(.link, .offer-summary-link, .secondary)):hover:enabled {
+  border-color: var(--accent-pressed);
+  background: var(--accent-pressed);
+}
+:where(button:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--fg);
+}
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 .search {
   display: flex;
@@ -49,16 +143,17 @@ a {
   flex: 1;
   padding: 12px;
   font-size: 16px;
-  border: 1px solid var(--muted);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
 }
 .search button {
   padding: 12px 20px;
   font-size: 16px;
+  font-weight: 700;
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -77,8 +172,8 @@ a {
   z-index: 10;
   margin-top: 4px;
   padding: 4px 0;
-  border: 1px solid var(--muted);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--bg);
   box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
 }
@@ -95,10 +190,10 @@ a {
 }
 .suggestions .option:hover,
 .suggestions .option[aria-selected="true"] {
-  background: var(--card);
+  background: var(--sunken);
 }
 .suggestions .option[aria-selected="true"] {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--fg);
   outline-offset: -2px;
 }
 .recent-searches .choices {
@@ -113,9 +208,9 @@ a {
   min-height: 48px;
   padding: 8px 16px;
   font: inherit;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--edge);
   border-radius: 24px;
-  background: var(--card);
+  background: var(--sunken);
   color: var(--fg);
   cursor: pointer;
 }
@@ -130,15 +225,23 @@ a {
   list-style: none;
 }
 .card {
-  background: var(--card);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
 }
 /* The whole tile is the link, at least 48 px tall (NFR-11.1). */
 .card > a {
   display: flex;
   align-items: center;
-  min-height: 48px;
+  min-height: 64px;
   padding: 16px;
+  border-radius: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.card:hover {
+  border-color: var(--edge);
 }
 .breadcrumb {
   display: flex;
@@ -168,7 +271,32 @@ header.top {
   /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). */
   flex-wrap: wrap;
   gap: 0 12px;
+  padding: 8px 0;
   overflow-wrap: anywhere;
+  background: var(--bg);
+  box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax);
+}
+main:has(> header.top) {
+  padding-top: 0;
+}
+/* The logo: the pin, then the drawn wordmark, whose "Step" follows the text's colour. */
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.brand-pin {
+  width: 27px;
+  height: 36px;
+  background: url("/brand/pin.svg") center / contain no-repeat;
+}
+.brand-logo svg {
+  width: auto;
+  height: 23px;
+}
+.brand-near {
+  fill: var(--accent);
 }
 /* Touch targets of at least 48 px (NFR-11.1). */
 header.top .brand {
@@ -193,8 +321,8 @@ header.top nav button.link {
   width: 100%;
   padding: 12px;
   font-size: 16px;
-  border: 1px solid var(--muted);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
 }
@@ -216,15 +344,16 @@ header.top nav button.link {
 .signin button {
   padding: 12px 20px;
   font-size: 16px;
+  font-weight: 700;
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--accent);
   color: var(--on-accent);
 }
 .signin button.secondary {
   background: transparent;
-  color: var(--accent);
-  border: 1px solid var(--accent);
+  color: var(--fg);
+  border: 1px solid var(--edge);
 }
 .signin button:disabled {
   opacity: 0.6;
@@ -236,7 +365,7 @@ button.link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--fg);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -250,9 +379,9 @@ button.link {
   min-height: 48px;
   padding: 8px 16px;
   font: inherit;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--edge);
   border-radius: 24px;
-  background: var(--card);
+  background: var(--sunken);
   color: var(--fg);
   cursor: pointer;
 }
@@ -267,8 +396,10 @@ button.link {
   gap: 16px;
   margin-top: 12px;
   padding: 16px;
-  border-radius: 10px;
-  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
 }
 .location-picker h2,
 .location-picker h3 {
@@ -283,8 +414,8 @@ button.link {
   min-height: 48px;
   padding: 12px;
   font-size: 16px;
-  border: 1px solid var(--muted);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
 }
@@ -292,8 +423,8 @@ button.link {
   min-height: 48px;
   padding: 8px 16px;
   font: inherit;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
   cursor: pointer;
@@ -381,7 +512,7 @@ table.report caption {
 table.report th,
 table.report td {
   padding: 8px;
-  border-bottom: 1px solid var(--card);
+  border-bottom: 1px solid var(--hairline);
   text-align: start;
 }
 
@@ -436,8 +567,10 @@ table.report td {
 }
 .result {
   padding: 16px;
-  border-radius: 10px;
-  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
   overflow-wrap: anywhere;
 }
 .result h3,
@@ -455,7 +588,7 @@ table.report td {
 .result .labels li {
   padding: 2px 10px;
   font-size: 0.875rem;
-  border: 1px solid var(--muted);
+  border: 1px solid var(--edge);
   border-radius: 12px;
 }
 /* The title links to the profile (ST-042); the link fills a 48 px row for touch (NFR-11.1). */
@@ -478,11 +611,16 @@ table.report td {
   align-items: center;
   min-height: 48px;
   padding: 8px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 24px;
-  color: var(--accent);
-  font-weight: 600;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--fg);
+  font-weight: 700;
   text-decoration: none;
+}
+.result .card-actions .action:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .result .card-actions .action:focus-visible {
   outline: 2px solid var(--fg);
@@ -508,7 +646,7 @@ table.report td {
   display: block;
   height: 16px;
   margin-bottom: 8px;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--muted);
   opacity: 0.25;
 }
@@ -534,7 +672,7 @@ main > button.secondary {
   min-height: 48px;
   padding: 8px 16px;
   font: inherit;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--edge);
   border-radius: 24px;
   background: var(--bg);
   color: var(--fg);
@@ -542,8 +680,9 @@ main > button.secondary {
 }
 /* Chosen: filled and bold, so colour isn't the only sign (UX-DS-01). */
 .choice-row button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
   font-weight: 700;
 }
 .notice button:disabled {
@@ -554,14 +693,14 @@ main > button.secondary {
   margin: 12px 0;
   padding: 12px 16px;
   border-inline-start: 4px solid var(--accent);
-  background: var(--card);
+  background: var(--sunken);
 }
 /* ST-053 e3a (E3-UX-B8): a group changed elsewhere stands out like a notice, in words first. */
 .offer-flag {
   margin: 12px 0;
   padding: 12px 16px;
   border: 2px solid var(--error);
-  background: var(--card);
+  background: var(--sunken);
 }
 .offer-flag > p:first-child {
   font-weight: 700;
@@ -596,8 +735,8 @@ main > button.secondary {
   min-height: 48px;
   padding: 8px 12px;
   font: inherit;
-  border: 1px solid var(--muted);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--fg);
 }
@@ -612,7 +751,7 @@ main > button.secondary {
   position: relative;
   overflow: hidden;
   margin: 8px 0;
-  border: 1px solid #767676;
+  border: 1px solid var(--edge);
 }
 .evidence-frame img {
   display: block;
@@ -663,8 +802,8 @@ html:lang(kn) {
 /* A page's shape before the session and its language are known: no words (design §20 U1). */
 .provider-skeleton {
   min-height: 12rem;
-  border-radius: 8px;
-  background: var(--card);
+  border-radius: 12px;
+  background: var(--sunken);
 }
 
 /* Inside the viewport at 320 px, long Kannada words included (WCAG 1.4.10, UX §26 U21). */
@@ -782,7 +921,7 @@ html:lang(kn) {
   padding: 0.5rem;
   text-align: start;
   vertical-align: top;
-  border-block-end: 1px solid #ddd;
+  border-block-end: 1px solid var(--hairline);
 }
 
 .branch-table td a {
@@ -803,7 +942,7 @@ html:lang(kn) {
   .branch-table tr {
     display: block;
     padding-block: 0.5rem;
-    border-block-end: 1px solid #ddd;
+    border-block-end: 1px solid var(--hairline);
   }
 
   .branch-table td {
@@ -872,8 +1011,8 @@ html:lang(kn) {
 .offer-batch,
 .offer-choices,
 .offer-days {
-  border: 1px solid var(--muted);
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   margin-block: 1rem;
   padding: 0.5rem 1rem 1rem;
   /* E3-UX18: a fieldset is as wide as its widest content by default, which at 200 % text in
@@ -959,7 +1098,7 @@ html:lang(kn) {
 .offer-summary,
 .offer-unknown {
   border: 2px solid var(--error);
-  border-radius: 8px;
+  border-radius: 12px;
   margin-block: 1rem;
   padding: 0.5rem 1rem;
 }

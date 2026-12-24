@@ -10,6 +10,7 @@ import { isKannadaOffered, isOfferedLocale, offeredLocales } from "@/lib/offered
 import { pageAlternates } from "@/lib/site";
 import { urlsetXml } from "@/lib/sitemap-xml";
 import { config, middleware } from "@/middleware";
+import { BRAND_NAME } from "./brand";
 
 // ST-096 (DEC-071): what ships. English is the only language linked, redirected to, pre-rendered
 // and indexed, and an old Kannada link opens its English page. The other tests offer both
@@ -90,7 +91,7 @@ describe("what a page shows and tells search engines", () => {
   it("the customer header has no language switch", () => {
     render(<SiteHeader locale="en" path="/search" />);
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "itsNearby",
+      BRAND_NAME,
       "For businesses",
       "Sign in",
     ]);

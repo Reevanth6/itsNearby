@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OverviewPage from "@/app/(console)/provider/b/[businessId]/page";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { ClaimsOutcome, ClaimSummary } from "@/lib/claims-api";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { aClaimSummary } from "./claim-fixtures";
@@ -70,7 +71,7 @@ describe("Overview", () => {
     expect(screen.getByRole("region", { name: "Your listing is free forever" })).toBeVisible();
     expect(screen.queryByRole("note")).toBeNull();
     expect(api.readBusinessBranches).toHaveBeenCalledWith("business-1", "en");
-    expect(document.title).toBe("Overview – Meera Tailors – itsNearby");
+    expect(document.title).toBe(`Overview – Meera Tailors – ${BRAND_NAME}`);
     expect(screen.queryByRole("link", { name: "Contact support" })).toBeNull();
   });
 

@@ -880,6 +880,20 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
+### ST-097 the StepNear look (slice 1 on `st-097-ux-revision`, 2026-12-24)
+
+- **The name on the web is `BRAND_NAME` (`web/src/lib/brand.ts`)**; a test fails if it is typed anywhere else. The drawn
+  wordmark in `BrandLogo.tsx` changes with it. Browser tests may import it too: it is a plain constant.
+- **Still itsNearby, until the name is final:** Android; the API's "covers Bengaluru for now"; the WhatsApp message (none is
+  registered yet); and the entry in a staff member's authenticator app (`Totp.Issuer`, `AUTHENTICATOR_ENTRY` on the web),
+  where a new name would leave the entries people already have under the old one.
+- **`pin.svg` changes its edge in dark mode by itself.** Seen in Chromium only; look at it on an iPhone.
+- **Every control has a base style** in `globals.css`, written in `:where()` so that any class wins over it. A submit
+  button is amber by itself; give a second one the class `secondary`.
+- **Amber is never a text colour**: 1.8:1 on white. Links and focus rings are ink.
+- **`inter-rupee.woff2` holds one sign.** Inter keeps ₹ in an 85 kB file that every page with a price would load. Another
+  sign outside `inter-latin.woff2` falls back to the system's font.
+
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 
 ### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)

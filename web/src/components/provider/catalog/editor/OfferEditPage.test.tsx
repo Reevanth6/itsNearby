@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { OfferCategoryRead } from "@/lib/offer-category";
 import type { OfferOutcome, ProviderOffer, Written } from "@/lib/offers-api";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
@@ -91,7 +92,8 @@ describe("the edit page's gate and reads", () => {
     expect(button("Save changes")).toBeVisible();
     // S-110: the page title names no offer and no SKU.
     expect(document.title).toBe(
-      "Edit a product or service – \u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – itsNearby",
+      "Edit a product or service – " +
+        `\u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – ${BRAND_NAME}`,
     );
     expect(document.title).not.toMatch(/Ceiling|FAN-1200/);
   });

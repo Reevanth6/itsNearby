@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
 import type { BranchSchedule, HoursAnswer, RegularHours } from "@/lib/branch-hours-api";
 import type { BranchOutcome } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import { aSchedule, hours } from "./hours-fixtures";
 import { HoursPage } from "./HoursPage";
@@ -325,7 +326,7 @@ describe("saving a kind's week", () => {
     await click("Save Opening hours");
     expect(
       within(region()).getByText(
-        "We couldn't reach itsNearby. Check your connection and try again.",
+        `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
       ),
     ).toBeVisible();
   });

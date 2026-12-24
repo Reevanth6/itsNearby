@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
+import { BRAND_NAME } from "@/lib/brand";
 import { getLegalPolicies, policyOf } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
 
@@ -12,7 +13,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Terms of Use · itsNearby",
+  title: `Terms of Use · ${BRAND_NAME}`,
   alternates: { canonical: "/en/legal/terms" },
 };
 
@@ -25,9 +26,9 @@ export default async function TermsPage({ params }: PageProps) {
 
   return (
     <LegalDocument title="Terms of Use" policy={found && policyOf(found, "TERMS")}>
-      <h2>What itsNearby is</h2>
+      <h2>What {BRAND_NAME} is</h2>
       <p>
-        itsNearby helps people in Bengaluru find products, shops and services near them. It is a
+        {BRAND_NAME} helps people in Bengaluru find products, shops and services near them. It is a
         directory: we do not sell, deliver, book or take payment for anything. Any deal you make is
         between you and the business.
       </p>

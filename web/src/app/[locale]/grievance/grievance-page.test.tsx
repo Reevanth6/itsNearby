@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { GrievanceReceipt, GrievanceStatus } from "@/lib/grievance-api";
 import { expectNotFound } from "@/test/expect-not-found";
 import { formatDue, problemText } from "./grievance-copy";
@@ -156,7 +157,7 @@ describe("grievance form", () => {
     fill({ category: "PRIVACY", description, email: "me@example.com" });
 
     send();
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(`We couldn't reach ${BRAND_NAME}.`);
     send();
     await waitFor(() => expect(api.raiseGrievance).toHaveBeenCalledTimes(2));
     fill({ email: "other@example.com" });

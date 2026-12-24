@@ -9,6 +9,7 @@ import type {
   NewBranch,
   ProviderBranch,
 } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { ShopFixOutcome } from "@/lib/shop-fix";
 import { aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
@@ -118,7 +119,7 @@ describe("AddBranch", () => {
   it("AC-c2: adds a shop from the GPS fix taken on the tap, at full precision", async () => {
     gps.takeShopFix.mockResolvedValue(fixed(12));
     await renderPage();
-    expect(document.title).toBe("Add branch – Meera Tailors – itsNearby");
+    expect(document.title).toBe(`Add branch – Meera Tailors – ${BRAND_NAME}`);
     await fillShop();
     expect(gps.takeShopFix).not.toHaveBeenCalled();
     await click("I'm at my shop now – use my location");

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Challenge } from "@/lib/auth";
+import { AUTHENTICATOR_ENTRY, BRAND_NAME } from "@/lib/brand";
 import type { CodeOutcome, EnrolOutcome } from "@/lib/staff-factor";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 
@@ -29,7 +30,7 @@ const challenge: Challenge = {
 };
 const enrolment = {
   secret: "JBSWY3DPEHPK3PXPJBSWY3DP",
-  otpauthUri: "otpauth://totp/itsNearby:staff",
+  otpauthUri: `otpauth://totp/${AUTHENTICATOR_ENTRY}:staff`,
 };
 
 const onVerified = vi.fn();
@@ -123,8 +124,8 @@ describe("setting up an authenticator app", () => {
     ],
     [new ApiError(429, "rate_limited", 30), "Too many attempts. Try again in a few minutes."],
     [new ApiError(401, "unauthenticated", null), "Your session has ended. Sign in again."],
-    [new ApiError(500, "internal", null), "We couldn't reach itsNearby."],
-    [new TypeError("boom"), "We couldn't reach itsNearby."],
+    [new ApiError(500, "internal", null), `We couldn't reach ${BRAND_NAME}.`],
+    [new TypeError("boom"), `We couldn't reach ${BRAND_NAME}.`],
   ])("explains a refused WhatsApp step (%s)", async (error, message) => {
     auth.startStepUp.mockRejectedValueOnce(error);
 

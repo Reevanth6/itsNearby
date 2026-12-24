@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { Fix } from "@/lib/geolocation";
 import type { ApproximateArea, Locality } from "@/lib/location";
 import type { ReverseGeocode } from "@/lib/location-api";
@@ -215,7 +216,7 @@ describe("use current location (LOC-01.1, D029)", () => {
     );
   });
 
-  it("uses a fix outside Bengaluru and says what itsNearby covers (LOC-01.6)", async () => {
+  it(`uses a fix outside Bengaluru and says what ${BRAND_NAME} covers (LOC-01.6)`, async () => {
     api.reverseGeocode.mockResolvedValue({
       localityId: null,
       localityName: null,
@@ -225,7 +226,7 @@ describe("use current location (LOC-01.1, D029)", () => {
 
     useCurrentLocation();
 
-    expect(await screen.findByText("itsNearby currently covers Bengaluru.")).toBeVisible();
+    expect(await screen.findByText(`${BRAND_NAME} currently covers Bengaluru.`)).toBeVisible();
     expect(remembered().lastUsed).toMatchObject({ isInServiceRegion: false, localityId: null });
   });
 

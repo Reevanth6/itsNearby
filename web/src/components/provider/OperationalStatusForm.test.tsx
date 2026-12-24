@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import type {
   OperationalChange,
@@ -272,7 +273,7 @@ describe("a permanent closure", () => {
       name: "Mark Meera Tailors as permanently closed?",
     });
     expect(sheet).toHaveAccessibleDescription(/all 3 branches/);
-    expect(sheet).toHaveTextContent("This doesn't close your itsNearby account.");
+    expect(sheet).toHaveTextContent(`This doesn't close your ${BRAND_NAME} account.`);
     const confirm = within(sheet).getByRole("button", { name: "Mark as permanently closed" });
     expect(confirm).toBeDisabled();
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
 import type { BranchSchedule, LiveStatusOptions } from "@/lib/branch-hours-api";
 import type { BranchOutcome } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { aSchedule, aStatus, at, foundValue, HOUR_MS, NOW, OPTIONS } from "./status-test-kit";
 import { StatusPage } from "./StatusPage";
@@ -153,10 +154,13 @@ describe("setting the status", () => {
   });
 
   it.each([
-    [{ status: "offline" }, "We couldn't reach itsNearby. Check your connection and try again."],
+    [
+      { status: "offline" },
+      `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
+    ],
     [
       { status: "unavailable" },
-      "We couldn't reach itsNearby. Check your connection and try again.",
+      `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
     ],
     [
       { status: "rate-limited", retryAfterSeconds: 3600 },
@@ -302,7 +306,7 @@ describe("clearing the status", () => {
     await renderPage(current());
     await press("Clear live status");
     expect(api.readSchedule).toHaveBeenCalledTimes(1);
-    expect(alert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(alert()).toHaveTextContent(`We couldn't reach ${BRAND_NAME}.`);
     expect(button("Busy")).toHaveAttribute("aria-pressed", "true");
   });
 });

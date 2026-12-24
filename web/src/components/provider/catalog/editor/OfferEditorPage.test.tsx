@@ -1,6 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Category, CategoryFilter, Cluster, Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { CategoryFacts } from "@/lib/catalog-categories";
 import type { OfferCategoryRead } from "@/lib/offer-category";
 import type { OfferOutcome, Written } from "@/lib/offers-api";
@@ -82,7 +83,8 @@ describe("OfferEditorPage's gate", () => {
       screen.getByRole("heading", { level: 1, name: "Add a product or service" }),
     ).toBeVisible();
     expect(document.title).toBe(
-      "Add a product or service – \u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – itsNearby",
+      "Add a product or service – " +
+        `\u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – ${BRAND_NAME}`,
     );
   });
 

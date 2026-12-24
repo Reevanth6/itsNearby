@@ -9,6 +9,7 @@ import type {
   GeocodedAddress,
   ProviderBranch,
 } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import type { ShopFixOutcome } from "@/lib/shop-fix";
 import { aBranch, aBusiness } from "../fixtures";
@@ -118,7 +119,7 @@ describe("the branch page", () => {
     await renderPage();
     expect(api.readBranch).toHaveBeenCalledWith("branch-1", PERSON);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Jayanagar");
-    expect(document.title).toBe("Jayanagar – Meera Tailors – itsNearby");
+    expect(document.title).toBe(`Jayanagar – Meera Tailors – ${BRAND_NAME}`);
     expect(screen.getByRole("link", { name: "All branches" })).toHaveAttribute(
       "href",
       "/provider/b/business-1/branches",

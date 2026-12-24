@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { FaultWatch } from "@/components/faults/FaultWatch";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
+import { BRAND_NAME } from "@/lib/brand";
 import "../globals.css";
 
 export const metadata: Metadata = {
-  title: "itsNearby for businesses",
-  description: "Manage your business, branches and catalog on itsNearby.",
+  title: `${BRAND_NAME} for businesses`,
+  description: `Manage your business, branches and catalog on ${BRAND_NAME}.`,
 };
 
 // Every console page is rendered per request, so its scripts carry the nonce of the policy the

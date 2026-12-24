@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Cluster, Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import { expectNotFound } from "@/test/expect-not-found";
 import Home from "./page";
 
@@ -74,7 +75,7 @@ describe("customer home (SCR-WC, D009)", () => {
     expect(languageSwitch).toHaveAttribute("lang", "en");
     expect(languageSwitch).toHaveAttribute("hreflang", "en");
     expect(screen.getByRole("link", { name: "ವ್ಯಾಪಾರಗಳಿಗಾಗಿ" })).toHaveAttribute("href", "/provider");
-    expect(screen.getByRole("link", { name: "itsNearby" })).toHaveAttribute("href", "/kn");
+    expect(screen.getByRole("link", { name: BRAND_NAME })).toHaveAttribute("href", "/kn");
     expect(getClusters).toHaveBeenCalledWith("kn", { shortcuts: true });
   });
 

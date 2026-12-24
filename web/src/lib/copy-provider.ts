@@ -24,6 +24,7 @@ import {
   type SuspensionCopyKey,
 } from "@/lib/copy-suspension";
 import { format, type Locale } from "@/lib/i18n";
+import { BRAND_NAME } from "./brand";
 
 // The provider dashboard's copy (ST-053 slice b; design §12, §20 U3/U5/U6, §21.4), as
 // `wp.<screen>.<element>`. Kannada strings are drafts under DEC-031 until a fluent reader
@@ -46,8 +47,8 @@ export const englishProvider = {
   "wp.common.tryAgainIn": "Too many changes. Try again in {time}.",
   "wp.common.tryLater": "Too many changes. Try again later.",
   "wp.common.contactSupport": "Contact support",
-  "wp.shell.pageTitle": "{page} – {business} – itsNearby",
-  "wp.shell.pageTitleHome": "{page} – itsNearby",
+  "wp.shell.pageTitle": `{page} – {business} – ${BRAND_NAME}`,
+  "wp.shell.pageTitleHome": `{page} – ${BRAND_NAME}`,
   "wp.shell.switchGo": "Open",
   "wp.overview.attention.recent": "Recently ended",
   "wp.profile.closeSheet.bodyNoBranches":
@@ -66,7 +67,7 @@ export const englishProvider = {
   "wp.shell.menu": "Business menu",
   "wp.shell.overview": "Overview",
   "wp.overview.noBusiness": "Create or claim your business",
-  "wp.overview.noBusinessBody": "You don't run a business on itsNearby yet.",
+  "wp.overview.noBusinessBody": `You don't run a business on ${BRAND_NAME} yet.`,
   "wp.overview.verification.title": "Verification",
   "wp.overview.verification.UNVERIFIED": "Not submitted for verification yet.",
   "wp.overview.verification.PENDING": "Being checked. This usually takes up to 3 working days.",
@@ -121,7 +122,7 @@ export const englishProvider = {
     "Customers will see “Permanently closed” on {count, plural, one {your branch} other {all # " +
     "branches}}, and calls and directions will be turned off. You can't undo this yourself – " +
     "contact support to reopen.",
-  "wp.profile.closeSheet.account": "This doesn't close your itsNearby account.",
+  "wp.profile.closeSheet.account": `This doesn't close your ${BRAND_NAME} account.`,
   "wp.profile.closeSheet.reason": "Reason (required)",
   "wp.profile.closeSheet.keep": "Keep it open",
   "wp.profile.closeSheet.confirm": "Mark as permanently closed",
@@ -170,8 +171,8 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.common.tryAgainIn": "ತುಂಬಾ ಬದಲಾವಣೆಗಳು. {time} ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "wp.common.tryLater": "ತುಂಬಾ ಬದಲಾವಣೆಗಳು. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "wp.common.contactSupport": "ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ",
-  "wp.shell.pageTitle": "{page} – {business} – itsNearby",
-  "wp.shell.pageTitleHome": "{page} – itsNearby",
+  "wp.shell.pageTitle": `{page} – {business} – ${BRAND_NAME}`,
+  "wp.shell.pageTitleHome": `{page} – ${BRAND_NAME}`,
   "wp.shell.switchGo": "ತೆರೆಯಿರಿ",
   "wp.overview.attention.recent": "ಇತ್ತೀಚೆಗೆ ಮುಗಿದವು",
   "wp.profile.closeSheet.bodyNoBranches":
@@ -189,7 +190,7 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.shell.menu": "ವ್ಯಾಪಾರದ ಮೆನು",
   "wp.shell.overview": "ಸಾರಾಂಶ",
   "wp.overview.noBusiness": "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಸೇರಿಸಿ ಅಥವಾ ಹಕ್ಕು ಸಾಧಿಸಿ",
-  "wp.overview.noBusinessBody": "itsNearby ನಲ್ಲಿ ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತಿಲ್ಲ.",
+  "wp.overview.noBusinessBody": `${BRAND_NAME} ನಲ್ಲಿ ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತಿಲ್ಲ.`,
   "wp.overview.verification.title": "ಪರಿಶೀಲನೆ",
   "wp.overview.verification.UNVERIFIED": "ಇನ್ನೂ ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿಲ್ಲ.",
   "wp.overview.verification.PENDING":
@@ -249,7 +250,7 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
     "ಗ್ರಾಹಕರಿಗೆ {count, plural, one {ನಿಮ್ಮ ಶಾಖೆಯಲ್ಲಿ} other {ನಿಮ್ಮ ಎಲ್ಲ # ಶಾಖೆಗಳಲ್ಲಿ}} " +
     "“ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ” ಎಂದು ಕಾಣಿಸುತ್ತದೆ, ಕರೆ ಮತ್ತು ದಾರಿ ಬಂದ್ ಆಗುತ್ತವೆ. ಇದನ್ನು ನೀವೇ " +
     "ರದ್ದುಮಾಡಲು ಆಗುವುದಿಲ್ಲ – ಮತ್ತೆ ತೆರೆಯಲು ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ.",
-  "wp.profile.closeSheet.account": "ಇದರಿಂದ ನಿಮ್ಮ itsNearby ಖಾತೆ ಮುಚ್ಚುವುದಿಲ್ಲ.",
+  "wp.profile.closeSheet.account": `ಇದರಿಂದ ನಿಮ್ಮ ${BRAND_NAME} ಖಾತೆ ಮುಚ್ಚುವುದಿಲ್ಲ.`,
   "wp.profile.closeSheet.reason": "ಕಾರಣ (ಕಡ್ಡಾಯ)",
   "wp.profile.closeSheet.keep": "ತೆರೆದೇ ಇರಲಿ",
   "wp.profile.closeSheet.confirm": "ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ",

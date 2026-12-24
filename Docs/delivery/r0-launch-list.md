@@ -1,6 +1,8 @@
 # R0 launch list: what must be done, what can wait
 
 Status: **APPROVED (owner, 2026-12-23, DEC-071).** The plan to try for 1 January is §6.
+**The dates below no longer hold** (owner, 2026-12-24, DEC-082): no launch date is set, and nothing is bought until the
+owner sets one.
 Sources: [backlog](backlog.md), [launch-readiness](../launch-readiness.md), `Docs/decision-log.md`, the code on `main`
 at 6099bab7. Requirements marked P0 block launch (01, "Priority"); DEC-071 is the written exception for those in §3.
 

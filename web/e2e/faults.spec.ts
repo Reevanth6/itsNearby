@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-088 (design §4, §7; DEC-080): a page that fails in a real browser, from a production build:
 // what the person sees, that they can get out of it, and what our API is told.
@@ -51,7 +52,7 @@ test("a page that fails says so, is told to us without what was typed, and can b
   await page.goto("/en/search?q=ramesh+98450");
   const title = page.getByRole("heading", { level: 1, name: "Something went wrong" });
   await expect(title).toBeFocused();
-  await expect(page).toHaveTitle("Something went wrong | itsNearby");
+  await expect(page).toHaveTitle(`Something went wrong | ${BRAND_NAME}`);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await expect.poll(() => reports.length).toBeGreaterThan(0);
