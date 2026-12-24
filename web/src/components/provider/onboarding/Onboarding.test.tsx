@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OnboardingPage from "@/app/(console)/provider/onboarding/page";
 import type { Category, Lookup } from "@/lib/api";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type {
   Claim,
   ClaimsOutcome,
@@ -176,7 +177,9 @@ describe("the wizard's steps", () => {
       "/provider",
     );
     expect(currentStep()).toEqual(["Find your business"]);
-    expect(document.title).toBe("Find your business – Create or claim your business – itsNearby");
+    expect(document.title).toBe(
+      `Find your business – Create or claim your business – ${BRAND_NAME}`,
+    );
     expect(providerApi.readMyBusinesses).not.toHaveBeenCalled();
   });
 

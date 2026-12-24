@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import { serviceArea, storefront } from "@/test/profile";
 import { ProfileView } from "./ProfileView";
 
@@ -94,7 +95,7 @@ describe("profile view", () => {
 
     expect(
       screen.getByText(
-        "This business isn't currently managed on itsNearby. Details may be out of date.",
+        `This business isn't currently managed on ${BRAND_NAME}. Details may be out of date.`,
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Is this your business? Claim it" })).toHaveAttribute(

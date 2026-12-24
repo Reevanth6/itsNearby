@@ -8,6 +8,7 @@ import "@/components/profile/profile.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getBranchOffers } from "@/lib/branch-offers-api";
 import { branchSegment, parseBranchSegment, profilePath } from "@/lib/branch-path";
+import { BRAND_NAME } from "@/lib/brand";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { getPublicBranch, namesOf, type PublicBranch } from "@/lib/profile-api";
 import type { OffersPage } from "@/lib/public-offers";
@@ -84,7 +85,7 @@ export async function generateMetadata({ params }: OffersPageProps): Promise<Met
   const { locale, branch } = await lookupOf(asked, branchPath);
   // The offers' own pages are what search engines keep, never this list of them.
   const robots = { index: false, follow: true };
-  if (branch === null) return { title: `${t(locale, "offers.title")} | itsNearby`, robots };
+  if (branch === null) return { title: `${t(locale, "offers.title")} | ${BRAND_NAME}`, robots };
   const { name } = namesOf(branch, locale);
   return {
     metadataBase: siteUrl(),

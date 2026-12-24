@@ -2,6 +2,8 @@
 // design's §13). Kept apart from i18n.ts for its size; i18n.ts spreads both into its dictionaries,
 // so a missing Kannada key still fails the type check (NFR-11.4). The Kannada strings are drafts
 // until the native-speaker review (ST-106).
+import { BRAND_NAME } from "./brand";
+
 export const englishProfile = {
   "common.action.call": "Call",
   "common.action.whatsapp": "WhatsApp",
@@ -16,14 +18,13 @@ export const englishProfile = {
   "profile.permanentlyClosedBody":
     "This business has closed, so calls and directions are turned off.",
   "profile.temporarilyClosed": "Temporarily closed",
-  "profile.unmanagedNotice":
-    "This business isn't currently managed on itsNearby. Details may be out of date.",
+  "profile.unmanagedNotice": `This business isn't currently managed on ${BRAND_NAME}. Details may be out of date.`,
   "profile.claim": "Is this your business? Claim it",
   "profile.notAvailableTitle": "This listing is no longer available",
   "profile.backToSearch": "Back to search",
   "profile.unavailable": "We couldn't load this business. Try again shortly.",
-  "profile.metaTitle": "{name} – {category}, Bengaluru | itsNearby",
-  "profile.metaDescription": "Call or get directions to {name} in Bengaluru on itsNearby.",
+  "profile.metaTitle": `{name} – {category}, Bengaluru | ${BRAND_NAME}`,
+  "profile.metaDescription": `Call or get directions to {name} in Bengaluru on ${BRAND_NAME}.`,
   "hours.allDay": "Open 24 hours",
   "hours.emergencyOnly": "Emergencies only",
   "hours.title": "Opening hours",
@@ -48,7 +49,7 @@ export const englishProfile = {
   "category.byArea": "{category} by area",
   "category.countOne": "1 place",
   "category.countOther": "{count} places",
-  "category.metaDescription": "{title}: places, opening hours and prices on itsNearby.",
+  "category.metaDescription": `{title}: places, opening hours and prices on ${BRAND_NAME}.`,
   "category.unavailable": "We couldn't load this page. Try again shortly.",
   "a11y.phone": "Phone {digits}",
   "a11y.contactBar": "Contact {name}",
@@ -70,13 +71,13 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "profile.permanentlyClosedBody": "ಈ ವ್ಯಾಪಾರ ಮುಚ್ಚಿರುವುದರಿಂದ ಕರೆ ಮತ್ತು ದಾರಿ ಲಭ್ಯವಿಲ್ಲ.",
   "profile.temporarilyClosed": "ತಾತ್ಕಾಲಿಕವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ",
   "profile.unmanagedNotice":
-    "ಈ ವ್ಯಾಪಾರವನ್ನು ಸದ್ಯ itsNearby ನಲ್ಲಿ ನಿರ್ವಹಿಸಲಾಗುತ್ತಿಲ್ಲ. " + "ವಿವರಗಳು ಹಳೆಯದಾಗಿರಬಹುದು.",
+    `ಈ ವ್ಯಾಪಾರವನ್ನು ಸದ್ಯ ${BRAND_NAME} ನಲ್ಲಿ ನಿರ್ವಹಿಸಲಾಗುತ್ತಿಲ್ಲ. ` + "ವಿವರಗಳು ಹಳೆಯದಾಗಿರಬಹುದು.",
   "profile.claim": "ಇದು ನಿಮ್ಮ ವ್ಯಾಪಾರವೇ? ಹಕ್ಕು ಸಾಧಿಸಿ",
   "profile.notAvailableTitle": "ಈ ಪಟ್ಟಿ ಈಗ ಲಭ್ಯವಿಲ್ಲ",
   "profile.backToSearch": "ಹುಡುಕಾಟಕ್ಕೆ ಹಿಂತಿರುಗಿ",
   "profile.unavailable": "ಈ ವ್ಯಾಪಾರದ ವಿವರ ತರಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  "profile.metaTitle": "{name} – {category}, ಬೆಂಗಳೂರು | itsNearby",
-  "profile.metaDescription": "itsNearby ನಲ್ಲಿ ಬೆಂಗಳೂರಿನ {name} ಗೆ ಕರೆ ಮಾಡಿ ಅಥವಾ ದಾರಿ ಪಡೆಯಿರಿ.",
+  "profile.metaTitle": `{name} – {category}, ಬೆಂಗಳೂರು | ${BRAND_NAME}`,
+  "profile.metaDescription": `${BRAND_NAME} ನಲ್ಲಿ ಬೆಂಗಳೂರಿನ {name} ಗೆ ಕರೆ ಮಾಡಿ ಅಥವಾ ದಾರಿ ಪಡೆಯಿರಿ.`,
   "hours.allDay": "24 ಗಂಟೆ ತೆರೆದಿರುತ್ತದೆ",
   "hours.emergencyOnly": "ತುರ್ತು ಸೇವೆ ಮಾತ್ರ",
   "hours.title": "ತೆರೆಯುವ ಸಮಯ",
@@ -101,7 +102,7 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.byArea": "ಪ್ರದೇಶವಾರು {category}",
   "category.countOne": "1 ಸ್ಥಳ",
   "category.countOther": "{count} ಸ್ಥಳಗಳು",
-  "category.metaDescription": "{title}: ಸ್ಥಳಗಳು, ತೆರೆಯುವ ಸಮಯ ಮತ್ತು ಬೆಲೆಗಳು itsNearby ನಲ್ಲಿ.",
+  "category.metaDescription": `{title}: ಸ್ಥಳಗಳು, ತೆರೆಯುವ ಸಮಯ ಮತ್ತು ಬೆಲೆಗಳು ${BRAND_NAME} ನಲ್ಲಿ.`,
   "category.unavailable": "ಈ ಪುಟವನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "a11y.phone": "ಫೋನ್ {digits}",
   "a11y.contactBar": "{name} ಸಂಪರ್ಕಿಸಿ",

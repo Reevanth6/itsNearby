@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { FactorRefusal } from "@/lib/staff-factor";
 
 // ST-091: what staff are told when the authenticator screens get a no (UX-AD-01). English-first in
@@ -21,7 +22,7 @@ export const FACTOR_MESSAGES: Readonly<Record<FactorRefusal, string>> = {
   locked:
     "Too many wrong codes. Wait 15 minutes and try again. " +
     "If this keeps happening, ask an admin to reset your authenticator.",
-  unavailable: "We couldn't reach itsNearby. Check your connection and try again.",
+  unavailable: `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
 };
 
 /** A step-up WhatsApp code that was refused: the wrong number, a wrong code, or too many tries. */

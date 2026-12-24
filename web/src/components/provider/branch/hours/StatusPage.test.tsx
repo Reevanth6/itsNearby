@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
 import type { BranchSchedule, LiveStatusOptions } from "@/lib/branch-hours-api";
 import type { BranchOutcome } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import {
   aSchedule,
@@ -103,7 +104,7 @@ describe("the live-status page", () => {
     expect(api.readSchedule).toHaveBeenCalledWith("branch-1", PERSON);
     expect(api.readLiveStatusOptions).toHaveBeenCalledWith(PERSON);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Live status: Jayanagar");
-    expect(document.title).toBe("Live status – Jayanagar – Meera Tailors – itsNearby");
+    expect(document.title).toBe(`Live status – Jayanagar – Meera Tailors – ${BRAND_NAME}`);
     expect(screen.getByRole("link", { name: "Back to Jayanagar" })).toHaveAttribute(
       "href",
       "/provider/b/business-1/branches/branch-1",

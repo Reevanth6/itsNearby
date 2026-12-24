@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { ApproximateArea, Choice } from "@/lib/location";
 import {
   chip,
@@ -203,12 +204,14 @@ describe("a place remembered from an earlier visit (LOC-01.8)", () => {
     expect(chip()).toHaveAccessibleName(`${name} · last used, search location`);
   });
 
-  it("says itsNearby covers Bengaluru for a fix outside it (LOC-01.6)", async () => {
+  it(`says ${BRAND_NAME} covers Bengaluru for a fix outside it (LOC-01.6)`, async () => {
     remember(fixFrom(1, { isInServiceRegion: false, point: { lat: 12.296, lon: 76.639 } }));
 
     await renderChip();
 
-    expect(screen.getByRole("status")).toHaveTextContent("itsNearby currently covers Bengaluru.");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `${BRAND_NAME} currently covers Bengaluru.`,
+    );
   });
 
   it.each([

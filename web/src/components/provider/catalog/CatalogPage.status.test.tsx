@@ -1,6 +1,7 @@
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { CategoryFacts } from "@/lib/catalog-categories";
 import type {
   ConfirmBody,
@@ -244,7 +245,7 @@ it("offers no change to a suspended branch's offers, and says why", async () => 
     value: [aBranch({ status: "SUSPENDED" })],
   });
   await renderRoute(anOwner());
-  expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this branch.");
+  expect(screen.getByRole("note")).toHaveTextContent(`${BRAND_NAME} has suspended this branch.`);
   expect(rowTitle("Ceiling fan")).toBeVisible();
   expect(screen.queryByRole("link", { name: /Add a product/ })).toBeNull();
   expect(

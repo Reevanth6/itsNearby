@@ -2,9 +2,11 @@
 // E-UX17), as `wp.catalog.<element>`. Kannada strings are drafts under DEC-031 until a fluent
 // reader confirms them (ST-106). Price words are the customer site's `trust.*` (D-E17).
 
+import { BRAND_NAME } from "./brand";
+
 export const englishCatalog = {
   "wp.catalog.title": "Products and services",
-  "wp.catalog.pageTitle": "Products and services – {branch} – {business} – itsNearby",
+  "wp.catalog.pageTitle": `Products and services – {branch} – {business} – ${BRAND_NAME}`,
   "wp.catalog.back": "Back to {branch}",
   "wp.catalog.link": "Products and services",
   "wp.catalog.caption": "Products and services, newest first",
@@ -14,7 +16,7 @@ export const englishCatalog = {
     "Until your business is verified, you can only pause or delete these, and customers see " +
     "their prices and stock as not recently confirmed.",
   "wp.catalog.notManaged":
-    "Your business isn't managed by its owner on itsNearby right now, so you can only pause or " +
+    `Your business isn't managed by its owner on ${BRAND_NAME} right now, so you can only pause or ` +
     "delete these, and customers see their prices and stock as not recently confirmed.",
   "wp.catalog.empty": "No products or services here yet.",
   "wp.catalog.addFirst": "Add your first product or service",
@@ -122,7 +124,7 @@ export type CatalogCopyKey = keyof typeof englishCatalog;
 // prettier-ignore
 export const kannadaCatalog: Record<CatalogCopyKey, string> = {
   "wp.catalog.title": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು",
-  "wp.catalog.pageTitle": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು – {branch} – {business} – itsNearby",
+  "wp.catalog.pageTitle": `ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು – {branch} – {business} – ${BRAND_NAME}`,
   "wp.catalog.back": "{branch}ಗೆ ಹಿಂತಿರುಗಿ",
   "wp.catalog.link": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು",
   "wp.catalog.caption": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು, ಹೊಸದು ಮೊದಲು",
@@ -132,7 +134,7 @@ export const kannadaCatalog: Record<CatalogCopyKey, string> = {
     "ನಿಮ್ಮ ವ್ಯಾಪಾರ ಪರಿಶೀಲನೆಯಾಗುವವರೆಗೆ ನೀವು ಇವುಗಳನ್ನು ನಿಲ್ಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು ಮಾತ್ರ; ಗ್ರಾಹಕರು " +
     "ಇವುಗಳ ಬೆಲೆ ಮತ್ತು ಸ್ಟಾಕ್ ಅನ್ನು ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸದವು ಎಂದು ನೋಡುತ್ತಾರೆ.",
   "wp.catalog.notManaged":
-    "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ itsNearby ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ನೀವು ಇವುಗಳನ್ನು " +
+    `ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ ${BRAND_NAME} ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ನೀವು ಇವುಗಳನ್ನು ` +
     "ನಿಲ್ಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು ಮಾತ್ರ; ಗ್ರಾಹಕರು ಇವುಗಳ ಬೆಲೆ ಮತ್ತು ಸ್ಟಾಕ್ ಅನ್ನು ಇತ್ತೀಚೆಗೆ " +
     "ದೃಢೀಕರಿಸದವು ಎಂದು ನೋಡುತ್ತಾರೆ.",
   "wp.catalog.empty": "ಇಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಇಲ್ಲ.",

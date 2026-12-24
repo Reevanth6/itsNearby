@@ -17,6 +17,7 @@ import { relativeTime } from "@/lib/result-text";
 import type { ResultCard } from "@/lib/search-answer";
 import { absoluteUrl, pageAlternates, siteUrl } from "@/lib/site";
 import { isSlug } from "@/lib/slug";
+import { BRAND_NAME } from "./brand";
 
 // The category pages (ST-042 design §5, SCR-WC-03/04, 02 §4.2, UX-WEB-01): what the city page
 // `/{locale}/c/{category}` and the pair page `/{locale}/c/{category}/{locality}` show and how
@@ -113,7 +114,7 @@ export function categoryPageMetadata(page: CategoryPage): Metadata {
   const title = categoryPageTitle(page.locale, page.category, page.locality);
   return {
     metadataBase: siteUrl(),
-    title: `${title} | itsNearby`,
+    title: `${title} | ${BRAND_NAME}`,
     description: format(t(page.locale, "category.metaDescription"), { title }),
     alternates: pageAlternates(page.locale, page.path),
     robots: page.isIndexable ? { index: true, follow: true } : { index: false, follow: true },

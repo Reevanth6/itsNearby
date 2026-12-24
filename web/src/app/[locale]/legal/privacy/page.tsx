@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
+import { BRAND_NAME } from "@/lib/brand";
 import { getLegalPolicies, policyOf } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
 
@@ -11,7 +12,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Privacy Notice · itsNearby",
+  title: `Privacy Notice · ${BRAND_NAME}`,
   alternates: { canonical: "/en/legal/privacy" },
 };
 

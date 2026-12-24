@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { CallGuard } from "@/lib/auth";
 import type { BranchSchedule, HoursAnswer, RegularHours } from "@/lib/branch-hours-api";
 import type { BranchOutcome } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import { aSchedule, hours } from "./hours-fixtures";
 import { HoursPage } from "./HoursPage";
@@ -270,7 +271,7 @@ it("shows a suspended branch's hours with every control off, and says why", asyn
     value: [aBranch({ status: "SUSPENDED" })],
   });
   await renderPage();
-  expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this branch.");
+  expect(screen.getByRole("note")).toHaveTextContent(`${BRAND_NAME} has suspended this branch.`);
   const controls = screen.getAllByRole("button");
   expect(controls.length).toBeGreaterThan(0);
   for (const control of controls) expect(control).toBeDisabled();

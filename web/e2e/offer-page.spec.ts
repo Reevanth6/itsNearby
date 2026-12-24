@@ -4,6 +4,7 @@ import { pastTheWidth } from "./catalog-kit";
 import { isKannadaOffered, LOCALES, WIDEST_LOCALE } from "./languages";
 import { chooseKoramangala, FANS_URL } from "./results-helpers";
 import { enterCode, GOOD_CODE, requestCode, ScriptedApi } from "./scripted-api";
+import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-066 slice s2 (design §4; SCR-WC-07, SCR-MC-08): one product or service, from a search to its
 // page and back. The server's reads come from stub-api.mjs, the browser's from the scripted API.
@@ -141,7 +142,7 @@ test("AC-7: an offer not listed is a 404 that leads to its business, never to bl
   const response = await page.goto(`/en${shop}/o/stolen-goods-${unknown}`);
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("This isn't listed now");
-  await expect(page).toHaveTitle("This isn't listed now | itsNearby");
+  await expect(page).toHaveTitle(`This isn't listed now | ${BRAND_NAME}`);
   await expect(page.getByRole("main")).not.toContainText(/stolen|goods/);
   await page.getByRole("link", { name: "See what Sharma Hardware offers" }).click();
   await expect(page).toHaveURL(new RegExp(`/en${shop}$`));
@@ -152,7 +153,7 @@ test("A-9: an offer that can't be read is a server error with Try again", async 
   const response = await page.goto(`/en${shop}/o/${unreadable}`);
   expect(response?.status()).toBe(500);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("We couldn't load this page");
-  await expect(page).toHaveTitle("We couldn't load this page | itsNearby");
+  await expect(page).toHaveTitle(`We couldn't load this page | ${BRAND_NAME}`);
   await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute(
     "href",
     `/en${shop}/o/${unreadable}`,

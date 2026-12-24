@@ -5,6 +5,7 @@ import ConsoleFault from "@/app/(console)/error";
 import ProviderFault from "@/app/(console)/provider/error";
 import CustomerFault from "@/app/[locale]/error";
 import GlobalFault from "@/app/global-error";
+import { BRAND_NAME } from "@/lib/brand";
 import { startReporting, stopReporting } from "@/lib/faults/report";
 import { forgetSteps, stepsNow } from "@/lib/faults/steps";
 import { FaultWatch } from "./FaultWatch";
@@ -58,7 +59,7 @@ describe("a customer page that failed", () => {
     const reset = vi.fn();
     render(<CustomerFault error={ours()} reset={reset} />);
     expect(screen.getByRole("heading", { level: 1, name: title })).toHaveFocus();
-    expect(document.title).toBe(`${title} | itsNearby`);
+    expect(document.title).toBe(`${title} | ${BRAND_NAME}`);
     expect(screen.getByRole("link", { name: home })).toHaveAttribute("href", path);
     expect(screen.queryByText(/hadn't saved/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: retry }));

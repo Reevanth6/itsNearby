@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
+import { BRAND_NAME } from "@/lib/brand";
 import { getLegalPolicies } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
 
@@ -12,7 +13,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Grievance Officer · itsNearby",
+  title: `Grievance Officer · ${BRAND_NAME}`,
   alternates: { canonical: "/en/legal/grievance-officer" },
 };
 
@@ -26,7 +27,7 @@ export default async function GrievanceOfficerPage({ params }: PageProps) {
   return (
     <LegalDocument title="Grievance Officer" isUnversioned>
       <p>
-        If you have a complaint about itsNearby, about content on it, or about how we handle your
+        If you have a complaint about {BRAND_NAME}, about content on it, or about how we handle your
         personal data, you can contact our Grievance Officer.
       </p>
       <OfficerContact officer={officer} />

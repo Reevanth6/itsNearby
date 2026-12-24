@@ -2,6 +2,22 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-082 The StepNear screens are approved; each owner can make a QR standee; no launch date for now   (2026-12-24)
+Status: APPROVED (by owner)
+Question: Five questions on the redrawn screens of ST-097.
+Decision:
+1. The redrawn home, search results, shop page and sign-in sheet are approved, and are built as drawn.
+2. The star rating and price type filters stay, in the Filters sheet.
+3. Every business owner can make their own QR standee, before the pilot and after ST-097: story ST-098. A business with a
+   menu prints "Scan for menu"; the words for services and other shops are decided in that story.
+4. The name is confirmed when the owner is confident of the launch. Until then nothing that costs money is bought: the
+   domain, the WhatsApp provider, hosting, the lawyer. The 1 January date no longer holds and has no replacement.
+5. The logo is the owner's SVG: `web/public/brand/pin.svg` and `web/src/app/icon.svg` are drawn from it.
+Rationale / citations: owner, 2026-12-24: "I approve these pages", "No, I need them", "QR option to be available for each
+businessowner to generate", "I doubt on launch itself so not wasting money. Once I get confidence I will do soon".
+Affects: ST-097, ST-098; `r0-launch-list.md`'s dates; ST-094 slice 2, ST-084 and ST-095, which need the accounts.
+Revisit when: the owner sets a launch date or confirms the name.
+
 ## DEC-081 The product is called StepNear for now, with an amber and ink look   (2026-12-24)
 Status: APPROVED (by owner), the name provisionally
 Question: What is the product called, and what should it look like (ST-097)?

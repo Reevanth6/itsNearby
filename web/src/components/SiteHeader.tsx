@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountNav } from "@/components/AccountNav";
+import { BrandLogo } from "@/components/BrandLogo";
 import { otherLocale, t, type Locale } from "@/lib/i18n";
 import { isKannadaOffered } from "@/lib/offered-locales";
 
@@ -14,7 +15,7 @@ export function SiteHeader({ locale, path }: { locale: Locale; path: string }) {
   return (
     <header className="top">
       <Link href={`/${locale}`} className="brand">
-        {t(locale, "app.name")}
+        <BrandLogo />
       </Link>
       <nav>
         {/* The label is written in the other language, so mark it (WCAG 2.1 AA 3.1.2). */}

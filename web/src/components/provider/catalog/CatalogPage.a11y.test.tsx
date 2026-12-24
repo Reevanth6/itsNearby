@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallGuard } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { CategoryFacts } from "@/lib/catalog-categories";
 import type {
   ConfirmBody,
@@ -217,7 +218,7 @@ describe("what the status says, and where focus goes (UX review 5, 16, 17, 18; S
   it("isolates the branch and the business in the page's title (S-87)", async () => {
     await renderRoute(anOwner());
     expect(document.title).toBe(
-      "Products and services – \u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – itsNearby",
+      `Products and services – ⁨Jayanagar⁩ – ⁨Meera Tailors⁩ – ${BRAND_NAME}`,
     );
   });
 });

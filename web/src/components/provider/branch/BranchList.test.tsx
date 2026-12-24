@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BranchesPage from "@/app/(console)/provider/b/[businessId]/branches/page";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { aBranch, aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
@@ -89,7 +90,7 @@ describe("BranchList", () => {
     ]);
     expect(api.readBusinessBranches).toHaveBeenCalledWith("business-1", "en");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Branches");
-    expect(document.title).toBe("Branches – Meera Tailors – itsNearby");
+    expect(document.title).toBe(`Branches – Meera Tailors – ${BRAND_NAME}`);
     expect(screen.getByRole("link", { name: "Add branch" })).toHaveAttribute(
       "href",
       "/provider/b/business-1/branches/new",

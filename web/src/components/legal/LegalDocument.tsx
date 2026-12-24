@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BRAND_NAME } from "@/lib/brand";
 import type { Policy } from "@/lib/legal";
 
 type LegalDocumentProps = {
@@ -47,8 +48,8 @@ export function LegalDocument({
       <article aria-labelledby="legal-title">
         <h1 id="legal-title">{title}</h1>
         <p role="note">
-          <strong>Draft: legal review pending.</strong> This text may change before itsNearby opens
-          to the public.
+          <strong>Draft: legal review pending.</strong> This text may change before {BRAND_NAME}{" "}
+          opens to the public.
         </p>
         {isUnversioned ? null : <VersionLine policy={policy} />}
         {children}

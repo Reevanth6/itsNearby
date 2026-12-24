@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import BusinessLayout from "@/app/(console)/provider/b/[businessId]/layout";
 import ProviderLayout from "@/app/(console)/provider/layout";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { MyBusiness, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { aBusiness, aMyBusiness } from "./fixtures";
 import { useProviderLocale } from "./ProviderLocale";
@@ -359,7 +360,7 @@ describe("a suspended business", () => {
     await renderShell();
     const notice = screen.getByRole("note");
     expect(notice).toHaveTextContent(
-      "itsNearby has suspended this business. Customers can't see it. Contact support.",
+      `${BRAND_NAME} has suspended this business. Customers can't see it. Contact support.`,
     );
     expect(within(notice).getByRole("link", { name: "Contact support" })).toHaveAttribute(
       "href",
@@ -384,7 +385,9 @@ describe("a suspended business", () => {
       value: aBusiness({ operationalStatus: "SUSPENDED" }),
     });
     await act(async () => refused());
-    expect(screen.getByRole("note")).toHaveTextContent("itsNearby has suspended this business.");
+    expect(screen.getByRole("note")).toHaveTextContent(
+      `${BRAND_NAME} has suspended this business.`,
+    );
     expect(screen.getByTestId("page")).toBe(page);
     unmount();
     expect(auth.refusals.size).toBe(0);

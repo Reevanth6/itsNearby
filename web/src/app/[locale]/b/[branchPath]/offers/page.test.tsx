@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { PublicBranch } from "@/lib/profile-api";
 import { publicOffersOf, type OffersPage } from "@/lib/public-offers";
 import { expectNotFound } from "@/test/expect-not-found";
@@ -84,7 +85,7 @@ describe("everything a business sells", () => {
     });
     render(await BranchOffers(props()));
     expect(screen.getByText("Temporarily closed")).toBeVisible();
-    expect(screen.getByText(/isn't currently managed on itsNearby/)).toBeVisible();
+    expect(screen.getByText(new RegExp(`isn't currently managed on ${BRAND_NAME}`))).toBeVisible();
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
   });
 
@@ -123,8 +124,8 @@ describe("everything a business sells", () => {
       );
       expect(await generateMetadata(props())).toMatchObject({
         title: isBranchKnown
-          ? "Products and services at Sharma Hardware | itsNearby"
-          : "Products and services | itsNearby",
+          ? `Products and services at Sharma Hardware | ${BRAND_NAME}`
+          : `Products and services | ${BRAND_NAME}`,
         robots: { index: false, follow: true },
       });
     },
@@ -132,7 +133,7 @@ describe("everything a business sells", () => {
 
   it("is never indexed itself, and names the business in its title", async () => {
     expect(await generateMetadata(props("kn"))).toMatchObject({
-      title: "ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್: ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು | itsNearby",
+      title: `ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್: ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು | ${BRAND_NAME}`,
       robots: { index: false, follow: true },
       alternates: { canonical: `/kn/b/${canonical}/offers` },
     });

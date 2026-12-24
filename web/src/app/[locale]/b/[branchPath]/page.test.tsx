@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { PublicBranch } from "@/lib/profile-api";
 import { expectNotFound } from "@/test/expect-not-found";
 import { branchId, serviceArea, storefront } from "@/test/profile";
@@ -198,7 +199,7 @@ describe("branch profile metadata (02 §4.2, UX-WEB-01)", () => {
     const metadata = await generateMetadata(pageProps("en", canonical));
 
     expect(metadata).toMatchObject({
-      title: "Sharma Hardware – Hardware shop, Bengaluru | itsNearby",
+      title: `Sharma Hardware – Hardware shop, Bengaluru | ${BRAND_NAME}`,
       description: "Pipes, taps and fittings.",
       alternates: {
         canonical: `/en/b/${canonical}`,
@@ -226,10 +227,10 @@ describe("branch profile metadata (02 §4.2, UX-WEB-01)", () => {
     });
     const long = await generateMetadata(pageProps("en", canonical));
 
-    expect(kannada.title).toBe("ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್ – ಹಾರ್ಡ್‌ವೇರ್ ಅಂಗಡಿ, ಬೆಂಗಳೂರು | itsNearby");
+    expect(kannada.title).toBe(`ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್ – ಹಾರ್ಡ್‌ವೇರ್ ಅಂಗಡಿ, ಬೆಂಗಳೂರು | ${BRAND_NAME}`);
     const kannadaName = "ಶರ್ಮಾ ಹಾರ್ಡ್‌ವೇರ್";
     expect(kannada.description).toBe(
-      `itsNearby ನಲ್ಲಿ ಬೆಂಗಳೂರಿನ ${kannadaName} ಗೆ ಕರೆ ಮಾಡಿ ಅಥವಾ ದಾರಿ ಪಡೆಯಿರಿ.`,
+      `${BRAND_NAME} ನಲ್ಲಿ ಬೆಂಗಳೂರಿನ ${kannadaName} ಗೆ ಕರೆ ಮಾಡಿ ಅಥವಾ ದಾರಿ ಪಡೆಯಿರಿ.`,
     );
     expect(kannada.openGraph).toMatchObject({ locale: "kn_IN" });
     expect(long.description).toBe(`${"a".repeat(154)}…`);
@@ -239,7 +240,7 @@ describe("branch profile metadata (02 §4.2, UX-WEB-01)", () => {
     getPublicBranch.mockResolvedValue({ status: "found", value: storefront({ categories: [] }) });
 
     expect((await generateMetadata(pageProps("en", canonical))).title).toBe(
-      "Sharma Hardware | itsNearby",
+      `Sharma Hardware | ${BRAND_NAME}`,
     );
   });
 

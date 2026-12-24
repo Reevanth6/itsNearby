@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
+import { BRAND_NAME } from "./brand";
 import {
   authenticatorHref,
   confirm,
@@ -27,7 +28,10 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
   sendWithSession: auth.sendWithSession,
 }));
 
-const enrolment = { secret: "JBSWY3DPEHPK3PXP", otpauthUri: "otpauth://totp/itsNearby:staff?x" };
+const enrolment = {
+  secret: "JBSWY3DPEHPK3PXP",
+  otpauthUri: `otpauth://totp/${BRAND_NAME}:staff?x`,
+};
 
 beforeEach(() => {
   auth.sendWithSession.mockReset();

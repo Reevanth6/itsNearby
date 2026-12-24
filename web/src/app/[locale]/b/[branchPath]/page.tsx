@@ -6,6 +6,7 @@ import { ProfileView } from "@/components/profile/ProfileView";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Lookup } from "@/lib/api";
 import { branchSegment, parseBranchSegment, profilePath } from "@/lib/branch-path";
+import { BRAND_NAME } from "@/lib/brand";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { jsonLdText } from "@/lib/json-ld";
 import { profileActionOf } from "@/lib/profile-action";
@@ -101,7 +102,7 @@ export async function generateMetadata({
           name,
           category: categoryName(primary, lookup.locale),
         })
-      : `${name} | itsNearby`,
+      : `${name} | ${BRAND_NAME}`,
     description: descriptionOf(branch, lookup.locale, name),
     alternates: pageAlternates(lookup.locale, `/b/${branchSegment(branch.id, branch.slug)}`),
     robots: isProfileIndexable(branch, new Date())

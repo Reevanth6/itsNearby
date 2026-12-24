@@ -11,6 +11,7 @@ import {
   scriptApi,
   scrollToCard25,
 } from "./results-helpers";
+import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-035 (LOC-01.7, LOC-01.9, DEC-016, DEC-026 items 3 and 7): where a search on the results
 // page starts from, and what of that place goes into its link.
@@ -167,7 +168,7 @@ test("Did you mean a category opens from the results' named area, in the link", 
   expect(await keptOrigin(page)).toBeUndefined();
 
   await test.step("Home and Back: still named, though the server never heard of it", async () => {
-    await page.getByRole("link", { name: "itsNearby", exact: true }).click();
+    await page.getByRole("link", { name: BRAND_NAME, exact: true }).click();
     await expect(page).toHaveURL("/en");
     await page.goBack();
     await expect(page).toHaveURL(there);
@@ -270,7 +271,7 @@ for (const [kind, url, first] of [
     await chooseSavedHome(page, KORAMANGALA);
     await page.goto(url);
     await expect(card(page, first)).toBeVisible();
-    await page.getByRole("link", { name: "itsNearby" }).click();
+    await page.getByRole("link", { name: BRAND_NAME }).click();
     await expect(page).toHaveURL("/en");
     await chooseIndiranagarNow(page);
     await page.reload();

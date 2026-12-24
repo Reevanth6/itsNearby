@@ -1,5 +1,6 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
+import { BRAND_NAME } from "./brand";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishTrust, kannadaTrust } from "./copy-trust";
@@ -11,7 +12,7 @@ export const isLocale = (value: string): value is Locale =>
   (locales as readonly string[]).includes(value);
 
 const english = {
-  "app.name": "itsNearby",
+  "app.name": BRAND_NAME,
   "home.tagline": "Find products, shops and services near you in Bengaluru",
   "search.placeholder": "Search a product, service or shop",
   "search.button": "Search",
@@ -83,7 +84,7 @@ const english = {
   "results.ratingMin": "{n} stars and up",
   "results.verifiedOnly": "Verified businesses only",
   "card.servesYourArea": "Serves your area",
-  "card.rating": "{average} out of 5, itsNearby reviews: {count}",
+  "card.rating": `{average} out of 5, ${BRAND_NAME} reviews: {count}`,
   "card.confirmed": "Confirmed {time}",
   "card.price": "₹{amount}",
   "card.stock.IN_STOCK": "In stock",
@@ -119,7 +120,7 @@ const english = {
   "location.home": "Home",
   "location.work": "Work",
   "location.other": "Other",
-  "location.outside": "itsNearby currently covers Bengaluru.",
+  "location.outside": `${BRAND_NAME} currently covers Bengaluru.`,
   "location.stale": "Location may have changed – update?",
   "location.picker": "Choose your area",
   "location.useCurrent": "Use current location",
@@ -182,7 +183,7 @@ const english = {
   "err.OTP_RATE_LIMITED": "Too many attempts. Try again in {seconds} s.",
   "err.OTP_DELIVERY_FAILED": "Couldn't send the code. Try again shortly.",
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
-  "err.NETWORK": "We couldn't reach itsNearby. Check your connection and try again.",
+  "err.NETWORK": `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
   "err.GENERIC": "Something went wrong. Try again.",
   "fault.title": "Something went wrong",
   "fault.text": "We couldn't show this page. The fault is ours, not yours.",
@@ -197,7 +198,7 @@ export type CopyKey = keyof typeof english;
 
 // Typed against the English keys: a missing Kannada string is a compile error, never a silent fallback.
 const kannada: Record<CopyKey, string> = {
-  "app.name": "itsNearby",
+  "app.name": BRAND_NAME,
   "home.tagline": "ಬೆಂಗಳೂರಿನಲ್ಲಿ ನಿಮ್ಮ ಹತ್ತಿರದ ಉತ್ಪನ್ನಗಳು, ಅಂಗಡಿಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ಹುಡುಕಿ",
   "search.placeholder": "ಉತ್ಪನ್ನ, ಸೇವೆ ಅಥವಾ ಅಂಗಡಿಯನ್ನು ಹುಡುಕಿ",
   "search.button": "ಹುಡುಕಿ",
@@ -268,7 +269,7 @@ const kannada: Record<CopyKey, string> = {
   "results.ratingMin": "{n} ನಕ್ಷತ್ರ ಮತ್ತು ಹೆಚ್ಚು",
   "results.verifiedOnly": "ಪರಿಶೀಲಿತ ವ್ಯಾಪಾರಗಳು ಮಾತ್ರ",
   "card.servesYourArea": "ನಿಮ್ಮ ಪ್ರದೇಶಕ್ಕೆ ಸೇವೆ ನೀಡುತ್ತಾರೆ",
-  "card.rating": "5 ರಲ್ಲಿ {average}, itsNearby ವಿಮರ್ಶೆಗಳು: {count}",
+  "card.rating": `5 ರಲ್ಲಿ {average}, ${BRAND_NAME} ವಿಮರ್ಶೆಗಳು: {count}`,
   "card.confirmed": "{time} ದೃಢೀಕರಿಸಲಾಗಿದೆ",
   "card.price": "₹{amount}",
   "card.stock.IN_STOCK": "ಲಭ್ಯವಿದೆ",
@@ -304,7 +305,7 @@ const kannada: Record<CopyKey, string> = {
   "location.home": "ಮನೆ",
   "location.work": "ಕೆಲಸದ ಸ್ಥಳ",
   "location.other": "ಇತರೆ",
-  "location.outside": "itsNearby ಈಗ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.",
+  "location.outside": `${BRAND_NAME} ಈಗ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.`,
   "location.stale": "ಸ್ಥಳ ಬದಲಾಗಿರಬಹುದು – ನವೀಕರಿಸುವಿರಾ?",
   "location.picker": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "location.useCurrent": "ಪ್ರಸ್ತುತ ಸ್ಥಳವನ್ನು ಬಳಸಿ",
@@ -368,7 +369,7 @@ const kannada: Record<CopyKey, string> = {
   // English until Kannada work resumes: the Kannada line said SMS (DEC-061, DEC-071).
   "err.OTP_DELIVERY_FAILED": english["err.OTP_DELIVERY_FAILED"],
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
-  "err.NETWORK": "itsNearby ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "err.NETWORK": `${BRAND_NAME} ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.`,
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "fault.title": "ಏನೋ ತಪ್ಪಾಗಿದೆ",
   "fault.text": "ಈ ಪುಟವನ್ನು ತೋರಿಸಲಾಗಲಿಲ್ಲ. ತಪ್ಪು ನಮ್ಮದು, ನಿಮ್ಮದಲ್ಲ.",

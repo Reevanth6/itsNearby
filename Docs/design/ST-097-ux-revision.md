@@ -1,7 +1,6 @@
 # ST-097 UX revision: the StepNear look
 
-Status: **DRAFT, waiting for the owner's approval of the redrawn screens** (2026-12-24). The look itself is the owner's
-(DEC-081). No code is written before that approval.
+Status: **APPROVED by the owner, 2026-12-24 (DEC-082)**. The look itself is the owner's (DEC-081).
 
 The owner's screens and the redrawn ones are kept outside this public repository: ask the owner. This note holds what a
 developer needs to build from: the tokens, the rules, and where the owner's screens can't be followed as drawn.
@@ -69,9 +68,8 @@ Android follows before its own launch (the pilot is web only, DEC-071).
 
 ## 5. Open
 
-- **The logo as a drawing (SVG).** There is only a picture; a picture blurs in print and at small sizes.
+- **The star rating and price type filters stay** (DEC-082), in the Filters sheet; the drawings leave them out.
 - **Quick buttons:** Open now, Nearest, Lowest price, Verified. The API answers `openNow` already; the web doesn't ask.
-- **Star rating and price type** are left out of the filters in the drawings: for the owner to agree (SRCH-08 has them).
 - **"For businesses"** isn't in the phone header: it needs a visible place on the home page.
-- **The shop's QR standee:** not in this story; proposed to the owner. Nothing is printed before the name and the web
+- **The shop's QR standee:** ST-098. Nothing is printed before the name and the web
   address are final, since a printed code can't be changed.

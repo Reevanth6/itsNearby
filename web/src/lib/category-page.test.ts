@@ -3,6 +3,7 @@ import type { CategoryDetail } from "@/lib/api";
 import { searchPageOf, type ResultCard } from "@/lib/search-answer";
 import { expectNotFound } from "@/test/expect-not-found";
 import { offerCard, providerCard, searchAnswer } from "@/test/search";
+import { BRAND_NAME } from "./brand";
 
 // ST-042 (design §5, SCR-WC-03/04, 02 §4.2, UX-WEB-01; architect review §11): the category pages.
 const api = vi.hoisted(() => ({
@@ -221,9 +222,8 @@ describe("titles and metadata (UX-WEB-01)", () => {
     const metadata = categoryPageMetadata(await categoryPageOf("en", "plumbing", "jayanagar"));
 
     expect(metadata).toMatchObject({
-      title: "Plumbing near Jayanagar, Bengaluru | itsNearby",
-      description:
-        "Plumbing near Jayanagar, Bengaluru: places, opening hours and prices on itsNearby.",
+      title: `Plumbing near Jayanagar, Bengaluru | ${BRAND_NAME}`,
+      description: `Plumbing near Jayanagar, Bengaluru: places, opening hours and prices on ${BRAND_NAME}.`,
       alternates: {
         canonical: "/en/c/plumbing/jayanagar",
         languages: {

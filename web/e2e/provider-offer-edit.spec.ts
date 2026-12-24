@@ -16,6 +16,7 @@ import {
 } from "./catalog-kit";
 import { needsKannada } from "./languages";
 import { signedIn, type Call } from "./scripted-api";
+import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-053 slice e3a (design §43.11; S-82, S-102, S-105, S-110; D-E3; E3-UX4, E3-UX18): an owner
 // edits a product at a phone's width on the built site against the scripted API. The list's title
@@ -88,7 +89,9 @@ test("D-E3, S-82, S-110: a 412 is rebased, saved at the new version, and nothing
   await page.getByRole("link", { name: "Ceiling fan" }).click();
   await expect(page).toHaveURL(new RegExp(`/catalog/${OFFER.id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit Ceiling fan");
-  await expect(page).toHaveTitle(/^Edit a product or service – .*Jayanagar.* – itsNearby$/);
+  await expect(page).toHaveTitle(
+    new RegExp(`^Edit a product or service – .*Jayanagar.* – ${BRAND_NAME}$`),
+  );
   await page.getByRole("textbox", { name: /^Name \(Required\)/ }).fill(TYPED);
   await page.getByRole("button", { name: "Save changes" }).click();
 

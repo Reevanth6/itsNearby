@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ScriptedApi, signedIn } from "./scripted-api";
+import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-081 slice 3 (design §7; UX-AD-03, UX-A11Y-01): an admin finds a business and suspends it, on
 // the built site against the scripted API, and its owner then reads pages that take nothing. No
@@ -259,7 +260,7 @@ test("the owner of a suspended business reads their pages and can change nothing
   await page.goto(`/provider/b/${BUSINESS_ID}/branches/${BRANCH_ID}`);
 
   await expect(page.getByRole("note")).toContainText(
-    "itsNearby has suspended this business. Customers can't see it. Contact support.",
+    `${BRAND_NAME} has suspended this business. Customers can't see it. Contact support.`,
   );
   await expect(page.getByLabel("Branch name", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^Save/ }).first()).toBeDisabled();

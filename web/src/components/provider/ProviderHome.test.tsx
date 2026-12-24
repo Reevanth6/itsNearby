@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProviderHomePage from "@/app/(console)/provider/page";
 import type { Session } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import type { ClaimsOutcome, ClaimSummary } from "@/lib/claims-api";
 import type { MyBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { aClaimSummary } from "./claim-fixtures";
@@ -101,7 +102,7 @@ describe("ProviderHome", () => {
       screen.getByRole("heading", { level: 1, name: "Create or claim your business" }),
     ).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
-    expect(document.title).toBe("Create or claim your business – itsNearby");
+    expect(document.title).toBe(`Create or claim your business – ${BRAND_NAME}`);
   });
 
   it("AC-b2: with one business, goes straight to it by its URL", async () => {
@@ -125,7 +126,7 @@ describe("ProviderHome", () => {
       "href",
       "/provider/b/business-2",
     );
-    expect(document.title).toBe("Choose a business – itsNearby");
+    expect(document.title).toBe(`Choose a business – ${BRAND_NAME}`);
   });
 
   it("U23: names a business in Kannada on a Kannada page when it has a Kannada name", async () => {

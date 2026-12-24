@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BusinessLink } from "@/lib/business-link";
 import { branchId } from "@/test/profile";
 import OfferUnavailable from "./error";
@@ -35,7 +36,7 @@ describe("an offer that isn't listed now (ST-066 A-4, S-3, AC-7)", () => {
     // W2-U6, U8: it comes under the link already there, announced, on a page with a title.
     expect(screen.getAllByRole("link")[0]).toHaveTextContent("Back to search");
     expect(screen.getByText("Sharma Hardware").closest("[aria-live=polite]")).not.toBeNull();
-    expect(document.title).toBe("This isn't listed now | itsNearby");
+    expect(document.title).toBe(`This isn't listed now | ${BRAND_NAME}`);
     expect(document.body.innerHTML).not.toContain("words-i-made-up");
   });
 
@@ -76,7 +77,7 @@ describe("an offer that couldn't be read (A-9)", () => {
     route.params = { locale };
     render(<OfferUnavailable error={new Error("the read failed")} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(words);
-    expect(document.title).toBe(`${words} | itsNearby`);
+    expect(document.title).toBe(`${words} | ${BRAND_NAME}`);
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(screen.getByRole("link", { name: retry })).toHaveAttribute("href", "/en/b/x/o/y");
     expect(screen.getAllByRole("link").at(-1)).toHaveAttribute(

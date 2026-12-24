@@ -4,6 +4,7 @@ import BranchDetailsPage from "@/app/(console)/provider/b/[businessId]/branches/
 import type { CallGuard } from "@/lib/auth";
 import type { Publication } from "@/lib/branch-settings-api";
 import type { BranchChanges, BranchOutcome, ProviderBranch } from "@/lib/branches-api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import { aBranch, aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
@@ -376,7 +377,7 @@ describe("a suspended branch or business", () => {
       // The shell says it for the whole business.
       expect(screen.queryByRole("note")?.textContent ?? "").toBe(
         isSaidHere
-          ? "itsNearby has suspended this branch. Customers can't see it. Contact support." +
+          ? `${BRAND_NAME} has suspended this branch. Customers can't see it. Contact support.` +
               "Contact support"
           : "",
       );

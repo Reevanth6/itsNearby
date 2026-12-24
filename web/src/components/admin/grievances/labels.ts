@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand";
 import type { GrievanceRefusal, GrievanceSla } from "@/lib/grievance-admin-api";
 
 // Console copy for the grievance queue (ST-080 slice 3b). The console is English only in R0.
@@ -49,7 +50,7 @@ export const GRIEVANCE_REASON_LABELS: Readonly<Record<string, string>> = {
   NOT_A_VIOLATION: "Not a violation",
   INSUFFICIENT_INFORMATION: "Not enough information",
   DUPLICATE: "Duplicate of another ticket",
-  OUT_OF_SCOPE: "Not something itsNearby handles",
+  OUT_OF_SCOPE: `Not something ${BRAND_NAME} handles`,
 };
 
 export const GRIEVANCE_REFUSAL_TEXT: Readonly<Record<GrievanceRefusal, string>> = {

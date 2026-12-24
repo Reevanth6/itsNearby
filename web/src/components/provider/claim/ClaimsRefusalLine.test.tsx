@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { ClaimsRefusal } from "@/lib/claims-api";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { ClaimsRefusalLine, type CodeLine } from "./ClaimsRefusalLine";
@@ -132,9 +133,12 @@ describe("ClaimsRefusalLine", () => {
     [{ status: "offline" }, "You're offline – changes can't be saved now."],
     [
       { status: "unavailable" },
-      "We couldn't reach itsNearby. Check your connection and try again.",
+      `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
     ],
-    [{ status: "too-large" }, "We couldn't reach itsNearby. Check your connection and try again."],
+    [
+      { status: "too-large" },
+      `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
+    ],
   ])("says %o as its line", async (refusal, line) => {
     await renderLine(refusal);
     expect(screen.getByRole("alert")).toHaveTextContent(line);

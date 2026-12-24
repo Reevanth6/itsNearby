@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import {
   errorAlert,
   button,
@@ -122,7 +123,7 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(errorAlert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(errorAlert()).toHaveTextContent(`We couldn't reach ${BRAND_NAME}.`);
     expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
     expect(screen.getByLabelText("Mobile number")).toHaveAccessibleDescription("+91");
   });
@@ -161,7 +162,11 @@ describe("step 1: phone and consents", () => {
       false,
     ],
     [new ApiError(400, "validation_failed", null), "Enter a 10-digit Indian mobile number", true],
-    [new ApiError(0, "network", null), "We couldn't reach itsNearby. Check your connection", false],
+    [
+      new ApiError(0, "network", null),
+      `We couldn't reach ${BRAND_NAME}. Check your connection`,
+      false,
+    ],
     [new ApiError(500, "internal_error", null), "Something went wrong. Try again.", false],
     [new Error("unexpected"), "Something went wrong. Try again.", false],
   ])("explains a failed send (%s)", async (failure, message, isMobileInvalid) => {

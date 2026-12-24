@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import AdminHome from "./admin/page";
 import ConsoleLayout, { metadata } from "./layout";
 
@@ -11,7 +12,7 @@ describe("provider and admin consoles (ARC-07.3)", () => {
 
     expect(isValidElement(html)).toBe(true);
     expect((html as ReactElement<{ lang: string }>).props.lang).toBe("en");
-    expect(metadata.title).toBe("itsNearby for businesses");
+    expect(metadata.title).toBe(`${BRAND_NAME} for businesses`);
   });
 
   it("admin home lists the verification queue", () => {

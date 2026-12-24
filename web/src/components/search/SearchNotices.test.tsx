@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND_NAME } from "@/lib/brand";
 import type { StoredSearch } from "@/lib/search-store";
 import { NOW, pageOfFans } from "@/test/search-results";
 import { SearchNotices } from "./SearchNotices";
@@ -107,7 +108,7 @@ describe("the notices", () => {
     });
 
     expect(screen.getByText(/Showing results within 20 km/)).toBeVisible();
-    expect(screen.getByText("itsNearby currently covers Bengaluru.")).toBeVisible();
+    expect(screen.getByText(`${BRAND_NAME} currently covers Bengaluru.`)).toBeVisible();
     expect(screen.getByText("Some nearby businesses may be missing.")).toBeVisible();
   });
 

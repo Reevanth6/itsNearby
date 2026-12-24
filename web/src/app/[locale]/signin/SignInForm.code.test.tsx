@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
+import { BRAND_NAME } from "@/lib/brand";
 import {
   errorAlert,
   button,
@@ -193,7 +194,7 @@ describe("step 2: the code", () => {
     auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
     await reachCodeStep();
     await submitCode("123456");
-    expect(errorAlert()).toHaveTextContent("We couldn't reach itsNearby.");
+    expect(errorAlert()).toHaveTextContent(`We couldn't reach ${BRAND_NAME}.`);
     expect(router.replace).not.toHaveBeenCalled();
 
     await click("Verify and sign in");
