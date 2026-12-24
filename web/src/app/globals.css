@@ -124,6 +124,25 @@ a {
   border-color: var(--accent-pressed);
   background: var(--accent-pressed);
 }
+:where(button.primary),
+a.action.primary,
+.catalog-add a {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+:where(a.action, .catalog-add a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
 :where(button:disabled) {
   opacity: 0.6;
   cursor: default;
@@ -144,7 +163,7 @@ a {
 :where(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--fg);
 }
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
@@ -1224,6 +1243,367 @@ main > button.secondary {
   padding: 12px 0;
   cursor: pointer;
 }
+/* The owner's pages (ST-097a): a white bar with tabs, then cards. Every page is a list of
+   sections and forms in `main.provider`, so the cards are theirs without a class on each. */
+.provider-header,
+.provider-menu {
+  padding-inline: max(16px, calc((100% - 1128px) / 2));
+  background: var(--bg);
+}
+.provider-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding-block: 8px;
+}
+.provider-header > :is(p, form) {
+  margin: 0;
+}
+.provider-header .brand {
+  color: var(--fg);
+  text-decoration: none;
+}
+.provider-business {
+  font-weight: 700;
+}
+.provider-role {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.provider-menu {
+  border-bottom: 1px solid var(--hairline);
+}
+.provider-menu ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.provider-menu a {
+  padding: 0 12px;
+  border-block: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.provider-menu a:hover {
+  color: var(--fg);
+}
+/* The tab open now: ink and bold over an amber bar, so colour isn't the only sign (UX-DS-01). */
+.provider-menu a[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+  font-weight: 700;
+}
+main.provider {
+  max-width: 1160px;
+}
+/* The registration steps: one column to read down, on a wide window too (SCR-WP-02). */
+main.provider:has(> .provider-steps) {
+  max-width: 672px;
+}
+/* Focus moves to a heading only to start a screen reader there: nothing to press, no frame. */
+.provider [tabindex="-1"]:focus {
+  outline: none;
+}
+.provider > h1 {
+  margin-top: 0;
+}
+.provider > :is(section, form),
+.provider .read-only > section,
+.overview-layout section,
+.card-section {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.provider > :is(section, form) > h2:first-child,
+.provider .read-only > section > h2:first-child,
+.overview-layout section > h2:first-child {
+  margin-top: 0;
+}
+.provider > :is(section, form) > :last-child,
+.provider .read-only > section > :last-child,
+.overview-layout section > :last-child,
+.card-section > :last-child {
+  margin-bottom: 0;
+}
+/* A status line waits empty in the page, so that its words are announced: no room until then. */
+.provider p[role="status"]:empty {
+  margin: 0;
+}
+/* A list of branches or products is a card too. */
+.provider .branch-table {
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    var(--shadow);
+}
+.provider .branch-table caption {
+  padding: 8px 0;
+  color: var(--muted);
+  text-align: start;
+}
+.provider .branch-table :is(th, td) {
+  padding: 12px 16px;
+}
+.provider .branch-table tr:last-child > * {
+  border-block-end: 0;
+}
+/* A field: its name, its hint, then the box, one under the other. */
+.provider p:has(> label[for]) {
+  display: grid;
+  gap: 4px;
+}
+.provider p > label[for] {
+  font-weight: 600;
+}
+.provider p > label[for] + span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.provider
+  label:has(> :is(input:not([type="checkbox"], [type="radio"], [type="time"]), select, textarea)) {
+  display: grid;
+  gap: 4px;
+  margin-block: 0 12px;
+  font-weight: 600;
+}
+.provider :is(input:not([type="checkbox"], [type="radio"], [type="time"]), select, textarea) {
+  width: 100%;
+  max-width: 34rem;
+}
+.provider button + button {
+  margin-inline-start: 8px;
+}
+
+/* The overview: the day's work, and beside it what stands (SCR-WP-01). */
+.overview-layout > div {
+  min-width: 0;
+}
+.overview-layout ul {
+  padding-inline-start: 20px;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.section-head h2 {
+  margin: 0;
+}
+.overview-layout ul.today-offers {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.today-offers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+}
+.today-offers li > div {
+  min-width: 0;
+}
+.today-offers a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.today-offers p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.today-offers .state {
+  flex: none;
+}
+.overview-layout .free-tier {
+  border-color: var(--verified);
+  background: var(--verified-ground);
+}
+@media (min-width: 1024px) {
+  .overview-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+    align-items: start;
+  }
+}
+
+/* Live status (SCR-WP-08): three wide buttons; the one set is filled in its own colour. */
+.status-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 8px;
+}
+.provider .status-buttons button + button {
+  margin: 0;
+}
+.status-button {
+  padding-inline: 8px;
+}
+.status-button[aria-pressed="true"] {
+  border: 2px solid currentColor;
+  font-weight: 800;
+}
+.status-button.good[aria-pressed="true"] {
+  background: var(--good-ground);
+  color: var(--good);
+}
+.status-button.careful[aria-pressed="true"] {
+  background: var(--careful-ground);
+  color: var(--careful);
+}
+.status-button.bad[aria-pressed="true"] {
+  background: var(--bad-ground);
+  color: var(--bad);
+}
+.status-length summary {
+  display: list-item;
+  min-height: 48px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.status-length summary strong {
+  margin-inline-start: 8px;
+}
+.status-length fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The weekly hours (SCR-WP-07): a day is a row, its choice one control in three parts. */
+.hours-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.provider .hours-copy button + button {
+  margin: 0;
+}
+.hours-day {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.hours-day legend {
+  width: 100%;
+  padding: 12px 0 8px;
+  border-top: 1px solid var(--hairline);
+  font-weight: 700;
+}
+.hours-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 26rem;
+  font-size: 0.875rem;
+}
+.provider .hours-modes input {
+  flex: none;
+  margin: 0;
+}
+.provider .hours-modes label {
+  flex: 1 1 auto;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.provider .hours-modes label:has(:checked) {
+  border-color: var(--fg);
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--fg);
+  font-weight: 700;
+}
+/* On a phone each box is under its own name; a wide window has them in a line. */
+.hours-range {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 12px 0 8px;
+}
+.hours-range > label {
+  grid-row: 1;
+}
+.hours-range > input {
+  grid-row: 2;
+  min-width: 0;
+}
+.hours-range > :is(p, button) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.hours-range .hours-echo {
+  grid-row: 3;
+}
+.hours-range .field-error {
+  grid-row: 4;
+  margin: 0;
+}
+.hours-range > button {
+  grid-row: 5;
+}
+.hours-range label {
+  color: var(--muted);
+}
+.hours-range .hours-echo {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+/* The two lesser buttons of a day: words, until they are pointed at. */
+.provider .hours-day :is(.hours-range button, .hours-range ~ button) {
+  margin: 0;
+  padding-inline: 8px;
+  border-color: transparent;
+  background: none;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (min-width: 1024px) {
+  .hours-day {
+    display: flow-root;
+    padding-top: 8px;
+    border-top: 1px solid var(--hairline);
+  }
+  .hours-day legend {
+    float: left;
+    width: 9rem;
+    border: 0;
+  }
+  .hours-day > :not(legend) {
+    margin-inline-start: 9rem;
+  }
+  .provider .hours-day .hours-range ~ button {
+    margin-inline-start: calc(9rem - 8px);
+  }
+  .hours-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
 /* Evidence viewer (ST-052, UX-AD-04): the watermark lies over the file and lets clicks through. */
 .evidence-frame {
   position: relative;
@@ -1360,13 +1740,27 @@ html:lang(kn) {
   white-space: pre-line;
 }
 
-/* U54: the current step is shown, not only read: bold, with a marker, not colour alone. */
-.provider-steps [aria-current="step"] {
-  font-weight: 700;
+/* U54: the current step is shown, not only read: bold, under a bar that fills up to it. */
+.provider-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style-position: inside;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
-
-.provider-steps [aria-current="step"]::marker {
-  content: "▶ ";
+.provider-steps li {
+  padding-top: 8px;
+  border-top: 6px solid var(--hairline);
+}
+.provider-steps li:is([aria-current="step"], :has(~ [aria-current="step"])) {
+  border-top-color: var(--accent);
+}
+.provider-steps [aria-current="step"] {
+  color: var(--fg);
+  font-weight: 700;
 }
 
 .provider-step-count {

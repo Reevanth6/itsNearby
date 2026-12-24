@@ -184,6 +184,7 @@ test("AC-d9, AC-d11: Busy set for 2 hours with the tag read, then cleared", asyn
   await page.goto(`/provider/b/${BUSINESS_ID}/branches/${BRANCH_ID}/status`);
 
   await expect(page.getByText("No live status set. Customers see your hours only.")).toBeVisible();
+  await page.getByText("For how long").first().click();
   await expect(page.getByRole("radio", { name: /^2 hours/ })).toBeChecked();
   await page.getByRole("button", { name: "Busy" }).click();
   await expect(page.getByRole("button", { name: "Busy" })).toHaveAttribute("aria-pressed", "true");

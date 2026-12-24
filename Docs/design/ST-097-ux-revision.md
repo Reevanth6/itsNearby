@@ -75,6 +75,10 @@ Android follows before its own launch (the pilot is web only, DEC-071).
   fields can't search at each key; a result's brand and model have a line; the title "Results for …" stays above the list.
 - **Small differences from the drawings (slice 3):** a shop with WhatsApp has a third button; the description stands above
   the products; signed in, the header still has its two sign-out links, and gets an "Account" menu with slice 4.
+- **Slice 5 follows the owner's own screens** (owner, 2026-12-24: "Yes", to building from them without redrawing; the
+  photographs of the built pages are theirs to see before the merge). Added: "Needs your attention". Different: the
+  status set is tinted, not filled, for its contrast; how long it holds is one folded line; products show the first
+  five; "Products & services" is under a branch, not a tab, as each branch has its own.
 - **"For businesses"** stays in the header beside "Sign in", on a phone too: it fits.
 - **The shop's QR standee:** ST-098. Nothing is printed before the name and the web
   address are final, since a printed code can't be changed.

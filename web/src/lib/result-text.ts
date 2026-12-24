@@ -73,15 +73,14 @@ export function stockText(locale: Locale, stock: CardStock): string | null {
 
 /** A state's colour, always beside its words (UX-DS-01); stale stock has none (UX-INV-08). */
 export type Tone = "good" | "careful" | "bad" | "plain";
-const STOCK_TONES: Record<CardStock["status"], Tone> = {
+const STOCK_TONES: Partial<Record<string, Tone>> = {
   IN_STOCK: "good",
   LOW_STOCK: "careful",
   ON_ORDER: "careful",
   OUT_OF_STOCK: "bad",
-  UNKNOWN: "plain",
 };
-export function stockTone(stock: CardStock): Tone {
-  return stock.freshness === "STALE" ? "plain" : STOCK_TONES[stock.status];
+export function stockTone(stock: { status: string | null; freshness: string }): Tone {
+  return stock.freshness === "STALE" ? "plain" : (STOCK_TONES[stock.status ?? ""] ?? "plain");
 }
 
 type Confirmed = Pick<CardStock, "confirmedAt" | "freshness">;

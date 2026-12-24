@@ -194,6 +194,7 @@ export function WeekSection(props: Props) {
       <BranchRefusalLine refusal={refusal} onReload={props.onReload} />
       <button
         type="button"
+        className="primary"
         disabled={isSending || edit === null}
         aria-busy={isSending}
         onClick={() => void save()}

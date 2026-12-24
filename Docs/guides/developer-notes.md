@@ -880,8 +880,13 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slices 1 to 3 merged, #203 to #205; slice 4 on `st-097-sign-in`, 2026-12-24)
+### ST-097 the StepNear look (slices 1 to 4 merged, #203 to #206; slice 5 on `st-097-owner-pages`, 2026-12-24)
 
+- **An owner's page gets its cards from its shape:** each `section` or `form` directly in `main.provider` is a card, a
+  field is a `<p>` with a `label[for]`, a hint `span` and the box, and the one main button has the class `primary` (a
+  submit button is amber by itself). No class is needed for the rest.
+- **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
+  page, and its first five products. A catalog editor gets no status, as they may not read a schedule (S-77).
 - **`SignInLink` opens sign-in over the page** (`components/signin`); use it on customer pages in place of a link to
   `/signin`. The consoles have no sheet, so there it is the plain link. Once signed in, the page **loads again**
   (`loadPage`): contacts, search and the header then start from the session, with the consents recorded.
