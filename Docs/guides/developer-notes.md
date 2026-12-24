@@ -2993,7 +2993,9 @@ Remove a story's section once its items are done.
   would change what is measured.
 - **Every corpus version needs a committed reference:** the nightly job runs with `--require-reference` and fails
   when the history holds no clean, unfailed run of the current corpus version. Commit a clean run's record whenever
-  `documents.json` or `corpus.jsonl` changes (a552be4cb7b3's is e05e37e's, committed 2026-12-09). The reference is
+  `documents.json` or `corpus.jsonl` changes (a552be4cb7b3's is e05e37e's, committed 2026-12-09;
+  a3d2c7728e5f's is 3dd13049's, 2026-12-24, after four nightlies had failed for want of it). To run it beside the shared
+  database, set `COMPOSE_PROJECT_NAME=itsnearby-relevance`, and take that project down with `-v` afterwards. The reference is
   the best such run, so a ranking change that trades a fair judgment away fails for good: there is no way to accept a
   deliberate drop yet. Before the first deliberate
   trade, add `--accept-drop "DEC-nnn: ..."` as perf's `--accept-regression` works (an APPROVED decision, verdict
