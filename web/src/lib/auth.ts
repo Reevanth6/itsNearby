@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { apiBaseUrl } from "@/lib/api";
 import { ApiError, problemOf } from "@/lib/api-problem";
+import { apiFetch } from "@/lib/faults/steps";
 import type { Locale } from "@/lib/i18n";
 import { randomId } from "@/lib/random-id";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
@@ -159,7 +160,7 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}${path}`, {
+    response = await apiFetch(`${apiBaseUrl()}${path}`, {
       method: options.method ?? "POST",
       credentials: "include",
       headers,

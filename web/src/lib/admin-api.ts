@@ -1,4 +1,5 @@
 import { ApiError, getWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
 // Admin console reads (ARC-07.3). The API enforces the staff roles (DEC-020 part 5); these pages
@@ -56,6 +57,7 @@ export async function readZeroResultReport(request: ReportRequest): Promise<Repo
     const body: unknown = await response.json();
     if (isZeroResultReport(body)) return { status: "found", report: body };
     console.warn("Zero-result report answer could not be read");
+    reportUnreadable("admin");
     return { status: "unavailable" };
   } catch (error) {
     return outcomeOf(error);

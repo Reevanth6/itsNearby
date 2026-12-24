@@ -1,4 +1,5 @@
 import { apiBaseUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/faults/steps";
 import type { Locale } from "@/lib/i18n";
 import {
   isApproximateArea,
@@ -99,7 +100,7 @@ async function getJson<T>(
 ): Promise<T> {
   const limit = timeoutSignal(LOCATION_API_TIMEOUT_MS);
   // Guest endpoints: no cookie needed, so none is sent.
-  const response = await fetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
+  const response = await apiFetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
     signal: signal === undefined ? limit : firstSignal([signal, limit]),
   });
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);

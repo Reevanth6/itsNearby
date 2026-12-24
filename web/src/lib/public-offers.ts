@@ -1,4 +1,6 @@
 import { apiBaseUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/faults/steps";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import type { Locale } from "@/lib/i18n";
 import { queryString } from "@/lib/query";
 import { cardPriceFrom, cardStockFrom, type CardPrice, type CardStock } from "@/lib/search-answer";
@@ -47,8 +49,10 @@ type Fields = Record<string, unknown>;
 export function publicOffersOf(value: unknown): PublicOffer[] {
   if (!Array.isArray(value)) return [];
   const offers = value.map(publicOfferOf).filter((offer) => offer !== null);
-  if (offers.length < value.length)
+  if (offers.length < value.length) {
     console.warn("Offers left out: unexpected shape", value.length - offers.length);
+    reportUnreadable("offers");
+  }
   return offers;
 }
 
@@ -92,7 +96,7 @@ export async function readMoreOffers(
 ): Promise<OffersPage | null> {
   const { path, params } = branchOffersRequest(branchId, locale, cursor);
   try {
-    const response = await fetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
+    const response = await apiFetch(`${apiBaseUrl()}${path}${queryString(params)}`, {
       signal: firstSignal([signal, timeoutSignal(MORE_TIMEOUT_MS)]),
     });
     return response.ok ? offersPageOf(await response.json()) : null;

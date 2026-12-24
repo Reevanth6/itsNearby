@@ -976,3 +976,14 @@ html:lang(kn) {
 .offer-preview {
   font-weight: 700;
 }
+
+/* The screen of a page that failed (ST-088). Touch targets of at least 48 px (NFR-11.1). */
+.fault-screen button,
+.fault-screen a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+.fault-screen button {
+  padding: 0 24px;
+}

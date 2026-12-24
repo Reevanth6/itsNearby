@@ -1,4 +1,5 @@
 import { getWithSession, getSession, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 
 // Recent searches (ENG-02, DEC-020, SCR-MC-03/04). A guest's stay on this device, in versioned
 // localStorage (ARC-07.2); a signed-in user's are on the server (API-30.7), which records them when
@@ -79,6 +80,7 @@ export async function recentSearches(): Promise<RecentSearch[]> {
   if (!isHistory(body)) {
     // So a changed API shows up. Not the answer itself: it is the user's searches.
     console.warn("Search history answer could not be read");
+    reportUnreadable("search");
     return [];
   }
   return body.items.map((item) => ({ text: item.queryText, searchedAt: item.searchedAt }));

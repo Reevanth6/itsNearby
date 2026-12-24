@@ -5,6 +5,7 @@ import {
   getWithSession,
   sendWithSession,
 } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { isNumber, isObject, isText, isTextOrNull } from "@/lib/shape";
 
 // A branch's reads and writes for the provider pages (ST-053 slice c1; design §33.2, §33.10;
@@ -246,6 +247,7 @@ export async function attempt<T>(call: () => Promise<T>): Promise<BranchOutcome<
 export function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Branch answer could not be read");
+  reportUnreadable("provider");
   throw new Error("Unexpected branch answer");
 }
 

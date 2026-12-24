@@ -5,6 +5,7 @@ import {
   getWithSession,
   sendWithSession,
 } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 
 // The calls of onboarding and the claim page (ST-053 slice f; design §27.1, §28.1 A7, §30 item 3):
 // API-40.2, API-40.3, API-40.18 to API-40.23. Their refusals keep the API's code, and a create's
@@ -257,6 +258,7 @@ function conflictOf(error: ApiError): ClaimsRefusal {
   if (error.code !== DUPLICATE_SUSPECTED) return { status: "refused", code: error.code };
   if (!isCandidates(error.candidates)) {
     console.warn("Provider answer could not be read");
+    reportUnreadable("claims");
     return { status: "unavailable" };
   }
   return { status: "duplicates", candidates: error.candidates.map(candidateOf) };
@@ -295,6 +297,7 @@ export async function attempt<T>(call: () => Promise<T>): Promise<ClaimsOutcome<
 export function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Provider answer could not be read");
+  reportUnreadable("claims");
   throw new Error("Unexpected provider answer");
 }
 

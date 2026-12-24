@@ -1,4 +1,5 @@
 import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 import { isSlug } from "@/lib/slug";
 
@@ -123,6 +124,7 @@ export function searchPageOf(body: unknown): SearchPage | null {
   const wrongField = wrongEnvelopeField(answer, location, query);
   if (answer === null || location === null || query === null || wrongField !== null) {
     console.warn("Search answered an unexpected shape", wrongField);
+    reportUnreadable("search");
     return null;
   }
 
@@ -130,6 +132,7 @@ export function searchPageOf(body: unknown): SearchPage | null {
   const cards = results.map(cardOf).filter((card) => card !== null);
   if (cards.length < results.length) {
     console.warn("Search results left out: unexpected shape", results.length - cards.length);
+    reportUnreadable("search");
   }
   if (results.length > 0 && cards.length === 0) return null;
   return {
@@ -217,6 +220,7 @@ function withoutOfferDetails(card: ResultCard): ResultCard {
     return card;
   }
   console.warn("A potential seller's card carried offer details; they are not shown");
+  reportUnreadable("search");
   return { ...card, price: null, stock: null, model: null, brand: null };
 }
 
@@ -228,6 +232,7 @@ function distanceOf(card: Fields): number | null {
   const distanceKm = (card.distanceKm as number | null | undefined) ?? null;
   if (card.locationType !== "SERVICE_AREA_ONLY" || distanceKm === null) return distanceKm;
   console.warn("A service-area provider's card carried a distance; it is not shown");
+  reportUnreadable("search");
   return null;
 }
 

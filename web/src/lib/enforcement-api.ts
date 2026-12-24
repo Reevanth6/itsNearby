@@ -1,4 +1,5 @@
 import { ApiError, getWithSession, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
 // Finding, suspending and locking (ST-081 slice 3; design §2 to §7; API-90.14, 90.15, 90.25,
@@ -234,6 +235,7 @@ export function enforcementRefusalOf(error: unknown): EnforcementRefusal {
 function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Enforcement answer could not be read");
+  reportUnreadable("admin");
   throw new Error("Unexpected enforcement answer");
 }
 

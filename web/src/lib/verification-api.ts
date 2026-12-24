@@ -1,4 +1,5 @@
 import { ApiError, getWithSession, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
 // The staff verification queue (ST-052 slice 3; API-90.1–90.4, AD-01..03, UX-AD-03/04). The API
@@ -232,6 +233,7 @@ export function openEvidence(
     if (reveal === "reference") return { kind: "reference", reference: viewed.reference ?? "" };
     if (viewed.viewId === null) {
       console.warn("Verification answer could not be read");
+      reportUnreadable("admin");
       throw new UnexpectedAnswer();
     }
     const content = await getWithSession(
@@ -313,6 +315,7 @@ class UnexpectedAnswer extends Error {}
 function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Verification answer could not be read");
+  reportUnreadable("admin");
   throw new UnexpectedAnswer();
 }
 

@@ -1,5 +1,6 @@
 import { apiBaseUrl } from "@/lib/api";
 import { isObject, isText } from "@/lib/branches-api";
+import { apiFetch } from "@/lib/faults/steps";
 import type { Locale } from "@/lib/i18n";
 import { timeoutSignal } from "@/lib/timeout";
 
@@ -18,7 +19,9 @@ export type CategoryFacts =
 export async function readCategoryFacts(id: string, locale: Locale): Promise<CategoryFacts> {
   const path = `/v1/categories/${encodeURIComponent(id)}?lang=${locale}`;
   try {
-    const response = await fetch(`${apiBaseUrl()}${path}`, { signal: timeoutSignal(TIMEOUT_MS) });
+    const response = await apiFetch(`${apiBaseUrl()}${path}`, {
+      signal: timeoutSignal(TIMEOUT_MS),
+    });
     if (response.status === 404) return { status: "gone" };
     if (!response.ok) return { status: "unavailable" };
     return factsOf(await response.json());

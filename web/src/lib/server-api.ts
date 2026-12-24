@@ -2,6 +2,7 @@ import { isIP } from "node:net";
 import { unstable_cache } from "next/cache";
 import { headers } from "next/headers";
 import { apiBaseUrl, type Lookup } from "@/lib/api";
+import { reportFailedRead } from "@/lib/faults/server";
 import { queryString } from "@/lib/query";
 import { timeoutSignal } from "@/lib/timeout";
 
@@ -40,7 +41,11 @@ export type GuestRead = {
   isNotFoundAnAnswer: boolean;
 };
 
-class UnavailableError extends Error {}
+class UnavailableError extends Error {
+  constructor(readonly status: number) {
+    super(`status ${status}`);
+  }
+}
 /** The API's guest limit (429): the visitor's doing or their network's, not a fault of ours. */
 class RateLimitedError extends UnavailableError {}
 
@@ -100,6 +105,7 @@ export async function guestRead<T>(read: GuestRead): Promise<Lookup<T>> {
       read.path,
       error instanceof UnavailableError ? error.message : error,
     );
+    reportFailedRead(read.path, error instanceof UnavailableError ? error.status : 0);
     return { status: "unavailable" };
   }
 }
@@ -126,7 +132,7 @@ async function fetchAsGuest<T>(
   });
   if (isNotFoundAnAnswer && response.status === 404) throw new NotFoundError();
   // Thrown, not returned, so unstable_cache keeps no unavailable answer for 5 minutes.
-  if (response.status === 429) throw new RateLimitedError();
-  if (!response.ok) throw new UnavailableError(`status ${response.status}`);
+  if (response.status === 429) throw new RateLimitedError(429);
+  if (!response.ok) throw new UnavailableError(response.status);
   return { status: "found", value: (await response.json()) as T };
 }

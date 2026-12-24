@@ -408,7 +408,23 @@ function notFound() {
   return [404, { status: 404, code: "not_found" }];
 }
 
+/** Grafana as the web server sees it (ST-088): what it was sent, given back at /test/logs. */
+const logs = [];
+
 createServer((request, response) => {
+  if (request.url === "/v1/logs") {
+    let body = "";
+    request.on("data", (part) => (body += part));
+    request.on("end", () => {
+      logs.push(body);
+      response.end("{}");
+    });
+    return;
+  }
+  if (request.url === "/test/logs") {
+    response.end(logs.join("\n"));
+    return;
+  }
   const [status, body] = answerOf(new URL(request.url ?? "/", `http://127.0.0.1:${port}`));
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body));

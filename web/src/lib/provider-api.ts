@@ -1,4 +1,5 @@
 import { ApiError, type FieldProblem, getWithSession, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 import type { Locale } from "@/lib/i18n";
 
 // The provider dashboard's reads and writes (ST-053 slice b; design §17.3, §21.4; API-40.1,
@@ -200,6 +201,7 @@ async function attempt<T>(call: () => Promise<T>): Promise<ProviderOutcome<T>> {
 function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T {
   if (isExpected(body)) return body;
   console.warn("Provider answer could not be read");
+  reportUnreadable("provider");
   throw new Error("Unexpected provider answer");
 }
 

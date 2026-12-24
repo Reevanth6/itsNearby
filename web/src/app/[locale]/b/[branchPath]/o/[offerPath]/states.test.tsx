@@ -74,10 +74,15 @@ describe("an offer that couldn't be read (A-9)", () => {
     ["fr", "We couldn't load this page", "Try again"],
   ])("says so in %s, and asks the server again", (locale, words, retry) => {
     route.params = { locale };
-    render(<OfferUnavailable />);
+    render(<OfferUnavailable error={new Error("the read failed")} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(words);
     expect(document.title).toBe(`${words} | itsNearby`);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(screen.getByRole("link", { name: retry })).toHaveAttribute("href", "/en/b/x/o/y");
+    expect(screen.getAllByRole("link").at(-1)).toHaveAttribute(
+      "href",
+      locale === "kn" ? "/kn" : "/en",
+    );
   });
 
   it.each([
@@ -85,7 +90,10 @@ describe("an offer that couldn't be read (A-9)", () => {
     ["action=//evil", ""],
   ])("W2-U12: Try again keeps a known action only: %s", (query, kept) => {
     route.params = { locale: "en", query };
-    render(<OfferUnavailable />);
-    expect(screen.getByRole("link")).toHaveAttribute("href", `/en/b/x/o/y${kept}`);
+    render(<OfferUnavailable error={new Error("the read failed")} />);
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute(
+      "href",
+      `/en/b/x/o/y${kept}`,
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { ApiError, sendWithSession } from "@/lib/auth";
+import { reportUnreadable } from "@/lib/faults/unreadable";
 
 // ST-091 (01 §1.3–1.4, DEC-040): staff set up an authenticator app and type its code on each
 // session. The API decides everything; these calls only say what its answer means.
@@ -48,6 +49,7 @@ export async function enrol(enrolmentCode: string, stepUpToken: string): Promise
     const body: unknown = await response.json();
     if (isEnrolment(body)) return { status: "started", enrolment: body };
     console.warn("Authenticator set-up answer could not be read");
+    reportUnreadable("admin");
     return { status: "unavailable" };
   } catch (error) {
     return { status: refusalOf(error) };

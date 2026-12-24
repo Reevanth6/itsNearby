@@ -44,10 +44,26 @@ async function served(request: APIRequestContext, path: string, status = 200): P
   return [await html.text(), await payload.text()];
 }
 
-const leaksIn = (body: string) =>
-  leaks
+/**
+ * A script's or style's name ends in its content's hash, 16 characters that can hold ten digits in a
+ * row (`layout-2001f9663653791a.js`). Only that hash is left out, never the rest of a name.
+ */
+const withoutFileHashes = (body: string) =>
+  body.replace(/(?<=[-./])[0-9a-f]{16}(?=\.(?:js|css)\b)/g, "");
+
+const leaksIn = (page: string) => {
+  const body = withoutFileHashes(page);
+  return leaks
     .map(({ what, pattern }) => ({ what, match: pattern.exec(body)?.[0] }))
     .filter(({ match }) => match !== undefined);
+};
+
+test("the scanner reads past a script's hash, and nothing else", () => {
+  const phone = { what: "a phone number", match: "9663653791" };
+  expect(leaksIn('"static/chunks/app/layout-2001f9663653791a.js"')).toEqual([]);
+  for (const text of ["call 9663653791", "f9663653791a", "2001f9663653791a", "/9663653791.js"])
+    expect(leaksIn(text), text).toEqual([phone]);
+});
 
 for (const path of scannedPages) {
   test(`${path} sends no point, address or phone to a guest`, async ({ request }) => {

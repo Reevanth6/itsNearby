@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { onUnreadable } from "@/lib/faults/unreadable";
 import {
   FANS,
   offerCard,
@@ -348,8 +349,12 @@ describe("a service-area provider never shows a distance (LOC-05.1)", () => {
   it("drops a distance the API should not have sent", () => {
     const provider = providerCard({ distanceKm: 0.4 });
 
+    const heard = vi.fn();
+    onUnreadable(heard);
     const card = searchPageOf(searchAnswer([provider]))?.cards[0];
+    onUnreadable(null);
 
+    expect(heard).toHaveBeenCalledWith("search");
     expect(card).toMatchObject({ distanceKm: null, coversYourArea: true });
     expect(warn).toHaveBeenCalledWith(
       "A service-area provider's card carried a distance; it is not shown",
@@ -375,8 +380,12 @@ describe("a potential seller never shows offer details (SRCH-05.1)", () => {
     const { price, stock } = offerCard() as { price: unknown; stock: unknown };
     const seller = potentialSellerCard({ price, stock, brand: "Crompton", model: "Hill Briz" });
 
+    const heard = vi.fn();
+    onUnreadable(heard);
     const card = searchPageOf(searchAnswer([seller]))?.cards[0];
+    onUnreadable(null);
 
+    expect(heard).toHaveBeenCalledExactlyOnceWith("search");
     expect(card).toMatchObject({ price: null, stock: null, brand: null, model: null });
     expect(card?.disclaimer).toBe("Product availability not confirmed");
     expect(warn).toHaveBeenCalledWith(
