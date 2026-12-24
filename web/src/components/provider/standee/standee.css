@@ -1,0 +1,72 @@
+/* The QR standee (ST-098): seen on the page as it prints, then alone on the paper. */
+
+.standee-sizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+.standee-sizes legend {
+  margin-bottom: 8px;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.standee-sizes label {
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.standee-sizes label:has(:checked) {
+  border-color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--fg);
+}
+/* Paper is white in the dark theme too: `light` also keeps the pin's file to its light drawing. */
+.standee-sheet {
+  max-width: 480px;
+  color-scheme: light;
+}
+.standee-sheet > svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 148 / 210;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow);
+}
+.standee-A5 {
+  --paper-width: 148mm;
+  --paper-height: 210mm;
+}
+.standee-A4 {
+  --paper-width: 210mm;
+  --paper-height: 297mm;
+}
+
+@media print {
+  /* Everything but the sheet and what holds it goes, and what holds it takes no room. */
+  body:has(.standee-sheet) :not(:has(.standee-sheet), .standee-sheet, .standee-sheet *) {
+    display: none !important;
+  }
+  :has(.standee-sheet) {
+    display: block !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  .standee-sheet {
+    max-width: none;
+  }
+  /* A hair under the paper's height: a full one starts a second, empty page. */
+  .standee-sheet > svg {
+    width: var(--paper-width);
+    height: calc(var(--paper-height) - 0.1mm);
+    border: 0;
+    box-shadow: none;
+    print-color-adjust: exact;
+  }
+}

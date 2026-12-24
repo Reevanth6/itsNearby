@@ -40,6 +40,11 @@ export function branchStatusPath(businessId: string, branchId: string): string {
   return `${branchPath(businessId, branchId)}/status`;
 }
 
+/** A branch's QR standee (ST-098). */
+export function branchStandeePath(businessId: string, branchId: string): string {
+  return `${branchPath(businessId, branchId)}/standee`;
+}
+
 /** SCR-WP-09, a branch's products and services (slice e1). */
 export function catalogPath(businessId: string, branchId: string): string {
   return `${branchPath(businessId, branchId)}/catalog`;

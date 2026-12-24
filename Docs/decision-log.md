@@ -13,7 +13,11 @@ Decision:
 4. It is a print-ready page in two sizes, A5 (counter) and A4 (wall), printed or saved as a PDF.
 5. It is built now and stays switched off until the name and the web address are final: a printed code can't be changed.
 6. The code opens the branch by its id, so it keeps working when the business changes its name.
-Rationale / citations: owner, 2026-12-24: "Yes to all. Remember what to print during rentals during rental story".
+7. A business that does more than one thing prints "Scan for menu" only if everything it does is food, "Scan for services
+   and prices" only if everything is a service, and "Scan for prices and hours" otherwise.
+8. The drawing is approved: "Verified business" in dark letters, as white on amber is hard to read, and no pointing hand.
+Rationale / citations: owner, 2026-12-24: "Yes to all. Remember what to print during rentals during rental story"; and
+"Agree to all" to the drawing and item 7.
 Affects: ST-098; ST-110 to ST-114; DEC-081 (the name before any printing).
 Revisit when: the rental stories start, or the name and the domain are final (switch it on).
 

@@ -32,7 +32,13 @@ export default defineConfig({
     },
     {
       command: `pnpm exec next start -p ${port}`,
-      env: { WEB_SERVER_API_BASE_URL: stubApi, OTEL_EXPORTER_OTLP_ENDPOINT: stubApi },
+      env: {
+        WEB_SERVER_API_BASE_URL: stubApi,
+        OTEL_EXPORTER_OTLP_ENDPOINT: stubApi,
+        // The QR standee is on here (ST-098); the site keeps its local default address.
+        WEB_QR_STANDEE: "on",
+        WEB_SITE_URL: "http://localhost:3000",
+      },
       url: `http://localhost:${port}/en`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
