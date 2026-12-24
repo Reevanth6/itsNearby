@@ -1523,3 +1523,6 @@ developer got wrong, and the check that would have caught it.
 - **A read that fails in any way ends the loading state.** Check: each promise an effect starts has a path for a throw, and
   a test sends an answer of the wrong shape and finds the retry. *(architect hook on ST-098, 91ecb855: a category without
   its `ancestors` would have left the standee's page loading)*
+- **Rows with a fixed date go with a fixed clock.** Check: a test that runs on today's date seeds dates relative to today, or
+  removes the seed's fixed ones first. *(CI on 2026-12-25: `SearchCardPrivacyTests` failed on every branch, as the profile
+  seed closes its shop that Christmas)*
