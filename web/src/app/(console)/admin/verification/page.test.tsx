@@ -71,6 +71,28 @@ describe("VerificationQueuePage", () => {
     expect(screen.getByText("No one")).toBeInTheDocument();
   });
 
+  it("adds the queues up, with a colour only where something waits (ST-097 slice 6)", async () => {
+    api.readSummary.mockResolvedValue({
+      status: "done",
+      value: {
+        queues: [
+          { queue: "STANDARD", onTrack: 4, dueSoon: 2, breached: 0, unassigned: 3 },
+          { queue: "APPEAL", onTrack: 1, dueSoon: 0, breached: 0, unassigned: 1 },
+        ],
+      },
+    });
+    await renderPage();
+
+    const totals = [...document.querySelectorAll(".totals > div")];
+    expect(totals.map((total) => total.textContent)).toEqual([
+      "On track5",
+      "Due soon2",
+      "Overdue0",
+      "Not taken4",
+    ]);
+    expect(totals.map((total) => total.className)).toEqual(["ON_TRACK", "DUE_SOON", "", ""]);
+  });
+
   it("shows who holds a case, rival claims and the empty list", async () => {
     api.listCases.mockResolvedValue({
       status: "done",

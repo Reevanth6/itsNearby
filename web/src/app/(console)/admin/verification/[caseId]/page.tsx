@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { staffBusinessPath } from "@/components/admin/enforcement/labels";
+import { SlaState } from "@/components/admin/SlaState";
 import { appealMarksOf } from "@/components/admin/verification/appeal-files";
 import { EscalateForm, LinkForm } from "@/components/admin/verification/CaseActions";
 import { DecisionForm } from "@/components/admin/verification/DecisionForm";
@@ -242,7 +243,8 @@ function CaseFacts({ found }: { found: VerificationCase }) {
       <dd>{labelOf(CASE_STATUS_LABELS, item.status)}</dd>
       <dt>Due</dt>
       <dd>
-        {when(item.slaDueAt)} ({labelOf(SLA_LABELS, item.slaState)})
+        {when(item.slaDueAt)}{" "}
+        <SlaState state={item.slaState} label={labelOf(SLA_LABELS, item.slaState)} />
       </dd>
       {item.escalation !== null && (
         <>

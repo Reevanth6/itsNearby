@@ -880,8 +880,11 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slices 1 to 4 merged, #203 to #206; slice 5 on `st-097-owner-pages`, 2026-12-24)
+### ST-097 the StepNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
 
+- **A new staff page goes in `components/admin/staff-pages.ts`**, once for the menu and the console's home; a test fails
+  for one without a page. Its cards come from its shape, as an owner's page does: a `section`, `form` or `dl` directly in
+  `main`. The menu shows to everyone, guests too: the API decides who may do what.
 - **An owner's page gets its cards from its shape:** each `section` or `form` directly in `main.provider` is a card, a
   field is a `<p>` with a `label[for]`, a hint `span` and the box, and the one main button has the class `primary` (a
   submit button is amber by itself). No class is needed for the rest.

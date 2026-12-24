@@ -1517,3 +1517,6 @@ developer got wrong, and the check that would have caught it.
 - **A browser test's own clicks move the page.** Check: a test about the scroll position reaches its controls without a
   scroll, and runs 20 times before it is trusted. *(ST-097 slice 5, 2026-12-24: "never scrolled" had been scrolled to
   "Show results", and failed once in twenty runs after #204 was merged)*
+- **One thing at a time uses the web build.** Check: before `playwright test`, no build of the same folder is still running,
+  also one that a time limit moved to the background; after an overlap, build from an empty `.next`. *(ST-097 slice 6,
+  2026-12-24: 106 browser tests failed without styles while a build ran beside them)*
