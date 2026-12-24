@@ -1,0 +1,77 @@
+# ST-097 UX revision: the StepNear look
+
+Status: **DRAFT, waiting for the owner's approval of the redrawn screens** (2026-12-24). The look itself is the owner's
+(DEC-081). No code is written before that approval.
+
+The owner's screens and the redrawn ones are kept outside this public repository: ask the owner. This note holds what a
+developer needs to build from: the tokens, the rules, and where the owner's screens can't be followed as drawn.
+
+## 1. Tokens
+
+| Role | Value | Use |
+|---|---|---|
+| Amber | `#FFB300`, pressed `#E6A100` | Main buttons, the bar under the current tab, the logo. Always with ink on it |
+| Amber tint | `#FFF3D1`, `#FFF8E1` | Behind category icons; behind the verified label |
+| Ink | `#0F141E` | Text, dark buttons, a chosen chip, the focus ring |
+| Second ink | `#4A5260` | Details and hints |
+| Canvas, card | `#F7F8FA`, `#FFFFFF` | The page; cards and sheets |
+| Hairline | `#E6E9EE` | Between rows and around cards; never the only edge of a control |
+| Control edge | `#7E8794` | Fields, chips, second buttons |
+| Good, on `#E7F6F0` | `#0A7A52` | In stock, open, available |
+| Careful, on `#FEF3C7` | `#924208` | Low stock, busy, due soon |
+| Bad, on `#FDE8E8` | `#B71C1C` | Out of stock, closed, overdue |
+| Verified, on `#FFF8E1` | `#7A5500` | Verified business |
+
+- Type: Inter, served from our own site (no call to a font service). Titles 700 to 800, body 400 to 500. Figures in prices
+  line up (`tabular-nums`). Body text stays 16 px, and nothing a person must read is under 13 px.
+- Corners: cards 16 px, buttons and fields 12 px, chips and labels round. Spacing in steps of 4 px.
+- Dark mode exists today and stays: its colours are chosen and measured in the first slice.
+
+## 2. Rules
+
+1. **Amber is a ground, never text.** Ink on amber is 10.3:1; white on amber, and amber on white, are 1.8:1. The
+   wordmark is a logo, so it is exempt.
+2. **Every control is at least 48 px tall** (NFR-11.1). A label that isn't a control may be smaller.
+3. **A state is words with a colour**, never a colour alone (UX-DS-01).
+4. **The name comes from one place in each app**, so that a change of name is one edit.
+5. **Icons are drawn lines**, not emoji, which look different on each phone.
+
+## 3. Where the owner's screens can't be followed as drawn
+
+| Drawn | Built instead | Why |
+|---|---|---|
+| A map picture beside a result | None | ADR-13: no map anywhere |
+| A result without the shop's name (phone) | The shop, its area and the distance under the title | A person chooses a shop, not only a product |
+| Call and the number, on a guest's screens | "Sign in to call"; the number after sign-in | ADR-12, ID-01.1 |
+| White words on the amber label; amber step names | Ink words | §2 rule 1 |
+| Muted text `#7E8794` | `#4A5260` | 3.6:1 is under 4.5:1 |
+| Green `#0B875B` on its tint | `#0A7A52` | 4.1:1 is under 4.5:1 |
+| Buttons and chips of 32 to 44 px | 48 px | §2 rule 2 |
+| The ಕನ್ನಡ switch | Hidden | DEC-071, ST-096: English only at launch |
+| "Confirmed now" once for price and stock | Each says when it was confirmed | CAT-06, UX-DS-04 |
+| Six separate boxes for the code | One field drawn as six | Autofill, paste and screen readers work on one field |
+| "Set times" twice for a day (phone) | Closed, Set times, Open 24 hours | A slip in the picture; the web one is right |
+| `PLATFORM_ADMIN` | "Platform admin" | Words, not a code |
+
+The code samples that came with the screens are a guide to the look only: they are drawn with inline styles, hold sample
+data, and leave out what the pages already do (states, errors, focus, consent versions).
+
+## 4. Slices, web first
+
+1. **Foundation:** the tokens, Inter, the logo, the name from one place, buttons, fields, cards, chips and labels.
+2. Home and search results (ST-097b).
+3. Shop page (ST-097c).
+4. Sign-in as a sheet (ST-097d).
+5. The owner's Today screen, opening hours and the claim steps (ST-097a).
+6. The staff console takes the foundation; its layout changes only where the owner's screens show it.
+
+Android follows before its own launch (the pilot is web only, DEC-071).
+
+## 5. Open
+
+- **The logo as a drawing (SVG).** There is only a picture; a picture blurs in print and at small sizes.
+- **Quick buttons:** Open now, Nearest, Lowest price, Verified. The API answers `openNow` already; the web doesn't ask.
+- **Star rating and price type** are left out of the filters in the drawings: for the owner to agree (SRCH-08 has them).
+- **"For businesses"** isn't in the phone header: it needs a visible place on the home page.
+- **The shop's QR standee:** not in this story; proposed to the owner. Nothing is printed before the name and the web
+  address are final, since a printed code can't be changed.

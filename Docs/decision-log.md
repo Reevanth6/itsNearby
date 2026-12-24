@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-081 The product is called StepNear for now, with an amber and ink look   (2026-12-24)
+Status: APPROVED (by owner), the name provisionally
+Question: What is the product called, and what should it look like (ST-097)?
+Decision:
+1. The name people see is **StepNear**, until the owner confirms or changes it. itsNearby is no longer the brand name.
+2. The look follows the owner's screens: amber, ink and white, Inter, rounded white cards. The tokens, the rules and
+   where the screens can't be followed as drawn: `Docs/design/ST-097-ux-revision.md`.
+3. The repository, the code's namespaces, the database and the settings keep `itsnearby`: nobody sees them, and the name
+   isn't final.
+Rationale / citations: owner, 2026-12-24: "For now I have decided StepNear as brand name, not confirmed yet. But keep this
+for now. ItsNearBy Will not be brand name anymore", and "Refer this for the tone and UX". Item 3 is the developer's.
+Affects: ST-097; every text with the name (web, Android, sign-in messages, legal pages, marketing); the domain, the
+WhatsApp sender's name and the lawyer's drafts, which need the final name.
+Revisit when: the owner confirms the name, which should come before the domain, Meta's verification and any printing.
+
 ## DEC-080 ST-088: the web's errors go to our own API and Grafana, with as much detail as holds nothing personal   (2026-12-23)
 Status: APPROVED (by owner)
 Question: `Docs/design/ST-088-error-reporting.md` §8, two questions.

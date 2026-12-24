@@ -1497,3 +1497,7 @@ developer got wrong, and the check that would have caught it.
 - **A change to the relevance corpus lands with its reference run, and the next nightly is read.** Check: after editing
   `corpus.jsonl` or `documents.json`, `TRENDS.md` has a row of the new corpus version; the morning after a merge, `gh run list
   --workflow nightly`. *(ST-060 slice 6, #153: the nightly failed from 21 to 24 December and nobody looked)*
+- **Draw a screen, and have the owner agree to it, before building it.** Check: phone and computer pictures with real-looking
+  content, approved, then the built page looked at beside them; on a phone the first thing a person came for (a result, open
+  or closed, Call) shows without scrolling. *(owner, 2026-12-24: the search page's buttons filled a phone's screen before
+  the first result, and its card didn't name the shop)*

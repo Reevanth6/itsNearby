@@ -34,3 +34,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   row shape (a scoped staff role, a null in a NOT NULL column) names the CHECK or constraint it read first.
   *(ST-052 slice 2b follow-up review, 2026-12-15: asked for a test of a branch-scoped MODERATOR, which `ck_scope`
   forbids)*
+- **A story with a screen isn't ready to build until its look is agreed.** Check: the design review names the picture the
+  owner approved, or the design tokens and pattern the screen reuses; correct behaviour alone doesn't pass.
+  *(owner, 2026-12-24: the web pages worked, but looked like bare forms and links)*
