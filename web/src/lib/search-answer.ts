@@ -1,4 +1,5 @@
 import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
+import { cardHoursOf, type CardHours } from "@/lib/card-hours";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 import { isSlug } from "@/lib/slug";
@@ -82,6 +83,10 @@ export type ResultCard = {
   isLocationApproximate: boolean;
   /** A service area covers the origin: "Serves your area" in place of a distance. */
   coversYourArea: boolean;
+  /** "Indiranagar": never an address (LOC-05.1); null when the API names none. */
+  localityName: string | null;
+  /** Open or closed now; null when it can't be told. */
+  hours: CardHours | null;
   categories: CardCategory[];
   price: CardPrice | null;
   stock: CardStock | null;
@@ -196,6 +201,8 @@ function cardOf(value: unknown): ResultCard | null {
     distanceKm: distanceOf(card),
     isLocationApproximate: distanceOf(card) !== null && card.isLocationApproximate === true,
     coversYourArea: card.coversYourArea === true,
+    localityName: textOrNull(card.localityName),
+    hours: cardHoursOf(card),
     categories: (card.categories as CardCategory[]).map(({ id: categoryId, name }) => ({
       id: categoryId,
       name,

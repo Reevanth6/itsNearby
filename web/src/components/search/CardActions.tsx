@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Icon, type IconName } from "@/components/Icon";
 import { sendContactClick } from "@/lib/contact-click";
 import { t, type CopyKey, type Locale } from "@/lib/i18n";
 import { signInHref } from "@/lib/returnTo";
@@ -17,7 +18,8 @@ type CardActionsProps = {
 
 /**
  * Call and Directions on a first-party card (ST-042 design §4, ADR-12, DEC-033), outside the
- * title's link so no control sits inside another (UX review §13). A guest signs in and comes back
+ * title's link so no control sits inside another (UX review §13). "Directions" is one word for a
+ * guest too, as in the approved drawings (DEC-082). A guest signs in and comes back
  * to the profile, which runs the action. A signed-in user calls from the card, with the tap
  * counted; Directions opens the profile, where the point is read (cards carry none). The profile
  * builds the maps link only from its own read (`directionsHrefOf`: the right, a public point, never
@@ -32,11 +34,21 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
     return (
       <div className="card-actions">
         <Link className="action" href={signInHref(locale, `${profileHref}?action=call`)}>
-          <ActionName locale={locale} copyKey="profile.signInToCall" name={card.name} />
+          <ActionName
+            locale={locale}
+            icon="phone"
+            copyKey="profile.signInToCall"
+            name={card.name}
+          />
         </Link>
         {contact.hasDirections && (
           <Link className="action" href={signInHref(locale, directionsHref)}>
-            <ActionName locale={locale} copyKey="profile.signInForDirections" name={card.name} />
+            <ActionName
+              locale={locale}
+              icon="directions"
+              copyKey="common.action.directions"
+              name={card.name}
+            />
           </Link>
         )}
       </div>
@@ -52,12 +64,17 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
           href={contact.callHref}
           onClick={() => sendContactClick(card.branchId, "CALL", placement)}
         >
-          <ActionName locale={locale} copyKey="common.action.call" name={card.name} />
+          <ActionName locale={locale} icon="phone" copyKey="common.action.call" name={card.name} />
         </a>
       )}
       {contact.hasDirections && (
         <Link className="action" href={directionsHref}>
-          <ActionName locale={locale} copyKey="common.action.directions" name={card.name} />
+          <ActionName
+            locale={locale}
+            icon="directions"
+            copyKey="common.action.directions"
+            name={card.name}
+          />
         </Link>
       )}
     </div>
@@ -65,10 +82,23 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
 }
 
 /** "Call", read as "Call Sharma Hardware": several cards on a page have the same actions. */
-function ActionName({ locale, copyKey, name }: { locale: Locale; copyKey: CopyKey; name: string }) {
+function ActionName({
+  locale,
+  icon,
+  copyKey,
+  name,
+}: {
+  locale: Locale;
+  icon: IconName;
+  copyKey: CopyKey;
+  name: string;
+}) {
   return (
     <>
-      {t(locale, copyKey)} <span className="visually-hidden">{name}</span>
+      <Icon name={icon} />
+      <span>
+        {t(locale, copyKey)} <span className="visually-hidden">{name}</span>
+      </span>
     </>
   );
 }

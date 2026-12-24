@@ -69,7 +69,10 @@ Android follows before its own launch (the pilot is web only, DEC-071).
 ## 5. Open
 
 - **The star rating and price type filters stay** (DEC-082), in the Filters sheet; the drawings leave them out.
-- **Quick buttons:** Open now, Nearest, Lowest price, Verified. The API answers `openNow` already; the web doesn't ask.
+- **Quick buttons (built):** Open now, Nearest, Lowest price, Verified. Open now held 40 searches a second over 5 lakh
+  documents at p95 150 ms (`perf/history/search-availability/2026-12-13T014758Z_cef46ac.json`), under the 500 ms limit.
+- **Small differences from the drawings (slice 2):** the side form has "Clear all" and "Show results", since its price
+  fields can't search at each key; a result's brand and model have a line; the title "Results for …" stays above the list.
 - **"For businesses"** isn't in the phone header: it needs a visible place on the home page.
 - **The shop's QR standee:** ST-098. Nothing is printed before the name and the web
   address are final, since a printed code can't be changed.

@@ -25,6 +25,7 @@
   --fg: #0f141e;
   --muted: #4a5260;
   --sunken: #eef0f4;
+  --tile: #fff3d1;
   --hairline: #e6e9ee;
   --edge: #7e8794;
   --accent: #ffb300;
@@ -33,6 +34,12 @@
   --verified: #7a5500;
   --verified-ground: #fff8e1;
   --error: #b71c1c;
+  --good: #0a7a52;
+  --good-ground: #e7f6f0;
+  --careful: #924208;
+  --careful-ground: #fef3c7;
+  --bad: #b71c1c;
+  --bad-ground: #fde8e8;
   --shadow: 0 1px 2px rgb(15 20 30 / 4%), 0 6px 18px rgb(15 20 30 / 6%);
   font-family: Inter, system-ui, "Noto Sans Kannada", sans-serif;
   line-height: 1.45;
@@ -45,12 +52,19 @@
     --fg: #f3f5f8;
     --muted: #b3bbc8;
     --sunken: #262f41;
+    --tile: #3a2f12;
     --hairline: #2f394c;
     --edge: #8791a1;
     --accent-pressed: #ffc233;
     --verified: #ffd46b;
     --verified-ground: #3a2f12;
     --error: #ffb4ab;
+    --good: #6fdcb0;
+    --good-ground: #123528;
+    --careful: #ffcf7a;
+    --careful-ground: #3d2c0c;
+    --bad: #ffb4ab;
+    --bad-ground: #45201f;
     --shadow: none;
   }
 }
@@ -141,6 +155,8 @@ a {
 }
 .search input {
   flex: 1;
+  /* An input asks for about 20 letters unless it may be narrower: too wide at 320 px. */
+  min-width: 0;
   padding: 12px;
   font-size: 16px;
   border: 1px solid var(--edge);
@@ -161,6 +177,7 @@ a {
    (NFR-11.1); the option the arrow keys reach is outlined as well as shaded. */
 .search .combobox {
   position: relative;
+  min-width: 0;
   display: flex;
   flex: 1;
 }
@@ -626,6 +643,367 @@ table.report td {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
+/* A result (ST-097b): what and how much on one line, then whose and where, then its states. */
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.result-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.result-top h3 {
+  flex: 1 1 9rem;
+}
+.result h3 a {
+  text-decoration: none;
+}
+.result h3 a:hover {
+  text-decoration: underline;
+}
+.result-price {
+  max-width: 9.5rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.result-price strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.result-price .muted {
+  display: block;
+  font-size: 0.8125rem;
+}
+/* Under the price, how sure it is needs no dot before it. */
+.result-price .separator {
+  display: none;
+}
+.results-page [role="status"] {
+  margin: 0 0 4px;
+}
+.results-page section > h2 {
+  margin: 8px 0 10px;
+}
+.result-shop strong {
+  font-weight: 600;
+}
+.result-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.result-states:empty {
+  display: none;
+}
+.result .state {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: var(--sunken);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.result .state p {
+  margin: 0;
+}
+.result .state :is(strong, .muted) {
+  color: inherit;
+  font-weight: inherit;
+}
+.result .state.good {
+  background: var(--good-ground);
+  color: var(--good);
+}
+.result .state.careful {
+  background: var(--careful-ground);
+  color: var(--careful);
+}
+.result .state.bad {
+  background: var(--bad-ground);
+  color: var(--bad);
+}
+.result .labels li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.result .labels .icon {
+  width: 14px;
+  height: 14px;
+}
+.result .labels .verified {
+  border-color: var(--verified);
+  background: var(--verified-ground);
+  color: var(--verified);
+  font-weight: 600;
+}
+/* A shop that may sell it never looks like one that confirmed it (UX-INV-02). */
+.result.may-sell {
+  border: 1.5px dashed var(--edge);
+  box-shadow: none;
+}
+.result .card-actions .action {
+  flex: 1 1 9rem;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* The home page's tiles: a drawn icon over the name. */
+.home .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+}
+.home .card > a {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  height: 100%;
+}
+.tile-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--tile);
+}
+.home > .location {
+  margin: 16px 0 0;
+}
+
+/* The results page's controls: a sheet and quick buttons on a phone, a side on a wide window. */
+.search-tools {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -12px 0 12px;
+}
+.search-tools .location {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+/* The open picker takes the row; "Filters" goes under it. */
+.search-tools:has(.location-picker) {
+  flex-wrap: wrap;
+}
+.search-tools:has(.location-picker) .location {
+  flex-basis: 100%;
+}
+.filter-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border-radius: 24px;
+}
+.results-page h1 {
+  margin: 0 0 12px;
+  font-size: 1.375rem;
+}
+.choice-row.quick-filters {
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.choice-row.quick-filters button {
+  padding: 8px 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.filter-side {
+  display: none;
+}
+.filter-sheet {
+  width: 100%;
+  max-width: 34rem;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 16px 16px 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--bg);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.filter-sheet::backdrop {
+  background: rgb(15 20 30 / 60%);
+}
+.filter-sheet-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.filter-sheet-title h2 {
+  margin: 0;
+}
+.filter-sheet-title button {
+  border-color: transparent;
+}
+.filter-form fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.filter-form legend {
+  padding: 8px 0 4px;
+  font-weight: 700;
+}
+.filter-form label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+.filter-form input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.filter-form .pills,
+.filter-form .prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filter-form .pills label {
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+}
+.filter-form .pills label:has(:checked) {
+  border-color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--fg);
+  font-weight: 700;
+}
+.filter-form .prices label {
+  flex: 1 1 6rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.filter-form .prices input {
+  width: 100%;
+}
+.filter-form .prices .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* Always in reach at the sheet's foot, however long the form. */
+.filter-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+  background: var(--bg);
+}
+.filter-actions button {
+  flex: 1 1 8rem;
+}
+/* What the keyboard reaches scrolls clear of that foot (WCAG 2.2 AA, 2.4.11). */
+.filter-sheet {
+  scroll-padding-bottom: 88px;
+}
+
+@media (min-width: 1024px) {
+  main.results-page {
+    max-width: 1160px;
+  }
+  .results-layout {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .filter-side {
+    display: block;
+    padding: 16px 16px 4px;
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .filter-side h2 {
+    margin: 0 0 4px;
+  }
+  .filter-side .filter-actions {
+    position: static;
+  }
+  .filter-button,
+  .choice-row.quick-filters {
+    display: none;
+  }
+  /* The search sits in the header's bar: the header's own parts join the page's grid. */
+  main.results-page {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(76px, auto);
+    column-gap: 20px;
+    align-items: center;
+    /* So the bar behind its parts stays above the page's own ground. */
+    isolation: isolate;
+  }
+  main.results-page::before {
+    content: "";
+    grid-area: 1 / 1 / 2 / -1;
+    z-index: -1;
+    align-self: stretch;
+    background: var(--bg);
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax);
+  }
+  .results-page > * {
+    grid-column: 1 / -1;
+  }
+  .results-page > header.top {
+    display: contents;
+  }
+  .results-page > header.top > .brand {
+    grid-area: 1 / 1;
+  }
+  .results-page > .search {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  .results-page > .search-tools {
+    position: relative;
+    grid-area: 1 / 3;
+    margin: 0;
+  }
+  .results-page > header.top > nav {
+    grid-area: 1 / 4;
+    max-width: 18rem;
+  }
+  .results-page > h1 {
+    margin: 20px 0 12px;
+  }
+  /* The picker opens over the page, not inside the bar. */
+  .search-tools .location-picker {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 20;
+    width: 26rem;
+  }
+  .result .card-actions .action {
+    flex: 0 1 12rem;
+  }
+}
+
 /* A category's areas on its city page (DEC-043, UX review §17): wrapping links, 48 px tall. */
 .category-areas ul {
   display: flex;
@@ -654,11 +1032,6 @@ table.report td {
   width: 60%;
   margin: 0;
 }
-.controls {
-  display: grid;
-  gap: 8px;
-  margin: 16px 0;
-}
 .choice-row {
   display: flex;
   flex-wrap: wrap;
@@ -666,7 +1039,6 @@ table.report td {
   gap: 8px;
 }
 .choice-row button,
-.controls form > button,
 .notice button,
 main > button.secondary {
   min-height: 48px;
@@ -709,43 +1081,12 @@ main > button.secondary {
 .notice p {
   margin: 0 0 8px;
 }
-.controls summary,
 .notice summary {
   display: list-item;
   min-height: 48px;
   padding: 12px 0;
   cursor: pointer;
 }
-.controls fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0 0 12px;
-  padding: 8px 0;
-  border: 0;
-}
-.controls label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-}
-.controls input:not([type="checkbox"], [type="radio"]) {
-  width: 8em;
-  min-height: 48px;
-  padding: 8px 12px;
-  font: inherit;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--fg);
-}
-.controls input:is([type="checkbox"], [type="radio"]) {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-}
-
 /* Evidence viewer (ST-052, UX-AD-04): the watermark lies over the file and lets clicks through. */
 .evidence-frame {
   position: relative;

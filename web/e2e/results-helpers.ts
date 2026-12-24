@@ -187,3 +187,21 @@ const SCROLL_TOLERANCE_PX = 5;
 export async function expectScrolledTo(page: Page, scrollYPx: number): Promise<void> {
   expect(Math.abs((await scrollY(page)) - scrollYPx)).toBeLessThan(SCROLL_TOLERANCE_PX);
 }
+
+/** Chooses 10 km: in the form at the side, or on a phone in the sheet that "Filters" opens. */
+export async function chooseTenKm(page: Page) {
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  if (await filters.isVisible()) await filters.click();
+  // The visible one of the two forms.
+  await page.getByRole("radio", { name: "10 km" }).check();
+  await page.getByRole("button", { name: "Show results" }).click();
+}
+
+/**
+ * Takes Verified from the page itself, without Playwright's scroll into view: the quick button is
+ * in the document on every width.
+ */
+export const tapVerified = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLButtonElement>(".quick-filters button")].at(-1)!.click(),
+  );

@@ -24,7 +24,7 @@ import {
 import { ResultList, WidenButton } from "./ResultList";
 import { ResultSkeletons } from "./ResultSkeletons";
 import { SearchBox } from "./SearchBox";
-import { SearchControls } from "./SearchControls";
+import { ActiveFilters, FilterButton, FilterSide, QuickFilters } from "./SearchControls";
 import { SearchNotices } from "./SearchNotices";
 import { SearchProblemNotice } from "./SearchProblemNotice";
 import { useKeptPoint } from "./use-kept-point";
@@ -86,7 +86,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
   const path = query === "" ? "/search" : `/search?${query}`;
 
   return (
-    <main>
+    <main className="results-page">
       <SiteHeader locale={locale} path={path} />
       <SearchBox
         locale={locale}
@@ -96,15 +96,18 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
         onSearch={(text) => search(withNewQuery(state, text))}
         showRecentSearches={!hasSearch}
       >
-        <OriginChip
-          locale={locale}
-          visitor={visitor}
-          isAreaNeeded={view.status === "needsArea"}
-          onChosen={(choice) => {
-            // With nothing typed, a place left with the entry would still be the next search's.
-            if (hasSearch || searchOrigin !== null) searchFrom(choice);
-          }}
-        />
+        <div className="search-tools">
+          <OriginChip
+            locale={locale}
+            visitor={visitor}
+            isAreaNeeded={view.status === "needsArea"}
+            onChosen={(choice) => {
+              // With nothing typed, a place left with the entry would still be the next search's.
+              if (hasSearch || searchOrigin !== null) searchFrom(choice);
+            }}
+          />
+          {hasSearch && <FilterButton locale={locale} state={state} onChange={search} />}
+        </div>
         {/* Before the recent searches, which follow these: the headings stay in order. */}
         <h1>{headingOf(locale, state, category)}</h1>
         {!hasSearch && <p>{t(locale, "results.nothing")}</p>}
@@ -114,30 +117,38 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
         <AnotherPlaceNotice locale={locale} origin={visitor.origin} onSearchFrom={searchFromOwn} />
       )}
       {hasSearch && (
-        <SearchControls
-          locale={locale}
-          state={state}
-          categoryName={
-            state.categoryId === null ? null : categoryNameOf(locale, category, state.categoryId)
-          }
-          onChange={search}
-        />
-      )}
-      {hasSearch && (
-        <Results
-          locale={locale}
-          searchId={`${searchCount}:${query}`}
-          view={view}
-          signInHref={signInHref(locale, `/${locale}${path}`)}
-          onLoadMore={results.loadMore}
-          onRetry={results.retry}
-          onWiden={(radiusKm) => search({ ...state, radiusKm })}
-          offeredHref={(offered) =>
-            `/${locale}/search?${writeSearchState(actions.offeredSearch(offered))}`
-          }
-          onSearchOffered={actions.searchOffered}
-          onSearchWithoutPlace={() => actions.searchWithoutQueryPlace(visitor.origin ?? NO_ORIGIN)}
-        />
+        <div className="results-layout">
+          <FilterSide locale={locale} state={state} onChange={search} />
+          <div>
+            <QuickFilters locale={locale} state={state} onChange={search} />
+            <ActiveFilters
+              locale={locale}
+              state={state}
+              categoryName={
+                state.categoryId === null
+                  ? null
+                  : categoryNameOf(locale, category, state.categoryId)
+              }
+              onChange={search}
+            />
+            <Results
+              locale={locale}
+              searchId={`${searchCount}:${query}`}
+              view={view}
+              signInHref={signInHref(locale, `/${locale}${path}`)}
+              onLoadMore={results.loadMore}
+              onRetry={results.retry}
+              onWiden={(radiusKm) => search({ ...state, radiusKm })}
+              offeredHref={(offered) =>
+                `/${locale}/search?${writeSearchState(actions.offeredSearch(offered))}`
+              }
+              onSearchOffered={actions.searchOffered}
+              onSearchWithoutPlace={() =>
+                actions.searchWithoutQueryPlace(visitor.origin ?? NO_ORIGIN)
+              }
+            />
+          </div>
+        </div>
       )}
     </main>
   );

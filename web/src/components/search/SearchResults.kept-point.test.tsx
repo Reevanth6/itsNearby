@@ -110,9 +110,9 @@ describe("a search from a saved place or a fix", () => {
     await open("q=fan");
     const entries = window.history.length;
 
-    await click("10 km");
+    await click("Verified");
 
-    expect(query()).toBe("q=fan&r=10");
+    expect(query()).toBe("q=fan&verifiedOnly=true");
     expect(window.history.length).toBe(entries + 1);
     expect(keptPoint()).toEqual(HOME);
     expect(lastOrigin()).toEqual(HOME);

@@ -33,12 +33,53 @@ describe("an offer", () => {
         "Confirmed yesterday, 1.2 km, " +
         "Provider confirmed, Verified business",
     );
-    expect(card).toHaveTextContent("Crompton · Hill Briz · Fans");
+    expect(card).toHaveTextContent("Crompton · Hill Briz");
     expect(card).toHaveTextContent("₹1,899 · Confirmed yesterday");
     expect(card).toHaveTextContent("In stock · Confirmed yesterday");
     expect(card).toHaveTextContent(`4.3 out of 5, ${BRAND_NAME} reviews: 27`);
     // 08:00 UTC, as a clock in Bengaluru shows it.
     expect(screen.getAllByTitle(/^9 Dec 2026, 1:30.pm$/i)).toHaveLength(2);
+  });
+
+  it("says whose it is, where, and until when it is open (ST-097b)", () => {
+    const card = show(
+      offerCard({
+        name: "Sharma Electricals",
+        localityName: "Indiranagar",
+        openNow: true,
+        todayHours: [{ opensAt: "10:00", closesAt: "21:00" }],
+      }),
+    );
+
+    expect(card).toHaveTextContent("Sharma Electricals · Indiranagar · 1.2 km");
+    expect(screen.getByText("Open now · Closes 9:00 pm")).toHaveClass("state", "good");
+    expect(card).toHaveAccessibleName(
+      /, Sharma Electricals, Indiranagar, 1\.2 km, Open now · Closes 9:00 pm, Provider confirmed/,
+    );
+  });
+
+  it("is closed in words and in its colour", () => {
+    show(offerCard({ openNow: false, todayHours: [] }));
+
+    expect(screen.getByText("Closed now")).toHaveClass("state", "bad");
+  });
+
+  it.each([
+    ["In stock", { status: "IN_STOCK", freshness: "FRESH" }, "good"],
+    ["Low stock", { status: "LOW_STOCK", freshness: "FRESH" }, "careful"],
+    ["Out of stock", { status: "OUT_OF_STOCK", freshness: "FRESH" }, "bad"],
+    // Stale stock is never in the colour of the status it was (UX-INV-08).
+    ["Stock not recently confirmed", { status: "IN_STOCK", freshness: "STALE" }, "plain"],
+  ])("%s has its own colour", (text, stock, tone) => {
+    show(offerCard({ stock }));
+
+    expect(screen.getByText(text).closest(".state")).toHaveClass(tone);
+  });
+
+  it("doesn't name the shop twice when the answer has no name for it", () => {
+    show(offerCard());
+
+    expect(screen.getAllByText("Crompton ceiling fan 1200 mm")).toHaveLength(1);
   });
 
   it("DEC-073: its title opens the offer, its actions stay the business's", () => {
@@ -74,7 +115,7 @@ describe("an offer", () => {
     );
 
     const isolated = [...card.querySelectorAll("bdi")].map((element) => element.textContent);
-    expect(isolated).toEqual(["Crompton ceiling fan 1200 mm", "אבג", "Hill Briz", "Fans", "month"]);
+    expect(isolated).toEqual(["Crompton ceiling fan 1200 mm", "month", "אבג", "Hill Briz"]);
     expect(card).toHaveTextContent("₹299–₹999 / month");
   });
 

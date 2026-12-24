@@ -16,8 +16,11 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const shortcuts = await getClusters(locale, { shortcuts: true });
 
   return (
-    <main>
+    <main className="home">
       <SiteHeader locale={locale} path="" />
+
+      {/* Outside the form, so the picker's own fields never submit the search (SCR-MC-02). */}
+      <LocationChip locale={locale} formId={SEARCH_FORM_ID} />
 
       <h1>{t(locale, "home.tagline")}</h1>
 
@@ -26,10 +29,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         formId={SEARCH_FORM_ID}
         action={`/${locale}/search`}
         showRecentSearches
-      >
-        {/* Outside the form, so the picker's own fields never submit the search (SCR-MC-02). */}
-        <LocationChip locale={locale} formId={SEARCH_FORM_ID} />
-      </SearchBox>
+      />
 
       <CategoryShortcuts locale={locale} clusters={shortcuts} />
     </main>

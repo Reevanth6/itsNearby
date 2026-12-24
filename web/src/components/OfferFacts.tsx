@@ -58,8 +58,8 @@ function Confirmation({ text, at }: { text: string | null; at: string | undefine
   if (text === null) return null;
   return (
     <span className="muted" title={at}>
-      {" "}
-      · {text}
+      <span className="separator"> · </span>
+      {text}
     </span>
   );
 }

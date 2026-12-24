@@ -3,6 +3,7 @@ import {
   card,
   chooseKoramangala,
   chooseSavedHome,
+  chooseTenKm,
   countDroppedMarks,
   expectScrolledTo,
   FANS_URL,
@@ -15,6 +16,7 @@ import {
   scriptApi,
   scrollToCard25,
   scrollY,
+  tapVerified,
 } from "./results-helpers";
 
 // ST-035 the results page (SCR-WC-02, DEC-026) against a scripted API, as the browser calls it.
@@ -76,13 +78,10 @@ test("a filter is another search: Back returns to the list before it, at its pla
   await page.goto(FANS_URL);
   await scrollToCard25(page);
 
-  await page.evaluate(() =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent === "10 km")!.click(),
-  );
-  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
-  await expect(page.getByRole("button", { name: "10 km" })).toHaveAttribute("aria-pressed", "true");
+  await tapVerified(page);
+  await expect(page).toHaveURL(`${FANS_URL}&verifiedOnly=true`);
   await expect(card(page, "fan 1")).toBeInViewport();
-  expect(asked.at(-1)!.searchParams.get("radiusKm")).toBe("10");
+  expect(asked.at(-1)!.searchParams.get("verifiedOnly")).toBe("true");
 
   const askedBefore = asked.length;
   await page.goBack();
@@ -96,13 +95,13 @@ test("Back to a list that was never scrolled shows its top", async ({ page }) =>
   await chooseKoramangala(page);
   await page.goto(FANS_URL);
   await expect(card(page, "fan 1")).toBeVisible();
-  await page.getByRole("button", { name: "10 km" }).click();
+  await chooseTenKm(page);
   await expect(page).toHaveURL(`${FANS_URL}&r=10`);
   await scrollToCard25(page);
 
   await page.goBack();
 
-  await expect(page.getByRole("button", { name: "Auto" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Remove filter: Within 10 km" })).toHaveCount(0);
   await expect(card(page, "fan 1")).toBeAttached();
   expect(await scrollY(page)).toBe(0);
 });
@@ -177,10 +176,8 @@ test("Back to another query after a reload: Forward and Back keep the place (rac
   await page.goto(FANS_URL);
   const place = await scrollToCard25(page);
   // Clicked from the page: Playwright's click would first scroll the button into view.
-  await page.evaluate(() =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent === "10 km")!.click(),
-  );
-  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await tapVerified(page);
+  await expect(page).toHaveURL(`${FANS_URL}&verifiedOnly=true`);
   await expect(card(page, "fan 1")).toBeInViewport();
   await page.reload();
   await expect(card(page, "fan 1")).toBeVisible();
@@ -196,7 +193,7 @@ test("Back to another query after a reload: Forward and Back keep the place (rac
   const askedBefore = asked.length;
 
   await page.goForward();
-  await expect(page).toHaveURL(`${FANS_URL}&r=10`);
+  await expect(page).toHaveURL(`${FANS_URL}&verifiedOnly=true`);
   await page.goBack();
 
   await expect(page).toHaveURL(FANS_URL);
