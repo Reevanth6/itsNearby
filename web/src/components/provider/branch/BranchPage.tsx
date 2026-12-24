@@ -22,6 +22,7 @@ import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState, usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
+import { StandeeCard } from "../standee/StandeeCard";
 import { isSuspended, ReadOnlyWhile, SuspendedBranchNotice } from "../suspension";
 import { useBusiness } from "../useProviderBusiness";
 import { hasPublicPoint } from "./branch-form";
@@ -163,6 +164,7 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
       </ReadOnlyWhile>
       {!isPaused && <PublishSection {...sectionProps} summary={summary} />}
       <PreviewSection branch={branch} person={props.person} onReload={props.reload} />
+      <StandeeCard branchId={branch.id} status={branch.status} />
       {!isPaused && <ManageSection {...sectionProps} />}
     </>
   );
