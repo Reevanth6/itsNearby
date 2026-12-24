@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { SlaState } from "@/components/admin/SlaState";
 import {
   CASE_STATUS_LABELS,
   CLAIM_TYPE_LABELS,
@@ -152,32 +153,52 @@ function SummaryTable({ summary }: { summary: Outcome<QueueSummary> | null }) {
   if (summary.status === "refused")
     return <RefusalNotice refusal={summary.refusal} returnTo={PAGE_PATH} />;
   if (summary.value.queues.length === 0) return <p>No open cases.</p>;
+  const { queues } = summary.value;
+  const totals = [
+    { label: "On track", state: "ON_TRACK", count: sumOf(queues.map((queue) => queue.onTrack)) },
+    { label: "Due soon", state: "DUE_SOON", count: sumOf(queues.map((queue) => queue.dueSoon)) },
+    { label: "Overdue", state: "BREACHED", count: sumOf(queues.map((queue) => queue.breached)) },
+    { label: "Not taken", state: null, count: sumOf(queues.map((queue) => queue.unassigned)) },
+  ];
   return (
-    <table>
-      <caption>Open cases</caption>
-      <thead>
-        <tr>
-          <th scope="col">Queue</th>
-          <th scope="col">On track</th>
-          <th scope="col">Due soon</th>
-          <th scope="col">Overdue</th>
-          <th scope="col">Not taken</th>
-        </tr>
-      </thead>
-      <tbody>
-        {summary.value.queues.map((count) => (
-          <tr key={count.queue}>
-            <th scope="row">{labelOf(QUEUE_LABELS, count.queue)}</th>
-            <td>{count.onTrack}</td>
-            <td>{count.dueSoon}</td>
-            <td>{count.breached}</td>
-            <td>{count.unassigned}</td>
-          </tr>
+    <>
+      <dl className="totals" aria-label="Open cases in all queues">
+        {totals.map(({ label, state, count }) => (
+          // A colour only where there is something to see to.
+          <div key={label} className={count > 0 && state !== null ? state : undefined}>
+            <dt>{label}</dt>
+            <dd>{count}</dd>
+          </div>
         ))}
-      </tbody>
-    </table>
+      </dl>
+      <table>
+        <caption>Open cases</caption>
+        <thead>
+          <tr>
+            <th scope="col">Queue</th>
+            <th scope="col">On track</th>
+            <th scope="col">Due soon</th>
+            <th scope="col">Overdue</th>
+            <th scope="col">Not taken</th>
+          </tr>
+        </thead>
+        <tbody>
+          {summary.value.queues.map((count) => (
+            <tr key={count.queue}>
+              <th scope="row">{labelOf(QUEUE_LABELS, count.queue)}</th>
+              <td>{count.onTrack}</td>
+              <td>{count.dueSoon}</td>
+              <td>{count.breached}</td>
+              <td>{count.unassigned}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
+
+const sumOf = (counts: number[]) => counts.reduce((total, count) => total + count, 0);
 
 type CaseListProps = {
   listing: Listing;
@@ -215,7 +236,8 @@ function CaseList({ listing, isLoadingMore, onMore }: CaseListProps) {
               <td>{labelOf(QUEUE_LABELS, item.queue)}</td>
               <td>{labelOf(CASE_STATUS_LABELS, item.status)}</td>
               <td>
-                {DUE.format(new Date(item.slaDueAt))} ({labelOf(SLA_LABELS, item.slaState)})
+                {DUE.format(new Date(item.slaDueAt))}{" "}
+                <SlaState state={item.slaState} label={labelOf(SLA_LABELS, item.slaState)} />
               </td>
               <td>
                 {item.assignee === null

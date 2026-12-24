@@ -9,6 +9,7 @@ import {
   GRIEVANCE_SLA_LABELS,
   GRIEVANCE_STATUS_LABELS,
 } from "@/components/admin/grievances/labels";
+import { SlaState } from "@/components/admin/SlaState";
 import { labelOf } from "@/components/admin/verification/labels";
 import { restoreSession, useSession } from "@/lib/auth";
 import {
@@ -125,11 +126,16 @@ type TicketListProps = {
 };
 
 /** The due date that matters now: the acknowledgement while one is owed, else the resolution. */
-function dueOf(item: GrievanceSummary): string {
-  if (item.acknowledgeSla !== null) {
-    return `Acknowledge by ${DUE.format(new Date(item.acknowledgeBy))} (${GRIEVANCE_SLA_LABELS[item.acknowledgeSla]})`;
-  }
-  return `Resolve by ${DUE.format(new Date(item.resolveBy))} (${GRIEVANCE_SLA_LABELS[item.resolveSla]})`;
+function Due({ item }: { item: GrievanceSummary }) {
+  const [text, by, sla] =
+    item.acknowledgeSla === null
+      ? (["Resolve by", item.resolveBy, item.resolveSla] as const)
+      : (["Acknowledge by", item.acknowledgeBy, item.acknowledgeSla] as const);
+  return (
+    <>
+      {text} {DUE.format(new Date(by))} <SlaState state={sla} label={GRIEVANCE_SLA_LABELS[sla]} />
+    </>
+  );
 }
 
 function TicketList({ listing, myId, isLoadingMore, onMore }: TicketListProps) {
@@ -159,7 +165,9 @@ function TicketList({ listing, myId, isLoadingMore, onMore }: TicketListProps) {
               </th>
               <td>{labelOf(GRIEVANCE_CATEGORY_LABELS, item.category)}</td>
               <td>{labelOf(GRIEVANCE_STATUS_LABELS, item.status)}</td>
-              <td>{dueOf(item)}</td>
+              <td>
+                <Due item={item} />
+              </td>
               <td>
                 {item.assignedTo === null
                   ? "No one"

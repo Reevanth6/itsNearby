@@ -1354,6 +1354,211 @@ main.provider:has(> .provider-steps) {
 .provider .branch-table tr:last-child > * {
   border-block-end: 0;
 }
+/* The staff console (ST-097 slice 6): the menu, then pages whose shape makes the cards, as the
+   owner's do. */
+.staff-menu {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg);
+}
+.staff-menu .brand {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 48px;
+  color: var(--fg);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.staff-menu ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-menu nav a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 12px;
+  border-inline-start: 4px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.staff-menu nav a:hover {
+  background: var(--sunken);
+}
+/* The queue open now: a tint, an amber edge and bold, so colour isn't the only sign. */
+.staff-menu nav a[aria-current] {
+  border-inline-start-color: var(--accent);
+  background: var(--tile);
+  font-weight: 800;
+}
+.staff main {
+  min-width: 0;
+  max-width: 1160px;
+}
+.staff h1 {
+  margin-top: 0;
+}
+.staff main > :is(section, form:not(.case-filters, .report-range), dl:not(.totals)) {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.staff main > :is(section, form) > h2:first-child {
+  margin-top: 0;
+}
+.staff table {
+  width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+}
+.staff caption {
+  padding: 8px 0;
+  font-weight: 700;
+  text-align: start;
+}
+.staff :is(th, td) {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: start;
+  vertical-align: top;
+}
+.staff thead th {
+  background: var(--sunken);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.staff tbody :is(th, td) {
+  background: var(--bg);
+}
+.staff .state {
+  display: inline-block;
+}
+/* A fact is its name over its value, or beside it where there is room. */
+.staff dl:not(.totals) > dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.staff dl:not(.totals) > dd {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.staff fieldset {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.staff textarea {
+  width: 100%;
+  max-width: 40rem;
+}
+/* A field in a staff form: its name over its box; a choice in reach of a finger. */
+.staff
+  main
+  form:not(.case-filters, .report-range)
+  label:has(> :is(select, textarea, input:not([type="checkbox"], [type="radio"]))) {
+  display: grid;
+  gap: 4px;
+  max-width: 40rem;
+  margin-block: 12px;
+  font-weight: 600;
+}
+.staff label:has(> input:is([type="checkbox"], [type="radio"])) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.staff input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.staff li > button {
+  margin: 4px 0 4px 8px;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.totals > div {
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.totals dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.totals dd {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+.totals .ON_TRACK dd {
+  color: var(--good);
+}
+.totals .DUE_SOON dd {
+  color: var(--careful);
+}
+.totals .BREACHED dd {
+  color: var(--bad);
+}
+/* On a narrow window a wide table scrolls in itself, not the page. */
+@media (max-width: 1023px) {
+  .staff table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+@media (min-width: 1024px) {
+  .staff {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  .staff-menu {
+    border-right: 1px solid var(--hairline);
+    border-bottom: 0;
+  }
+  .staff-menu nav {
+    position: sticky;
+    top: 8px;
+  }
+  .staff-menu ul {
+    display: grid;
+    margin-top: 12px;
+  }
+  .staff main {
+    width: 100%;
+    margin: 0;
+    padding: 24px;
+  }
+  .staff main > dl:not(.totals) {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 10px 16px;
+  }
+  .staff main > dl:not(.totals) > dd {
+    margin: 0;
+  }
+}
 /* A field: its name, its hint, then the box, one under the other. */
 .provider p:has(> label[for]) {
   display: grid;

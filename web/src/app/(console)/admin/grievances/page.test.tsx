@@ -81,9 +81,9 @@ describe("GrievanceQueuePage", () => {
     await renderPage();
     const rows = screen.getAllByRole("row");
     expect(rows[1]).toHaveTextContent("GRV-2026-000001ContentReceivedAcknowledge by");
-    expect(rows[1]).toHaveTextContent("(on track)No one");
+    expect(rows[1]).toHaveTextContent("on trackNo one");
     expect(rows[2]).toHaveTextContent("Resolve by");
-    expect(rows[2]).toHaveTextContent("(overdue)You");
+    expect(rows[2]).toHaveTextContent("overdueYou");
     expect(rows[3]).toHaveTextContent("Another staff member");
     expect(screen.getByRole("link", { name: "GRV-2026-000002" })).toHaveAttribute(
       "href",
