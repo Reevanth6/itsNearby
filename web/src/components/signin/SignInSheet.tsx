@@ -67,11 +67,13 @@ function Sheet({ locale, request, onClose }: SheetProps) {
   useEffect(() => {
     // Rendered with the effect's component, so the ref is set.
     const element = dialog.current as HTMLDialogElement;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // The link just tapped, or the page itself where a tap gives no focus (Safari).
+    const opener = document.activeElement as HTMLElement;
     element.showModal();
     return () => {
       element.close();
-      opener?.focus();
+      // By hand: React has taken the dialog out by now, so the browser no longer does it.
+      opener.focus();
     };
   }, []);
 

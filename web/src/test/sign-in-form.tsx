@@ -20,8 +20,8 @@ export const challengeOf = (challengeId: string, resendAfterSeconds = 30) => ({
   resendAvailableAt: inSeconds(resendAfterSeconds),
 });
 
-export function renderForm(locale: Locale = "en") {
-  render(<SignInForm locale={locale} onSignedIn={onSignedIn} />);
+export function renderForm(locale: Locale = "en", onBrowse?: () => void) {
+  render(<SignInForm locale={locale} onSignedIn={onSignedIn} onBrowse={onBrowse} />);
 }
 
 export async function click(name: string | RegExp) {

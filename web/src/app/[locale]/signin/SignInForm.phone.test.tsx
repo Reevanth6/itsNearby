@@ -139,6 +139,18 @@ describe("step 1: phone and consents", () => {
     expect(auth.startChallenge).not.toHaveBeenCalled();
   });
 
+  it("lets an under-18 go on browsing where they are, in the sheet (ST-097d)", async () => {
+    const onBrowse = vi.fn();
+    renderForm("en", onBrowse);
+    fillPhone(MOBILE, { adult: false });
+    await click("Send code");
+
+    await click("Continue browsing");
+
+    expect(onBrowse).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("link", { name: "Continue browsing" })).toBeNull();
+  });
+
   it("links each of the two texts from the sentence, in a new tab (LEG-04)", () => {
     renderForm();
 

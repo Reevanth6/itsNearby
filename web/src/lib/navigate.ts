@@ -13,6 +13,7 @@ type PageLocation = Pick<
  * Loads a page of this site as a new document: after a sign-in every part of it then starts from
  * the session, with the consents recorded. This very page keeps its history entry, with what the
  * results page left in it (DEC-026); another address of it takes the entry's place.
+ * A path here never has a fragment.
  */
 export function loadPage(path: string, location: PageLocation = window.location): void {
   const target = new URL(path, location.href);
