@@ -145,12 +145,13 @@ public static class TelemetryServices
     /// <summary>
     /// The signed-in caller's user id as a log scope (ARC-09.1); it leaves the process hashed
     /// (<see cref="LogRedaction"/>).
-    /// After authentication in the pipeline.
+    /// After authentication in the pipeline. An endpoint marked <see cref="WithoutUserLogScope"/> goes without.
     /// </summary>
     public static IApplicationBuilder UseUserLogScope(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
-            if (SignedInUsers.IdOf(context.User) is not { } userId)
+            if (SignedInUsers.IdOf(context.User) is not { } userId
+                || context.GetEndpoint()?.Metadata.GetMetadata<NoUserLogScope>() is not null)
             {
                 await next(context);
                 return;
@@ -160,4 +161,15 @@ public static class TelemetryServices
             using (logger.BeginScope(new Dictionary<string, object> { ["userId"] = userId }))
                 await next(context);
         });
+
+    /// <summary>
+    /// For an endpoint whose log lines must not say who it was, even when a token is sent (ST-088 security review S-4).
+    /// </summary>
+    public static RouteHandlerBuilder WithoutUserLogScope(this RouteHandlerBuilder endpoint) =>
+        endpoint.WithMetadata(NoUserLogScope.Instance);
+
+    private sealed class NoUserLogScope
+    {
+        public static readonly NoUserLogScope Instance = new();
+    }
 }

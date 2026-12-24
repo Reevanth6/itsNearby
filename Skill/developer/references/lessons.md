@@ -1459,3 +1459,18 @@ developer got wrong, and the check that would have caught it.
   with Linux's)*
 - **What a crawler reads is tested on a fresh load.** Check: each assertion on `<meta>` or JSON-LD follows a `page.goto` of that
   address, not a click. *(CI of ST-081 slice 3, 2026-12-24: the previous page's `robots` tag was still there, in CI only)*
+- **A limit for each sender needs a limit for all.** Check: for each limit keyed by address, ask what a thousand IPv6 ranges
+  do to its memory, its log lines and any shared room, and test with many. *(security review of ST-088 a, 2026-12-23, C-1,
+  C-2)*
+- **A pattern is tried with a name and a phone in its own alphabet.** Check: for each shape an outsider's text must match, the
+  test includes the phone and the sentence spelt with exactly the characters it allows. *(same review, C-3:
+  `ramesh-lives-on-mg-road` was a valid code)*
+- **"Holds nothing about the person" covers what the pipeline adds.** Check: look at the whole log line, scopes included, with
+  a signed-in caller. *(same review, C-4)*
+- **A guard that no test can reach is removed.** Check: before adding a check, send the request it is for and see who answers.
+  *(ST-088 a: the content type was already refused by routing)*
+- **What one limit refuses doesn't count in the next.** Check: with two limits in a row, a test sends far too many from one
+  sender and then one from another. *(architect hook on ST-088 a, d46c02a2: one sender's refused reports used up the total)*
+- **The formatter runs before the push, not in CI.** Check: `dotnet format whitespace --verify-no-changes --include` on the
+  files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
+  any test, for one object initializer)*

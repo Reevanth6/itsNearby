@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Infrastructure.Telemetry;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,9 +15,16 @@ public sealed class AnalyticsModule : IModule
     public string Schema => "analytics";
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
-        services.AddSingleton(OptionsOf(configuration)).AddSingleton<ContactClickLimiter>();
+        services.AddSingleton(OptionsOf(configuration)).AddSingleton<ContactClickLimiter>()
+            // ST-088: the web's faults.
+            .AddSingleton<ClientErrorLimiter>().AddSingleton<ClientErrorLogQuota>().AddSingleton<KnownCalls>()
+            .AddInstrumentsAtStart<ClientErrorMetrics>();
 
-    public void MapEndpoints(IEndpointRouteBuilder app) => ContactClickEndpoints.Map(app);
+    public void MapEndpoints(IEndpointRouteBuilder app)
+    {
+        ContactClickEndpoints.Map(app);
+        ClientErrorEndpoint.Map(app);
+    }
 
     /// <summary>The worker's part: the raw events' monthly partitions.</summary>
     public static void RegisterJobs(IServiceCollection services, IConfiguration configuration) =>

@@ -12,6 +12,8 @@ public sealed class AnalyticsOptions
 
     public ContactClickOptions ContactClicks { get; set; } = new();
 
+    public ClientErrorOptions ClientErrors { get; set; } = new();
+
     public void EnsureValid()
     {
         if (RawEventRetentionDays <= 0)
@@ -20,6 +22,7 @@ public sealed class AnalyticsOptions
             throw new InvalidOperationException($"{Section}:ContactClicks:PerUserPerMinute must be greater than 0.");
         if (ContactClicks.MaxRankPosition <= 0)
             throw new InvalidOperationException($"{Section}:ContactClicks:MaxRankPosition must be greater than 0.");
+        ClientErrors.EnsureValid();
     }
 }
 

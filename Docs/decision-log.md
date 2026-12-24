@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-080 ST-088: the web's errors go to our own API and Grafana, with as much detail as holds nothing personal   (2026-12-23)
+Status: APPROVED (by owner)
+Question: `Docs/design/ST-088-error-reporting.md` §8, two questions.
+Decision:
+1. For the pilot, the web reports its errors to our own API, which passes them to Grafana; no new company gets users'
+   data. Faro is the next step if grouping by hand becomes work. The report holds more than the first draft's: the kind of
+   failure and the name in our code, the last ten steps, the failed call's correlation id, and the browser, system,
+   screen size, language and connection. Never the raw message, an address, or who it was.
+2. Android's service is chosen just before the Android launch. Until then its native crashes stay unseen.
+Rationale / citations: owner, 2026-12-23: "I'm okay with option A for 1 but we should try to get more error details also. B
+for 2nd", where the second option was "just before the Android launch". CS-17, ARC-09.1, NFR-09, DEC-071.
+Affects: ST-088; ST-084 (source maps); the Privacy Notice and the lawyer's list (C5: guests without consent, the words).
+Revisit when: a fault can't be found from its report, or the Android launch is planned.
+
 ## DEC-079 The product owner is the Grievance Officer   (2026-12-23)
 Status: APPROVED (by owner)
 Question: Who is the Grievance Officer (LEG-01), and who answers a locked person's request for their data or for deletion?
