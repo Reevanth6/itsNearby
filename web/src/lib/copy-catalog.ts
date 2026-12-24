@@ -16,7 +16,8 @@ export const englishCatalog = {
     "Until your business is verified, you can only pause or delete these, and customers see " +
     "their prices and stock as not recently confirmed.",
   "wp.catalog.notManaged":
-    `Your business isn't managed by its owner on ${BRAND_NAME} right now, so you can only pause or ` +
+    `Your business isn't managed by its owner on ${BRAND_NAME} right now, so you can only pause ` +
+    "or " +
     "delete these, and customers see their prices and stock as not recently confirmed.",
   "wp.catalog.empty": "No products or services here yet.",
   "wp.catalog.addFirst": "Add your first product or service",
@@ -134,7 +135,8 @@ export const kannadaCatalog: Record<CatalogCopyKey, string> = {
     "ನಿಮ್ಮ ವ್ಯಾಪಾರ ಪರಿಶೀಲನೆಯಾಗುವವರೆಗೆ ನೀವು ಇವುಗಳನ್ನು ನಿಲ್ಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು ಮಾತ್ರ; ಗ್ರಾಹಕರು " +
     "ಇವುಗಳ ಬೆಲೆ ಮತ್ತು ಸ್ಟಾಕ್ ಅನ್ನು ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸದವು ಎಂದು ನೋಡುತ್ತಾರೆ.",
   "wp.catalog.notManaged":
-    `ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ ${BRAND_NAME} ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ನೀವು ಇವುಗಳನ್ನು ` +
+    `ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಈಗ ${BRAND_NAME} ನಲ್ಲಿ ಅದರ ಮಾಲೀಕರು ನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ನೀವು ` +
+    "ಇವುಗಳನ್ನು " +
     "ನಿಲ್ಲಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು ಮಾತ್ರ; ಗ್ರಾಹಕರು ಇವುಗಳ ಬೆಲೆ ಮತ್ತು ಸ್ಟಾಕ್ ಅನ್ನು ಇತ್ತೀಚೆಗೆ " +
     "ದೃಢೀಕರಿಸದವು ಎಂದು ನೋಡುತ್ತಾರೆ.",
   "wp.catalog.empty": "ಇಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಇಲ್ಲ.",

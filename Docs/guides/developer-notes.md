@@ -883,8 +883,11 @@ Remove a story's section once its items are done.
 ### ST-097 the StepNear look (slice 1 on `st-097-ux-revision`, 2026-12-24)
 
 - **The name on the web is `BRAND_NAME` (`web/src/lib/brand.ts`)**; a test fails if it is typed anywhere else. The drawn
-  wordmark in `BrandLogo.tsx` changes with it. Android, and two texts of the API (the authenticator's issuer, "covers
-  Bengaluru for now"), still say itsNearby: they change with the final name, or before Android's launch.
+  wordmark in `BrandLogo.tsx` changes with it. Browser tests may import it too: it is a plain constant.
+- **Still itsNearby, until the name is final:** Android; the API's "covers Bengaluru for now"; the WhatsApp message (none is
+  registered yet); and the entry in a staff member's authenticator app (`Totp.Issuer`, `AUTHENTICATOR_ENTRY` on the web),
+  where a new name would leave the entries people already have under the old one.
+- **`pin.svg` changes its edge in dark mode by itself.** Seen in Chromium only; look at it on an iPhone.
 - **Every control has a base style** in `globals.css`, written in `:where()` so that any class wins over it. A submit
   button is amber by itself; give a second one the class `secondary`.
 - **Amber is never a text colour**: 1.8:1 on white. Links and focus rings are ink.

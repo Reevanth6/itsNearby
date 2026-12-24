@@ -83,7 +83,8 @@ describe("OfferEditorPage's gate", () => {
       screen.getByRole("heading", { level: 1, name: "Add a product or service" }),
     ).toBeVisible();
     expect(document.title).toBe(
-      `Add a product or service – ⁨Jayanagar⁩ – ⁨Meera Tailors⁩ – ${BRAND_NAME}`,
+      "Add a product or service – " +
+        `\u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – ${BRAND_NAME}`,
     );
   });
 

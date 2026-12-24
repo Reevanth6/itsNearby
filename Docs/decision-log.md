@@ -26,7 +26,7 @@ Decision:
 2. The look follows the owner's screens: amber, ink and white, Inter, rounded white cards. The tokens, the rules and
    where the screens can't be followed as drawn: `Docs/design/ST-097-ux-revision.md`.
 3. The repository, the code's namespaces, the database and the settings keep `itsnearby`: nobody sees them, and the name
-   isn't final.
+   isn't final. The entry in staff members' authenticator apps keeps it too, until the final name.
 Rationale / citations: owner, 2026-12-24: "For now I have decided StepNear as brand name, not confirmed yet. But keep this
 for now. ItsNearBy Will not be brand name anymore", and "Refer this for the tone and UX". Item 3 is the developer's.
 Affects: ST-097; every text with the name (web, Android, sign-in messages, legal pages, marketing); the domain, the

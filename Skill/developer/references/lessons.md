@@ -1501,3 +1501,7 @@ developer got wrong, and the check that would have caught it.
   content, approved, then the built page looked at beside them; on a phone the first thing a person came for (a result, open
   or closed, Call) shows without scrolling. *(owner, 2026-12-24: the search page's buttons filled a phone's screen before
   the first result, and its card didn't name the shop)*
+- **A rename changes what we say, not what another system sends.** Check: for each replaced value, name who produces it; one
+  that the API, a store or a provider makes keeps its own constant, and a test compares it with its source.
+  *(architect hook on ST-097 slice 1, acf476a5: the staff page asked for the code of an authenticator entry that doesn't
+  exist, and the test data had been renamed with it)*

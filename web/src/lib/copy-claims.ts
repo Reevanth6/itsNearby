@@ -79,7 +79,8 @@ export const englishClaims = {
     "Your documents weren't enough to show you run this business.",
   "wp.claim.reason.MISMATCH": "The details in your documents don't match this business.",
   "wp.claim.reason.SUSPECTED_FRAUD": "We couldn't confirm that these documents are genuine.",
-  "wp.claim.reason.DUPLICATE": `This business is already listed on ${BRAND_NAME}. Search for it and claim that listing.`,
+  "wp.claim.reason.DUPLICATE":
+    `This business is already listed on ${BRAND_NAME}. ` + "Search for it and claim that listing.",
   "wp.claim.reason.OTHER": "See the message from our team below.",
   "wp.claim.findListing": "Find the listing",
   "wp.claim.reason.CONFLICT_RESOLVED":

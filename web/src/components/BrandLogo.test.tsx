@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import Link from "next/link";
 import { describe, expect, it } from "vitest";
-import { BRAND_NAME } from "@/lib/brand";
+import { AUTHENTICATOR_ENTRY, BRAND_NAME } from "@/lib/brand";
 import { BrandLogo } from "./BrandLogo";
 
 const SOURCE = join(import.meta.dirname, "..");
@@ -17,6 +17,13 @@ describe("the brand (DEC-081)", () => {
     );
 
     expect(screen.getByRole("link", { name: BRAND_NAME })).toBeInTheDocument();
+  });
+
+  it("calls the authenticator's entry what the API calls it", () => {
+    const identity = "backend/src/Modules/Identity/ItsNearby.Modules.Identity/Totp.cs";
+    const totp = readFileSync(join(SOURCE, "../..", identity), "utf8");
+
+    expect(totp).toContain(`Issuer = "${AUTHENTICATOR_ENTRY}"`);
   });
 
   it("is typed in one file, so a new name is one edit", () => {

@@ -218,7 +218,7 @@ describe("what the status says, and where focus goes (UX review 5, 16, 17, 18; S
   it("isolates the branch and the business in the page's title (S-87)", async () => {
     await renderRoute(anOwner());
     expect(document.title).toBe(
-      `Products and services – ⁨Jayanagar⁩ – ⁨Meera Tailors⁩ – ${BRAND_NAME}`,
+      `Products and services – \u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – ${BRAND_NAME}`,
     );
   });
 });

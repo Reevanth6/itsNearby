@@ -18,7 +18,8 @@ export const englishProfile = {
   "profile.permanentlyClosedBody":
     "This business has closed, so calls and directions are turned off.",
   "profile.temporarilyClosed": "Temporarily closed",
-  "profile.unmanagedNotice": `This business isn't currently managed on ${BRAND_NAME}. Details may be out of date.`,
+  "profile.unmanagedNotice":
+    `This business isn't currently managed on ${BRAND_NAME}. ` + "Details may be out of date.",
   "profile.claim": "Is this your business? Claim it",
   "profile.notAvailableTitle": "This listing is no longer available",
   "profile.backToSearch": "Back to search",

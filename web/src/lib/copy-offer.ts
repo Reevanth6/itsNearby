@@ -10,7 +10,8 @@ export const englishOffer = {
   "wp.offer.new.pageTitle": `Add a product or service – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.new.unverified": "Until your business is verified, you can't add products or services.",
   "wp.offer.new.notManaged":
-    `Your business isn't managed by its owner on ${BRAND_NAME} right now, so products and services ` +
+    `Your business isn't managed by its owner on ${BRAND_NAME} right now, so products and ` +
+    "services " +
     "can't be added.",
   "wp.offer.new.noRole": "You can see this branch's products and services, but not add them.",
   "wp.offer.category.legend": "Category",

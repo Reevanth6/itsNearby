@@ -92,7 +92,8 @@ describe("the edit page's gate and reads", () => {
     expect(button("Save changes")).toBeVisible();
     // S-110: the page title names no offer and no SKU.
     expect(document.title).toBe(
-      `Edit a product or service – ⁨Jayanagar⁩ – ⁨Meera Tailors⁩ – ${BRAND_NAME}`,
+      "Edit a product or service – " +
+        `\u2068Jayanagar\u2069 – \u2068Meera Tailors\u2069 – ${BRAND_NAME}`,
     );
     expect(document.title).not.toMatch(/Ceiling|FAN-1200/);
   });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
-import { BRAND_NAME } from "./brand";
+import { AUTHENTICATOR_ENTRY } from "./brand";
 import {
   authenticatorHref,
   confirm,
@@ -30,7 +30,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 
 const enrolment = {
   secret: "JBSWY3DPEHPK3PXP",
-  otpauthUri: `otpauth://totp/${BRAND_NAME}:staff?x`,
+  otpauthUri: `otpauth://totp/${AUTHENTICATOR_ENTRY}:staff?x`,
 };
 
 beforeEach(() => {

@@ -223,7 +223,9 @@ describe("titles and metadata (UX-WEB-01)", () => {
 
     expect(metadata).toMatchObject({
       title: `Plumbing near Jayanagar, Bengaluru | ${BRAND_NAME}`,
-      description: `Plumbing near Jayanagar, Bengaluru: places, opening hours and prices on ${BRAND_NAME}.`,
+      description:
+        "Plumbing near Jayanagar, Bengaluru: places, opening hours and prices " +
+        `on ${BRAND_NAME}.`,
       alternates: {
         canonical: "/en/c/plumbing/jayanagar",
         languages: {

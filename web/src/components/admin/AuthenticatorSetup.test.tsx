@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Challenge } from "@/lib/auth";
-import { BRAND_NAME } from "@/lib/brand";
+import { AUTHENTICATOR_ENTRY, BRAND_NAME } from "@/lib/brand";
 import type { CodeOutcome, EnrolOutcome } from "@/lib/staff-factor";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 
@@ -30,7 +30,7 @@ const challenge: Challenge = {
 };
 const enrolment = {
   secret: "JBSWY3DPEHPK3PXPJBSWY3DP",
-  otpauthUri: `otpauth://totp/${BRAND_NAME}:staff`,
+  otpauthUri: `otpauth://totp/${AUTHENTICATOR_ENTRY}:staff`,
 };
 
 const onVerified = vi.fn();
