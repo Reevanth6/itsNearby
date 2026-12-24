@@ -1494,3 +1494,6 @@ developer got wrong, and the check that would have caught it.
   once-a-minute rule wasn't)*
 - **A timer has one owner and doesn't hold a stop up.** Check: a test that starts it twice and finds one, and `unref` called.
   *(same review)*
+- **A change to the relevance corpus lands with its reference run, and the next nightly is read.** Check: after editing
+  `corpus.jsonl` or `documents.json`, `TRENDS.md` has a row of the new corpus version; the morning after a merge, `gh run list
+  --workflow nightly`. *(ST-060 slice 6, #153: the nightly failed from 21 to 24 December and nobody looked)*
