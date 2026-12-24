@@ -5,7 +5,12 @@ import { OpenNowLine } from "@/components/profile/OpenNowLine";
 import { ProfileHours } from "@/components/profile/ProfileHours";
 import { ProfileLocation } from "@/components/profile/ProfileLocation";
 import { readPreview, type BranchPreview } from "@/lib/branch-preview-api";
-import { SERVICE_AREA_ONLY, type BranchOutcome, type ProviderBranch } from "@/lib/branches-api";
+import {
+  DRAFT,
+  SERVICE_AREA_ONLY,
+  type BranchOutcome,
+  type ProviderBranch,
+} from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { isBusinessClosed, shopTitleOf } from "@/lib/profile-names";
 import { useProviderLocale } from "../ProviderLocale";
@@ -20,7 +25,6 @@ import { BranchRefusalLine } from "./BranchRefusalLine";
 // from the pending address (S-55).
 
 const PUBLISHED = "PUBLISHED";
-const DRAFT = "DRAFT";
 
 export function PreviewSection({
   branch,

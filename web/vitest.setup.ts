@@ -6,12 +6,12 @@ afterEach(() => {
   cleanup();
 });
 
-// jsdom lays nothing out, so it has no ResizeObserver; the contact bar's room asks for one
-// (ST-066).
 // A unit test calls no server: one that forgets to replace `fetch` is refused here, where it used to
 // reach whatever API runs on this machine (BUG-029).
 globalThis.fetch = () => Promise.reject(new Error("A unit test called fetch without replacing it"));
 
+// jsdom lays nothing out, so it has no ResizeObserver; the contact bar's room asks for one
+// (ST-066).
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

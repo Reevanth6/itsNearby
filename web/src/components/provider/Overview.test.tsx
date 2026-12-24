@@ -293,6 +293,7 @@ describe("Overview", () => {
     claimsApi.listClaims.mockReturnValue(new Promise(() => {}));
     const { unmount } = await renderOverview(draft());
     expect(verification()).not.toHaveTextContent("Not submitted");
+    expect(within(verification()).queryByRole("paragraph")).toBeNull();
     expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();
     unmount();
     claimsApi.listClaims.mockResolvedValue({ status: "unavailable" });

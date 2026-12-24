@@ -1529,3 +1529,7 @@ developer got wrong, and the check that would have caught it.
   nothing sets a business to PENDING)*
 - **A break-check that is cut off leaves its break behind.** Check: after a time limit, `git diff` on the last file it named,
   before anything else. *(BUG-027's check, 2026-12-24)*
+- **A read that can be asked for twice keeps the newest, and never lands over a save.** Check: a test answers two reads in the
+  wrong order, and one after a save. *(architect hook on BUG-027, 13ea20f6: `refresh` had one guard, for a page that is gone)*
+- **A function kept in a ref is cleared with the effect that put it there.** Check: a test signs in, signs out and calls it.
+  *(same review)*

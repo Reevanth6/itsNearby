@@ -44,12 +44,16 @@ export type ShellReads = {
   refresh: () => void;
 };
 
+const nothing = () => {};
+
 /** The business and the switcher's list, read again for another business or person. */
 export function useShellReads(businessId: string, userId: string | null): ShellReads {
   const [business, setBusiness] = useState<ProviderOutcome<ProviderBusiness> | null>(null);
   const [businesses, setBusinesses] = useState<MyBusiness[]>([]);
   const [reloads, setReloads] = useState(0);
-  const readQuietly = useRef(() => {});
+  const readQuietly = useRef(nothing);
+  // Counts the quiet reads and the saves: a read that a later one of either overtook is dropped.
+  const newest = useRef(0);
 
   useEffect(() => {
     setBusiness(null);
@@ -76,16 +80,20 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
   useEffect(() => {
     if (userId === null) return;
     let isCurrent = true;
-    readQuietly.current = () =>
+    readQuietly.current = () => {
+      const own = ++newest.current;
       void readBusiness(businessId).then((next) => {
-        if (isCurrent && next.status === "found") setBusiness(next);
+        const isNewest = isCurrent && own === newest.current;
+        if (isNewest && next.status === "found") setBusiness(next);
       });
+    };
     const stop = onStateRefusal((path) => {
       // A change of a business's own, not a staff one or an account's.
       if (path.startsWith("/v1/provider/")) readQuietly.current();
     });
     return () => {
       isCurrent = false;
+      readQuietly.current = nothing;
       stop();
     };
   }, [businessId, userId]);
@@ -93,7 +101,10 @@ export function useShellReads(businessId: string, userId: string | null): ShellR
   return {
     business,
     businesses,
-    replace: (next) => setBusiness({ status: "found", value: next }),
+    replace: (next) => {
+      newest.current++;
+      setBusiness({ status: "found", value: next });
+    },
     reload: () => setReloads((count) => count + 1),
     refresh: () => readQuietly.current(),
   };

@@ -38,6 +38,7 @@ export function Overview() {
   // API-40.21 lists the newest first.
   const claim = claims?.status === "found" ? (claims.value[0] ?? null) : null;
   const [chosenId, setChosenId] = useState<string | null>(null);
+  const verification = verificationLine(business.verificationStatus, claims, locale);
   const heading = tp(locale, "wp.shell.overview");
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
@@ -90,7 +91,7 @@ export function Overview() {
         <div>
           <section aria-labelledby="verification">
             <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
-            <p>{verificationLine(business.verificationStatus, claims, locale)}</p>
+            {verification !== null && <p>{verification}</p>}
             {isShopMissing && (
               // DEC-059 item 3: until a shop location can be added (slice c), customers can't find
               // it.
@@ -119,9 +120,9 @@ export function Overview() {
  * Where the verification stands. The business stays UNVERIFIED while a claim is looked at, so an
  * open claim says it (BUG-026); until the claims are read, nothing is said that may be wrong.
  */
-function verificationLine(status: string, claims: Claims, locale: Locale): string {
+function verificationLine(status: string, claims: Claims, locale: Locale): string | null {
   if (status === "UNVERIFIED") {
-    if (claims === null) return "";
+    if (claims === null) return null;
     if (claims.status !== "found") return tp(locale, "wp.home.claimsFailed");
     const open = claims.value.find((claim) => hasOpenClaim([claim]));
     if (open !== undefined)

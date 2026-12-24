@@ -315,10 +315,36 @@ describe("ProviderShell", () => {
     expect(shown).toHaveTextContent("PUBLISHED");
   });
 
-  it("reads nothing for nobody: a refresh once signed out", () => {
-    const { result } = renderHook(() => useShellReads("business-1", null));
+  it("reads nothing for nobody: a refresh once signed out, or never signed in", async () => {
+    const useReads = ({ user }: { user: string | null }) => useShellReads("business-1", user);
+    const { result, rerender } = renderHook(useReads, {
+      initialProps: { user: null } as { user: string | null },
+    });
     act(() => result.current.refresh());
     expect(api.readBusiness).not.toHaveBeenCalled();
+    await act(async () => rerender({ user: "user-1" }));
+    await act(async () => rerender({ user: null }));
+    api.readBusiness.mockClear();
+    act(() => result.current.refresh());
+    expect(api.readBusiness).not.toHaveBeenCalled();
+  });
+
+  it("keeps the newest of two refreshes, and a save over a slower one", async () => {
+    const { result } = renderHook(() => useShellReads("business-1", "user-1"));
+    await act(async () => {});
+    const answers: ((outcome: ProviderOutcome<ProviderBusiness>) => void)[] = [];
+    api.readBusiness.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const versioned = (version: number) =>
+      ({ status: "found", value: aBusiness({ version }) }) as const;
+    act(() => result.current.refresh());
+    act(() => result.current.refresh());
+    await act(async () => answers[1]!(versioned(12)));
+    await act(async () => answers[0]!(versioned(11)));
+    expect(result.current.business).toEqual(versioned(12));
+    act(() => result.current.refresh());
+    act(() => result.current.replace(aBusiness({ version: 14 })));
+    await act(async () => answers[2]!(versioned(13)));
+    expect(result.current.business).toEqual(versioned(14));
   });
 
   it("asks to sign in again when the session is refused", async () => {

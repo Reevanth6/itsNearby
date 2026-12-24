@@ -2,6 +2,7 @@
 
 import type { CallGuard } from "@/lib/auth";
 import {
+  DRAFT,
   updateBranch,
   type BranchChanges,
   type ProviderBranch,
@@ -121,8 +122,6 @@ export function LocationSection(props: SectionProps) {
     </section>
   );
 }
-
-const DRAFT = "DRAFT";
 
 /** What customers see now, and a location waiting for staff (AC-c10, m7: the save's answer). */
 function SavedLocation({ branch }: { branch: ProviderBranch }) {
