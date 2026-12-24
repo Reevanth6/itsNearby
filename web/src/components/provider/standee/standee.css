@@ -34,6 +34,8 @@
   aspect-ratio: 148 / 210;
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow);
+  /* Letters at their true width, as on paper: rounded to pixels, a tiny name outgrows its place. */
+  text-rendering: geometricPrecision;
 }
 .standee-A5 {
   --paper-width: 148mm;
