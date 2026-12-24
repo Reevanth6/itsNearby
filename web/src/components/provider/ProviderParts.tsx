@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { tp } from "@/lib/copy-provider";
 import { otherLocale, t } from "@/lib/i18n";
 import { isKannadaOffered } from "@/lib/offered-locales";
@@ -45,11 +46,21 @@ export function LanguageSwitch() {
   );
 }
 
+/** The logo, home to the person's businesses (ST-097a). */
+export function HomeLogo() {
+  return (
+    <Link href={PROVIDER_HOME_PATH} className="brand">
+      <BrandLogo />
+    </Link>
+  );
+}
+
 /** A page's frame before it knows its business: the language switch (U18), and home (U59). */
 export function PlainHeader({ hasHomeLink = false }: { hasHomeLink?: boolean }) {
   const { locale } = useProviderLocale();
   return (
     <header className="provider-header">
+      <HomeLogo />
       {hasHomeLink && <Link href={PROVIDER_HOME_PATH}>{tp(locale, "wp.shell.homeLink")}</Link>}
       <LanguageSwitch />
     </header>

@@ -15,7 +15,7 @@ import { OfferRow } from "./OfferRow";
 import { SaidWords, Titled, type Said } from "./Titled";
 import { useCategoryNames } from "./useCategoryNames";
 import { CATALOG_TITLE_ID, titleIdOf, useOfferActions, type OfferActions } from "./useOfferActions";
-import { useOfferList } from "./useOfferList";
+import { readRefusalOf, useOfferList } from "./useOfferList";
 import { branchName } from "../attention";
 import { useBusinessBranches } from "../branch/useBusinessBranches";
 import { ConfirmSheet } from "../ConfirmSheet";
@@ -217,11 +217,7 @@ function CatalogList({ list, filter, addFirst, onClear, row }: ListProps) {
   const firstNew = useFocusOnShown(read);
   if (read === null) return <LoadingState onRetry={list.reload} />;
   if (read.status !== "found") {
-    // A read is never blocked or too large; were it, it is a fault like any other.
-    const refusal =
-      read.status === "blocked" || read.status === "too-large"
-        ? { status: "unavailable" as const }
-        : read;
+    const refusal = readRefusalOf(read);
     return <ProviderRefusalNotice refusal={refusal} returnTo={pathname} onRetry={list.reload} />;
   }
   if (read.offers.length === 0)

@@ -10,7 +10,7 @@ import { OfferNoticeProvider, useOfferNotice } from "./catalog/offer-notice";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { branchesPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
-import { LanguageSwitch, LoadingState, PlainHeader } from "./ProviderParts";
+import { HomeLogo, LanguageSwitch, LoadingState, PlainHeader } from "./ProviderParts";
 import { ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
 import { isSuspended, SuspendedNotice } from "./suspension";
 import { BusinessContext, useShellReads } from "./useProviderBusiness";
@@ -121,9 +121,10 @@ function Header({
   const role = ROLE_ORDER.find((name) => business.roles.includes(name));
   return (
     <header className="provider-header">
+      <HomeLogo />
       <Switcher business={business} businesses={businesses} />
       {role !== undefined && (
-        <p>
+        <p className="provider-role">
           {tp(locale, "wp.shell.role", {
             role: tp(locale, `wp.shell.role.${role}` as ProviderCopyKey),
           })}

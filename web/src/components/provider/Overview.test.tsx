@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OverviewPage from "@/app/(console)/provider/b/[businessId]/page";
 import type { Session } from "@/lib/auth";
@@ -33,6 +34,14 @@ const claimsApi = vi.hoisted(() => ({
   listClaims: vi.fn<() => Promise<ClaimsOutcome<ClaimSummary[]>>>(),
 }));
 vi.mock("@/lib/claims-api", () => claimsApi);
+
+vi.mock("./today/TodayBranch", () => ({
+  TodayBranch: (props: { summary: BranchSummary; children: ReactNode }) => (
+    <div data-testid="today" data-branch={props.summary.id}>
+      {props.children}
+    </div>
+  ),
+}));
 
 function signedIn(preferredLocale = "en"): Session {
   return {
@@ -258,5 +267,54 @@ describe("Overview", () => {
     unmount();
     await act(async () => late({ status: "found", value: [aClaimSummary()] }));
     expect(screen.queryByRole("link", { name: "See your claim" })).toBeNull();
+  });
+});
+
+describe("a branch's day on the overview (ST-097a)", () => {
+  const two = [
+    aBranch({ id: "branch-1", name: "Jayanagar" }),
+    aBranch({ id: "branch-2", name: "Domlur" }),
+  ];
+  const today = () => screen.queryByTestId("today");
+
+  it("shows the only branch's, what needs attention in it, and nothing to choose", async () => {
+    await renderOverview();
+
+    expect(today()).toHaveAttribute("data-branch", "branch-1");
+    expect(within(today()!).getByText("Nothing needs your attention.")).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("shows the first of several, and the one chosen", async () => {
+    api.readBusinessBranches.mockResolvedValue({ status: "found", value: two });
+    await renderOverview();
+    expect(today()).toHaveAttribute("data-branch", "branch-1");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Choose a branch" }), {
+      target: { value: "branch-2" },
+    });
+
+    expect(today()).toHaveAttribute("data-branch", "branch-2");
+  });
+
+  it("leaves a suspended branch out", async () => {
+    const value = [{ ...two[0], status: "SUSPENDED" }, two[1]];
+    api.readBusinessBranches.mockResolvedValue({ status: "found", value });
+    await renderOverview();
+
+    expect(today()).toHaveAttribute("data-branch", "branch-2");
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("shows none for a business without a branch, or a suspended one", async () => {
+    api.readBusinessBranches.mockResolvedValue({ status: "found", value: [] });
+    const { unmount } = await renderOverview();
+    expect(today()).toBeNull();
+    expect(screen.getByText("Nothing needs your attention.")).toBeVisible();
+    unmount();
+
+    api.readBusinessBranches.mockResolvedValue({ status: "found", value: two });
+    await renderOverview(aBusiness({ operationalStatus: "SUSPENDED" }));
+    expect(today()).toBeNull();
   });
 });

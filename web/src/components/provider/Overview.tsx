@@ -7,7 +7,7 @@ import { listClaims, type ClaimSummary } from "@/lib/claims-api";
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
-import { attentionOf, recentlyEndedOf } from "./attention";
+import { attentionOf, branchName, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
 import { canOpenBranch } from "./catalog/catalog-access";
 import { branchPath, catalogPath, claimPath } from "./paths";
@@ -16,17 +16,19 @@ import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
 import { businessName } from "./ProviderShell";
 import { isSuspended } from "./suspension";
+import { TodayBranch } from "./today/TodayBranch";
 import { useBusiness } from "./useProviderBusiness";
 
 // SCR-WP-01 (ST-053 slice b; design §12, §17.3, §20 U3/U4; AC-b3, AC-b4): the business's state,
 // what needs attention, and the free-tier card, which is never hidden (ENT-01, UX-INV-09). No KPI
-// tiles (PO §13 Q3).
+// tiles (PO §13 Q3). ST-097a: a branch's live status and products come first (SCR-MP-01).
 
 export function Overview() {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const branches = useBusinessBranches(business.id, locale);
   const claim = useLatestClaim(business.id);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const heading = tp(locale, "wp.shell.overview");
   usePageTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
@@ -40,31 +42,62 @@ export function Overview() {
     !isSuspended(business) &&
     list !== null &&
     !list.some((branch) => isSuspended(business, branch.status));
+  const today = list?.filter((branch) => !isSuspended(business, branch.status)) ?? [];
+  const shown = today.find((branch) => branch.id === chosenId) ?? today[0];
+  const attention = !isSuspended(business) && (
+    <Attention branches={branches.read} onRetry={branches.reload} />
+  );
   return (
     <>
       <h1>{heading}</h1>
       <OperationalBanner business={business} locale={locale} />
-      <section aria-labelledby="verification">
-        <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
-        <p>{verificationLine(business.verificationStatus, locale)}</p>
-        {isShopMissing && (
-          // DEC-059 item 3: until a shop location can be added (slice c), customers can't find it.
-          <p>{tp(locale, "wp.claim.approvedNoShop")}</p>
-        )}
-        {claim !== null && (
-          <p>
-            <Link href={claimPath(claim.id)}>
-              {tp(locale, "wp.overview.verification.seeClaim")}
-            </Link>
-          </p>
-        )}
-        {business.verificationStatus === "REVOKED" && <SupportLink />}
-      </section>
-      {!isSuspended(business) && <Attention branches={branches.read} onRetry={branches.reload} />}
-      <section aria-labelledby="free-tier">
-        <h2 id="free-tier">{tp(locale, "wp.overview.free.title")}</h2>
-        <p>{tp(locale, "wp.overview.free.body")}</p>
-      </section>
+      {today.length > 1 && (
+        <label className="branch-choice">
+          {tp(locale, "wp.branches.choose")}
+          <select value={shown.id} onChange={(event) => setChosenId(event.target.value)}>
+            {today.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branchName(branch, locale)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="overview-layout">
+        <div>
+          {shown === undefined ? (
+            attention
+          ) : (
+            // A new tree for another branch: no status or row of one shows under the other's name.
+            <TodayBranch key={shown.id} summary={shown}>
+              {attention}
+            </TodayBranch>
+          )}
+        </div>
+        <div>
+          <section aria-labelledby="verification">
+            <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
+            <p>{verificationLine(business.verificationStatus, locale)}</p>
+            {isShopMissing && (
+              // DEC-059 item 3: until a shop location can be added (slice c), customers can't find
+              // it.
+              <p>{tp(locale, "wp.claim.approvedNoShop")}</p>
+            )}
+            {claim !== null && (
+              <p>
+                <Link href={claimPath(claim.id)}>
+                  {tp(locale, "wp.overview.verification.seeClaim")}
+                </Link>
+              </p>
+            )}
+            {business.verificationStatus === "REVOKED" && <SupportLink />}
+          </section>
+          <section aria-labelledby="free-tier" className="free-tier">
+            <h2 id="free-tier">{tp(locale, "wp.overview.free.title")}</h2>
+            <p>{tp(locale, "wp.overview.free.body")}</p>
+          </section>
+        </div>
+      </div>
     </>
   );
 }
