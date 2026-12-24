@@ -21,6 +21,7 @@ type PhoneStepProps = {
   invalidField?: InvalidField;
   /** LEG-02: the user didn't confirm 18 or older, so they stay a guest. */
   isUnderAgeNoticeShown: boolean;
+  onBrowse?: () => void;
 };
 
 /** SCR-MC-18 step 1: +91 mobile, Terms and Privacy Notice, 18 or older. */
@@ -62,18 +63,10 @@ export function PhoneStep(props: PhoneStepProps) {
             aria-describedby={isLegalInvalid ? NOTICE_ID : undefined}
             aria-invalid={isLegalInvalid}
           />
-          {text("signin.consent.legal")}
+          <span>
+            <LegalConsent locale={locale} />
+          </span>
         </label>
-        {/* LEG-04: the current versions open in a new tab, so the form keeps what was typed. */}
-        <p className="muted">
-          <a href={`/${locale}/legal/terms`} target="_blank" rel="noopener noreferrer">
-            {text("signin.link.terms")}
-          </a>
-          {" · "}
-          <a href={`/${locale}/legal/privacy`} target="_blank" rel="noopener noreferrer">
-            {text("signin.link.privacy")}
-          </a>
-        </p>
         <label className="check">
           <input
             type="checkbox"
@@ -89,9 +82,33 @@ export function PhoneStep(props: PhoneStepProps) {
       {props.isUnderAgeNoticeShown && (
         <p role="status">
           {text("signin.consent.ageRequired")}{" "}
-          <Link href={`/${locale}`}>{text("signin.browse")}</Link>
+          {props.onBrowse === undefined ? (
+            <Link href={`/${locale}`}>{text("signin.browse")}</Link>
+          ) : (
+            <button type="button" className="link" onClick={props.onBrowse}>
+              {text("signin.browse")}
+            </button>
+          )}
         </p>
       )}
     </>
   );
+}
+
+/**
+ * "I accept the Terms of Use and the Privacy Notice", each a link to its current version in a new
+ * tab, so the form keeps what was typed (LEG-04). A tap on a link doesn't tick the box.
+ */
+function LegalConsent({ locale }: { locale: Locale }) {
+  const link = (path: string, key: CopyKey) => (
+    <a key={key} href={`/${locale}/legal/${path}`} target="_blank" rel="noopener noreferrer">
+      {t(locale, key)}
+    </a>
+  );
+  return t(locale, "signin.consent.legal")
+    .split(/(\{terms\}|\{privacy\})/)
+    .map((part) => {
+      if (part === "{terms}") return link("terms", "signin.link.terms");
+      return part === "{privacy}" ? link("privacy", "signin.link.privacy") : part;
+    });
 }

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { expectNotFound } from "@/test/expect-not-found";
 import SignInPage, { metadata } from "./page";
 
-vi.mock("./SignInForm", () => ({
-  SignInForm: ({ locale, returnTo }: { locale: string; returnTo: string }) => (
+vi.mock("./SignInPageForm", () => ({
+  SignInPageForm: ({ locale, returnTo }: { locale: string; returnTo: string }) => (
     <p data-testid="form" data-locale={locale} data-return-to={returnTo} />
   ),
 }));

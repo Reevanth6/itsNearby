@@ -23,11 +23,10 @@ export function SiteHeader({ locale, path }: { locale: Locale; path: string }) {
           <>
             <Link href={`/${switchLocale}${path}`} lang={switchLocale} hrefLang={switchLocale}>
               {t(locale, "nav.otherLanguage")}
-            </Link>{" "}
-            ·{" "}
+            </Link>
           </>
         )}
-        <Link href="/provider">{t(locale, "nav.provider")}</Link> ·{" "}
+        <Link href="/provider">{t(locale, "nav.provider")}</Link>
         <AccountNav locale={locale} returnTo={`/${locale}${path}`} />
       </nav>
     </header>

@@ -51,6 +51,7 @@ export function signedIn(accessToken: string) {
  * The sign-in API as the browser sees it; `overrides` replace an endpoint's answer ("POST /v1/…").
  */
 export class ScriptedApi {
+  private hasCookie = false;
   readonly calls: Call[] = [];
   private readonly overrides = new Map<string, (call: Call) => Reply>();
 
@@ -69,7 +70,7 @@ export class ScriptedApi {
       if (request.method() === "OPTIONS")
         return route.fulfill({ status: 204, headers: corsHeaders });
       const call = await this.record(request);
-      const reply = (this.overrides.get(`${call.method} ${call.path}`) ?? defaultReply)(call);
+      const reply = (this.overrides.get(`${call.method} ${call.path}`) ?? this.reply)(call);
       if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
       if (reply.isLost) return route.abort("failed");
       await route.fulfill({
@@ -79,6 +80,17 @@ export class ScriptedApi {
       });
     });
   }
+
+  /** The default answers, with the refresh cookie a good code sets and a sign-out takes away. */
+  private reply = (call: Call): Reply => {
+    const name = `${call.method} ${call.path}`;
+    if (name === "POST /v1/auth/token/refresh" && this.hasCookie)
+      return { status: 200, body: signedIn("access-1") };
+    const reply = defaultReply(call);
+    if (name === "POST /v1/auth/otp/verify" && reply.status === 200) this.hasCookie = true;
+    if (name === "POST /v1/auth/logout") this.hasCookie = false;
+    return reply;
+  };
 
   private async record(request: Request): Promise<Call> {
     const call = {
@@ -126,7 +138,7 @@ function defaultReply(call: Call): Reply {
       return { status: 200, body: { consents: [], missing: [], currentVersions: {} } };
     case "POST /v1/auth/logout":
       return { status: 204 };
-    default: // includes refresh: no cookie, no session
+    default: // includes refresh without a cookie: no session
       return { status: 401, body: { status: 401, code: "unauthenticated" } };
   }
 }

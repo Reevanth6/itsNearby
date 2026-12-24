@@ -29,9 +29,6 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
   ...auth,
 }));
 
-const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
-
 beforeEach(() => {
   vi.useFakeTimers();
   auth.startChallenge.mockImplementation(async () => challengeOf("challenge-1"));
@@ -140,6 +137,24 @@ describe("step 1: phone and consents", () => {
     expect(screen.getByRole("link", { name: "Continue browsing" })).toHaveAttribute("href", "/en");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(auth.startChallenge).not.toHaveBeenCalled();
+  });
+
+  it("links each of the two texts from the sentence, in a new tab (LEG-04)", () => {
+    renderForm();
+
+    for (const [name, path] of [
+      ["Terms of Use", "terms"],
+      ["Privacy Notice", "privacy"],
+    ]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("href", `/en/legal/${path}`);
+      expect(link).toHaveAttribute("target", "_blank");
+    }
+    expect(
+      screen.getByRole("checkbox", {
+        name: "I accept the Terms of Use and the Privacy Notice",
+      }),
+    ).not.toBeChecked();
   });
 
   it("sends the code and moves to step 2 with the masked number", async () => {

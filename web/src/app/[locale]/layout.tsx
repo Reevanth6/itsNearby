@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FaultWatch } from "@/components/faults/FaultWatch";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
+import { SignInSheetHost } from "@/components/signin/SignInSheet";
 import { isLocale, t } from "@/lib/i18n";
 import { offeredLocales } from "@/lib/offered-locales";
 import "../globals.css";
@@ -43,7 +44,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <FaultWatch />
         <ForgetSearches />
         <HistoryWatch />
-        {children}
+        <SignInSheetHost locale={locale}>{children}</SignInSheetHost>
       </body>
     </html>
   );

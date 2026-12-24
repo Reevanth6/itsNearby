@@ -3,3 +3,20 @@
 export function openExternal(href: string): void {
   window.location.assign(href);
 }
+
+type PageLocation = Pick<
+  Location,
+  "href" | "pathname" | "search" | "reload" | "replace" | "assign"
+>;
+
+/**
+ * Loads a page of this site as a new document: after a sign-in every part of it then starts from
+ * the session, with the consents recorded. This very page keeps its history entry, with what the
+ * results page left in it (DEC-026); another address of it takes the entry's place.
+ */
+export function loadPage(path: string, location: PageLocation = window.location): void {
+  const target = new URL(path, location.href);
+  if (target.pathname !== location.pathname) location.assign(path);
+  else if (target.search !== location.search) location.replace(path);
+  else location.reload();
+}

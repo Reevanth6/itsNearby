@@ -6,7 +6,8 @@ import type { Locale } from "@/lib/i18n";
 // Shared steps for the sign-in form tests (SignInForm.phone.test.tsx, SignInForm.code.test.tsx).
 // Each test file keeps its own vi.mock calls: Vitest hoists them per file.
 
-export const RETURN_TO = "/en/b/ravi-plumbing-ab12?action=call";
+/** What the form calls once signed in, with the consents recorded. */
+export const onSignedIn = vi.fn();
 export const MOBILE = "9999900001"; // the fake range (coding standards §6)
 
 export const inSeconds = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
@@ -20,7 +21,7 @@ export const challengeOf = (challengeId: string, resendAfterSeconds = 30) => ({
 });
 
 export function renderForm(locale: Locale = "en") {
-  render(<SignInForm locale={locale} returnTo={RETURN_TO} />);
+  render(<SignInForm locale={locale} onSignedIn={onSignedIn} />);
 }
 
 export async function click(name: string | RegExp) {

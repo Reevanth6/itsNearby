@@ -95,7 +95,7 @@ describe("what a page shows and tells search engines", () => {
       "For businesses",
       "Sign in",
     ]);
-    expect(screen.getByRole("navigation")).toHaveTextContent(/^For businesses · Sign in$/);
+    expect(screen.getByRole("navigation")).toHaveTextContent(/^For businessesSign in$/);
   });
 
   it("links no Kannada page as an alternate, nor lists one in the sitemap", () => {

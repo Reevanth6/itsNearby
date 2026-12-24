@@ -880,8 +880,13 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slices 1 and 2 merged, #203 and #204; slice 3 on `st-097-shop-page`, 2026-12-24)
+### ST-097 the StepNear look (slices 1 to 3 merged, #203 to #205; slice 4 on `st-097-sign-in`, 2026-12-24)
 
+- **`SignInLink` opens sign-in over the page** (`components/signin`); use it on customer pages in place of a link to
+  `/signin`. The consoles have no sheet, so there it is the plain link. Once signed in, the page **loads again**
+  (`loadPage`): contacts, search and the header then start from the session, with the consents recorded.
+- **The code is one field drawn as six boxes** (`.code-boxes`): its letters' width and the drawing go together.
+- In the browser tests, `ScriptedApi` remembers a good code as the refresh cookie would, until a sign-out.
 - **"Back to results" shows only on the page opened straight from the list** (`web/src/lib/results-return.ts`): the list
   sets a mark as it goes, which lives until that turn ends. A `loading.tsx` or a `Suspense` around a shop's or an offer's
   page would open it a turn later, and the button would never show.
