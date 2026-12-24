@@ -66,7 +66,7 @@ describe("a guest's card actions (ADR-12, ID-01.1)", () => {
     expect(hrefOf("Sign in to call Sharma Hardware")).toBe(
       `/en/signin?returnTo=${encodeURIComponent(`${profile}?action=call`)}`,
     );
-    expect(hrefOf("Directions Sharma Hardware")).toBe(
+    expect(hrefOf("Directions Sharma Hardware, sign in first")).toBe(
       `/en/signin?returnTo=${encodeURIComponent(`${profile}?action=directions`)}`,
     );
     expect(card.innerHTML).not.toMatch(/tel:|98765/);

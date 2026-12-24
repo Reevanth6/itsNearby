@@ -47,7 +47,8 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
               locale={locale}
               icon="directions"
               copyKey="common.action.directions"
-              name={card.name}
+              // One word on the button; where it leads is still said (WCAG 2.4.4).
+              name={`${card.name}, ${t(locale, "a11y.signInFirst")}`}
             />
           </Link>
         )}

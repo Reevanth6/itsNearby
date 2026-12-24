@@ -3,7 +3,7 @@ import { format, t, type Locale } from "@/lib/i18n";
 import { offerPath } from "@/lib/offer-path";
 import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
 import type { PublicOffer } from "@/lib/public-offers";
-import { dateText, stockText } from "@/lib/result-text";
+import { dateText, stockText, stockTone } from "@/lib/result-text";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 
@@ -28,24 +28,32 @@ export function OfferCard({ ref, locale, offer, branch, now, level }: OfferCardP
   const until = dateText(locale, offer.validUntil);
   return (
     <li className="result offer-card">
-      <Heading ref={ref} tabIndex={ref === undefined ? undefined : -1}>
-        <Link href={offerPath(locale, branch, offer)}>
-          <bdi>{offer.title}</bdi>
-        </Link>
-      </Heading>
+      <div className="result-top">
+        <Heading ref={ref} tabIndex={ref === undefined ? undefined : -1}>
+          <Link href={offerPath(locale, branch, offer)}>
+            <bdi>{offer.title}</bdi>
+          </Link>
+        </Heading>
+        <div className="result-price">
+          <PriceFact
+            words={offerPriceText(locale, cardPriceInput(offer.price))}
+            price={offer.price}
+            locale={locale}
+            now={now}
+          />
+        </div>
+      </div>
       {kind.length > 0 && (
         <p className="muted">
           <IsolatedList texts={kind} separator=" · " />
         </p>
       )}
-      <PriceFact
-        words={offerPriceText(locale, cardPriceInput(offer.price))}
-        price={offer.price}
-        locale={locale}
-        now={now}
-      />
       {offer.stock !== null && stock !== null && (
-        <StockFact text={stock} stock={offer.stock} locale={locale} now={now} />
+        <div className="result-states">
+          <div className={`state ${stockTone(offer.stock)}`}>
+            <StockFact text={stock} stock={offer.stock} locale={locale} now={now} />
+          </div>
+        </div>
       )}
       {until !== null && (
         <p className="muted">{format(t(locale, "offer.listedUntil"), { date: until })}</p>

@@ -321,6 +321,12 @@ header.top .brand {
   color: var(--fg);
   text-decoration: none;
 }
+header.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
 header.top .brand,
 header.top nav a,
 header.top nav button.link {
@@ -704,7 +710,7 @@ table.report td {
 .result-states:empty {
   display: none;
 }
-.result .state {
+.state {
   margin: 0;
   padding: 3px 10px;
   border-radius: 14px;
@@ -712,22 +718,22 @@ table.report td {
   font-size: 0.875rem;
   font-weight: 600;
 }
-.result .state p {
+.state p {
   margin: 0;
 }
-.result .state :is(strong, .muted) {
+.state :is(strong, .muted) {
   color: inherit;
   font-weight: inherit;
 }
-.result .state.good {
+.state.good {
   background: var(--good-ground);
   color: var(--good);
 }
-.result .state.careful {
+.state.careful {
   background: var(--careful-ground);
   color: var(--careful);
 }
-.result .state.bad {
+.state.bad {
   background: var(--bad-ground);
   color: var(--bad);
 }
@@ -755,6 +761,16 @@ table.report td {
   flex: 1 1 9rem;
   justify-content: center;
   gap: 8px;
+}
+
+.back-to-results {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 -8px;
+  padding: 8px;
+  border-color: transparent;
+  background: none;
 }
 
 /* The home page's tiles: a drawn icon over the name. */
@@ -824,6 +840,8 @@ table.report td {
 }
 .filter-sheet {
   width: 100%;
+  /* What the keyboard reaches scrolls clear of the sheet's foot (WCAG 2.2 AA, 2.4.11). */
+  scroll-padding-bottom: 88px;
   max-width: 34rem;
   max-height: 90dvh;
   margin: auto auto 0;
@@ -913,10 +931,6 @@ table.report td {
 }
 .filter-actions button {
   flex: 1 1 8rem;
-}
-/* What the keyboard reaches scrolls clear of that foot (WCAG 2.2 AA, 2.4.11). */
-.filter-sheet {
-  scroll-padding-bottom: 88px;
 }
 
 @media (min-width: 1024px) {

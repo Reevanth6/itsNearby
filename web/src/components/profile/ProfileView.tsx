@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { t, type Locale } from "@/lib/i18n";
 import { categoryName, isBusinessClosed, namesOf, type PublicBranch } from "@/lib/profile-api";
 import { OpenNowLine } from "./OpenNowLine";
@@ -15,9 +16,9 @@ type ProfileViewProps = {
 };
 
 /**
- * SCR-MC-07 on the web (ST-042 design §3): the header, banners, actions, open now, hours and
- * location. Rendered on the server from the guest answer; the client components get only the fields
- * they show (UX-WEB-04).
+ * SCR-MC-07 on the web (ST-042 design §3, ST-097c): the header, banners, open now, actions,
+ * location, what it sells and hours. Rendered on the server from the guest answer; the client
+ * components get only the fields they show (UX-WEB-04).
  */
 export function ProfileView({ locale, branch, actions, offers }: ProfileViewProps) {
   const { name, businessName } = namesOf(branch, locale);
@@ -32,33 +33,46 @@ export function ProfileView({ locale, branch, actions, offers }: ProfileViewProp
           {branch.categories.map((category) => categoryName(category, locale)).join(" · ")}
         </p>
         {branch.isVerifiedProvider && (
-          <p className="badge">{t(locale, "trust.verifiedProvider")}</p>
+          <p className="badge">
+            <Icon name="check" />
+            {t(locale, "trust.verifiedProvider")}
+          </p>
         )}
       </header>
 
       <StatusBanner locale={locale} status={branch.operationalStatus} />
       {isUnmanaged && <p className="notice">{t(locale, "profile.unmanagedNotice")}</p>}
 
-      {actions}
-
-      <OpenNowLine
-        locale={locale}
-        // Unmanaged listings show no live status (V2-LIF-03.1); the API already leaves it out for
-        // them.
-        branch={{ hours: branch.hours, liveStatus: isUnmanaged ? undefined : branch.liveStatus }}
-        isBusinessClosed={isBusinessClosed(branch)}
-      />
-      {branch.description && <p>{branch.description}</p>}
-      <ProfileLocation locale={locale} branch={branch} />
-      <ProfileHours locale={locale} hours={branch.hours} />
-      {offers}
-
-      {isUnmanaged && (
-        <p>
-          {/* PROV-01: the claim starts in the provider area. */}
-          <Link href="/provider">{t(locale, "profile.claim")}</Link>
-        </p>
-      )}
+      {/* On a phone, one after the other; on a wide window the shop's facts stand at the side. */}
+      <div className="profile-layout">
+        <div className="profile-card profile-contact">
+          <OpenNowLine
+            locale={locale}
+            // Unmanaged listings show no live status (V2-LIF-03.1); the API already leaves it out
+            // for them.
+            branch={{
+              hours: branch.hours,
+              liveStatus: isUnmanaged ? undefined : branch.liveStatus,
+            }}
+            isBusinessClosed={isBusinessClosed(branch)}
+          />
+          {actions}
+          <ProfileLocation locale={locale} branch={branch} />
+        </div>
+        <div className="profile-main">
+          {branch.description && <p>{branch.description}</p>}
+          {offers}
+          {isUnmanaged && (
+            <p>
+              {/* PROV-01: the claim starts in the provider area. */}
+              <Link href="/provider">{t(locale, "profile.claim")}</Link>
+            </p>
+          )}
+        </div>
+        <div className="profile-card profile-hours">
+          <ProfileHours locale={locale} hours={branch.hours} />
+        </div>
+      </div>
     </article>
   );
 }

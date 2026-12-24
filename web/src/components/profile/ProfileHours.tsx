@@ -1,12 +1,14 @@
 import { decidingRows, intervalText, specialDatesText, weekOf } from "@/lib/hours-text";
 import { t, type Locale } from "@/lib/i18n";
 import type { PublicBranch } from "@/lib/profile-api";
+import { WeekHours } from "./WeekHours";
 
 type ProfileHoursProps = { locale: Locale; hours: PublicBranch["hours"] };
 
 /**
- * The week's hours and the coming holidays and special hours (SCR-MC-07, 01 §4.6), rendered on the
- * server: they don't change within the 5-minute cache. Open now is the client's OpenNowLine.
+ * The week's hours and the coming holidays and special hours (SCR-MC-07, 01 §4.6): their words are
+ * made on the server, as they don't change within the 5-minute cache. Which day is today is the
+ * browser's to say (WeekHours), as is open now (OpenNowLine).
  */
 export function ProfileHours({ locale, hours }: ProfileHoursProps) {
   const rows = decidingRows(hours.regular);
@@ -17,18 +19,15 @@ export function ProfileHours({ locale, hours }: ProfileHoursProps) {
       {rows.length === 0 ? (
         <p className="muted">{t(locale, "hours.notProvided")}</p>
       ) : (
-        <dl className="week">
-          {weekOf(locale, rows, t(locale, "hours.allDay")).map((day) => (
-            <div key={day.dayOfWeek}>
-              <dt>{day.name}</dt>
-              <dd>
-                {day.intervals.length === 0
-                  ? t(locale, "hours.closedDay")
-                  : day.intervals.join(", ")}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <WeekHours
+          locale={locale}
+          week={weekOf(locale, rows, t(locale, "hours.allDay"))}
+          special={hours.special.map((row) => ({
+            dateFrom: row.dateFrom,
+            dateTo: row.dateTo,
+            text: specialText(locale, row),
+          }))}
+        />
       )}
       {hours.special.length > 0 && (
         <>

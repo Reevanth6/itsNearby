@@ -82,7 +82,7 @@ describe("what a business sells, on its profile", () => {
 
   it("AC-4: a quote has no number and no confirmation", () => {
     show([apiOffer({ price: { type: "QUOTE", amount: 500, freshness: "STALE" }, stock: null })]);
-    expect(card()).toHaveTextContent(/^Ceiling fanCrompton · Hill BrizPrice on enquiry$/);
+    expect(card()).toHaveTextContent(/^Ceiling fanPrice on enquiryCrompton · Hill Briz$/);
   });
 
   it("AC-5: an unmanaged listing's answer: the last confirmed price and no stock", () => {

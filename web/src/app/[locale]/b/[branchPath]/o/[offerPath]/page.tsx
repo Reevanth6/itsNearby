@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
+import { BackToResults } from "@/components/BackToResults";
 import { OfferView } from "@/components/offer/OfferView";
 import { ContactActions } from "@/components/profile/ContactActions";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -68,6 +69,7 @@ export default async function OfferPage({ params, searchParams }: OfferPageProps
   return (
     <main>
       <SiteHeader locale={locale} path={pagePath} />
+      <BackToResults locale={locale} />
       <OfferView
         locale={locale}
         offer={offer}

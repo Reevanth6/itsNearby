@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { format, t, type Locale } from "@/lib/i18n";
 import type { PublicBranch } from "@/lib/profile-api";
 
@@ -20,7 +21,12 @@ export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
 
   return (
     <section className="profile-location">
-      {address && <p>{address}</p>}
+      {address && (
+        <p className="address">
+          <Icon name="place" />
+          <span>{address}</span>
+        </p>
+      )}
       {area && area.localityNames.length > 0 && (
         <p>{format(t(locale, servesKey), { localities: area.localityNames.join(", ") })}</p>
       )}

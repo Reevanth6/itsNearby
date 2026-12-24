@@ -104,7 +104,7 @@ describe("contact actions for guests (ADR-12, ID-01.1)", () => {
       `/en/signin?returnTo=${encodeURIComponent(`${profilePath}?action=call`)}`,
     );
     expect(
-      screen.getByRole("link", { name: "Sign in for directions Sharma Hardware" }),
+      screen.getByRole("link", { name: "Directions Sharma Hardware, sign in first" }),
     ).toHaveAttribute(
       "href",
       `/en/signin?returnTo=${encodeURIComponent(`${profilePath}?action=directions`)}`,
@@ -134,11 +134,11 @@ describe("contact actions for signed-in users (DEC-033)", () => {
     auth.session = signedIn;
     renderActions();
 
-    const call = await screen.findByRole("link", { name: "Call Sharma Hardware" });
+    const call = await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
     expect(auth.getWithSession).toHaveBeenCalledWith(`/v1/branches/${branchId}`);
     expect(call).toHaveAttribute("href", "tel:+919876543210");
     expect(screen.getByText("+91 98765 43210")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("Phone 9 8 7 6 5, 4 3 2 1 0")).toHaveClass("visually-hidden");
+    expect(call).toHaveAccessibleName("Call Sharma Hardware, Phone 9 8 7 6 5, 4 3 2 1 0");
     const whatsApp = screen.getByRole("link", { name: "WhatsApp Sharma Hardware" });
     expect(whatsApp).toHaveAttribute("href", "https://wa.me/919876543211");
     expect(whatsApp).toHaveAttribute("rel", "noopener noreferrer");
@@ -151,7 +151,7 @@ describe("contact actions for signed-in users (DEC-033)", () => {
   });
 
   it.each([
-    ["Call Sharma Hardware", "CALL"],
+    [/^Call Sharma Hardware/, "CALL"],
     ["WhatsApp Sharma Hardware", "WHATSAPP"],
     ["Directions Sharma Hardware", "DIRECTIONS"],
   ])("counts a tap on %s (ENG-04)", async (name, kind) => {
@@ -215,13 +215,13 @@ describe("contact actions for signed-in users (DEC-033)", () => {
     expect(again).toHaveFocus();
     await act(async () => answer(signedInAnswer()));
     expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.getByRole("link", { name: "Call Sharma Hardware" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: /^Call Sharma Hardware/ })).toHaveFocus();
   });
 
   it("takes no focus when the first read works", async () => {
     auth.session = signedIn;
     renderActions();
-    await screen.findByRole("link", { name: "Call Sharma Hardware" });
+    await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
     expect(document.body).toHaveFocus();
   });
 
@@ -262,12 +262,12 @@ describe("contact actions for signed-in users (DEC-033)", () => {
   it("reads again for another user", async () => {
     auth.session = signedIn;
     renderActions();
-    await screen.findByRole("link", { name: "Call Sharma Hardware" });
+    await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
 
     setSession({ status: "signed-in", user: { ...user, id: "u-2" } });
 
-    expect(screen.queryByRole("link", { name: "Call Sharma Hardware" })).not.toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Call Sharma Hardware" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Call Sharma Hardware/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /^Call Sharma Hardware/ })).toBeInTheDocument();
     expect(auth.getWithSession).toHaveBeenCalledTimes(2);
   });
 });
@@ -316,11 +316,11 @@ describe("the action chosen before sign-in (design §4, §8)", () => {
     window.history.replaceState(null, "", `${profilePath}?action=call`);
     auth.session = signedIn;
     renderActions({ pendingAction: "call" });
-    await screen.findByRole("link", { name: "Call Sharma Hardware" });
+    await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
 
     await waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1));
     setSession({ status: "signed-in", user: { ...user, id: "u-2" } });
-    await screen.findByRole("link", { name: "Call Sharma Hardware" });
+    await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
     await act(async () => {});
 
     expect(auth.getWithSession).toHaveBeenCalledTimes(2);

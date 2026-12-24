@@ -11,9 +11,10 @@ import {
   priceConfirmedText,
   stockConfirmedText,
   stockText,
+  stockTone,
   type PlaceText,
 } from "@/lib/result-text";
-import type { ResultCard as Card, StockStatus } from "@/lib/search-answer";
+import type { ResultCard as Card } from "@/lib/search-answer";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 import { CardActions } from "./CardActions";
@@ -91,9 +92,7 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
         <ShopLine name={shopName} localityName={card.localityName} place={place} />
         <div className="result-states">
           {stock !== null && card.stock !== null && (
-            <div
-              className={`state ${STOCK_TONES[card.stock.freshness === "STALE" ? "UNKNOWN" : card.stock.status]}`}
-            >
+            <div className={`state ${stockTone(card.stock)}`}>
               <StockFact text={stock} stock={card.stock} locale={locale} now={now} />
             </div>
           )}
@@ -123,15 +122,6 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
     </li>
   );
 }
-
-/** A state's colour, always beside its words (UX-DS-01). */
-const STOCK_TONES: Record<StockStatus, "good" | "careful" | "bad" | "plain"> = {
-  IN_STOCK: "good",
-  LOW_STOCK: "careful",
-  ON_ORDER: "careful",
-  OUT_OF_STOCK: "bad",
-  UNKNOWN: "plain",
-};
 
 /** The labels that say something was checked, with a tick; the others are warnings. */
 const CONFIRMED_LABELS: CopyKey[] = ["trust.providerConfirmed", "trust.verifiedProvider"];

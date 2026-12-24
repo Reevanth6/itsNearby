@@ -38,12 +38,12 @@ export function liveStatusNow(
   branch: Pick<PublicBranch, "liveStatus">,
   now: Date,
 ):
-  | { kind: "current"; status: NonNullable<PublicBranch["liveStatus"]>["status"] }
+  | { kind: "current"; status: NonNullable<PublicBranch["liveStatus"]>["status"]; setAt: string }
   | { kind: "expired" }
   | null {
   const live = branch.liveStatus;
   if (!live) return null;
   return now.getTime() < Date.parse(live.expiresAt)
-    ? { kind: "current", status: live.status }
+    ? { kind: "current", status: live.status, setAt: live.setAt }
     : { kind: "expired" };
 }

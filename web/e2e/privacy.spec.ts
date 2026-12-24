@@ -29,7 +29,11 @@ const leaks: { what: string; pattern: RegExp }[] = [
   { what: "a coordinate", pattern: /(?<!:\d\d:)\b(1[23]|7[78])\.\d{3,}/ },
   { what: "a point's field", pattern: /"(lat|lon|latitude|longitude|geo|publicLocation)"/ },
   { what: "an address", pattern: /addressText|streetAddress|PostalAddress|4th Main|9th Block/ },
-  { what: "the provider's own stock facts", pattern: /SKU-PRIVATE|"sku"|"quantity"|4321/ },
+  // The fixture's quantity as a number of its own: a list also holds the time in milliseconds.
+  {
+    what: "the provider's own stock facts",
+    pattern: /SKU-PRIVATE|"sku"|"quantity"|(?<!\d)4321(?!\d)/,
+  },
   { what: "a dialer link", pattern: /tel:/i },
   { what: "a phone number", pattern: /\+91|"telephone"|(?<![\d.])[6-9]\d{9}(?!\d)/ },
 ];
@@ -63,6 +67,13 @@ test("the scanner reads past a script's hash, and nothing else", () => {
   expect(leaksIn('"static/chunks/app/layout-2001f9663653791a.js"')).toEqual([]);
   for (const text of ["call 9663653791", "f9663653791a", "2001f9663653791a", "/9663653791.js"])
     expect(leaksIn(text), text).toEqual([phone]);
+});
+
+test("the scanner tells a quantity from a moment that holds its digits", () => {
+  const quantity = { what: "the provider's own stock facts", match: "4321" };
+  expect(leaksIn('"now":1798143210424')).toEqual([]);
+  for (const text of ['"left":4321}', "4321 left", ">4321<"])
+    expect(leaksIn(text), text).toEqual([quantity]);
 });
 
 for (const path of scannedPages) {
