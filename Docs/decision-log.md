@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-083 What a business's QR standee says, and who can make one   (2026-12-24)
+Status: APPROVED (by owner)
+Question: DEC-082 left open what the standee of ST-098 says for each kind of business, who can make one and how.
+Decision:
+1. Food places (restaurants, cafés, bakeries, sweet shops and the like) print "Scan for menu". Other shops print "Scan for
+   prices and hours". Services (plumbers, salons) print "Scan for services and prices".
+2. What a rental business prints is decided in the rental stories (ST-110 to ST-114): ask the owner then.
+3. Only a verified business can make one, and only for a branch that customers can already see.
+4. It is a print-ready page in two sizes, A5 (counter) and A4 (wall), printed or saved as a PDF.
+5. It is built now and stays switched off until the name and the web address are final: a printed code can't be changed.
+6. The code opens the branch by its id, so it keeps working when the business changes its name.
+Rationale / citations: owner, 2026-12-24: "Yes to all. Remember what to print during rentals during rental story".
+Affects: ST-098; ST-110 to ST-114; DEC-081 (the name before any printing).
+Revisit when: the rental stories start, or the name and the domain are final (switch it on).
+
 ## DEC-082 The StepNear screens are approved; each owner can make a QR standee; no launch date for now   (2026-12-24)
 Status: APPROVED (by owner)
 Question: Five questions on the redrawn screens of ST-097.
