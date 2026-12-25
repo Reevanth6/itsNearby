@@ -1896,7 +1896,8 @@ Remove a story's section once its items are done.
   without an owner or an archived one. Its readers must take an empty list.
 - **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
-- **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
+- **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish. A guest is
+  still offered "Sign in to call" there: BUG-035.
 - **For ST-115:** the deletion request still answers no blockers; the page must name the shops that will lose their owner,
   and say that a business run from home keeps its name and area (DEC-089 item 3), before the code is asked for (S-10).
 

@@ -110,7 +110,7 @@ public sealed class PublicOfferStore(IDbConnectionFactory database)
         LIMIT @take
         """;
 
-    // An UNMANAGED listing's confirmations are its history (DEC-073 item 4), so they still order it.
+    // An UNMANAGED listing's confirmations are its history (DEC-073 item 4): they count, and order it.
     private const string ManagedSince = $"""
         CASE WHEN offer.management_status = '{BusinessStates.Unmanaged}' THEN '-infinity'
              ELSE coalesce(offer.management_changed_at, '-infinity') END

@@ -62,7 +62,7 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
     /// are the view's merged attributes, in key order; a rental's terms (ST-110) aren't searched, since every one says
     /// "day" and "true".
     /// </summary>
-    private const string LoadSql = """
+    private const string LoadSql = $"""
         SELECT offer.offer_id AS id, offer.branch_id AS branchId, offer.business_id AS businessId,
                offer.catalog_item_id AS catalogItemId, offer.category_id AS categoryId, offer.title,
                offer.title_kn AS titleKn, offer.brand, offer.model, offer.identity_key AS identityKey,
@@ -82,7 +82,7 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
                offer.version::bigint + offer.branch_version + offer.business_version AS sourceVersion
         FROM catalog.v_public_offers offer
         CROSS JOIN LATERAL (
-          SELECT CASE WHEN offer.management_status = 'UNMANAGED' THEN '-infinity'::timestamptz
+          SELECT CASE WHEN offer.management_status = '{ManagementStatuses.Unmanaged}' THEN '-infinity'::timestamptz
                       ELSE coalesce(offer.management_changed_at, '-infinity'::timestamptz) END AS since) AS cut
         WHERE offer.offer_id = ANY(@ids)
         """;
