@@ -2,6 +2,15 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-085 A rental business's QR standee says "Scan for rental prices"   (2026-12-25)
+Status: APPROVED (by owner)
+Question: DEC-083 item 2 left open what a rental business prints.
+Decision: A business prints "Scan for rental prices" when everything it does is rental. With other kinds of business, the
+rule of DEC-083 item 7 holds. ST-110 builds it. The rental screens are drawn, and approved by the owner, before the build.
+Rationale / citations: owner, 2026-12-25: "Yes" to the proposed words and to drawing first. DEC-084 is taken by #211.
+Affects: ST-098, ST-110.
+Revisit when: rental availability (ST-111) is in use and the standee could promise it.
+
 ## DEC-083 What a business's QR standee says, and who can make one   (2026-12-24)
 Status: APPROVED (by owner)
 Question: DEC-082 left open what the standee of ST-098 says for each kind of business, who can make one and how.
