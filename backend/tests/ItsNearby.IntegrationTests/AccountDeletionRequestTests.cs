@@ -23,7 +23,8 @@ public sealed class AccountDeletionRequestTests(PostgresFixture database)
     {
         ["Identity:Otp:SendsPerPhonePerHour"] = "50",
         ["Identity:Otp:SendsPerPhonePerDay"] = "50",
-        ["RateLimiting:Guest:BurstRequests"] = "500"
+        ["RateLimiting:Guest:BurstRequests"] = "500",
+        ["RateLimiting:SignedIn:BurstRequests"] = "500"
     };
 
     [Fact]

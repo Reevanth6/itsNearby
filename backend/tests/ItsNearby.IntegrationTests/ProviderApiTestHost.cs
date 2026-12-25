@@ -13,7 +13,8 @@ internal sealed class ProviderApiTestHost(PostgresFixture database,
     // Each test signs several users in; lift the guest bucket for these tests only.
     private static readonly Dictionary<string, string?> Settings = new()
     {
-        ["RateLimiting:Guest:BurstRequests"] = "500"
+        ["RateLimiting:Guest:BurstRequests"] = "500",
+        ["RateLimiting:SignedIn:BurstRequests"] = "500"
     };
 
     public AuthTestHost Auth { get; } = new(database, overrides,

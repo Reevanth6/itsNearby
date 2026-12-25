@@ -216,7 +216,8 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
 
     private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
     {
-        ["RateLimiting:Guest:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
+        ["RateLimiting:Guest:BurstRequests"] = "500",
+        ["RateLimiting:SignedIn:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
     });
 
     /// <summary>The worker's services for the command, registered as Program does when it runs one.</summary>

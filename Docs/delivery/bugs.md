@@ -11,7 +11,7 @@ Last updated: 2026-12-23
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 1 | 2 | 1 |
+| S2 major | 0 | 3 | 1 |
 | S3 minor | 8 | 9 | 5 |
 | S4 cosmetic | 0 | 4 | 0 |
 
@@ -37,7 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | NEW | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | | | |
+| BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | FIXED | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | |
 | BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
 | BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
 | BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | FIXED | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `ProviderShell.refresh.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | |
@@ -94,7 +94,7 @@ Verification: <date, client, result>
 
 ### BUG-030: A signed-in owner is refused "Too many requests" after half a minute of ordinary use
 
-Severity: S2        Status: NEW        Story: ST-001
+Severity: S2        Status: FIXED        Story: ST-001
 
 - **IDs violated:** 03 §4.3 (the 60 a minute are for guests), 05 T-06
 - **Role / language / client:** owner / en / web, desktop
@@ -103,6 +103,8 @@ Severity: S2        Status: NEW        Story: ST-001
 - **Actual:** The first 429 came 33 seconds in, on the ninth page; by 66 seconds 11 of 96 calls were refused. A page makes 4 to 8 calls. The limiter (`Program.cs`, 20 at once and 60 a minute) counts by address, signed in or not, so a shop's Wi-Fi, or customers behind one mobile network's address, share it.
 - **Note for the fix:** a limit of its own for each signed-in user, and what guests behind one address may do, are for the architect and the security review. The local stack sees one address for everybody; behind Cloudflare the client's own is used (ST-084).
 - **Found:** 2026-12-25, while verifying BUG-024 to BUG-029 on the real local stack
+- **Fix:** PR #214, `Docs/design/BUG-030-request-limits.md` (DEC-087): a person's own pages are counted by the person.
+- **Regression test:** `ApiTests/RequestLimitTests`
 
 ### BUG-029: The web's unit tests send fault reports to whatever API runs on port 5080
 

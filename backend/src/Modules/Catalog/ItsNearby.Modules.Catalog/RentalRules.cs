@@ -23,7 +23,9 @@ public static class RentalRules
     /// <summary>The price unit of a rent, in English; the Kannada one is the provider's page's word for it.</summary>
     public static readonly IReadOnlyList<string> Periods = ["hour", "day", "week", "month"];
 
-    /// <summary>False too for a category without rules, one hidden since the offer was made.</summary>
+    /// <summary>
+    /// Whether the category takes rentals; false without rules, as for a category hidden since the offer was made.
+    /// </summary>
     public static bool IsRental([NotNullWhen(true)] CategoryRules? rules) =>
         rules is not null && rules.Attributes.Any(attribute => attribute.Key == MinimumPeriodKey);
 

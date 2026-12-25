@@ -181,8 +181,8 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             var rules = Rules.Find(offer.CategoryId);
             if (!RentalRules.IsRental(rules)) return null;
             var confirmedAt = IsManaged(offer) ? Counted(offer, offer.RentalConfirmedAt) : null;
-            return RentalAvailability.StateOf(new RentalFact(offer.RentalStatus, offer.RentalAvailableFrom, confirmedAt),
-                rules.Freshness.AvailabilityFreshFor, Now);
+            var fact = new RentalFact(offer.RentalStatus, offer.RentalAvailableFrom, confirmedAt);
+            return RentalAvailability.StateOf(fact, rules.Freshness.AvailabilityFreshFor, Now);
         }
 
         // V2-LIF-03.1, S-9: no stock for a business that isn't MANAGED, nor for a service.

@@ -37,7 +37,7 @@ public sealed class RentalAvailabilityTests
             Read("FROM_DATE", confirmed, DueDay.AddTicks(-1), Due));
         Assert.Equal(new RentalAvailabilityDto("DUE_BACK", Due, confirmed, null),
             Read("FROM_DATE", confirmed, DueDay, Due));
-        // The database refuses one without its date; read anyway, it is never "available".
+        // The database refuses one without its date; read anyway, it is due back, never available.
         Assert.Equal("DUE_BACK", Read("FROM_DATE", confirmed, DueDay).State);
     }
 

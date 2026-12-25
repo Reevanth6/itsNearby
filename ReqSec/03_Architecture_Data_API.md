@@ -132,7 +132,7 @@ itsNearby/
 | 1 | Forwarded headers / HTTPS | Trust only configured proxy CIDRs. |
 | 2 | Correlation | Read `X-Correlation-Id` (UUID) or create one; echo in response; push to log scope and OTel trace. ARC-03.1 |
 | 3 | Exception → problem+json | Unhandled exceptions become `500 internal_error` with `correlationId`; no stack traces outside Development. |
-| 4 | Rate limiting | Partitioned token buckets (IP, device-id header `X-Device-Id`, user-id, phone hash). See 4.3 table. |
+| 4 | Rate limiting | Partitioned token buckets (IP, device-id header `X-Device-Id`, user-id, phone hash). See 4.3 table. Built after step 5, as it counts a signed-in person by their id (DEC-087). |
 | 5 | Authentication | Bearer opaque session token (see `identity.sessions`). Guest requests allowed where endpoint is `[AllowAnonymous]`. |
 | 6 | Authorization | Policy-based: `Customer`, `ProviderScope(business/branch, permission)`, `Moderator`, `Admin`, `StepUp`. Resource-scoped checks inside application handlers too (ID-03). |
 | 7 | Idempotency | For endpoints flagged `Idempotent` require `Idempotency-Key` header; see API-03. |
@@ -1387,7 +1387,9 @@ repeats the value sent, and clients show their own text per code.
 
 | Bucket | Limit |
 |---|---|
-| Guest search (IP + device) | 60 req/min, burst 20 |
+| Guest search (IP + device) | 60 req/min, burst 20. Built for each address, on search, shops' pages and all that isn't named here (DEC-087) |
+| A signed-in person's own pages (`/v1/provider`, `/v1/admin`, `/v1/me`, `/v1/media`) | 300/min, burst 60, per person (DEC-087) |
+| Categories and localities; keeping a session | 300/min, burst 100; 60/min, burst 20; each per address (DEC-087) |
 | OTP challenge | see DB-01.1 |
 | OTP verify | 10/min per IP; 5 attempts per challenge |
 | Anonymous reports | 5/day per fingerprint |
