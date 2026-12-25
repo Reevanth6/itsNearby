@@ -172,8 +172,8 @@ export function enforce(
 }
 
 /**
- * Whether to offer the admin's actions (UX-AD-02). Only a clear "no" hides them: when the roles
- * can't be read they show, and the API decides.
+ * Whether to offer a platform admin's actions (UX-AD-02, API-90.4). Only a clear "no" hides them:
+ * when the roles can't be read they show, and the API decides.
  */
 export async function mayActAsPlatformAdmin(): Promise<boolean> {
   try {

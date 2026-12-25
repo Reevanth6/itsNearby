@@ -1559,3 +1559,5 @@ developer got wrong, and the check that would have caught it.
 - **What a page offers follows the state the API checks, field for field.** Check: find the API's rule (`isOnAppeal != (status ==
   Appealed)`) and read the same field; then walk each state that leads on. *(BUG-031: the page read the queue, which stays
   "Appeal" after the appeal is over)*
+- **Before a page asks who may do something, look for the hook that already asks.** Check: grep the API function's callers; the hook
+  forgets the last person's answer and has its test. *(architect hook on BUG-034, f2e46441: a second one didn't)*

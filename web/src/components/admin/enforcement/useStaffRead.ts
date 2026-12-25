@@ -52,7 +52,7 @@ export function useStaffRead<T>(id: string, read: (id: string) => Promise<Enforc
 }
 
 /** Whether the signed-in person may suspend and lock; null until it is known (UX-AD-02). */
-export function useMayEnforce(): boolean | null {
+export function useMayActAsPlatformAdmin(): boolean | null {
   const userId = useSession().user?.id ?? null;
   const [may, setMay] = useState<boolean | null>(null);
   useEffect(() => {

@@ -29,7 +29,7 @@ export function listedClaims(claims: readonly ClaimSummary[]): ClaimSummary[] {
 }
 
 /** Whether any claim is open. */
-export function hasOpenClaim(claims: readonly ClaimSummary[]): boolean {
+function hasOpenClaim(claims: readonly ClaimSummary[]): boolean {
   return claims.some((claim) => OPEN_STATUSES.has(claim.status));
 }
 

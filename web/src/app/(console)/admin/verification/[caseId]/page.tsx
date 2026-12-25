@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { staffBusinessPath } from "@/components/admin/enforcement/labels";
+import { useMayActAsPlatformAdmin } from "@/components/admin/enforcement/useStaffRead";
 import { SlaState } from "@/components/admin/SlaState";
 import { appealMarksOf } from "@/components/admin/verification/appeal-files";
 import { EscalateForm, LinkForm } from "@/components/admin/verification/CaseActions";
@@ -22,7 +23,6 @@ import {
 } from "@/components/admin/verification/labels";
 import { RefusalNotice } from "@/components/admin/verification/RefusalNotice";
 import { restoreSession, useSession } from "@/lib/auth";
-import { mayActAsPlatformAdmin } from "@/lib/enforcement-api";
 import { signInHref } from "@/lib/returnTo";
 import {
   decide,
@@ -67,6 +67,7 @@ export default function VerificationCasePage() {
   const [isSending, setIsSending] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const mayActAsAdmin = useMayActAsPlatformAdmin();
 
   useEffect(() => {
     void restoreSession();
@@ -86,9 +87,6 @@ export default function VerificationCasePage() {
       isCurrent = false;
     };
   }, [session.status, caseId, reloads]);
-
-  const isAdminsCase = loaded?.status === "done" && loaded.value.case.queue !== MODERATORS_QUEUE;
-  const mayDecide = useMayDecide(isAdminsCase);
 
   function reload() {
     setReloads((count) => count + 1);
@@ -122,7 +120,10 @@ export default function VerificationCasePage() {
   const found = loaded.value;
   const staffId = session.user.id;
   const isMine = found.case.assignee?.isMe === true;
-  const isOpen = OPEN_STATUSES.has(found.case.status) && mayDecide === true;
+  // BUG-034: null until it is known. Only a clear "no" hides the actions; the API decides.
+  const mayDecide = found.case.queue === MODERATORS_QUEUE || mayActAsAdmin;
+  const isCaseOpen = OPEN_STATUSES.has(found.case.status);
+  const isOpen = isCaseOpen && mayDecide === true;
   const canAct =
     mayDecide === true &&
     ACTIONABLE_STATUSES.has(found.case.status) &&
@@ -194,7 +195,7 @@ export default function VerificationCasePage() {
       {actionRefusal !== null && (
         <RefusalNotice refusal={actionRefusal} returnTo={pagePath} onRetry={reload} />
       )}
-      {mayDecide === false && OPEN_STATUSES.has(found.case.status) && (
+      {isCaseOpen && mayDecide === false && (
         <p>
           Only a Platform Admin takes and decides cases in this queue (
           {labelOf(QUEUE_LABELS, found.case.queue)}).
@@ -250,25 +251,6 @@ export default function VerificationCasePage() {
       )}
     </main>
   );
-}
-
-/**
- * Whether this person may take and decide the case (BUG-034): null until it is known. Only a clear
- * "no" hides the actions; the API decides either way.
- */
-function useMayDecide(isAdminsCase: boolean): boolean | null {
-  const [mayAct, setMayAct] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!isAdminsCase) return;
-    let isCurrent = true;
-    void mayActAsPlatformAdmin().then((may) => {
-      if (isCurrent) setMayAct(may);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [isAdminsCase]);
-  return isAdminsCase ? mayAct : true;
 }
 
 function CaseFacts({ found }: { found: VerificationCase }) {

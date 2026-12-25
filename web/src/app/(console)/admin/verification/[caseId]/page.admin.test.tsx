@@ -138,10 +138,21 @@ describe("VerificationCasePage, beyond the standard queue", () => {
       await act(async () => answer(true));
     });
 
-    it("doesn't ask who they are for a standard case", async () => {
+    it("a standard case doesn't wait for who they are", async () => {
+      staff.mayActAsPlatformAdmin.mockReturnValue(new Promise(() => {}));
       await renderPage();
-      expect(staff.mayActAsPlatformAdmin).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: "Record decision" })).toBeVisible();
+    });
+
+    it("asks again when another person signs in on the open page", async () => {
+      inQueue("HIGH_RISK", false);
+      const view = await act(async () => render(<VerificationCasePage />));
+      expect(screen.getByRole("button", { name: "Take case" })).toBeVisible();
+      staff.mayActAsPlatformAdmin.mockResolvedValue(false);
+      auth.session = { ...moderator, user: { ...moderator.user, id: "user-2" } } as Session;
+      await act(async () => view.rerender(<VerificationCasePage />));
+      expect(screen.queryByRole("button", { name: "Take case" })).toBeNull();
+      expect(screen.getByText(/Only a Platform Admin/)).toBeVisible();
     });
   });
 });

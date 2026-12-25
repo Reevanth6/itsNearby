@@ -24,7 +24,10 @@ import {
   StaleNotice,
   useSaid,
 } from "@/components/admin/enforcement/StaffFrame";
-import { useMayEnforce, useStaffRead } from "@/components/admin/enforcement/useStaffRead";
+import {
+  useMayActAsPlatformAdmin,
+  useStaffRead,
+} from "@/components/admin/enforcement/useStaffRead";
 import { renamePath } from "@/components/admin/renames/labels";
 import {
   readStaffBusiness,
@@ -81,7 +84,7 @@ function Business({
   reload,
   say,
 }: PartProps & { say: (line: string) => void }) {
-  const may = useMayEnforce();
+  const may = useMayActAsPlatformAdmin();
   const onDone = (line: string) => {
     say(line);
     reload();

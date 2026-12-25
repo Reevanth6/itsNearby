@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { useMayEnforce, useStaffRead } from "./useStaffRead";
+import { useMayActAsPlatformAdmin, useStaffRead } from "./useStaffRead";
 
 // ST-081 slice 3: a read belongs to the person who asked for it (CS-40, S-11).
 
@@ -33,7 +33,7 @@ it("forgets the last person's answers, also ones that come after they signed out
   api.mayActAsPlatformAdmin.mockReturnValue(role.promise);
   const { result, rerender } = renderHook(() => ({
     page: useStaffRead("business-1", read),
-    may: useMayEnforce(),
+    may: useMayActAsPlatformAdmin(),
   }));
   auth.session = { status: "guest", user: null };
   rerender();
