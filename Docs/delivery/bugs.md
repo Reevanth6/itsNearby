@@ -11,8 +11,8 @@ Last updated: 2026-12-23
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 0 | 3 | 1 |
-| S3 minor | 8 | 9 | 5 |
+| S2 major | 2 | 3 | 1 |
+| S3 minor | 10 | 9 | 5 |
 | S4 cosmetic | 0 | 4 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,10 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | NEW | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
+| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | NEW | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
+| BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | NEW | ST-050 | ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
+| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | NEW | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
 | BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | FIXED | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | |
 | BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
 | BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
@@ -91,6 +95,50 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-034: A moderator can take an appeal or a high-risk case that only a platform admin may decide
+
+Severity: S3        Status: NEW        Story: ST-052
+
+- **IDs violated:** J10, API-90.4
+- **Role / language / client:** moderator / en / web
+- **Steps:** 1. As a moderator open a case of the Appeal or High risk queue, take it, and record a decision.
+- **Expected:** The page says that a platform admin decides it, and offers no decision.
+- **Actual:** Taking it works and the whole form is offered; only sending it answers "You don't have the role for this". The case then stays with the moderator until someone takes it over.
+- **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+
+### BUG-033: After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal
+
+Severity: S3        Status: NEW        Story: ST-053
+
+- **IDs violated:** J03, PROV-03.2, SCR-WP
+- **Role / language / client:** owner with one business / en / web
+- **Steps:** 1. Have a claim rejected. 2. Open `/provider`.
+- **Expected:** That the claim wasn't approved, and that it can be appealed until a date.
+- **Actual:** Home goes straight to the overview, past "Your claims", which would list it. The overview says "Verify your business" and "Not submitted for verification yet."; only "See your claim" leads to the decision. The fix of BUG-026 covers open claims only.
+- **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+
+### BUG-032: A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over
+
+Severity: S2        Status: NEW        Story: ST-050
+
+- **IDs violated:** ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1
+- **Role / language / client:** owner / API, as no page offers it
+- **Steps:** 1. As the only owner of a published, verified shop, delete the account (`POST /v1/me/deletion-requests`). 2. Open the shop's page signed in as someone else. 3. As a third person, search for the shop to claim it.
+- **Expected:** The roles are revoked and the business becomes UNMANAGED; what is shown of it follows from that.
+- **Actual:** The account is anonymised within 9 seconds and its role revoked, but the business stays VERIFIED and MANAGED. Its page shows "Verified business" and the deleted person's own number, which was the shop's contact. A claimant reads "This business already has a verified owner". The coverage map has had the requirement as NOT_BUILT; no story builds it in R0.
+- **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+
+### BUG-031: A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny
+
+Severity: S2        Status: NEW        Story: ST-052
+
+- **IDs violated:** J03, J10, PROV-03.2, API-90.4
+- **Role / language / client:** platform admin / en / web
+- **Steps:** 1. Reject a claim; its owner appeals. 2. As a platform admin take the case and choose "Uphold the appeal (review again)".
+- **Expected:** The claim is reviewed again, so the page offers Approve, Reject and Ask for more information (ST-052: "uphold sends the claim back to IN_REVIEW in the APPEAL queue").
+- **Actual:** It still offers Uphold and Deny, which the API now refuses (422 `invalid_state_transition`). No page can finish the case. The API does take the approval. The page goes by the case's queue (`APPEAL`), not the claim's status (`APPEALED`): `admin/verification/[caseId]/page.tsx`, `isAppeal`.
+- **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
 
 ### BUG-030: A signed-in owner is refused "Too many requests" after half a minute of ordinary use
 

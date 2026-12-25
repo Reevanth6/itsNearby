@@ -74,7 +74,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-04.4 | 1.1 Requirements | Owner cannot remove the last Owner of a verified business except via transfer or account closure (closure → Un… | - | NOT TRACKED |
 | ID-05 | 1.1 Requirements | Account/privacy controls: profile (display name, preferred language), saved locations, notification preference… | PARTIAL | AUTO_PASS |
 | ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | BUILT | AUTO_PASS |
-| ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | NONE |
+| ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | FAIL |
 | ID-05.3 | 1.1 Requirements | Data export of own data (P1). | PARTIAL | AUTO_PASS |
 | AC-ID-02.a | 1.2 OTP rules | Given a challenge, when the correct code is submitted after 5 min, then `OTP_EXPIRED` and no session. | BUILT | AUTO_PASS |
 | AC-ID-02.b | 1.2 OTP rules | Given a consumed challenge, when the same code is resubmitted, then `OTP_INVALID`. | BUILT | AUTO_PASS |
