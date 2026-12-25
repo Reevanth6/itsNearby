@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-088 A deleted owner's shop stays listed as unmanaged; the web gets account deletion and data download   (2026-12-25)
+## DEC-089 A deleted owner's shop stays listed as unmanaged; the web gets account deletion and data download   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes to all")
 Question: a deleted owner's shop stayed "Verified business" with their phone number, and nobody could take it over (BUG-032); and
 no page deletes an account or downloads its data, though the API does both.
