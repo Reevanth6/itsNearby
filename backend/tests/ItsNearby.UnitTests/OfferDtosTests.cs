@@ -62,4 +62,19 @@ public sealed class OfferDtosTests
         Assert.Equal(("STALE", "STALE"), (service.Price.Freshness, service.ServiceDetails!.Freshness));
         Assert.Equal("Ceiling fan", service.Title);
     }
+
+    [Fact]
+    public void After_the_business_changed_hands_an_old_confirmation_is_stale_and_a_missing_one_unknown()
+    {
+        // BUG-032 (ST-060 S-9): the last owner's word is old to the new one; what nobody ever confirmed isn't old.
+        var context = new FreshnessContext(Book(null), Now, true) { ManagementChangedAt = Now.AddHours(-1) };
+        var said = Row(ageHours: 2);
+
+        var old = OfferDtos.From(said, context);
+        var never = OfferDtos.From(said with { PriceConfirmedAt = null }, context);
+        var since = OfferDtos.From(Row(ageHours: 0), context);
+
+        Assert.Equal(("STALE", "UNKNOWN", "FRESH"),
+            (old.Price.Freshness, never.Price.Freshness, since.Price.Freshness));
+    }
 }
