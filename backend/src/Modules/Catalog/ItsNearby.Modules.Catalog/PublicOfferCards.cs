@@ -117,7 +117,7 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             await BranchOf(branch, locale, ct))
         {
             Slug = card.Slug,
-            Availability = reading.AvailabilityOf(offer)
+            Availability = card.Availability
         };
     }
 
@@ -164,7 +164,8 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             return new OfferCard(offer.Id, TitleOf(offer, Locale), offer.CategoryId, offer.Brand, offer.Model,
                 price, StockOf(offer, windows), Utc(offer.ValidUntil), [])
             {
-                Slug = OfferSlug.Of(offer.Title)
+                Slug = OfferSlug.Of(offer.Title),
+                Availability = AvailabilityOf(offer)
             };
         }
 

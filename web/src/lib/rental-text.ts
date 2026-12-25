@@ -1,0 +1,52 @@
+import type { CardRental } from "@/lib/card-rental";
+import { format, t, type Locale } from "@/lib/i18n";
+import { MAX_SHORTEST_RENTAL, isRentPeriod } from "@/lib/rental";
+import {
+  AVAILABLE,
+  dayText,
+  FROM_DATE,
+  type RentalAvailability,
+  type RentalState,
+} from "@/lib/rental-availability";
+
+// A rental in the customer's words (ST-110 to ST-112), the same on its page, a search card and its
+// shop's list.
+
+const TONES: Partial<Record<RentalState, string>> = { [AVAILABLE]: "good", [FROM_DATE]: "careful" };
+
+/** The colour of its state; the words always say it too (UX-DS-01). */
+export const rentalTone = (state: RentalState): string => TONES[state] ?? "plain";
+
+/** "Available now", "Available from 28 Dec". */
+export function rentalStateText(
+  locale: Locale,
+  { state, availableFrom }: RentalAvailability,
+  now: number,
+): string {
+  const date = availableFrom === null ? "" : dayText(locale, availableFrom, now);
+  return format(t(locale, `offer.availability.${state}`), { date });
+}
+
+/** "1 day", "2 weeks"; null without a whole number and a period we know. */
+export function rentalTimeText(locale: Locale, count: number, period: string): string | null {
+  const unit = period.toLowerCase();
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SHORTEST_RENTAL) return null;
+  if (!isRentPeriod(unit)) return null;
+  return new Intl.NumberFormat(locale === "kn" ? "kn-IN" : "en-IN", {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+  }).format(count);
+}
+
+/** "At least 1 day · Bring a driving licence and ID proof"; null when its shop asks for neither. */
+export function rentalAsksText(locale: Locale, { shortest, papers }: CardRental): string | null {
+  const time = shortest === null ? null : rentalTimeText(locale, shortest.count, shortest.period);
+  const names = papers.map((paper) => t(locale, `card.rental.${paper}`));
+  const list = new Intl.ListFormat(locale === "kn" ? "kn-IN" : "en-IN", { type: "conjunction" });
+  const asks = [
+    time !== null && format(t(locale, "card.rental.atLeast"), { time }),
+    names.length > 0 && format(t(locale, "card.rental.bring"), { papers: list.format(names) }),
+  ].filter((ask) => ask !== false);
+  return asks.length === 0 ? null : asks.join(" · ");
+}

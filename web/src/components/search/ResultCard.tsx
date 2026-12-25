@@ -3,10 +3,14 @@ import { Fragment } from "react";
 import { Icon } from "@/components/Icon";
 import { profilePath } from "@/lib/branch-path";
 import { openStateText } from "@/lib/card-hours";
+import type { CardRental } from "@/lib/card-rental";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import { offerPath } from "@/lib/offer-path";
 import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
+import { AVAILABLE } from "@/lib/rental-availability";
+import { rentalAsksText, rentalStateText, rentalTone } from "@/lib/rental-text";
 import {
+  confirmedText,
   placeText,
   priceConfirmedText,
   stockConfirmedText,
@@ -37,6 +41,7 @@ type ResultCardProps = {
 export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardProps) {
   const price = card.price === null ? null : offerPriceText(locale, cardPriceInput(card.price));
   const stock = card.stock === null ? null : stockText(locale, card.stock);
+  const rental = card.rental === null ? null : rentalWordsOf(locale, card.rental, now);
   const open = card.hours === null ? null : openStateText(locale, card.hours, now);
   const place = placeText(locale, card);
   const labels = trustLabelsOf(card);
@@ -60,6 +65,8 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
     card.price && priceConfirmedText(locale, card.price, now),
     stock,
     stock && card.stock && stockConfirmedText(locale, card.stock, now),
+    rental?.state ?? null,
+    rental?.asks ?? null,
     shopName,
     card.localityName,
     place?.spoken ?? null,
@@ -96,10 +103,12 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
               <StockFact text={stock} stock={card.stock} locale={locale} now={now} />
             </div>
           )}
+          {rental !== null && <p className={`state ${rental.tone}`}>{rental.state}</p>}
           {open !== null && card.hours !== null && (
             <p className={`state ${card.hours.isOpen ? "good" : "bad"}`}>{open}</p>
           )}
         </div>
+        {rental !== null && rental.asks !== null && <p className="muted">{rental.asks}</p>}
         {card.rating !== null && <p>{format(t(locale, "card.rating"), card.rating)}</p>}
         {card.disclaimer !== null && <p className="muted">{card.disclaimer}</p>}
         {labels.length > 0 && (
@@ -121,6 +130,19 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
       </article>
     </li>
   );
+}
+
+/** "Available now · Confirmed today": only what is current says when it was said. */
+function rentalWordsOf(locale: Locale, rental: CardRental, now: number) {
+  const { availability } = rental;
+  const words = rentalStateText(locale, availability, now);
+  const confirmed =
+    availability.state === AVAILABLE ? confirmedText(locale, availability.confirmedAt, now) : null;
+  return {
+    state: confirmed === null ? words : `${words} · ${confirmed}`,
+    tone: rentalTone(availability.state),
+    asks: rentalAsksText(locale, rental),
+  };
 }
 
 /** The labels that say something was checked, with a tick; the others are warnings. */
@@ -174,7 +196,8 @@ function trustLabelsOf(card: Card): CopyKey[] {
   const isFresh = card.price?.freshness === "FRESH" || card.stock?.freshness === "FRESH";
   const labels: (CopyKey | false)[] = [
     card.kind === "POTENTIAL_SELLER" && "trust.maySell",
-    card.kind === "EXACT_OFFER" && isFresh && "trust.providerConfirmed",
+    // A rental's own line says what was confirmed: a fresh rent isn't an item that can be had.
+    card.kind === "EXACT_OFFER" && isFresh && card.rental === null && "trust.providerConfirmed",
     card.isVerifiedProvider && "trust.verifiedProvider",
     !card.isManaged && "trust.unmanaged",
   ];

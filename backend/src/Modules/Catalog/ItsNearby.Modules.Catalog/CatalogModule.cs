@@ -11,7 +11,8 @@ namespace ItsNearby.Modules.Catalog;
 /// Catalog: items, offers, price types, freshness, templates, imports (CAT-01..07, 03 §3.4). ST-060: offers of a branch
 /// (API-50.3–50.6, API-50.8), through Provider's branch check and Taxonomy's category rules (ARC-02.1), with
 /// <c>OfferingChanged</c> (EVT-15) and, in the worker, the expiry and purge jobs; the guest reads of public offers
-/// (API-21.2, API-21.3) and the profile's preview cards (<see cref="IOfferCardSource"/>).
+/// (API-21.2, API-21.3), the profile's preview cards (<see cref="IOfferCardSource"/>) and search's rentals
+/// (<see cref="IRentalCardSource"/>).
 /// </summary>
 public sealed class CatalogModule : IModule
 {
@@ -23,7 +24,8 @@ public sealed class CatalogModule : IModule
             .AddSingleton<OfferDependencies>().AddSingleton<OfferService>().AddSingleton<OfferCopier>()
             .AddSingleton<OfferLifecycle>()
             .AddSingleton<OfferConfirmation>().AddSingleton<PublicOfferStore>().AddSingleton<PublicOfferCards>()
-            .AddSingleton<IOfferCardSource>(provider => provider.GetRequiredService<PublicOfferCards>());
+            .AddSingleton<IOfferCardSource>(provider => provider.GetRequiredService<PublicOfferCards>())
+            .AddSingleton<IRentalCardSource, RentalCards>();
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

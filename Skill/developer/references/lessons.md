@@ -1559,3 +1559,6 @@ developer got wrong, and the check that would have caught it.
   sleep it failed 40 times of 40)*
 - **A fix for one state of a thing is tried in all its states.** Check: list the states the API can send, and a test for each on the
   page that was fixed. *(BUG-033: BUG-026's fix covered open claims, and a rejected one still read "Not submitted")*
+- **Stored JSON that a shared page reads is checked, never assumed.** Check: a test gives the reader each key missing, of
+  another type and out of range, and the page still answers. *(architect hook on ST-112, 137d0650: one rental with half a
+  shortest rental would have failed a whole search page)*

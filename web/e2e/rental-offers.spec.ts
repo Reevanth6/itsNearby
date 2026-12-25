@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { BRANCH_ID, CATALOG_PATH, fan, openCatalog, pastTheWidth, signedInAs } from "./catalog-kit";
+import { FANS_URL } from "./results-helpers";
 import { ScriptedApi } from "./scripted-api";
 
 // ST-110 (RENT-02, DEC-085) on the built site: an owner adds a rental, and a customer reads its
@@ -168,4 +169,55 @@ test("an owner answers for a rental on the overview, then in the list (ST-111)",
     { fields: ["AVAILABILITY"], availability: "UNAVAILABLE" },
   ]);
   expect(confirms.map((call) => call.headers["if-match"])).toEqual(['"5"', '"6"']);
+});
+
+test("a rental in the results says if it can be had and what to bring (ST-112)", async ({
+  page,
+}) => {
+  const confirmedAt = new Date().toISOString();
+  const card = (number: number, title: string, rental: object) => ({
+    resultKind: "EXACT_OFFER",
+    source: "FIRST_PARTY",
+    offerId: `0193b000-0000-7000-8000-0000000f10${number}0`,
+    title,
+    name: "Koramangala Bikes",
+    slug: "koramangala-bikes",
+    localityName: "Koramangala",
+    branchId: "0193b000-0000-7000-8000-0000000000e7",
+    businessId: "b",
+    locationType: "STOREFRONT",
+    distanceKm: 0.6,
+    categories: [],
+    price: {
+      type: "FIXED",
+      amount: 400,
+      unit: "day",
+      currency: "INR",
+      confirmedAt,
+      freshness: "FRESH",
+    },
+    rental: { confirmedAt, papers: ["DRIVING_LICENCE", "ID_PROOF"], ...rental },
+    isVerifiedProvider: true,
+    managementStatus: "MANAGED",
+  });
+  const answer = {
+    query: { interpretedLocation: null, didYouMean: null },
+    location: { radiusKm: 5 },
+    results: [
+      card(1, "Honda Dio", { state: "UNAVAILABLE" }),
+      card(2, "Honda Activa 6G", { state: "AVAILABLE", minimum: 1, minimumPeriod: "DAY" }),
+    ],
+    nextCursor: null,
+    notices: [],
+  };
+  await new ScriptedApi().on("GET /v1/search", () => ({ status: 200, body: answer })).attach(page);
+  await page.goto(FANS_URL);
+
+  const cards = page.locator(".result");
+  // DEC-088: one that isn't available keeps its place.
+  await expect(cards.nth(0)).toContainText("Not available for now");
+  await expect(cards.nth(1)).toContainText("Available now · Confirmed");
+  await expect(cards.nth(1)).toContainText("At least 1 day · Bring a driving licence and ID proof");
+  expect(await pastTheWidth(page)).toEqual([]);
+  await expectAccessible(page);
 });

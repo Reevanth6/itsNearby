@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
@@ -111,6 +112,7 @@ public sealed class SearchHostingTests
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<IClock>(new SettableClock())
             .AddSingleton<IFeatureFlags>(new TestFlags())
             .AddSingleton<IBranchCardSource>(new TestBranchCards())
+            .AddSingleton<IRentalCardSource>(new TestRentalCards())
             .AddSingleton<IHostEnvironment>(new TestHostEnvironment("Development"));
 
         new SearchModule().RegisterServices(services, Configuration(("Search:StateSigningKey", TestStateKey),

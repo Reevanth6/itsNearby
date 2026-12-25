@@ -854,6 +854,12 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-112 rentals in search (DEC-088, 2026-12-25)
+
+- **A search card's `rental` is read from Catalog when the page is answered** (`IRentalCardSource`), never indexed. Don't
+  add availability to `search_documents`: a copy goes stale without an event.
+- `SearchCollaborators` needs an `IRentalCardSource`; a test that builds its own container registers `TestRentalCards`.
+
 ### ST-111 rental availability (DEC-086, 2026-12-25)
 
 - **What a rental reads as is worked out at each read** (`RentalAvailability.StateOf`), from the owner's last word and the

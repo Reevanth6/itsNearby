@@ -82,6 +82,13 @@ public sealed record ResultCard
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardStock? Stock { get; init; }
 
+    /// <summary>
+    /// A rental offer's availability and what it asks for (ST-112, RENT-06); absent on every other card. It is read
+    /// when the page is answered and never ranked by.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardRental? Rental { get; init; }
+
     /// <summary>True only when stock is fresh and IN_STOCK or LOW_STOCK; always false for a potential seller.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AvailabilityConfirmed { get; init; }
@@ -172,6 +179,19 @@ public sealed record CardPrice(
 
 /// <summary>Stock of a product offer and its freshness: a STALE stock is never shown as "In stock" (01 §3.3).</summary>
 public sealed record CardStock(string Status, DateTimeOffset? ConfirmedAt, string Freshness);
+
+/// <summary>
+/// A rental on a card (ST-112; DEC-086): <see cref="State"/> is AVAILABLE, FROM_DATE, UNAVAILABLE, DUE_BACK or
+/// NOT_CONFIRMED as of the answer, with the date of the second and fourth; the shortest rental as a number of HOUR,
+/// DAY, WEEK or MONTH; and the papers to bring, of DRIVING_LICENCE, ID_PROOF and ADDRESS_PROOF.
+/// </summary>
+public sealed record CardRental(
+    string State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? AvailableFrom,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ConfirmedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Minimum,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MinimumPeriod,
+    IReadOnlyList<string> Papers);
 
 public sealed record CardRating(CardPlatformRating Platform);
 
