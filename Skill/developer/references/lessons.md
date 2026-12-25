@@ -1589,6 +1589,8 @@ developer got wrong, and the check that would have caught it.
   *(BUG-032, A-2: a first approval would have made a new shop's prices unconfirmed)*
 - **A status that two modules compare is a constant in the owner's contracts.** Check: grep the literal in the other modules.
   *(architect hook on 14cdbe4a: "UNMANAGED" was written out in Identity)*
+- **"Once" is checked against the job, not the request.** Check: for each "a repeat changes nothing", kill the first one's job for good and
+  repeat; the work must still get done. *(BUG-036: a data file or a deletion whose job was dead could never be asked for again)*
 - **A test of a limit waits for the limit, not for a longer time.** Check: a test with `Task.Delay` beside a timeout is given the
   limit's own token to wait on; try it with the limit set later than the old delay. *(CI on #220, 2026-12-25: a 300 ms delay and a
   100 ms limit came due together on a busy runner, and `CandidateFinderTests` failed once)*

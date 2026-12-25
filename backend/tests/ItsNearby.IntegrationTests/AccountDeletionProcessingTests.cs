@@ -2,14 +2,10 @@ using System.Net;
 using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
-using ItsNearby.Modules.Admin;
-using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity;
 using ItsNearby.SharedKernel;
 using ItsNearby.UnitTests;
 using ItsNearby.Worker;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ItsNearby.IntegrationTests;
@@ -102,6 +98,33 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
 
         Assert.All(allowed, status => Assert.Equal(HttpStatusCode.Accepted, status));
         Assert.Equal(HttpStatusCode.TooManyRequests, sixth.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(DeletionKinds.DataExport)]
+    [InlineData(DeletionKinds.AccountDeletion)]
+    public async Task A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again(string kind)
+    {
+        // BUG-036: the request stays REQUESTED behind its DEAD job, and is the one a repeat finds.
+        await using var host = new AuthTestHost(database, settings: Settings);
+        var phone = AuthTestHost.NewPhone();
+        var signedIn = await host.SignInAsync(phone);
+        var requestId = await RequestAsync(host, phone, signedIn, kind);
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            Assert.Equal(1, await connection.ExecuteAsync("""
+                UPDATE platform.jobs SET status = 'DEAD' WHERE payload ->> 'requestId' = @id AND status = 'QUEUED'
+                """, new { id = requestId.ToString() }));
+
+        var again = await RequestAsync(host, phone, signedIn, kind);
+        var andAgain = await RequestAsync(host, phone, signedIn, kind);
+        var queued = await CountAsync("""
+            SELECT count(*) FROM platform.jobs WHERE payload ->> 'requestId' = @id::text AND status = 'QUEUED'
+            """, requestId);
+        await RunJobsAsync(host);
+
+        Assert.Equal((requestId, requestId), (again, andAgain));
+        Assert.Equal(1, queued);
+        Assert.Equal("COMPLETED", await StatusOfAsync(requestId));
     }
 
     [Fact]
@@ -277,28 +300,6 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         var runner = new JobRunner(Jobs.DefaultQueue, database.DataSource, handlers.ByType.Values, host.Clock,
             new UuidV7Generator(), new JobMetrics(TestMeters.Factory, []), NullLogger<JobRunner>.Instance);
         while (await runner.RunNextAsync(handlers.ByType, CancellationToken.None)) { }
-    }
-
-    /// <summary>Identity's job handlers, registered as the worker registers them.</summary>
-    private sealed class IdentityJobs : IAsyncDisposable
-    {
-        private readonly ServiceProvider _provider;
-
-        public IdentityJobs(AuthTestHost host)
-        {
-            var services = new ServiceCollection();
-            services.AddSingleton<IClock>(host.Clock).AddSingleton<IIdGenerator, UuidV7Generator>()
-                .AddSingleton<JobScheduler>().AddSingleton<OutboxWriter>().AddSingleton<IAuditLog, AuditLog>();
-            IdentityModule.RegisterJobs(services, host.Services.GetRequiredService<IConfiguration>());
-            _provider = services.BuildServiceProvider();
-            ByType = _provider.GetServices<IJobHandler>().ToDictionary(handler => handler.JobType);
-        }
-
-        public Dictionary<string, IJobHandler> ByType { get; }
-
-        public IJobHandler Processor => ByType[DeletionRequestProcessor.JobTypeName];
-
-        public ValueTask DisposeAsync() => _provider.DisposeAsync();
     }
 
     /// <summary>One worker's job transaction, held open so a test can line up a second worker behind it.</summary>
