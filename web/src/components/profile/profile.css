@@ -306,6 +306,12 @@
 .offer-page .offer-facts dd {
   margin: 0;
 }
+.rental-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
 .offer-page .rental-terms {
   padding: 16px;
   border: 1px solid var(--hairline);

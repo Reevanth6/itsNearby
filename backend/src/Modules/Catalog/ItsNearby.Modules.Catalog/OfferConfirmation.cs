@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Provider.Contracts;
@@ -12,12 +13,19 @@ public static class ConfirmFields
     public const string Stock = "STOCK";
     public const string ServiceDetails = "SERVICE_DETAILS";
 
-    public static readonly string[] All = [Price, Stock, ServiceDetails];
+    /// <summary>A rental's availability (ST-111), which the confirmation always carries.</summary>
+    public const string Availability = "AVAILABILITY";
+
+    public static readonly string[] All = [Price, Stock, ServiceDetails, Availability];
 }
 
 /// <summary>An API-50.6 body as read: the facts named, and the stock a STOCK confirmation may carry.</summary>
 public sealed record ConfirmRequest(bool IsPrice, bool IsStock, bool IsServiceDetails, Field<string?> StockStatus,
-    Field<int?> StockQuantity);
+    Field<int?> StockQuantity)
+{
+    /// <summary>An AVAILABILITY confirmation's new availability; null when it isn't confirmed.</summary>
+    public RentalChange? Rental { get; init; }
+}
 
 /// <summary>
 /// An API-50.6 call: who, which offer and the branch the endpoint's permission check found it in (S-1), the If-Match
@@ -36,8 +44,9 @@ public sealed record IfMatch(bool IsSent, int? Version)
 }
 
 /// <summary>
-/// API-50.6 (ST-060 design §7): confirm the price, the stock or a service's details. It sets the named confirmation
-/// times to now and nothing else, except the stock status and quantity a STOCK confirmation may carry, appends each
+/// API-50.6 (ST-060 design §7): confirm the price, the stock, a service's details or a rental's availability. It sets
+/// the named confirmation times to now and nothing else, except the stock status and quantity a STOCK confirmation may
+/// carry and the availability an AVAILABILITY one does (ST-111, which keeps no history of its own), appends each other
 /// fact's history (PRICE a RECONFIRMED row, QUOTE too), and for a published offer sends <c>OfferingChanged</c>, in one
 /// transaction under §14's locks. Allowed in DRAFT, PUBLISHED, PAUSED and EXPIRED; SUSPENDED is moderation's (422); a
 /// role holder confirms only for a VERIFIED, MANAGED business (S-14, API-50.6). Idempotent by key (the endpoint).
@@ -63,12 +72,22 @@ public sealed class OfferConfirmation(IDbConnectionFactory database, OfferAccess
         if (!confirm.IfMatch.Allows(current.Version))
             return Result<ProviderOfferDto>.Fail(CatalogErrors.VersionConflict);
         if (current.Status == OfferStatuses.Suspended) return Result<ProviderOfferDto>.Fail(CatalogErrors.Suspended);
-        var errors = ConfirmReader.CheckAgainst(request.Value, current, book.Find(current.Item.CategoryId));
+        var rules = book.Find(current.Item.CategoryId);
+        IReadOnlyList<FieldError> errors =
+        [
+            .. ConfirmReader.CheckAgainst(request.Value, current, rules),
+            .. request.Value.Rental is { } rental
+                ? RentalAvailability.Check(rental, rules, write.Now, dependencies.Options)
+                : []
+        ];
         if (errors.Count > 0) return Result<ProviderOfferDto>.Fail(CatalogErrors.Invalid(errors));
 
         await OfferWrites.ConfirmAsync(write, current.Id, request.Value, ct);
         var stated = new Confirmations(request.Value.IsPrice ? OfferWrites.PriceReconfirmed : null,
-            request.Value.IsStock, request.Value.IsServiceDetails);
+            request.Value.IsStock, request.Value.IsServiceDetails)
+        {
+            StatesAvailability = request.Value.Rental is not null
+        };
         var ids = new OfferIds(current.Id, branch.Value.BranchId, branch.Value.BusinessId, dependencies.Ids.NewId);
         var confirmed = await dependencies.Recorder.FinishAsync(write, ids, current, stated, ct);
         await transaction.CommitAsync(ct);
@@ -78,8 +97,9 @@ public sealed class OfferConfirmation(IDbConnectionFactory database, OfferAccess
 }
 
 /// <summary>
-/// Reads an API-50.6 body: <c>fields</c>, a non-empty list of PRICE, STOCK and SERVICE_DETAILS (a repeat counts once),
-/// and <c>stockStatus</c> and <c>stockQuantity</c>, which only a STOCK confirmation may carry. Errors name the field
+/// Reads an API-50.6 body: <c>fields</c>, a non-empty list of PRICE, STOCK, SERVICE_DETAILS and AVAILABILITY (a repeat
+/// counts once), <c>stockStatus</c> and <c>stockQuantity</c>, which only a STOCK confirmation may carry, and
+/// <c>availability</c> and <c>availableFrom</c>, only an AVAILABILITY one. Errors name the field
 /// and the code only (S-11).
 /// </summary>
 public static class ConfirmReader
@@ -103,10 +123,30 @@ public static class ConfirmReader
         var isStock = named.Contains(ConfirmFields.Stock);
         if (!isStock && status.IsSet) errors.Add(Error("stockStatus", FieldCodes.Invalid));
         if (!isStock && quantity.IsSet) errors.Add(Error("stockQuantity", FieldCodes.Invalid));
+        var rental = RentalOf(body, named.Contains(ConfirmFields.Availability), errors);
         return errors.Count > 0
             ? Result<ConfirmRequest>.Fail(CatalogErrors.Invalid(errors))
             : Result<ConfirmRequest>.Ok(new ConfirmRequest(named.Contains(ConfirmFields.Price), isStock,
-                named.Contains(ConfirmFields.ServiceDetails), status, quantity));
+                named.Contains(ConfirmFields.ServiceDetails), status, quantity)
+            {
+                Rental = rental
+            });
+    }
+
+    /// <summary>The availability sent; one sent without the AVAILABILITY field is an error, as a stock is.</summary>
+    private static RentalChange? RentalOf(JsonElement body, bool isNamed, List<FieldError> errors)
+    {
+        var status = Optional<string?>(body, "availability", JsonValueKind.String,
+            value => RentalStatuses.All.Contains(value.GetString()) ? value.GetString() : null, errors);
+        var from = Optional<DateOnly?>(body, "availableFrom", JsonValueKind.String,
+            value => DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date)
+                ? date
+                : null, errors);
+        if (isNamed) return new RentalChange(status.Value, from.Value);
+        if (status.IsSet) errors.Add(Error("availability", FieldCodes.Invalid));
+        if (from.IsSet) errors.Add(Error("availableFrom", FieldCodes.Invalid));
+        return null;
     }
 
     /// <summary>

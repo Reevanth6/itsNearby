@@ -13,6 +13,7 @@ import {
   SUSPENDED,
   type ProviderOffer,
 } from "@/lib/offers-api";
+import { AvailabilityControl } from "./AvailabilityControl";
 import {
   cardActionsOf,
   type CardActions,
@@ -84,7 +85,14 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
         )}
       </td>
       <td role="cell" data-label={label("wp.catalog.column.stock")}>
-        {/* A new version starts the select again from the stock it now has. */}
+        {/* A new version starts each control again from what is saved now. */}
+        <AvailabilityControl
+          key={`availability-${offer.version}`}
+          offer={offer}
+          now={now}
+          canSet={allowed.setAvailability}
+          actions={actions}
+        />
         <StockCell
           key={offer.version}
           offer={offer}

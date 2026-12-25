@@ -240,6 +240,7 @@ const shops = new Map([
           rental_driving_licence: true,
           rental_bring: "Original licence, not a photo",
         },
+        availability: { state: "NOT_CONFIRMED", confirmedAt: daysAgo(6) },
       }),
     ],
   }),

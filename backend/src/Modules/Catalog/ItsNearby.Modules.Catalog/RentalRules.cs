@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
@@ -22,8 +23,11 @@ public static class RentalRules
     /// <summary>The price unit of a rent, in English; the Kannada one is the provider's page's word for it.</summary>
     public static readonly IReadOnlyList<string> Periods = ["hour", "day", "week", "month"];
 
-    public static bool IsRental(CategoryRules rules) =>
-        rules.Attributes.Any(attribute => attribute.Key == MinimumPeriodKey);
+    /// <summary>
+    /// Whether the category takes rentals; false without rules, as for a category hidden since the offer was made.
+    /// </summary>
+    public static bool IsRental([NotNullWhen(true)] CategoryRules? rules) =>
+        rules is not null && rules.Attributes.Any(attribute => attribute.Key == MinimumPeriodKey);
 
     /// <summary>
     /// The attributes are as <see cref="AttributeRules.Check"/> returned them, so a shortest rental among them is a

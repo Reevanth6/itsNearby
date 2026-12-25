@@ -1551,6 +1551,9 @@ developer got wrong, and the check that would have caught it.
 - **A commit waits for its checks to pass, not only to end.** Check: the commit is joined to the checks by `&&` under
   `set -eo pipefail`, never by `;`, and no `| tail` hides an exit code, also for a change of comments only. *(ST-098,
   54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25)*
+- **The last backend run before a commit is the coverage gate.** Check: `backend/scripts/coverage.ps1` ended with 100 % of
+  lines and branches; `dotnet test` alone measures none. *(CI on ST-111, 79df1d5f: 4,411 tests passed and four branches had
+  no test, 2026-12-25)*
 - **What bash unsets when a coprocess ends is copied before the coprocess can end.** Check: put `sleep 0.2` after the line that
   lets it finish, and run the test. *(#214's perf job, 2026-12-25: `quick_PID` was read after the line that ended it; with the
   sleep it failed 40 times of 40)*

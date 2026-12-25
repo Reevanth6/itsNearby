@@ -274,7 +274,8 @@ public sealed class TaxonomyCacheTests : IDisposable
             FreshnessRow[] defaultFreshness =
             [
                 new(null, "PRICE", TimeSpan.FromDays(30)), new(null, "STOCK", TimeSpan.FromHours(72)),
-                new(null, "SERVICE_DETAILS", TimeSpan.FromDays(90))
+                new(null, "SERVICE_DETAILS", TimeSpan.FromDays(90)),
+                new(null, "AVAILABILITY", TimeSpan.FromDays(5))
             ];
             return TaxonomySnapshot.Build(new TaxonomyRows([], [], [], [defaultProfile], [], [], [], defaultFreshness),
                 misspellingThreshold: 0.3);

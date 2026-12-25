@@ -88,6 +88,8 @@ export type CardActions = {
   confirmPrice: boolean;
   confirmDetails: boolean;
   saveStock: boolean;
+  /** Say whether a rental can be had (ST-111). */
+  setAvailability: boolean;
   publish: "yes" | "after-verification" | "no";
   pause: boolean;
   remove: boolean;
@@ -97,6 +99,7 @@ const NONE: CardActions = {
   confirmPrice: false,
   confirmDetails: false,
   saveStock: false,
+  setAvailability: false,
   publish: "no",
   pause: false,
   remove: false,
@@ -115,6 +118,7 @@ export function cardActionsOf(
     confirmDetails:
       canWrite && offer.serviceDetails !== null && offer.serviceDetails.freshness !== FRESH,
     saveStock: canWrite && offer.stock !== null,
+    setAvailability: canWrite && offer.availability !== null,
     publish: publishOf(offer, rights, category),
     pause: canEdit && offer.status === PUBLISHED,
     remove: canEdit,

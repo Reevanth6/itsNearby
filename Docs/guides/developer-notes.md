@@ -854,6 +854,15 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-111 rental availability (DEC-086, 2026-12-25)
+
+- **What a rental reads as is worked out at each read** (`RentalAvailability.StateOf`), from the owner's last word and the
+  `AVAILABILITY` window in `taxonomy.freshness_policies` (5 days). `OfferRows.ListAsync` states it again in SQL for
+  `freshness=STALE_AVAILABILITY`: change both together.
+- **The taxonomy won't load without that policy row** (migration 0071), as for the other three. A test that builds its own
+  snapshot needs it too.
+- Dapper takes no `DateOnly` parameter here: pass `ToDateTime(TimeOnly.MinValue)` and cast to `date` in the SQL.
+
 ### ST-110 rental offers (DEC-085, 2026-12-25)
 
 - **A category is a rental when it defines the attribute `rental_min_period`** (migration 0070). The API, the owner's form,

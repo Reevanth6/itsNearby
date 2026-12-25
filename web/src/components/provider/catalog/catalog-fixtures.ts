@@ -41,6 +41,7 @@ export function anOffer(overrides: Partial<ProviderOffer> = {}): ProviderOffer {
     },
     stock: { status: "IN_STOCK", quantity: 7, confirmedAt: daysAgo(1), freshness: "FRESH" },
     serviceDetails: null,
+    availability: null,
     batches: [],
     validUntil: null,
     publishedAt: daysAgo(30),
@@ -73,6 +74,28 @@ export function aService(overrides: Partial<ProviderOffer> = {}): ProviderOffer 
     },
     stock: null,
     serviceDetails: { confirmedAt: daysAgo(200), freshness: "STALE" },
+    ...overrides,
+  });
+}
+
+/** A scooter for rent (ST-111), confirmed as available yesterday. */
+export function aRental(
+  availability: Partial<NonNullable<ProviderOffer["availability"]>> = {},
+  overrides: Partial<ProviderOffer> = {},
+): ProviderOffer {
+  const service = aService();
+  return aService({
+    id: "offer-3",
+    title: "Honda Activa",
+    price: { ...service.price, type: "FIXED", amount: 400, unit: "day" },
+    serviceDetails: { confirmedAt: daysAgo(1), freshness: "FRESH" },
+    availability: {
+      state: "AVAILABLE",
+      availableFrom: null,
+      confirmedAt: daysAgo(1),
+      currentUntil: daysAgo(-4),
+      ...availability,
+    },
     ...overrides,
   });
 }

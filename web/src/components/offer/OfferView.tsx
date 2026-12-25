@@ -13,6 +13,7 @@ import { dateText, stockConfirmedText, stockText } from "@/lib/result-text";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 import { OfferBatches, OfferDetails } from "./OfferDetails";
+import { RentalLine } from "./RentalLine";
 import { RentalTerms } from "./RentalTerms";
 
 type OfferViewProps = {
@@ -59,6 +60,9 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
         <p className="notice">{t(locale, "profile.unmanagedNotice")}</p>
       )}
       {isForSale(branch) && <Price locale={locale} offer={offer} now={now} />}
+      {isForSale(branch) && offer.availability !== null && (
+        <RentalLine locale={locale} availability={offer.availability} now={now} />
+      )}
       {hasTerms && (
         <>
           <RentalTerms locale={locale} attributes={offer.attributes} />

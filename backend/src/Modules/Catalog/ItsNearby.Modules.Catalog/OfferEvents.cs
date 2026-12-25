@@ -53,6 +53,7 @@ public static class OfferChanges
         if (stated.PriceChange is not null) changed.Add(OfferChangedFields.Price);
         if (stated.StatesStock) changed.Add(OfferChangedFields.Stock);
         if (stated.StatesServiceDetails) changed.Add(OfferChangedFields.ServiceDetails);
+        if (stated.StatesAvailability) changed.Add(OfferChangedFields.Availability);
         if (before.ValidUntil != after.ValidUntil) changed.Add(OfferChangedFields.Validity);
         if (before.Description != after.Description || before.DescriptionKn != after.DescriptionKn)
             changed.Add(OfferChangedFields.Description);

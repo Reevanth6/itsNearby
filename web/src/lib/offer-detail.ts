@@ -1,4 +1,5 @@
 import { isWords, publicOfferOf, type PublicOffer } from "@/lib/public-offers";
+import { rentalAvailabilityOf, type RentalAvailability } from "@/lib/rental-availability";
 import { FRESHNESS_STATES, type Freshness } from "@/lib/search-answer";
 import { isObject } from "@/lib/shape";
 import { isSlug } from "@/lib/slug";
@@ -28,6 +29,8 @@ export type OfferDetail = PublicOffer & {
   batches: OfferBatch[];
   /** When a service's details were confirmed; null for a product. */
   serviceDetails: { confirmedAt: string | null; freshness: Freshness } | null;
+  /** Whether a rental can be had (ST-111); null for every other item. */
+  availability: RentalAvailability | null;
   branch: {
     id: string;
     slug: string | null;
@@ -57,6 +60,7 @@ export function offerDetailOf(body: unknown): OfferDetail | null {
     attributes: attributesOf(body.attributes),
     batches: Array.isArray(body.batches) ? body.batches.flatMap(batchOf) : [],
     serviceDetails: serviceDetailsOf(body.serviceDetails),
+    availability: rentalAvailabilityOf(body.availability),
     branch: {
       id: branch.id,
       slug: isSlug(branch.slug) ? branch.slug : null,

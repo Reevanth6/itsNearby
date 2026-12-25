@@ -2,6 +2,7 @@ import { ApiError, getWithSession, sendWithSession, type CallGuard } from "@/lib
 import { branchPath, branchRefusalOf, shaped, type BranchOutcome } from "@/lib/branches-api";
 import { isOfferPage, isProviderOffer, offerOf } from "@/lib/offers-shape";
 import { type PriceType } from "@/lib/price-types";
+import type { RentalAvailability } from "@/lib/rental-availability";
 
 // A branch's catalog for the provider pages (ST-053 slice e1; design §38.10, D-E4, D-E5, D-E10,
 // D-E12, D-E13; security S-75, S-81): API-50.3 to 50.8 under the page's guard (S-56). Each answer
@@ -38,11 +39,14 @@ export const STALE_STOCK = "STALE_STOCK";
 export const STALE_DETAILS = "STALE_DETAILS";
 /** API-50.3's `freshness` values: one at a time (D-E11). */
 export const NEEDS_CONFIRMING = [STALE_PRICE, STALE_STOCK, STALE_DETAILS] as const;
+/** A rental whose owner has to say whether it can be had (ST-111): the overview's check. */
+export const STALE_AVAILABILITY = "STALE_AVAILABILITY";
 
 /** API-50.6's parts. */
 export const CONFIRM_PRICE = "PRICE";
 export const CONFIRM_STOCK = "STOCK";
 export const CONFIRM_DETAILS = "SERVICE_DETAILS";
+export const CONFIRM_AVAILABILITY = "AVAILABILITY";
 
 /** A 422's code that is three things (D-E12): blocked with `errors[]`, SUSPENDED, not pausable. */
 export const NOT_ALLOWED_CODE = "invalid_state_transition";
@@ -105,6 +109,8 @@ export type ProviderOffer = {
   price: OfferPrice;
   stock: OfferStock | null;
   serviceDetails: OfferStamp | null;
+  /** A rental's (ST-111); null for every other item. */
+  availability: RentalAvailability | null;
   batches: OfferBatch[];
   validUntil: string | null;
   publishedAt: string | null;
@@ -135,8 +141,13 @@ export const NO_FILTER: OfferFilter = {
 /** A write's answer; a replay (`Idempotent-Replayed`) may be older than the offer now (D-E4). */
 export type Written = { offer: ProviderOffer; isReplayed: boolean };
 
-/** API-50.6's body; only STOCK carries a status (ST-060 §7). */
-export type ConfirmBody = { fields: string[]; stockStatus?: string };
+/** API-50.6's body; STOCK carries a status (ST-060 §7), AVAILABILITY what is said (ST-111). */
+export type ConfirmBody = {
+  fields: string[];
+  stockStatus?: string;
+  availability?: string;
+  availableFrom?: string;
+};
 
 /**
  * What a call came to. `blocked` is a publish refused with its checks (D-E12), `too-large` a 413;

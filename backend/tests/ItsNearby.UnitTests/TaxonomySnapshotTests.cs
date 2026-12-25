@@ -20,7 +20,8 @@ public sealed class TaxonomySnapshotTests
     private static readonly FreshnessRow[] DefaultFreshness =
     [
         new(null, "PRICE", TimeSpan.FromDays(30)), new(null, "STOCK", TimeSpan.FromHours(72)),
-        new(null, "SERVICE_DETAILS", TimeSpan.FromDays(90))
+        new(null, "SERVICE_DETAILS", TimeSpan.FromDays(90)),
+        new(null, "AVAILABILITY", TimeSpan.FromDays(5))
     ];
 
     private static readonly ProfileRow DefaultProfile = new()
@@ -404,6 +405,7 @@ public sealed class TaxonomySnapshotTests
     [InlineData("PRICE")]
     [InlineData("STOCK")]
     [InlineData("SERVICE_DETAILS")]
+    [InlineData("AVAILABILITY")]
     public void A_taxonomy_without_a_default_freshness_window_is_refused(string field) // ST-032
     {
         var error = Assert.Throws<InvalidOperationException>(() =>

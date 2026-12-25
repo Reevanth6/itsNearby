@@ -60,7 +60,11 @@ public static class OfferFreshnessFilters
     public const string StaleStock = "STALE_STOCK";
     public const string StaleDetails = "STALE_DETAILS";
 
-    public static readonly string[] All = [StalePrice, StaleStock, StaleDetails];
+
+    /// <summary>A rental that isn't said to be available, unavailable or back later, as of now (ST-111).</summary>
+    public const string StaleAvailability = "STALE_AVAILABILITY";
+
+    public static readonly string[] All = [StalePrice, StaleStock, StaleDetails, StaleAvailability];
 }
 
 /// <summary>
@@ -94,7 +98,11 @@ public sealed record ProviderOfferDto(
     DateTimeOffset? PublishedAt,
     int Version,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>In a rental category (ST-111), else null.</summary>
+    public RentalAvailabilityDto? Availability { get; init; }
+}
 
 /// <summary>An offer's price as a provider sees it (§4); amounts are numbers (owner Q12).</summary>
 public sealed record OfferPriceDto(
