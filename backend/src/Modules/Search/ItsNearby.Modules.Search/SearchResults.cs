@@ -1,4 +1,5 @@
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
@@ -15,6 +16,9 @@ internal sealed record SearchAnswer(
     /// <summary>The page's offers' price details by offer id (ST-060 design §13.6); none when not read.</summary>
     public IReadOnlyDictionary<Guid, OfferPriceDetails> OfferPrices { get; init; } =
         new Dictionary<Guid, OfferPriceDetails>();
+
+    /// <summary>The page's rentals by offer id (ST-112); none when it has none.</summary>
+    public IReadOnlyDictionary<Guid, RentalCard> Rentals { get; init; } = new Dictionary<Guid, RentalCard>();
 }
 
 /// <summary>
@@ -40,7 +44,10 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
         if (!new GeoPoint(answer.Scope.Origin.Lat, answer.Scope.Origin.Lon).IsInBengaluruBox)
             notices.Add(OutsideCoverageNotice); // LOC-01.6: search still runs
         if (isThirdPartyOn) notices.Add(ThirdPartyUnavailableNotice);
-        var cardContext = new CardContext(lang, vocabulary, rankedAt, answer.OfferPrices);
+        var cardContext = new CardContext(lang, vocabulary, rankedAt, answer.OfferPrices)
+        {
+            Rentals = answer.Rentals
+        };
         return new SearchResult(
             SummaryOf(answer, vocabulary),
             location,

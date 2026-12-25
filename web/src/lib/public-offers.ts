@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/faults/steps";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 import type { Locale } from "@/lib/i18n";
 import { queryString } from "@/lib/query";
+import { rentalAvailabilityOf, type RentalAvailability } from "@/lib/rental-availability";
 import { cardPriceFrom, cardStockFrom, type CardPrice, type CardStock } from "@/lib/search-answer";
 import { isSlug } from "@/lib/slug";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
@@ -29,6 +30,8 @@ export type PublicOffer = {
   price: CardPrice;
   stock: CardStock | null;
   validUntil: string | null;
+  /** Whether a rental can be had (ST-111, ST-112); null for every other item. */
+  availability: RentalAvailability | null;
 };
 
 /**
@@ -107,7 +110,7 @@ export async function readMoreOffers(
 
 export function publicOfferOf(value: unknown): PublicOffer | null {
   if (typeof value !== "object" || value === null) return null;
-  const { id, slug, title, brand, model, price, stock, validUntil } = value as Fields;
+  const { id, slug, title, brand, model, price, stock, validUntil, availability } = value as Fields;
   const checkedPrice = cardPriceFrom(price);
   if (!isWords(id) || !isWords(title) || checkedPrice === null) return null;
   return {
@@ -119,6 +122,7 @@ export function publicOfferOf(value: unknown): PublicOffer | null {
     price: checkedPrice,
     stock: cardStockFrom(stock),
     validUntil: isWords(validUntil) && !Number.isNaN(Date.parse(validUntil)) ? validUntil : null,
+    availability: rentalAvailabilityOf(availability),
   };
 }
 

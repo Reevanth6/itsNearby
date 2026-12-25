@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.SharedKernel;
@@ -45,13 +46,15 @@ internal sealed class SearchService(
         var page = PageOf(ranked, query, cursor);
         // The caller check ran beside ranking; phones come in the cards' own round trip (architect review ST-041).
         var mayViewContacts = await contactViewer is not null;
-        var (branches, offerPrices) = await CardDetailsOfAsync(page.Results, query.Lang, now, mayViewContacts, ct);
+        var (branches, offerPrices, rentals) =
+            await CardDetailsOfAsync(page.Results, query.Lang, now, mayViewContacts, ct);
         var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope,
             ShownResults(page.Results, branches), branches,
             page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
                 scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts)
         {
-            OfferPrices = offerPrices
+            OfferPrices = offerPrices,
+            Rentals = rentals
         }, vocabulary, rankedAt);
         if (cursor is null && interpretation is not null && !query.IsCanary)
             await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
@@ -59,19 +62,24 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// The page's branch details from the Provider module, then its offers' price details (ST-060 design §13.6). One
-    /// after the other, so a search holds one pooled connection at a time and DEC-025's admission limit stays the
-    /// bound on connections (security review C-16); the price read is a primary-key read of at most a page's offers.
+    /// The page's branch details from the Provider module, then its offers' price details (ST-060 design §13.6), then
+    /// its rentals from Catalog (ST-112), which reads nothing when no offer is in a rental category. One after the
+    /// other, so a search holds one pooled connection at a time and DEC-025's admission limit stays the bound on
+    /// connections (security review C-16); the price read is a primary-key read of at most a page's offers.
     /// </summary>
-    private async Task<(IReadOnlyDictionary<Guid, BranchCard>, IReadOnlyDictionary<Guid, OfferPriceDetails>)>
+    private async Task<(IReadOnlyDictionary<Guid, BranchCard>, IReadOnlyDictionary<Guid, OfferPriceDetails>,
+            IReadOnlyDictionary<Guid, RentalCard>)>
         CardDetailsOfAsync(IReadOnlyList<RankedResult> results, string lang, DateTimeOffset now, bool mayViewContacts,
             CancellationToken ct)
     {
         var branches = await collaborators.BranchCards.ReadAsync(new BranchCardRequest(
             results.Select(result => result.Candidate.BranchId).Distinct().ToList(), lang, now, mayViewContacts), ct);
-        var offerPrices = await collaborators.OfferPrices.ReadAsync(results
-            .Where(result => result.Kind == ResultKind.ExactOffer).Select(result => result.Candidate.Id).ToList(), ct);
-        return (branches, offerPrices);
+        var offers = results.Where(result => result.Kind == ResultKind.ExactOffer).Select(result => result.Candidate)
+            .ToList();
+        var offerPrices = await collaborators.OfferPrices.ReadAsync(offers.Select(offer => offer.Id).ToList(), ct);
+        var rentals = await collaborators.Rentals.ReadAsync(
+            offers.Select(offer => new RentalQuestion(offer.Id, offer.CategoryIds)).ToList(), now, ct);
+        return (branches, offerPrices, rentals);
     }
 
     /// <summary>
@@ -159,7 +167,7 @@ internal sealed class SearchService(
 internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
     QueryInterpretationLog InterpretationLog, IClock Clock, IBranchCardSource BranchCards,
-    IOfferCardPrices OfferPrices);
+    IOfferCardPrices OfferPrices, IRentalCardSource Rentals);
 
 /// <summary>Search's refusals (03 §4.2 codes).</summary>
 internal static class SearchErrors

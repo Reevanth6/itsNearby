@@ -123,6 +123,19 @@ function momentOf(moment: string | null): number | null {
   return Number.isNaN(at) ? null : at;
 }
 
+/** "Confirmed yesterday"; null when it can't be told. */
+export function confirmedText(
+  locale: Locale,
+  confirmedAt: string | null,
+  now: number,
+): string | null {
+  const at = momentOf(confirmedAt);
+  if (at === null) return null;
+  return format(t(locale, "offer.availability.confirmed"), {
+    time: relativeTime(locale, at, now),
+  });
+}
+
 /** UX-DS-02: the confirmation's date and time in India; undefined when it can't be told. */
 export function confirmedAtText(locale: Locale, confirmedAt: string | null): string | undefined {
   const at = momentOf(confirmedAt);

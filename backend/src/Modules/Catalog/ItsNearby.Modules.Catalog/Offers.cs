@@ -1,3 +1,5 @@
+using ItsNearby.Modules.Catalog.Contracts;
+
 namespace ItsNearby.Modules.Catalog;
 
 /// <summary>The <c>offers.status</c> values (03 §3.4, SM-05).</summary>
@@ -59,7 +61,6 @@ public static class OfferFreshnessFilters
     public const string StalePrice = "STALE_PRICE";
     public const string StaleStock = "STALE_STOCK";
     public const string StaleDetails = "STALE_DETAILS";
-
 
     /// <summary>A rental that isn't said to be available, unavailable or back later, as of now (ST-111).</summary>
     public const string StaleAvailability = "STALE_AVAILABILITY";

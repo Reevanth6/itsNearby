@@ -130,6 +130,10 @@ public sealed class PublicOfferStore(IDbConnectionFactory database)
         SELECT {Columns} FROM catalog.v_public_offers offer WHERE offer.offer_id = @offerId
         """;
 
+    private const string OffersSql = $"""
+        SELECT {Columns} FROM catalog.v_public_offers offer WHERE offer.offer_id = ANY(@offerIds)
+        """;
+
     private const string BranchSql = """
         SELECT branch_id AS id, name, name_kn AS nameKn, business_name AS businessName,
                business_name_kn AS businessNameKn, slug, location_type AS locationType, locality_id AS localityId,
@@ -166,6 +170,15 @@ public sealed class PublicOfferStore(IDbConnectionFactory database)
         await using var connection = await database.OpenAsync(ct);
         return (await connection.QueryAsync<PublicOfferRow>(new CommandDefinition(PreviewSql,
             new { branchId, take }, cancellationToken: ct))).ToList();
+    }
+
+    /// <summary>Those of the offers that are public now (ST-112: a search page's rentals).</summary>
+    public async Task<IReadOnlyList<PublicOfferRow>> OffersAsync(IReadOnlyCollection<Guid> offerIds,
+        CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        return (await connection.QueryAsync<PublicOfferRow>(new CommandDefinition(OffersSql,
+            new { offerIds = offerIds.ToArray() }, cancellationToken: ct))).ToList();
     }
 
     /// <summary>The offer and its branch, read in one snapshot so the two agree.</summary>

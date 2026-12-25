@@ -28,16 +28,16 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
         ["560034", "560095", "Ramesh Kumar Sharma", "Fraud check", "https://sharma.example", "Call "];
 
     /// <summary>
-    /// The card fields 03 §4.7, slice 2, ST-041, ST-042 (slug), ST-051 (isLocationApproximate) and ST-066 (offerSlug)
-    /// allow; any other name fails.
+    /// The card fields 03 §4.7, slice 2, ST-041, ST-042 (slug), ST-051 (isLocationApproximate), ST-066 (offerSlug) and
+    /// ST-112 (rental) allow; any other name fails.
     /// </summary>
     private static readonly string[] CardFields =
     [
         "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "contactAccess",
         "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "isLocationApproximate", "isSponsored",
         "isVerifiedProvider", "liveStatus", "localityName", "locationType", "managementStatus", "model", "name",
-        "offerId", "offerSlug", "openNow", "operationalStatus", "price", "primaryPhone", "rating", "resultKind", "slug",
-        "source", "stock", "title", "todayHours",
+        "offerId", "offerSlug", "openNow", "operationalStatus", "price", "primaryPhone", "rating", "rental",
+        "resultKind", "slug", "source", "stock", "title", "todayHours",
     ];
 
     public async Task InitializeAsync()

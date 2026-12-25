@@ -42,7 +42,7 @@ public sealed class SearchContractTests
     {
         // LOC-05.1, ARC-02.5: no card exposes a provider's coordinates or address in any public response.
         Type[] resultTypes = [typeof(ResultCard), typeof(CardCategory), typeof(CardPrice), typeof(CardStock),
-            typeof(CardRating), typeof(CardPlatformRating)];
+            typeof(CardRental), typeof(CardRating), typeof(CardPlatformRating)];
 
         Assert.All(resultTypes.SelectMany(type => type.GetProperties()), property =>
             Assert.False(property.Name is "Lat" or "Lon" or "Latitude" or "Longitude" or "Point"

@@ -1570,3 +1570,6 @@ developer got wrong, and the check that would have caught it.
 - **After a merge, a test file split off on the branch gets what main gave the original.** Check: `git diff <old base> origin/main --`
   the file it was split from, and copy each new fake; and read a run's exit code, not only "N passed". *(BUG-031 branch and
   ST-111, 2026-12-25: 4,535 tests passed, but 13 unhandled errors from `Overview.verification.test.tsx` failed the run)*
+- **Stored JSON that a shared page reads is checked, never assumed.** Check: a test gives the reader each key missing, of
+  another type and out of range, and the page still answers. *(architect hook on ST-112, 137d0650: one rental with half a
+  shortest rental would have failed a whole search page)*
