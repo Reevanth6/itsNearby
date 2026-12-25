@@ -1556,3 +1556,6 @@ developer got wrong, and the check that would have caught it.
   sleep it failed 40 times of 40)*
 - **A fix for one state of a thing is tried in all its states.** Check: list the states the API can send, and a test for each on the
   page that was fixed. *(BUG-033: BUG-026's fix covered open claims, and a rejected one still read "Not submitted")*
+- **What a page offers follows the state the API checks, field for field.** Check: find the API's rule (`isOnAppeal != (status ==
+  Appealed)`) and read the same field; then walk each state that leads on. *(BUG-031: the page read the queue, which stays
+  "Appeal" after the appeal is over)*

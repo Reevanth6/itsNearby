@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { restoreSession, useSession } from "@/lib/auth";
-import { mayEnforce, type EnforcementOutcome } from "@/lib/enforcement-api";
+import { mayActAsPlatformAdmin, type EnforcementOutcome } from "@/lib/enforcement-api";
 
 /**
  * One thing a staff page reads by its id (ST-081 slice 3). A reload keeps what is shown until the
@@ -59,7 +59,7 @@ export function useMayEnforce(): boolean | null {
     setMay(null);
     if (userId === null) return;
     let isCurrent = true;
-    void mayEnforce().then((next) => {
+    void mayActAsPlatformAdmin().then((next) => {
       if (isCurrent) setMay(next);
     });
     return () => {

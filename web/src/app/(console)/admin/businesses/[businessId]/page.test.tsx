@@ -22,7 +22,7 @@ const route = vi.hoisted(() => ({ businessId: "business-1" }));
 vi.mock("next/navigation", () => ({ useParams: () => route }));
 const api = vi.hoisted(() => ({
   readStaffBusiness: vi.fn<typeof EnforcementApi.readStaffBusiness>(),
-  mayEnforce: vi.fn<typeof EnforcementApi.mayEnforce>(),
+  mayActAsPlatformAdmin: vi.fn<typeof EnforcementApi.mayActAsPlatformAdmin>(),
   buyGrant: vi.fn<typeof EnforcementApi.buyGrant>(),
   enforce: vi.fn<typeof EnforcementApi.enforce>(),
 }));
@@ -32,7 +32,7 @@ beforeEach(() => {
   auth.session = { status: "signed-in", user: { id: "staff-1" } };
   route.businessId = "business-1";
   api.readStaffBusiness.mockReset().mockResolvedValue({ status: "done", value: aStaffBusiness() });
-  api.mayEnforce.mockReset().mockResolvedValue(true);
+  api.mayActAsPlatformAdmin.mockReset().mockResolvedValue(true);
   api.buyGrant.mockReset().mockResolvedValue({ status: "done", value: "grant-1" });
   api.enforce.mockReset().mockResolvedValue({ status: "done", value: "SUSPENDED" });
 });
@@ -235,7 +235,7 @@ describe("StaffBusinessPage", () => {
   });
 
   it("offers a Moderator no change, and says who can", async () => {
-    api.mayEnforce.mockResolvedValue(false);
+    api.mayActAsPlatformAdmin.mockResolvedValue(false);
     await renderPage();
     expect(
       screen.getByText("Only a Platform Admin can suspend a business or a branch."),
@@ -295,6 +295,6 @@ describe("StaffBusinessPage", () => {
     await renderPage();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible();
     expect(api.readStaffBusiness).not.toHaveBeenCalled();
-    expect(api.mayEnforce).not.toHaveBeenCalled();
+    expect(api.mayActAsPlatformAdmin).not.toHaveBeenCalled();
   });
 });

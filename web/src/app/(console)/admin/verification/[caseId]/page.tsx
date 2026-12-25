@@ -22,6 +22,7 @@ import {
 } from "@/components/admin/verification/labels";
 import { RefusalNotice } from "@/components/admin/verification/RefusalNotice";
 import { restoreSession, useSession } from "@/lib/auth";
+import { mayActAsPlatformAdmin } from "@/lib/enforcement-api";
 import { signInHref } from "@/lib/returnTo";
 import {
   decide,
@@ -48,6 +49,11 @@ const WHEN = new Intl.DateTimeFormat("en-IN", {
 const OPEN_STATUSES: ReadonlySet<string> = new Set(["OPEN", "ASSIGNED", "WAITING_ON_CLAIMANT"]);
 // Escalate and link (AD-03) act on a case under review, not one waiting on the claimant.
 const ACTIONABLE_STATUSES: ReadonlySet<string> = new Set(["OPEN", "ASSIGNED"]);
+
+/** API-90.4: moderators decide the standard queue; the others are a platform admin's. */
+const MODERATORS_QUEUE = "STANDARD";
+/** The claim an appeal is still open on; once upheld, it is reviewed as any claim (BUG-031). */
+const APPEALED = "APPEALED";
 
 function when(value: string | null): string {
   return value === null ? "not yet" : WHEN.format(new Date(value));
@@ -81,6 +87,9 @@ export default function VerificationCasePage() {
     };
   }, [session.status, caseId, reloads]);
 
+  const isAdminsCase = loaded?.status === "done" && loaded.value.case.queue !== MODERATORS_QUEUE;
+  const mayDecide = useMayDecide(isAdminsCase);
+
   function reload() {
     setReloads((count) => count + 1);
   }
@@ -113,9 +122,11 @@ export default function VerificationCasePage() {
   const found = loaded.value;
   const staffId = session.user.id;
   const isMine = found.case.assignee?.isMe === true;
-  const isOpen = OPEN_STATUSES.has(found.case.status);
+  const isOpen = OPEN_STATUSES.has(found.case.status) && mayDecide === true;
   const canAct =
-    ACTIONABLE_STATUSES.has(found.case.status) && (isMine || found.case.assignee === null);
+    mayDecide === true &&
+    ACTIONABLE_STATUSES.has(found.case.status) &&
+    (isMine || found.case.assignee === null);
 
   async function take(reassign: boolean) {
     setIsSending(true);
@@ -183,6 +194,12 @@ export default function VerificationCasePage() {
       {actionRefusal !== null && (
         <RefusalNotice refusal={actionRefusal} returnTo={pagePath} onRetry={reload} />
       )}
+      {mayDecide === false && OPEN_STATUSES.has(found.case.status) && (
+        <p>
+          Only a Platform Admin takes and decides cases in this queue (
+          {labelOf(QUEUE_LABELS, found.case.queue)}).
+        </p>
+      )}
       {isOpen && !isMine && (
         <section aria-labelledby="take-heading">
           <h2 id="take-heading">Take the case</h2>
@@ -199,7 +216,9 @@ export default function VerificationCasePage() {
       )}
       {isOpen && isMine && (
         <DecisionForm
-          isAppeal={found.case.queue === "APPEAL"}
+          // A new form when the claim's state changes, as other decisions are then offered.
+          key={found.claim.status}
+          isAppeal={found.claim.status === APPEALED}
           evidence={found.evidence}
           isSending={isSending}
           onDecide={send}
@@ -231,6 +250,25 @@ export default function VerificationCasePage() {
       )}
     </main>
   );
+}
+
+/**
+ * Whether this person may take and decide the case (BUG-034): null until it is known. Only a clear
+ * "no" hides the actions; the API decides either way.
+ */
+function useMayDecide(isAdminsCase: boolean): boolean | null {
+  const [mayAct, setMayAct] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!isAdminsCase) return;
+    let isCurrent = true;
+    void mayActAsPlatformAdmin().then((may) => {
+      if (isCurrent) setMayAct(may);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [isAdminsCase]);
+  return isAdminsCase ? mayAct : true;
 }
 
 function CaseFacts({ found }: { found: VerificationCase }) {

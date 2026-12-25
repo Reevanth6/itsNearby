@@ -28,7 +28,7 @@ export function listedClaims(claims: readonly ClaimSummary[]): ClaimSummary[] {
     );
 }
 
-/** Whether any claim is open: then home never jumps to the one business (§30 item 5). */
+/** Whether any claim is open. */
 export function hasOpenClaim(claims: readonly ClaimSummary[]): boolean {
   return claims.some((claim) => OPEN_STATUSES.has(claim.status));
 }

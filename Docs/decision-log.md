@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-088 A deleted owner's shop stays listed as unmanaged; the web gets account deletion and data download   (2026-12-25)
+Status: APPROVED (by owner, 2026-12-25: "Yes to all")
+Question: a deleted owner's shop stayed "Verified business" with their phone number, and nobody could take it over (BUG-032); and
+no page deletes an account or downloads its data, though the API does both.
+Decision:
+1. When a verified shop's only owner deletes their account, the shop stays listed, without the person's phone number and the
+   "Verified" badge, marked as not managed by its owner, and the real owner can claim it.
+2. A story for "delete my account" and "download my data", the web first: ST-115.
+Rationale / citations: ID-05.1, ID-05.2, ID-05.3, D036, V2-LIF-03.1; launch-readiness B4;
+`Skill/tester/references/test-cases/pilot-journeys-2026-12-25.md`.
+Affects: ST-050 (BUG-032), ST-115, the Privacy Notice (C5).
+Revisit when: the lawyer reads the notice (C1, C5).
+
 ## DEC-087 Signed-in people have a request limit of their own; visitors keep theirs   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes, Merge & proceed", to "Signed-in people would get their own, more generous limit,
 and visitors would stay protected against misuse"); the numbers are provisional

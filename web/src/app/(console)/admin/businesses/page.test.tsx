@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 const api = vi.hoisted(() => ({
   findBusinesses: vi.fn<typeof EnforcementApi.findBusinesses>(),
-  mayEnforce: vi.fn<typeof EnforcementApi.mayEnforce>(),
+  mayActAsPlatformAdmin: vi.fn<typeof EnforcementApi.mayActAsPlatformAdmin>(),
 }));
 vi.mock("@/lib/enforcement-api", () => ({
   ...api,
@@ -34,7 +34,7 @@ const archived = {
 
 beforeEach(() => {
   auth.session = { status: "signed-in", user: { id: "staff-1" } };
-  api.mayEnforce.mockReset().mockResolvedValue(true);
+  api.mayActAsPlatformAdmin.mockReset().mockResolvedValue(true);
   api.findBusinesses.mockReset().mockResolvedValue({ status: "done", value: [active, archived] });
 });
 
@@ -105,7 +105,7 @@ describe("FindBusinessPage", () => {
     await act(async () => render(<FindBusinessPage />));
     expect(screen.getByRole("link", { name: "Find a person" })).toBeVisible();
     cleanup();
-    api.mayEnforce.mockResolvedValue(false);
+    api.mayActAsPlatformAdmin.mockResolvedValue(false);
     await act(async () => render(<FindBusinessPage />));
     expect(screen.queryByRole("link", { name: "Find a person" })).not.toBeInTheDocument();
   });

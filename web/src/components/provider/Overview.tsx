@@ -19,7 +19,7 @@ import { businessName } from "./ProviderShell";
 import { isSuspended } from "./suspension";
 import { TodayBranch } from "./today/TodayBranch";
 import { useBusiness } from "./useProviderBusiness";
-import { canStartVerification, hasOpenClaim } from "./YourClaims";
+import { canStartVerification } from "./YourClaims";
 
 // SCR-WP-01 (ST-053 slice b; design §12, §17.3, §20 U3/U4; AC-b3, AC-b4): the business's state,
 // what needs attention, and the free-tier card, which is never hidden (ENT-01, UX-INV-09). No KPI
@@ -29,6 +29,14 @@ type Claims = ClaimsOutcome<ClaimSummary[]> | null;
 
 /** Sent, and waiting for our team. */
 const IN_OUR_HANDS: ReadonlySet<string> = new Set(["SUBMITTED", "IN_REVIEW"]);
+/** Where the claim says it better than its business, which is UNVERIFIED in all of them. */
+const SAID_BY_CLAIM: ReadonlySet<string> = new Set([
+  "DRAFT",
+  "INFO_REQUESTED",
+  "APPEALED",
+  "REJECTED",
+  "EXPIRED",
+]);
 
 export function Overview() {
   const { locale } = useProviderLocale();
@@ -59,6 +67,7 @@ export function Overview() {
       branches={branches.read}
       onRetry={branches.reload}
       canVerify={canStartVerification(business, claims?.status === "found" ? claims.value : null)}
+      appealable={claim?.appealable === true ? claim : null}
     />
   );
   return (
@@ -117,18 +126,17 @@ export function Overview() {
 }
 
 /**
- * Where the verification stands. The business stays UNVERIFIED while a claim is looked at, so an
- * open claim says it (BUG-026); until the claims are read, nothing is said that may be wrong.
+ * Where the verification stands. The business stays UNVERIFIED while a claim is looked at and after
+ * it is turned down, so its newest claim says it (BUG-026, BUG-033); until the claims are read,
+ * nothing is said that may be wrong.
  */
 function verificationLine(status: string, claims: Claims, locale: Locale): string | null {
   if (status === "UNVERIFIED") {
     if (claims === null) return null;
     if (claims.status !== "found") return tp(locale, "wp.home.claimsFailed");
-    const open = claims.value.find((claim) => hasOpenClaim([claim]));
-    if (open !== undefined)
-      return IN_OUR_HANDS.has(open.status)
-        ? tp(locale, "wp.overview.verification.PENDING")
-        : statusText(open.status, locale);
+    const newest = claims.value[0]?.status ?? "";
+    if (IN_OUR_HANDS.has(newest)) return tp(locale, "wp.overview.verification.PENDING");
+    if (SAID_BY_CLAIM.has(newest)) return statusText(newest, locale);
   }
   const key = `wp.overview.verification.${status}`;
   const shortKey = `${key}.short`;
@@ -156,8 +164,10 @@ function OperationalBanner({ business, locale }: { business: ProviderBusiness; l
 function Attention(props: {
   branches: ProviderOutcome<BranchSummary[]> | null;
   onRetry: () => void;
-  /** The business waits for its owner to start its verification (BUG-024). */
+  /** The business waits for its owner to verify it, by an appeal or a new claim (BUG-024). */
   canVerify: boolean;
+  /** Its newest claim, when it was turned down and can still be appealed (BUG-033). */
+  appealable: ClaimSummary | null;
 }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
@@ -168,11 +178,19 @@ function Attention(props: {
     return <ProviderRefusalNotice refusal={branches} returnTo={pathname} onRetry={props.onRetry} />;
   }
   const now = new Date();
-  const verify = {
-    key: "verify",
-    text: tp(locale, "wp.overview.attention.verify"),
-    href: verificationPath(business.id),
-  };
+  // An appeal comes before a new claim, as it is over after 30 days.
+  const verify =
+    props.appealable !== null
+      ? {
+          key: "appeal",
+          text: tp(locale, "wp.overview.attention.appeal"),
+          href: claimPath(props.appealable.id),
+        }
+      : {
+          key: "verify",
+          text: tp(locale, "wp.overview.attention.verify"),
+          href: verificationPath(business.id),
+        };
   const branchRows = branches.value.flatMap((branch) =>
     attentionOf(branch, locale).map((text) => ({
       key: `${branch.id}:${text}`,

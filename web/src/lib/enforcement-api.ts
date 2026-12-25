@@ -175,7 +175,7 @@ export function enforce(
  * Whether to offer the admin's actions (UX-AD-02). Only a clear "no" hides them: when the roles
  * can't be read they show, and the API decides.
  */
-export async function mayEnforce(): Promise<boolean> {
+export async function mayActAsPlatformAdmin(): Promise<boolean> {
   try {
     const body: unknown = await (await getWithSession("/v1/me")).json();
     if (!isObject(body) || !Array.isArray(body.roles)) return true;

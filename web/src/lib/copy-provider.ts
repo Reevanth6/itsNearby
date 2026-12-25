@@ -79,6 +79,7 @@ export const englishProvider = {
   "wp.overview.attention.title": "Needs your attention ({count})",
   "wp.overview.attention.none": "Nothing needs your attention.",
   "wp.overview.attention.verify": "Verify your business, so that customers can find it",
+  "wp.overview.attention.appeal": "Your claim wasn't approved. See why, and how to appeal",
   "wp.overview.attention.notPublishable":
     "{branch}: not ready to publish – {count, plural, one {# item} other {# items}} missing",
   "wp.overview.attention.locationWaiting": "{branch}: waiting for our team to check the location",
@@ -208,6 +209,8 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.overview.attention.title": "ನಿಮ್ಮ ಗಮನ ಬೇಕು ({count})",
   "wp.overview.attention.none": "ಗಮನ ಬೇಕಾದದ್ದು ಏನೂ ಇಲ್ಲ.",
   "wp.overview.attention.verify": "ಗ್ರಾಹಕರು ಹುಡುಕಲು ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿ",
+  "wp.overview.attention.appeal":
+    "ನಿಮ್ಮ ಕ್ಲೇಮ್ ಅನುಮೋದನೆ ಆಗಿಲ್ಲ. ಕಾರಣ ಮತ್ತು ಮೇಲ್ಮನವಿ ಮಾಡುವುದು ಹೇಗೆಂದು ನೋಡಿ",
   "wp.overview.attention.notPublishable":
     "{branch}: ಪ್ರಕಟಿಸಲು ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ " +
     "– {count} ವಿಷಯ ಬಾಕಿ",

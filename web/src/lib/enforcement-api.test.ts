@@ -13,7 +13,7 @@ import {
   findBusinesses,
   findUser,
   isPhoneLike,
-  mayEnforce,
+  mayActAsPlatformAdmin,
   readStaffBusiness,
   readStaffUser,
 } from "./enforcement-api";
@@ -140,7 +140,7 @@ describe("enforcementRefusalOf", () => {
   });
 });
 
-describe("mayEnforce", () => {
+describe("mayActAsPlatformAdmin", () => {
   it.each([
     ["a Platform Admin", { roles: [{ role: "MODERATOR" }, { role: "PLATFORM_ADMIN" }] }, true],
     ["a Moderator", { roles: [{ role: "MODERATOR" }, null] }, false],
@@ -148,12 +148,12 @@ describe("mayEnforce", () => {
     ["no answer", null, true],
   ])("for %s", async (_who, body, expected) => {
     auth.getWithSession.mockReturnValue(answer(body));
-    expect(await mayEnforce()).toBe(expected);
+    expect(await mayActAsPlatformAdmin()).toBe(expected);
   });
 
   it("lets the API decide when the roles can't be read", async () => {
     auth.getWithSession.mockRejectedValue(new TypeError("offline"));
-    expect(await mayEnforce()).toBe(true);
+    expect(await mayActAsPlatformAdmin()).toBe(true);
   });
 });
 
