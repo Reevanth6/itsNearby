@@ -12,13 +12,20 @@ internal static class SearchVocabularyBuilder
     public static SearchVocabulary Build(IEnumerable<CategoryEntry> visibleCategories,
         ILookup<Guid, AliasRow> aliasesByCategory, TaxonomyRows rows,
         Func<CategoryEntry, CategoryFreshness> freshnessOf,
-        CategoryFreshness defaultFreshness) =>
-        new(
+        CategoryFreshness defaultFreshness)
+    {
+        var rentedItemsByCategory = rows.RentedItems.ToLookup(item => item.CategoryId,
+            item => new VocabularyRentedItem(item.Locale, item.TermNormalized, item.IsHome));
+        return new SearchVocabulary(
             visibleCategories.OrderBy(entry => entry.Id)
-                .Select(entry => CategoryOf(entry, aliasesByCategory[entry.Id], freshnessOf(entry))).ToList(),
+                .Select(entry => CategoryOf(entry, aliasesByCategory[entry.Id], freshnessOf(entry)) with
+                {
+                    RentedItems = rentedItemsByCategory[entry.Id].ToList()
+                }).ToList(),
             rows.Localities.Select(LocalityOf).ToList(),
             rows.Synonyms.Select(SynonymOf).ToList(),
             defaultFreshness);
+    }
 
     private static VocabularyCategory CategoryOf(CategoryEntry entry, IEnumerable<AliasRow> aliases,
         CategoryFreshness freshness) =>

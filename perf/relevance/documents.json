@@ -2233,5 +2233,164 @@
     "lat": 13.2466,
     "lon": 77.711,
     "priceAmount": 3150
+  },
+  {
+    "key": "koramangala-wheels-rentals",
+    "kind": "BRANCH",
+    "title": "Wheels on Hire",
+    "description": "Scooters and cars to drive yourself, by the hour or the day.",
+    "categories": ["self-drive-rentals"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9352,
+    "lon": 77.6245
+  },
+  {
+    "key": "koramangala-wheels-activa",
+    "kind": "OFFER",
+    "branchKey": "koramangala-wheels-rentals",
+    "title": "Honda Activa 6G",
+    "categories": ["self-drive-rentals"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9352,
+    "lon": 77.6245,
+    "priceAmount": 400
+  },
+  {
+    "key": "koramangala-wheels-swift-car",
+    "kind": "OFFER",
+    "branchKey": "koramangala-wheels-rentals",
+    "title": "Maruti Swift car",
+    "categories": ["self-drive-rentals"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9352,
+    "lon": 77.6245,
+    "priceAmount": 1800
+  },
+  {
+    "key": "koramangala-speed-bike-garage",
+    "kind": "BRANCH",
+    "title": "Speed Bike Garage",
+    "description": "Bike service, puncture and engine repair.",
+    "categories": ["bike-service-mechanic"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9361,
+    "lon": 77.6229
+  },
+  {
+    "key": "hsr-nestkart-rentals",
+    "kind": "BRANCH",
+    "title": "Nestkart",
+    "description": "Home furniture and appliances by the month.",
+    "categories": ["furniture-appliance-rental"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9121,
+    "lon": 77.6446
+  },
+  {
+    "key": "hsr-nestkart-sofa",
+    "kind": "OFFER",
+    "branchKey": "hsr-nestkart-rentals",
+    "title": "3-seater sofa",
+    "categories": ["furniture-appliance-rental"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9121,
+    "lon": 77.6446,
+    "priceAmount": 650
+  },
+  {
+    "key": "hsr-nestkart-fridge",
+    "kind": "OFFER",
+    "branchKey": "hsr-nestkart-rentals",
+    "title": "Double-door fridge",
+    "categories": ["furniture-appliance-rental"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9121,
+    "lon": 77.6446,
+    "priceAmount": 799
+  },
+  {
+    "key": "hsr-royal-furniture",
+    "kind": "BRANCH",
+    "title": "Royal Furniture",
+    "description": "Sofas, beds and dining tables.",
+    "categories": ["furniture"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9135,
+    "lon": 77.6421
+  },
+  {
+    "key": "hsr-royal-sofa",
+    "kind": "OFFER",
+    "branchKey": "hsr-royal-furniture",
+    "title": "3-seater sofa set",
+    "categories": ["furniture"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9135,
+    "lon": 77.6421,
+    "priceAmount": 24999
+  },
+  {
+    "key": "jayanagar-rangamancha-costumes",
+    "kind": "BRANCH",
+    "title": "Rangamancha Costumes",
+    "description": "Costumes and bridal wear for the day.",
+    "categories": ["costume-ethnic-wear-rental"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9299,
+    "lon": 77.5824
+  },
+  {
+    "key": "jayanagar-rangamancha-lehenga",
+    "kind": "OFFER",
+    "branchKey": "jayanagar-rangamancha-costumes",
+    "title": "Bridal lehenga",
+    "categories": ["costume-ethnic-wear-rental"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9299,
+    "lon": 77.5824,
+    "priceAmount": 2500
+  },
+  {
+    "key": "indiranagar-utsav-events",
+    "kind": "BRANCH",
+    "title": "Utsav Event Supplies",
+    "description": "Projectors, chairs and speakers for functions.",
+    "categories": ["event-equipment-rental"],
+    "locationType": "SERVICE_AREA_ONLY",
+    "lat": 12.9719,
+    "lon": 77.6412,
+    "coverageKm": 12
+  },
+  {
+    "key": "indiranagar-utsav-projector",
+    "kind": "OFFER",
+    "branchKey": "indiranagar-utsav-events",
+    "title": "Projector with screen",
+    "categories": ["event-equipment-rental"],
+    "locationType": "SERVICE_AREA_ONLY",
+    "lat": 12.9719,
+    "lon": 77.6412,
+    "coverageKm": 12,
+    "priceAmount": 1500
+  },
+  {
+    "key": "koramangala-sri-sai-pg",
+    "kind": "BRANCH",
+    "title": "Sri Sai Ladies PG",
+    "description": "Rooms with food, near Forum.",
+    "categories": ["pg-hostels"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9339,
+    "lon": 77.6206
+  },
+  {
+    "key": "hsr-lakeview-stays",
+    "kind": "BRANCH",
+    "title": "Lakeview Stays",
+    "description": "Furnished studios by the week or month.",
+    "categories": ["service-apartments-guest-houses"],
+    "locationType": "STOREFRONT",
+    "lat": 12.915,
+    "lon": 77.6402
   }
 ]

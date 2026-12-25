@@ -128,6 +128,18 @@ public sealed class SearchResultsTests
         Assert.Equal(new DidYouMean("CATEGORY", TestVocabulary.AcRepair, "AC repair", 0.46), summary.DidYouMean);
     }
 
+    [Theory]
+    [InlineData(true, "HOME")]
+    [InlineData(false, "ITEM")]
+    public void A_rental_says_whether_a_home_was_asked_for(bool isHome, string rental) // RENT-09, ST-113
+    {
+        var interpretation = TestVocabulary.Interpret("plumber");
+
+        Assert.Null(ResultOf(Answer(Scope(), interpretation)).Query.Rental);
+        Assert.Equal(rental, ResultOf(Answer(Scope(), interpretation with { Rental = new RentalQuery(isHome) }))
+            .Query.Rental);
+    }
+
     [Fact]
     public void A_category_browse_summarises_as_the_browsed_category()
     {

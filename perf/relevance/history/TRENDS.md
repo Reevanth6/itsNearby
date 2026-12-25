@@ -4,6 +4,8 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-25 | 01dd0a39 | 0f619594d7f8 | 253 (0) | 98 % (none) | 0.779 | ok: first run of corpus version 0f619594d7f8: nothing to compare with | ST-113: the first run of the corpus with rental searches, as its reference |
+| 2026-12-25 | 6ff056a0 | a3d2c7728e5f | 240 (0) | 97.9 % (97.9 %) | 0.772 | ok | ST-113: rental words; the corpus of before must not move |
 | 2026-12-24 | 3dd13049 | a3d2c7728e5f | 240 (0) | 97.9 % (none) | 0.772 | ok: first run of corpus version a3d2c7728e5f: nothing to compare with | The first run of corpus a3d2c7728e5f (ST-060 slice 6), as its reference |
 | 2026-12-17 | 205f6ce | 2552b1153e21 | 219 (0) | 98.2 % (98.2 %) | 0.784 | ok | ST-051 slice 4b: the BRANCH document source and the card name; the seeded corpus must not move |
 | 2026-12-13 | cef46ac | 2552b1153e21 | 219 (0) | 98.2 % (98.2 %) | 0.784 | ok |  |

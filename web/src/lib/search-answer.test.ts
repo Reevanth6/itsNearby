@@ -27,6 +27,7 @@ describe("an answer as 03 §4.7 says", () => {
     expect(page).toEqual({
       placeFromQuery: null,
       didYouMean: null,
+      rental: null,
       radiusKm: 5,
       radiusExpandedFromKm: null,
       nextCursor: "next-1",

@@ -1589,3 +1589,5 @@ developer got wrong, and the check that would have caught it.
   *(BUG-032, A-2: a first approval would have made a new shop's prices unconfirmed)*
 - **A status that two modules compare is a constant in the owner's contracts.** Check: grep the literal in the other modules.
   *(architect hook on 14cdbe4a: "UNMANAGED" was written out in Identity)*
+- **A break counts only against a test seen passing first.** Check: the break script runs its tests unbroken and stops if
+  one fails. *(ST-113, 2026-12-25: a new test with a badly chosen example "caught" a break it was failing without)*

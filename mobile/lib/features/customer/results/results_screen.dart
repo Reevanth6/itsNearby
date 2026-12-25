@@ -201,7 +201,11 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
             ],
           ),
           ResultsStatus.loading => const ResultSkeletons(),
-          ResultsStatus.shown => EmptyResults(summary: state.summary!, actions: actions),
+          ResultsStatus.shown => EmptyResults(
+            summary: state.summary!,
+            isFiltered: _query.filters != SearchFilters.none || _query.category != null,
+            actions: actions,
+          ),
           ResultsStatus.needsOrigin => NeedsArea(onChooseArea: _openPicker),
           _ => ResultsProblem(state: state, onRetry: actions.onRetry),
         },

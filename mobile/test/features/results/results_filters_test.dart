@@ -246,4 +246,20 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Plumbing'), findsOneWidget);
     expect(find.byType(InputChip), findsNothing);
   });
+
+  testWidgets('with a filter on, the filter may be why nothing is on rent (RENT-09, ST-113)', (
+    tester,
+  ) async {
+    final app = await ResultsApp.open(
+      tester,
+      answer: (_) => resultsPage([], query: const {'rental': 'HOME'}),
+    );
+    await app.search('house on rent');
+    expect(find.text('No PG or rental business nearby yet'), findsOneWidget);
+
+    await _chooseAll(tester, app);
+
+    expect(find.text('No PG or rental business nearby yet'), findsNothing);
+    expect(find.text('No matches within 5 km'), findsOneWidget);
+  });
 }

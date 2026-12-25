@@ -38,7 +38,16 @@ public sealed record VocabularyCategory(
     /// The category's URL key (ST-042); Taxonomy always sets it, test vocabularies may leave it empty.
     /// </summary>
     public string Slug { get; init; } = "";
+
+    /// <summary>What people ask to rent from it (ST-113); read only in a query with a rental word.</summary>
+    public IReadOnlyList<VocabularyRentedItem> RentedItems { get; init; } = [];
 }
+
+/// <summary>
+/// Something a category rents out (03 §3.3 <c>taxonomy.category_rented_items</c>): "sofa". A home is a house, flat or
+/// room, which are never listed one by one (08 §5 Q5).
+/// </summary>
+public sealed record VocabularyRentedItem(string Locale, string Term, bool IsHome);
 
 /// <summary>
 /// How long a category's offer facts stay fresh (01 §5.4, CAT-06, 07 SD-6): each field's window comes from the
@@ -78,7 +87,8 @@ public sealed record VocabularyLocality(
 
 /// <summary>
 /// An active <c>taxonomy.search_synonyms</c> row (01 §3.2 steps 5a, 5b and 6): a FILLER expands to nothing; a
-/// COMPOUND to the joined or split form; a SYNONYM, TRANSLITERATION, SPELLING, BRAND or UNIT to equivalent terms.
+/// COMPOUND to the joined or split form; a SYNONYM, TRANSLITERATION, SPELLING, BRAND or UNIT to equivalent terms. A
+/// RENTAL ("on rent", ST-113) expands to nothing.
 /// </summary>
 public sealed record VocabularySynonym(string Locale, string Term, IReadOnlyList<string> ExpandsTo, string Kind);
 
@@ -109,4 +119,5 @@ public static class SynonymKinds
     public const string Unit = "UNIT";
     public const string Compound = "COMPOUND";
     public const string Filler = "FILLER";
+    public const string Rental = "RENTAL";
 }

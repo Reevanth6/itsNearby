@@ -49,7 +49,7 @@ public enum PlaceChoiceEffect
 
 /// <summary>
 /// The understanding of one query (01 §3.2 steps 1–6 and 8, 07 SR-1, SRCH-02/03), for retrieval and the response's
-/// <c>query</c> block (ST-032). <see cref="Normalized"/> is the keywords' text: the query without the place and the
+/// <c>query</c> block (ST-032). <see cref="Normalized"/> is the query without the place and the
 /// filler phrases ("tap repair near Whitefield" is "tap repair"). Confidences are not rounded: the thresholds compare
 /// the exact score (0.6955 is below 0.7), and only the response rounds them (ST-032).
 /// </summary>
@@ -73,6 +73,12 @@ public sealed record QueryInterpretation
     /// The best category match below the threshold: offered as "Did you mean …?", never applied (SRCH-03.2).
     /// </summary>
     public InterpretedCategory? CategorySuggestion { get; init; }
+
+    /// <summary>
+    /// The query asks to rent something a category rents out (ST-113): <see cref="Categories"/> are the ones that do,
+    /// only their documents are searched, and the rental words aren't keywords.
+    /// </summary>
+    public RentalQuery? Rental { get; init; }
 
     /// <summary>The place in the query, applied as the origin (SRCH-03.1).</summary>
     public InterpretedLocation? Location { get; init; }

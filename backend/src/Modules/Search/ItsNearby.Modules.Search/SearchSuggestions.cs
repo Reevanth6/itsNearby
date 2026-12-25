@@ -125,6 +125,9 @@ internal sealed class SearchSuggester(
     /// </summary>
     private Suggestion? DidYouMeanOf(string normalizedText, QueryVocabulary vocabulary, string nameLang)
     {
+        // ST-113: "house on rent" resembles "housekeeping", and means nothing of the kind.
+        if (RentalFinder.HasRentalWord(new QueryScan(QueryText.Tokenize(normalizedText), vocabulary, queryOptions)))
+            return null;
         var minSimilarity = queryOptions.MinSimilarity;
         const int minKeyLength = QueryScan.MinSimilarKeyLength;
         var categories = vocabulary.Categories.Match(normalizedText, minSimilarity, minKeyLength)

@@ -27,6 +27,15 @@ export const englishOffers = {
   "offer.detailsConfirmed": "Service details: {confirmed}",
   "offer.soldBy": "Sold by",
   "offer.rentedBy": "Rented by",
+  "results.rental.noHome": "No PG or rental business nearby yet",
+  "results.rental.noItem": "No business in “{category}” nearby yet",
+  "results.rental.looked": "We looked within {km} km.",
+  "results.rental.homeNote":
+    `${BRAND_NAME} lists businesses such as PGs, hostels and service apartments. ` +
+    "It doesn’t list single houses or rooms.",
+  "results.rental.homeFound":
+    `Showing PGs, hostels and service apartments. ${BRAND_NAME} doesn’t list single houses ` +
+    "or rooms.",
   "card.rental.atLeast": "At least {time}",
   "card.rental.bring": "Bring {papers}",
   "card.rental.DRIVING_LICENCE": "a driving licence",
@@ -89,6 +98,15 @@ export const kannadaOffers: Record<OffersCopyKey, string> = {
   "offer.detailsConfirmed": "ಸೇವೆಯ ವಿವರಗಳು: {confirmed}",
   "offer.soldBy": "ಮಾರುವವರು",
   "offer.rentedBy": "ಬಾಡಿಗೆಗೆ ಕೊಡುವವರು",
+  "results.rental.noHome": "ಹತ್ತಿರದಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಪಿಜಿ ಅಥವಾ ಬಾಡಿಗೆ ವ್ಯಾಪಾರ ಇಲ್ಲ",
+  "results.rental.noItem": "ಹತ್ತಿರದಲ್ಲಿ “{category}” ವರ್ಗದ ವ್ಯಾಪಾರ ಇನ್ನೂ ಇಲ್ಲ",
+  "results.rental.looked": "ನಾವು {km} ಕಿ.ಮೀ ಒಳಗೆ ಹುಡುಕಿದೆವು.",
+  "results.rental.homeNote":
+    `${BRAND_NAME} ಪಿಜಿ, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಸರ್ವೀಸ್ ಅಪಾರ್ಟ್‌ಮೆಂಟ್‌ನಂತಹ ವ್ಯಾಪಾರಗಳನ್ನು ತೋರಿಸುತ್ತದೆ. ` +
+    "ಬಿಡಿ ಮನೆ ಅಥವಾ ಕೋಣೆಗಳನ್ನು ತೋರಿಸುವುದಿಲ್ಲ.",
+  "results.rental.homeFound":
+    "ಪಿಜಿ, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಸರ್ವೀಸ್ ಅಪಾರ್ಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ. " +
+    `${BRAND_NAME} ಬಿಡಿ ಮನೆ ಅಥವಾ ಕೋಣೆಗಳನ್ನು ತೋರಿಸುವುದಿಲ್ಲ.`,
   "card.rental.atLeast": "ಕನಿಷ್ಠ {time}",
   "card.rental.bring": "ತನ್ನಿ: {papers}",
   "card.rental.DRIVING_LICENCE": "ಚಾಲನಾ ಪರವಾನಗಿ",

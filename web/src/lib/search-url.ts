@@ -57,6 +57,19 @@ export type SearchState = {
   sort: SearchSort;
 };
 
+/** Whether a filter may be why nothing is found; how far to look and the order never are. */
+export function hasFilter(state: SearchState): boolean {
+  return (
+    state.categoryId !== null ||
+    state.priceTypes.length > 0 ||
+    state.minPriceInr !== null ||
+    state.maxPriceInr !== null ||
+    state.minRating !== null ||
+    state.verifiedOnly ||
+    state.openNow
+  );
+}
+
 export const EMPTY_SEARCH: SearchState = {
   q: "",
   queryPlace: null,

@@ -28,17 +28,26 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         var place = TakePlace(scan, placeChoice);
         RemoveFillerPhrases(scan);
         var phrases = KeywordFinder.Find(scan);
-        var (categories, categorySuggestion) = ChooseCategories(scan, phrases);
+        var normalized = string.Join(' ', phrases.Select(phrase => phrase.Keyword.Text));
+        var rental = RentalFinder.Find(scan);
+        if (rental.Rental is not null)
+        {
+            // "bike on rent" searches for "bike", among who rents them out (ST-113 design §3).
+            foreach (var words in rental.Words) scan.Take(words);
+            phrases = KeywordFinder.Find(scan);
+        }
+        var (categories, categorySuggestion) = ChooseCategories(scan, phrases, rental);
         var brand = phrases.Select(phrase => phrase.Brand).FirstOrDefault(phraseBrand => phraseBrand is not null);
         var (intent, intentConfidence) = IntentRules.Of(categories, brand, phrases, scan);
         return new QueryInterpretation
         {
             Raw = raw,
-            Normalized = string.Join(' ', phrases.Select(phrase => phrase.Keyword.Text)),
+            Normalized = normalized,
             DetectedLocale = LocaleOf(scan),
             Keywords = phrases.Select(phrase => phrase.Keyword).ToList(),
             Categories = categories,
             CategorySuggestion = categorySuggestion,
+            Rental = rental.Rental,
             Location = place.Applied,
             LocationSuggestion = place.Offered,
             PlaceChoice = place.ChoiceEffect,
@@ -100,18 +109,22 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
 
     /// <summary>
     /// SRCH-03.2, SRCH-03.3: categories at or above the threshold are applied, the best first. When none is, the best
-    /// one above the suggestion threshold is offered as "Did you mean …?" and never applied.
+    /// one above the suggestion threshold is offered as "Did you mean …?" and never applied. A rented item's categories
+    /// are the only ones (ST-113); and with a rental word nothing else is guessed at, as "house on rent" resembles
+    /// "housekeeping".
     /// </summary>
     private static (IReadOnlyList<InterpretedCategory> Applied, InterpretedCategory? Suggested) ChooseCategories(
-        QueryScan scan, IReadOnlyList<KeywordPhrase> phrases)
+        QueryScan scan, IReadOnlyList<KeywordPhrase> phrases, RentalReading rental)
     {
-        var candidates = CategoryFinder.Find(scan, phrases);
+        var candidates = rental.Rental is null ? CategoryFinder.Find(scan, phrases) : rental.Categories;
         var applied = candidates.Where(candidate => candidate.Category.Confidence >= scan.Options.MinConfidence)
             .ToList();
         var suggestion = applied.Count > 0
             ? null
-            : candidates.FirstOrDefault(candidate =>
-                candidate.Category.Confidence >= scan.Options.MinSuggestionConfidence);
+            : rental.Words.Count > 0
+                ? rental.Suggestion
+                : candidates.FirstOrDefault(candidate =>
+                    candidate.Category.Confidence >= scan.Options.MinSuggestionConfidence);
         foreach (var candidate in applied.Append(suggestion).OfType<CategoryCandidate>())
             scan.NoteMatchedLocale(candidate.Locale);
         return (applied.Select(candidate => candidate.Category).ToList(), suggestion?.Category);

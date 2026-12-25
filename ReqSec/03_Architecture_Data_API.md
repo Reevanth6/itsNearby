@@ -639,9 +639,15 @@ CREATE TABLE taxonomy.attribute_definitions (
 
 CREATE TABLE taxonomy.search_synonyms (
   id uuid PRIMARY KEY, locale text NOT NULL, term_normalized text NOT NULL, expands_to text[] NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER')), is_active boolean NOT NULL DEFAULT true, [std]);
--- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006)
+  kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER','RENTAL')), is_active boolean NOT NULL DEFAULT true, [std]);
+-- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006); RENTAL: "on rent" (5c; migration 0073)
 CREATE UNIQUE INDEX ux_synonym ON taxonomy.search_synonyms(locale, term_normalized, kind);
+
+CREATE TABLE taxonomy.category_rented_items (     -- ST-113: what people ask to rent from a category (01 §3.2 5c)
+  id uuid PRIMARY KEY, category_id uuid NOT NULL REFERENCES taxonomy.categories(id),
+  locale text NOT NULL CHECK (locale IN ('en','kn','kn-Latn','mixed')), term_normalized text NOT NULL,
+  is_home boolean NOT NULL DEFAULT false,         -- a house, flat or room: never listed one by one (08 §5 Q5)
+  is_active boolean NOT NULL DEFAULT true, [std], UNIQUE (category_id, locale, term_normalized));
 
 CREATE TABLE taxonomy.freshness_policies (        -- CAT-07, OD-07
   id uuid PRIMARY KEY, category_id uuid REFERENCES taxonomy.categories(id),  -- null = global default
@@ -1466,7 +1472,8 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 { "query": { "raw":"tap repair near Whitefield", "normalized":"tap repair", "detectedLocale":"en",
              "interpretedLocation": { "localityId":"…", "name":"Whitefield", "source":"QUERY_TEXT", "confidence":0.92 },
              "interpretedCategory": { "id":"…", "name":"Plumbing", "confidence":0.81 },
-             "didYouMean": null, "uncertain": false },
+             "didYouMean": null, "uncertain": false,
+             "rental": "ITEM|HOME" },   // only when the query asks to rent something (ST-113, DEC-090)
   "location": { "origin": {"lat":12.969,"lon":77.750}, "originSource":"QUERY_TEXT|DEVICE|MANUAL|SAVED",
                 "radiusKm":10, "radiusExpandedFromKm":5, "autoExpanded":true },
   "results": [ ResultCard ], "nextCursor":"…", "searchStateId":"…",

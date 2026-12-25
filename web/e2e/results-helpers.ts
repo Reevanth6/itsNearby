@@ -37,12 +37,14 @@ type Script = {
   didYouMean?: (url: URL) => unknown;
   /** The place the API took from the words (SRCH-03.1). */
   interpretedLocation?: (url: URL) => unknown;
+  /** What it asks to rent, and the category that rents it out (ST-113). */
+  rental?: { rental: "HOME" | "ITEM"; interpretedCategory: { id: string; name: string } };
 };
 
 /** Answers searches with numbered offers, page by page, and records what was asked. */
 export async function scriptApi(page: Page, script: Script = {}) {
   const { total = 60, refuse, area = null, localities = [] } = script;
-  const { didYouMean = () => null, interpretedLocation = () => null } = script;
+  const { didYouMean = () => null, interpretedLocation = () => null, rental = {} } = script;
   const asked: URL[] = [];
   await page.route(`${API}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -69,7 +71,11 @@ export async function scriptApi(page: Page, script: Script = {}) {
     return route.fulfill({
       headers,
       json: {
-        query: { interpretedLocation: interpretedLocation(url), didYouMean: didYouMean(url) },
+        query: {
+          interpretedLocation: interpretedLocation(url),
+          didYouMean: didYouMean(url),
+          ...rental,
+        },
         location: { radiusKm: Number(url.searchParams.get("radiusKm") ?? 5) },
         results: Array.from({ length: to - from }, (_, index) => offer(q, from + index + 1)),
         nextCursor: to < total ? String(to) : null,
