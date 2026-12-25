@@ -30,6 +30,9 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/verification-api", () => api);
 
+const staff = vi.hoisted(() => ({ mayActAsPlatformAdmin: vi.fn<() => Promise<boolean>>() }));
+vi.mock("@/lib/enforcement-api", () => staff);
+
 const moderator: Session = {
   status: "signed-in",
   user: { id: "user-1", phoneMasked: "+91******0001", displayName: null, preferredLocale: "en" },
@@ -37,6 +40,7 @@ const moderator: Session = {
 
 beforeEach(() => {
   auth.session = moderator;
+  staff.mayActAsPlatformAdmin.mockReset().mockResolvedValue(true);
   api.readCase.mockReset().mockResolvedValue({ status: "done", value: aCase() });
   api.takeCase.mockReset().mockResolvedValue({ status: "done", value: summaryItem });
   api.decide.mockReset().mockResolvedValue({ status: "done", value: aCase() });
@@ -246,10 +250,14 @@ describe("VerificationCasePage", () => {
   it("offers the appeal decisions on an appeal", async () => {
     api.readCase.mockResolvedValue({
       status: "done",
-      value: aCase((found) => (found.case.queue = "APPEAL")),
+      value: aCase((found) => {
+        found.case.queue = "APPEAL";
+        found.claim.status = "APPEALED";
+      }),
     });
     await renderPage();
     expect(screen.getByLabelText("Deny the appeal")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Approve")).toBeNull();
   });
 
   it("offers no action on a closed case", async () => {

@@ -1559,3 +1559,17 @@ developer got wrong, and the check that would have caught it.
   sleep it failed 40 times of 40)*
 - **A fix for one state of a thing is tried in all its states.** Check: list the states the API can send, and a test for each on the
   page that was fixed. *(BUG-033: BUG-026's fix covered open claims, and a rejected one still read "Not submitted")*
+- **What a page offers follows the state the API checks, field for field.** Check: find the API's rule (`isOnAppeal != (status ==
+  Appealed)`) and read the same field; then walk each state that leads on. *(BUG-031: the page read the queue, which stays
+  "Appeal" after the appeal is over)*
+- **Before a page asks who may do something, look for the hook that already asks.** Check: grep the API function's callers; the hook
+  forgets the last person's answer and has its test. *(architect hook on BUG-034, f2e46441: a second one didn't)*
+- **A renamed function's own comment is part of the rename.** Check: after a rename, read the comment above the declaration;
+  it must say what every caller now uses it for. *(architect hook on 157c2518: "may suspend and lock" above a hook that
+  also decides who takes a case)*
+- **After a merge, a test file split off on the branch gets what main gave the original.** Check: `git diff <old base> origin/main --`
+  the file it was split from, and copy each new fake; and read a run's exit code, not only "N passed". *(BUG-031 branch and
+  ST-111, 2026-12-25: 4,535 tests passed, but 13 unhandled errors from `Overview.verification.test.tsx` failed the run)*
+- **Stored JSON that a shared page reads is checked, never assumed.** Check: a test gives the reader each key missing, of
+  another type and out of range, and the page still answers. *(architect hook on ST-112, 137d0650: one rental with half a
+  shortest rental would have failed a whole search page)*

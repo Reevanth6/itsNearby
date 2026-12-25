@@ -20,7 +20,8 @@ public sealed class OfferContractTests
     private static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web);
 
     [Theory]
-    [InlineData(typeof(OfferCard), "Id,Title,CategoryId,Brand,Model,Price,Stock,ValidUntil,Images,Slug")]
+    [InlineData(typeof(OfferCard), "Id,Title,CategoryId,Brand,Model,Price,Stock,ValidUntil,Images,Slug,"
+        + "Availability")]
     [InlineData(typeof(OfferCardPrice), "Type,Amount,MaxAmount,Unit,MinHours,Currency,ConfirmedAt,Freshness")]
     [InlineData(typeof(OfferCardStock), "Status,ConfirmedAt,Freshness")]
     [InlineData(typeof(OfferDetailDto), "Id,Title,CategoryId,Brand,Model,Price,Stock,ValidUntil,Images,Description,"

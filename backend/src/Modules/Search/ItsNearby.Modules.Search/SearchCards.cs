@@ -148,9 +148,14 @@ internal static class SearchCards
             Stock = candidate.StockStatus is { } stockStatus
                 ? new CardStock(stockStatus, AsUtc(candidate.StockConfirmedAt), FreshnessLabels.Of(stockFreshness))
                 : null,
-            AvailabilityConfirmed = SearchRanker.IsAvailabilityConfirmed(candidate, stockFreshness)
+            AvailabilityConfirmed = SearchRanker.IsAvailabilityConfirmed(candidate, stockFreshness),
+            Rental = context.Rentals?.GetValueOrDefault(candidate.Id) is { } rental ? RentalOf(rental) : null
         };
     }
+
+    private static CardRental RentalOf(RentalCard rental) =>
+        new(rental.Availability.State, rental.Availability.AvailableFrom, rental.Availability.ConfirmedAt,
+            rental.Minimum, rental.MinimumPeriod, rental.Papers);
 
     /// <summary>
     /// A QUOTE has no number at all (01 §5.2); the other types take the page's price details when the document still
@@ -188,4 +193,8 @@ internal static class SearchCards
 /// offers' price details (none when a page has no offers).
 /// </summary>
 internal sealed record CardContext(string Lang, QueryVocabulary Vocabulary, DateTimeOffset RankedAt,
-    IReadOnlyDictionary<Guid, OfferPriceDetails>? OfferPrices = null);
+    IReadOnlyDictionary<Guid, OfferPriceDetails>? OfferPrices = null)
+{
+    /// <summary>The page's rentals (ST-112), as Catalog has them now; null when none was asked for.</summary>
+    public IReadOnlyDictionary<Guid, RentalCard>? Rentals { get; init; }
+}

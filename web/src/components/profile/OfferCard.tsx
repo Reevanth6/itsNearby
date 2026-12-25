@@ -3,6 +3,7 @@ import { format, t, type Locale } from "@/lib/i18n";
 import { offerPath } from "@/lib/offer-path";
 import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
 import type { PublicOffer } from "@/lib/public-offers";
+import { rentalStateText, rentalTone } from "@/lib/rental-text";
 import { dateText, stockText, stockTone } from "@/lib/result-text";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
@@ -53,6 +54,13 @@ export function OfferCard({ ref, locale, offer, branch, now, level }: OfferCardP
           <div className={`state ${stockTone(offer.stock)}`}>
             <StockFact text={stock} stock={offer.stock} locale={locale} now={now} />
           </div>
+        </div>
+      )}
+      {offer.availability !== null && (
+        <div className="result-states">
+          <p className={`state ${rentalTone(offer.availability.state)}`}>
+            {rentalStateText(locale, offer.availability, now)}
+          </p>
         </div>
       )}
       {until !== null && (

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ItsNearby.Modules.Catalog;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
 namespace ItsNearby.UnitTests;
@@ -58,6 +59,38 @@ public sealed class RentalAvailabilityTests
     public void Without_a_confirmation_that_counts_nothing_is_said(string? status)
     {
         Assert.Equal(new RentalAvailabilityDto("NOT_CONFIRMED", null, null, null), Read(status, null, DueDay, Due));
+    }
+
+    [Fact]
+    public void A_search_card_has_only_the_terms_its_shop_gave() // ST-112
+    {
+        var availability = new RentalAvailabilityDto("UNAVAILABLE", null, DueDay, null);
+
+        var none = RentalCards.CardOf(availability, """{"rental_id_proof": false, "rental_deposit": "Two thousand"}""");
+        var all = RentalCards.CardOf(availability, """
+            {"rental_min": 2, "rental_min_period": "DAY", "rental_address_proof": true, "rental_driving_licence": true}
+            """);
+
+        Assert.Equal((availability, null, null), (none.Availability, none.Minimum, none.MinimumPeriod));
+        Assert.Empty(none.Papers);
+        Assert.Equal((2, "DAY"), (all.Minimum, all.MinimumPeriod));
+        Assert.Equal(["DRIVING_LICENCE", "ADDRESS_PROOF"], all.Papers);
+    }
+
+    [Theory]
+    [InlineData("""{"rental_min": 2}""")]
+    [InlineData("""{"rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": "2", "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 2, "rental_min_period": 7}""")]
+    [InlineData("""{"rental_min": 2.5, "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 0, "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 1000, "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 1e400, "rental_min_period": "DAY"}""")]
+    public void A_shortest_rental_that_cant_be_read_is_left_out_and_fails_no_search(string attributes) // ST-112
+    {
+        var card = RentalCards.CardOf(new RentalAvailabilityDto("UNAVAILABLE", null, DueDay, null), attributes);
+
+        Assert.Equal((null, null), (card.Minimum, card.MinimumPeriod));
     }
 
     private static readonly AttributeRule Period =

@@ -11,12 +11,13 @@ import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, PlainHeader, usePageTitle } from "./ProviderParts";
 import { DASHBOARD_PATH, ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
 import { businessPath, isKannadaName, listedName } from "./ProviderShell";
-import { canStartVerification, hasOpenClaim, YourClaims } from "./YourClaims";
+import { canStartVerification, listedClaims, YourClaims } from "./YourClaims";
 
 // `/provider` (ST-053 slices b and f; design §17.3, §27.2, §30 item 5, §30.1 item 8; AC-b1, AC-b2):
-// the person's claims and businesses, read together. One business and no open claim goes straight
-// to it; otherwise "Your claims" comes first, then the businesses, and the way to create or claim
-// one. The chosen id goes only in the URL, never in storage.
+// the person's claims and businesses, read together. One business and no claim to list (open, or
+// turned down and still to be appealed: BUG-033) goes straight to it; otherwise "Your claims" comes
+// first, then the businesses, and the way to create or claim one. The chosen id goes only in the
+// URL, never in storage.
 
 type Reads = { businesses: ProviderOutcome<MyBusiness[]>; claims: ClaimsOutcome<ClaimSummary[]> };
 
@@ -34,7 +35,7 @@ export function ProviderHome() {
     void Promise.all([readMyBusinesses(), listClaims()]).then(([businesses, claims]) => {
       if (!isCurrent) return;
       const isOnlyOne = businesses.status === "found" && businesses.value.length === 1;
-      if (isOnlyOne && claims.status === "found" && !hasOpenClaim(claims.value)) {
+      if (isOnlyOne && claims.status === "found" && listedClaims(claims.value).length === 0) {
         router.replace(businessPath(businesses.value[0].id));
         return;
       }

@@ -2,6 +2,36 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-089 A deleted owner's shop stays listed as unmanaged; the web gets account deletion and data download   (2026-12-25)
+Status: APPROVED (by owner, 2026-12-25: "Yes to all")
+Question: a deleted owner's shop stayed "Verified business" with their phone number, and nobody could take it over (BUG-032); and
+no page deletes an account or downloads its data, though the API does both.
+Decision:
+1. When a verified shop's only owner deletes their account, the shop stays listed, without the person's phone number and the
+   "Verified" badge, marked as not managed by its owner, and the real owner can claim it.
+2. A story for "delete my account" and "download my data", the web first: ST-115.
+3. (2026-12-25, "2", keep it listed) A business run from home, with no public shop, stays listed in the same way, though both design
+   reviews advised removing it: the name and area that stay may be the person's own. The Privacy Notice and ST-115's page say so,
+   and a grievance is the way to have them removed.
+Rationale / citations: ID-05.1, ID-05.2, ID-05.3, D036, V2-LIF-03.1; launch-readiness B4;
+`Skill/tester/references/test-cases/pilot-journeys-2026-12-25.md`.
+Affects: ST-050 (BUG-032), ST-115, the Privacy Notice (C5).
+Revisit when: the lawyer reads the notice (C1, C5).
+
+## DEC-088 Rentals in search: one more line on the card; the order and the filters stay   (2026-12-25)
+Status: APPROVED (by owner)
+Question: ST-112: how do rentals look in results and in a shop's list, and does availability change the order or add a
+filter?
+Decision:
+1. The screens are approved as drawn: the search card with the rent, the availability, and one line with the shortest rental
+   and the papers to bring; the availability of each rental in the shop's list. The deposit stays on the item's page.
+2. A rental that isn't available now keeps its place in the results: someone may be planning ahead, and an owner who forgot
+   to confirm shouldn't disappear. Its label says it (INV-02, INV-06).
+3. No "Available now" filter for now: with few rental shops it would often answer with nothing.
+Rationale / citations: owner, 2026-12-25: "Agree with all your decisions".
+Affects: ST-112; SRCH-04, SRCH-08.
+Revisit when: enough rental shops are listed that a filter would find something in most areas.
+
 ## DEC-087 Signed-in people have a request limit of their own; visitors keep theirs   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes, Merge & proceed", to "Signed-in people would get their own, more generous limit,
 and visitors would stay protected against misuse"); the numbers are provisional

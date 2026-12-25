@@ -11,8 +11,8 @@ Last updated: 2026-12-23
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 2 | 3 | 1 |
-| S3 minor | 10 | 9 | 5 |
+| S2 major | 1 | 4 | 1 |
+| S3 minor | 8 | 11 | 5 |
 | S4 cosmetic | 0 | 4 | 0 |
 
 ## Lifecycle
@@ -37,17 +37,17 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | NEW | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
-| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | NEW | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
+| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
+| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | FIXED | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | |
 | BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | NEW | ST-050 | ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
-| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | NEW | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
+| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | FIXED | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031) | |
 | BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | FIXED | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | |
 | BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
 | BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
 | BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | FIXED | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `ProviderShell.refresh.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | |
-| BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | FIXED | ST-053 | J03, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.test.tsx` (BUG-026) | |
+| BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | FIXED | ST-053 | J03, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.verification.test.tsx` (BUG-026) | |
 | BUG-025 | "Localities you serve" refuses every locality, and doesn't say which | S2 | FIXED | ST-051 | PROV-04, J06, SQ-8, DEC-014 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.area.test.tsx` (BUG-025), `branch-settings-form.test.ts` | |
-| BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | FIXED | ST-053 | J03, J04, PROV-03 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.test.tsx` (BUG-024) | |
+| BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | FIXED | ST-053 | J03, J04, PROV-03 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.verification.test.tsx` (BUG-024) | |
 | BUG-023 | A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time | S3 | FIXED | ST-042 (found in ST-066) | DEC-041, INV-06 | 2026-12-23, web main 5b950e20 (architect and security design review of ST-066) | branch fix/bug-023-guest-read-age | `web/src/lib/server-api.test.ts::is read again, once, before the first visitor sees it`, `::says not found at once for what was removed meanwhile`, `::is unavailable, never old, when the API doesn't answer` | |
 | BUG-022 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | FIXED | ST-093 (code of ST-050/ST-053) | CS-45 | 2026-12-22, main 9cc4bb0a (architect design review of ST-093) | | | |
 | BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | FIXED | ST-053 | ST-060 S-13, S-14 (`OfferAccess.cs:67`) | 2026-12-22, web main a03ae976 (architect review of the e2 plan, D-E2-1) | branch st-053-slice-e2 | `catalog-rules.test.ts::lets a draft's creator write, never publish, on its unverified business`, `::offers a draft's creator the confirms and the stock save (BUG-021)`, `CatalogPage.actions.test.tsx::offers a draft's creator the confirms and says its offers stay drafts` | |
@@ -98,7 +98,7 @@ Verification: <date, client, result>
 
 ### BUG-034: A moderator can take an appeal or a high-risk case that only a platform admin may decide
 
-Severity: S3        Status: NEW        Story: ST-052
+Severity: S3        Status: FIXED        Story: ST-052
 
 - **IDs violated:** J10, API-90.4
 - **Role / language / client:** moderator / en / web
@@ -106,10 +106,12 @@ Severity: S3        Status: NEW        Story: ST-052
 - **Expected:** The page says that a platform admin decides it, and offers no decision.
 - **Actual:** Taking it works and the whole form is offered; only sending it answers "You don't have the role for this". The case then stays with the moderator until someone takes it over.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+- **Fix:** PR #219: in the queues of platform admins the page tells a moderator so and offers nothing.
+- **Regression test:** web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034)
 
 ### BUG-033: After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal
 
-Severity: S3        Status: NEW        Story: ST-053
+Severity: S3        Status: FIXED        Story: ST-053
 
 - **IDs violated:** J03, PROV-03.2, SCR-WP
 - **Role / language / client:** owner with one business / en / web
@@ -117,6 +119,8 @@ Severity: S3        Status: NEW        Story: ST-053
 - **Expected:** That the claim wasn't approved, and that it can be appealed until a date.
 - **Actual:** Home goes straight to the overview, past "Your claims", which would list it. The overview says "Verify your business" and "Not submitted for verification yet."; only "See your claim" leads to the decision. The fix of BUG-026 covers open claims only.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+- **Fix:** PR #219: home lists a claim that can be appealed, and the overview says the newest claim's state and leads to the appeal.
+- **Regression test:** web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033)
 
 ### BUG-032: A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over
 
@@ -131,7 +135,7 @@ Severity: S2        Status: NEW        Story: ST-050
 
 ### BUG-031: A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny
 
-Severity: S2        Status: NEW        Story: ST-052
+Severity: S2        Status: FIXED        Story: ST-052
 
 - **IDs violated:** J03, J10, PROV-03.2, API-90.4
 - **Role / language / client:** platform admin / en / web
@@ -139,6 +143,8 @@ Severity: S2        Status: NEW        Story: ST-052
 - **Expected:** The claim is reviewed again, so the page offers Approve, Reject and Ask for more information (ST-052: "uphold sends the claim back to IN_REVIEW in the APPEAL queue").
 - **Actual:** It still offers Uphold and Deny, which the API now refuses (422 `invalid_state_transition`). No page can finish the case. The API does take the approval. The page goes by the case's queue (`APPEAL`), not the claim's status (`APPEALED`): `admin/verification/[caseId]/page.tsx`, `isAppeal`.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+- **Fix:** PR #219: the page goes by the claim's state, not the case's queue.
+- **Regression test:** web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031)
 
 ### BUG-030: A signed-in owner is refused "Too many requests" after half a minute of ordinary use
 
@@ -204,7 +210,7 @@ Severity: S3        Status: FIXED        Story: ST-053
 - **Actual:** "Not submitted for verification yet.", above a link to a claim that says "Submitted – waiting for review". The backend never sets the business to PENDING while a claim is open, so that line is never shown.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
 - **Fix:** PR #211: the overview says where the open claim stands.
-- **Regression test:** web `Overview.test.tsx` (BUG-026)
+- **Regression test:** web `Overview.verification.test.tsx` (BUG-026)
 
 ### BUG-025: "Localities you serve" refuses every locality, and doesn't say which
 
@@ -230,7 +236,7 @@ Severity: S2        Status: FIXED        Story: ST-053
 - **Actual:** `/provider` sends a person with one business and no open claim straight to its overview, past the list that holds the link. The overview says "Nothing needs your attention" and "Not submitted for verification yet.", and no page of the business links to verification. The same holds after a claim is withdrawn, by the same code (read, not tried). The only way through is to add a business again and claim the one it finds.
 - **Found:** 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`)
 - **Fix:** PR #211: ST-053's overview offers verification in "Needs your attention", for the person who made the draft and has no open claim on it.
-- **Regression test:** web `Overview.test.tsx` (BUG-024)
+- **Regression test:** web `Overview.verification.test.tsx` (BUG-024)
 
 ### BUG-023: A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time
 Severity: S3        Status: FIXED (branch fix/bug-023-guest-read-age)        Story: ST-042 (found in ST-066)

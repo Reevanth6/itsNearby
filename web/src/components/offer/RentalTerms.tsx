@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { t, type Locale } from "@/lib/i18n";
 import type { OfferDetail } from "@/lib/offer-detail";
-import { isRentPeriod, RENTAL_PAPERS, RENTAL_TERMS } from "@/lib/rental";
+import { RENTAL_PAPERS, RENTAL_TERMS } from "@/lib/rental";
+import { rentalTimeText } from "@/lib/rental-text";
 
 // A rental's terms on its page (ST-110, RENT-02): the shortest rental, the deposit, and what to
 // bring. The provider's own texts are isolated. Nothing is booked or paid here (INV-01).
@@ -54,14 +55,10 @@ function Term({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** "1 day", "2 weeks"; null without a whole number and a period we know. */
-export function shortestRentalText(locale: Locale, attributes: Attributes): string | null {
-  const count = Number(attributes.get(RENTAL_TERMS.minimum));
-  const unit = attributes.get(RENTAL_TERMS.minimumPeriod)?.toLowerCase() ?? "";
-  if (!Number.isInteger(count) || count < 1 || !isRentPeriod(unit)) return null;
-  return new Intl.NumberFormat(locale === "kn" ? "kn-IN" : "en-IN", {
-    style: "unit",
-    unit,
-    unitDisplay: "long",
-  }).format(count);
-}
+/** Its shortest rental in words; null when it has none we can read. */
+export const shortestRentalText = (locale: Locale, attributes: Attributes): string | null =>
+  rentalTimeText(
+    locale,
+    Number(attributes.get(RENTAL_TERMS.minimum)),
+    attributes.get(RENTAL_TERMS.minimumPeriod) ?? "",
+  );

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
@@ -29,17 +29,6 @@ public static class RentalStates
 
 /// <summary>An availability as stored, with its confirmation where that counts (S-9), else null.</summary>
 public sealed record RentalFact(string? Status, DateOnly? AvailableFrom, DateTimeOffset? ConfirmedAt);
-
-/// <summary>A rental's availability in an answer: guests and owners read the same state.</summary>
-/// <param name="State">One of <see cref="RentalStatuses"/> or <see cref="RentalStates"/>.</param>
-/// <param name="AvailableFrom">With <c>FROM_DATE</c> and <c>DUE_BACK</c>: the date, in India.</param>
-/// <param name="ConfirmedAt">When the owner last said it.</param>
-/// <param name="CurrentUntil">With <c>AVAILABLE</c>: when it stops being current.</param>
-public sealed record RentalAvailabilityDto(
-    string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? AvailableFrom,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ConfirmedAt,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CurrentUntil);
 
 /// <summary>The availability an API-50.6 AVAILABILITY confirmation carries, as sent.</summary>
 public sealed record RentalChange(string? Status, DateOnly? AvailableFrom);

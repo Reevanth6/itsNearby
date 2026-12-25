@@ -104,3 +104,23 @@ describe("what a business sells, on its profile", () => {
     expect(screen.getByRole("link", { name: /^ಎಲ್ಲವನ್ನೂ ನೋಡಿ/ })).toBeVisible();
   });
 });
+
+describe("a rental in the shop's list (ST-112)", () => {
+  it("says whether it can be had, beside its rent; no other item does", () => {
+    const price = { type: "FIXED", amount: 400, unit: "day", currency: "INR", freshness: "FRESH" };
+    show([
+      apiOffer({
+        id: "a",
+        title: "Activa",
+        price,
+        stock: null,
+        availability: { state: "AVAILABLE" },
+      }),
+      apiOffer({ id: "b", title: "Fan" }),
+    ]);
+    const [activa, fan] = screen.getAllByRole("listitem");
+    expect(within(activa!).getByText("Available now")).toHaveClass("state", "good");
+    expect(activa).toHaveTextContent("₹400 / day");
+    expect(fan).not.toHaveTextContent(/vailab/);
+  });
+});

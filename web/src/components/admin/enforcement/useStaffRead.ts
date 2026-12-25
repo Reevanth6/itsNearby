@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { restoreSession, useSession } from "@/lib/auth";
-import { mayEnforce, type EnforcementOutcome } from "@/lib/enforcement-api";
+import { mayActAsPlatformAdmin, type EnforcementOutcome } from "@/lib/enforcement-api";
 
 /**
  * One thing a staff page reads by its id (ST-081 slice 3). A reload keeps what is shown until the
@@ -51,15 +51,18 @@ export function useStaffRead<T>(id: string, read: (id: string) => Promise<Enforc
   return { session, loaded, isStale, reload: () => setReloads((count) => count + 1) };
 }
 
-/** Whether the signed-in person may suspend and lock; null until it is known (UX-AD-02). */
-export function useMayEnforce(): boolean | null {
+/**
+ * Whether the signed-in person may act as a platform admin (suspend, lock, decide the admins'
+ * cases); null until it is known (UX-AD-02, API-90.4).
+ */
+export function useMayActAsPlatformAdmin(): boolean | null {
   const userId = useSession().user?.id ?? null;
   const [may, setMay] = useState<boolean | null>(null);
   useEffect(() => {
     setMay(null);
     if (userId === null) return;
     let isCurrent = true;
-    void mayEnforce().then((next) => {
+    void mayActAsPlatformAdmin().then((next) => {
       if (isCurrent) setMay(next);
     });
     return () => {
