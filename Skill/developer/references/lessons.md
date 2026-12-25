@@ -1554,3 +1554,5 @@ developer got wrong, and the check that would have caught it.
 - **What bash unsets when a coprocess ends is copied before the coprocess can end.** Check: put `sleep 0.2` after the line that
   lets it finish, and run the test. *(#214's perf job, 2026-12-25: `quick_PID` was read after the line that ended it; with the
   sleep it failed 40 times of 40)*
+- **A fix for one state of a thing is tried in all its states.** Check: list the states the API can send, and a test for each on the
+  page that was fixed. *(BUG-033: BUG-026's fix covered open claims, and a rejected one still read "Not submitted")*
