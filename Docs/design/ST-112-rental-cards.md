@@ -32,7 +32,18 @@ filter (DEC-088).
 RENT-06 also names the registrations a category requires. No rental category requires one yet: those rules, and showing them
 on the profile, are ST-064's, after the lawyer's review (C1).
 
-## 5. Rolling deploy
+## 5. Android (added on 2026-12-25)
+
+The first pull request (#218) built the web's cards only, while the backlog said `IN_TEST`. Android's search card now says
+the same (`rental_text.dart`), with two things of its own:
+
+- **The price has its unit** ("₹400 / day"), for every offer. Android showed "₹400", which for a rental reads as a price.
+- **A page kept for offline** (up to 24 hours, OD-13) shows "Availability not recently confirmed" for every rental: what was
+  true when it was kept may have ended (INV-06). What the shop asks for stays.
+
+A shop's list of offers isn't on Android yet; that is ST-066's.
+
+## 6. Rolling deploy
 
 No migration. `rental` on a search card and `availability` on a shop's list are new optional fields: an older web ignores
 them, and the new web reads their absence as "no rental line".

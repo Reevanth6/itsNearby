@@ -19,6 +19,7 @@ ResultCard _card({
   CardStock? stock,
   bool isVerifiedProvider = false,
   bool isManaged = true,
+  CardRental? rental,
 }) => ResultCard(
   key: 'k',
   kind: kind,
@@ -32,10 +33,15 @@ ResultCard _card({
   coversYourArea: coversYourArea,
   price: price,
   stock: stock,
+  rental: rental,
 );
 
-CardPrice _price(PriceType type, {num? amount, Freshness freshness = Freshness.fresh}) =>
-    CardPrice(type: type, amountInr: amount, confirmedAt: null, freshness: freshness);
+CardPrice _price(
+  PriceType type, {
+  num? amount,
+  Freshness freshness = Freshness.fresh,
+  String? unit,
+}) => CardPrice(type: type, amountInr: amount, confirmedAt: null, freshness: freshness, unit: unit);
 
 CardStock _stock(StockStatus status, {Freshness freshness = Freshness.fresh}) =>
     CardStock(status: status, confirmedAt: null, freshness: freshness);
@@ -79,6 +85,12 @@ void main() {
     expect(priceText(_en, _price(PriceType.startingAt, amount: 499.5)), 'Starting at ₹499.5');
     expect(priceText(_en, _price(PriceType.hourly, amount: 300)), '₹300/hour');
     expect(priceText(_en, _price(PriceType.quote)), 'Price on enquiry');
+    // ST-112: "₹400" for a scooter would read as its price, not a day's rent (08 G-1).
+    expect(priceText(_en, _price(PriceType.fixed, amount: 400, unit: 'day')), '₹400 / day');
+    expect(
+      priceText(_en, _price(PriceType.startingAt, amount: 650, unit: 'month')),
+      'Starting at ₹650 / month',
+    );
     expect(priceText(_kn, _price(PriceType.startingAt, amount: 1000)), '₹1,000 ರಿಂದ ಆರಂಭ');
   });
 
@@ -131,6 +143,17 @@ void main() {
       ['Provider confirmed', 'Verified business'],
     );
     expect(trustLabels(_en, _card(stock: _stock(StockStatus.inStock))), ['Provider confirmed']);
+    // DEC-088: beside "Not available for now" it would say the opposite.
+    expect(
+      trustLabels(
+        _en,
+        _card(
+          price: _price(PriceType.fixed, amount: 400),
+          rental: const CardRental(state: RentalState.unavailable),
+        ),
+      ),
+      isEmpty,
+    );
     expect(
       trustLabels(
         _en,
