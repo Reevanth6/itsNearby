@@ -111,8 +111,16 @@ describe("one product or service", () => {
       returnPath: `/en${canonical}`,
       locationType: "STOREFRONT",
       isPermanentlyClosed: false,
+      hasPhone: true,
       pendingAction: "call",
     });
+  });
+
+  it("asks nobody to sign in for a number the business doesn't have (BUG-035)", async () => {
+    branchIs({ hasPhone: false });
+    await show();
+
+    expect(actions[0]).toMatchObject({ hasPhone: false });
   });
 
   it("AC-16: a class has its batches, for information, and when its details were confirmed", async () => {

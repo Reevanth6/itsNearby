@@ -30,7 +30,8 @@ internal sealed class TestBranchCards : IBranchCardSource
         IReadOnlyDictionary<Guid, BranchCard> cards = request.BranchIds.Where(id => !NotPublic.Contains(id))
             .ToDictionary(id => id, id => CardOf(id) with
             {
-                PrimaryPhone = request.IncludePrimaryPhones ? PrimaryPhone : null
+                PrimaryPhone = request.IncludePrimaryPhones ? PrimaryPhone : null,
+                HasPhone = PrimaryPhone is not null
             });
         return Task.FromResult(cards);
     }

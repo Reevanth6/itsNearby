@@ -59,6 +59,15 @@ describe("a card's link to its profile (UX-WEB-02)", () => {
 });
 
 describe("a guest's card actions (ADR-12, ID-01.1)", () => {
+  it("offers Directions alone when the business has no number (BUG-035)", () => {
+    show(offerCard({ ...guest, hasPhone: false, name: "Sharma Hardware" }));
+
+    expect(screen.queryByRole("link", { name: /Sign in to call/ })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Directions Sharma Hardware, sign in first" }),
+    ).toBeInTheDocument();
+  });
+
   it("signs in and comes back to the profile with the action, showing no phone", () => {
     const card = show(offerCard({ ...guest, name: "Sharma Hardware", slug: "sharma-hardware" }));
     const profile = `/en/b/sharma-hardware-${offerBranch}`;

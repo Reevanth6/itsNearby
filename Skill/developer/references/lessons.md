@@ -1589,3 +1589,8 @@ developer got wrong, and the check that would have caught it.
   *(BUG-032, A-2: a first approval would have made a new shop's prices unconfirmed)*
 - **A status that two modules compare is a constant in the owner's contracts.** Check: grep the literal in the other modules.
   *(architect hook on 14cdbe4a: "UNMANAGED" was written out in Identity)*
+- **A new state of a thing is walked through every page that shows it.** Check: open each page and card for it as a guest and signed
+  in, on the real stack, before the pull request. *(BUG-035: a shop without a phone, new with BUG-032, still asked guests to sign
+  in to call)*
+- **What one caller isn't given is null, not absent.** Check: before a rule reads a field, find who fills it and for whom.
+  *(BUG-035: `PrimaryPhone` isn't read for a guest, so "has a phone" from it would have been no for every shop)*

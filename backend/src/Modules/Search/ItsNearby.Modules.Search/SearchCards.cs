@@ -100,6 +100,7 @@ internal static class SearchCards
                 ? new ResultCardLiveStatus(live.Status, live.SetAt, live.ExpiresAt, live.IsCurrent)
                 : null,
             ContactAccess = mayViewContacts ? ContactAccessAvailable : ContactAccessSignInRequired,
+            HasPhone = branch.HasPhone,
             PrimaryPhone = mayViewContacts ? branch.PrimaryPhone : null,
             DirectionsAvailable = mayViewContacts && branch.LocationType != SearchDocumentValues.ServiceAreaOnly
         };

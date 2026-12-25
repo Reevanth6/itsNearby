@@ -84,6 +84,7 @@ export default async function OfferPage({ params, searchParams }: OfferPageProps
             returnPath={`/${locale}${pagePath}`}
             locationType={branch.locationType}
             isPermanentlyClosed={!isForSale(branch)}
+            hasPhone={branch.hasPhone !== false}
             pendingAction={action}
           />
         }

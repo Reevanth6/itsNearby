@@ -81,6 +81,9 @@ public sealed class ProfileStore(IDbConnectionFactory database)
 
         SELECT kind, radius_m AS radiusM, locality_ids AS localityIds
         FROM provider.service_areas WHERE branch_id = @branchId ORDER BY created_at, id;
+
+        SELECT EXISTS (SELECT 1 FROM provider.branch_contacts
+                       WHERE branch_id = @branchId AND kind = 'PHONE' AND is_public);
         """;
 
     // API-21.0: only for a caller who passed the default policy (the preview's caller always has). Read only when the
@@ -162,6 +165,7 @@ public sealed class ProfileStore(IDbConnectionFactory database)
             (await results.ReadAsync<SpecialHoursRow>()).ToList(),
             await results.ReadSingleOrDefaultAsync<LiveStatusRow>(),
             (await results.ReadAsync<ServiceAreaRow>()).ToList(),
+            await results.ReadSingleAsync<bool>(),
             includeContacts ? (await results.ReadAsync<ContactRow>()).ToList() : null);
 
     public async Task<BusinessProfileRows?> ReadBusinessAsync(Guid businessId, DateOnly today, CancellationToken ct)

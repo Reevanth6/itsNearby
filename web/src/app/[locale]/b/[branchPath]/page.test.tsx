@@ -146,8 +146,16 @@ describe("branch profile page", () => {
       returnPath: `/kn/b/${canonical}`,
       locationType: "STOREFRONT",
       isPermanentlyClosed: false,
+      hasPhone: true,
       pendingAction: "directions",
     });
+  });
+
+  it("tells the contact actions a branch has no number (BUG-035)", async () => {
+    getPublicBranch.mockResolvedValue({ status: "found", value: storefront({ hasPhone: false }) });
+    await renderProfile("en");
+
+    expect(contactActionsProps()).toMatchObject({ hasPhone: false });
   });
 
   it("tells the contact actions a branch is permanently closed (SCR-MC-07)", async () => {

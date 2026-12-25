@@ -33,19 +33,21 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
   if (contact.access === "SIGN_IN_REQUIRED") {
     return (
       <div className="card-actions">
-        <SignInLink
-          locale={locale}
-          className="action"
-          returnTo={`${profileHref}?action=call`}
-          title={format(t(locale, "signin.toCall"), { name: card.name })}
-        >
-          <ActionName
+        {contact.hasPhone && (
+          <SignInLink
             locale={locale}
-            icon="phone"
-            copyKey="profile.signInToCall"
-            name={card.name}
-          />
-        </SignInLink>
+            className="action"
+            returnTo={`${profileHref}?action=call`}
+            title={format(t(locale, "signin.toCall"), { name: card.name })}
+          >
+            <ActionName
+              locale={locale}
+              icon="phone"
+              copyKey="profile.signInToCall"
+              name={card.name}
+            />
+          </SignInLink>
+        )}
         {contact.hasDirections && (
           <SignInLink
             locale={locale}

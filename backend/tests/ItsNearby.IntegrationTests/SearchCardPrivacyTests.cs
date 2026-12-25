@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Dapper;
+using ItsNearby.Modules.Provider.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using static ItsNearby.IntegrationTests.JsonScan;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
@@ -28,13 +31,14 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
         ["560034", "560095", "Ramesh Kumar Sharma", "Fraud check", "https://sharma.example", "Call "];
 
     /// <summary>
-    /// The card fields 03 §4.7, slice 2, ST-041, ST-042 (slug), ST-051 (isLocationApproximate), ST-066 (offerSlug) and
-    /// ST-112 (rental) allow; any other name fails.
+    /// The card fields 03 §4.7, slice 2, ST-041, ST-042 (slug), ST-051 (isLocationApproximate), ST-066 (offerSlug),
+    /// ST-112 (rental) and BUG-035 (hasPhone) allow; any other name fails.
     /// </summary>
     private static readonly string[] CardFields =
     [
         "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "contactAccess",
-        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "isLocationApproximate", "isSponsored",
+        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "hasPhone", "isLocationApproximate",
+        "isSponsored",
         "isVerifiedProvider", "liveStatus", "localityName", "locationType", "managementStatus", "model", "name",
         "offerId", "offerSlug", "openNow", "operationalStatus", "price", "primaryPhone", "rating", "rental",
         "resultKind", "slug", "source", "stock", "title", "todayHours",
@@ -119,6 +123,39 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
         Assert.All(cards, card => Assert.Equal(("SIGN_IN_REQUIRED", false),
             (card.GetProperty("contactAccess").GetString(), card.GetProperty("directionsAvailable").GetBoolean())));
         Assert.All(cards, card => Assert.False(card.TryGetProperty("primaryPhone", out _)));
+        // BUG-035: the storefront has a number to sign in for; the service-area provider's only contact is WhatsApp.
+        Assert.Equal([(Guid.Parse(Storefront), true), (Guid.Parse(ServiceAreaOnly), false)],
+            cards.Where(card => card.GetProperty("branchId").GetGuid() != Guid.Parse(BranchOfClosed))
+                .Select(card => (card.GetProperty("branchId").GetGuid(), card.GetProperty("hasPhone").GetBoolean()))
+                .Distinct().OrderByDescending(card => card.Item2));
+    }
+
+    [Fact]
+    public async Task A_private_number_is_no_number_to_sign_in_for()
+    {
+        // BUG-035: a guest's card says "has a phone" only of one that signing in would show.
+        await using (var connection = await Database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("""
+                UPDATE provider.branch_contacts SET is_public = false WHERE branch_id = @id::uuid AND kind = 'PHONE'
+                """, new { id = Storefront });
+
+        Assert.All((await CardsAsync()).Where(card => card.GetProperty("branchId").GetGuid() == Guid.Parse(Storefront)),
+            card => Assert.False(card.GetProperty("hasPhone").GetBoolean()));
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "+919876543210")]
+    public async Task The_card_read_gives_the_number_itself_only_when_it_is_asked_for(bool isAsked, string? number)
+    {
+        // API-21.0, BUG-035: for a guest the number doesn't leave the database, only that there is one.
+        await using var host = new AuthTestHost(Database);
+        var cards = host.Services.GetRequiredService<IBranchCardSource>();
+
+        var card = (await cards.ReadAsync(new BranchCardRequest([Guid.Parse(Storefront)], "en", Now, isAsked),
+            CancellationToken.None))[Guid.Parse(Storefront)];
+
+        Assert.Equal((true, number), (card.HasPhone, card.PrimaryPhone));
     }
 
     [Fact]
@@ -140,6 +177,8 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
         Assert.Equal(("AVAILABLE", false), (CardOf(ServiceAreaOnly).GetProperty("contactAccess").GetString(),
             CardOf(ServiceAreaOnly).GetProperty("directionsAvailable").GetBoolean()));
         Assert.False(CardOf(ServiceAreaOnly).TryGetProperty("primaryPhone", out _));
+        Assert.Equal((true, false), (CardOf(Storefront).GetProperty("hasPhone").GetBoolean(),
+            CardOf(ServiceAreaOnly).GetProperty("hasPhone").GetBoolean()));
         Assert.DoesNotContain(StringValuesOf(answer), value => value.Contains("+919812345678"));
     }
 

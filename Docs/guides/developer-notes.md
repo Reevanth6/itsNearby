@@ -1896,8 +1896,7 @@ Remove a story's section once its items are done.
   without an owner or an archived one. Its readers must take an empty list.
 - **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
-- **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish. A guest is
-  still offered "Sign in to call" there: BUG-035.
+- **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
 - **For ST-115:** the deletion request still answers no blockers; the page must name the shops that will lose their owner,
   and say that a business run from home keeps its name and area (DEC-089 item 3), before the code is asked for (S-10).
 
@@ -2449,6 +2448,8 @@ Remove a story's section once its items are done.
 
 ### ST-043 Android profile (in progress, 2026-12-15)
 
+- **Open for Android's launch (BUG-035):** the app offers "Sign in to call" for a business without a phone. Read `hasPhone` in
+  `card_contact.dart` and `public_branch_reader.dart`, as the web does.
 - **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).
   Architect follow-ups, not taken:
   - A restored session now makes one more request at start, `GET /v1/me/consents`, after the refresh. It
@@ -2700,7 +2701,10 @@ Remove a story's section once its items are done.
 - **Search starts the check beside ranking** and passes the task into `ISearchService.SearchAsync`; the service awaits
   it before the cards' read, which reads the phones in the same round trip. The endpoint awaits the task in a
   `finally`. The history recorder takes the check's user id: a failed or slow check also skips the history write.
-  The guest path is unchanged (no check, no phone statement).
+  A guest's read makes no check. Since BUG-035 it learns which branches have a phone (`hasPhone`, the profile's and the
+  card's, listed for 03 §4.7 and API-21.1 in ST-086), by a statement that gives the number only when it may be shown.
+- **`primaryPhone` is null for a guest even when there is one**: ask `hasPhone`, never `primaryPhone is null` (BUG-035).
+  An answer without `hasPhone` (a release before) is read as "may have one".
 - **"Showed {n} phones to user {id}"** (Information) is the count DEC-034 asks for, so harvesting can be seen before a
   cap is added; it never holds a number. A profile counts PHONE and WHATSAPP contacts.
 - **`analytics.analytics_events` is partitioned by month (0036).** There is no default partition: an insert outside
