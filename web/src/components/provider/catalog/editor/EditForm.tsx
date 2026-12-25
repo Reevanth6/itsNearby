@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { EXPIRED, type ProviderOffer } from "@/lib/offers-api";
+import { isRentalCategory } from "@/lib/rental";
 import { DetailsGroup } from "./AttributesGroup";
 import { BatchesGroup } from "./BatchesGroup";
 import { DETAILS_GROUPS, groupOfField } from "./edit-fields";
@@ -22,6 +23,7 @@ import {
   StockGroup,
 } from "./OfferGroups";
 import { PriceGroup } from "./PriceGroup";
+import { BringGroup, RentalTermsGroup, RentGroup } from "./RentalGroups";
 
 // The edit form (ST-053 slice e3a; design §43.11 items 4, 7 and 10; E3-UX2, E3-UX3, E3-UX8): one
 // fieldset per body group in create's order, each stamped group with its freshness and "Still
@@ -65,11 +67,25 @@ export function EditForm(props: Props) {
       </p>
     ) : undefined;
   const isService = kind === SERVICE;
+  const isRental = isRentalCategory(base.category);
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()}>
-      <PriceGroup {...parts} />
+      {isRental ? (
+        <>
+          <NameGroup {...parts} />
+          <RentGroup {...parts} />
+        </>
+      ) : (
+        <PriceGroup {...parts} />
+      )}
       {isService ? (
         <ServiceDetails {...props} isChanged={isChanged}>
+          {isRental && (
+            <>
+              <RentalTermsGroup {...parts} />
+              <BringGroup {...parts} />
+            </>
+          )}
           <DescriptionGroup {...parts} />
           <DetailsGroup {...parts} note={dropped} />
           <BatchesGroup {...parts} />
@@ -77,7 +93,7 @@ export function EditForm(props: Props) {
       ) : (
         <StockGroup {...parts} />
       )}
-      <NameGroup {...parts} />
+      {!isRental && <NameGroup {...parts} />}
       {!isService && <DescriptionGroup {...parts} />}
       <IdentityGroup {...parts} />
       {!isService && <DetailsGroup {...parts} note={dropped} />}

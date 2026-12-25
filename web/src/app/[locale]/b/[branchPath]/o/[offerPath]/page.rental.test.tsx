@@ -1,0 +1,187 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { shortestRentalText } from "@/components/offer/RentalTerms";
+import type { Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
+import type { OfferCategory } from "@/lib/offer-category";
+import type { OfferDetail } from "@/lib/offer-detail";
+import type { PublicBranch } from "@/lib/profile-api";
+import { apiOfferDetail, fanCategory, offerDetail, offerId } from "@/test/offer-detail";
+import { branchId, storefront } from "@/test/profile";
+import OfferPage from "./page";
+
+// ST-110 (RENT-02; design §3): an offer's page in a rental category.
+
+const reads = vi.hoisted(() => ({
+  getPublicOffer: vi.fn<(...args: string[]) => Promise<Lookup<OfferDetail>>>(),
+  getOfferCategory: vi.fn<(...args: string[]) => Promise<Lookup<OfferCategory>>>(),
+  getPublicBranch: vi.fn<(...args: string[]) => Promise<Lookup<PublicBranch>>>(),
+}));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ back: vi.fn() }),
+}));
+vi.mock("@/lib/offer-page-api", () => ({
+  getPublicOffer: reads.getPublicOffer,
+  getOfferCategory: reads.getOfferCategory,
+}));
+vi.mock("@/lib/profile-api", async (original) => ({
+  ...(await original<typeof import("@/lib/profile-api")>()),
+  getPublicBranch: reads.getPublicBranch,
+}));
+const actions = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("@/components/profile/ContactActions", () => ({
+  ContactActions: (props: Record<string, unknown>) => {
+    actions.push(props);
+    return <div data-testid="actions" />;
+  },
+}));
+
+const branchPath = `sharma-hardware-${branchId}`;
+const offerPath = `ceiling-fan-${offerId}`;
+type Asked = { locale?: string; branch?: string; offer?: string; action?: string };
+const props = ({ locale = "en", branch = branchPath, offer = offerPath, action }: Asked = {}) => ({
+  params: Promise.resolve({ locale, branchPath: branch, offerPath: offer }),
+  searchParams: Promise.resolve(action === undefined ? {} : { action }),
+});
+const found = <T,>(value: T): Lookup<T> => ({ status: "found", value });
+const offerIs = (change: Record<string, unknown>) =>
+  reads.getPublicOffer.mockResolvedValue(found(offerDetail(change)));
+const branchIs = (change: Partial<PublicBranch>) =>
+  reads.getPublicBranch.mockResolvedValue(found(storefront(change)));
+const show = async (asked?: Asked) => render(await OfferPage(props(asked)));
+const jsonLd = () =>
+  JSON.parse(document.querySelector('script[type="application/ld+json"]')!.textContent!);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime("2026-12-14T08:00:00Z");
+  vi.stubEnv("WEB_SITE_URL", "https://x.test");
+  actions.length = 0;
+  offerIs({});
+  branchIs({});
+  reads.getOfferCategory.mockResolvedValue(found(fanCategory));
+  return () => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  };
+});
+
+describe("a rental (ST-110, RENT-02)", () => {
+  const terms = {
+    rental_min: 2,
+    rental_min_period: "DAY",
+    rental_deposit: "₹2,000, returned the same day",
+    rental_driving_licence: true,
+    rental_id_proof: true,
+    rental_address_proof: false,
+    rental_bring: "Original licence, not a photo",
+  };
+  const rental = (attributes: Record<string, unknown>) => ({
+    title: "Honda Activa 6G",
+    stock: undefined,
+    description: null,
+    price: { ...apiOfferDetail().price, amount: 400, unit: "day" },
+    serviceDetails: { confirmedAt: "2026-12-14T07:00:00Z", freshness: "FRESH" },
+    attributes,
+  });
+  const key = { unit: null, isRequired: false, isIdentity: false, choices: [], label: "Period" };
+  const rentals: OfferCategory = {
+    ...fanCategory,
+    name: "Self-drive rentals",
+    attributes: [{ ...key, key: "rental_min_period", kind: "ENUM" }],
+  };
+  const termsNow = () => screen.queryByRole("heading", { name: "Renting this" });
+  const order = () =>
+    screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+
+  it("says the rent, then the terms, then who rents it", async () => {
+    offerIs(rental(terms));
+    reads.getOfferCategory.mockResolvedValue(found(rentals));
+    await show();
+
+    const page = screen.getByRole("article");
+    for (const text of [
+      "₹400 / day",
+      "Shortest rental2 days",
+      "₹2,000, returned the same day",
+      `Paid to the shop, not through ${BRAND_NAME}.`,
+    ])
+      expect(page).toHaveTextContent(text);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Driving licence",
+      "ID proof (such as Aadhaar or passport)",
+      "Original licence, not a photo",
+    ]);
+    expect(order()).toEqual(["Renting this", "Rented by"]);
+    // The details' one "confirmed" line stands under the terms (AC-e9b).
+    expect(screen.getAllByText(/^Service details:/)).toHaveLength(1);
+    // A rent isn't a price to buy it for, so search engines are told none.
+    expect(jsonLd()).not.toHaveProperty("offers");
+  });
+
+  it.each([
+    ["only a shortest rental", { rental_min: 1, rental_min_period: "MONTH" }, "1 month"],
+    ["only a deposit", { rental_deposit: "None" }, "None"],
+    ["only something to bring", { rental_bring: "A helmet" }, "A helmet"],
+    ["only a paper", { rental_address_proof: true }, "Address proof"],
+  ])("draws %s", async (_, attributes, text) => {
+    offerIs(rental(attributes));
+    reads.getOfferCategory.mockResolvedValue(found(rentals));
+    await show();
+    expect(termsNow()!.closest("section")).toHaveTextContent(text);
+    expect(screen.getAllByRole("term")).toHaveLength(1);
+  });
+
+  it.each([
+    ["half a day", { rental_min: 0.5, rental_min_period: "DAY" }],
+    ["no days", { rental_min: 0, rental_min_period: "DAY" }],
+    ["a period it doesn't know", { rental_min: 2, rental_min_period: "NIGHT" }],
+    ["no period", { rental_min: 2 }],
+    ["a paper not asked for", { rental_id_proof: false }],
+  ])("says nothing for %s", async (_, attributes) => {
+    offerIs(rental(attributes));
+    reads.getOfferCategory.mockResolvedValue(found(rentals));
+    await show();
+    expect(termsNow()).toBeNull();
+  });
+
+  it("keeps the terms when the category can't be read", async () => {
+    offerIs(rental(terms));
+    reads.getOfferCategory.mockResolvedValue({ status: "unavailable" });
+    await show();
+    expect(order()).toEqual(["Renting this", "Rented by"]);
+    expect(screen.queryByText("We couldn't load the details.")).toBeNull();
+  });
+
+  it("names who rents it when there are no terms", async () => {
+    offerIs(rental({}));
+    reads.getOfferCategory.mockResolvedValue(found(rentals));
+    await show();
+    expect(order()).toEqual(["Rented by"]);
+  });
+
+  it("shows no terms of a closed business, nor of an offer moved out of rentals", async () => {
+    offerIs(rental(terms));
+    reads.getOfferCategory.mockResolvedValue(found(rentals));
+    branchIs({ operationalStatus: "PERMANENTLY_CLOSED" });
+    const { unmount } = await show();
+    expect(termsNow()).toBeNull();
+    unmount();
+
+    branchIs({});
+    reads.getOfferCategory.mockResolvedValue(found(fanCategory));
+    await show();
+    expect(termsNow()).toBeNull();
+    expect(screen.getByRole("article")).not.toHaveTextContent("₹2,000");
+  });
+
+  it("counts the shortest rental in the reader's language", () => {
+    const attributes = new Map([
+      ["rental_min", "2"],
+      ["rental_min_period", "WEEK"],
+    ]);
+    expect(shortestRentalText("en", attributes)).toBe("2 weeks");
+    expect(shortestRentalText("kn", attributes)).toMatch(/ವಾರ/);
+  });
+});

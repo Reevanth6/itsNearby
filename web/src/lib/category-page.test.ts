@@ -33,6 +33,7 @@ const plumbing: CategoryDetail = {
   cluster: null,
   parentId: null,
   ancestors: [],
+  attributes: [],
 };
 const jayanagar = { id: "loc-1", name: "Jayanagar", slug: "jayanagar" };
 const NOW = Date.parse("2026-12-14T08:00:00Z");

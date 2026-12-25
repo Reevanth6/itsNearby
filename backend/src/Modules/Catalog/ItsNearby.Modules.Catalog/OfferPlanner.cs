@@ -55,6 +55,7 @@ public sealed class OfferPlanner(CatalogOptions options, IIdGenerator ids)
         var facts = new OfferFacts(target.Value.Kind, price, request.Input.StockStatus.Or(request.Current?.StockStatus),
             request.Input.StockQuantity.Or(request.Current?.StockQuantity), BatchesOf(request));
         OfferRules.Check(facts, rules!, check);
+        RentalRules.Check(price, offerAttributes, rules!, check);
         if (check.Errors.Count > 0) return Result<OfferPlan>.Fail(CatalogErrors.Invalid(check.Errors));
         if (!OfferRules.IsPriceTypeAllowed(price.Type!, target.Value.Kind, rules!))
             return Result<OfferPlan>.Fail(CatalogErrors.PriceTypeRefused);

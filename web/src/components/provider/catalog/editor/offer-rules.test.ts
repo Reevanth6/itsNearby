@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aCategory, aDraft, aServiceCategory, sweep } from "./editor-fixtures";
+import { aCategory, aDraft, aRentalCategory, aServiceCategory, sweep } from "./editor-fixtures";
 import { isoDayOf } from "./offer-batches";
 import {
   closedReasonOf,
@@ -311,5 +311,46 @@ describe("batch days", () => {
   it("numbers the days from Monday", () => {
     expect(isoDayOf("MON")).toBe(1);
     expect(isoDayOf("SUN")).toBe(7);
+  });
+});
+
+describe("changing to and from a rental (ST-110)", () => {
+  const rentals = aRentalCategory();
+
+  it("clears a range and a unit that is no period, says so, and brings them back", () => {
+    const perKilo = { maxAmount: "900", unit: "kg", unitKn: "ಕೆಜಿ" };
+    const draft = aDraft({ priceType: "STARTING_AT", ...perKilo });
+
+    const there = withCategory(draft, "PRODUCT", rentals, undefined);
+    const back = withCategory(there.draft, "SERVICE", aCategory(), draft);
+
+    expect(there.cleared).toEqual(expect.arrayContaining(["maxAmount", "unit"]));
+    expect(there.draft).toMatchObject({
+      priceType: "STARTING_AT",
+      maxAmount: "",
+      unit: "",
+      unitKn: "",
+    });
+    expect(back.draft).toMatchObject(perKilo);
+  });
+
+  it("keeps a unit that is a period, and says nothing of an empty one", () => {
+    const monthly = withCategory(
+      aDraft({ unit: "month", unitKn: "ತಿಂಗಳು" }),
+      "SERVICE",
+      rentals,
+      undefined,
+    );
+    const bare = withCategory(aDraft({ unit: "" }), "SERVICE", rentals, undefined);
+
+    expect(monthly.draft).toMatchObject({ unit: "month", unitKn: "ತಿಂಗಳು" });
+    expect([...monthly.cleared, ...bare.cleared]).not.toContain("unit");
+  });
+
+  it("charges a fixed rent until the owner says it is the lowest", () => {
+    expect(withCategory(EMPTY_DRAFT, null, rentals, undefined).draft.priceType).toBe("FIXED");
+    const hourly = withCategory(aDraft({ priceType: "HOURLY" }), "SERVICE", rentals, undefined);
+    expect(hourly.draft.priceType).toBe("FIXED");
+    expect(hourly.cleared).toContain("priceType");
   });
 });

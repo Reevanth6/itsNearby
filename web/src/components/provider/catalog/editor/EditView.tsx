@@ -316,6 +316,7 @@ function EditSave(props: Props & { onCancel: () => void }) {
       <p className="offer-actions">
         <SaveButton
           isLocked={edit.isLocked}
+          isPrimary={!canPublishHere}
           describedBy={describedBy}
           onClick={() => void edit.save(false)}
         >
@@ -325,6 +326,7 @@ function EditSave(props: Props & { onCancel: () => void }) {
           <>
             <SaveButton
               isLocked={edit.isLocked}
+              isPrimary
               describedBy={describedBy}
               onClick={() => void edit.save(true)}
             >

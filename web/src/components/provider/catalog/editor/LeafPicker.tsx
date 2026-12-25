@@ -83,6 +83,7 @@ export function LeafPicker({ ownCategoryIds, chosenPath, error, isLocked, onChoo
 
   return (
     <fieldset
+      className="offer-group"
       id={CATEGORY_FIELD_ID}
       tabIndex={-1}
       aria-describedby={`${id}-hint${error === null ? "" : ` ${id}-error`}`}

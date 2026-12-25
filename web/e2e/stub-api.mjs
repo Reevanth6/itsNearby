@@ -221,6 +221,28 @@ const shops = new Map([
     publicLocation: { lat: 12.9111, lon: 77.5999, addressText: "9th Block private" },
     offersPreview: [offer(61, { title: "Moved shop's tap", stock: undefined })],
   }),
+  // ST-110: a rental, with a right-to-left override in its own texts.
+  shop(7, "Koramangala Bikes", {
+    offersPreview: [
+      offer(67, {
+        title: "Honda Activa 6G",
+        categoryId: "rentals",
+        brand: undefined,
+        model: undefined,
+        stock: undefined,
+        price: { ...storefrontOffers[4].price, amount: 400, unit: "day" },
+        serviceDetails: { confirmedAt: daysAgo(1), freshness: "FRESH" },
+        description: null,
+        attributes: {
+          rental_min: 2,
+          rental_min_period: "DAY",
+          rental_deposit: `Refunded \u202e${MARKUP}`,
+          rental_driving_licence: true,
+          rental_bring: "Original licence, not a photo",
+        },
+      }),
+    ],
+  }),
   shop(3, "Unmanaged Shop", { managementStatus: "UNMANAGED", offersPreview: undefined }),
 ]);
 const UNREADABLE_SHOP = "0193b000-0000-7000-8000-0000000000e3";
@@ -337,6 +359,18 @@ const plumbersDetail = {
   },
 };
 
+const rentalsDetail = {
+  ...plumbersDetail,
+  id: "rentals",
+  name: "Self-drive rentals",
+  kind: "SERVICE",
+  attributes: [
+    attribute("rental_min_period", "ENUM", "Shortest rental, counted in", {
+      enumOptions: [{ value: "DAY", label: "Days" }],
+    }),
+  ],
+};
+
 /** S-12: an offer still answered though its business is hidden now, as the cache can hold one. */
 const HIDDEN_SHOPS_OFFER = "0193b000-0000-7000-8000-0000000fbeef";
 const HIDDEN_SHOP = "0193b000-0000-7000-8000-0000000000e9";
@@ -375,6 +409,7 @@ function answerOf(url) {
     return [200, { items, nextCursor: null }];
   }
   if (url.pathname === `/v1/categories/${plumbers.id}`) return [200, plumbersDetail];
+  if (url.pathname === "/v1/categories/rentals") return [200, rentalsDetail];
   const offerMatch = /^\/v1\/offers\/([^/]+)$/.exec(url.pathname);
   if (offerMatch) {
     if (offerMatch[1] === UNREADABLE_OFFER) return [503, { status: 503 }];

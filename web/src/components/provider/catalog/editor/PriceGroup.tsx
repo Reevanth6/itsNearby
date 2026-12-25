@@ -44,7 +44,6 @@ export function PriceGroup(props: PartProps) {
       {...frameOf(props, field, label, { hint: AMOUNT_HINTS[key], isRequired })}
       value={draft[key]}
       onChange={(value) => update(amountChange(key, value))}
-      isRupees
       inputMode="decimal"
     />
   );
@@ -99,7 +98,7 @@ export function PriceGroup(props: PartProps) {
 }
 
 /** "Customers will see: ₹2,499 / month", once the price reads; static, so it is never announced. */
-function Preview(props: PartProps) {
+export function Preview(props: PartProps) {
   const input = previewInputOf(props);
   if (input === null) return null;
   const words = offerPriceText(props.locale, input);
