@@ -326,34 +326,32 @@ public sealed class OfferRulesTests
     }
 
     [Fact]
-    public void The_provider_write_limit_is_checked_when_the_host_starts()
+    public void The_write_limit_is_checked_when_the_host_starts()
     {
-        ProviderWriteLimitOptions Read(string value) => ProviderWriteLimitOptions.From(new ConfigurationBuilder()
+        SignedInWriteLimitOptions Read(string value) => SignedInWriteLimitOptions.From(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["RateLimits:ProviderWritesPerUserPerMinute"] = value
+                ["RateLimits:WritesPerUserPerMinute"] = value
             }).Build());
 
         Assert.Throws<InvalidOperationException>(() => Read("0"));
         Assert.Throws<InvalidOperationException>(() => Read("-5"));
         Assert.Throws<InvalidOperationException>(() => Read("lots"));
-        Assert.Equal(3, Read("3").ProviderWritesPerUserPerMinute);
-        Assert.Equal(120, ProviderWriteLimitOptions.From(new ConfigurationBuilder().Build())
-            .ProviderWritesPerUserPerMinute);
+        Assert.Equal(3, Read("3").WritesPerUserPerMinute);
+        Assert.Equal(120, SignedInWriteLimitOptions.From(new ConfigurationBuilder().Build())
+            .WritesPerUserPerMinute);
     }
 
     [Fact]
     public void One_user_gets_the_limit_and_another_user_has_their_own()
     {
         using var limiter =
-            new ProviderWriteLimiter(new ProviderWriteLimitOptions { ProviderWritesPerUserPerMinute = 2 });
+            new SignedInWriteLimiter(new SignedInWriteLimitOptions { WritesPerUserPerMinute = 2 });
         var first = Guid.NewGuid();
 
         Assert.Null(limiter.TryTake(first));
         Assert.Null(limiter.TryTake(first));
-        var wait = limiter.TryTake(first);
-        Assert.NotNull(wait);
-        Assert.InRange(wait.Value, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
+        Assert.Equal("30", limiter.TryTake(first)); // the next of two a minute, not a whole minute
         Assert.Null(limiter.TryTake(Guid.NewGuid()));
     }
 }

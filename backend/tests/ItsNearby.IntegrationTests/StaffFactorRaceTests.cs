@@ -182,7 +182,8 @@ public sealed class StaffFactorRaceTests(PostgresFixture database)
 
     private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
     {
-        ["RateLimiting:Guest:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
+        ["RateLimiting:Guest:BurstRequests"] = "500",
+        ["RateLimiting:SignedIn:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
     });
 
     private async Task<(Guid UserId, string Phone, string Token)> StaffAsync(AuthTestHost host)

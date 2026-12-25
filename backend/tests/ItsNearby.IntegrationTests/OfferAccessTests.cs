@@ -229,16 +229,16 @@ public sealed class OfferAccessTests(PostgresFixture database) : OfferApiTestBas
     }
 
     [Fact]
-    public async Task A_user_makes_at_most_the_configured_provider_writes_a_minute()
+    public async Task A_user_makes_at_most_the_configured_writes_a_minute()
     {
-        // 03 §4.3, S-5: every write under /v1/provider/ counts, the earlier endpoints too; reads don't; each user has
-        // their own bucket.
+        // 03 §4.3, S-5, BUG-030: every write to a person's own paths counts, their account's too; reads don't; each
+        // user has their own bucket.
         await using var host = Host(new Dictionary<string, string?>
         {
-            ["RateLimits:ProviderWritesPerUserPerMinute"] = "3"
+            ["RateLimits:WritesPerUserPerMinute"] = "4"
         });
-        var branch = await DraftBranchAsync(host); // two writes: the business and the branch
         var other = await DraftBranchAsync(host);
+        var branch = await DraftBranchAsync(host); // three writes: the consents, the business and the branch
 
         await CreatedOfferAsync(host, branch.Creator.Token, await FanAsync(branch.BranchId));
         var reads = await host.SendAsync(HttpMethod.Get, $"/v1/provider/branches/{branch.BranchId}/offers",

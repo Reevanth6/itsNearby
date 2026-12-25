@@ -153,7 +153,11 @@ public sealed class StaffAccessTests(PostgresFixture database)
 
     /// <summary>Tests here sign in several users from one address, more than a guest's burst allows.</summary>
     private AuthTestHost Host() => new(database,
-        settings: new Dictionary<string, string?> { ["RateLimiting:Guest:BurstRequests"] = "500" });
+        settings: new Dictionary<string, string?>
+        {
+            ["RateLimiting:Guest:BurstRequests"] = "500",
+            ["RateLimiting:SignedIn:BurstRequests"] = "500"
+        });
 
     private static Task<HttpResponseMessage> GetReportAsync(AuthTestHost host, Caller caller) =>
         host.SendSignedInAsync(HttpMethod.Get, AdminReport, caller.Token);

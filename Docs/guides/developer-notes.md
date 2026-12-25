@@ -2001,7 +2001,7 @@ Remove a story's section once its items are done.
   past 30 days that was never suspended, with its histories first. Tests make their own business and branch each time
   (`OfferApiTestBase`) and never clean offers up; a schema test that needs a row writes it in a transaction it rolls
   back (`CatalogSchemaTests`).
-- **Every write under `/v1/provider/` now counts against a per-user bucket** (`RateLimits:ProviderWritesPerUserPerMinute`,
+- **Every write under `/v1/provider/` now counts against a per-user bucket** (`RateLimits:WritesPerUserPerMinute`,
   120, in each API process; S-5). A test that makes more provider writes than that as one user within a minute must
   raise it in its host's settings, as `OfferAccessTests` lowers it.
 - **The test host's clock stands still** (`AuthTestHost.Clock`, a `TestClock`): every write of one test shares one
@@ -3734,6 +3734,10 @@ Remove a story's section once its items are done.
   number; `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
   shareable links and analytics); "signed in" is any authenticated identity, so confirm a revoked session fails
   token validation; signed-in deep paging has only the per-IP limiter, no per-user limit yet (SRCH-X4, 05 T-06).
+- **Which request limit counts a call is `RequestLimits`' to say** (BUG-030, DEC-085): the person on `/v1/provider`, `/v1/admin`,
+  `/v1/me` and `/v1/media`, else the address. A new read under those four fails `ApiTests/RequestLimitTests` until it is on its
+  list: keep anything with another person's phone off them. A test host that lifts `RateLimiting:Guest` for one person's many
+  calls lifts `RateLimiting:SignedIn` too. The changes' limit is `RateLimits:WritesPerUserPerMinute` (was `ProviderWrites…`).
 - ADR-05: `ISearchService` is bound straight to the Postgres implementation. Wire the `search.engine` flag
   (postgres, shadow, opensearch) before an OpenSearch provider arrives.
 - Migration 0019 adds the `search.tsquery_any` / `search.tsquery_all` aggregates (each keyword's forms OR-ed, the

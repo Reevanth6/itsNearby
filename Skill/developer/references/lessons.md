@@ -1540,3 +1540,11 @@ developer got wrong, and the check that would have caught it.
 - **Rows with a fixed date go with a fixed clock.** Check: a test that runs on today's date seeds dates relative to today, or
   removes the seed's fixed ones first. *(CI on 2026-12-25: `SearchCardPrivacyTests` failed on every branch, as the profile
   seed closes its shop that Christmas)*
+- **Before a call is counted by who makes it, look at whether it says who.** Check: for each path of a rule about signed-in
+  callers, open the client that calls it and find the token. *(design review of BUG-030, F1: the lists go without one)*
+- **A limit is tried with everything a page needs, the session included.** Check: use up the shared limit, then load the page from
+  nothing. *(same review, F2: the refresh was refused, and the owner looked signed out)*
+- **Before a control is loosened, list what leans on it.** Check: search the reviews and the decision log for its name.
+  *(same review, F4, F5: DEC-067 and the account's changes had only the address limit)*
+- **A test that needs a day fixes the day.** Check: a test of hours, holidays or freshness sets the clock; none removes a seeded day
+  to pass. *(the search card test failed on 25 December 2026, and its first fix held for that day only)*

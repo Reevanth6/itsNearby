@@ -128,7 +128,7 @@ public static class ProviderEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 
-    // The limit is per user, so it is taken here, after sign-in is known: UseRateLimiter runs before authentication.
+    // The limit is per user and only this check's, so it is taken here.
     private static async Task<IResult> CheckDuplicatesAsync(DuplicateCheckRequest request, HttpContext context,
         BusinessDraftService drafts, DuplicateCheckLimiter limiter)
     {

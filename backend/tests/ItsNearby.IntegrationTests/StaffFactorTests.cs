@@ -227,7 +227,8 @@ public sealed class StaffFactorTests(PostgresFixture database)
 
     private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
     {
-        ["RateLimiting:Guest:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
+        ["RateLimiting:Guest:BurstRequests"] = "500",
+        ["RateLimiting:SignedIn:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
     });
 
     private Task<HttpResponseMessage> ReportAsync(AuthTestHost host, string token) =>
