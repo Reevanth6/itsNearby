@@ -24,7 +24,10 @@ import {
   StaleNotice,
   useSaid,
 } from "@/components/admin/enforcement/StaffFrame";
-import { useMayEnforce, useStaffRead } from "@/components/admin/enforcement/useStaffRead";
+import {
+  useMayActAsPlatformAdmin,
+  useStaffRead,
+} from "@/components/admin/enforcement/useStaffRead";
 import { renamePath } from "@/components/admin/renames/labels";
 import {
   readStaffBusiness,
@@ -81,7 +84,7 @@ function Business({
   reload,
   say,
 }: PartProps & { say: (line: string) => void }) {
-  const may = useMayEnforce();
+  const may = useMayActAsPlatformAdmin();
   const onDone = (line: string) => {
     say(line);
     reload();
@@ -140,7 +143,7 @@ function Business({
         business={business}
         pagePath={pagePath}
         reload={onReload}
-        mayEnforce={may === true && !statuses.isArchived}
+        mayActAsPlatformAdmin={may === true && !statuses.isArchived}
         onDone={onDone}
       />
       <History business={business} />
@@ -180,7 +183,7 @@ function People({ business, canOpen }: { business: StaffBusiness; canOpen: boole
   );
 }
 
-type BranchesProps = PartProps & { mayEnforce: boolean; onDone: (line: string) => void };
+type BranchesProps = PartProps & { mayActAsPlatformAdmin: boolean; onDone: (line: string) => void };
 
 function Branches(props: BranchesProps) {
   const { business } = props;
@@ -203,7 +206,7 @@ function Branch({
   branch,
   pagePath,
   reload,
-  mayEnforce,
+  mayActAsPlatformAdmin,
   onDone,
 }: BranchesProps & { branch: StaffBranch }) {
   const change = { kind: "branches", id: branch.id } as const;
@@ -220,7 +223,7 @@ function Branch({
       {branch.suspension !== null && (
         <Reason label={BUSINESS_COPY.suspendedOn} reason={branch.suspension} />
       )}
-      {mayEnforce && (isSuspended || branch.status === "PUBLISHED") && (
+      {mayActAsPlatformAdmin && (isSuspended || branch.status === "PUBLISHED") && (
         <EnforcementAction
           key={branch.status}
           change={

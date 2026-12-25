@@ -172,6 +172,20 @@ describe("ProviderHome", () => {
     ).toHaveAttribute("href", "/provider/claims/claim-1");
   });
 
+  it("BUG-033: one business and a claim that can be appealed stays home and lists it", async () => {
+    api.readMyBusinesses.mockResolvedValue({ status: "found", value: [aMyBusiness()] });
+    claimsApi.listClaims.mockResolvedValue({
+      status: "found",
+      value: [aClaimSummary({ status: "REJECTED", appealable: true })],
+    });
+    await renderHome();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Lakshmi Stores: Not approved" })).toHaveAttribute(
+      "href",
+      "/provider/claims/claim-1",
+    );
+  });
+
   it("§30.1 item 8: one business and unread claims stays home and says so", async () => {
     api.readMyBusinesses.mockResolvedValue({ status: "found", value: [aMyBusiness()] });
     claimsApi.listClaims.mockResolvedValueOnce({ status: "unavailable" });

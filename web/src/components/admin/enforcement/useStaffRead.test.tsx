@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { useMayEnforce, useStaffRead } from "./useStaffRead";
+import { useMayActAsPlatformAdmin, useStaffRead } from "./useStaffRead";
 
 // ST-081 slice 3: a read belongs to the person who asked for it (CS-40, S-11).
 
@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: () => Promise.resolve(),
 }));
-const api = vi.hoisted(() => ({ mayEnforce: vi.fn<() => Promise<boolean>>() }));
+const api = vi.hoisted(() => ({ mayActAsPlatformAdmin: vi.fn<() => Promise<boolean>>() }));
 vi.mock("@/lib/enforcement-api", () => api);
 
 const later = <T,>() => {
@@ -30,10 +30,10 @@ beforeEach(() => {
 it("forgets the last person's answers, also ones that come after they signed out", async () => {
   const [answer, role] = [later<{ status: "done"; value: string }>(), later<boolean>()];
   const read = vi.fn(() => answer.promise);
-  api.mayEnforce.mockReturnValue(role.promise);
+  api.mayActAsPlatformAdmin.mockReturnValue(role.promise);
   const { result, rerender } = renderHook(() => ({
     page: useStaffRead("business-1", read),
-    may: useMayEnforce(),
+    may: useMayActAsPlatformAdmin(),
   }));
   auth.session = { status: "guest", user: null };
   rerender();

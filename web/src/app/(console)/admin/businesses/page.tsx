@@ -12,7 +12,7 @@ import {
   staffBusinessPath,
 } from "@/components/admin/enforcement/labels";
 import { Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
-import { useMayEnforce } from "@/components/admin/enforcement/useStaffRead";
+import { useMayActAsPlatformAdmin } from "@/components/admin/enforcement/useStaffRead";
 import { restoreSession, useSession } from "@/lib/auth";
 import {
   findBusinesses,
@@ -28,7 +28,7 @@ const MIN_LENGTH = 3;
 
 export default function FindBusinessPage() {
   const session = useSession();
-  const may = useMayEnforce();
+  const may = useMayActAsPlatformAdmin();
   useEffect(() => {
     void restoreSession();
   }, []);
