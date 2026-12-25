@@ -60,7 +60,9 @@ const route = () =>
 
 const page = (business: ProviderBusiness) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <StatusPage branchId="branch-1" />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -130,7 +132,7 @@ describe("the live-status page", () => {
       render(
         <ProviderLocaleProvider>
           <BusinessContext.Provider
-            value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}
+            value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
           >
             <BranchStatusPage />
           </BusinessContext.Provider>

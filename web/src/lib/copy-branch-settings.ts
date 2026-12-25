@@ -8,9 +8,11 @@
 export const englishBranchSettings = {
   "wp.area.title": "Areas you serve",
   "wp.area.hint": "Customers see these localities and the distance, never your address.",
+  "wp.area.hintDistance": "Customers see your locality and this distance, never your address.",
   "wp.area.none": "No areas set yet.",
   "wp.area.radius": "Distance around your locality (km)",
   "wp.area.radiusHint": "From {min} to {max} km. Leave it empty to list localities only.",
+  "wp.area.radiusOnlyHint": "From {min} to {max} km.",
   "wp.area.aroundLocality": "About {km} km around {locality}",
   "wp.area.around": "About {km} km around your locality",
   "wp.area.localities": "Localities you serve",
@@ -108,9 +110,12 @@ export type BranchSettingsCopyKey = keyof typeof englishBranchSettings;
 export const kannadaBranchSettings: Record<BranchSettingsCopyKey, string> = {
   "wp.area.title": "ನೀವು ಸೇವೆ ನೀಡುವ ಪ್ರದೇಶಗಳು",
   "wp.area.hint": "ಗ್ರಾಹಕರಿಗೆ ಈ ಪ್ರದೇಶಗಳು ಮತ್ತು ದೂರ ಮಾತ್ರ ಕಾಣಿಸುತ್ತದೆ, ನಿಮ್ಮ ವಿಳಾಸ ಎಂದಿಗೂ ಇಲ್ಲ.",
+  "wp.area.hintDistance":
+    "ಗ್ರಾಹಕರಿಗೆ ನಿಮ್ಮ ಪ್ರದೇಶ ಮತ್ತು ಈ ದೂರ ಮಾತ್ರ ಕಾಣಿಸುತ್ತದೆ, ನಿಮ್ಮ ವಿಳಾಸ ಎಂದಿಗೂ ಇಲ್ಲ.",
   "wp.area.none": "ಇನ್ನೂ ಯಾವ ಪ್ರದೇಶವನ್ನೂ ಸೇರಿಸಿಲ್ಲ.",
   "wp.area.radius": "ನಿಮ್ಮ ಪ್ರದೇಶದ ಸುತ್ತಲಿನ ದೂರ (ಕಿ.ಮೀ.)",
   "wp.area.radiusHint": "{min} ರಿಂದ {max} ಕಿ.ಮೀ. ಪ್ರದೇಶಗಳನ್ನು ಮಾತ್ರ ಪಟ್ಟಿ ಮಾಡಲು ಖಾಲಿ ಬಿಡಿ.",
+  "wp.area.radiusOnlyHint": "{min} ರಿಂದ {max} ಕಿ.ಮೀ.",
   "wp.area.aroundLocality": "{locality} ಸುತ್ತ ಸುಮಾರು {km} ಕಿ.ಮೀ.",
   "wp.area.around": "ನಿಮ್ಮ ಪ್ರದೇಶದ ಸುತ್ತ ಸುಮಾರು {km} ಕಿ.ಮೀ.",
   "wp.area.localities": "ನೀವು ಸೇವೆ ನೀಡುವ ಪ್ರದೇಶಗಳು (ಲೊಕಾಲಿಟಿಗಳು)",

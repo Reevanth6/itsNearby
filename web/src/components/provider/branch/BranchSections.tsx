@@ -2,6 +2,7 @@
 
 import type { CallGuard } from "@/lib/auth";
 import {
+  DRAFT,
   updateBranch,
   type BranchChanges,
   type ProviderBranch,
@@ -137,7 +138,15 @@ function SavedLocation({ branch }: { branch: ProviderBranch }) {
       {branch.isLocationApproximate && <p>{tp(locale, "wp.branch.approximate")}</p>}
       {branch.locationReview !== null && (
         <div role="note">
-          <p>{tp(locale, "wp.branch.locationWaiting")}</p>
+          <p>
+            {tp(
+              locale,
+              // A draft was never shown, so there is no earlier location (BUG-028).
+              branch.status === DRAFT
+                ? "wp.branch.locationWaitingNew"
+                : "wp.branch.locationWaiting",
+            )}
+          </p>
           {pending !== null && (
             <p>{tp(locale, "wp.branch.pendingAddress", { address: pending })}</p>
           )}

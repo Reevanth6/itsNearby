@@ -106,7 +106,7 @@ test("a list or an offer that isn't public is a 404 that says nothing of it", as
 
 test("the scanned pages show the plumber they are about", async ({ page }) => {
   await page.goto(`/en${serviceAreaProfile}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ravi Plumbing");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ravi Plumbing Services");
   await expect(page.getByText("Jayanagar, JP Nagar, BTM Layout", { exact: false })).toBeVisible();
 
   await page.goto(`/en${serviceAreaProfile}/offers`);

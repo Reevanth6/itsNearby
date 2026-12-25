@@ -50,7 +50,9 @@ function Shell({ first }: { first: ProviderBusiness }) {
   const [business, setBusiness] = useState(first);
   const [isLeft, setIsLeft] = useState(false);
   return (
-    <BusinessContext.Provider value={{ business, replace: setBusiness, reload: shell.reload }}>
+    <BusinessContext.Provider
+      value={{ business, replace: setBusiness, reload: shell.reload, refresh: vi.fn() }}
+    >
       {!isLeft && <OperationalStatusForm />}
       <button type="button" onClick={() => setIsLeft(true)}>
         leave

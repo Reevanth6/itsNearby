@@ -5,9 +5,14 @@ import { OpenNowLine } from "@/components/profile/OpenNowLine";
 import { ProfileHours } from "@/components/profile/ProfileHours";
 import { ProfileLocation } from "@/components/profile/ProfileLocation";
 import { readPreview, type BranchPreview } from "@/lib/branch-preview-api";
-import { SERVICE_AREA_ONLY, type BranchOutcome, type ProviderBranch } from "@/lib/branches-api";
+import {
+  DRAFT,
+  SERVICE_AREA_ONLY,
+  type BranchOutcome,
+  type ProviderBranch,
+} from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
-import { isBusinessClosed, namesOf } from "@/lib/profile-names";
+import { isBusinessClosed, shopTitleOf } from "@/lib/profile-names";
 import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState } from "../ProviderParts";
 import { BranchRefusalLine } from "./BranchRefusalLine";
@@ -37,7 +42,9 @@ export function PreviewSection({
     <section aria-labelledby="branch-preview">
       <h2 id="branch-preview">{tp(locale, "wp.preview.title")}</h2>
       {branch.status !== PUBLISHED && <p>{tp(locale, "wp.preview.notPublic")}</p>}
-      {branch.locationReview !== null && <p role="note">{tp(locale, "wp.preview.waiting")}</p>}
+      {branch.locationReview !== null && branch.status !== DRAFT && (
+        <p role="note">{tp(locale, "wp.preview.waiting")}</p>
+      )}
       {preview.read === null ? (
         <LoadingState onRetry={preview.reload} />
       ) : preview.read.status === "found" ? (
@@ -51,12 +58,12 @@ export function PreviewSection({
 
 function PreviewCard({ preview }: { preview: BranchPreview }) {
   const { locale } = useProviderLocale();
-  const names = namesOf(preview, locale);
+  const { title, branchLine } = shopTitleOf(preview, locale);
   const isServiceArea = preview.locationType === SERVICE_AREA_ONLY;
   return (
     <article>
-      <h3>{names.name}</h3>
-      <p>{names.businessName}</p>
+      <h3>{title}</h3>
+      {branchLine !== null && <p>{branchLine}</p>}
       <OpenNowLine locale={locale} branch={preview} isBusinessClosed={isBusinessClosed(preview)} />
       {isServiceArea && <p>{tp(locale, "wp.preview.noAddress")}</p>}
       <ProfileLocation locale={locale} branch={preview} />

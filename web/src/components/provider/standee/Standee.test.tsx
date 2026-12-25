@@ -59,7 +59,9 @@ const aCategory = (overrides: Partial<CategoryDetail> = {}): Lookup<CategoryDeta
 
 const tree = (content: React.ReactNode, business: ProviderBusiness) => (
   <ProviderLayout>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       {content}
     </BusinessContext.Provider>
   </ProviderLayout>

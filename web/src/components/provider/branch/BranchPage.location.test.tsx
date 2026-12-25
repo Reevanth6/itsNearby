@@ -90,7 +90,9 @@ vi.mock("@/components/location/LocalitySearch", () => ({
 
 const page = () => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -138,6 +140,7 @@ describe("the location", () => {
   it("AC-c10: says a location waits for our team, with the address waiting", async () => {
     await renderPage(
       aProviderBranch({
+        status: "PUBLISHED",
         locationReview: { reason: "MOVED_FAR", pending: { addressText: "40, 9th Block" } },
       }),
     );
@@ -154,6 +157,10 @@ describe("the location", () => {
     );
     const note = within(section("Location")).getByRole("note");
     expect(within(note).getAllByRole("paragraph")).toHaveLength(1);
+    // BUG-028: a draft was never shown, so no earlier location is spoken of.
+    expect(note).toHaveTextContent(
+      "Waiting for our team to check this location. You can publish the branch after that.",
+    );
   });
 
   it("AC-c2, m7: saves the fix with the address, shows the answer, drops the point", async () => {

@@ -18,15 +18,14 @@ describe("profile view", () => {
     render(
       <ProfileView
         locale="en"
-        branch={storefront({ name: "Sharma Hardware – Jayanagar" })}
+        branch={storefront({ name: "Jayanagar" })}
         actions={<p>actions</p>}
       />,
     );
 
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Sharma Hardware – Jayanagar" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Sharma Hardware")).toBeInTheDocument();
+    // DEC-084: whose shop it is comes first, then the branch its owner named by the area.
+    expect(screen.getByRole("heading", { level: 1, name: "Sharma Hardware" })).toBeInTheDocument();
+    expect(screen.getByText("Jayanagar")).toBeInTheDocument();
     expect(screen.getByText("Hardware shop")).toBeInTheDocument();
     expect(screen.getByText("Verified business")).toBeInTheDocument();
     expect(screen.getByText("actions")).toBeInTheDocument();

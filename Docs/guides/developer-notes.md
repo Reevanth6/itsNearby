@@ -1602,6 +1602,9 @@ Remove a story's section once its items are done.
     `rm -rf .next && pnpm build` before the e2e.
   - **The KN copy tables are `// prettier-ignore`**, wrapped by hand to stay within 100 columns; keep the ignore
     when editing them.
+  - **What a page changes in the business's own state, it asks the shell to read again** (`useBusiness().refresh`): a first
+    branch published publishes the business. `verificationStatus` stays UNVERIFIED while a claim is open: say the claim's
+    state, not the business's (BUG-026, BUG-027).
   - **`useBusinessBranches` keeps its last answer** while it reloads the same business and language (it re-reads on
     the branch version, its `revision` argument), so the switcher doesn't empty after each save.
   - **The publish Idempotency-Key is kept per branch version**: a retry after a lost answer reuses it, and a new
@@ -2200,7 +2203,8 @@ Remove a story's section once its items are done.
     BRANCH_MANAGER, which security S-7 didn't name; the security delta on this slice should confirm it.
 - **Slice 3 (service areas, contacts, the phone rule; design §15, DEC-050).** Migration 0052.
   - **LOCALITIES areas are refused in practice** (422 `locality_boundary_missing`) until locality boundaries are
-    loaded (DEC-014). The client copy should steer owners to a distance; the error message already says so.
+    loaded (DEC-014). The web offers a distance only, and shows the localities of a branch that has some (BUG-025,
+    DEC-084): once boundaries are loaded, show them to every branch again (`hasLocalities`).
   - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
     `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
     target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.

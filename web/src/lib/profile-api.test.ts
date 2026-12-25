@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { serviceArea, storefront } from "@/test/profile";
+import { namesOf } from "./profile-names";
 
 // ST-042 (design §2-§3, API-21.1): the profile's guest read and its names.
 const guestRead = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-api", () => ({ guestRead }));
 
-const { branchTag, categoryName, getPublicBranch, isBusinessClosed, namesOf } =
+const { branchTag, categoryName, getPublicBranch, isBusinessClosed } =
   await import("./profile-api");
 
 beforeEach(() => {
