@@ -1596,6 +1596,9 @@ developer got wrong, and the check that would have caught it.
   100 ms limit came due together on a busy runner, and `CandidateFinderTests` failed once)*
 - **A break counts only against a test seen passing first.** Check: the break script runs its tests unbroken and stops if
   one fails. *(ST-113, 2026-12-25: a new test with a badly chosen example "caught" a break it was failing without)*
+- **What customers see is on the web and on Android.** Check: before a story moves to IN_TEST, name for each of its screens
+  where Android shows it, or write in the backlog row what is left. *(ST-112, 2026-12-25: #218 changed the web's cards only
+  and said IN_TEST; Android showed a scooter's rent as "₹400")*
 - **A new state of a thing is walked through every page that shows it.** Check: open each page and card for it as a guest and signed
   in, on the real stack, before the pull request. *(BUG-035: a shop without a phone, new with BUG-032, still asked guests to sign
   in to call)*

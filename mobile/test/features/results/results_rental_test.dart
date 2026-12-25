@@ -1,8 +1,15 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/last_results.dart';
+import '../../support/location_app.dart';
+import '../../support/test_app.dart';
 import 'results_test_app.dart';
 
-// The results of a search to rent something (ST-113), as the API understood it.
+// A search to rent something, as the API understood it (ST-113), and a rental's card (ST-112).
+
+Never _offline(RequestOptions request) =>
+    throw DioException.connectionError(requestOptions: request, reason: 'offline');
 
 void main() {
   group('nothing to rent nearby (RENT-09, ST-113, DEC-090)', () {
@@ -57,6 +64,79 @@ void main() {
 
       expect(find.text('Bulb 1'), findsOneWidget);
       expect(find.textContaining('Showing PGs'), findsNothing);
+    });
+  });
+
+  group('a rental in the results (RENT-06, ST-112, DEC-088)', () {
+    Map<String, Object?> scooter(Map<String, Object?> rental) => resultCard(
+      1,
+      changes: {
+        'price': {'type': 'FIXED', 'amount': 400, 'unit': 'day', 'freshness': 'FRESH'},
+        'rental': {
+          'confirmedAt': locationNow.subtract(const Duration(days: 1)).toIso8601String(),
+          ...rental,
+        },
+      },
+    );
+    final available = scooter({
+      'state': 'AVAILABLE',
+      'minimum': 1,
+      'minimumPeriod': 'DAY',
+      'papers': ['DRIVING_LICENCE', 'ID_PROOF'],
+    });
+
+    testWidgets('says its rent, whether it can be had and what to bring, to TalkBack too', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final app = await ResultsApp.open(tester, answer: (_) => resultsPage([available]));
+      await app.search('bike on rent');
+
+      const asks = 'At least 1 day · Bring a driving licence and ID proof';
+      expect(find.textContaining('₹400 / day'), findsOneWidget);
+      expect(find.text('Available now · Confirmed 1 day ago'), findsOneWidget);
+      expect(find.text(asks), findsOneWidget);
+      expect(find.text('Provider confirmed'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Bulb 1, ₹400 / day, Available now, $asks, 1.5 km'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('says no time beside what is not available, and nothing that is not asked for', (
+      tester,
+    ) async {
+      final app = await ResultsApp.open(
+        tester,
+        answer: (_) => resultsPage([
+          scooter({'state': 'UNAVAILABLE'}),
+        ]),
+      );
+      await app.search('bike on rent');
+
+      expect(find.text('Not available for now'), findsOneWidget);
+      expect(find.textContaining('Bring'), findsNothing);
+    });
+
+    testWidgets('kept for offline, it is never said to be available (INV-06)', (tester) async {
+      var isOnline = true;
+      final app = await ResultsApp.open(
+        tester,
+        lastResultsStore: FakeLastResultsStore(),
+        answer: (request) => isOnline ? resultsPage([available]) : _offline(request),
+      );
+      await app.search('bike on rent');
+      expect(find.textContaining('Available now'), findsOneWidget);
+      await leaveResultsFor(tester, 'bike on rent');
+
+      isOnline = false;
+      await app.search('bike on rent');
+
+      expect(find.text('Availability not recently confirmed'), findsOneWidget);
+      expect(find.textContaining('Available now'), findsNothing);
+      // What it asks for doesn't go out of date in a day.
+      expect(find.textContaining('At least 1 day'), findsOneWidget);
     });
   });
 }

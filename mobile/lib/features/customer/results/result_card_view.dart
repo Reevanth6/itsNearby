@@ -4,6 +4,7 @@ import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../profile/branch_profile_screen.dart';
 import 'card_contact_buttons.dart';
+import 'rental_text.dart';
 import 'result_text.dart';
 
 /// One result (UX `ResultCard.ExactOffer`, `.Business`, `.PotentialSeller`), read as one semantic
@@ -17,6 +18,7 @@ class ResultCardView extends StatelessWidget {
     required this.card,
     required this.now,
     required this.rankPosition,
+    this.isKept = false,
   });
 
   final ResultCard card;
@@ -24,6 +26,9 @@ class ResultCardView extends StatelessWidget {
 
   /// 1-based, in the list as shown: sent with a contact tap (API-21.6).
   final int rankPosition;
+
+  /// From a page kept for offline, so a rental can't be said to be available (INV-06).
+  final bool isKept;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +39,15 @@ class ResultCardView extends StatelessWidget {
     final stock = card.stock;
     final priceLine = price == null ? null : priceText(strings, price);
     final stockLine = stock == null ? null : stockText(strings, stock);
+    final rental = card.rental;
+    final rentalLine = rental == null
+        ? null
+        : rentalStateText(strings, rental, now: now, isKept: isKept);
+    // Only what is current says when it was said, as on the web.
+    final rentalConfirmed = rental?.state == RentalState.available && !isKept
+        ? _confirmed(strings, rental!.confirmedAt, Freshness.fresh)
+        : null;
+    final rentalAsks = rental == null ? null : rentalAsksText(strings, rental);
     final place = placeText(strings, card);
     final labels = trustLabels(strings, card);
     final kind = [card.brand, card.model, ...card.categories.map((category) => category.name)];
@@ -56,7 +70,15 @@ class ResultCardView extends StatelessWidget {
             container: true,
             button: true,
             // "~2.4 km" is said "About 2.4 km" (ST-051 UX §19); the visible text isn't read.
-            label: [card.title, priceLine, stockLine, place?.spoken, ...labels].nonNulls.join(', '),
+            label: [
+              card.title,
+              priceLine,
+              stockLine,
+              rentalLine,
+              rentalAsks,
+              place?.spoken,
+              ...labels,
+            ].nonNulls.join(', '),
             // The card's own semantics are left out below, so its tap is given here for TalkBack.
             onTap: openProfile,
             child: ExcludeSemantics(
@@ -83,6 +105,8 @@ class ResultCardView extends StatelessWidget {
                               ? null
                               : _confirmed(strings, stock.confirmedAt, stock.freshness),
                         ),
+                      if (rentalLine != null) _Fact(text: rentalLine, confirmed: rentalConfirmed),
+                      if (rentalAsks != null) Text(rentalAsks, style: muted),
                       if (place != null) Text(place.shown),
                       if (ratingLine != null) Text(ratingLine),
                       if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),

@@ -871,6 +871,8 @@ Remove a story's section once its items are done.
 
 - **A search card's `rental` is read from Catalog when the page is answered** (`IRentalCardSource`), never indexed. Don't
   add availability to `search_documents`: a copy goes stale without an event.
+- **Android keeps a search's first page for 24 hours** to show offline. A fact that ends on its own (an availability, a
+  live status) can't be shown from it as current: `ResultCardView.isKept` says the page was kept.
 - `SearchCollaborators` needs an `IRentalCardSource`; a test that builds its own container registers `TestRentalCards`.
 
 ### ST-111 rental availability (DEC-086, 2026-12-25)

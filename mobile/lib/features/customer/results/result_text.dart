@@ -46,13 +46,21 @@ PlaceText? placeText(AppLocalizations strings, ResultCard card) {
 
 PlaceText _sayAsShown(String text) => (shown: text, spoken: text);
 
-/// 01 §5.2: "from" and "per hour" are said, and a quote never shows a number.
+/// 01 §5.2: "from", "per hour" and the unit ("₹400 / day", 08 G-1) are said, and a quote never
+/// shows a number.
 String priceText(AppLocalizations strings, CardPrice price) => switch (price.type) {
   PriceType.quote => strings.cardPriceQuote,
-  PriceType.fixed => strings.cardPrice(rupees(price.amountInr!)),
-  PriceType.startingAt => strings.cardPriceStartingAt(rupees(price.amountInr!)),
+  PriceType.fixed => _perUnit(strings, strings.cardPrice(rupees(price.amountInr!)), price.unit),
+  PriceType.startingAt => _perUnit(
+    strings,
+    strings.cardPriceStartingAt(rupees(price.amountInr!)),
+    price.unit,
+  ),
   PriceType.hourly => strings.cardPriceHourly(rupees(price.amountInr!)),
 };
+
+String _perUnit(AppLocalizations strings, String price, String? unit) =>
+    unit == null ? price : strings.cardPricePerUnit(price, unit);
 
 /// 01 §3.3: stale stock is never shown as in stock; an unknown status says nothing.
 String? stockText(AppLocalizations strings, CardStock stock) {
@@ -91,7 +99,9 @@ List<String> trustLabels(AppLocalizations strings, ResultCard card) {
       card.price?.freshness == Freshness.fresh || card.stock?.freshness == Freshness.fresh;
   return [
     if (card.kind == ResultKind.potentialSeller) strings.trustMaySell,
-    if (card.kind == ResultKind.exactOffer && isFresh) strings.trustProviderConfirmed,
+    // About stock and price; a rental says itself whether it can be had (DEC-088).
+    if (card.kind == ResultKind.exactOffer && isFresh && card.rental == null)
+      strings.trustProviderConfirmed,
     if (card.isVerifiedProvider) strings.trustVerifiedProvider,
     if (!card.isManaged) strings.trustUnmanaged,
   ];

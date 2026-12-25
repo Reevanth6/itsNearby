@@ -1,8 +1,10 @@
 import '../error_reporting.dart';
 import 'card_contact.dart';
+import 'card_rental.dart';
 import 'search_values.dart';
 
 export 'card_contact.dart' show CardContact;
+export 'card_rental.dart' show CardRental, RentalPaper, RentalPeriod, RentalState;
 export 'search_values.dart';
 
 // What the results screen shows of an API-20.1 answer (03 §4.7), checked field by field before
@@ -29,10 +31,14 @@ class CardPrice {
     required this.amountInr,
     required this.confirmedAt,
     required this.freshness,
+    this.unit,
   });
 
   final PriceType type;
   final num? amountInr;
+
+  /// What it is for, in the provider's words: "day", "kg". Null for a single price.
+  final String? unit;
   final String? confirmedAt;
   final Freshness freshness;
 }
@@ -68,6 +74,7 @@ class ResultCard {
     this.coversYourArea = false,
     this.price,
     this.stock,
+    this.rental,
     this.disclaimer,
     this.rating,
     this.contact,
@@ -95,6 +102,9 @@ class ResultCard {
   final List<CardCategory> categories;
   final CardPrice? price;
   final CardStock? stock;
+
+  /// Only on a rental offer's card (ST-112).
+  final CardRental? rental;
 
   /// A potential seller's "Product availability not confirmed", in the answer's language.
   final String? disclaimer;
@@ -251,6 +261,7 @@ ResultCard? _cardOf(Object? value) {
     ],
     price: _priceOf(value['price']),
     stock: _stockOf(value['stock']),
+    rental: isOffer ? cardRentalOf(value['rental']) : null,
     disclaimer: _textOrNull(value['disclaimer']),
     isVerifiedProvider: value['isVerifiedProvider'] as bool,
     isManaged: value['managementStatus'] == 'MANAGED',
@@ -314,6 +325,7 @@ CardPrice? _priceOf(Object? value) {
     amountInr: type == PriceType.quote ? null : value['amount'] as num,
     confirmedAt: _textOrNull(value['confirmedAt']),
     freshness: byApiName(Freshness.values, value['freshness'])!,
+    unit: _textOrNull(value['unit']),
   );
 }
 
