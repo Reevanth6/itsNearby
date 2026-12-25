@@ -115,7 +115,8 @@ public sealed record ContactRow
 /// <summary>
 /// Everything the branch profile is built from, read in one round trip. <see cref="Contacts"/> is null for the guest
 /// variant (API-21.0): the contacts weren't read. <see cref="HasPhone"/> is read for everyone: whether the branch has a
-/// public phone, so a guest isn't asked to sign in for none (BUG-035).
+/// public phone, so a guest isn't asked to sign in for none (BUG-035). Any public phone, since the profile shows them
+/// all; a search card counts the primary one alone, the only one it can call.
 /// </summary>
 public sealed record BranchProfileRows(
     PublicBranchRow Branch,

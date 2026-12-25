@@ -143,6 +143,25 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
             card => Assert.False(card.GetProperty("hasPhone").GetBoolean()));
     }
 
+    [Fact]
+    public async Task A_second_number_is_offered_by_the_profile_which_shows_it_and_not_by_the_card()
+    {
+        // BUG-035: each offers what signing in would show there. The main number is private, the other one public.
+        await using (var connection = await Database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("""
+                UPDATE provider.branch_contacts SET is_public = NOT is_primary
+                WHERE branch_id = @id::uuid AND kind = 'PHONE'
+                """, new { id = Storefront });
+        await using var host = new AuthTestHost(Database);
+        var cards = host.Services.GetRequiredService<IBranchCardSource>();
+
+        var card = (await cards.ReadAsync(new BranchCardRequest([Guid.Parse(Storefront)], "en", Now),
+            CancellationToken.None))[Guid.Parse(Storefront)];
+        var profile = await AuthTestHost.ReadJsonAsync(await host.Client.GetAsync($"/v1/branches/{Storefront}"));
+
+        Assert.Equal((false, true), (card.HasPhone, profile.GetProperty("hasPhone").GetBoolean()));
+    }
+
     [Theory]
     [InlineData(false, null)]
     [InlineData(true, "+919876543210")]

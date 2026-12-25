@@ -137,8 +137,8 @@ public sealed record ResultCard
     public string? ContactAccess { get; init; }
 
     /// <summary>
-    /// Whether the branch has a public phone to call, for everyone, so a guest isn't asked to sign in for none
-    /// (BUG-035); absent on a potential seller's card.
+    /// Whether the branch has a public primary phone, the one a card calls, for everyone, so a guest isn't asked to
+    /// sign in for none (BUG-035); absent on a potential seller's card.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? HasPhone { get; init; }
