@@ -1,4 +1,5 @@
 using Dapper;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.SharedKernel;
 using Npgsql;
 
@@ -67,9 +68,10 @@ internal static class ClaimRouting
         var business = await claim.Connection.QuerySingleAsync<RoutedBusiness>(new CommandDefinition("""
             SELECT publication_status AS publicationStatus, created_by AS createdBy,
                    duplicate_acknowledged_at AS duplicateAcknowledgedAt,
-                   management_status = 'UNMANAGED' AND management_changed_at IS NOT NULL AS lostItsOwner
+                   management_status = @unmanaged AND management_changed_at IS NOT NULL AS lostItsOwner
             FROM provider.businesses WHERE id = @BusinessId
-            """, new { claim.BusinessId }, claim.Transaction, cancellationToken: ct));
+            """, new { claim.BusinessId, unmanaged = ManagementStatuses.Unmanaged }, claim.Transaction,
+            cancellationToken: ct));
         var isSomeoneElsesListing = business.PublicationStatus == "PUBLISHED" && business.CreatedBy != claim.ClaimantId
                                     && !attachedTypes.Contains(PhoneOtpProof.EvidenceType);
         return isSomeoneElsesListing || business.DuplicateAcknowledgedAt is not null

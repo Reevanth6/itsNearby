@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Dapper;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
@@ -31,8 +32,10 @@ public sealed class OwnerlessReclaimTests(PostgresFixture database) : OwnerlessB
         var shop = await ManagedShopAsync(host);
         await ExecuteAsync("UPDATE provider.businesses SET legal_name = 'Meera Krishnan' WHERE id = @id",
             shop.BusinessId);
+        var fan = await PublishedFanAsync(host, shop);
         await LeaveAsync(shop.Owner.UserId);
         var leftAt = await ChangedAtAsync(shop.BusinessId);
+        var history = await OfferAsync(host, fan);
 
         var claim = await steps.SubmittedClaimOnAsync(shop.BusinessId, "RECLAIM_UNMANAGED", withPhoneMatch);
         var queue = await steps.ScalarAsync<string>(
@@ -57,6 +60,11 @@ public sealed class OwnerlessReclaimTests(PostgresFixture database) : OwnerlessB
         var branch = await ReadAsync(host, claim.ClaimantToken, shop.BranchId);
         Assert.DoesNotContain("Krishnan", business.GetRawText());
         Assert.Empty(branch.GetProperty("contacts").EnumerateArray());
+        // S-9 of ST-060: the price is history while nobody manages the shop, with its date (DEC-073 item 4), and the
+        // new owner has confirmed neither it nor the stock.
+        var reclaimed = await OfferAsync(host, fan);
+        Assert.Equal(("STALE", true, false), history);
+        Assert.Equal(("STALE", false, true), reclaimed);
         // The new owner's edits work again.
         await PutOkAsync(host, claim.ClaimantToken, branch, "contacts", PhoneContacts());
         await EvidenceFiles.DeleteAllAsync(Database);
@@ -171,6 +179,33 @@ public sealed class OwnerlessReclaimTests(PostgresFixture database) : OwnerlessB
 
     private static BranchAvailabilityConsumer Availability() => new(
         new BranchAvailabilityWriter(new BranchAvailabilityReader(), new BranchAvailabilityOptions()), WorkerClock);
+
+    /// <summary>A fan with a price and stock, on sale in the shop; its id.</summary>
+    private async Task<Guid> PublishedFanAsync(ProviderApiTestHost host, ReadyBranch shop)
+    {
+        var categoryId = await ScalarAsync<Guid>("SELECT id FROM taxonomy.categories WHERE slug = 'fans'", Guid.Empty);
+        var created = await CreatedAsync(await host.PostAsync("/v1/provider/offers", shop.Owner.Token, new
+        {
+            branchId = shop.BranchId,
+            priceType = "FIXED",
+            priceAmount = 2499,
+            stockStatus = "IN_STOCK",
+            publish = true,
+            newItem = new { categoryId, kind = "PRODUCT", name = "Usha fan", brand = "Usha", model = "Striker" }
+        }));
+        return created.GetProperty("id").GetGuid();
+    }
+
+    /// <summary>What a guest reads of an offer: its price's freshness, whether it is dated, if stock shows.</summary>
+    private static async Task<(string? Freshness, bool IsDated, bool HasStock)> OfferAsync(ProviderApiTestHost host,
+        Guid offerId)
+    {
+        var offer = await ProviderApiTestHost.JsonAsync(await host.Auth.Client.GetAsync($"/v1/offers/{offerId}"));
+        var price = offer.GetProperty("price");
+        return (price.GetProperty("freshness").GetString(),
+            price.TryGetProperty("confirmedAt", out var at) && at.ValueKind == JsonValueKind.String,
+            offer.TryGetProperty("stock", out _));
+    }
 
     private Task<DateTime> ChangedAtAsync(Guid businessId) => ScalarAsync<DateTime>(
         "SELECT management_changed_at FROM provider.businesses WHERE id = @id", businessId);

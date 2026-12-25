@@ -66,6 +66,24 @@ public sealed class PublicOfferPreviewTests(PostgresFixture database) : PublicOf
     }
 
     [Fact]
+    public async Task While_nobody_manages_the_business_its_history_still_orders_the_preview()
+    {
+        // DEC-073 item 4 (BUG-032): each price says when it was last confirmed, so the newest stays first.
+        await using var host = Host();
+        var branch = await PublicBranchAsync(host);
+        var changedAt = DateTimeOffset.UtcNow.AddMinutes(-30);
+        var older = await PublishedFanAsync(host, branch, "Fan model a");
+        var newer = await PublishedFanAsync(host, branch, "Fan model b");
+        await ManagementAsync(branch.BusinessId, "UNMANAGED", changedAt);
+        await PriceConfirmedAsync(older, changedAt.AddDays(-2));
+        await PriceConfirmedAsync(newer, changedAt.AddDays(-1));
+
+        var profile = await GuestJsonAsync(host, $"/v1/branches/{branch.BranchId}");
+
+        Assert.Equal([newer, older], IdsOf(profile.GetProperty("offersPreview")));
+    }
+
+    [Fact]
     public async Task A_profile_without_public_offers_previews_none()
     {
         // §12: no offers → [] ("No products listed yet. Call to ask."); a draft offer isn't one.

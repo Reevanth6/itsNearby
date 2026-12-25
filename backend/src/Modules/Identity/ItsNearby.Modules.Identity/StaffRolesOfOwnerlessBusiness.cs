@@ -17,8 +17,6 @@ public sealed class StaffRolesOfOwnerlessBusiness(IAuditLog audit) : IEventConsu
     public const string Name = "identity.ownerless-business-roles";
     public const string RevokedReason = "BUSINESS_UNMANAGED";
 
-    private const string Unmanaged = "UNMANAGED";
-
     private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
 
     public string ConsumerName => Name;
@@ -33,7 +31,7 @@ public sealed class StaffRolesOfOwnerlessBusiness(IAuditLog audit) : IEventConsu
         var changed = JsonSerializer.Deserialize<BusinessManagementChangedPayload>(delivery.Event.PayloadJson,
                           PayloadJson)
                       ?? throw new InvalidOperationException($"Event {delivery.Event.Id} has no payload.");
-        if (changed.To != Unmanaged) return;
+        if (changed.To != ManagementStatuses.Unmanaged) return;
         var revoked = await delivery.Connection.QueryAsync<(Guid UserId, string Role, Guid BranchId)>(
             new CommandDefinition("""
                 UPDATE identity.role_assignments

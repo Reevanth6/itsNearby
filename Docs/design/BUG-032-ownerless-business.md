@@ -1,7 +1,7 @@
 # BUG-032 A business whose last owner deleted their account: design
 
-Status: reviewed 2026-12-25 by the architect and by security, both APPROVE WITH CHANGES; every finding is taken in below (§10).
-§8 is decided by the owner.
+Status: built 2026-12-25 (PR #220). The architect and security reviewed the design, both APPROVE WITH CHANGES; every finding is
+taken in below (§10). §8 is decided by the owner. Security review: `Docs/security/reviews/BUG-032.md`.
 Requirements: ID-05.1, ID-05.2, ID-04.4, AC-ID-05.a, D036, D037, 01 §4.10, PROV-01, 03 SM-02, SM-03, SM-11, V2-LIF-01.1,
 V2-LIF-02.2, V2-LIF-03.1, V2-LIF-04.2; ST-060 S-9, S-13, S-14, B-5. Decision: DEC-089 item 1. The pages for deleting an account
 are ST-115.
@@ -34,7 +34,7 @@ claim it. It is archived as well (`BUSINESS_ARCHIVED`), as `ClaimantDeletion` do
 
 The old APPROVED claim stays APPROVED: it records why ownership was given. Its evidence follows the claim retention (OD-11).
 The free text of claims (notes, replies, appeal reasons) has no retention today; that gap is older than this bug and gets its
-own backlog row (S-6).
+own story, ST-116 (S-6).
 
 A **suspended** business becomes UNMANAGED too and stays suspended. It can't be claimed until staff reinstate it.
 
@@ -103,6 +103,9 @@ grievance is the way to have one removed (C5).
   say the same**: `OfferDtos` and the freshness filters of API-50.3 read the cut-off too, else a new owner sees a price or a rental
   as confirmed that customers see as old (architect hook on b761b5c7).
 
+- **While nobody manages it, a confirmation is history** (DEC-073 item 4, V2-LIF-03.1): the item's page and the search card keep
+  its date ("Last confirmed price ({date})"), always STALE, and no stock line. After the reclaim it isn't dated any more.
+
 ## 6. What follows the event
 
 | Consumer | Today | Change |
@@ -160,7 +163,7 @@ rename and a waiting address, through a reclaim; a manager's write before and af
 | S-3, A-4 archived drafts keep the phone and home address | §4 |
 | S-4, A-5 the old numbers can't be emptied as first written | §7 |
 | S-5, A-1 staff roles (DEC-052 item 7) | §6 |
-| S-6 free text in claims | §2, own backlog row |
+| S-6 free text in claims | ST-116 |
 | S-7, A-7 a late event strips a new owner | §3 |
 | S-8 audit content; S-9 routing | §2; §5 |
 | S-10 the owner is told which shops, before the code | ST-115 |

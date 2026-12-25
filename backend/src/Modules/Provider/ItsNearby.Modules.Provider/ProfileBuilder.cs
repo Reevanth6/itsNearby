@@ -1,5 +1,6 @@
 using System.Globalization;
 using ItsNearby.Modules.Catalog.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 
 namespace ItsNearby.Modules.Provider;
@@ -176,13 +177,6 @@ public static class VerificationStatuses
 {
     public const string Verified = "VERIFIED";
     public const string Revoked = "REVOKED";
-}
-
-/// <summary>The <c>businesses.management_status</c> values the profile tells apart (03 §3.2, D036, D037).</summary>
-public static class ManagementStatuses
-{
-    public const string Managed = "MANAGED";
-    public const string Unmanaged = "UNMANAGED";
 }
 
 /// <summary>

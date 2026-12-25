@@ -56,10 +56,11 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
         """;
 
     /// <summary>
-    /// The offers' facts. S-9: a confirmation counts only after the business's last management change (a reclaim),
-    /// else it is left out (null), and the card shows it STALE. The attribute values (07 SD-5's C text) are the
-    /// view's merged attributes, in key order; a rental's terms (ST-110) aren't searched, since every one says "day"
-    /// and "true".
+    /// The offers' facts. S-9: a confirmation counts only after the business's last management change (a reclaim), else
+    /// it is left out (null), and the card shows it STALE. While nobody manages the business it stays, as the date of
+    /// "Last confirmed price" (DEC-073 item 4), STALE by the management status. The attribute values (07 SD-5's C text)
+    /// are the view's merged attributes, in key order; a rental's terms (ST-110) aren't searched, since every one says
+    /// "day" and "true".
     /// </summary>
     private const string LoadSql = """
         SELECT offer.offer_id AS id, offer.branch_id AS branchId, offer.business_id AS businessId,
@@ -80,7 +81,9 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
                offer.valid_until AS validUntil,
                offer.version::bigint + offer.branch_version + offer.business_version AS sourceVersion
         FROM catalog.v_public_offers offer
-        CROSS JOIN LATERAL (SELECT coalesce(offer.management_changed_at, '-infinity'::timestamptz) AS since) AS cut
+        CROSS JOIN LATERAL (
+          SELECT CASE WHEN offer.management_status = 'UNMANAGED' THEN '-infinity'::timestamptz
+                      ELSE coalesce(offer.management_changed_at, '-infinity'::timestamptz) END AS since) AS cut
         WHERE offer.offer_id = ANY(@ids)
         """;
 

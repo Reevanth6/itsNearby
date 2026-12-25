@@ -45,7 +45,7 @@ public static class ProviderErrors
         "That file has been opened for review and can't be removed.", StatusCodes.Status409Conflict);
 
     /// <summary>D037: the business has no owner, so nobody edits it until someone claims it (BUG-032).</summary>
-    public static readonly Error Unmanaged = new("business_unmanaged",
+    public static readonly Error Unmanaged = new(ProviderRefusals.UnmanagedCode,
         "This business has no owner now. It can be changed once someone has claimed it.",
         StatusCodes.Status422UnprocessableEntity);
 
