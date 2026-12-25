@@ -12,12 +12,20 @@ public sealed class ProviderScopeTests
     private static readonly Guid BranchId = Guid.Parse("00000000-0000-0000-0000-0000000000c1");
     private static readonly Guid OtherBranchId = Guid.Parse("00000000-0000-0000-0000-0000000000c2");
     private static readonly ScopedBusiness Draft = new(Guid.Parse("00000000-0000-0000-0000-0000000000b1"), Caller,
-        "UNVERIFIED", "DRAFT", "NEVER_MANAGED", "ACTIVE", 1);
+        "UNVERIFIED", "DRAFT", "NEVER_MANAGED", "ACTIVE", 1, null);
 
     private sealed class FakeRoles(IReadOnlyList<ProviderRole> roles, bool hasOwner) : IProviderRoles
     {
         public Task<IReadOnlyList<Guid>> OwnersOfAsync(DbConnection connection, Guid businessId,
             CancellationToken ct) => throw new NotSupportedException();
+
+        // What an account's closure leaves (BUG-032) is an integration test.
+        public Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection,
+            DbTransaction? transaction, Guid userId, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<bool> IsOwnerGrantPendingAsync(DbConnection connection, DbTransaction? transaction,
+            Guid businessId, IReadOnlyCollection<Guid> claimantIds, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<IReadOnlyList<ProviderRole>> RolesOnAsync(DbConnection connection,
             DbTransaction? transaction, Guid userId, Guid businessId, CancellationToken ct) =>

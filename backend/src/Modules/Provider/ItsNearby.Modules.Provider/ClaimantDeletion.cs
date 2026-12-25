@@ -86,6 +86,15 @@ public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEvent
             {
                 BusinessId = businessId, ReasonCode = AccountDeletedReason
             }, ct);
+        // AC-ID-05.a (BUG-032, S-3): an archived draft keeps no phone number or home address, one the user had archived
+        // before included.
+        var leftBehind = await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT id FROM provider.businesses
+            WHERE created_by = @userId AND publication_status = 'ARCHIVED' AND verification_status <> ALL(@ending)
+            ORDER BY id FOR NO KEY UPDATE
+            """, new { userId, ending = ProviderScope.CreatorEndingVerifications }, delivery.Transaction,
+            cancellationToken: ct));
+        await OwnerDataScrub.ApplyAsync(delivery, leftBehind.AsList(), ct);
         await connection.ExecuteAsync(new CommandDefinition(
             "DELETE FROM provider.geocode_request_counts WHERE user_id = @userId", new { userId },
             delivery.Transaction, cancellationToken: ct));

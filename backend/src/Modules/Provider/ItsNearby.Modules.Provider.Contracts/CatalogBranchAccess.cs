@@ -43,7 +43,13 @@ public sealed record CatalogBranch(
     string BusinessVerificationStatus,
     string BusinessManagementStatus,
     bool IsDraftCreator,
-    bool IsSuspended);
+    bool IsSuspended)
+{
+    /// <summary>
+    /// When the business last lost its owner or was reclaimed (ST-060 S-9): a confirmation made by then doesn't count.
+    /// </summary>
+    public DateTimeOffset? ManagementChangedAt { get; init; }
+}
 
 /// <summary>
 /// Provider's permission check for Catalog (ARC-02.1, ST-060 design §10, security review S-1). Each reads on the

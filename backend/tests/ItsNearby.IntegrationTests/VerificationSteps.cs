@@ -76,6 +76,10 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             withPhoneMatch);
     }
 
+    /// <summary>A new user's claim on this business, submitted.</summary>
+    public async Task<SubmittedClaim> SubmittedClaimOnAsync(Guid businessId, string claimType, bool withPhoneMatch) =>
+        await SubmitAsync(await SignInAsync(), businessId.ToString(), claimType, withPhoneMatch);
+
     /// <summary>
     /// A unique name with no digits: a hex id often holds ten digits in a row, which DEC-032 refuses as a phone number
     /// in a public field.

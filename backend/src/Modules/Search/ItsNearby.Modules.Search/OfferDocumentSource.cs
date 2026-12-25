@@ -17,9 +17,8 @@ namespace ItsNearby.Modules.Search;
 /// delivery: a branch holds up to 1,000 offers. Stateless, so safe as a singleton.
 /// </summary>
 /// <remarks>
-/// Not yet followed, for the stories that send them (B-5): <c>BusinessManagementChanged</c> (03 §1.3), which would move
-/// an offer's management status and its S-9 confirmation cut-off, and ST-081's suspension or archive of a public
-/// business. Until then only a claim approval moves management, and it sends <c>ProviderVerified</c>.
+/// Two events move an offer's management status and its S-9 confirmation cut-off: <c>BusinessManagementChanged</c> when
+/// the last owner leaves (BUG-032), and <c>ProviderVerified</c> on a reclaim.
 /// </remarks>
 public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexRequests reindexes)
     : ISearchDocumentSource
@@ -88,14 +87,14 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
     public string DocKind => DocKinds.Offer;
 
     /// <summary>
-    /// EVT-15 changes its offer. EVT-09 with a place or status change, EVT-07 (the verified badge) and EVT-13 (the
-    /// operational status, which also decides whether a document is searchable) change every offer of the branch or of
-    /// the business's public branches: they queue the branch reindex.
+    /// EVT-15 changes its offer. EVT-09 with a place or status change, EVT-07 (the verified badge), EVT-13 (the
+    /// operational status, which also decides whether a document is searchable) and the loss of the last owner change
+    /// every offer of the branch or of the business's public branches: they queue the branch reindex.
     /// </summary>
     public IReadOnlySet<string> EventTypes { get; } = new HashSet<string>
     {
         CatalogEvents.OfferingChanged, ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified,
-        ProviderEvents.BusinessOperationalStatusChanged
+        ProviderEvents.BusinessOperationalStatusChanged, ProviderEvents.BusinessManagementChanged
     };
 
     /// <summary>

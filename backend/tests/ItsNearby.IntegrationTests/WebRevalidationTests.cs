@@ -197,7 +197,7 @@ public sealed class WebRevalidationTests(PostgresFixture database) : BranchPubli
         Assert.Equal(new HashSet<string>
         {
             ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, ProviderEvents.LiveStatusChanged,
-            ProviderEvents.BusinessOperationalStatusChanged
+            ProviderEvents.BusinessOperationalStatusChanged, ProviderEvents.BusinessManagementChanged
         }, consumer.EventTypes);
         Assert.Equal(["event." + WebRevalidationConsumer.Name, WebRevalidationJob.JobTypeName],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));

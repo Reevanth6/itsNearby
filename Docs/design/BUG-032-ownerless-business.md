@@ -96,8 +96,9 @@ grievance is the way to have one removed (C5).
 - `DecisionWrites.ApproveAsync` sets `management_changed_at = now` **only when the business was UNMANAGED**, and then clears the
   branches' `data_stale_since`. Never on a first approval (NEVER_MANAGED): it would make every new shop's prices "not
   confirmed" on its first day (A-2; ST-060 rejected it for the same reason).
-- `ClaimRouting` sends every `RECLAIM_UNMANAGED` claim to HIGH_RISK, a platform admin's queue, by a rule of its own; CONFLICT
-  still wins (S-9).
+- `ClaimRouting` sends every claim on a business that **lost its owner** (UNMANAGED with a `management_changed_at`) to HIGH_RISK,
+  a platform admin's queue, by a rule of its own; CONFLICT still wins (S-9). A listing we seeded, which nobody owned, keeps
+  ST-052's rule: a match with its own phone makes the claim STANDARD.
 - Confirmations before `management_changed_at` no longer count for customers (S-9, built). **The owner's own list and page must
   say the same**: `OfferDtos` and the freshness filters of API-50.3 read the cut-off too, else a new owner sees a price or a rental
   as confirmed that customers see as old (architect hook on b761b5c7).
@@ -112,7 +113,8 @@ grievance is the way to have one removed (C5).
 | New in Identity: `StaffRolesOfOwnerlessBusiness` | none | On UNMANAGED, revokes the BRANCH_MANAGER and CATALOG_EDITOR roles given before the event, audited (`ROLE_REVOKED`); a late run can't touch the next owner's staff. DEC-052 item 7 |
 
 Until that has run, `BranchAccess` refuses a role holder's writes while the business is UNMANAGED, as Catalog does (S-14): a
-manager could otherwise put a phone number back (A-1). An archived branch sends `BranchUpdated[status]`.
+manager could otherwise put a phone number back (A-1). The branches this change
+archives were never public, so they send no event.
 
 A reclaim sends `ProviderVerified`, which they follow already; `BranchAvailabilityConsumer` gains nothing from it, as a
 reclaimed shop has no live status until its owner sets one.

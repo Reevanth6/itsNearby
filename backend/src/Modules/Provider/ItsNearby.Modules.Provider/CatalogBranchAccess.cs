@@ -50,6 +50,11 @@ public sealed class CatalogBranchAccess(ProviderScope scope) : ICatalogBranchAcc
             ? new CatalogBranch(found.Branch.Id, business.Id, found.Branch.Status, business.VerificationStatus,
                 business.ManagementStatus, answer.IsDraftCreator,
                 business.SuspendsWritesTo(found.Branch))
+            {
+                ManagementChangedAt = business.ManagementChangedAt is { } changedAt
+                    ? new DateTimeOffset(DateTime.SpecifyKind(changedAt, DateTimeKind.Utc))
+                    : null
+            }
             : null;
     }
 }

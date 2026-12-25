@@ -33,7 +33,8 @@ public sealed class SearchIndexingRegistrationTests
         Assert.Equal(new HashSet<string>
         {
             ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified,
-            ProviderEvents.BusinessOperationalStatusChanged, TaxonomyEvents.TaxonomyChanged,
+            ProviderEvents.BusinessOperationalStatusChanged, ProviderEvents.BusinessManagementChanged,
+            TaxonomyEvents.TaxonomyChanged,
             CatalogEvents.OfferingChanged
         }, indexer.EventTypes);
         var sources = provider.GetServices<ISearchDocumentSource>().ToList();
@@ -132,7 +133,7 @@ public sealed class SearchIndexingRegistrationTests
         Assert.Equal(new HashSet<string>
         {
             ProviderEvents.BranchUpdated, ProviderEvents.LiveStatusChanged,
-            ProviderEvents.BusinessOperationalStatusChanged
+            ProviderEvents.BusinessOperationalStatusChanged, ProviderEvents.BusinessManagementChanged
         }, consumer.EventTypes);
         Assert.Equal(["event.search-availability", "search.branch-availability-refresh"],
             provider.GetServices<IJobHandler>().Select(handler => handler.JobType).Order(StringComparer.Ordinal));

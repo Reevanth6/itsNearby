@@ -58,22 +58,26 @@ internal static class ClaimRouting
 
     /// <summary>
     /// Security review ST-052 S-2: a claim on someone else's published listing with no phone proof, or on a draft
-    /// made despite a duplicate warning, is decided by a platform admin (HIGH_RISK).
+    /// made despite a duplicate warning, is decided by a platform admin (HIGH_RISK). So is every claim on a business
+    /// that lost its owner, whatever proves it (BUG-032, S-9); a listing nobody ever owned follows the first rule.
     /// </summary>
     private static async Task<bool> IsHighRiskAsync(RoutedClaim claim, IReadOnlyList<string> attachedTypes,
         CancellationToken ct)
     {
         var business = await claim.Connection.QuerySingleAsync<RoutedBusiness>(new CommandDefinition("""
             SELECT publication_status AS publicationStatus, created_by AS createdBy,
-                   duplicate_acknowledged_at AS duplicateAcknowledgedAt
+                   duplicate_acknowledged_at AS duplicateAcknowledgedAt,
+                   management_status = 'UNMANAGED' AND management_changed_at IS NOT NULL AS lostItsOwner
             FROM provider.businesses WHERE id = @BusinessId
             """, new { claim.BusinessId }, claim.Transaction, cancellationToken: ct));
         var isSomeoneElsesListing = business.PublicationStatus == "PUBLISHED" && business.CreatedBy != claim.ClaimantId
                                     && !attachedTypes.Contains(PhoneOtpProof.EvidenceType);
-        return isSomeoneElsesListing || business.DuplicateAcknowledgedAt is not null;
+        return isSomeoneElsesListing || business.DuplicateAcknowledgedAt is not null
+               || business.LostItsOwner;
     }
 
     private sealed record PendingClaim(Guid Id, Guid? ConflictGroupId);
 
-    private sealed record RoutedBusiness(string PublicationStatus, Guid? CreatedBy, DateTime? DuplicateAcknowledgedAt);
+    private sealed record RoutedBusiness(string PublicationStatus, Guid? CreatedBy, DateTime? DuplicateAcknowledgedAt,
+        bool LostItsOwner);
 }

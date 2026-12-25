@@ -94,7 +94,8 @@ public sealed class BranchAccess(ProviderScope scope)
 
     /// <summary>
     /// The same locks, in the same order, and the same check on the locked rows, for a write that names no version:
-    /// a 404 when the caller may not, then 422 while staff have the branch or its business suspended (J04).
+    /// a 404 when the caller may not, then 422 while staff have the branch or its business suspended (J04), or
+    /// nobody manages the business (D037).
     /// </summary>
     public async Task<Result<LockedBranch>> LockAnyVersionAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, BranchLockTarget target, CancellationToken ct)
@@ -106,8 +107,12 @@ public sealed class BranchAccess(ProviderScope scope)
                 new ScopeCheck(target.Caller, business, branch.Id, target.Permission, branch.Status), ct))
             return Result<LockedBranch>.Fail(ProviderErrors.BranchNotFound);
         var locked = new LockedBranch(branch, business);
-        return locked.IsSuspended && !target.AllowsSuspended
-            ? Result<LockedBranch>.Fail(ProviderErrors.Suspended)
+        // The live status refuses for itself (AllowsSuspended).
+        if (target.AllowsSuspended) return Result<LockedBranch>.Ok(locked);
+        if (locked.IsSuspended) return Result<LockedBranch>.Fail(ProviderErrors.Suspended);
+        // BUG-032 A-1: until its staff's roles end, nobody puts a phone number back on an ownerless listing.
+        return business.ManagementStatus == ManagementStatuses.Unmanaged
+            ? Result<LockedBranch>.Fail(ProviderErrors.Unmanaged)
             : Result<LockedBranch>.Ok(locked);
     }
 }
