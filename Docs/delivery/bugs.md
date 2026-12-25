@@ -37,10 +37,10 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #218 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
-| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | FIXED | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #218 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | |
+| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
+| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | FIXED | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | |
 | BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | NEW | ST-050 | ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
-| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | FIXED | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #218 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031) | |
+| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | FIXED | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031) | |
 | BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | FIXED | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | |
 | BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
 | BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
@@ -106,7 +106,7 @@ Severity: S3        Status: FIXED        Story: ST-052
 - **Expected:** The page says that a platform admin decides it, and offers no decision.
 - **Actual:** Taking it works and the whole form is offered; only sending it answers "You don't have the role for this". The case then stays with the moderator until someone takes it over.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
-- **Fix:** PR #218: in the queues of platform admins the page tells a moderator so and offers nothing.
+- **Fix:** PR #219: in the queues of platform admins the page tells a moderator so and offers nothing.
 - **Regression test:** web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034)
 
 ### BUG-033: After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal
@@ -119,7 +119,7 @@ Severity: S3        Status: FIXED        Story: ST-053
 - **Expected:** That the claim wasn't approved, and that it can be appealed until a date.
 - **Actual:** Home goes straight to the overview, past "Your claims", which would list it. The overview says "Verify your business" and "Not submitted for verification yet."; only "See your claim" leads to the decision. The fix of BUG-026 covers open claims only.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
-- **Fix:** PR #218: home lists a claim that can be appealed, and the overview says the newest claim's state and leads to the appeal.
+- **Fix:** PR #219: home lists a claim that can be appealed, and the overview says the newest claim's state and leads to the appeal.
 - **Regression test:** web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033)
 
 ### BUG-032: A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over
@@ -143,7 +143,7 @@ Severity: S2        Status: FIXED        Story: ST-052
 - **Expected:** The claim is reviewed again, so the page offers Approve, Reject and Ask for more information (ST-052: "uphold sends the claim back to IN_REVIEW in the APPEAL queue").
 - **Actual:** It still offers Uphold and Deny, which the API now refuses (422 `invalid_state_transition`). No page can finish the case. The API does take the approval. The page goes by the case's queue (`APPEAL`), not the claim's status (`APPEALED`): `admin/verification/[caseId]/page.tsx`, `isAppeal`.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
-- **Fix:** PR #218: the page goes by the claim's state, not the case's queue.
+- **Fix:** PR #219: the page goes by the claim's state, not the case's queue.
 - **Regression test:** web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031)
 
 ### BUG-030: A signed-in owner is refused "Too many requests" after half a minute of ordinary use
