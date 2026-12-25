@@ -11,7 +11,7 @@ Last updated: 2026-12-25
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 0 | 5 | 1 |
+| S2 major | 1 | 5 | 1 |
 | S3 minor | 9 | 11 | 5 |
 | S4 cosmetic | 0 | 4 | 0 |
 
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | NEW | ST-015 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | | | |
 | BUG-035 | A guest is asked to sign in to call a shop that has no phone number | S3 | NEW | ST-042 | ADR-12, API-21.0, V2-LIF-02.2 | 2026-12-25, real local stack, fix/bug-032-ownerless-business (developer, checking BUG-032) | | | |
 | BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
 | BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | FIXED | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | |
@@ -96,6 +97,17 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-036: A data file or an account deletion that failed for good can't be asked for again
+
+Severity: S2        Status: NEW        Story: ST-015
+
+- **IDs violated:** ID-05.1, ID-05.3, AC-ID-05.a, B4
+- **Role / language / client:** anyone signed in / API, as no page offers it yet
+- **Steps:** 1. Let the job of a request (`identity.process-deletion-request`) fail 10 times, as a lasting database error would. 2. Ask again.
+- **Expected:** The request is carried out once the fault is over.
+- **Actual (by reading, not yet reproduced):** The job is DEAD and the request stays REQUESTED. Asking again finds the open request (`ux_deletion_open`), returns it and enqueues nothing (`DeletionRequestService`); the file answers 409 for ever, and the account is never deleted. Only a person replaying the dead letter helps; its alert exists.
+- **Found:** 2026-12-25 (architect review of ST-115's design, A-2)
 
 ### BUG-034: A moderator can take an appeal or a high-risk case that only a platform admin may decide
 
