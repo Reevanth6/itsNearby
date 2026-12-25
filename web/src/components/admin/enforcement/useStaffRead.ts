@@ -52,8 +52,8 @@ export function useStaffRead<T>(id: string, read: (id: string) => Promise<Enforc
 }
 
 /**
- * Whether the signed-in person may act as a platform admin (suspend, lock, decide the admins' cases); null until
- * it is known (UX-AD-02, API-90.4).
+ * Whether the signed-in person may act as a platform admin (suspend, lock, decide the admins'
+ * cases); null until it is known (UX-AD-02, API-90.4).
  */
 export function useMayActAsPlatformAdmin(): boolean | null {
   const userId = useSession().user?.id ?? null;
