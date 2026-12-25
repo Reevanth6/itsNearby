@@ -18,6 +18,7 @@ import {
   kannadaOfferErrors,
   type OfferErrorsCopyKey,
 } from "@/lib/copy-offer-errors";
+import { englishStandee, kannadaStandee, type StandeeCopyKey } from "@/lib/copy-standee";
 import {
   englishSuspension,
   kannadaSuspension,
@@ -149,6 +150,7 @@ export type ProviderCopyKey =
   | OfferCopyKey
   | OfferEditCopyKey
   | OfferErrorsCopyKey
+  | StandeeCopyKey
   | SuspensionCopyKey;
 
 // Prettier counts Kannada's vowel signs as no width, so it joins lines that are over 100 characters
@@ -279,6 +281,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishOffer,
     ...englishOfferEdit,
     ...englishOfferErrors,
+    ...englishStandee,
     ...englishSuspension,
   },
   kn: {
@@ -291,6 +294,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaOffer,
     ...kannadaOfferEdit,
     ...kannadaOfferErrors,
+    ...kannadaStandee,
     ...kannadaSuspension,
   },
 };

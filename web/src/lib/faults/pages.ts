@@ -27,6 +27,7 @@ export const PAGES = [
   "/provider/b/[businessId]/branches/[branchId]/catalog/[offerId]",
   "/provider/b/[businessId]/branches/[branchId]/catalog/new",
   "/provider/b/[businessId]/branches/[branchId]/hours",
+  "/provider/b/[businessId]/branches/[branchId]/standee",
   "/provider/b/[businessId]/branches/[branchId]/status",
   "/provider/b/[businessId]/branches/new",
   "/provider/b/[businessId]/profile",

@@ -37,3 +37,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A story with a screen isn't ready to build until its look is agreed.** Check: the design review names the picture the
   owner approved, or the design tokens and pattern the screen reuses; correct behaviour alone doesn't pass.
   *(owner, 2026-12-24: the web pages worked, but looked like bare forms and links)*
+- **Before saying a Next.js page is prerendered, read every layout above it.** Check: a finding about build-time rendering
+  names the root layout's `dynamic` and the page's mark (`ƒ` or `○`) in the build's output. *(ST-098 review, 2026-12-25: the
+  console's root layout is `force-dynamic`, so the setting said to be fixed at build was read per request)*

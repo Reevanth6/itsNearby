@@ -175,6 +175,9 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
     public async Task A_card_shows_its_branchs_name_locality_hours_and_live_status_from_the_profile()
     {
         // 07 SR-2 step 4, 03 §4.7: the offer card's name is its branch's; a closed business shows no live status.
+        // Search runs on today's date here, and the seed closes the storefront on 2026-12-25: that day goes first.
+        await ExecuteAsync("DELETE FROM provider.branch_special_hours WHERE branch_id = @Storefront::uuid",
+            new { Storefront });
         var cards = await CardsAsync();
         var storefront = cards.Single(card => card.GetProperty("branchId").GetGuid() == Guid.Parse(Storefront));
         var closed = cards.Single(card => card.GetProperty("branchId").GetGuid() == Guid.Parse(BranchOfClosed));

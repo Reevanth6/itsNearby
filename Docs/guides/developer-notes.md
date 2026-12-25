@@ -854,6 +854,16 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-098 QR standee (DEC-083, 2026-12-24)
+
+- **Off until `WEB_QR_STANDEE=on` and `WEB_SITE_URL` are both set** (https, or localhost to try it). They are read per
+  request, so no new build. Before switching it on: the owner confirms the name and the domain (DEC-081).
+- **Never change or drop `/b/{branch id}`** (`standeeAddress`): it is on paper. The middleware sends it to the reader's
+  language, and the profile page to the address with the name. A domain change needs a redirect from the old domain.
+- The browser tests print to PDF in Chromium only. Before switching it on, print both sizes from a real Android phone and
+  an iPhone, and scan the paper: Safari has its own rules for paper sizes.
+- `costume-ethnic-wear-rental` is a service, so it says "Scan for services and prices" until ST-110 decides.
+
 ### ST-088 error reporting (DEC-080, ADR-18; the API and the web built, 2026-12-24)
 
 - **A new page of the web goes on `ClientErrorRules.Pages`**, or a unit test fails: it compares the list with
