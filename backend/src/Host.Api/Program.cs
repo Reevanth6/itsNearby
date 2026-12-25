@@ -1,4 +1,3 @@
-using System.Threading.RateLimiting;
 using Dapper;
 using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
@@ -52,33 +51,23 @@ builder.Services.ConfigureHttpJsonOptions(json =>
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
 
-// Guest rate limit per IP (03 §4.3). Values are provisional and therefore configurable ("RateLimiting:Guest").
-// Moves to a Valkey token bucket in R0 hardening (ADR-08).
-var guestRateLimit = new GuestRateLimitOptions();
-config.GetSection("RateLimiting:Guest").Bind(guestRateLimit);
-guestRateLimit.EnsureValid();
+// 03 §4.3: a limit on every request, by the person on their own pages, else by address (BUG-030).
+var requestLimits = RequestLimitOptions.From(config);
+builder.Services.AddInstrumentsAtStart<RequestLimitMetrics>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-        RateLimitPartition.GetTokenBucketLimiter(IpPrefixes.KeyOf(ctx.Connection.RemoteIpAddress),
-            _ => new TokenBucketRateLimiterOptions
-            {
-                TokenLimit = guestRateLimit.BurstRequests,
-                TokensPerPeriod = guestRateLimit.RequestsPerMinute,
-                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
+    o.GlobalLimiter = RequestLimits.CreateLimiter(requestLimits);
     o.OnRejected = async (ctx, ct) =>
     {
-        ctx.HttpContext.Response.Headers.RetryAfter = "60";
+        ctx.HttpContext.RequestServices.GetRequiredService<RequestLimitMetrics>().Record(ctx.HttpContext);
+        ctx.HttpContext.Response.Headers.RetryAfter = RequestLimits.RetryAfterOf(ctx.Lease);
         await Problems.Write(ctx.HttpContext, new Error(ErrorCodes.RateLimited, "Too many requests.", 429));
     };
 });
 
 // 03 §4.3 writes per signed-in user (security review ST-060 S-5).
-builder.Services.AddProviderWriteLimit(config);
+builder.Services.AddSignedInWriteLimit(config);
 
 foreach (var module in ModuleCatalog.All)
     module.RegisterServices(builder.Services, config);
@@ -97,11 +86,13 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseCors(); // before the rate limiter: a CORS preflight is answered here and never costs a token
 app.UseExceptionHandler();
+// 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module. Before step 4, whose limit is the
+// person's on their own pages; it reads no database (the live session is authorization's to check, after the limit).
+app.UseAuthentication();
 app.UseRateLimiter();
-app.UseAuthentication(); // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module
 app.UseUserLogScope();   // ST-082: the caller's user id on every log record, hashed when it leaves the process
 app.UseAuthorization();  // step 6
-app.UseProviderWriteLimit(); // step 4's per-user bucket, once the user is known (ST-060 S-5)
+app.UseSignedInWriteLimit(); // step 4's bucket for a person's changes (ST-060 S-5)
 app.UseIdempotencyBuffering(); // step 7: Idempotency-Key endpoints re-read the body (API-03)
 
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
@@ -154,19 +145,3 @@ app.MapFallback((HttpContext context) =>
 app.Run();
 
 public partial class Program;
-
-/// <summary>Guest token bucket per IP (03 §4.3, provisional build default: burst 20, 60 per minute).</summary>
-internal sealed class GuestRateLimitOptions
-{
-    public int BurstRequests { get; set; } = 20;
-    public int RequestsPerMinute { get; set; } = 60;
-
-    /// <summary>Fails at startup, not on the first request, when the configured limits are unusable.</summary>
-    public void EnsureValid()
-    {
-        if (BurstRequests <= 0)
-            throw new InvalidOperationException("RateLimiting:Guest:BurstRequests must be greater than 0.");
-        if (RequestsPerMinute <= 0)
-            throw new InvalidOperationException("RateLimiting:Guest:RequestsPerMinute must be greater than 0.");
-    }
-}

@@ -2,6 +2,18 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-087 Signed-in people have a request limit of their own; visitors keep theirs   (2026-12-25)
+Status: APPROVED (by owner, 2026-12-25: "Yes, Merge & proceed", to "Signed-in people would get their own, more generous limit,
+and visitors would stay protected against misuse"); the numbers are provisional
+Question: an owner was refused after half a minute of ordinary use, as everybody shared the guests' 60 requests a minute for each
+address (BUG-030).
+Decision: a person's own pages are counted by the person, 300 a minute; search and shops' pages, which show shops' phones, stay
+at 60 a minute for each address, signed in or not. The lists that forms need and keeping a session have counts of their own.
+Rationale / citations: `Docs/design/BUG-030-request-limits.md`; 03 §4.3 meant the 60 for guests' searches; 05 T-06; ST-041 S-3.
+Affects: 03 §1.4 (authentication runs before the limit) and §4.3; DEC-067, whose cycling is now bounded by the person's 120
+changes a minute and no longer by the address.
+Revisit when: `requests_refused_total{limit="guest"}` shows visitors behind one address being refused, or ADR-08's shared store.
+
 ## DEC-085 The rental screens are approved, one rent an item; the standee says "Scan for rental prices"   (2026-12-25)
 Status: APPROVED (by owner)
 Question: DEC-083 item 2 left open what a rental business prints.
@@ -253,6 +265,7 @@ Decision: accepted for R0. No per-user limit on API-40.19 and API-40.19b is buil
 Rationale / citations: owner, 2026-12-22 ("Yes", to accepting it). No new storage is used (one asset, 20 uploads a
 day); the audit rows are bounded by the per-IP limiter; `Docs/security/reviews/ST-093.md` S-3.
 Affects: ST-093; `Docs/security/reviews/ST-093.md` (Resolution).
+Note (2026-12-25, DEC-087): the per-IP limiter no longer counts these; the person's 120 changes a minute do.
 Revisit when: the audit shows one claimant writing more than a few hundred evidence rows a day, or before R1.
 
 ## DEC-066 Files in an appeal: added before it is sent, five new per appeal, optional   (2026-12-22)

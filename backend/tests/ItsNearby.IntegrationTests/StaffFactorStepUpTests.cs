@@ -139,7 +139,8 @@ public sealed class StaffFactorStepUpTests(PostgresFixture database)
 
     private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
     {
-        ["RateLimiting:Guest:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
+        ["RateLimiting:Guest:BurstRequests"] = "500",
+        ["RateLimiting:SignedIn:BurstRequests"] = "500", ["Identity:Otp:VerifyRequestsPerIpPerMinute"] = "500"
     });
 
     /// <summary>A staff member whose authenticator is enrolled for real, which verifies their session.</summary>
