@@ -9,6 +9,7 @@ Decision: A business prints "Scan for rental prices" when everything it does is 
 rule of DEC-083 item 7 holds. ST-110 builds it.
 The rental screens are approved as drawn, with one rent per item (per hour, day, week or month) and four categories:
 self-drive vehicles, furniture and appliances, costumes, and event equipment.
+Their look, cards with "Save and publish" as the one amber button, is every product form's, not only a rental's.
 Rationale / citations: owner, 2026-12-25: "Yes" to the proposed words and to drawing first; "Approve and proceed" to the
 screens, one rent and the four categories.
 Affects: ST-098, ST-110.

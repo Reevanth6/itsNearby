@@ -12,8 +12,11 @@ public static class RentalRules
 {
     /// <summary>The attribute that makes a category a rental (migration 0070).</summary>
     public const string MinimumPeriodKey = "rental_min_period";
+
+    /// <summary>The shortest rental, counted in its period.</summary>
     public const string MinimumKey = "rental_min";
 
+    /// <summary>The web checks the same limit (<c>MAX_SHORTEST_RENTAL</c>).</summary>
     public const int MaxMinimum = 999;
 
     /// <summary>The price unit of a rent, in English; the Kannada one is the provider's page's word for it.</summary>
@@ -22,6 +25,9 @@ public static class RentalRules
     public static bool IsRental(CategoryRules rules) =>
         rules.Attributes.Any(attribute => attribute.Key == MinimumPeriodKey);
 
+    /// <param name="attributes">
+    /// As <see cref="AttributeRules.Check"/> returned them: a shortest rental that is no number is never among them.
+    /// </param>
     public static void Check(OfferPrice price, JsonObject attributes, CategoryRules rules, FieldCheck check)
     {
         if (!IsRental(rules)) return;

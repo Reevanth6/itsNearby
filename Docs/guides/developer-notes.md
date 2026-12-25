@@ -860,7 +860,8 @@ Remove a story's section once its items are done.
   the item's page and the QR standee all read that. To make another category a rental, insert the seven `rental_*` rows and
   set its price types to `FIXED` and `STARTING_AT`; no code changes.
 - The rent's period is the price's unit, in English lower case (`day`); the page writes the Kannada one.
-- `rental_*` values are left out of the search text on purpose (`OfferDocumentSource`): they would match every rental.
+- `rental_*` values are left out of the search text on purpose (`OfferDocumentSource`): they would match every rental. So
+  don't start another attribute's key with `rental_`.
 - The product form's groups are cards since this story: a legend is floated so that it sits inside its box. Give a new
   group the class `offer-group`, with the legend first.
 
