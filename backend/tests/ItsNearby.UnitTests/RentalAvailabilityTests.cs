@@ -82,6 +82,7 @@ public sealed class RentalAvailabilityTests
     [InlineData("""{"rental_min_period": "DAY"}""")]
     [InlineData("""{"rental_min": "2", "rental_min_period": "DAY"}""")]
     [InlineData("""{"rental_min": 2, "rental_min_period": 7}""")]
+    [InlineData("""{"rental_min": 2.5, "rental_min_period": "DAY"}""")]
     [InlineData("""{"rental_min": 0, "rental_min_period": "DAY"}""")]
     [InlineData("""{"rental_min": 1000, "rental_min_period": "DAY"}""")]
     [InlineData("""{"rental_min": 1e400, "rental_min_period": "DAY"}""")]

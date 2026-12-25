@@ -50,6 +50,7 @@ public sealed class RentalCards(PublicOfferStore store, ICategoryRuleSource rule
     private static (int? Minimum, string? Period) MinimumOf(JsonElement terms) =>
         terms.TryGetProperty(RentalRules.MinimumKey, out var minimum) && minimum.ValueKind == JsonValueKind.Number
         && minimum.TryGetDecimal(out var count) && count is >= 1 and <= RentalRules.MaxMinimum
+        && count == decimal.Truncate(count)
         && terms.TryGetProperty(RentalRules.MinimumPeriodKey, out var period)
         && period.ValueKind == JsonValueKind.String
             ? (decimal.ToInt32(count), period.GetString())
