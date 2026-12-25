@@ -54,6 +54,7 @@ const homeServicesDetail: CategoryDetail = {
   cluster: "HOME_SERVICES",
   parentId: null,
   ancestors: [],
+  attributes: [],
 };
 const pipesDetail: CategoryDetail = {
   id: "0193b000-0000-7000-8000-000000000111",
@@ -67,6 +68,7 @@ const pipesDetail: CategoryDetail = {
     { id: homeServicesId, slug: "home-services", name: "Home services" },
     { id: plumbingId, slug: "plumbing", name: "Plumbing" },
   ],
+  attributes: [],
 };
 
 type Query = { cluster?: string | string[]; parentId?: string | string[]; q?: string | string[] };

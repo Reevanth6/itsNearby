@@ -8,10 +8,12 @@ import type { OfferCategory } from "@/lib/offer-category";
 import type { OfferDetail } from "@/lib/offer-detail";
 import { descriptionOf, detailPriceWords, isForSale } from "@/lib/offer-facts";
 import { isBusinessClosed, type PublicBranch } from "@/lib/profile-api";
+import { isRentalCategory, isRentalTerm } from "@/lib/rental";
 import { dateText, stockConfirmedText, stockText } from "@/lib/result-text";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 import { OfferBatches, OfferDetails } from "./OfferDetails";
+import { RentalTerms } from "./RentalTerms";
 
 type OfferViewProps = {
   locale: Locale;
@@ -32,6 +34,13 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
   const description = descriptionOf(offer, locale);
   // "Call to join" is no use for a closed business, whose calls are off (W2-U3).
   const hasBatches = offer.batches.length > 0 && isForSale(branch);
+  const terms = [...offer.attributes].filter(([key]) => isRentalTerm(key));
+  const details = new Map([...offer.attributes].filter(([key]) => !isRentalTerm(key)));
+  // The category says it; without it (it couldn't be read), any of the terms does.
+  const isRental = category === null ? terms.length > 0 : isRentalCategory(category);
+  // The terms are of a sale that a closed business no longer makes, as its price is.
+  const hasTerms = isRental && terms.length > 0 && isForSale(branch);
+  const confirmed = <DetailsConfirmed locale={locale} offer={offer} now={now} />;
   return (
     <article className="profile offer-page">
       <header>
@@ -50,11 +59,15 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
         <p className="notice">{t(locale, "profile.unmanagedNotice")}</p>
       )}
       {isForSale(branch) && <Price locale={locale} offer={offer} now={now} />}
-      <Seller locale={locale} offer={offer} branch={branch} />
-      {actions}
-      {(description !== null || offer.attributes.size > 0 || hasBatches) && (
-        <DetailsConfirmed locale={locale} offer={offer} now={now} />
+      {hasTerms && (
+        <>
+          <RentalTerms locale={locale} attributes={offer.attributes} />
+          {confirmed}
+        </>
       )}
+      <Seller locale={locale} offer={offer} branch={branch} isRental={isRental} />
+      {actions}
+      {!hasTerms && (description !== null || details.size > 0 || hasBatches) && confirmed}
       {description !== null && (
         <section>
           <h2>{t(locale, "offer.description")}</h2>
@@ -63,7 +76,7 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
           </p>
         </section>
       )}
-      <OfferDetails locale={locale} attributes={offer.attributes} category={category} />
+      <OfferDetails locale={locale} attributes={details} category={category} />
       {hasBatches && <OfferBatches locale={locale} batches={offer.batches} />}
     </article>
   );
@@ -93,12 +106,18 @@ function Price({ locale, offer, now }: Shown) {
 }
 
 /** Who sells it, with the way to everything else they sell. */
-function Seller({ locale, offer, branch }: Omit<Shown, "now"> & { branch: PublicBranch }) {
+function Seller({
+  locale,
+  offer,
+  branch,
+  isRental,
+}: Omit<Shown, "now"> & { branch: PublicBranch; isRental: boolean }) {
   const { name, localityName, isVerifiedProvider } = offer.branch;
+  const heading = offer.serviceDetails === null ? "offer.soldBy" : "offer.providedBy";
   const isUnmanaged = branch.managementStatus === "UNMANAGED";
   return (
     <section>
-      <h2>{t(locale, offer.serviceDetails === null ? "offer.soldBy" : "offer.providedBy")}</h2>
+      <h2>{t(locale, isRental ? "offer.rentedBy" : heading)}</h2>
       <p>
         <Link href={profilePath(locale, branch.id, branch.slug)} className="offers-see-all">
           <bdi>{name}</bdi>

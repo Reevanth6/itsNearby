@@ -2,6 +2,7 @@ import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
 import type { PriceType } from "@/lib/price-types";
+import { isRentalCategory } from "@/lib/rental";
 import { isolated } from "../catalog-text";
 
 // Each field's label as the form draws it, for the error summary's "{field}: {problem}" (ST-053
@@ -38,6 +39,12 @@ const FIELD_LABELS: ReadonlyMap<string, ProviderCopyKey> = new Map<string, Provi
   ["validUntil", "wp.offer.validUntil"],
 ]);
 
+/** The words a rental category's form uses for the same fields (ST-110). */
+const RENTAL_LABELS: ReadonlyMap<string, ProviderCopyKey> = new Map<string, ProviderCopyKey>([
+  ["priceUnit", "wp.rental.per"],
+  ["priceAmount", "wp.rental.amount"],
+]);
+
 type BatchPart = "days" | "startTime" | "endTime" | "ageGroup" | "level" | "note";
 const BATCH_PART_LABELS: Readonly<Record<BatchPart, ProviderCopyKey>> = {
   days: "wp.offer.batch.days",
@@ -59,7 +66,11 @@ export type LabelContext = {
 /** The field's label without "(optional)"; null for a field the form draws no label for. */
 export function fieldLabelOf(field: string, context: LabelContext): string | null {
   const { locale } = context;
-  const key = FIELD_LABELS.get(field) ?? amountKeyOf(field, context.priceType);
+  const rental =
+    context.category !== null && isRentalCategory(context.category)
+      ? RENTAL_LABELS.get(field)
+      : undefined;
+  const key = rental ?? FIELD_LABELS.get(field) ?? amountKeyOf(field, context.priceType);
   if (key !== null) return withoutOptional(tp(locale, key), locale);
   const batch = BATCH_PART.exec(field);
   if (batch !== null)

@@ -34,6 +34,7 @@ const plumbingDetail: CategoryDetail = {
   cluster: "HOME_SERVICES",
   parentId: homeServicesId,
   ancestors: [{ id: homeServicesId, slug: "home-services", name: "Home services" }],
+  attributes: [],
 };
 
 // Each request has the limit's signal: here one the tests end themselves.

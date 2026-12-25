@@ -1548,3 +1548,6 @@ developer got wrong, and the check that would have caught it.
   *(same review, F4, F5: DEC-067 and the account's changes had only the address limit)*
 - **A test that needs a day fixes the day.** Check: a test of hours, holidays or freshness sets the clock; none removes a seeded day
   to pass. *(the search card test failed on 25 December 2026, and its first fix held for that day only)*
+- **A commit waits for its checks to pass, not only to end.** Check: the commit is joined to the checks by `&&` under
+  `set -eo pipefail`, never by `;`, and no `| tail` hides an exit code, also for a change of comments only. *(ST-098,
+  54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25)*

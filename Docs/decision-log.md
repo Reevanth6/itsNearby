@@ -14,6 +14,19 @@ Affects: 03 §1.4 (authentication runs before the limit) and §4.3; DEC-067, who
 changes a minute and no longer by the address.
 Revisit when: `requests_refused_total{limit="guest"}` shows visitors behind one address being refused, or ADR-08's shared store.
 
+## DEC-085 The rental screens are approved, one rent an item; the standee says "Scan for rental prices"   (2026-12-25)
+Status: APPROVED (by owner)
+Question: DEC-083 item 2 left open what a rental business prints.
+Decision: A business prints "Scan for rental prices" when everything it does is rental. With other kinds of business, the
+rule of DEC-083 item 7 holds. ST-110 builds it.
+The rental screens are approved as drawn, with one rent per item (per hour, day, week or month) and four categories:
+self-drive vehicles, furniture and appliances, costumes, and event equipment.
+Their look, cards with "Save and publish" as the one amber button, is every product form's, not only a rental's.
+Rationale / citations: owner, 2026-12-25: "Yes" to the proposed words and to drawing first; "Approve and proceed" to the
+screens, one rent and the four categories.
+Affects: ST-098, ST-110.
+Revisit when: rental availability (ST-111) is in use and the standee could promise it.
+
 ## DEC-084 A shop's page is titled by the shop, then its branch; areas served are set by distance for now   (2026-12-24)
 Status: APPROVED (by owner, 2026-12-24: "yes to all", to the questions after the pilot-journeys test)
 Question: "Jayanagar" was the title of Sri Balaji Electricals' page, as owners name a branch by its area; and "Localities you

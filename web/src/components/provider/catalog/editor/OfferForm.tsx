@@ -2,6 +2,7 @@
 
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
+import { isRentalCategory } from "@/lib/rental";
 import { isolated } from "../catalog-text";
 import { DetailsGroup } from "./AttributesGroup";
 import { BatchesGroup } from "./BatchesGroup";
@@ -17,6 +18,7 @@ import {
   StockGroup,
 } from "./OfferGroups";
 import { PriceGroup } from "./PriceGroup";
+import { BringGroup, RentGroup } from "./RentalGroups";
 import type { OfferEditor } from "./useOfferEditor";
 
 // The offer form (ST-053 slice e2; SCR-WP-10; design §41.10): the category first; once it reads,
@@ -95,13 +97,23 @@ function Groups(props: PartProps & { validity: { firstDay: string; lastDay: stri
 
 /**
  * One fieldset per body group, in the order the edit page draws them too (E3-UX2): a service's
- * description, details and batches together after its price, a product's stock after its price.
+ * description, details and batches together after its price, a product's stock after its price. A
+ * rental starts with its name, then the rent and what to bring (ST-110).
  */
 function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: string } }) {
   const isService = props.kind === SERVICE;
+  const isRental = isRentalCategory(props.category);
   return (
     <>
-      <PriceGroup {...props} />
+      {isRental ? (
+        <>
+          <NameGroup {...props} />
+          <RentGroup {...props} />
+          <BringGroup {...props} />
+        </>
+      ) : (
+        <PriceGroup {...props} />
+      )}
       {isService ? (
         <>
           <DescriptionGroup {...props} />
@@ -111,7 +123,7 @@ function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: 
       ) : (
         <StockGroup {...props} />
       )}
-      <NameGroup {...props} />
+      {!isRental && <NameGroup {...props} />}
       {!isService && <DescriptionGroup {...props} />}
       <IdentityGroup {...props} />
       {!isService && <DetailsGroup {...props} />}

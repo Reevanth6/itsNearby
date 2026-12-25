@@ -854,6 +854,17 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-110 rental offers (DEC-085, 2026-12-25)
+
+- **A category is a rental when it defines the attribute `rental_min_period`** (migration 0070). The API, the owner's form,
+  the item's page and the QR standee all read that. To make another category a rental, insert the seven `rental_*` rows and
+  set its price types to `FIXED` and `STARTING_AT`; no code changes.
+- The rent's period is the price's unit, in English lower case (`day`); the page writes the Kannada one.
+- `rental_*` values are left out of the search text on purpose (`OfferDocumentSource`): they would match every rental. So
+  don't start another attribute's key with `rental_`.
+- The product form's groups are cards since this story: a legend is floated so that it sits inside its box. Give a new
+  group the class `offer-group`, with the legend first.
+
 ### ST-098 QR standee (DEC-083, 2026-12-24)
 
 - **Off until `WEB_QR_STANDEE=on` and `WEB_SITE_URL` are both set** (https, or localhost to try it). They are read per

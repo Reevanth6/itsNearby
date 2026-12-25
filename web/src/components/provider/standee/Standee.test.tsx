@@ -53,6 +53,7 @@ const aCategory = (overrides: Partial<CategoryDetail> = {}): Lookup<CategoryDeta
     cluster: "CLOTHING_TEXTILES",
     parentId: null,
     ancestors: [],
+    attributes: [],
     ...overrides,
   },
 });

@@ -1,5 +1,6 @@
 import type { OfferCategory, OfferRules } from "@/lib/offer-category";
 import type { PriceType } from "@/lib/price-types";
+import { isRentalCategory, isRentPeriod } from "@/lib/rental";
 
 // What the offer editor holds while a provider types (ST-053 slice e2; design §41.3, §41.10): every
 // field as the text typed, so nothing is lost to a parse, and checked and turned into a body only
@@ -129,7 +130,8 @@ export const takesBatches = (category: OfferCategory, kind: OfferKind | null) =>
   kind === SERVICE && category.rules.areBatchesAllowed;
 
 /** What a change of category cleared, said in one line (E2-UX2). */
-export type ClearedPart = "kind" | "priceType" | "mrp" | "stock" | "batches" | "details";
+export type ClearedPart =
+  "kind" | "priceType" | "maxAmount" | "unit" | "mrp" | "stock" | "batches" | "details";
 
 /** `detailsCleared`: how many details were cleared, for "2 details" (B14). */
 export type CategoryChange = { draft: OfferDraft; cleared: ClearedPart[]; detailsCleared: number };
@@ -152,6 +154,9 @@ export function withCategory(
   const keepsType =
     base.priceType === null ||
     (kind !== null && priceTypesFor(next.rules, kind).includes(base.priceType));
+  // ST-110: a rent has one amount, for an hour, a day, a week or a month.
+  const isRental = isRentalCategory(next);
+  const keepsUnit = !isRental || isRentPeriod(base.unit);
   const keepsMrp = kind !== SERVICE;
   const keepsStock = takesStock(next, kind);
   const keepsBatches = takesBatches(next, kind);
@@ -161,6 +166,8 @@ export function withCategory(
   if (draft.kind !== null && next.kind !== "MIXED" && next.kind !== draft.kind)
     cleared.push("kind");
   if (!keepsType) cleared.push("priceType");
+  if (isRental && base.maxAmount !== "") cleared.push("maxAmount");
+  if (!keepsUnit && base.unit !== "") cleared.push("unit");
   if (!keepsMrp && base.mrp !== "") cleared.push("mrp");
   if (!keepsStock && (base.stockStatus !== "" || base.stockQuantity !== "")) cleared.push("stock");
   if (!keepsBatches && base.batches.length > 0) cleared.push("batches");
@@ -172,7 +179,10 @@ export function withCategory(
     draft: {
       ...base,
       kind: next.kind === "MIXED" ? kind : null,
-      priceType: keepsType ? base.priceType : null,
+      priceType: (keepsType ? base.priceType : null) ?? (isRental ? "FIXED" : null),
+      maxAmount: isRental ? "" : base.maxAmount,
+      unit: keepsUnit ? base.unit : "",
+      unitKn: keepsUnit ? base.unitKn : "",
       mrp: keepsMrp ? base.mrp : "",
       stockStatus: keepsStock ? base.stockStatus : "",
       stockQuantity: keepsStock ? base.stockQuantity : "",
@@ -192,6 +202,9 @@ function refill(draft: OfferDraft, remembered: OfferDraft): OfferDraft {
     ...draft,
     kind: draft.kind ?? remembered.kind,
     priceType: draft.priceType ?? remembered.priceType,
+    maxAmount: pick(draft.maxAmount, remembered.maxAmount),
+    unit: pick(draft.unit, remembered.unit),
+    unitKn: pick(draft.unitKn, remembered.unitKn),
     mrp: pick(draft.mrp, remembered.mrp),
     stockStatus: pick(draft.stockStatus, remembered.stockStatus),
     stockQuantity: pick(draft.stockQuantity, remembered.stockQuantity),

@@ -1,9 +1,10 @@
 import type { CategoryDetail } from "@/lib/api";
 import type { ProviderBusiness } from "@/lib/provider-api";
+import { isRentalCategory } from "@/lib/rental";
 
 // What a branch's QR standee holds and says (ST-098, DEC-083).
 
-export type StandeeLine = "menu" | "shop" | "service";
+export type StandeeLine = "menu" | "rental" | "shop" | "service";
 
 const FOOD_CLUSTER = "FOOD_DINING";
 /** Food places that the taxonomy keeps among the everyday shops (migration 0015). */
@@ -29,16 +30,18 @@ export function standeeAddress(site: string, branchId: string): string {
   return `${site}/b/${branchId}`;
 }
 
-type Kind = Pick<CategoryDetail, "slug" | "kind" | "cluster" | "ancestors">;
+type Kind = Pick<CategoryDetail, "slug" | "kind" | "cluster" | "ancestors" | "attributes">;
 
 /**
- * "Menu" only when everything the business does is food, "services" only when everything is a
- * service, else prices and hours, which is true of any shop. A category that customers can't see
- * (null) counts as neither.
+ * "Menu" only when everything the business does is food, "rental prices" only when everything is a
+ * rental (DEC-085), "services" only when everything is a service, else prices and hours, which is
+ * true of any shop. A category that customers can't see (null) counts as none of them.
  */
 export function standeeLine(categories: readonly (Kind | null)[]): StandeeLine {
   if (categories.length === 0) return "shop";
   if (categories.every((category) => category !== null && isFood(category))) return "menu";
+  if (categories.every((category) => category !== null && isRentalCategory(category)))
+    return "rental";
   return categories.every((category) => category?.kind === "SERVICE") ? "service" : "shop";
 }
 
