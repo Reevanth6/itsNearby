@@ -32,6 +32,9 @@ public sealed record PublicOfferRow
     public string? StockStatus { get; init; }
     public DateTime? StockConfirmedAt { get; init; }
     public DateTime? ServiceDetailsConfirmedAt { get; init; }
+    public string? RentalStatus { get; init; }
+    public DateOnly? RentalAvailableFrom { get; init; }
+    public DateTime? RentalConfirmedAt { get; init; }
     public DateTime? ValidUntil { get; init; }
     public required string Batches { get; init; }
     public required string ManagementStatus { get; init; }
@@ -75,7 +78,8 @@ public sealed class PublicOfferStore(IDbConnectionFactory database)
         offer.price_confirmed_at AS priceConfirmedAt, offer.stock_status AS stockStatus,
         offer.stock_confirmed_at AS stockConfirmedAt, offer.service_details_confirmed_at AS serviceDetailsConfirmedAt,
         offer.valid_until AS validUntil, offer.batches::text AS batches, offer.management_status AS managementStatus,
-        offer.management_changed_at AS managementChangedAt
+        offer.management_changed_at AS managementChangedAt, offer.rental_status AS rentalStatus,
+        offer.rental_available_from AS rentalAvailableFrom, offer.rental_confirmed_at AS rentalConfirmedAt
         """;
 
     /// <summary>

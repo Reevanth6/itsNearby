@@ -29,6 +29,7 @@ public static class OfferChangedFields
     public const string Price = "price";
     public const string Stock = "stock";
     public const string ServiceDetails = "serviceDetails";
+    public const string Availability = "availability";
     public const string Validity = "validity";
     public const string Description = "description";
     public const string Attributes = "attributes";

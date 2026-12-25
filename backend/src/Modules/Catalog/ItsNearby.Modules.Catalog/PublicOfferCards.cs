@@ -35,6 +35,10 @@ public sealed record OfferDetailDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Slug { get; init; }
+
+    /// <summary>Whether a rental can be had now (ST-111); absent outside the rental categories.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RentalAvailabilityDto? Availability { get; init; }
 }
 
 /// <summary>The card's price with a product's MRP (owner Q17: on the detail only).</summary>
@@ -112,7 +116,8 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             offer.Kind == ItemKinds.Service ? reading.ServiceDetailsOf(offer) : null,
             await BranchOf(branch, locale, ct))
         {
-            Slug = card.Slug
+            Slug = card.Slug,
+            Availability = reading.AvailabilityOf(offer)
         };
     }
 
@@ -166,6 +171,17 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
         public OfferServiceDetails ServiceDetailsOf(PublicOfferRow offer) =>
             new(Counted(offer, offer.ServiceDetailsConfirmedAt),
                 FreshnessOf(offer, offer.ServiceDetailsConfirmedAt, WindowsOf(offer).ServiceDetailsFreshFor));
+
+        /// <summary>
+        /// DEC-086: a rental's availability; one of a business that isn't MANAGED, or said before its current
+        /// management, reads as not confirmed (S-9).
+        /// </summary>
+        public RentalAvailabilityDto? AvailabilityOf(PublicOfferRow offer) =>
+            Rules.Find(offer.CategoryId) is { } rules && RentalRules.IsRental(rules)
+                ? RentalAvailability.StateOf(new RentalFact(offer.RentalStatus, offer.RentalAvailableFrom,
+                    IsManaged(offer) ? Counted(offer, offer.RentalConfirmedAt) : null),
+                    rules.Freshness.AvailabilityFreshFor, Now)
+                : null;
 
         // V2-LIF-03.1, S-9: no stock for a business that isn't MANAGED, nor for a service.
         private OfferCardStock? StockOf(PublicOfferRow offer, CategoryFreshness windows) =>

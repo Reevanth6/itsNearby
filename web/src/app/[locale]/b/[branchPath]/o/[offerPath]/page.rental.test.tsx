@@ -185,3 +185,53 @@ describe("a rental (ST-110, RENT-02)", () => {
     expect(shortestRentalText("kn", attributes)).toMatch(/ವಾರ/);
   });
 });
+
+describe("whether it can be had now (ST-111, RENT-04, DEC-086)", () => {
+  const confirmedAt = "2026-12-13T07:00:00Z";
+  const line = () => document.querySelector(".rental-line");
+
+  it.each([
+    ["AVAILABLE", {}, "Available now", "Confirmed yesterday", "good"],
+    ["FROM_DATE", { availableFrom: "2026-12-28" }, "Available from 28 Dec", "Confirmed", "careful"],
+    ["UNAVAILABLE", {}, "Not available for now", "Confirmed yesterday", "plain"],
+    [
+      "NOT_CONFIRMED",
+      {},
+      "Availability not recently confirmed",
+      "Last confirmed yesterday. Call to check.",
+      "plain",
+    ],
+    [
+      "DUE_BACK",
+      { availableFrom: "2026-12-12" },
+      "Was due back on 12 Dec",
+      "Call to check.",
+      "plain",
+    ],
+  ])("%s", async (state, more, words, note, tone) => {
+    offerIs({ availability: { state, confirmedAt, ...more } });
+    await show();
+    expect(line()).toHaveTextContent(words);
+    expect(line()).toHaveTextContent(note);
+    expect(screen.getByText(words)).toHaveClass("state", tone);
+    if (state !== "AVAILABLE") expect(line()).not.toHaveTextContent("Available now");
+  });
+
+  it("asks to call when its owner never said", async () => {
+    offerIs({ availability: { state: "NOT_CONFIRMED" } });
+    await show();
+    expect(line()).toHaveTextContent("Availability not recently confirmedCall to check.");
+  });
+
+  it("says nothing of an item that is no rental, nor of a closed business's", async () => {
+    offerIs({});
+    const { unmount } = await show();
+    expect(line()).toBeNull();
+    unmount();
+
+    offerIs({ availability: { state: "AVAILABLE", confirmedAt } });
+    branchIs({ operationalStatus: "PERMANENTLY_CLOSED" });
+    await show();
+    expect(line()).toBeNull();
+  });
+});

@@ -120,6 +120,10 @@ changes, and check each one. Don't stop at the changed lines: follow the resourc
 - [ ] EN + KN strings. Accessibility labels.
 - [ ] Performance: perf run recorded when search or hot paths change. No regression beyond the gate.
 - [ ] Simplicity: no speculative abstraction, no dead code, no new dependency without justification.
+- [ ] **The story's state (owner, 2026-12-25).** Open the story's row in `Docs/delivery/backlog.md` (the diff on the commit
+  hook leaves documents out, so read the file). When this change leaves no development pending and nothing blocks the
+  story, the row must already say `IN_TEST`; when something is left, the row says what. A finished story still
+  `IN_PROGRESS`, or one marked `IN_TEST` with work left, is **MAJOR**.
 
 **Escalate to other skills**
 - Auth, OTP, roles, personal data, uploads, ownership → **security-privacy**.
@@ -181,3 +185,5 @@ On the commit hook you can't write: there you only read the lists.
   (for example "1 semaphore, 2 connections, 1 transaction: all released on every path"). Check proper disposal,
   memory growth and garbage collection, locks acquired and released, effects on other processes (API replicas and
   the worker), deadlocks, and atomicity. If the diff has none of these, say so in one line.
+- **A finished story moves on in its own final PR (owner, 2026-12-25).** Check the story's state in every code review, as the
+  "Quality" checklist says, and name the state you read in the summary.

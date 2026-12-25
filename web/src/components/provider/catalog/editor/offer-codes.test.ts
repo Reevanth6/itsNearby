@@ -38,6 +38,9 @@ const COPY_ONLY = [
   "item_not_available",
   "already_offered",
 ];
+/** API-50.6's, for the list's availability buttons (ST-111): never the editor's. */
+const CONFIRM_ONLY = ["not_a_rental"];
+const ELSEWHERE = [...COPY_ONLY, ...CONFIRM_ONLY];
 const fallback = tp("en", "wp.offer.err.fallback");
 const english = { category: aCategory(), locale: "en" as const, lastDayText: "20 Dec 2027" };
 
@@ -48,15 +51,15 @@ describe("the API's codes", () => {
     expect(sharedCodes.get("Conflict")).toBe("conflict");
   });
 
-  it.each([...fieldCodes.values()].filter((code) => !COPY_ONLY.includes(code)))(
+  it.each([...fieldCodes.values()].filter((code) => !ELSEWHERE.includes(code)))(
     "word the field code %s",
     (code) => {
       expect(wordsOf({ field: "newItem.name", code }, english)).not.toBe(fallback);
     },
   );
 
-  it("leave the copy endpoint's own codes to the fallback, on purpose", () => {
-    for (const code of COPY_ONLY) {
+  it("leave the codes of the copy and the confirmation to the fallback, on purpose", () => {
+    for (const code of ELSEWHERE) {
       expect([...fieldCodes.values()]).toContain(code);
       expect(wordsOf({ field: "newItem.name", code }, english)).toBe(fallback);
     }

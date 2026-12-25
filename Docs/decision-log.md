@@ -2,13 +2,23 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-086 A rental stays "Available now" for 5 days after its owner last confirms it   (2026-12-25)
+## DEC-086 A rental's availability: three states, current for 5 days, and never "available" by itself   (2026-12-25)
 Status: APPROVED (by owner)
-Question: ST-111 proposed a window of 1 day, as stock has (DEC-072). How long is a rental's availability current (RENT-04)?
-Decision: 5 days. After that customers read that it isn't recently confirmed, never that it is available (INV-06).
-Rationale / citations: owner, 2026-12-25: "Keep 5 Days availability".
-Affects: ST-111, ST-112. The rest of ST-111 is drawn, for the owner to approve.
-Revisit when: the pilot shows customers calling about items that were already rented out.
+Question: ST-111 left open how long an availability is current (RENT-04), what happens when an "available from" date comes,
+and whether owners block out dates (RENT-03).
+Decision:
+1. "Available now" is current for 5 days after the owner last confirmed it. Then customers read that it isn't recently
+   confirmed, never that it is available (INV-06), and one tap confirms it again.
+2. When the "available from" date comes, the item doesn't become available by itself: customers read "Was due back on
+   {date}. Call to check." until the owner says it is.
+3. "Not available for now" stays until the owner changes it.
+4. No blocked dates for now: they need a calendar, and "from a date" covers the common case.
+5. The screens are approved as drawn: the buttons in the owner's list, the check in "Needs your attention", and the line under
+   the rent on the item's page.
+Rationale / citations: owner, 2026-12-25: "Keep 5 Days availability"; "Approve the screens. Agree with 2nd point & 3rd". A
+bike often comes back late, and an old "available" sends a customer on a wasted trip.
+Affects: ST-111, ST-112; RENT-03's optional blocked dates.
+Revisit when: the pilot shows customers calling about items already rented out, or owners ask for a calendar.
 
 ## DEC-085 The rental screens are approved, one rent an item; the standee says "Scan for rental prices"   (2026-12-25)
 Status: APPROVED (by owner)

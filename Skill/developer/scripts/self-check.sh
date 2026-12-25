@@ -4,6 +4,8 @@
 #   - CS-10: source files the change made longer that are now over 400 lines;
 #   - web files of the change that Prettier would lay out differently, which CI refuses (CS-34);
 #   - added lines holding a hidden control or bidi character (write it as an escape);
+#   - for the author to confirm, not a failure: a story whose branch this is and whose backlog row isn't IN_TEST yet
+#     (SKILL.md, "Working order" step 4);
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
 #     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
@@ -175,6 +177,16 @@ unformatted_web_files() {
 ' "$file"; done
 }
 
+# "ST-111 is IN_PROGRESS" for a branch st-111-…, unless the row has moved on; nothing on another branch.
+state_of_this_story() {
+  local branch story state
+  branch="$(git rev-parse --abbrev-ref HEAD)"
+  [[ "$branch" =~ ^st-([0-9]{3})(-|$) ]] || return 0
+  story="ST-${BASH_REMATCH[1]}"
+  state="$(grep -m1 "^| $story |" Docs/delivery/backlog.md | grep -oE '\| (TODO|IN_PROGRESS|IN_REVIEW) \|' | head -1 | tr -d '| ' || true)"
+  [[ -z "$state" ]] || echo "$story is $state"
+}
+
 long_lines="$(
   long_added_lines "$wide_line_limit" '*.cs' '*.sql'
   long_added_lines "$narrow_line_limit" '*.ts' '*.tsx' '*.dart'
@@ -207,6 +219,11 @@ if [[ -n "$casts" ]]; then
   echo "$casts"
   echo "self-check: $(wc -l <<<"$casts" | tr -d ' ') added web line(s) cast with \"as\"; narrow each value or" \
     "check it with \"satisfies\" (not counted as a failure)." >&2
+fi
+story_state="$(state_of_this_story)"
+if [[ -n "$story_state" ]]; then
+  echo "self-check: $story_state in the backlog. If this is its last PR and nothing blocks it, set it to IN_TEST here;" \
+    "else its row says what is left (not counted as a failure)." >&2
 fi
 if [[ -n "$hidden_characters" ]]; then
   echo "$hidden_characters"

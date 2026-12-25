@@ -26,7 +26,11 @@ public sealed record OfferValues(
     DateTimeOffset? ValidUntil);
 
 /// <summary>Which facts a write states, so the server sets their confirmation time (§7, CAT-06).</summary>
-public sealed record Confirmations(string? PriceChange, bool StatesStock, bool StatesServiceDetails);
+public sealed record Confirmations(string? PriceChange, bool StatesStock, bool StatesServiceDetails)
+{
+    /// <summary>A rental's availability (ST-111).</summary>
+    public bool StatesAvailability { get; init; }
+}
 
 /// <summary>A new item of the business (design §9.1), found or created by its identity key.</summary>
 public sealed record NewItem(Guid Id, Guid BusinessId, ItemIdentityParts Parts, string? NameKn, string? Gtin,
@@ -150,7 +154,7 @@ public static class OfferWrites
 
     /// <summary>
     /// API-50.6 in one UPDATE: the named facts' confirmation times set to now, and nothing else but the stock status
-    /// and quantity a STOCK confirmation may carry (design §7).
+    /// and quantity a STOCK confirmation may carry (design §7) and the availability an AVAILABILITY one does.
     /// </summary>
     public static Task ConfirmAsync(OfferWrite write, Guid offerId, ConfirmRequest confirm, CancellationToken ct) =>
         write.Connection.ExecuteAsync(new CommandDefinition("""
@@ -161,13 +165,19 @@ public static class OfferWrites
                 stock_confirmed_at = CASE WHEN @isStock THEN @now ELSE stock_confirmed_at END,
                 service_details_confirmed_at = CASE WHEN @isServiceDetails THEN @now
                                                     ELSE service_details_confirmed_at END,
+                rental_status = CASE WHEN @isRental THEN @rentalStatus ELSE rental_status END,
+                rental_available_from = CASE WHEN @isRental THEN @rentalFrom::date ELSE rental_available_from END,
+                rental_confirmed_at = CASE WHEN @isRental THEN @now ELSE rental_confirmed_at END,
                 updated_by = @caller
             WHERE id = @offerId
             """, new
         {
             offerId, isPrice = confirm.IsPrice, isStock = confirm.IsStock, stockStatus = confirm.StockStatus.Value,
             isQuantitySent = confirm.StockQuantity.IsSet, stockQuantity = confirm.StockQuantity.Value,
-            isServiceDetails = confirm.IsServiceDetails, now = write.Now, caller = write.Caller
+            isServiceDetails = confirm.IsServiceDetails, isRental = confirm.Rental is not null,
+            rentalStatus = confirm.Rental?.Status,
+            rentalFrom = confirm.Rental?.AvailableFrom?.ToDateTime(TimeOnly.MinValue), now = write.Now,
+            caller = write.Caller
         }, write.Transaction, cancellationToken: ct));
 
     /// <summary>

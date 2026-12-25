@@ -54,7 +54,7 @@ public static class OfferListFilters
             check.Add(new FieldError("status", FieldCodes.Invalid, "Not a status an offer can be listed in."));
         if (filter.Freshness is { } freshness && !OfferFreshnessFilters.All.Contains(freshness))
             check.Add(new FieldError("freshness", FieldCodes.Invalid,
-                "Use STALE_PRICE, STALE_STOCK or STALE_DETAILS."));
+                "Use STALE_PRICE, STALE_STOCK, STALE_DETAILS or STALE_AVAILABILITY."));
         if (filter.Query is { } query && (query.Trim().Length == 0 || query.Length > maxQueryLength))
             check.Add(new FieldError("q", FieldCodes.Invalid, $"Search with 1 to {maxQueryLength} characters."));
         if (filter.CategoryId is { } categoryId && !Guid.TryParse(categoryId, out _))
@@ -83,7 +83,11 @@ public static class OfferListFilters
         return new CategoryWindows([.. categoryIds], [.. windows.Select(window => window.PriceFreshFor)],
             [.. windows.Select(window => window.StockFreshFor)],
             [.. windows.Select(window => window.ServiceDetailsFreshFor)],
-            [.. rules.Select(rule => rule?.IsStockTracked == true)], book.DefaultFreshness);
+            [.. rules.Select(rule => rule?.IsStockTracked == true)], book.DefaultFreshness)
+        {
+            AreRentals = [.. rules.Select(rule => rule is not null && RentalRules.IsRental(rule))],
+            AvailabilityWindows = [.. windows.Select(window => window.AvailabilityFreshFor)]
+        };
     }
 
     /// <summary>

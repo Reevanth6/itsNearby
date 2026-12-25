@@ -106,6 +106,9 @@ test("a customer reads the rent, the terms and who rents it", async ({ page }) =
   const article = page.getByRole("article");
   for (const text of ["₹400 / day", "2 days", "Paid to the shop", "Driving licence", "Rented by"])
     await expect(article).toContainText(text);
+  // ST-111: said six days ago, so it isn't shown as available (INV-06, DEC-086).
+  await expect(article).toContainText("Availability not recently confirmed");
+  await expect(article).not.toContainText("Available now");
   // The provider's markup is text, and nothing runs.
   await expect(article).toContainText("Refunded");
   expect(await page.evaluate(() => "hacked" in window)).toBe(false);
@@ -113,4 +116,56 @@ test("a customer reads the rent, the terms and who rents it", async ({ page }) =
   await expect(page.getByRole("button", { name: /book|reserve|pay/i })).toHaveCount(0);
   expect(await pastTheWidth(page)).toEqual([]);
   await expectAccessible(page);
+});
+
+test("an owner answers for a rental on the overview, then in the list (ST-111)", async ({
+  context,
+}) => {
+  const api = await signedInAs(context, ["OWNER"]);
+  const said = (state: string, version: number, more = {}) =>
+    fan({
+      kind: "SERVICE",
+      title: "Honda Activa 6G",
+      stock: null,
+      version,
+      availability: { state, availableFrom: null, confirmedAt: null, currentUntil: null, ...more },
+    });
+  const day = 86_400_000;
+  const confirmedAt = new Date().toISOString();
+  const currentUntil = new Date(Date.now() + 5 * day).toISOString();
+  let current = said("NOT_CONFIRMED", 5);
+  api
+    .on("GET /v1/categories/category-1", () => ({ status: 200, body: rentals }))
+    .on(`GET /v1/provider/branches/${BRANCH_ID}/offers`, () => ({
+      status: 200,
+      body: { items: [current], nextCursor: null },
+    }))
+    .on(`POST /v1/provider/offers/${String(current.id)}/confirm`, (call) => {
+      const { availability } = call.body as { availability: string };
+      const until = availability === "AVAILABLE" ? { currentUntil } : {};
+      current = said(availability, current.version + 1, { confirmedAt, ...until });
+      return { status: 200, body: current };
+    });
+  const [page] = await openCatalog(context, CATALOG_PATH.replace(/\/branches.*/, ""));
+  await expect(page.getByRole("heading", { name: /Needs your attention/ })).toContainText("(1)");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Available now" }).click();
+  await expect(page.getByRole("heading", { name: /Needs your attention/ })).toContainText("(0)");
+
+  await page.getByRole("link", { name: "See all products and services" }).click();
+  const available = page.getByRole("button", { name: "Available now" });
+  await expect(available).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Customers see it until/)).toBeVisible();
+  await page.getByRole("button", { name: "From a date" }).click();
+  expect(await pastTheWidth(page)).toEqual([]);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Not available" }).click();
+  await expect(page.getByText("Stays this way until you change it.")).toBeVisible();
+
+  const confirms = api.callsTo("POST", `/v1/provider/offers/${String(current.id)}/confirm`);
+  expect(confirms.map((call) => call.body)).toEqual([
+    { fields: ["AVAILABILITY"], availability: "AVAILABLE" },
+    { fields: ["AVAILABILITY"], availability: "UNAVAILABLE" },
+  ]);
+  expect(confirms.map((call) => call.headers["if-match"])).toEqual(['"5"', '"6"']);
 });
