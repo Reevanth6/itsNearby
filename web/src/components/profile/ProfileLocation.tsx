@@ -10,24 +10,28 @@ type ProfileLocationProps = {
 /**
  * Where the business is (SCR-MC-07; no map, ADR-13). A storefront shows its public address; a
  * service area only the localities it serves and an approximate radius, never a point or an address
- * (LOC-05, UX-WEB-04); a hybrid shows both, its area as "Also serves". A PG that shows no address
- * says the locality it is in, and to call for the rest (ST-114, DEC-091 item 4).
+ * (LOC-05, UX-WEB-04); a hybrid shows both, its area as "Also serves". A PG that shows only its
+ * area says the locality it is in, if one is known, and to call for the address (ST-114, DEC-091
+ * item 4).
  */
 export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
-  const address =
-    branch.locationType === "SERVICE_AREA_ONLY" ? null : branch.publicLocation?.addressText;
+  const isAreaOnly = branch.locationType === "SERVICE_AREA_ONLY";
+  const address = isAreaOnly ? null : branch.publicLocation?.addressText;
   const area = branch.serviceArea;
   const servesKey = branch.locationType === "HYBRID" ? "profile.alsoServes" : "profile.serves";
-  if (!address && !area) return null;
-  if (branch.isStay === true && !address) {
+  if (branch.isStay === true && isAreaOnly) {
     const locality = area?.localityNames[0];
-    if (locality === undefined) return null;
     return (
       <section className="profile-location">
-        <p>{format(t(locale, "stay.area"), { locality })}</p>
+        <p>
+          {locality === undefined
+            ? t(locale, "stay.callForAddress")
+            : format(t(locale, "stay.area"), { locality })}
+        </p>
       </section>
     );
   }
+  if (!address && !area) return null;
 
   return (
     <section className="profile-location">

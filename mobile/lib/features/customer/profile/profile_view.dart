@@ -129,7 +129,8 @@ class _Notice extends StatelessWidget {
 
 /// Where the business is (LOC-05): a storefront's public address; a service area only the
 /// localities it serves and a whole-km radius; a hybrid both, its area as "Also serves". A PG that
-/// shows no address says the locality it is in, and to call for the rest (ST-114, DEC-091).
+/// shows only its area says the locality it is in, if one is known, and to call for the address
+/// (ST-114, DEC-091).
 class _Location extends StatelessWidget {
   const _Location({required this.branch});
 
@@ -142,8 +143,7 @@ class _Location extends StatelessWidget {
     final area = branch.serviceArea;
     final localities = area?.localityNames ?? const <String>[];
     final radiusKm = area?.approxRadiusKm;
-    if (address == null && localities.isEmpty && radiusKm == null) return const SizedBox.shrink();
-    if (branch.isStay && address == null) {
+    if (branch.isStay && branch.locationType == LocationType.serviceAreaOnly) {
       return Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(
@@ -151,6 +151,7 @@ class _Location extends StatelessWidget {
         ),
       );
     }
+    if (address == null && localities.isEmpty && radiusKm == null) return const SizedBox.shrink();
     final serves = branch.locationType == LocationType.hybrid
         ? strings.profileAlsoServes
         : strings.profileServes;

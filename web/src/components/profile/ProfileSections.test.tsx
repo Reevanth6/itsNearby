@@ -158,15 +158,23 @@ describe("where a PG is (ST-114, DEC-091 item 4)", () => {
     expect(screen.queryByText(/Serves|km/)).toBeNull();
   });
 
-  it("says nothing without a locality, and its address as any shop when it shows one", () => {
-    const { container, unmount } = render(
+  it("still says to call without a locality", () => {
+    for (const serviceAreaOf of [{ summary: "", localityNames: [] }, undefined]) {
+      const branch = serviceArea({ isStay: true, serviceArea: serviceAreaOf });
+      const { unmount } = render(<ProfileLocation locale="en" branch={branch} />);
+      expect(screen.getByText("Call for the address")).toBeVisible();
+      unmount();
+    }
+  });
+
+  it("that shows its address does, as any shop, and never asks to call for one", () => {
+    const { container } = render(
       <ProfileLocation
         locale="en"
-        branch={serviceArea({ isStay: true, serviceArea: { summary: "", localityNames: [] } })}
+        branch={storefront({ isStay: true, publicLocation: undefined })}
       />,
     );
     expect(container).toBeEmptyDOMElement();
-    unmount();
     render(<ProfileLocation locale="en" branch={storefront({ isStay: true })} />);
     expect(screen.getByText(storefront().publicLocation!.addressText!)).toBeVisible();
   });

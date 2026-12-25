@@ -7,8 +7,7 @@ import { inclusionText, SHARING, sharingText, type Stay } from "@/lib/stay";
 
 // A rental's terms on its page (ST-110, RENT-02): the shortest rental, the deposit, and what to
 // bring; of a room (ST-114), first who shares it and what its rent includes. The provider's own
-// texts are isolated.
-// Nothing is booked or paid here (INV-01).
+// texts are isolated. Nothing is booked or paid here (INV-01).
 
 type Attributes = OfferDetail["attributes"];
 

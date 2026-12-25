@@ -1605,3 +1605,7 @@ developer got wrong, and the check that would have caught it.
 - **A test's example must be able to show the fault.** Check: a test that something is not drawn uses data the page would draw
   otherwise. *(ST-114's break-checks: a fact of the wrong kind was dropped in any case; `as never` on a mocked refusal hid that its
   field was called `fields`, not `problems`)*
+- **A client's test uses an answer the API can send, and both clients are tested with the same one.** Check: take the fixture's
+  fields from the API's own test, and for each edge case of a shared answer compare what the web and Android say. *(architect
+  hook, ST-114, 2026-12-26: a PG with no locality said "Call for the address" on Android and nothing on the web, and the
+  Android test gave it a radius that the API leaves out; without one it said nothing there too)*

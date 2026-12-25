@@ -124,20 +124,31 @@ void main() {
   });
 
   testWidgets('a PG in an area nobody named still says to call (ST-114)', (tester) async {
+    // As the API sends it: a place to stay has no radius.
     await openWith(tester, {
       ...serviceAreaChanges,
       'isStay': true,
-      'serviceArea': {'summary': '', 'localityNames': <String>[], 'approxRadiusKm': 3},
+      'serviceArea': {'summary': '', 'localityNames': <String>[]},
     });
 
     expect(find.text('Call for the address'), findsOneWidget);
-    expect(find.textContaining('Up to about'), findsNothing);
   });
 
   testWidgets('a PG that shows its address does, as any shop (ST-114)', (tester) async {
     await openWith(tester, const {'isStay': true});
 
     expect(find.text('80 Feet Road, Koramangala'), findsOneWidget);
+    expect(find.textContaining('Call for the address'), findsNothing);
+  });
+
+  testWidgets('a PG on the map without its address in words is not one to call (ST-114)', (
+    tester,
+  ) async {
+    await openWith(tester, const {
+      'isStay': true,
+      'publicLocation': {'lat': 12.935, 'lon': 77.624, 'addressText': null},
+    });
+
     expect(find.textContaining('Call for the address'), findsNothing);
   });
 

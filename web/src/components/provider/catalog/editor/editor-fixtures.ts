@@ -97,7 +97,6 @@ const term = (
   choices,
 });
 
-/** Self-drive rentals as migration 0070 leaves it, in the API's key order (ST-110). */
 /** ST-114: a PG's room types, as migration 0074 defines them. */
 export function aPgCategory(overrides: Partial<OfferCategory> = {}): OfferCategory {
   const choices = (...values: [string, string][]) =>
@@ -147,6 +146,7 @@ export function aPgCategory(overrides: Partial<OfferCategory> = {}): OfferCatego
   });
 }
 
+/** Self-drive rentals as migration 0070 leaves it, in the API's key order (ST-110). */
 export function aRentalCategory(overrides: Partial<OfferCategory> = {}): OfferCategory {
   return aCategory({
     id: "category-rentals",
