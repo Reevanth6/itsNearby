@@ -2,7 +2,7 @@
 
 Status: PROPOSED (2026-12-25), for the architect and security reviews, before any code.
 Requirements: ID-05.1, ID-05.2, ID-05.3, AC-ID-05.a, API-10.6, API-10.10, 02 SCR-MC-15 and SCR-MC-17, V2-LIF-01.2, D036, B4.
-Decisions: DEC-008 (both are carried out at once; the file for 7 days), DEC-089 (a deleted owner's shop; the web first), DEC-090
+Decisions: DEC-008 (both are carried out at once; the file for 7 days), DEC-089 (a deleted owner's shop; the web first), DEC-091
 (the file holds everything we have about the person). Android before its own launch.
 
 ## 1. What exists
@@ -72,5 +72,5 @@ Each line names the test that proves it. The words need the lawyer before the pu
 
 ## 7. For the owner
 
-1. What the file holds: everything we have about the person (DEC-090).
+1. What the file holds: everything we have about the person (DEC-091).
 2. **Open: the page's look.** A drawing comes before slice 2 is built.

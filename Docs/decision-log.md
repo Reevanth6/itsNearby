@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-090 The downloaded file holds everything we have about the person   (2026-12-25)
+## DEC-091 The downloaded file holds everything we have about the person   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Go with recommendation")
 Question: ST-115: "Download my data" gives the account, the consents, the sign-ins and the requests (ST-015). We also hold a
 person's recent searches, claims, businesses and grievances. What should the file hold?
