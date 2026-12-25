@@ -106,7 +106,7 @@ Severity: S2        Status: NEW        Story: ST-015
 - **Role / language / client:** anyone signed in / API, as no page offers it yet
 - **Steps:** 1. Let the job of a request (`identity.process-deletion-request`) fail 10 times, as a lasting database error would. 2. Ask again.
 - **Expected:** The request is carried out once the fault is over.
-- **Actual (by reading, not yet reproduced):** The job is DEAD and the request stays REQUESTED. Asking again finds the open request (`ux_deletion_open`), returns it and enqueues nothing (`DeletionRequestService`); the file answers 409 for ever, and the account is never deleted. Only a person replaying the dead letter helps; its alert exists.
+- **Actual:** The job is DEAD and the request stays REQUESTED. Asking again finds the open request (`ux_deletion_open`), returns it and enqueues nothing (`DeletionRequestService`); the file answers 409 for ever, and the account is never deleted. Only a person replaying the dead letter helps; its alert exists.
 - **Found:** 2026-12-25 (architect review of ST-115's design, A-2)
 
 ### BUG-034: A moderator can take an appeal or a high-risk case that only a platform admin may decide

@@ -1,7 +1,7 @@
 # ST-115 Delete my account, download my data: design
 
-Status: reviewed 2026-12-25 by the architect and by security, both APPROVE WITH CHANGES; every finding is taken in (§9). §8 has
-two points for the owner. Slice 0 (BUG-036) needs none of them.
+Status: reviewed 2026-12-25 by the architect and by security, both APPROVE WITH CHANGES; every finding is taken in (§9), and
+the owner has confirmed §8. Open: the page's drawing, before slice 2.
 Requirements: ID-05.1, ID-05.2, ID-05.3, AC-ID-05.a, API-10.6, API-10.10, 02 SCR-MC-15 and SCR-MC-17, V2-LIF-01.2, D036, B4.
 Decisions: DEC-008 (both are carried out at once; the file for 7 days), DEC-089 (a deleted owner's shop; the web first), DEC-091
 (the file holds everything we have about the person). Android before its own launch.
@@ -131,12 +131,12 @@ The lawyer reads the words before the public launch (C1, C5).
 For ST-086: both new reads, `data-exports/{id}`, the blockers' shape, the challenge's purpose. "Offer a transfer first" (SCR-MC-17)
 waits for ST-102.
 
-## 8. For the owner
+## 8. Confirmed by the owner (DEC-091 items 2 and 3, 2026-12-25)
 
-1. **Our staff's private notes about a claim, and the risk marks, stay out of the file**, and the file says so. Recommended; the
-   lawyer should confirm (C1).
+1. **Our staff's private notes about a claim, and the risk marks, stay out of the file**, and the file says so. The lawyer
+   should confirm it (C1).
 2. **Someone who holds a person's unlocked phone could delete the account, and it can't be undone** (BUG-032, S-10). DEC-008 decided
-   against a waiting time. Recommended: keep it so; the page names the shops and asks twice.
+   against a waiting time, and it stays so; the page names the shops and asks twice.
 
 ## 9. The reviews' findings
 
