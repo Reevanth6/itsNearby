@@ -85,7 +85,7 @@ public static class OfferListFilters
             [.. windows.Select(window => window.ServiceDetailsFreshFor)],
             [.. rules.Select(rule => rule?.IsStockTracked == true)], book.DefaultFreshness)
         {
-            AreRentals = [.. rules.Select(rule => rule is not null && RentalRules.IsRental(rule))],
+            AreRentals = [.. rules.Select(RentalRules.IsRental)],
             AvailabilityWindows = [.. windows.Select(window => window.AvailabilityFreshFor)]
         };
     }

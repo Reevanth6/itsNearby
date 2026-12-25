@@ -56,7 +56,7 @@ public static class OfferDtos
             JsonSerializer.Deserialize<List<OfferBatchDto>>(row.Batches, Json)!, validUntil, Utc(row.PublishedAt),
             row.Version, Utc(row.CreatedAt), Utc(row.UpdatedAt))
         {
-            Availability = rules is not null && RentalRules.IsRental(rules)
+            Availability = RentalRules.IsRental(rules)
                 ? RentalAvailability.StateOf(new RentalFact(row.RentalStatus, row.RentalAvailableFrom,
                     context.IsManaged ? Utc(row.RentalConfirmedAt) : null), windows.AvailabilityFreshFor, context.Now)
                 : null

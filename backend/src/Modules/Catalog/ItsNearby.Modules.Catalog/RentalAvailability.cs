@@ -75,7 +75,7 @@ public static class RentalAvailability
     public static IReadOnlyList<FieldError> Check(RentalChange change, CategoryRules? rules, DateTimeOffset now,
         CatalogOptions options)
     {
-        if (rules is null || !RentalRules.IsRental(rules)) return [Error("fields", FieldCodes.NotARental)];
+        if (!RentalRules.IsRental(rules)) return [Error("fields", FieldCodes.NotARental)];
         if (change.Status is null) return [Error("availability", FieldCodes.Required)];
         if (change.Status != RentalStatuses.FromDate)
             return change.AvailableFrom is null ? [] : [Error("availableFrom", FieldCodes.Invalid)];

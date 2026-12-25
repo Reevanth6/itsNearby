@@ -161,8 +161,10 @@ public sealed class RentalAvailabilityApiTests(PostgresFixture database) : Publi
             WHERE id = @BusinessId
             """, new { branch.BusinessId });
         var unmanaged = await SeenAsync(host, offerId);
+        var owners = (await OfferAsync(host, branch.Owner.Token, offerId)).GetProperty("availability");
 
-        Assert.Equal(("NOT_CONFIRMED", "NOT_CONFIRMED"), (StateOf(reclaimed), StateOf(unmanaged)));
+        Assert.Equal(("NOT_CONFIRMED", "NOT_CONFIRMED", "NOT_CONFIRMED"),
+            (StateOf(reclaimed), StateOf(unmanaged), StateOf(owners)));
         Assert.False(reclaimed.TryGetProperty("confirmedAt", out _));
     }
 

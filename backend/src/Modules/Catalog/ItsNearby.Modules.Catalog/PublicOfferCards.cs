@@ -176,12 +176,14 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
         /// DEC-086: a rental's availability; one of a business that isn't MANAGED, or said before its current
         /// management, reads as not confirmed (S-9).
         /// </summary>
-        public RentalAvailabilityDto? AvailabilityOf(PublicOfferRow offer) =>
-            Rules.Find(offer.CategoryId) is { } rules && RentalRules.IsRental(rules)
-                ? RentalAvailability.StateOf(new RentalFact(offer.RentalStatus, offer.RentalAvailableFrom,
-                    IsManaged(offer) ? Counted(offer, offer.RentalConfirmedAt) : null),
-                    rules.Freshness.AvailabilityFreshFor, Now)
-                : null;
+        public RentalAvailabilityDto? AvailabilityOf(PublicOfferRow offer)
+        {
+            var rules = Rules.Find(offer.CategoryId);
+            if (!RentalRules.IsRental(rules)) return null;
+            var confirmedAt = IsManaged(offer) ? Counted(offer, offer.RentalConfirmedAt) : null;
+            return RentalAvailability.StateOf(new RentalFact(offer.RentalStatus, offer.RentalAvailableFrom, confirmedAt),
+                rules.Freshness.AvailabilityFreshFor, Now);
+        }
 
         // V2-LIF-03.1, S-9: no stock for a business that isn't MANAGED, nor for a service.
         private OfferCardStock? StockOf(PublicOfferRow offer, CategoryFreshness windows) =>
