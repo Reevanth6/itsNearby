@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cleanQuery,
   EMPTY_SEARCH,
+  hasFilter,
   hasSomethingToSearch,
   readSearchState,
   withArea,
@@ -199,5 +200,30 @@ describe("what a change keeps", () => {
       origin: everything.origin,
       radiusKm: 10,
     });
+  });
+});
+
+describe("whether a filter may be why nothing is found (ST-113)", () => {
+  it.each([
+    { categoryId: "0193b000-0000-7000-8000-000000000011" },
+    { priceTypes: ["FIXED"] as const },
+    { minPriceInr: 100 },
+    { maxPriceInr: 500 },
+    { minRating: 4 as const },
+    { verifiedOnly: true },
+    { openNow: true },
+  ])("%j is a filter", (filter) => {
+    expect(hasFilter({ ...EMPTY_SEARCH, q: "bike on rent", ...filter })).toBe(true);
+  });
+
+  it("how far to look, the place and the order aren't", () => {
+    const state: SearchState = {
+      ...EMPTY_SEARCH,
+      q: "bike on rent",
+      origin: { lat: 12.935, lon: 77.624 },
+      radiusKm: 5,
+      sort: "DISTANCE",
+    };
+    expect(hasFilter(state)).toBe(false);
   });
 });

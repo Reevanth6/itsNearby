@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { OriginChip } from "@/components/location/LocationChip";
@@ -17,12 +16,14 @@ import { isAnotherPlace, planSearch } from "@/lib/search-plan";
 import type { ResultsView } from "@/lib/search-run";
 import type { StoredSearch } from "@/lib/search-store";
 import {
+  hasFilter,
   readSearchState,
   withNewQuery,
   writeSearchState,
   type SearchState,
 } from "@/lib/search-url";
-import { ResultList, WidenButton } from "./ResultList";
+import { EmptyResults } from "./EmptyResults";
+import { ResultList } from "./ResultList";
 import { ResultSkeletons } from "./ResultSkeletons";
 import { SearchBox } from "./SearchBox";
 import { ActiveFilters, FilterButton, FilterSide, QuickFilters } from "./SearchControls";
@@ -137,6 +138,7 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
               locale={locale}
               searchId={`${searchCount}:${query}`}
               view={view}
+              isFiltered={hasFilter(state)}
               signInHref={signInHref(locale, `/${locale}${path}`)}
               onLoadMore={results.loadMore}
               onRetry={results.retry}
@@ -161,6 +163,7 @@ type ResultsViewProps = {
   /** Another for each search asked for, so one search's wait isn't counted as the next one's. */
   searchId: string;
   view: ResultsView;
+  isFiltered: boolean;
   onRetry: () => void;
 } & Pick<React.ComponentProps<typeof ResultList>, "signInHref" | "onLoadMore" | "onWiden"> &
   Pick<
@@ -169,7 +172,7 @@ type ResultsViewProps = {
   >;
 
 function Results(props: ResultsViewProps) {
-  const { locale, searchId, view, onRetry, onWiden, ...rest } = props;
+  const { locale, searchId, view, isFiltered, onRetry, onWiden, ...rest } = props;
   const { offeredHref, onSearchOffered, onSearchWithoutPlace, ...listProps } = rest;
   if (view.status === "needsArea") return <p role="status">{t(locale, "results.needsArea")}</p>;
   if (view.status === "loading") {
@@ -179,27 +182,15 @@ function Results(props: ResultsViewProps) {
     return <SearchProblemNotice locale={locale} problem={view} onRetry={onRetry} />;
   }
   const { search, more } = view;
+  const notices = { locale, search, offeredHref, onSearchOffered, onSearchWithoutPlace };
+  if (search.cards.length === 0) {
+    return <EmptyResults isFiltered={isFiltered} onWiden={onWiden} {...notices} />;
+  }
   return (
     <>
       <p role="status">{summaryOf(locale, search)}</p>
-      <SearchNotices
-        locale={locale}
-        search={search}
-        offeredHref={offeredHref}
-        onSearchOffered={onSearchOffered}
-        onSearchWithoutPlace={onSearchWithoutPlace}
-      />
-      {search.cards.length === 0 ? (
-        <>
-          <p>{t(locale, "results.emptyHelp")}</p>
-          <WidenButton locale={locale} radiusKm={search.radiusKm} onWiden={onWiden} />
-          <p>
-            <Link href={`/${locale}/categories`}>{t(locale, "results.browse")}</Link>
-          </p>
-        </>
-      ) : (
-        <ResultList locale={locale} search={search} more={more} onWiden={onWiden} {...listProps} />
-      )}
+      <SearchNotices {...notices} />
+      <ResultList locale={locale} search={search} more={more} onWiden={onWiden} {...listProps} />
     </>
   );
 }
@@ -317,8 +308,7 @@ function categoryNameOf(
   return name ?? offeredCategoryName(locale, categoryId) ?? t(locale, "results.category");
 }
 
-function summaryOf(locale: Locale, { cards, nextCursor, radiusKm }: StoredSearch): string {
-  if (cards.length === 0) return format(t(locale, "results.empty"), { km: radiusKm });
+function summaryOf(locale: Locale, { cards, nextCursor }: StoredSearch): string {
   if (nextCursor !== null) return format(t(locale, "results.countMore"), { n: cards.length });
   return cards.length === 1
     ? t(locale, "results.countOne")

@@ -120,6 +120,9 @@ public sealed record SynonymRow
 /// </summary>
 public sealed record FreshnessRow(Guid? CategoryId, string Field, TimeSpan FreshFor);
 
+/// <summary>What people ask to rent from a category (ST-113, 03 §3.3).</summary>
+public sealed record RentedItemRow(Guid CategoryId, string Locale, string TermNormalized, bool IsHome);
+
 public sealed record TaxonomyRows(
     IReadOnlyList<CategoryRow> Categories,
     IReadOnlyList<AliasRow> Aliases,
@@ -128,4 +131,7 @@ public sealed record TaxonomyRows(
     IReadOnlyList<AttributeRow> Attributes,
     IReadOnlyList<LocalityRow> Localities,
     IReadOnlyList<SynonymRow> Synonyms,
-    IReadOnlyList<FreshnessRow> FreshnessPolicies);
+    IReadOnlyList<FreshnessRow> FreshnessPolicies)
+{
+    public IReadOnlyList<RentedItemRow> RentedItems { get; init; } = [];
+}

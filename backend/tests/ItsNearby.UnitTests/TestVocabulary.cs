@@ -90,6 +90,7 @@ internal static class TestVocabulary
         new("kn-Latn", "hatra", [], SynonymKinds.Filler),
         new("kn-Latn", "hattira", [], SynonymKinds.Filler),
         new("kn-Latn", "pakka", [], SynonymKinds.Filler),
+        new("en", "rent", [], SynonymKinds.Rental),
         new("en", "tooth brush", ["toothbrush"], SynonymKinds.Compound),
         new("en", "toothbrush", ["tooth brush"], SynonymKinds.Compound),
         new("en", "silk saree", ["silksaree"], SynonymKinds.Compound),

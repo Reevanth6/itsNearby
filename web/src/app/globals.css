@@ -1331,6 +1331,20 @@ main.provider:has(> .provider-steps) {
 .card-section > :last-child {
   margin-bottom: 0;
 }
+/* Nobody nearby rents it out yet (ST-113): the words a little larger, the ways on one below the other. */
+.no-rental {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.no-rental p {
+  margin: 0;
+}
+.no-rental p[role="status"] {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
 /* A status line waits empty in the page, so that its words are announced: no room until then. */
 .provider p[role="status"]:empty {
   margin: 0;

@@ -102,7 +102,10 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
                 ? new InterpretedBrandName(brand.Name, SearchCards.Rounded(brand.Confidence))
                 : null,
             DidYouMeanOf(interpretation, vocabulary, lang),
-            interpretation.IsUncertain);
+            interpretation.IsUncertain)
+        {
+            Rental = interpretation.Rental is { } rental ? rental.IsHome ? RentalKinds.Home : RentalKinds.Item : null
+        };
     }
 
     private static QuerySummary BrowseSummaryOf(SearchQuery query, QueryVocabulary vocabulary)

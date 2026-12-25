@@ -78,12 +78,14 @@ class SearchSummary {
       notices = page.notices,
       placeFromQuery = page.placeFromQuery,
       didYouMean = page.didYouMean,
+      rental = page.rental,
       radiusExpandedFromKm = page.radiusExpandedFromKm;
 
   final num radiusKm;
   final List<SearchNotice> notices;
   final String? placeFromQuery;
   final DidYouMean? didYouMean;
+  final RentalSearch? rental;
   final num? radiusExpandedFromKm;
 }
 

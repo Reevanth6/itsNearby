@@ -1589,6 +1589,8 @@ developer got wrong, and the check that would have caught it.
   *(BUG-032, A-2: a first approval would have made a new shop's prices unconfirmed)*
 - **A status that two modules compare is a constant in the owner's contracts.** Check: grep the literal in the other modules.
   *(architect hook on 14cdbe4a: "UNMANAGED" was written out in Identity)*
+- **A break counts only against a test seen passing first.** Check: the break script runs its tests unbroken and stops if
+  one fails. *(ST-113, 2026-12-25: a new test with a badly chosen example "caught" a break it was failing without)*
 - **A new state of a thing is walked through every page that shows it.** Check: open each page and card for it as a guest and signed
   in, on the real stack, before the pull request. *(BUG-035: a shop without a phone, new with BUG-032, still asked guests to sign
   in to call)*

@@ -55,6 +55,9 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
         FROM taxonomy.search_synonyms WHERE is_active;
 
         SELECT category_id AS categoryId, field, fresh_for AS freshFor FROM taxonomy.freshness_policies;
+
+        SELECT category_id AS categoryId, locale, term_normalized AS termNormalized, is_home AS isHome
+        FROM taxonomy.category_rented_items WHERE is_active ORDER BY id;
         """;
 
     public async Task<TaxonomySnapshot> LoadAsync(CancellationToken ct)
@@ -70,7 +73,10 @@ public sealed class TaxonomyStore(IDbConnectionFactory database, TaxonomyOptions
             (await results.ReadAsync<AttributeRow>()).ToList(),
             (await results.ReadAsync<LocalityRow>()).ToList(),
             (await results.ReadAsync<SynonymRow>()).ToList(),
-            (await results.ReadAsync<FreshnessRow>()).ToList());
+            (await results.ReadAsync<FreshnessRow>()).ToList())
+        {
+            RentedItems = (await results.ReadAsync<RentedItemRow>()).ToList()
+        };
         return TaxonomySnapshot.Build(rows, options.MisspellingThreshold);
     }
 }

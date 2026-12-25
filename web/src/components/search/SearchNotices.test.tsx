@@ -41,6 +41,20 @@ beforeEach(() => {
 afterEach(() => document.removeEventListener("click", keepFromBrowser));
 
 describe("the notices", () => {
+  it("homes found are businesses: single houses and rooms aren't listed (RENT-09)", () => {
+    const note = /Showing PGs, hostels and service apartments\./;
+
+    const { container, unmount } = show({ rental: { kind: "HOME" } });
+    expect(container).toHaveTextContent(note);
+    unmount();
+    // The empty answer says it itself, and a bike shop needs no note.
+    const { container: empty, unmount: closeEmpty } = show({ rental: { kind: "HOME" }, cards: [] });
+    expect(empty).not.toHaveTextContent(note);
+    closeEmpty();
+    const { container: bikes } = show({ rental: { kind: "ITEM", category: "Self-drive rentals" } });
+    expect(bikes).not.toHaveTextContent(note);
+  });
+
   it("a place taken from the query is named, and can be taken off (SRCH-03.1)", () => {
     const { container } = show({ placeFromQuery: "Whitefield" });
 

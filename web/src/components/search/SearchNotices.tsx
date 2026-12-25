@@ -20,7 +20,7 @@ type OfferLinkProps = {
 /** What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2). */
 export function SearchNotices(props: NoticesProps) {
   const { locale, search, onSearchWithoutPlace, ...offerLink } = props;
-  const { placeFromQuery, didYouMean, notices, radiusKm } = search;
+  const { placeFromQuery, didYouMean, notices, radiusKm, rental, cards } = search;
   return (
     <>
       {placeFromQuery !== null && (
@@ -34,7 +34,10 @@ export function SearchNotices(props: NoticesProps) {
       {didYouMean !== null && (
         <DidYouMeanLine locale={locale} offered={didYouMean} {...offerLink} />
       )}
-      {notices.includes("RADIUS_EXPANDED") && search.cards.length > 0 && (
+      {rental?.kind === "HOME" && cards.length > 0 && (
+        <p className="notice">{t(locale, "results.rental.homeFound")}</p>
+      )}
+      {notices.includes("RADIUS_EXPANDED") && cards.length > 0 && (
         <p className="notice">{format(t(locale, "results.expanded"), { km: radiusKm })}</p>
       )}
       {notices.includes("OUTSIDE_COVERAGE") && (

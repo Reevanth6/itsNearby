@@ -237,6 +237,13 @@ public sealed class SearchSuggesterTests : IDisposable
     }
 
     [Fact]
+    public async Task With_a_rental_word_no_name_is_guessed_at() // ST-113: "house on rent" isn't "housekeeping"
+    {
+        Assert.Equal(Plumbing, (await SuggestAsync("tap repar")).DidYouMean?.Id); // resembles "tap repair"
+        Assert.Null((await SuggestAsync("tap repar rent")).DidYouMean); // so does this, by its letters
+    }
+
+    [Fact]
     public void Each_suggestions_locale_follows_its_text()
     {
         Assert.Equal("kn", Suggestion.Of("AC ರಿಪೇರಿ", SuggestionKinds.Recent, null).Locale);

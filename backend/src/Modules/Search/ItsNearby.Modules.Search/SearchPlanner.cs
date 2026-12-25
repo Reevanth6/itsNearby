@@ -22,13 +22,27 @@ internal static partial class SearchPlanner
             Keywords = keywords.Select(FormsOf).ToList(),
             TypedKeywords = keywords.Select(keyword => keyword.Text).ToList(),
             Categories = CategoriesOf(interpretation, vocabulary),
-            FilterCategoryIds = query.Filters.CategoryId is { } categoryId ? vocabulary.CategoryTreeOf(categoryId) : [],
+            FilterCategoryIds = FilterCategoriesOf(interpretation, query, vocabulary),
             Filters = query.Filters,
             StockWindows = vocabulary.StockWindows,
             DefaultStockWindow = vocabulary.Source.DefaultFreshness.StockFreshFor,
             Now = now,
             ModelPrefixes = (interpretation?.ModelKeys ?? []).Select(PrefixPatternOf).ToList()
         };
+    }
+
+    /// <summary>
+    /// The visitor's category; else, for a rental, the categories that rent the item out (ST-113 design §4): "bike"
+    /// also names every bike mechanic.
+    /// </summary>
+    private static IReadOnlyList<Guid> FilterCategoriesOf(QueryInterpretation? interpretation, SearchQuery query,
+        QueryVocabulary vocabulary)
+    {
+        if (query.Filters.CategoryId is { } categoryId) return vocabulary.CategoryTreeOf(categoryId);
+        return interpretation?.Rental is null
+            ? []
+            : interpretation.Categories.SelectMany(category => vocabulary.CategoryTreeOf(category.Id)).Distinct()
+                .ToList();
     }
 
     /// <summary>
