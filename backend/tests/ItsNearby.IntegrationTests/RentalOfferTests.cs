@@ -10,27 +10,27 @@ namespace ItsNearby.IntegrationTests;
 public sealed class RentalOfferTests(PostgresFixture database) : PublicOfferTestBase(database)
 {
     private async Task<Dictionary<string, object?>> ScooterAsync(Guid branchId) => new()
+    {
+        ["branchId"] = branchId,
+        ["newItem"] = new Dictionary<string, object?>
         {
-            ["branchId"] = branchId,
-            ["newItem"] = new Dictionary<string, object?>
-            {
-                ["categoryId"] = await CategoryAsync("self-drive-rentals"), ["kind"] = "SERVICE",
-                ["name"] = "Honda Activa 6G"
-            },
-            ["priceType"] = "FIXED",
-            ["priceAmount"] = 400,
-            ["priceUnit"] = "day",
-            ["priceUnitKn"] = "ದಿನ",
-            ["attributes"] = new Dictionary<string, object?>
-            {
-                ["rental_min"] = 2,
-                ["rental_min_period"] = "DAY",
-                ["rental_deposit"] = "₹2,000, returned the same day",
-                ["rental_driving_licence"] = true,
-                ["rental_id_proof"] = true,
-                ["rental_bring"] = "Original licence, not a photo"
-            }
-        };
+            ["categoryId"] = await CategoryAsync("self-drive-rentals"), ["kind"] = "SERVICE",
+            ["name"] = "Honda Activa 6G"
+        },
+        ["priceType"] = "FIXED",
+        ["priceAmount"] = 400,
+        ["priceUnit"] = "day",
+        ["priceUnitKn"] = "ದಿನ",
+        ["attributes"] = new Dictionary<string, object?>
+        {
+            ["rental_min"] = 2,
+            ["rental_min_period"] = "DAY",
+            ["rental_deposit"] = "₹2,000, returned the same day",
+            ["rental_driving_licence"] = true,
+            ["rental_id_proof"] = true,
+            ["rental_bring"] = "Original licence, not a photo"
+        }
+    };
 
     [Theory]
     [InlineData("self-drive-rentals")]
