@@ -1,6 +1,7 @@
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { AttributeDefinition, OfferCategory } from "@/lib/offer-category";
+import { isRentalCategory, MAX_SHORTEST_RENTAL, RENTAL_TERMS } from "@/lib/rental";
 import { isolated } from "../catalog-text";
 import { MAX_BATCHES, MAX_NOTE_LENGTH } from "./offer-batches";
 import { MAX_ATTRIBUTE_TEXT, TEXT_RULES, type Problem } from "./offer-checks";
@@ -77,8 +78,11 @@ function requiredOf(field: string, category: OfferCategory | null): Words {
   if (field === "newItem.kind") return "wp.offer.err.required.kind";
   if (field === "priceType") return "wp.offer.err.required.priceType";
   if (field === "stockStatus") return "wp.offer.err.required.stockStatus";
-  // `OfferRules`: a Kannada unit is taken only beside an English one.
-  if (field === "priceUnit") return "wp.offer.err.required.priceUnit";
+  // `RentalRules`: a rent is for a period. `OfferRules`: a Kannada unit only beside an English one.
+  if (field === "priceUnit")
+    return category !== null && isRentalCategory(category)
+      ? "wp.offer.err.required.rentPeriod"
+      : "wp.offer.err.required.priceUnit";
   const batchPart = BATCH.exec(field)?.[1];
   if (batchPart === "days") return "wp.offer.err.required.days";
   if (batchPart === "startTime" || batchPart === "endTime") return "wp.offer.err.required.time";
@@ -135,6 +139,11 @@ function outOfRangeOf(field: string, context: ErrorContext): Words {
   if (field === "stockQuantity") return "wp.offer.err.out_of_range.quantity";
   if (field === "validUntil")
     return { key: "wp.offer.err.out_of_range.validUntil", values: { date: context.lastDayText } };
+  if (field === `attributes.${RENTAL_TERMS.minimum}`)
+    return {
+      key: "wp.offer.err.out_of_range.shortestRental",
+      values: { max: MAX_SHORTEST_RENTAL },
+    };
   return "wp.offer.err.out_of_range";
 }
 

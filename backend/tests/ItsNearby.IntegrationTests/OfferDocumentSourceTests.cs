@@ -42,6 +42,28 @@ public sealed class OfferDocumentSourceTests(PostgresFixture database) : OfferIn
     }
 
     [Fact]
+    public async Task A_rentals_terms_are_not_searched()
+    {
+        // ST-110: every rental says "DAY" and "true", so its terms would match each search for a day.
+        await using var host = Host();
+        var branch = await PublicBranchAsync(host);
+        var scooter = await DanceClassAsync(branch.BranchId, name: "Honda Activa");
+        ((Dictionary<string, object?>)scooter["newItem"]!)["categoryId"] = await CategoryAsync("self-drive-rentals");
+        scooter["priceUnit"] = "day";
+        scooter["priceUnitKn"] = "ದಿನ";
+        scooter["attributes"] = new { rental_min = 1, rental_min_period = "DAY", rental_deposit = "Refundable" };
+        scooter["publish"] = true;
+        var offer = await CreatedOfferAsync(host, branch.Owner.Token, scooter);
+
+        await DeliverOfferEventAsync(OfferId(offer));
+
+        var document = await DocumentAsync(OfferId(offer));
+        Assert.Contains("'activa'", document.TsvText, StringComparison.Ordinal);
+        Assert.DoesNotContain("'refundable'", document.TsvText, StringComparison.Ordinal);
+        Assert.Equal("day", document.PriceUnit);
+    }
+
+    [Fact]
     public async Task An_hourly_offer_keeps_its_minimum_hours_and_a_product_with_brand_and_model_its_identity_key()
     {
         // A-12: minimum hours on the document. A-2/§13.2: the identity key only with both brand and model.

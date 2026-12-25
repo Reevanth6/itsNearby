@@ -60,6 +60,8 @@ export type CategoryDetail = {
   parentId: string | null;
   /** Root first: a breadcrumb. */
   ancestors: CategoryReference[];
+  /** What its offers can say; the customer site reads only which there are (ST-110). */
+  attributes: { key: string }[];
 };
 
 /** API-20.6 filters: at most one of `cluster` and `parentId`; `q` may be narrowed by `cluster`. */

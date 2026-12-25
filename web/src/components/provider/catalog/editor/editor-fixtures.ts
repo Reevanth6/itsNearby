@@ -81,3 +81,44 @@ export const context = (category: OfferCategory = aCategory(), isPublish = false
   firstDay: FIRST_DAY,
   lastDay: LAST_DAY,
 });
+
+const term = (
+  key: string,
+  kind: AttributeDefinition["kind"],
+  label: string,
+  choices: AttributeDefinition["choices"] = [],
+): AttributeDefinition => ({
+  key,
+  kind,
+  label,
+  unit: null,
+  isRequired: false,
+  isIdentity: false,
+  choices,
+});
+
+/** Self-drive rentals as migration 0070 leaves it, in the API's key order (ST-110). */
+export function aRentalCategory(overrides: Partial<OfferCategory> = {}): OfferCategory {
+  return aCategory({
+    id: "category-rentals",
+    name: "Self-drive rentals",
+    kind: "SERVICE",
+    path: ["Vehicles", "Self-drive rentals"],
+    rules: { ...productRules, allowedPriceTypes: ["FIXED", "STARTING_AT"], isStockTracked: false },
+    attributes: [
+      term("rental_address_proof", "BOOLEAN", "Address proof"),
+      term("rental_bring", "TEXT", "Anything else to bring"),
+      term("rental_deposit", "TEXT", "Deposit"),
+      term("rental_driving_licence", "BOOLEAN", "Driving licence"),
+      term("rental_id_proof", "BOOLEAN", "ID proof"),
+      term("rental_min", "NUMBER", "Shortest rental"),
+      term("rental_min_period", "ENUM", "Shortest rental, counted in", [
+        { value: "HOUR", label: "Hours" },
+        { value: "DAY", label: "Days" },
+        { value: "WEEK", label: "Weeks" },
+        { value: "MONTH", label: null },
+      ]),
+    ],
+    ...overrides,
+  });
+}

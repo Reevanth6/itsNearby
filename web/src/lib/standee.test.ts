@@ -11,6 +11,7 @@ const category = (slug: string, kind: Kind, cluster: string, parents: string[] =
   slug,
   kind,
   cluster,
+  attributes: [] as { key: string }[],
   ancestors: parents.map((parent) => ({ id: parent, slug: parent, name: parent })),
 });
 const restaurant = category("restaurants", "MIXED", "FOOD_DINING");
@@ -21,6 +22,10 @@ const sweets = category("sweets-snacks", "PRODUCT", "EVERYDAY_RETAIL");
 const grocer = category("supermarket", "PRODUCT", "EVERYDAY_RETAIL");
 const optician = category("eye-clinics-opticians", "MIXED", "HEALTH_MEDICAL");
 const plumber = category("plumbing", "SERVICE", "HOME_SERVICES");
+const rental = {
+  ...category("self-drive-rentals", "SERVICE", "AUTOMOTIVE"),
+  attributes: [{ key: "rental_min_period" }],
+};
 const salon = category("salon-barber", "SERVICE", "BEAUTY_WELLNESS");
 
 describe("what the standee says (DEC-083 items 1 and 7)", () => {
@@ -31,6 +36,9 @@ describe("what the standee says (DEC-083 items 1 and 7)", () => {
     ["a kind of bakery", [cakes], "menu"],
     ["a bakery that also sells groceries", [bakery, grocer], "shop"],
     ["a plumber and salon", [plumber, salon], "service"],
+    ["a bike rental (DEC-085)", [rental], "rental"],
+    ["a bike rental that also repairs bikes", [rental, plumber], "service"],
+    ["a rental with a category customers can't see", [rental, null], "shop"],
     ["a shop that also repairs", [grocer, plumber], "shop"],
     ["a restaurant that is also a salon", [restaurant, salon], "shop"],
     ["an optician", [optician], "shop"],

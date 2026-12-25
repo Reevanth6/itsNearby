@@ -75,8 +75,6 @@ type TextProps = FieldFrame & {
   /** Draws "{count} of {max} characters" (E2-UX9). */
   counterMax?: number;
   isMultiline?: boolean;
-  /** A "₹" before the input, hidden from readers: the label says "(₹)". */
-  isRupees?: boolean;
   inputMode?: "decimal" | "numeric";
 };
 
@@ -93,7 +91,6 @@ export function TextField(props: TextProps) {
   return (
     <p className="offer-field">
       <Label frame={props} />
-      {props.isRupees === true && <span aria-hidden="true">₹</span>}
       {props.isMultiline === true ? (
         <textarea {...common} rows={4} onChange={(event) => onChange(event.target.value)} />
       ) : (
@@ -178,6 +175,29 @@ export function RadioGroup(props: ChoiceProps) {
       ))}
       <Under frame={props} />
     </fieldset>
+  );
+}
+
+/** One tick box: its whole row is the target, with its problem under it. */
+export function CheckField(
+  props: FieldFrame & { isChecked: boolean; onChange: (isChecked: boolean) => void },
+) {
+  return (
+    <p className="offer-check">
+      <label>
+        <input
+          id={props.id}
+          type="checkbox"
+          checked={props.isChecked}
+          disabled={props.isLocked}
+          aria-invalid={props.problem !== null}
+          aria-describedby={describedBy(props.id, props)}
+          onChange={(event) => props.onChange(event.target.checked)}
+        />
+        {props.label}
+      </label>
+      <Under frame={props} />
+    </p>
   );
 }
 

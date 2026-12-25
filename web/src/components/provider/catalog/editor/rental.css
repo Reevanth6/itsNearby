@@ -1,0 +1,39 @@
+/* The rental form's own rows (ST-110): the periods side by side, and a number beside its unit. */
+.rent-periods .offer-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+@media (min-width: 480px) {
+  .rent-periods .offer-choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.rent-periods .offer-choices > :not(p) {
+  grid-column: 1 / -1;
+}
+.rent-periods p {
+  margin: 0;
+}
+.rent-periods .offer-choices label {
+  width: 100%;
+  margin: 0;
+  padding-inline: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.rent-periods label:has(:checked) {
+  border-color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--fg);
+}
+.shortest-rental {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0 12px;
+  align-items: end;
+}
+.offer-check {
+  margin-block: 4px;
+}

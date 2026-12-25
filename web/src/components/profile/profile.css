@@ -306,6 +306,27 @@
 .offer-page .offer-facts dd {
   margin: 0;
 }
+.offer-page .rental-terms {
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.rental-terms h2 {
+  margin-top: 0;
+}
+.rental-terms dd {
+  font-weight: 600;
+}
+.rental-terms dd .muted {
+  display: block;
+  font-weight: 400;
+}
+.rental-terms ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
 .offer-page .offer-batches {
   display: grid;
   gap: 12px;

@@ -2081,7 +2081,6 @@ html:lang(kn) {
 
 /* ST-053 slice e2: the offer editor (SCR-WP-10). Groups as fieldsets, one field a line, each
    control 48 px; hints muted, problems in the error colour and always in words, never colour alone. */
-.offer-group,
 .offer-batch,
 .offer-choices,
 .offer-days {
@@ -2092,6 +2091,43 @@ html:lang(kn) {
   /* E3-UX18: a fieldset is as wide as its widest content by default, which at 200 % text in
      Kannada runs past a 360 px screen; let it shrink, and its inputs with it. */
   min-width: 0;
+}
+
+/* A card a group, titled as the owner's other cards are (DEC-085). */
+.provider > form:has(.offer-group) {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.offer-group {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+/* Floated, a legend sits inside its box instead of on its border. */
+.offer-group > legend {
+  float: inline-start;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.offer-group > legend + * {
+  clear: both;
+}
+/* A service's description, details and batches, inside the card of its details. */
+.offer-group .offer-group {
+  margin: 16px 0 0;
+  padding: 16px 0 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .offer-field input,

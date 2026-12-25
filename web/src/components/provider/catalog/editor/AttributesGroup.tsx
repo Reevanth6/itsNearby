@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { tp } from "@/lib/copy-provider";
 import type { AttributeDefinition } from "@/lib/offer-category";
+import { isRentalCategory, isRentalTerm } from "@/lib/rental";
 import { Group, RadioGroup, SelectField, TextField, type FieldFrame } from "./fields";
 import type { PartProps } from "./form-parts";
 import { attributeField } from "./offer-checks";
@@ -29,13 +30,20 @@ export function IdentityAttributes(props: PartProps) {
   ));
 }
 
-/** The details that aren't identity, and how many the page can't draw. */
+/**
+ * The details that aren't identity, and how many the page can't draw. A rental's terms are drawn by
+ * `RentalGroups`, whose first group then has the details' header.
+ */
 export function DetailsGroup(props: PartProps & { note?: ReactNode }) {
   const { locale, category } = props;
-  const others = indexedOf(props, false);
+  const isRental = isRentalCategory(category);
+  const others = indexedOf(props, false).filter(
+    ({ attribute }) => !(isRental && isRentalTerm(attribute.key)),
+  );
+  const header = isRental ? undefined : props.edit?.headerOf("details");
   if (others.length === 0 && category.skipped === 0 && props.note === undefined) return null;
   return (
-    <Group legend={tp(locale, "wp.offer.attrs.legend")} header={props.edit?.headerOf("details")}>
+    <Group legend={tp(locale, "wp.offer.attrs.legend")} header={header}>
       {others.map((entry) => (
         <Attribute key={entry.index} {...entry} parts={props} />
       ))}

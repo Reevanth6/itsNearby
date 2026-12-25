@@ -1,4 +1,5 @@
 import type { AttributeDefinition, OfferCategory } from "@/lib/offer-category";
+import { isRentalCategory, MAX_SHORTEST_RENTAL, RENTAL_TERMS } from "@/lib/rental";
 import { MAX_NOTE_LENGTH } from "./offer-batches";
 import {
   kindOf,
@@ -58,6 +59,7 @@ export function checkDraft(draft: OfferDraft, context: CheckContext): Problem[] 
     ...(takesStock(category, kind) ? stockProblems(draft, context.isPublish) : []),
     ...(takesBatches(category, kind) ? draft.batches.flatMap(batchProblems) : []),
     ...category.attributes.flatMap((attribute) => attributeProblems(draft, attribute)),
+    ...(isRentalCategory(category) ? rentalProblems(draft) : []),
     ...moreProblems(draft, context),
   ];
 }
@@ -175,6 +177,26 @@ function attributeProblems(draft: OfferDraft, attribute: AttributeDefinition): P
   const code = textCodeOf(value, { field, minimum: 1, maximum: MAX_ATTRIBUTE_TEXT });
   return code === null ? [] : [{ field, code }];
 }
+
+/** `RentalRules` (ST-110): the rent's period; a whole shortest rental, and its period with it. */
+function rentalProblems(draft: OfferDraft): Problem[] {
+  const field = (key: string) => `attributes.${key}`;
+  const typed = (key: string) => (draft.attributes.get(key) ?? "").trim();
+  const { minimum, minimumPeriod } = RENTAL_TERMS;
+  const problems: Problem[] = [];
+  if (draft.unit === "") problems.push({ field: "priceUnit", code: "required" });
+  const read = readAttributeNumber(typed(minimum));
+  if (read.status === "read" && !isShortestRental(read.value))
+    problems.push({ field: field(minimum), code: "out_of_range" });
+  if (typed(minimum) === "" && typed(minimumPeriod) !== "")
+    problems.push({ field: field(minimum), code: "required" });
+  if (typed(minimum) !== "" && typed(minimumPeriod) === "")
+    problems.push({ field: field(minimumPeriod), code: "required" });
+  return problems;
+}
+
+const isShortestRental = (count: number) =>
+  Number.isInteger(count) && count >= 1 && count <= MAX_SHORTEST_RENTAL;
 
 function moreProblems(draft: OfferDraft, context: CheckContext): Problem[] {
   const problems: Problem[] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AttributeDefinition } from "@/lib/offer-category";
 import { isolated } from "../catalog-text";
-import { aCategory } from "./editor-fixtures";
+import { aCategory, aRentalCategory } from "./editor-fixtures";
 import { inputIdOf, refusalOf, wordsOf } from "./offer-errors";
 
 // ST-053 slice e2 (design §41.9, §41.10; E2-UX5, S-80): every problem the editor or the API names
@@ -181,5 +181,18 @@ describe("inputIdOf", () => {
   it("draws no detail before a category is chosen, but every fixed field", () => {
     expect(inputIdOf("attributes.flag", null)).toBeNull();
     expect(inputIdOf("newItem.categoryId", null)).toBe("offer-newItem-categoryId");
+  });
+});
+
+describe("a rental's words (ST-110)", () => {
+  const context = { category: aRentalCategory(), locale: "en" as const, lastDayText: "" };
+
+  it("asks for a period, and names the shortest rental's limits", () => {
+    expect(wordsOf({ field: "priceUnit", code: "required" }, context)).toBe(
+      "Choose hour, day, week or month.",
+    );
+    expect(wordsOf({ field: "attributes.rental_min", code: "out_of_range" }, context)).toBe(
+      "Enter a whole number from 1 to 999.",
+    );
   });
 });

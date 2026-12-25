@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aCategory,
   aDraft,
+  aRentalCategory,
   aServiceCategory,
   context,
   fabric,
@@ -11,7 +12,7 @@ import {
 } from "./editor-fixtures";
 import { createBodyOf } from "./offer-body";
 import { checkDraft } from "./offer-checks";
-import { EMPTY_BATCH } from "./offer-draft";
+import { EMPTY_BATCH, EMPTY_DRAFT } from "./offer-draft";
 
 const at = (...codes: number[]) => String.fromCodePoint(...codes);
 const batch = { ...EMPTY_BATCH, days: ["MON", "WED"], startTime: "06:00", endTime: "07:00" };
@@ -338,5 +339,55 @@ describe("createBodyOf (D-E1, D-E14, D-E2-5, S-94, S-95)", () => {
     expect(Object.isFrozen(body)).toBe(true);
     expect(Object.isFrozen(body.newItem)).toBe(true);
     expect(Object.isFrozen((body.newItem as { attributes: object }).attributes)).toBe(true);
+  });
+});
+
+describe("a rental's terms (ST-110, equal to RentalRules)", () => {
+  const rental = {
+    category: aRentalCategory(),
+    isPublish: false,
+    firstDay: FIRST_DAY,
+    lastDay: LAST_DAY,
+  };
+  const codes = (terms: Record<string, string>, unit = "day") =>
+    checkDraft(
+      {
+        ...EMPTY_DRAFT,
+        name: "Activa",
+        priceType: "FIXED",
+        amount: "400",
+        unit,
+        attributes: new Map(Object.entries(terms)),
+      },
+      rental,
+    ).map(({ field, code }) => `${field} ${code}`);
+
+  it.each([
+    ["nothing said", {}, []],
+    ["both halves", { rental_min: "999", rental_min_period: "HOUR" }, []],
+    ["no period", { rental_min: "2" }, ["attributes.rental_min_period required"]],
+    ["no number", { rental_min_period: "DAY" }, ["attributes.rental_min required"]],
+    ["none", { rental_min: "0", rental_min_period: "DAY" }, ["attributes.rental_min out_of_range"]],
+    [
+      "half a day",
+      { rental_min: "0.5", rental_min_period: "DAY" },
+      ["attributes.rental_min out_of_range"],
+    ],
+    [
+      "too many",
+      { rental_min: "1000", rental_min_period: "DAY" },
+      ["attributes.rental_min out_of_range"],
+    ],
+    [
+      "no number at all",
+      { rental_min: "two", rental_min_period: "DAY" },
+      ["attributes.rental_min invalid"],
+    ],
+  ])("%s", (_, terms, problems) => {
+    expect(codes(terms as Record<string, string>)).toEqual(problems);
+  });
+
+  it("needs a period for the rent", () => {
+    expect(codes({}, "")).toEqual(["priceUnit required"]);
   });
 });

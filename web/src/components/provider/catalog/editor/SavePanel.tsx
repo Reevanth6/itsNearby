@@ -45,16 +45,20 @@ export function SavePanel(props: Props) {
         {sending.isSending ? tp(locale, "wp.offer.saving") : ""}
       </p>
       <p className="offer-actions">
-        <SaveButton isLocked={isLocked} onClick={() => props.onSave(false)}>
-          {tp(locale, "wp.offer.save")}
-        </SaveButton>{" "}
         {props.canPublish && (
           <>
-            <SaveButton isLocked={isLocked} onClick={() => props.onSave(true)}>
+            <SaveButton isLocked={isLocked} isPrimary onClick={() => props.onSave(true)}>
               {tp(locale, "wp.offer.saveAndPublish")}
             </SaveButton>{" "}
           </>
         )}
+        <SaveButton
+          isLocked={isLocked}
+          isPrimary={!props.canPublish}
+          onClick={() => props.onSave(false)}
+        >
+          {tp(locale, "wp.offer.save")}
+        </SaveButton>{" "}
         <button type="button" disabled={isLocked} onClick={props.onCancel}>
           {tp(locale, "wp.offer.cancel")}
         </button>
@@ -74,10 +78,13 @@ export function SaveButton(props: {
   children: string;
   /** e3a: "Saving confirms only what you changed" (E3-UX3 e). */
   describedBy?: string;
+  /** The page's one amber button (UX-DS-01). */
+  isPrimary?: boolean;
 }) {
   return (
     <button
       type="button"
+      className={props.isPrimary === true ? "primary" : undefined}
       aria-disabled={props.isLocked}
       aria-describedby={props.describedBy}
       onClick={() => {
