@@ -2,6 +2,15 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-090 The downloaded file holds everything we have about the person   (2026-12-25)
+Status: APPROVED (by owner, 2026-12-25: "Go with recommendation")
+Question: ST-115: "Download my data" gives the account, the consents, the sign-ins and the requests (ST-015). We also hold a
+person's recent searches, claims, businesses and grievances. What should the file hold?
+Decision: everything we hold about the person, each module adding its own part.
+Rationale / citations: ID-05.3 "Data export of own data"; 05 §4 "Rights handling (ID-05)"; launch-readiness B4.
+Affects: ST-115 (`Docs/design/ST-115-account-and-data.md` §3), ST-072 (saved locations join the file), the Privacy Notice (C5).
+Revisit when: the lawyer reads the notice (C1), or a new module holds personal data.
+
 ## DEC-089 A deleted owner's shop stays listed as unmanaged; the web gets account deletion and data download   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes to all")
 Question: a deleted owner's shop stayed "Verified business" with their phone number, and nobody could take it over (BUG-032); and
