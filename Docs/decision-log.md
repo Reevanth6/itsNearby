@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-088 Rentals in search: one more line on the card; the order and the filters stay   (2026-12-25)
+Status: APPROVED (by owner)
+Question: ST-112: how do rentals look in results and in a shop's list, and does availability change the order or add a
+filter?
+Decision:
+1. The screens are approved as drawn: the search card with the rent, the availability, and one line with the shortest rental
+   and the papers to bring; the availability of each rental in the shop's list. The deposit stays on the item's page.
+2. A rental that isn't available now keeps its place in the results: someone may be planning ahead, and an owner who forgot
+   to confirm shouldn't disappear. Its label says it (INV-02, INV-06).
+3. No "Available now" filter for now: with few rental shops it would often answer with nothing.
+Rationale / citations: owner, 2026-12-25: "Agree with all your decisions".
+Affects: ST-112; SRCH-04, SRCH-08.
+Revisit when: enough rental shops are listed that a filter would find something in most areas.
+
 ## DEC-087 Signed-in people have a request limit of their own; visitors keep theirs   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes, Merge & proceed", to "Signed-in people would get their own, more generous limit,
 and visitors would stay protected against misuse"); the numbers are provisional

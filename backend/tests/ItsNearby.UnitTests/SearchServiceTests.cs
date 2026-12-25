@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -19,6 +20,7 @@ public sealed class SearchServiceTests
     private readonly SettableClock clock = new();
     private readonly TestBranchCards branchCards = new();
     private readonly TestOfferCardPrices offerPrices = new();
+    private readonly TestRentalCards rentals = new();
     private readonly FakeConnections connections = new() { Failure = new NpgsqlException("The database is down.") };
     private readonly MessageLogger<QueryInterpretationLog> logger = new();
 
@@ -237,6 +239,37 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
+    public async Task A_page_asks_for_its_rentals_once_and_shows_them_in_the_order_it_ranked()
+    {
+        // ST-112, DEC-088: what a rental reads as is asked at the page's moment, and moves no card.
+        var offers = Offers(3);
+        var branch = Branch(distanceKm: 0.5, matchesTitle: true);
+        store.Documents = [.. offers, branch];
+        var before = (await SearchAsync(Near())).Result!.Results.Select(card => card.OfferId).ToList();
+        rentals.Requests.Clear();
+        var due = new DateOnly(2027, 1, 3);
+        rentals.Rentals[offers[0].Id] = new RentalCard(
+            new RentalAvailabilityDto("UNAVAILABLE", null, Now.AddDays(-9), null), null, null, []);
+        rentals.Rentals[offers[1].Id] = new RentalCard(
+            new RentalAvailabilityDto("FROM_DATE", due, Now.AddDays(-1), null), 2, "DAY", ["ID_PROOF"]);
+
+        var page = (await SearchAsync(Near())).Result!;
+
+        var (asked, moment) = Assert.Single(rentals.Requests);
+        Assert.Equal(offers.Select(offer => offer.Id).Order(), asked.Select(offer => offer.OfferId).Order());
+        Assert.Equal(Now, moment);
+        Assert.Equal(before, page.Results.Select(card => card.OfferId));
+        CardRental? RentalOf(Guid id) => page.Results.Single(card => card.OfferId == id).Rental;
+        Assert.Equal(("UNAVAILABLE", null), (RentalOf(offers[0].Id)!.State, RentalOf(offers[0].Id)!.Minimum));
+        var later = RentalOf(offers[1].Id)!;
+        Assert.Equal(("FROM_DATE", due, Now.AddDays(-1), 2, "DAY"), (later.State, later.AvailableFrom,
+            later.ConfirmedAt, later.Minimum, later.MinimumPeriod));
+        Assert.Equal(["ID_PROOF"], later.Papers);
+        Assert.Null(RentalOf(offers[2].Id));
+        Assert.All(page.Results.Where(card => card.OfferId is null), card => Assert.Null(card.Rental));
+    }
+
+    [Fact]
     public async Task A_guests_page_reads_no_phones_and_asks_for_sign_in()
     {
         // ADR-12, API-21.0 (ST-041): the cards' read is asked for no phone.
@@ -412,7 +445,7 @@ public sealed class SearchServiceTests
             NextSample = () => sampleEverything ? 0 : 1
         };
         var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
-            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards, offerPrices);
+            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards, offerPrices, rentals);
         return new SearchService(Vocabularies, new SearchQueryOptions(),
             new CandidateFinder(store, options, metrics, NullLogger<CandidateFinder>.Instance), collaborators);
     }

@@ -252,3 +252,63 @@ describe("a shop that may sell it (SRCH-05.1, AC-UX-01)", () => {
     expect(card).toHaveTextContent("Not managed by owner");
   });
 });
+
+describe("a rental (ST-112, RENT-06, DEC-088)", () => {
+  const rentalCard = (rental: unknown) =>
+    offerCard({
+      title: "Honda Activa 6G",
+      brand: undefined,
+      model: undefined,
+      stock: undefined,
+      rating: undefined,
+      price: { type: "FIXED", amount: 400, unit: "day", currency: "INR", freshness: "FRESH" },
+      rental,
+    });
+  const said = { state: "AVAILABLE", confirmedAt: "2026-12-09T08:00:00Z" };
+
+  it("says it is available and since when, and what to bring", () => {
+    const card = show(
+      rentalCard({
+        ...said,
+        minimum: 1,
+        minimumPeriod: "DAY",
+        papers: ["ID_PROOF", "PASSPORT", "DRIVING_LICENCE"],
+      }),
+    );
+    expect(screen.getByText("Available now · Confirmed yesterday")).toHaveClass("state", "good");
+    expect(screen.getByText("At least 1 day · Bring a driving licence and ID proof")).toBeVisible();
+    expect(card).toHaveAccessibleName(
+      /₹400 \/ day, .*Available now · Confirmed yesterday, At least 1 day · Bring a driving/,
+    );
+    // Its own line says what was confirmed; a fresh rent doesn't say it can be had.
+    expect(card).not.toHaveTextContent("Provider confirmed");
+    expect(card).toHaveTextContent("Verified business");
+  });
+
+  it.each([
+    [
+      { ...said, state: "FROM_DATE", availableFrom: "2026-12-28" },
+      "Available from 28 Dec",
+      "careful",
+    ],
+    [{ ...said, state: "UNAVAILABLE" }, "Not available for now", "plain"],
+    [{ ...said, state: "DUE_BACK", availableFrom: "2026-12-08" }, "Was due back on 8 Dec", "plain"],
+    [{ ...said, state: "NOT_CONFIRMED" }, "Availability not recently confirmed", "plain"],
+    [{ state: "SOON" }, "Availability not recently confirmed", "plain"],
+  ])("never says available when it isn't: %o", (rental, words, tone) => {
+    const card = show(rentalCard(rental));
+    expect(screen.getByText(words)).toHaveClass("state", tone);
+    expect(card).not.toHaveTextContent("Available now");
+  });
+
+  it("says available without a time it can't tell", () => {
+    show(rentalCard({ state: "AVAILABLE", papers: "ID_PROOF", minimum: 2 }));
+    expect(screen.getByText("Available now")).toBeVisible();
+    expect(screen.queryByText(/At least|Bring/)).toBeNull();
+  });
+
+  it("is only an offer's: another card shows none, whatever came with it", () => {
+    const card = show(providerCard({ rental: said }));
+    expect(card).not.toHaveTextContent("Available now");
+  });
+});

@@ -1,5 +1,6 @@
 import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
 import { cardHoursOf, type CardHours } from "@/lib/card-hours";
+import { cardRentalOf, type CardRental } from "@/lib/card-rental";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 import { PRICE_TYPES, type PriceType } from "@/lib/price-types";
 import { isSlug } from "@/lib/slug";
@@ -90,6 +91,8 @@ export type ResultCard = {
   categories: CardCategory[];
   price: CardPrice | null;
   stock: CardStock | null;
+  /** Only on a rental offer's card. */
+  rental: CardRental | null;
   /** A potential seller's "Product availability not confirmed", in the answer's language. */
   disclaimer: string | null;
   isVerifiedProvider: boolean;
@@ -209,6 +212,7 @@ function cardOf(value: unknown): ResultCard | null {
     })),
     price: priceOf(fieldsOf(card.price)),
     stock: stockOf(fieldsOf(card.stock)),
+    rental: isOffer ? cardRentalOf(fieldsOf(card.rental)) : null,
     disclaimer: textOrNull(card.disclaimer),
     isVerifiedProvider: card.isVerifiedProvider === true,
     isManaged: card.managementStatus === "MANAGED",
