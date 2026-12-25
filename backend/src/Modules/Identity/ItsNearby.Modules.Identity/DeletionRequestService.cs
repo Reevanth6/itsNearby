@@ -9,9 +9,10 @@ namespace ItsNearby.Modules.Identity;
 /// <summary>
 /// API-10.10 account deletion and data export requests (ID-05.1, ID-05.3, 05 §4 rights handling). Each needs a
 /// fresh step-up grant for its own purpose, spent in the same transaction as the request (01 §1.3). A user has at
-/// most one open request per kind (ux_deletion_open): asking again returns the open one. This records the request,
-/// enqueues the worker job that carries it out right away (DeletionRequestProcessor, DEC-008) and, for a deletion,
-/// publishes AccountDeletionRequested (EVT-04) for the modules that hold the user's data.
+/// most one open request per kind (ux_deletion_open): asking again returns the open one, and starts its job again when
+/// that failed for good (BUG-036). This records the request, enqueues the worker job that carries it out right away
+/// (DeletionRequestProcessor, DEC-008) and, for a deletion, publishes AccountDeletionRequested (EVT-04) for the modules
+/// that hold the user's data.
 /// </summary>
 public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
     IStepUpGrants stepUpGrants, OutboxWriter outbox, JobScheduler jobs, PrivacyOptions privacy, IAuditLog audit,
@@ -49,7 +50,7 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
                 await outbox.WriteAsync(connection, transaction, IdentityEvents.AccountDeletionRequested,
                     UserAggregate, caller.UserId, new AccountDeletionRequestedPayload(caller.UserId, requestId),
                     correlationId, actorUserId: caller.UserId);
-            // ARC-05.1: a new request only; a repeat finds the open one and changes nothing.
+            // ARC-05.1: a new request only; a repeat writes no second row or event.
             await audit.WriteAsync(connection, transaction, new AuditEntry(
                 kind == DeletionKinds.AccountDeletion
                     ? AuditActions.AccountDeletionRequested
