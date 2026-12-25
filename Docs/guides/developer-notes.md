@@ -854,6 +854,19 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-113 rental words in search (DEC-090, 2026-12-25)
+
+- **"Bike on rent" is read by `RentalFinder`** from two lists in the taxonomy (migration 0072): rental words
+  (`search_synonyms.kind = RENTAL`, by exact text) and `category_rented_items` ("bike" → self-drive rentals). A new thing or
+  a new way to say "on rent" is a row, not code. Its terms are stored as `QueryText.Normalize` writes them; a test checks.
+- **Don't add "sofa rental" as a category alias.** Typeahead and "Did you mean" read aliases; a rented item is read only
+  beside a rental word.
+- **Then only the categories that rent it out are searched** (`SearchPlan.FilterCategoryIds`). A shop with "Rentals" in its
+  name but filed under another category isn't found by a query with a rented item in it.
+- `Normalized` keeps the rental words and `Keywords` doesn't: reports use the first, the search the second.
+- **`dart format` before `flutter pub get` reformats every file** at the default width, as the settings can't be read. Run
+  it again afterwards.
+
 ### ST-112 rentals in search (DEC-088, 2026-12-25)
 
 - **A search card's `rental` is read from Catalog when the page is answered** (`IRentalCardSource`), never indexed. Don't

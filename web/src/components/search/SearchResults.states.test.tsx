@@ -164,6 +164,50 @@ describe("what the visitor sees", () => {
     expect(screen.getByRole("link", { name: "Browse categories" })).toBeVisible();
   });
 
+  describe("nothing to rent nearby (ST-113, RENT-09, DEC-090)", () => {
+    const home = { kind: "HOME" } as const;
+    const bike = { kind: "ITEM", category: "Self-drive rentals" } as const;
+    const nothingFor = (rental: typeof home | typeof bike, radiusKm = 50) =>
+      answered({ ...pageOfFans(1, 1), cards: [], radiusKm, rental });
+
+    it("a home: that nobody is nearby yet, and that single homes aren't listed", async () => {
+      await open(FROM_KORAMANGALA);
+
+      await answer(0, nothingFor(home));
+
+      expect(screen.getByRole("status")).toHaveTextContent("No PG or rental business nearby yet");
+      expect(screen.getByText("We looked within 50 km.")).toBeVisible();
+      expect(screen.getByText(/It doesn’t list single houses or rooms\./)).toBeVisible();
+      expect(screen.getByRole("link", { name: "Browse categories" })).toHaveAttribute(
+        "href",
+        "/en/categories",
+      );
+      expect(screen.queryByText(/Check the spelling|No matches/)).toBeNull();
+      expect(screen.queryByRole("button", { name: /Widen/ })).toBeNull(); // nothing is wider
+    });
+
+    it("anything else: whose category has nobody nearby, and a wider search", async () => {
+      await open(FROM_KORAMANGALA);
+
+      await answer(0, nothingFor(bike, 10));
+
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "No business in “Self-drive rentals” nearby yet",
+      );
+      expect(screen.queryByText(/single houses/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Widen search to 20 km" })).toBeVisible();
+    });
+
+    it("with a filter on, the filter may be why, so nothing is said of nearby", async () => {
+      await open(`${FROM_KORAMANGALA}&openNow=true`);
+
+      await answer(0, nothingFor(home));
+
+      expect(screen.getByText("No matches within 50 km")).toBeVisible();
+      expect(screen.queryByText(/nearby yet/)).toBeNull();
+    });
+  });
+
   it("a busy search, never 'no matches' (DEC-025 item 2)", async () => {
     await open(FROM_KORAMANGALA);
 

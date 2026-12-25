@@ -116,6 +116,16 @@ class DidYouMean {
   final String name;
 }
 
+/// The query asks to rent something (ST-113, RENT-09): a house, flat or room, or what [category],
+/// by the API's name of it, rents out.
+class RentalSearch {
+  const RentalSearch.home() : category = null;
+  const RentalSearch.item(String this.category);
+
+  /// Null for a home.
+  final String? category;
+}
+
 class SearchPage {
   const SearchPage({
     required this.radiusKm,
@@ -124,12 +134,14 @@ class SearchPage {
     required this.notices,
     this.placeFromQuery,
     this.didYouMean,
+    this.rental,
     this.radiusExpandedFromKm,
   });
 
   /// A place named in the query, applied as the origin (SRCH-03.1).
   final String? placeFromQuery;
   final DidYouMean? didYouMean;
+  final RentalSearch? rental;
   final num radiusKm;
 
   /// The radius the ladder started from when it widened (LOC-03.1), else null.
@@ -163,6 +175,13 @@ SearchPage? searchPageOf(Object? body) {
       _ => null,
     },
     didYouMean: _didYouMeanOf(query['didYouMean']),
+    rental: switch (query) {
+      {'rental': 'HOME'} => const RentalSearch.home(),
+      {'rental': 'ITEM', 'interpretedCategory': {'name': final String name}} when name.isNotEmpty =>
+        RentalSearch.item(name),
+      // Another kind has no words here: a search like any other.
+      _ => null,
+    },
     radiusKm: location['radiusKm'] as num,
     radiusExpandedFromKm: location['radiusExpandedFromKm'] as num?,
     cards: cards,

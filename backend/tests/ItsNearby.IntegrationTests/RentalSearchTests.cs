@@ -72,6 +72,33 @@ public sealed class RentalSearchTests(PostgresFixture database) : OfferIndexingT
     }
 
     [Fact]
+    public async Task On_rent_finds_only_who_rents_it_out_and_a_home_only_businesses() // ST-113: RENT-09, RENT-10
+    {
+        await using var host = Host();
+        var (_, offerId) = await IndexedScooterAsync(host);
+        var rentals = await CategoryAsync("self-drive-rentals");
+        Task<JsonElement> SearchAsync(string query) =>
+            GuestAsync(host, $"/v1/search?q={Uri.EscapeDataString(query)}&lat={Lat}&lon={Lon}");
+
+        var bikes = await SearchAsync("bike on rent");
+        var homes = await SearchAsync("house on rent");
+        var plain = await SearchAsync("zephyrscoot");
+
+        // Its title says neither "bike" nor "rent".
+        var cards = bikes.GetProperty("results").EnumerateArray().ToList();
+        Assert.Contains(cards, card => card.TryGetProperty("offerId", out var id) && id.GetGuid() == offerId);
+        Assert.All(cards, card => Assert.Contains(card.GetProperty("categories").EnumerateArray(),
+            category => category.GetProperty("id").GetGuid() == rentals));
+        Assert.Equal(("ITEM", "bike on rent", JsonValueKind.Null), (
+            bikes.GetProperty("query").GetProperty("rental").GetString(),
+            bikes.GetProperty("query").GetProperty("normalized").GetString(),
+            bikes.GetProperty("query").GetProperty("didYouMean").ValueKind));
+        Assert.Equal("HOME", homes.GetProperty("query").GetProperty("rental").GetString());
+        Assert.Empty(homes.GetProperty("results").EnumerateArray());
+        Assert.False(plain.GetProperty("query").TryGetProperty("rental", out _));
+    }
+
+    [Fact]
     public async Task The_shops_list_and_its_profile_say_it_of_its_rentals_only()
     {
         await using var host = Host();

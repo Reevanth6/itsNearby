@@ -44,6 +44,9 @@ class SearchNotices extends StatelessWidget {
           text: strings.searchDidYouMean(offered.name),
           onPressed: () => onTakeOffer(offered),
         ),
+      // RENT-09 (ST-113): homes found are businesses. The empty state says it itself.
+      if (summary.rental case final rental? when rental.category == null && hasCards)
+        NoticeText(strings.resultsRentalHomeFound, isError: false),
       // LOC-03.1: trust.expanded_radius.
       if (isExpanded && hasCards)
         NoticeText(strings.resultsExpanded('${summary.radiusKm}'), isError: false),

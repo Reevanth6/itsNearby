@@ -1573,3 +1573,5 @@ developer got wrong, and the check that would have caught it.
 - **Stored JSON that a shared page reads is checked, never assumed.** Check: a test gives the reader each key missing, of
   another type and out of range, and the page still answers. *(architect hook on ST-112, 137d0650: one rental with half a
   shortest rental would have failed a whole search page)*
+- **A break counts only against a test seen passing first.** Check: the break script runs its tests unbroken and stops if
+  one fails. *(ST-113, 2026-12-25: a new test with a badly chosen example "caught" a break it was failing without)*

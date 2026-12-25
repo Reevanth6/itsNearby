@@ -5,6 +5,9 @@ namespace ItsNearby.Modules.Search;
 /// <summary>A category name or alias, and its locale (en, kn, kn-Latn or mixed).</summary>
 public sealed record CategoryTerm(VocabularyCategory Category, string Locale);
 
+/// <summary>Something a category rents out (ST-113), its locale, and whether it is a home.</summary>
+public sealed record RentedItemTerm(VocabularyCategory Category, string Locale, bool IsHome);
+
 /// <summary>A locality's name or alias, and its locale (en or kn; aliases count as en).</summary>
 public sealed record LocalityTerm(VocabularyLocality Locality, string Locale);
 
@@ -29,7 +32,10 @@ public sealed class QueryVocabulary
         Categories = new TermIndex<CategoryTerm>(source.Categories.SelectMany(TermsOf));
         Localities = new TermIndex<LocalityTerm>(source.Localities.SelectMany(TermsOf));
         Fillers = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind == SynonymKinds.Filler));
-        Expansions = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind != SynonymKinds.Filler));
+        RentalWords = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind == SynonymKinds.Rental));
+        RentedItems = new TermIndex<RentedItemTerm>(source.Categories.SelectMany(RentedItemsOf));
+        Expansions = SynonymIndex(source.Synonyms.Where(synonym =>
+            synonym.Kind is not (SynonymKinds.Filler or SynonymKinds.Rental)));
         CategoriesById = source.Categories.ToDictionary(category => category.Id);
         LocalitiesById = source.Localities.ToDictionary(locality => locality.Id);
         categoryTrees = CategoryTreesOf(source.Categories);
@@ -46,6 +52,12 @@ public sealed class QueryVocabulary
 
     /// <summary>"near me"-type phrases (01 §3.2 step 5a).</summary>
     public TermIndex<VocabularySynonym> Fillers { get; }
+
+    /// <summary>"on rent"-type phrases (ST-113), to match by exact text.</summary>
+    public TermIndex<VocabularySynonym> RentalWords { get; }
+
+    /// <summary>What the categories rent out (ST-113): read only beside a rental word.</summary>
+    public TermIndex<RentedItemTerm> RentedItems { get; }
 
     /// <summary>Joined/split forms, synonyms, transliterations, spellings, brands and units (steps 5b and 6).</summary>
     public TermIndex<VocabularySynonym> Expansions { get; }
@@ -98,6 +110,10 @@ public sealed class QueryVocabulary
         foreach (var alias in category.Aliases)
             yield return (QueryText.Normalize(alias.Text), new CategoryTerm(category, alias.Locale));
     }
+
+    private static IEnumerable<(string, RentedItemTerm)> RentedItemsOf(VocabularyCategory category) =>
+        category.RentedItems.Select(item =>
+            (QueryText.Normalize(item.Term), new RentedItemTerm(category, item.Locale, item.IsHome)));
 
     private static IEnumerable<(string, LocalityTerm)> TermsOf(VocabularyLocality locality)
     {

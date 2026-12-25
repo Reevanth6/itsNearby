@@ -239,7 +239,21 @@ public sealed record QuerySummary(
     InterpretedCategoryName? InterpretedCategory,
     InterpretedBrandName? InterpretedBrand,
     DidYouMean? DidYouMean,
-    bool Uncertain);
+    bool Uncertain)
+{
+    /// <summary>One of <see cref="RentalKinds"/> when the query asks to rent something; else absent (ST-113).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Rental { get; init; }
+}
+
+/// <summary>What a rental query asks for: the page's words go by it (RENT-09).</summary>
+public static class RentalKinds
+{
+    /// <summary>A house, flat or room. Businesses are searched; single homes are never listed (08 §5 Q5).</summary>
+    public const string Home = "HOME";
+
+    public const string Item = "ITEM";
+}
 
 /// <summary>A place from the query applied as the origin (SRCH-03.1). Source is QUERY_TEXT.</summary>
 public sealed record InterpretedPlace(Guid LocalityId, string Name, string Source, double Confidence);

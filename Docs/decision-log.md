@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-090 Rental words in search; no single houses; no house agents or Kannada rental words yet   (2026-12-25)
+Status: APPROVED (by owner)
+Question: ST-113: what does search say to "house on rent" and "bike on rent", and whom does it show?
+Decision:
+1. The screens are approved as drawn: "No PG or rental business nearby yet" with a note that StepNear lists businesses, not
+   single houses or rooms; the same note above PGs that are found; and "No business in “{category}” nearby yet" for the rental
+   categories.
+2. "House on rent" doesn't show house agents for now: they can't join in the pilot (DEC-078).
+3. Kannada rental words are left out while Kannada is on hold (DEC-071).
+Rationale / citations: owner, 2026-12-25: "Agree with all 3 points". 08 §5 Q5, DEC-077: no individual property listings.
+Affects: ST-113; RENT-09, RENT-10.
+Revisit when: real-estate agents can join, or Kannada comes back.
+
 ## DEC-089 A deleted owner's shop stays listed as unmanaged; the web gets account deletion and data download   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes to all")
 Question: a deleted owner's shop stayed "Verified business" with their phone number, and nobody could take it over (BUG-032); and

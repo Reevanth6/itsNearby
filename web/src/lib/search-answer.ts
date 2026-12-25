@@ -106,10 +106,17 @@ export type ResultCard = {
 /** SRCH-03.2: a place or category the API offers and has not applied. */
 export type DidYouMean = { kind: (typeof SUGGESTION_KINDS)[number]; id: string; name: string };
 
+/**
+ * The query asks to rent something (ST-113, RENT-09): a home, or what `category`, by the API's
+ * name of it, rents out.
+ */
+export type RentalSearch = { kind: "HOME" } | { kind: "ITEM"; category: string };
+
 export type SearchPage = {
   /** A place named in the query, applied as the origin (SRCH-03.1). */
   placeFromQuery: string | null;
   didYouMean: DidYouMean | null;
+  rental: RentalSearch | null;
   radiusKm: number;
   /** The radius the ladder started from when it widened (LOC-03.1), else null. */
   radiusExpandedFromKm: number | null;
@@ -146,6 +153,7 @@ export function searchPageOf(body: unknown): SearchPage | null {
   return {
     placeFromQuery: (fieldsOf(query.interpretedLocation)?.name as string | undefined) ?? null,
     didYouMean: didYouMeanOf(query.didYouMean),
+    rental: rentalSearchOf(query),
     radiusKm: location.radiusKm as number,
     radiusExpandedFromKm: (location.radiusExpandedFromKm as number | null | undefined) ?? null,
     cards,
@@ -178,6 +186,13 @@ function didYouMeanOf(value: unknown): DidYouMean | null {
   if (offered === null) return null;
   const { kind, id, name } = offered as DidYouMean;
   return { kind, id, name };
+}
+
+/** Null too for a kind the page has no words for, which is then a search like any other. */
+function rentalSearchOf(query: Fields): RentalSearch | null {
+  if (query.rental === "HOME") return { kind: "HOME" };
+  const category = fieldsOf(query.interpretedCategory)?.name;
+  return query.rental === "ITEM" && isText(category) ? { kind: "ITEM", category } : null;
 }
 
 /** A card as 03 §4.7 says, or null for any other shape. */
