@@ -3,6 +3,7 @@
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { isRentalCategory } from "@/lib/rental";
+import { isStayCategory } from "@/lib/stay";
 import { isolated } from "../catalog-text";
 import { DetailsGroup } from "./AttributesGroup";
 import { BatchesGroup } from "./BatchesGroup";
@@ -19,6 +20,7 @@ import {
 } from "./OfferGroups";
 import { PriceGroup } from "./PriceGroup";
 import { BringGroup, RentGroup } from "./RentalGroups";
+import { IncludedGroup, RoomGroup } from "./StayGroups";
 import type { OfferEditor } from "./useOfferEditor";
 
 // The offer form (ST-053 slice e2; SCR-WP-10; design §41.10): the category first; once it reads,
@@ -98,7 +100,8 @@ function Groups(props: PartProps & { validity: { firstDay: string; lastDay: stri
 /**
  * One fieldset per body group, in the order the edit page draws them too (E3-UX2): a service's
  * description, details and batches together after its price, a product's stock after its price. A
- * rental starts with its name, then the rent and what to bring (ST-110).
+ * rental starts with its name, then the rent and what to bring (ST-110); a room type with the room,
+ * and what the rent includes after it (ST-114).
  */
 function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: string } }) {
   const isService = props.kind === SERVICE;
@@ -107,8 +110,10 @@ function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: 
     <>
       {isRental ? (
         <>
+          <RoomGroup {...props} />
           <NameGroup {...props} />
           <RentGroup {...props} />
+          {isStayCategory(props.category) && <IncludedGroup {...props} />}
           <BringGroup {...props} />
         </>
       ) : (
@@ -125,7 +130,8 @@ function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: 
       )}
       {!isRental && <NameGroup {...props} />}
       {!isService && <DescriptionGroup {...props} />}
-      <IdentityGroup {...props} />
+      {/* A room has no brand or model: its category clears them (`withCategory`). */}
+      {!isStayCategory(props.category) && <IdentityGroup {...props} />}
       {!isService && <DetailsGroup {...props} />}
       <MoreGroup {...props} {...props.validity} />
     </>

@@ -5,6 +5,7 @@ import { cardPriceInput, offerPriceText } from "@/lib/offer-price";
 import type { PublicOffer } from "@/lib/public-offers";
 import { rentalStateText, rentalTone } from "@/lib/rental-text";
 import { dateText, stockText, stockTone } from "@/lib/result-text";
+import { guestsText } from "@/lib/stay";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 
@@ -27,6 +28,7 @@ export function OfferCard({ ref, locale, offer, branch, now, level }: OfferCardP
   const kind = [offer.brand, offer.model].filter((text) => text !== null);
   const stock = offer.stock === null ? null : stockText(locale, offer.stock);
   const until = dateText(locale, offer.validUntil);
+  const guests = offer.stay === null ? null : guestsText(locale, offer.stay);
   return (
     <li className="result offer-card">
       <div className="result-top">
@@ -58,6 +60,7 @@ export function OfferCard({ ref, locale, offer, branch, now, level }: OfferCardP
       )}
       {offer.availability !== null && (
         <div className="result-states">
+          {guests !== null && <p className="state guests">{guests}</p>}
           <p className={`state ${rentalTone(offer.availability.state)}`}>
             {rentalStateText(locale, offer.availability, now)}
           </p>

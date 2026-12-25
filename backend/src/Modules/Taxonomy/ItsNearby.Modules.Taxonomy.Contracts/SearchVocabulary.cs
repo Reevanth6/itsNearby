@@ -41,6 +41,9 @@ public sealed record VocabularyCategory(
 
     /// <summary>What people ask to rent from it (ST-113); read only in a query with a rental word.</summary>
     public IReadOnlyList<VocabularyRentedItem> RentedItems { get; init; } = [];
+
+    /// <summary>A PG, hostel or service apartment (<see cref="StayCategories"/>, ST-114).</summary>
+    public bool IsStay { get; init; }
 }
 
 /// <summary>

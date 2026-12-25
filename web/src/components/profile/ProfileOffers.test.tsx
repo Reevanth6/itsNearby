@@ -8,7 +8,7 @@ import { ProfileOffers } from "./ProfileOffers";
 // ST-066 design §3 (SCR-MC-07's catalog section; AC-1, AC-3 to AC-6).
 
 const NOW = Date.parse("2026-12-14T08:00:00Z");
-const show = (offers: unknown, locale: Locale = "en") =>
+const show = (offers: unknown, locale: Locale = "en", isStay = false) =>
   render(
     <ProfileOffers
       locale={locale}
@@ -16,6 +16,7 @@ const show = (offers: unknown, locale: Locale = "en") =>
       branch={{ id: "b-1", slug: "sharma" }}
       name="Sharma Hardware"
       listPath="/en/b/sharma/offers"
+      isStay={isStay}
       now={NOW}
     />,
   );
@@ -123,4 +124,20 @@ describe("a rental in the shop's list (ST-112)", () => {
     expect(activa).toHaveTextContent("₹400 / day");
     expect(fan).not.toHaveTextContent(/vailab/);
   });
+});
+
+it("a PG lists its rooms, each with who can stay (ST-114)", () => {
+  const availability = { state: "AVAILABLE", confirmedAt: "2026-12-14T07:00:00Z" };
+  show(
+    [
+      { ...apiOffer(), availability, stay: { for: "WOMEN", included: [] } },
+      { ...apiOffer(), id: "studio", availability, stay: { included: [] } },
+    ],
+    "en",
+    true,
+  );
+  expect(screen.getByRole("region", { name: "Rooms" })).toBeVisible();
+  const [room, studio] = screen.getAllByRole("listitem");
+  expect(room).toHaveTextContent(/Women only.*Available now/);
+  expect(studio).not.toHaveTextContent(/only/);
 });

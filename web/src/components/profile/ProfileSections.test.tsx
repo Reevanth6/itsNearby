@@ -143,3 +143,31 @@ describe("profile location (LOC-05)", () => {
     expect(screen.queryByText(/Serves/)).not.toBeInTheDocument();
   });
 });
+
+describe("where a PG is (ST-114, DEC-091 item 4)", () => {
+  const area = { summary: "Koramangala", localityNames: ["Koramangala"] };
+
+  it("that shows no address says its locality, and to call for the rest", () => {
+    render(
+      <ProfileLocation
+        locale="en"
+        branch={{ ...serviceArea({ isStay: true, serviceArea: area }) }}
+      />,
+    );
+    expect(screen.getByText("In Koramangala. Call for the address.")).toBeVisible();
+    expect(screen.queryByText(/Serves|km/)).toBeNull();
+  });
+
+  it("says nothing without a locality, and its address as any shop when it shows one", () => {
+    const { container, unmount } = render(
+      <ProfileLocation
+        locale="en"
+        branch={serviceArea({ isStay: true, serviceArea: { summary: "", localityNames: [] } })}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    render(<ProfileLocation locale="en" branch={storefront({ isStay: true })} />);
+    expect(screen.getByText(storefront().publicLocation!.addressText!)).toBeVisible();
+  });
+});

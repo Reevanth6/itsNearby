@@ -30,6 +30,16 @@ public static class RentalRules
         rules is not null && rules.Attributes.Any(attribute => attribute.Key == MinimumPeriodKey);
 
     /// <summary>
+    /// The rent's units: those of <see cref="Periods"/> the category counts a shortest rental in. A PG has no rent by
+    /// the hour (ST-114).
+    /// </summary>
+    private static IEnumerable<string> PeriodsOf(CategoryRules rules)
+    {
+        var codes = rules.Attributes.First(attribute => attribute.Key == MinimumPeriodKey).EnumValues ?? [];
+        return Periods.Where(period => codes.Contains(period.ToUpperInvariant(), StringComparer.Ordinal));
+    }
+
+    /// <summary>
     /// The attributes are as <see cref="AttributeRules.Check"/> returned them, so a shortest rental among them is a
     /// number.
     /// </summary>
@@ -40,7 +50,8 @@ public static class RentalRules
         if (price.Type is PriceTypes.Fixed or PriceTypes.StartingAt)
         {
             if (price.Unit is null) Fail("priceUnit", FieldCodes.Required);
-            else if (!Periods.Contains(price.Unit, StringComparer.Ordinal)) Fail("priceUnit", FieldCodes.Invalid);
+            else if (!PeriodsOf(rules).Contains(price.Unit, StringComparer.Ordinal))
+                Fail("priceUnit", FieldCodes.Invalid);
         }
         var minimum = attributes[MinimumKey]?.GetValue<decimal>();
         var hasPeriod = attributes.ContainsKey(MinimumPeriodKey);

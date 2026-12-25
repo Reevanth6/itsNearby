@@ -14,10 +14,10 @@ public sealed class RentalRulesTests
     ];
 
     private static Dictionary<string, string> CodesOf(OfferPrice price, JsonObject? terms = null,
-        bool isRental = true, string? failedBefore = null)
+        bool isRental = true, string? failedBefore = null, AttributeRule[]? of = null)
     {
         var rules = new CategoryRules(Guid.NewGuid(), "Self-drive rentals", "SERVICE", ["FIXED", "STARTING_AT"], false,
-            false, false, false, false, isRental ? RentalAttributes : [],
+            false, false, false, false, isRental ? of ?? RentalAttributes : [],
             new CategoryFreshness(TimeSpan.FromDays(30), TimeSpan.FromHours(72), TimeSpan.FromDays(90)));
         var check = new FieldCheck(new CatalogOptions(), DateTimeOffset.UnixEpoch);
         if (failedBefore is not null) check.Fail(failedBefore, "too_long");
@@ -45,6 +45,19 @@ public sealed class RentalRulesTests
     public void Any_other_unit_is_refused(string? unit, string code)
     {
         Assert.Equal(new Dictionary<string, string> { ["priceUnit"] = code }, CodesOf(Rent(unit)));
+    }
+
+    [Fact]
+    public void A_category_that_counts_no_hours_takes_no_rent_by_the_hour()
+    {
+        // ST-114: a PG's periods are the day, the week and the month (migration 0074).
+        AttributeRule[] stay =
+        [
+            RentalAttributes[0], RentalAttributes[1] with { EnumValues = ["DAY", "WEEK", "MONTH"] }
+        ];
+
+        Assert.Equal(new Dictionary<string, string> { ["priceUnit"] = "invalid" }, CodesOf(Rent("hour"), of: stay));
+        Assert.Empty(CodesOf(Rent("month"), of: stay));
     }
 
     [Fact]

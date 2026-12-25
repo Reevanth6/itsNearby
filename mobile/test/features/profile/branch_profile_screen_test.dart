@@ -113,6 +113,34 @@ void main() {
     expect(find.text('80 Feet Road, Koramangala'), findsNothing);
   });
 
+  testWidgets('a PG that shows only its area is in it, and gives the address by phone (ST-114)', (
+    tester,
+  ) async {
+    await openWith(tester, {...serviceAreaChanges, 'isStay': true});
+
+    expect(find.text('In Koramangala. Call for the address.'), findsOneWidget);
+    expect(find.textContaining('Serves'), findsNothing);
+    expect(find.textContaining('Up to about'), findsNothing);
+  });
+
+  testWidgets('a PG in an area nobody named still says to call (ST-114)', (tester) async {
+    await openWith(tester, {
+      ...serviceAreaChanges,
+      'isStay': true,
+      'serviceArea': {'summary': '', 'localityNames': <String>[], 'approxRadiusKm': 3},
+    });
+
+    expect(find.text('Call for the address'), findsOneWidget);
+    expect(find.textContaining('Up to about'), findsNothing);
+  });
+
+  testWidgets('a PG that shows its address does, as any shop (ST-114)', (tester) async {
+    await openWith(tester, const {'isStay': true});
+
+    expect(find.text('80 Feet Road, Koramangala'), findsOneWidget);
+    expect(find.textContaining('Call for the address'), findsNothing);
+  });
+
   testWidgets('a hybrid: its address, then the area it also serves', (tester) async {
     await openWith(tester, {
       'locationType': 'HYBRID',

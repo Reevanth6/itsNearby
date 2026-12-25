@@ -49,6 +49,7 @@ export const englishOffer = {
   "wp.offer.cleared.mrp": "MRP",
   "wp.offer.cleared.stock": "stock",
   "wp.offer.cleared.batches": "class batches",
+  "wp.offer.cleared.brand": "brand and model",
   "wp.offer.cleared.details": "{count, plural, one {1 detail} other {# details}}",
   "wp.offer.category.attrSkipped":
     "{count, plural, one {One detail of this category} other {# details of this category}} " +
@@ -221,6 +222,7 @@ export const kannadaOffer: Record<OfferCopyKey, string> = {
   "wp.offer.cleared.mrp": "ಎಂಆರ್‌ಪಿ",
   "wp.offer.cleared.stock": "ಸ್ಟಾಕ್",
   "wp.offer.cleared.batches": "ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳು",
+  "wp.offer.cleared.brand": "ಬ್ರ್ಯಾಂಡ್ ಮತ್ತು ಮಾಡೆಲ್",
   "wp.offer.cleared.details": "{count} ವಿವರ(ಗಳು)",
   "wp.offer.category.attrSkipped":
     "ಈ ವರ್ಗದ {count} ವಿವರವನ್ನು ಇನ್ನೂ " +

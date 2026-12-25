@@ -23,10 +23,15 @@ public static class ProfileBuilder
         var branch = rows.Branch;
         var hasServiceArea = branch.LocationType != LocationTypes.Storefront;
         var location = PublicLocationOf(branch);
+        var categories = Categories(rows.Categories, vocabulary);
+        var isStay = categories.Count > 0
+                     && vocabulary.Categories.Any(category => category.Id == categories[0].Id && category.IsStay);
+        // ST-114: a PG's areas are where people who search find it. What it says of itself is the locality it is in.
+        var areas = isStay ? [] : rows.ServiceAreas;
         return new PublicBranchDto(branch.BranchId, branch.BusinessId, branch.Slug, branch.Name, branch.NameKn,
-            branch.BusinessName, branch.BusinessNameKn, branch.Description, Categories(rows.Categories, vocabulary),
+            branch.BusinessName, branch.BusinessNameKn, branch.Description, categories,
             branch.LocationType, location,
-            hasServiceArea ? ServiceArea(branch, rows.ServiceAreas, vocabulary, locale) : null,
+            hasServiceArea ? ServiceArea(branch, areas, vocabulary, locale) : null,
             Contacts(rows.Contacts), rows.Contacts is null ? ContactAccess.SignInRequired : ContactAccess.Available,
             DirectionsAvailable: rows.Contacts is not null && location is not null,
             Hours(rows.WeeklyHours, rows.SpecialHours, branch.OperationalStatus, now),
@@ -36,7 +41,10 @@ public static class ProfileBuilder
             branch.ManagementStatus == ManagementStatuses.Unmanaged
                 ? new StaleDataNotice(Utc(branch.DataStaleSince))
                 : null,
-            new RatingSummary(null, 0, NoRatings), [], offersPreview, LastUpdatedAt(rows));
+            new RatingSummary(null, 0, NoRatings), [], offersPreview, LastUpdatedAt(rows))
+        {
+            IsStay = isStay
+        };
     }
 
     /// <summary>

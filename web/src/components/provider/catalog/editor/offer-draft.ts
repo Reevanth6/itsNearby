@@ -1,6 +1,7 @@
 import type { OfferCategory, OfferRules } from "@/lib/offer-category";
 import type { PriceType } from "@/lib/price-types";
-import { isRentalCategory, isRentPeriod } from "@/lib/rental";
+import { isRentalCategory, rentPeriodsOf } from "@/lib/rental";
+import { isStayCategory } from "@/lib/stay";
 
 // What the offer editor holds while a provider types (ST-053 slice e2; design §41.3, §41.10): every
 // field as the text typed, so nothing is lost to a parse, and checked and turned into a body only
@@ -131,7 +132,7 @@ export const takesBatches = (category: OfferCategory, kind: OfferKind | null) =>
 
 /** What a change of category cleared, said in one line (E2-UX2). */
 export type ClearedPart =
-  "kind" | "priceType" | "maxAmount" | "unit" | "mrp" | "stock" | "batches" | "details";
+  "kind" | "priceType" | "maxAmount" | "unit" | "mrp" | "stock" | "batches" | "brand" | "details";
 
 /** `detailsCleared`: how many details were cleared, for "2 details" (B14). */
 export type CategoryChange = { draft: OfferDraft; cleared: ClearedPart[]; detailsCleared: number };
@@ -156,8 +157,10 @@ export function withCategory(
     (kind !== null && priceTypesFor(next.rules, kind).includes(base.priceType));
   // ST-110: a rent has one amount, for an hour, a day, a week or a month.
   const isRental = isRentalCategory(next);
-  const keepsUnit = !isRental || isRentPeriod(base.unit);
+  const keepsUnit = !isRental || rentPeriodsOf(next).some((period) => period === base.unit);
   const keepsMrp = kind !== SERVICE;
+  // ST-114: a room has no brand or model, and its form doesn't draw them.
+  const keepsBrand = !isStayCategory(next);
   const keepsStock = takesStock(next, kind);
   const keepsBatches = takesBatches(next, kind);
   const defined = new Set(next.attributes.map((attribute) => attribute.key));
@@ -171,6 +174,7 @@ export function withCategory(
   if (!keepsMrp && base.mrp !== "") cleared.push("mrp");
   if (!keepsStock && (base.stockStatus !== "" || base.stockQuantity !== "")) cleared.push("stock");
   if (!keepsBatches && base.batches.length > 0) cleared.push("batches");
+  if (!keepsBrand && (base.brand !== "" || base.model !== "")) cleared.push("brand");
   const detailsCleared = [...base.attributes].filter(
     ([key, value]) => !defined.has(key) && value !== "",
   ).length;
@@ -187,6 +191,8 @@ export function withCategory(
       stockStatus: keepsStock ? base.stockStatus : "",
       stockQuantity: keepsStock ? base.stockQuantity : "",
       batches: keepsBatches ? base.batches : [],
+      brand: keepsBrand ? base.brand : "",
+      model: keepsBrand ? base.model : "",
       attributes,
     },
     cleared,
@@ -201,6 +207,8 @@ function refill(draft: OfferDraft, remembered: OfferDraft): OfferDraft {
   return {
     ...draft,
     kind: draft.kind ?? remembered.kind,
+    brand: pick(draft.brand, remembered.brand),
+    model: pick(draft.model, remembered.model),
     priceType: draft.priceType ?? remembered.priceType,
     maxAmount: pick(draft.maxAmount, remembered.maxAmount),
     unit: pick(draft.unit, remembered.unit),

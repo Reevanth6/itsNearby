@@ -4,13 +4,14 @@ import type { PublicBranch } from "@/lib/profile-api";
 
 type ProfileLocationProps = {
   locale: Locale;
-  branch: Pick<PublicBranch, "locationType" | "publicLocation" | "serviceArea">;
+  branch: Pick<PublicBranch, "locationType" | "publicLocation" | "serviceArea" | "isStay">;
 };
 
 /**
  * Where the business is (SCR-MC-07; no map, ADR-13). A storefront shows its public address; a
  * service area only the localities it serves and an approximate radius, never a point or an address
- * (LOC-05, UX-WEB-04); a hybrid shows both, its area as "Also serves".
+ * (LOC-05, UX-WEB-04); a hybrid shows both, its area as "Also serves". A PG that shows no address
+ * says the locality it is in, and to call for the rest (ST-114, DEC-091 item 4).
  */
 export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
   const address =
@@ -18,6 +19,15 @@ export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
   const area = branch.serviceArea;
   const servesKey = branch.locationType === "HYBRID" ? "profile.alsoServes" : "profile.serves";
   if (!address && !area) return null;
+  if (branch.isStay === true && !address) {
+    const locality = area?.localityNames[0];
+    if (locality === undefined) return null;
+    return (
+      <section className="profile-location">
+        <p>{format(t(locale, "stay.area"), { locality })}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="profile-location">

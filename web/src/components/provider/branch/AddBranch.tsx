@@ -5,7 +5,9 @@ import { useRef, useState } from "react";
 import {
   CREATE_BRANCH_PERMISSION,
   createBranch,
+  HYBRID,
   LOCATION_TYPES,
+  SERVICE_AREA_ONLY,
   STOREFRONT,
   type BranchOutcome,
   type BranchRefusal,
@@ -14,7 +16,7 @@ import {
   type ProviderBranch,
   type ShopLocationInput,
 } from "@/lib/branches-api";
-import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { tp } from "@/lib/copy-provider";
 import { randomId } from "@/lib/random-id";
 import { branchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
@@ -40,6 +42,7 @@ import {
 import { BranchRefusalLine } from "./BranchRefusalLine";
 import { NameFields } from "./NameFields";
 import { ShopLocation } from "./ShopLocation";
+import { useIsStay } from "./use-is-stay";
 import { useBranchWrites } from "./useBranchWrites";
 
 // "Add branch" (ST-053 slice c1; design §33.2; AC-c1): an owner's new draft branch, with its
@@ -71,19 +74,24 @@ export function AddBranch() {
       {isSuspended(business) ? (
         <p>{tp(locale, "wp.suspended.readOnly")}</p>
       ) : (
-        <NewBranchForm businessId={business.id} />
+        <NewBranchForm businessId={business.id} primaryCategoryId={business.primaryCategoryId} />
       )}
     </>
   );
 }
 
-function NewBranchForm({ businessId }: { businessId: string }) {
+type NewBranchProps = { businessId: string; primaryCategoryId: string };
+
+function NewBranchForm({ businessId, primaryCategoryId }: NewBranchProps) {
   const { locale } = useProviderLocale();
+  const isStayBusiness = useIsStay(primaryCategoryId);
   const router = useRouter();
   const writes = useBranchWrites();
   const { form, refused } = useFocusOnRefusal();
   const [names, setNames] = useState<NameValues>({ name: "", nameKn: "" });
   const [locationType, setLocationType] = useState(STOREFRONT);
+  // A PG isn't offered "both"; chosen before its category was read, the choice stays in sight.
+  const isStay = isStayBusiness && locationType !== HYBRID;
   // Security S-61: a private address typed under "Service area only" never becomes a shop's
   // public one, so each kind keeps its own; storefront and hybrid share the public one.
   const [addresses, setAddresses] = useState({ shop: EMPTY_ADDRESS, home: EMPTY_ADDRESS });
@@ -149,7 +157,12 @@ function NewBranchForm({ businessId }: { businessId: string }) {
       }}
     >
       <NameFields values={names} problems={problems} isDisabled={isSending} onChange={setNames} />
-      <TypeChoice value={locationType} isDisabled={isSending} onChange={setLocationType} />
+      <TypeChoice
+        value={locationType}
+        isStay={isStay}
+        isDisabled={isSending}
+        onChange={setLocationType}
+      />
       {hasPublicPoint(locationType) ? (
         <ShopPart
           {...{ address, problems, isSending, writes, check }}
@@ -159,7 +172,7 @@ function NewBranchForm({ businessId }: { businessId: string }) {
         />
       ) : (
         <PrivatePart
-          {...{ address, problems, isSending, refusal }}
+          {...{ address, problems, isSending, refusal, isStay }}
           onChange={setAddress}
           onReload={router.refresh}
         />
@@ -205,6 +218,7 @@ function PrivatePart(props: {
   address: AddressValues;
   problems: Problems;
   isSending: boolean;
+  isStay: boolean;
   refusal: BranchRefusal | null;
   onReload: () => void;
   onChange: (next: AddressValues) => void;
@@ -217,7 +231,7 @@ function PrivatePart(props: {
         <span aria-hidden="true">🔒 </span>
         {tp(locale, "wp.branch.privateAddress")}
       </p>
-      <p>{tp(locale, "wp.branch.privateHint")}</p>
+      <p>{tp(locale, props.isStay ? "wp.stay.privateHint" : "wp.branch.privateHint")}</p>
       <AddressFields
         kind="private"
         values={address}
@@ -233,17 +247,25 @@ function PrivatePart(props: {
   );
 }
 
-/** The three location types (01 §4.4), as radios; fixed once the branch is added. */
+const STAY_TYPES = [STOREFRONT, SERVICE_AREA_ONLY] as const;
+
+/**
+ * The three location types (01 §4.4), as radios; fixed once the branch is added. People come to a
+ * PG either way, so it is asked what they see of its address (ST-114, DEC-091 item 4).
+ */
 function TypeChoice(props: {
   value: string;
+  isStay: boolean;
   isDisabled: boolean;
   onChange: (next: string) => void;
 }) {
   const { locale } = useProviderLocale();
+  const { isStay } = props;
+  const types = isStay ? STAY_TYPES : LOCATION_TYPES;
   return (
     <fieldset>
-      <legend>{tp(locale, "wp.branch.typeLegend")}</legend>
-      {LOCATION_TYPES.map((type) => (
+      <legend>{tp(locale, isStay ? "wp.stay.addressLegend" : "wp.branch.typeLegend")}</legend>
+      {types.map((type) => (
         <label key={type}>
           <input
             type="radio"
@@ -253,7 +275,10 @@ function TypeChoice(props: {
             disabled={props.isDisabled}
             onChange={() => props.onChange(type)}
           />{" "}
-          {tp(locale, `wp.branch.type.${type}` as ProviderCopyKey)}
+          {tp(
+            locale,
+            isStay && type !== HYBRID ? `wp.stay.address.${type}` : `wp.branch.type.${type}`,
+          )}
         </label>
       ))}
       <p>{tp(locale, "wp.branch.typeFixed")}</p>

@@ -65,4 +65,20 @@ void main() {
       expect(rental.shortest, isNull, reason: '$minimum $period');
     }
   });
+
+  test('reads a room: who can stay and what is included, without what it has no words for', () {
+    CardStay? stayOf(Object? stay) => cardRentalOf({'state': 'AVAILABLE', 'stay': stay})!.stay;
+
+    final room = stayOf({
+      'for': 'WOMEN',
+      'included': ['WIFI', 'POOL', 'FOOD'],
+    })!;
+    expect(room.guests, StayGuests.women);
+    expect(room.included, [StayInclusion.food, StayInclusion.wifi]);
+    final odd = stayOf({'for': 'CATS', 'included': 'FOOD'})!;
+    expect(odd.guests, isNull);
+    expect(odd.included, isEmpty);
+    expect(stayOf(null), isNull);
+    expect(stayOf('WOMEN'), isNull);
+  });
 }

@@ -40,6 +40,7 @@ describe("rentalAsksText", () => {
       availability,
       shortest: count === null ? null : { count, period: "DAY" },
       papers,
+      stay: null,
     });
 
   it("says the shortest rental and the papers, whichever there are", () => {
@@ -54,9 +55,9 @@ describe("rentalAsksText", () => {
 
   it("joins the papers as Kannada does", () => {
     const papers = ["DRIVING_LICENCE", "ID_PROOF"] as const;
-    expect(rentalAsksText("kn", { availability, shortest: null, papers: [...papers] })).toBe(
-      "ತನ್ನಿ: ಚಾಲನಾ ಪರವಾನಗಿ ಮತ್ತು ಗುರುತಿನ ಪುರಾವೆ",
-    );
+    expect(
+      rentalAsksText("kn", { availability, shortest: null, papers: [...papers], stay: null }),
+    ).toBe("ತನ್ನಿ: ಚಾಲನಾ ಪರವಾನಗಿ ಮತ್ತು ಗುರುತಿನ ಪುರಾವೆ");
   });
 
   it("says nothing when its shop asks for nothing, or for what it can't read", () => {

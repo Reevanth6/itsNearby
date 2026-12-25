@@ -47,6 +47,7 @@ class ResultCardView extends StatelessWidget {
     final rentalConfirmed = rental?.state == RentalState.available && !isKept
         ? _confirmed(strings, rental!.confirmedAt, Freshness.fresh)
         : null;
+    final guests = rental == null ? null : stayGuestsText(strings, rental);
     final rentalAsks = rental == null ? null : rentalAsksText(strings, rental);
     final place = placeText(strings, card);
     final labels = trustLabels(strings, card);
@@ -74,6 +75,7 @@ class ResultCardView extends StatelessWidget {
               card.title,
               priceLine,
               stockLine,
+              guests,
               rentalLine,
               rentalAsks,
               place?.spoken,
@@ -105,6 +107,7 @@ class ResultCardView extends StatelessWidget {
                               ? null
                               : _confirmed(strings, stock.confirmedAt, stock.freshness),
                         ),
+                      if (guests != null) _Fact(text: guests, confirmed: null),
                       if (rentalLine != null) _Fact(text: rentalLine, confirmed: rentalConfirmed),
                       if (rentalAsks != null) Text(rentalAsks, style: muted),
                       if (place != null) Text(place.shown),

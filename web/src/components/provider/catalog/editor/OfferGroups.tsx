@@ -2,6 +2,7 @@
 
 import { tp } from "@/lib/copy-provider";
 import { STOCK_CHOICES } from "@/lib/offers-api";
+import { isStayCategory } from "@/lib/stay";
 import { stockWords } from "../catalog-text";
 import { IdentityAttributes } from "./AttributesGroup";
 import { Group, idsOf, RadioGroup, SelectField, TextField } from "./fields";
@@ -73,11 +74,12 @@ export function StockGroup(props: PartProps) {
 /** The names customers see; on edit `titleOverride*` (D-E3-4). */
 export function NameGroup(props: PartProps) {
   const { locale, draft, update } = props;
+  const nameHint = isStayCategory(props.category) ? "wp.stay.nameHint" : "wp.offer.nameHint";
   return (
     <Group legend={tp(locale, "wp.offer.edit.names.legend")} header={props.edit?.headerOf("names")}>
       <TextField
         {...frameOf(props, "newItem.name", "wp.offer.name", {
-          hint: ["wp.offer.nameHint", "wp.offer.hint.noContacts"],
+          hint: [nameHint, "wp.offer.hint.noContacts"],
           isRequired: true,
         })}
         value={draft.name}

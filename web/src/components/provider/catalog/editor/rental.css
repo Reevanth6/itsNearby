@@ -37,3 +37,9 @@
 .offer-check {
   margin-block: 4px;
 }
+/* What a room's rent includes (ST-114): two short answers beside each other. */
+.stay-included {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0 12px;
+}

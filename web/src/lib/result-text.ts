@@ -51,13 +51,17 @@ export function approximateDistanceText(locale: Locale, distanceKm: number): Pla
   };
 }
 
-/** A distance, or "Serves your area" (LOC-05.1); null when neither is known. */
+/**
+ * A distance, or "Serves your area" (LOC-05.1); null when neither is known. A PG that shows no
+ * address doesn't serve an area, people live there: it says to call for it (ST-114).
+ */
 export function placeText(locale: Locale, card: ResultCard): PlaceText | null {
   if (card.distanceKm !== null) {
     if (card.isLocationApproximate) return approximateDistanceText(locale, card.distanceKm);
     return sayAsShown(distanceText(locale, card.distanceKm));
   }
-  return card.coversYourArea ? sayAsShown(t(locale, "card.servesYourArea")) : null;
+  if (!card.coversYourArea) return null;
+  return sayAsShown(t(locale, card.isStay ? "stay.callForAddress" : "card.servesYourArea"));
 }
 
 function sayAsShown(text: string): PlaceText {

@@ -141,6 +141,9 @@ public static class FieldCodes
     public const string BatchesNotAllowed = "batches_not_allowed";
     public const string NotARental = "not_a_rental";
 
+    /// <summary>A room for women in a branch that shows its address (ST-114, DEC-091 item 4).</summary>
+    public const string NeedsAreaOnly = "needs_area_only";
+
     // Copy (design §23.12).
     public const string SameBranch = "same_branch";
     public const string Duplicate = "duplicate";
