@@ -4,15 +4,15 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-23
+Last updated: 2026-12-25
 
 ## Summary
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 1 | 4 | 1 |
-| S3 minor | 8 | 11 | 5 |
+| S2 major | 0 | 5 | 1 |
+| S3 minor | 9 | 11 | 5 |
 | S4 cosmetic | 0 | 4 | 0 |
 
 ## Lifecycle
@@ -37,9 +37,10 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-035 | A guest is asked to sign in to call a shop that has no phone number | S3 | NEW | ST-042 | ADR-12, API-21.0, V2-LIF-02.2 | 2026-12-25, real local stack, fix/bug-032-ownerless-business (developer, checking BUG-032) | | | |
 | BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
 | BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | FIXED | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | |
-| BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | NEW | ST-050 | ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | | | |
+| BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | FIXED | ST-050 | ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #220 | `IntegrationTests/OwnerlessBusinessTests`, `OwnerDataScrubTests`, `OwnerlessReclaimTests` | |
 | BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | FIXED | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031) | |
 | BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | FIXED | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | |
 | BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
@@ -122,9 +123,20 @@ Severity: S3        Status: FIXED        Story: ST-053
 - **Fix:** PR #219: home lists a claim that can be appealed, and the overview says the newest claim's state and leads to the appeal.
 - **Regression test:** web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033)
 
+### BUG-035: A guest is asked to sign in to call a shop that has no phone number
+
+Severity: S3        Status: NEW        Story: ST-042
+
+- **IDs violated:** ADR-12, API-21.0, V2-LIF-02.2
+- **Role / language / client:** guest / en / web (the app draws the same buttons)
+- **Steps:** 1. As a guest, open the page of a shop whose owner deleted their account, or find it in search. 2. Tap "Sign in to call" and sign in.
+- **Expected:** No call is offered, as the shop has no number.
+- **Actual:** The page and the search card offer "Sign in to call"; only after signing in does the page say that there is no number. A guest's answer never says whether a number exists, and until BUG-032 every published shop had one. Hiding the button on every unmanaged shop would be wrong: a listing we seeded can have a number.
+- **Found:** 2026-12-25, real local stack (developer, checking BUG-032)
+
 ### BUG-032: A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over
 
-Severity: S2        Status: NEW        Story: ST-050
+Severity: S2        Status: FIXED        Story: ST-050
 
 - **IDs violated:** ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1
 - **Role / language / client:** owner / API, as no page offers it
@@ -132,6 +144,9 @@ Severity: S2        Status: NEW        Story: ST-050
 - **Expected:** The roles are revoked and the business becomes UNMANAGED; what is shown of it follows from that.
 - **Actual:** The account is anonymised within 9 seconds and its role revoked, but the business stays VERIFIED and MANAGED. Its page shows "Verified business" and the deleted person's own number, which was the shop's contact. A claimant reads "This business already has a verified owner". The coverage map has had the requirement as NOT_BUILT; no story builds it in R0.
 - **Found:** 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`)
+- **Fix:** PR #220 (design `Docs/design/BUG-032-ownerless-business.md`, DEC-089): when the last owner's account closes, the business becomes UNMANAGED without its badge, everything personal goes from it, its staff's roles end, and it can be claimed; a platform admin decides. A draft that an account leaves behind loses its number and address too.
+- **Regression test:** `IntegrationTests/OwnerlessBusinessTests`, `OwnerDataScrubTests`, `OwnerlessReclaimTests`
+- **Checked on the real local stack** (2026-12-25, API, worker, database, storage and the web's pages): the page and search follow within 4 s of the deletion; no table but the sign-in codes' (24 h) holds the owner's or the shop's number or the legal name; a stranger's claim goes to a platform admin, and the new owner reads none of it. BUG-035 was found here.
 
 ### BUG-031: A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny
 

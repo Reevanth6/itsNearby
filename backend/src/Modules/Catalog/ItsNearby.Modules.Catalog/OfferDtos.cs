@@ -9,12 +9,25 @@ namespace ItsNearby.Modules.Catalog;
 /// </summary>
 public sealed record FreshnessContext(CategoryRuleBook Rules, DateTimeOffset Now, bool IsManaged)
 {
+    /// <summary>When the business last changed hands (S-9); null when it never did.</summary>
+    public DateTimeOffset? ManagementChangedAt { get; init; }
+
+    /// <summary>
+    /// Whether a confirmation made then still speaks for the business: someone manages it, and it hasn't changed hands
+    /// since. What customers are shown follows the same rule (<see cref="PublicOfferCards"/>).
+    /// </summary>
+    public bool Counts(DateTimeOffset? confirmedAt) =>
+        IsManaged && !(ManagementChangedAt is { } changedAt && confirmedAt <= changedAt);
+
     /// <summary>
     /// Provider answers treat only an UNMANAGED business as "not managed" (design §23.7): a draft's NEVER_MANAGED
     /// business reads its own confirmations.
     /// </summary>
     public static FreshnessContext Of(CategoryRuleBook rules, DateTimeOffset now, CatalogBranch branch) =>
-        new(rules, now, branch.BusinessManagementStatus != BusinessStates.Unmanaged);
+        new(rules, now, branch.BusinessManagementStatus != BusinessStates.Unmanaged)
+        {
+            ManagementChangedAt = branch.ManagementChangedAt
+        };
 }
 
 /// <summary>
@@ -35,7 +48,8 @@ public static class OfferDtos
         var windows = rules?.Freshness ?? context.Rules.DefaultFreshness;
         var validUntil = Utc(row.ValidUntil);
         string FreshnessOf(DateTime? confirmedAt, TimeSpan window) => OfferFreshness.LabelOf(OfferFreshness.StateOf(
-            new FreshnessFact(Utc(confirmedAt), window, context.IsManaged, ValidUntil: validUntil), context.Now));
+            new FreshnessFact(Utc(confirmedAt), window, context.Counts(Utc(confirmedAt)), ValidUntil: validUntil),
+            context.Now));
         var isService = row.Item.Kind == ItemKinds.Service;
         var tracksStock = !isService && (rules?.IsStockTracked == true || row.StockStatus is not null);
         return new ProviderOfferDto(row.Id, row.BranchId, row.BusinessId, row.Item.Id, row.Item.Kind,
@@ -58,7 +72,8 @@ public static class OfferDtos
         {
             Availability = RentalRules.IsRental(rules)
                 ? RentalAvailability.StateOf(new RentalFact(row.RentalStatus, row.RentalAvailableFrom,
-                    context.IsManaged ? Utc(row.RentalConfirmedAt) : null), windows.AvailabilityFreshFor, context.Now)
+                    context.Counts(Utc(row.RentalConfirmedAt)) ? Utc(row.RentalConfirmedAt) : null),
+                    windows.AvailabilityFreshFor, context.Now)
                 : null
         };
     }

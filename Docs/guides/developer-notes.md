@@ -856,7 +856,7 @@ Remove a story's section once its items are done.
 
 ### ST-113 rental words in search (DEC-090, 2026-12-25)
 
-- **"Bike on rent" is read by `RentalFinder`** from two lists in the taxonomy (migration 0072): rental words
+- **"Bike on rent" is read by `RentalFinder`** from two lists in the taxonomy (migration 0073): rental words
   (`search_synonyms.kind = RENTAL`, by exact text) and `category_rented_items` ("bike" → self-drive rentals). A new thing or
   a new way to say "on rent" is a row, not code. Its terms are stored as `QueryText.Normalize` writes them; a test checks.
 - **Don't add "sofa rental" as a category alias.** Typeahead and "Did you mean" read aliases; a rented item is read only
@@ -1894,6 +1894,26 @@ Remove a story's section once its items are done.
 - **Open NIT (architect hook on 5d65996, optional):** the list's and the preview's REPEATABLE READ snapshots could
   also be `READ ONLY`, to state the intent.
 
+### BUG-032 a business without an owner (DEC-089; design `Docs/design/BUG-032-ownerless-business.md`, 2026-12-25)
+
+- **Three rules hang on `management_changed_at`** (ST-060 S-9), written when the last owner leaves and on a reclaim, never on a
+  first approval: a confirmation made by then counts for nobody (`PublicOfferCards`, `OfferDocumentSource`, `OfferDtos` and
+  the list filter in `OfferRows`; change all four together); while the business is UNMANAGED it is history instead, shown
+  with its date (DEC-073 item 4); and UNMANAGED **with** the column set means "lost its owner", while a listing we seeded
+  is UNMANAGED without it (`ClaimRouting`).
+- **A new personal field on a business or a branch goes into `OwnerDataScrub`**, or the next owner reads it and staff may
+  publish it. `OwnerDataScrubTests` searches every table outside Identity for the number, but not for other values.
+- **A new business or branch role ends in `StaffRolesOfOwnerlessBusiness` too** (DEC-052 item 7): ST-102 adds the roles people
+  can really be given.
+- **`branch_contact_changes` can be emptied, never changed** (0072): `previous_phones` to `'{}'`, only for a business
+  without an owner or an archived one. Its readers must take an empty list.
+- **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
+  they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
+- **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish. A guest is
+  still offered "Sign in to call" there: BUG-035.
+- **For ST-115:** the deletion request still answers no blockers; the page must name the shops that will lose their owner,
+  and say that a business run from home keeps its name and area (DEC-089 item 3), before the code is asked for (S-10).
+
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
@@ -1902,9 +1922,6 @@ Remove a story's section once its items are done.
 - **`guestRead` keeps no 404** (S-7), so each ask for an unknown id reaches the API, under its per-IP limit.
 - **Anything fixed to the bottom of a phone** sets `--contact-bar-height` through `useBarRoom`; the page's padding and
   scroll padding follow it. One such bar a page: a second would overwrite the first's height. jsdom has no `ResizeObserver`: `vitest.setup.ts` has an empty one.
-- **Open for the story that makes a business UNMANAGED:** `PublicOfferCards.Counted` and Search's
-  `OfferDocumentSource` leave out a confirmation from before the change, so DEC-073 item 4's "Last confirmed price
-  ({date})" has no date. Send it while the business is unmanaged; the clients already draw it.
 - **Next answers an RSC request 200 even when its page is a 404**; test a 404's status on the HTML.
 - **An offer's address has one maker, `OfferSlug.Of`** in Catalog's contracts, from the English title. No client makes a
   slug; the id is the key, and any other words redirect once.
@@ -1989,13 +2006,6 @@ Remove a story's section once its items are done.
   deadlock.
 - **A deleted search document takes its index state row with it** (§13.4). A test that read the state row of a
   removed document now finds none (`SearchIndexerTests`).
-- **`management_changed_at` is never written** (S-9; §23.9). The offer source already drops confirmations made at or
-  before it, and cards drop stock for a business that isn't MANAGED, but the cut-off only works once the story that
-  makes a business UNMANAGED or reclaims one sets the column and sends an event the offer source follows (B-5's
-  `BusinessManagementChanged`, 03 §1.3). That story must also add the event to `OfferDocumentSource.EventTypes`,
-  raise `business_version` in the same transaction (so the documents are rewritten), and carry S-9's test (confirm,
-  the owner deletes the account, reclaim: price and stock read STALE). Security review C-14 accepted the gap for
-  slice 3 only because no code yet makes a business UNMANAGED or lets a VERIFIED one be claimed.
 - **A business event finds its branches through the view and the documents** (security review C-13): both search
   sources add the branches the business's documents are on to `v_public_branches`'s, because the view leaves a
   SUSPENDED business out. A new source that fans out per business must do the same, or a suspension leaves its

@@ -1573,5 +1573,21 @@ developer got wrong, and the check that would have caught it.
 - **Stored JSON that a shared page reads is checked, never assumed.** Check: a test gives the reader each key missing, of
   another type and out of range, and the page still answers. *(architect hook on ST-112, 137d0650: one rental with half a
   shortest rental would have failed a whole search page)*
+- **Before a design, search the notes and decisions for the state it creates.** Check: grep `Docs/guides/developer-notes.md` and
+  the decision log for the status, column and event names; list in the design each "open for the story that ..." it answers.
+  *(BUG-032: DEC-052 item 7 and two notes on UNMANAGED were found by the reviews or after the code, not by the design)*
+- **Taking someone off a thing lists every column and table about them.** Check: read the CREATE and ALTER of each table that
+  names the business or branch, and mark each column kept or cleared, what waits for staff included. *(BUG-032, S-1 to S-3,
+  A-3, A-4: a waiting rename, the legal name and archived drafts' addresses were missed)*
+- **A write to an append-only table is tried against its trigger and checks before it is designed.** Check: read the table's
+  constraints and triggers in the migrations. *(BUG-032, S-4, A-5: `cardinality >= 1` refused the empty list)*
+- **A worker consumer's test builds it as the worker does.** Check: the modules' `RegisterJobs` on the worker's own services,
+  then resolve it; one built by hand hides a missing registration. *(BUG-032: `IProviderRoles` was registered for the API only)*
+- **"Never public" is a status, not an empty date.** Check: a rule about the past reads the state machine; test it on a seeded row,
+  which may have no date. *(BUG-032: a seeded shop has no `published_at` and would have been archived)*
+- **"When it changes" names the states it changes from.** Check: for each write on a transition, walk every state it can come from.
+  *(BUG-032, A-2: a first approval would have made a new shop's prices unconfirmed)*
+- **A status that two modules compare is a constant in the owner's contracts.** Check: grep the literal in the other modules.
+  *(architect hook on 14cdbe4a: "UNMANAGED" was written out in Identity)*
 - **A break counts only against a test seen passing first.** Check: the break script runs its tests unbroken and stops if
   one fails. *(ST-113, 2026-12-25: a new test with a badly chosen example "caught" a break it was failing without)*

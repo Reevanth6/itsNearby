@@ -640,7 +640,7 @@ CREATE TABLE taxonomy.attribute_definitions (
 CREATE TABLE taxonomy.search_synonyms (
   id uuid PRIMARY KEY, locale text NOT NULL, term_normalized text NOT NULL, expands_to text[] NOT NULL,
   kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER','RENTAL')), is_active boolean NOT NULL DEFAULT true, [std]);
--- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006); RENTAL: "on rent" (5c; migration 0072)
+-- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006); RENTAL: "on rent" (5c; migration 0073)
 CREATE UNIQUE INDEX ux_synonym ON taxonomy.search_synonyms(locale, term_normalized, kind);
 
 CREATE TABLE taxonomy.category_rented_items (     -- ST-113: what people ask to rent from a category (01 §3.2 5c)

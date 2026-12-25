@@ -18,7 +18,7 @@ worked: "bike rental" did, "bike on rent" didn't.
 
 An alias for each phrase would need every thing times every way to say "on rent", and "sofa" would still find Furniture.
 
-## 2. Data (migration 0072)
+## 2. Data (migration 0073)
 
 - **Rental words:** `taxonomy.search_synonyms` rows of a new kind, `RENTAL`, that expand to nothing: "on rent", "for rent",
   "rent a", "rent", "rental", "on hire", "hire", "for lease" and the like.

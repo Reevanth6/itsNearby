@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ItsNearby.IntegrationTests;
 
-/// <summary>ST-113 (RENT-09, RENT-10): everyday rental words on the migrated catalog (migration 0072).</summary>
+/// <summary>ST-113 (RENT-09, RENT-10): everyday rental words on the migrated catalog (migration 0073).</summary>
 [Collection(PostgresCollection.Name)]
 public sealed class RentalQuerySeedTests(PostgresFixture database) : IAsyncLifetime
 {

@@ -5,6 +5,7 @@ using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Provider;
@@ -220,8 +221,10 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
     public void The_worker_runs_retention_daily_and_refuses_a_retention_inside_the_appeal_window()
     {
         var services = new ServiceCollection().AddSingleton<IIdGenerator, UuidV7Generator>()
-            .AddSingleton(TestAudit.Log);
+            .AddSingleton<IClock, SystemClock>().AddSingleton<OutboxWriter>().AddSingleton(TestAudit.Log);
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        // OwnerlessBusinesses asks Identity who still owns a business (BUG-032).
+        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         static IConfiguration Settings(params (string Key, string Value)[] settings) => new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(setting =>
                 new KeyValuePair<string, string?>($"Provider:Claims:{setting.Key}", setting.Value))).Build();

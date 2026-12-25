@@ -110,10 +110,19 @@ public sealed class OfferDocumentSourceTests(PostgresFixture database) : OfferIn
               WHERE id = @offerId)
             WHERE id = @businessId
             """, new { businessId = branch.BusinessId, offerId = OfferId(offer) });
+        await ExecuteAsync("UPDATE provider.businesses SET management_status = 'UNMANAGED' WHERE id = @BusinessId",
+            new { branch.BusinessId });
+        await DeliverAsync(ProviderEvents.BusinessManagementChanged, branch.BusinessId);
+        await RunReindexJobsAsync();
+        var whileUnmanaged = await DocumentAsync(OfferId(offer));
+        await ExecuteAsync("UPDATE provider.businesses SET management_status = 'MANAGED' WHERE id = @BusinessId",
+            new { branch.BusinessId });
         await DeliverAsync(ProviderEvents.ProviderVerified, branch.BusinessId);
         await RunReindexJobsAsync();
 
         var after = await DocumentAsync(OfferId(offer));
+        // DEC-073 item 4: until someone manages it, the card says when the price was last confirmed (BUG-032).
+        Assert.Equal(confirmedBefore.PriceConfirmedAt, whileUnmanaged.PriceConfirmedAt);
         Assert.NotNull(confirmedBefore.PriceConfirmedAt);
         Assert.NotNull(confirmedBefore.StockConfirmedAt);
         Assert.Equal(((DateTime?)null, (DateTime?)null, "IN_STOCK"),

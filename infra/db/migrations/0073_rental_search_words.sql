@@ -30,7 +30,8 @@ CREATE UNIQUE INDEX ux_category_rented_items ON taxonomy.category_rented_items(c
 CREATE TRIGGER trg_category_rented_items_touch BEFORE UPDATE ON taxonomy.category_rented_items
   FOR EACH ROW EXECUTE FUNCTION platform.touch_row();
 
--- Ids follow 0015: the category's catalog number × 100 + the position. A plural matches its singular by sound.
+-- Ids follow 0015: the category's catalog number × 100 + the position. The number is its id's last twelve characters,
+-- decimal digits in every curated category. A plural matches its singular by sound.
 INSERT INTO taxonomy.category_rented_items (id, category_id, locale, term_normalized, is_home)
 SELECT ('0193b200-0000-7000-8000-'
         || lpad((right(category.id::text, 12)::bigint * 100 + item.position)::text, 12, '0'))::uuid,

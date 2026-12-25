@@ -5,6 +5,7 @@ using ItsNearby.Adapters;
 using ItsNearby.Adapters.Fakes;
 using ItsNearby.Contracts;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Provider;
@@ -180,8 +181,11 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
     {
         var services = new ServiceCollection().AddSingleton<JobScheduler>()
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<IClock, SystemClock>()
-            .AddSingleton<IObjectStorage>(new FakeObjectStorage()).AddSingleton(TestAudit.Log);
+            .AddSingleton<IObjectStorage>(new FakeObjectStorage()).AddSingleton(TestAudit.Log)
+            .AddSingleton<OutboxWriter>();
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        // OwnerlessBusinesses asks Identity who still owns a business (BUG-032).
+        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         MediaModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         var provider = services.BuildServiceProvider();
         var zero = new ConfigurationBuilder()

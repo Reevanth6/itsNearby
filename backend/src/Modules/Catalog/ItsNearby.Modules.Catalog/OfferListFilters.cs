@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +9,8 @@ namespace ItsNearby.Modules.Catalog;
 public static class BusinessStates
 {
     public const string Verified = "VERIFIED";
-    public const string Managed = "MANAGED";
-    public const string Unmanaged = "UNMANAGED";
+    public const string Managed = ManagementStatuses.Managed;
+    public const string Unmanaged = ManagementStatuses.Unmanaged;
 }
 
 /// <summary>

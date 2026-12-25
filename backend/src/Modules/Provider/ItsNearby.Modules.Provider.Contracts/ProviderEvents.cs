@@ -70,6 +70,13 @@ public static class ProviderEvents
     public const string BusinessOperationalStatusChanged = "BusinessOperationalStatusChanged";
 
     /// <summary>
+    /// A business lost its last owner (V2-LIF-01.1, 03 §1.3; BUG-032): its aggregate is the business. Search and the
+    /// web fan out to its public branches, and Identity ends its staff's roles. A reclaim sends
+    /// <see cref="ProviderVerified"/>, not this.
+    /// </summary>
+    public const string BusinessManagementChanged = "BusinessManagementChanged";
+
+    /// <summary>
     /// Staff approved or rejected a verified business's rename, or met a business no longer verified and dropped it
     /// (ST-053 slice b0b, design §21.3, §24, DEC-055): ST-070 tells the owner, handling each of
     /// <see cref="BusinessRenameOutcomes"/>. No consumer until then; the outbox marks it published, as
@@ -92,6 +99,12 @@ public sealed record LiveStatusChangedPayload(Guid BranchId, string? Status, Dat
 /// </summary>
 public sealed record BusinessOperationalStatusChangedPayload(Guid BusinessId, string From, string To,
     string ReasonCode);
+
+/// <summary>
+/// BusinessManagementChanged: the business, its management status before and after, and the reason code; never who the
+/// owner was (ARC-09.1).
+/// </summary>
+public sealed record BusinessManagementChangedPayload(Guid BusinessId, string From, string To, string ReasonCode);
 
 /// <summary>
 /// BusinessRenameDecided: the business, the decision (one of <see cref="BusinessRenameOutcomes"/>) and its reason code;

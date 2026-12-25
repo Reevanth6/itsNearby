@@ -118,7 +118,7 @@ public sealed class WebRevalidationConsumer(JobScheduler jobs) : IEventConsumer
     public IReadOnlySet<string> EventTypes { get; } = new HashSet<string>
     {
         ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, ProviderEvents.LiveStatusChanged,
-        ProviderEvents.BusinessOperationalStatusChanged
+        ProviderEvents.BusinessOperationalStatusChanged, ProviderEvents.BusinessManagementChanged
     };
 
     public string Queue => Jobs.DefaultQueue;
