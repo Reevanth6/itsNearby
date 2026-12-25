@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-085 Signed-in people have a request limit of their own; visitors keep theirs   (2026-12-25)
+## DEC-086 Signed-in people have a request limit of their own; visitors keep theirs   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Yes, Merge & proceed", to "Signed-in people would get their own, more generous limit,
 and visitors would stay protected against misuse"); the numbers are provisional
 Question: an owner was refused after half a minute of ordinary use, as everybody shared the guests' 60 requests a minute for each
@@ -252,7 +252,7 @@ Decision: accepted for R0. No per-user limit on API-40.19 and API-40.19b is buil
 Rationale / citations: owner, 2026-12-22 ("Yes", to accepting it). No new storage is used (one asset, 20 uploads a
 day); the audit rows are bounded by the per-IP limiter; `Docs/security/reviews/ST-093.md` S-3.
 Affects: ST-093; `Docs/security/reviews/ST-093.md` (Resolution).
-Note (2026-12-25, DEC-085): the per-IP limiter no longer counts these; the person's 120 changes a minute do.
+Note (2026-12-25, DEC-086): the per-IP limiter no longer counts these; the person's 120 changes a minute do.
 Revisit when: the audit shows one claimant writing more than a few hundred evidence rows a day, or before R1.
 
 ## DEC-066 Files in an appeal: added before it is sent, five new per appeal, optional   (2026-12-22)

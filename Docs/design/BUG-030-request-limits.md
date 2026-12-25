@@ -1,6 +1,6 @@
 # BUG-030 A signed-in person's own request limit
 
-Status: **BUILT, 2026-12-25 (DEC-085).** The owner agreed that signed-in people get a limit of their own and visitors stay
+Status: **BUILT, 2026-12-25 (DEC-086).** The owner agreed that signed-in people get a limit of their own and visitors stay
 limited. Architect and security review of the draft: both APPROVE WITH CHANGES (F1 to F14), taken as §8 says.
 
 ## 1. The problem

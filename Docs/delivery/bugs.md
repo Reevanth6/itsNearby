@@ -103,7 +103,7 @@ Severity: S2        Status: FIXED        Story: ST-001
 - **Actual:** The first 429 came 33 seconds in, on the ninth page; by 66 seconds 11 of 96 calls were refused. A page makes 4 to 8 calls. The limiter (`Program.cs`, 20 at once and 60 a minute) counts by address, signed in or not, so a shop's Wi-Fi, or customers behind one mobile network's address, share it.
 - **Note for the fix:** a limit of its own for each signed-in user, and what guests behind one address may do, are for the architect and the security review. The local stack sees one address for everybody; behind Cloudflare the client's own is used (ST-084).
 - **Found:** 2026-12-25, while verifying BUG-024 to BUG-029 on the real local stack
-- **Fix:** PR #214, `Docs/design/BUG-030-request-limits.md` (DEC-085): a person's own pages are counted by the person.
+- **Fix:** PR #214, `Docs/design/BUG-030-request-limits.md` (DEC-086): a person's own pages are counted by the person.
 - **Regression test:** `ApiTests/RequestLimitTests`
 
 ### BUG-029: The web's unit tests send fault reports to whatever API runs on port 5080

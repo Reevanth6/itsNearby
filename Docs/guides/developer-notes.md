@@ -3734,7 +3734,7 @@ Remove a story's section once its items are done.
   number; `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
   shareable links and analytics); "signed in" is any authenticated identity, so confirm a revoked session fails
   token validation; signed-in deep paging has only the per-IP limiter, no per-user limit yet (SRCH-X4, 05 T-06).
-- **Which request limit counts a call is `RequestLimits`' to say** (BUG-030, DEC-085): the person on `/v1/provider`, `/v1/admin`,
+- **Which request limit counts a call is `RequestLimits`' to say** (BUG-030, DEC-086): the person on `/v1/provider`, `/v1/admin`,
   `/v1/me` and `/v1/media`, else the address. A new read under those four fails `ApiTests/RequestLimitTests` until it is on its
   list: keep anything with another person's phone off them. A test host that lifts `RateLimiting:Guest` for one person's many
   calls lifts `RateLimiting:SignedIn` too. The changes' limit is `RateLimits:WritesPerUserPerMinute` (was `ProviderWrites…`).
