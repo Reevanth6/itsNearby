@@ -1573,3 +1573,6 @@ developer got wrong, and the check that would have caught it.
 - **Stored JSON that a shared page reads is checked, never assumed.** Check: a test gives the reader each key missing, of
   another type and out of range, and the page still answers. *(architect hook on ST-112, 137d0650: one rental with half a
   shortest rental would have failed a whole search page)*
+- **A test of a limit waits for the limit, not for a longer time.** Check: a test with `Task.Delay` beside a timeout is given the
+  limit's own token to wait on; try it with the limit set later than the old delay. *(CI on #220, 2026-12-25: a 300 ms delay and a
+  100 ms limit came due together on a busy runner, and `CandidateFinderTests` failed once)*
