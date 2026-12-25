@@ -25,9 +25,10 @@ public static class RentalRules
     public static bool IsRental(CategoryRules rules) =>
         rules.Attributes.Any(attribute => attribute.Key == MinimumPeriodKey);
 
-    /// <param name="attributes">
-    /// As <see cref="AttributeRules.Check"/> returned them: a shortest rental that is no number is never among them.
-    /// </param>
+    /// <summary>
+    /// The attributes are as <see cref="AttributeRules.Check"/> returned them, so a shortest rental among them is a
+    /// number.
+    /// </summary>
     public static void Check(OfferPrice price, JsonObject attributes, CategoryRules rules, FieldCheck check)
     {
         if (!IsRental(rules)) return;

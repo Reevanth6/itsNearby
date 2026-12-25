@@ -1540,3 +1540,6 @@ developer got wrong, and the check that would have caught it.
 - **Rows with a fixed date go with a fixed clock.** Check: a test that runs on today's date seeds dates relative to today, or
   removes the seed's fixed ones first. *(CI on 2026-12-25: `SearchCardPrivacyTests` failed on every branch, as the profile
   seed closes its shop that Christmas)*
+- **A commit waits for its checks to pass, not only to end.** Check: the commit is joined to the checks by `&&` under
+  `set -eo pipefail`, never by `;`, and no `| tail` hides an exit code, also for a change of comments only. *(ST-098,
+  54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25)*
