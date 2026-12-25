@@ -37,11 +37,21 @@ public sealed class RentalCards(PublicOfferStore store, ICategoryRuleSource rule
     {
         using var document = JsonDocument.Parse(attributes);
         var terms = document.RootElement;
-        // RentalRules stores both or neither, and a whole number.
-        var hasMinimum = terms.TryGetProperty(RentalRules.MinimumKey, out var minimum);
-        return new RentalCard(availability, hasMinimum ? decimal.ToInt32(minimum.GetDecimal()) : null,
-            hasMinimum ? terms.GetProperty(RentalRules.MinimumPeriodKey).GetString() : null,
+        var (minimum, period) = MinimumOf(terms);
+        return new RentalCard(availability, minimum, period,
             Papers.Where(paper => terms.TryGetProperty(paper.Key, out var isAsked)
                                   && isAsked.ValueKind == JsonValueKind.True).Select(paper => paper.Paper).ToList());
     }
+
+    /// <summary>
+    /// RentalRules stores both or neither, and a whole number. Anything else is left out: one offer's bad data must not
+    /// fail the search page it is on.
+    /// </summary>
+    private static (int? Minimum, string? Period) MinimumOf(JsonElement terms) =>
+        terms.TryGetProperty(RentalRules.MinimumKey, out var minimum) && minimum.ValueKind == JsonValueKind.Number
+        && minimum.TryGetDecimal(out var count) && count is >= 1 and <= RentalRules.MaxMinimum
+        && terms.TryGetProperty(RentalRules.MinimumPeriodKey, out var period)
+        && period.ValueKind == JsonValueKind.String
+            ? (decimal.ToInt32(count), period.GetString())
+            : (null, null);
 }

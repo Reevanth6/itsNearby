@@ -77,6 +77,21 @@ public sealed class RentalAvailabilityTests
         Assert.Equal(["DRIVING_LICENCE", "ADDRESS_PROOF"], all.Papers);
     }
 
+    [Theory]
+    [InlineData("""{"rental_min": 2}""")]
+    [InlineData("""{"rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": "2", "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 2, "rental_min_period": 7}""")]
+    [InlineData("""{"rental_min": 0, "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 1000, "rental_min_period": "DAY"}""")]
+    [InlineData("""{"rental_min": 1e400, "rental_min_period": "DAY"}""")]
+    public void A_shortest_rental_that_cant_be_read_is_left_out_and_fails_no_search(string attributes) // ST-112
+    {
+        var card = RentalCards.CardOf(new RentalAvailabilityDto("UNAVAILABLE", null, DueDay, null), attributes);
+
+        Assert.Equal((null, null), (card.Minimum, card.MinimumPeriod));
+    }
+
     private static readonly AttributeRule Period =
         new(RentalRules.MinimumPeriodKey, AttributeDataTypes.Enum, ["DAY"], false, false);
 
