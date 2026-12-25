@@ -1,7 +1,7 @@
 # BUG-032 A business whose last owner deleted their account: design
 
 Status: reviewed 2026-12-25 by the architect and by security, both APPROVE WITH CHANGES; every finding is taken in below (§10).
-§8 waits for the owner.
+§8 is decided by the owner.
 Requirements: ID-05.1, ID-05.2, ID-04.4, AC-ID-05.a, D036, D037, 01 §4.10, PROV-01, 03 SM-02, SM-03, SM-11, V2-LIF-01.1,
 V2-LIF-02.2, V2-LIF-03.1, V2-LIF-04.2; ST-060 S-9, S-13, S-14, B-5. Decision: DEC-089 item 1. The pages for deleting an account
 are ST-115.
@@ -127,14 +127,15 @@ reclaimed shop has no live status until its owner sets one.
 
 A delivery of this consumer that fails for good leaves the number public, so its dead letter must raise the existing alert (S-4).
 
-## 8. For the owner: a business run from home
+## 8. A business run from home (the owner's decision, 2026-12-25)
 
-A SERVICE_AREA_ONLY branch has no public shop. With its number gone, what is left is often a person's name and area. Both
-reviews advise against listing it, and against publication HIDDEN: a hidden business can't be claimed and nothing un-hides it.
+A SERVICE_AREA_ONLY branch has no public shop, so with its number gone what is left is often a person's name and area. Both
+reviews advised against listing it. The owner decided that **it stays listed as not managed by its owner, like a shop**
+(DEC-089 item 3), which is also what D037 says. Nothing special is built: the scrub (§4) removes the contacts and the private
+address, and the name, description and area stay public.
 
-Recommended: a business with only such branches is **archived and its name, slug, description and website replaced**; a new owner
-registers afresh. In a business that has a public shop as well, only the service-area branches are archived. This departs from
-D037 ("stays discoverable"), so it is not built until the owner says so.
+What remains is then the deleted person's data when the business bears their name. The Privacy Notice must say so and name the
+way to have it removed, a grievance (C5); the page of ST-115 says it before the last step.
 
 ## 9. Tests
 
