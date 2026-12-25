@@ -61,6 +61,16 @@ public sealed class RentalRulesTests
     }
 
     [Fact]
+    public void A_category_whose_periods_were_left_out_takes_no_rent_and_fails_no_save()
+    {
+        // A mistake in the taxonomy's rows: refused as a wrong unit, never a crash or any unit at all.
+        AttributeRule[] withoutChoices = [RentalAttributes[0], RentalAttributes[1] with { EnumValues = null }];
+
+        Assert.Equal(new Dictionary<string, string> { ["priceUnit"] = "invalid" },
+            CodesOf(Rent("day"), of: withoutChoices));
+    }
+
+    [Fact]
     public void A_type_without_a_unit_is_left_to_the_categorys_price_types()
     {
         Assert.Empty(CodesOf(Rent(null, "HOURLY")));

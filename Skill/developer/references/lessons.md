@@ -1609,3 +1609,6 @@ developer got wrong, and the check that would have caught it.
   fields from the API's own test, and for each edge case of a shared answer compare what the web and Android say. *(architect
   hook, ST-114, 2026-12-26: a PG with no locality said "Call for the address" on Android and nothing on the web, and the
   Android test gave it a radius that the API leaves out; without one it said nothing there too)*
+- **Every `??`, `?.` and `is null` you add names the test that takes it.** Check: before the long coverage run, grep the diff for
+  them, and collect coverage of the unit tests alone (two minutes) to see each changed file's branches. *(ST-114, 2026-12-26: the
+  full gate, 1 h 10 min, failed on one `?? []` in `RentalRules.PeriodsOf`)*
