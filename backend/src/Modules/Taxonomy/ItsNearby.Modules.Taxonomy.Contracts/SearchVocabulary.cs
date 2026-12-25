@@ -45,7 +45,13 @@ public sealed record VocabularyCategory(
 /// category, else its nearest ancestor that sets it, else the platform default (03 §3.3
 /// <c>taxonomy.freshness_policies</c>). A fact is AGING up to twice its window and STALE after that.
 /// </summary>
-public sealed record CategoryFreshness(TimeSpan PriceFreshFor, TimeSpan StockFreshFor, TimeSpan ServiceDetailsFreshFor);
+public sealed record CategoryFreshness(TimeSpan PriceFreshFor, TimeSpan StockFreshFor, TimeSpan ServiceDetailsFreshFor)
+{
+    /// <summary>
+    /// How long a rental's "available now" is current (DEC-086). It has no AGING: after it, the item isn't available.
+    /// </summary>
+    public TimeSpan AvailabilityFreshFor { get; init; } = TimeSpan.FromDays(5);
+}
 
 /// <summary>An alias with its locale: en, kn, kn-Latn (Kannada in Latin letters) or mixed (03 §3.3).</summary>
 public sealed record VocabularyAlias(string Locale, string Text);
@@ -90,6 +96,7 @@ public static class FreshnessFields
     public const string Price = "PRICE";
     public const string Stock = "STOCK";
     public const string ServiceDetails = "SERVICE_DETAILS";
+    public const string Availability = "AVAILABILITY";
 }
 
 /// <summary>The <c>search_synonyms.kind</c> values (03 §3.3, migration 0006).</summary>

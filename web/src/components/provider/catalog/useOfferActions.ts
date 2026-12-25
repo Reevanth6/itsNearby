@@ -14,9 +14,11 @@ import {
   type OfferOutcome,
   type ProviderOffer,
 } from "@/lib/offers-api";
+import type { RentalChange } from "@/lib/rental-availability";
 import { offerNameOf } from "./catalog-text";
 import {
   attemptOf,
+  availabilityAttemptOf,
   isIndefinite,
   noticeOf,
   readsAgainAfter,
@@ -45,6 +47,7 @@ const DONE: Readonly<Record<WritePart, ProviderCopyKey>> = {
   price: "wp.catalog.done.price",
   details: "wp.catalog.done.details",
   stock: "wp.catalog.done.stock",
+  availability: "wp.catalog.done.availability",
   publish: "wp.catalog.done.publish",
   pause: "wp.catalog.done.pause",
   delete: "wp.catalog.done.delete",
@@ -89,7 +92,13 @@ export type OfferActions = {
    * attempt kept with it as it was sent (S-75). A new version read drops both.
    */
   noticeFor: (offer: ProviderOffer) => ShownNotice | null;
-  run: (part: WritePart, offer: ProviderOffer, stockStatus?: string) => Promise<void>;
+  run: (
+    part: Exclude<WritePart, "availability">,
+    offer: ProviderOffer,
+    stockStatus?: string,
+  ) => Promise<void>;
+  /** What the owner says of a rental (ST-111), sent as every confirmation is. */
+  setAvailability: (offer: ProviderOffer, change: RentalChange) => Promise<void>;
 };
 
 export type ShownNotice = { notice: RowNotice; retry: () => void };
@@ -195,5 +204,6 @@ export function useOfferActions(list: OfferList, locale: Locale): OfferActions {
       return { notice: kept.notice, retry: () => void go(kept.attempt, offer) };
     },
     run: (part, offer, stockStatus) => go(attemptOf(part, offer, stockStatus), offer),
+    setAvailability: (offer, change) => go(availabilityAttemptOf(offer, change), offer),
   };
 }

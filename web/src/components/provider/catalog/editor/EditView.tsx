@@ -103,6 +103,7 @@ const NO_CONFIRMS: CardActions = {
   confirmPrice: false,
   confirmDetails: false,
   saveStock: false,
+  setAvailability: false,
   publish: "no",
   pause: false,
   remove: false,

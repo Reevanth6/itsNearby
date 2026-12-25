@@ -8,6 +8,7 @@ import type {
   ProviderOffer,
 } from "@/lib/offers-api";
 import { PRICE_TYPES } from "@/lib/price-types";
+import { rentalAvailabilityOf } from "@/lib/rental-availability";
 
 // ST-053 slice e1: API-50.3 to 50.8's offer, checked whole and copied field by field (design
 // §38.1 item 3, security S-81), so nothing the API adds later reaches a page unread.
@@ -38,6 +39,7 @@ export function offerOf(body: ProviderOffer): ProviderOffer {
     price: priceOf(body.price),
     stock: body.stock === null ? null : stockOf(body.stock),
     serviceDetails: body.serviceDetails === null ? null : stampOf(body.serviceDetails),
+    availability: rentalAvailabilityOf(body.availability),
     batches: body.batches.map(batchOf),
     validUntil: body.validUntil,
     publishedAt: body.publishedAt,

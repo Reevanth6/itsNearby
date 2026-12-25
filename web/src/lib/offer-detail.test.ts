@@ -23,6 +23,7 @@ describe("an offer's answer", () => {
         ["remote", "true"],
       ]),
       serviceDetails: null,
+      availability: null,
       branch: {
         id: branchId,
         slug: "sharma-hardware",

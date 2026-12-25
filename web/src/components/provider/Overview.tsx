@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listClaims, type ClaimsOutcome, type ClaimSummary } from "@/lib/claims-api";
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { attentionOf, branchName, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
-import { canOpenBranch } from "./catalog/catalog-access";
+import { canOpenBranch, catalogRightsOf } from "./catalog/catalog-access";
 import { statusText } from "./claim/claim-text";
 import { branchPath, catalogPath, claimPath, verificationPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
@@ -17,6 +17,12 @@ import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
 import { businessName } from "./ProviderShell";
 import { isSuspended } from "./suspension";
+import {
+  RentalCheckRows,
+  RentalChecksSaid,
+  useRentalChecks,
+  type RentalChecks,
+} from "./today/RentalChecks";
 import { TodayBranch } from "./today/TodayBranch";
 import { useBusiness } from "./useProviderBusiness";
 import { canStartVerification } from "./YourClaims";
@@ -62,14 +68,19 @@ export function Overview() {
     !list.some((branch) => isSuspended(business, branch.status));
   const today = list?.filter((branch) => !isSuspended(business, branch.status)) ?? [];
   const shown = today.find((branch) => branch.id === chosenId) ?? today[0];
-  const attention = !isSuspended(business) && (
-    <Attention
-      branches={branches.read}
-      onRetry={branches.reload}
-      canVerify={canStartVerification(business, claims?.status === "found" ? claims.value : null)}
-      appealable={claim?.appealable === true ? claim : null}
-    />
-  );
+  const attentionProps = {
+    branches: branches.read,
+    onRetry: branches.reload,
+    canVerify: canStartVerification(business, claims?.status === "found" ? claims.value : null),
+    appealable: claim?.appealable === true ? claim : null,
+  };
+  const attention =
+    !isSuspended(business) &&
+    (shown !== undefined && catalogRightsOf(business, shown.status).canWrite ? (
+      <AttentionWithRentals {...attentionProps} branchId={shown.id} />
+    ) : (
+      <Attention {...attentionProps} />
+    ));
   return (
     <>
       <h1>{heading}</h1>
@@ -161,18 +172,26 @@ function OperationalBanner({ business, locale }: { business: ProviderBusiness; l
   }
 }
 
-function Attention(props: {
+type AttentionProps = {
   branches: ProviderOutcome<BranchSummary[]> | null;
   onRetry: () => void;
   /** The business waits for its owner to verify it, by an appeal or a new claim (BUG-024). */
   canVerify: boolean;
   /** Its newest claim, when it was turned down and can still be appealed (BUG-033). */
   appealable: ClaimSummary | null;
-}) {
+};
+
+/** The shown branch's rentals to check come first (ST-111), for those who may answer. */
+function AttentionWithRentals({ branchId, ...props }: AttentionProps & { branchId: string }) {
+  return <Attention {...props} checks={useRentalChecks(branchId)} />;
+}
+
+function Attention(props: AttentionProps & { checks?: RentalChecks }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const pathname = usePathname();
-  const { branches } = props;
+  const { branches, checks } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
   if (branches === null) return <LoadingState onRetry={props.onRetry} />;
   if (branches.status !== "found") {
     return <ProviderRefusalNotice refusal={branches} returnTo={pathname} onRetry={props.onRetry} />;
@@ -201,17 +220,24 @@ function Attention(props: {
     })),
   );
   const rows = props.canVerify ? [verify, ...branchRows] : branchRows;
+  const count = rows.length + (checks?.rentals.length ?? 0);
   const recent = branches.value.flatMap((branch) => {
     const text = recentlyEndedOf(branch, now, locale);
     return text === null ? [] : [{ key: branch.id, text }];
   });
   return (
     <section aria-labelledby="attention">
-      <h2 id="attention">{tp(locale, "wp.overview.attention.title", { count: rows.length })}</h2>
-      {rows.length === 0 ? (
+      <h2 id="attention" ref={heading} tabIndex={-1}>
+        {tp(locale, "wp.overview.attention.title", { count })}
+      </h2>
+      {checks !== undefined && <RentalChecksSaid checks={checks} />}
+      {count === 0 ? (
         <p>{tp(locale, "wp.overview.attention.none")}</p>
       ) : (
         <ul>
+          {checks !== undefined && (
+            <RentalCheckRows checks={checks} onAnswered={() => heading.current?.focus()} />
+          )}
           {rows.map((row) => (
             <li key={row.key}>
               <Link href={row.href}>{row.text}</Link>

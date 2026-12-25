@@ -35,6 +35,12 @@ const claimsApi = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/claims-api", () => claimsApi);
 
+const readOffers = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/offers-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/offers-api")>()),
+  readOffers,
+}));
+
 vi.mock("./today/TodayBranch", () => ({
   TodayBranch: (props: { summary: BranchSummary; children: ReactNode }) => (
     <div data-testid="today" data-branch={props.summary.id}>
@@ -68,6 +74,10 @@ beforeEach(() => {
   auth.session = signedIn();
   api.readBusinessBranches.mockReset().mockResolvedValue({ status: "found", value: [aBranch()] });
   claimsApi.listClaims.mockReset().mockResolvedValue({ status: "found", value: [] });
+  // No rental to check (ST-111; Overview.rental.test.tsx).
+  readOffers
+    .mockReset()
+    .mockResolvedValue({ status: "found", value: { items: [], nextCursor: null } });
 });
 
 describe("Overview", () => {

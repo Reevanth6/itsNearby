@@ -23,7 +23,8 @@ public sealed class PublicOfferViewTests(PostgresFixture database) : OfferApiTes
             "price_amount", "price_max_amount", "currency", "price_unit", "price_unit_kn", "price_min_hours",
             "mrp_amount", "price_confirmed_at", "stock_status", "stock_confirmed_at", "service_details_confirmed_at",
             "valid_until", "batches", "published_at", "updated_at", "version", "branch_version", "business_version",
-            "management_status", "management_changed_at"
+            "management_status", "management_changed_at", "rental_status", "rental_available_from",
+            "rental_confirmed_at"
         ], columns);
         Assert.Equal("management_changed_at", (await ColumnsAsync("provider", "v_public_branches"))[^1]);
     }

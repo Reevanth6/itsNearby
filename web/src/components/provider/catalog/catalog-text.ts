@@ -53,7 +53,7 @@ function lastConfirmed(locale: Locale, at: string | undefined): string | undefin
 }
 
 /** E-UX17: under an hour is "just now"; else "3 days ago" as the customer cards say it. */
-function timeAgo(locale: Locale, confirmedAt: string | null, now: number): string | null {
+export function timeAgo(locale: Locale, confirmedAt: string | null, now: number): string | null {
   const at = confirmedAt === null ? Number.NaN : Date.parse(confirmedAt);
   if (Number.isNaN(at)) return null;
   if (now - at < HOUR_MS) return tp(locale, "wp.catalog.justNow");

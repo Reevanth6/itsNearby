@@ -51,7 +51,10 @@ export function useStaffRead<T>(id: string, read: (id: string) => Promise<Enforc
   return { session, loaded, isStale, reload: () => setReloads((count) => count + 1) };
 }
 
-/** Whether the signed-in person may suspend and lock; null until it is known (UX-AD-02). */
+/**
+ * Whether the signed-in person may act as a platform admin (suspend, lock, decide the admins' cases); null until
+ * it is known (UX-AD-02, API-90.4).
+ */
 export function useMayActAsPlatformAdmin(): boolean | null {
   const userId = useSession().user?.id ?? null;
   const [may, setMay] = useState<boolean | null>(null);

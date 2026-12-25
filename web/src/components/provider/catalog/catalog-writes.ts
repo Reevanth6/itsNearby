@@ -1,4 +1,5 @@
 import {
+  CONFIRM_AVAILABILITY,
   CONFIRM_DETAILS,
   CONFIRM_PRICE,
   CONFIRM_STOCK,
@@ -8,12 +9,13 @@ import {
   type OfferRefusal,
 } from "@/lib/offers-api";
 import { randomId } from "@/lib/random-id";
+import type { RentalChange } from "@/lib/rental-availability";
 
 // What a catalog card's write is and what its answer means for the row (ST-053 slice e1; design
 // §38.10, D-E4, D-E10, D-E12; security S-75, S-81).
 
 export type ConfirmPart = "price" | "details" | "stock";
-export type WritePart = ConfirmPart | "publish" | "pause" | "delete";
+export type WritePart = ConfirmPart | "availability" | "publish" | "pause" | "delete";
 
 /**
  * One attempt: the version it was sent at, and for a confirm the exact body and its key. It is
@@ -49,6 +51,18 @@ export function attemptOf(
   if (part !== "price" && part !== "details" && part !== "stock")
     return { part, offer: { id: offer.id, version: offer.version }, confirm: null };
   return confirmAttemptOf(part, offer, stockStatus);
+}
+
+/** What the owner now says of a rental, as API-50.6 takes it, with a new key (ST-111). */
+export function availabilityAttemptOf(
+  offer: { id: string; version: number },
+  change: RentalChange,
+): ConfirmAttempt {
+  return {
+    part: "availability",
+    offer: { id: offer.id, version: offer.version },
+    confirm: { body: { fields: [CONFIRM_AVAILABILITY], ...change }, key: randomId() },
+  };
 }
 
 /** A confirm's attempt: its body and a new key. */

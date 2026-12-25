@@ -1674,6 +1674,30 @@ main.provider:has(> .provider-steps) {
   background: var(--bad-ground);
   color: var(--bad);
 }
+.status-button.plain[aria-pressed="true"] {
+  background: var(--sunken);
+}
+/* A rental's availability (ST-111), in the owner's list and on the overview. */
+.availability {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.availability > button {
+  margin-block-start: 8px;
+}
+.availability-date {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-block: 8px;
+}
+.rental-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .status-length summary {
   display: list-item;
   min-height: 48px;

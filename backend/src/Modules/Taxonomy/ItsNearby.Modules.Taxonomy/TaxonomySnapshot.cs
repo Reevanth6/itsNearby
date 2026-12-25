@@ -176,7 +176,10 @@ public sealed class TaxonomySnapshot
         return new CategoryFreshness(
             Pick(FreshnessFields.Price, defaultFreshness.PriceFreshFor),
             Pick(FreshnessFields.Stock, defaultFreshness.StockFreshFor),
-            Pick(FreshnessFields.ServiceDetails, defaultFreshness.ServiceDetailsFreshFor));
+            Pick(FreshnessFields.ServiceDetails, defaultFreshness.ServiceDetailsFreshFor))
+        {
+            AvailabilityFreshFor = Pick(FreshnessFields.Availability, defaultFreshness.AvailabilityFreshFor)
+        };
     }
 
     /// <summary>
@@ -235,7 +238,7 @@ public sealed class TaxonomySnapshot
         new($"The default behaviour profile has no {field} (migration 0013).");
 
     /// <summary>
-    /// The platform default must set every field's window (migration 0004). Checked once at load, so a missing default
+    /// The platform default must set every field's window (0004, 0071). Checked once at load, so a missing default
     /// fails the load instead of every search.
     /// </summary>
     private static CategoryFreshness DefaultFreshness(IEnumerable<FreshnessRow> defaults)
@@ -244,10 +247,13 @@ public sealed class TaxonomySnapshot
         TimeSpan Window(string field) => windows.TryGetValue(field, out var window)
             ? window
             : throw new InvalidOperationException(
-                $"The taxonomy has no default {field} freshness window (migration 0004).");
+                $"The taxonomy has no default {field} freshness window (migrations 0004 and 0071).");
 
         return new CategoryFreshness(Window(FreshnessFields.Price), Window(FreshnessFields.Stock),
-            Window(FreshnessFields.ServiceDetails));
+            Window(FreshnessFields.ServiceDetails))
+        {
+            AvailabilityFreshFor = Window(FreshnessFields.Availability)
+        };
     }
 
     /// <summary>The platform default with every field set: what a category falls back to.</summary>

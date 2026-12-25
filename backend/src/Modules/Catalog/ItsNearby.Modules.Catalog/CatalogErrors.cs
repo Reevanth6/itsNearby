@@ -139,6 +139,7 @@ public static class FieldCodes
     public const string StockNotApplicableToService = "stock_not_applicable_to_service";
     public const string StockNotTracked = "stock_not_tracked";
     public const string BatchesNotAllowed = "batches_not_allowed";
+    public const string NotARental = "not_a_rental";
 
     // Copy (design §23.12).
     public const string SameBranch = "same_branch";

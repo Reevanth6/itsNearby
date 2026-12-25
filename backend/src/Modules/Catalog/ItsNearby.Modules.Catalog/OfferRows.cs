@@ -38,6 +38,9 @@ public sealed record OfferRow
     public int? StockQuantity { get; init; }
     public DateTime? StockConfirmedAt { get; init; }
     public DateTime? ServiceDetailsConfirmedAt { get; init; }
+    public string? RentalStatus { get; init; }
+    public DateOnly? RentalAvailableFrom { get; init; }
+    public DateTime? RentalConfirmedAt { get; init; }
     public string Attributes { get; init; } = "{}";
     public string Batches { get; init; } = "[]";
     public DateTime? ValidUntil { get; init; }
@@ -77,7 +80,12 @@ public sealed record FreshnessQuery(string Filter, DateTimeOffset Now, bool IsMa
 /// the lists reads the defaults and no stock tracking, as <see cref="OfferDtos"/> reads one no longer visible.
 /// </summary>
 public sealed record CategoryWindows(Guid[] CategoryIds, TimeSpan[] PriceWindows, TimeSpan[] StockWindows,
-    TimeSpan[] ServiceDetailsWindows, bool[] AreStockTracked, CategoryFreshness Defaults);
+    TimeSpan[] ServiceDetailsWindows, bool[] AreStockTracked, CategoryFreshness Defaults)
+{
+    /// <summary>Which of the categories are rentals, and how long each one's "available" is current (ST-111).</summary>
+    public bool[] AreRentals { get; init; } = [];
+    public TimeSpan[] AvailabilityWindows { get; init; } = [];
+}
 
 /// <summary>
 /// The reads of <c>catalog.offers</c> and <c>catalog.catalog_items</c> (ST-060 slice 1). Catalog's own tables only
@@ -98,7 +106,9 @@ public static class OfferRows
                offer.description, offer.description_kn AS descriptionKn, offer.sku, offer.status,
                offer.price_confirmed_at AS priceConfirmedAt, offer.stock_status AS stockStatus,
                offer.stock_quantity AS stockQuantity, offer.stock_confirmed_at AS stockConfirmedAt,
-               offer.service_details_confirmed_at AS serviceDetailsConfirmedAt, offer.attributes::text AS attributes,
+               offer.service_details_confirmed_at AS serviceDetailsConfirmedAt, offer.rental_status AS rentalStatus,
+               offer.rental_available_from AS rentalAvailableFrom, offer.rental_confirmed_at AS rentalConfirmedAt,
+               offer.attributes::text AS attributes,
                offer.batches::text AS batches, offer.valid_until AS validUntil, offer.published_at AS publishedAt,
                offer.expired_at AS expiredAt, offer.version, offer.created_at AS createdAt,
                offer.updated_at AS updatedAt,
@@ -159,7 +169,8 @@ public static class OfferRows
     /// A page of a branch's offers, newest first (UUIDv7 ids), never REMOVED. The <c>freshness</c> filter is applied
     /// here, so a page reads only its own rows (C-7). It states <see cref="Taxonomy.Contracts.OfferFreshness"/>'s
     /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; for stock, only
-    /// an offer that has stock as <see cref="OfferDtos"/> shows it; for service details, only a service.
+    /// an offer that has stock as <see cref="OfferDtos"/> shows it; for service details, only a service; for
+    /// availability, only a rental that <see cref="RentalAvailability"/> reads as not confirmed or due back.
     /// <c>stockStatus</c> lists an offer whose answer shows that stock: a product's stored status in any category, as
     /// <see cref="OfferDtos"/> shows it even where the category tracks none, and an unset one as UNKNOWN where it
     /// does (DEC-062).
@@ -172,8 +183,10 @@ public static class OfferRows
         var windows = query.Windows;
         return QueryAsync(connection, new CommandDefinition(SelectOffer + $"""
              LEFT JOIN unnest(@categoryIds::uuid[], @priceWindows::interval[], @stockWindows::interval[],
-                              @detailsWindows::interval[], @areStockTracked::boolean[])
-               AS window_of (category_id, price_window, stock_window, details_window, is_stock_tracked)
+                              @detailsWindows::interval[], @areStockTracked::boolean[], @areRentals::boolean[],
+                              @availabilityWindows::interval[])
+               AS window_of (category_id, price_window, stock_window, details_window, is_stock_tracked, is_rental,
+                             availability_window)
                ON window_of.category_id = item.category_id
              WHERE offer.branch_id = @BranchId AND offer.status <> '{OfferStatuses.Removed}'
                AND (@Status::text IS NULL OR offer.status = @Status)
@@ -207,7 +220,13 @@ public static class OfferRows
                         AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
                              OR offer.service_details_confirmed_at IS NULL
                              OR offer.service_details_confirmed_at < @now::timestamptz
-                                - coalesce(window_of.details_window, @defaultDetailsWindow::interval))))
+                                - coalesce(window_of.details_window, @defaultDetailsWindow::interval)))
+                    OR (@filter = '{OfferFreshnessFilters.StaleAvailability}' AND window_of.is_rental
+                        AND (NOT @isManaged OR offer.rental_status IS NULL
+                             OR (offer.rental_status = '{RentalStatuses.Available}'
+                                 AND offer.rental_confirmed_at < @now::timestamptz - window_of.availability_window)
+                             OR offer.rental_available_from
+                                <= (@now::timestamptz AT TIME ZONE 'Asia/Kolkata')::date)))
              ORDER BY offer.id DESC
              LIMIT @Take
             """, new
@@ -218,7 +237,8 @@ public static class OfferRows
             priceWindows = windows?.PriceWindows ?? [], stockWindows = windows?.StockWindows ?? [],
             detailsWindows = windows?.ServiceDetailsWindows ?? [], areStockTracked = windows?.AreStockTracked ?? [],
             defaultPriceWindow = windows?.Defaults.PriceFreshFor, defaultStockWindow = windows?.Defaults.StockFreshFor,
-            defaultDetailsWindow = windows?.Defaults.ServiceDetailsFreshFor
+            defaultDetailsWindow = windows?.Defaults.ServiceDetailsFreshFor,
+            areRentals = windows?.AreRentals ?? [], availabilityWindows = windows?.AvailabilityWindows ?? []
         }, cancellationToken: ct));
     }
 

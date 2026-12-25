@@ -27,6 +27,24 @@ Affects: 03 §1.4 (authentication runs before the limit) and §4.3; DEC-067, who
 changes a minute and no longer by the address.
 Revisit when: `requests_refused_total{limit="guest"}` shows visitors behind one address being refused, or ADR-08's shared store.
 
+## DEC-086 A rental's availability: three states, current for 5 days, and never "available" by itself   (2026-12-25)
+Status: APPROVED (by owner)
+Question: ST-111 left open how long an availability is current (RENT-04), what happens when an "available from" date comes,
+and whether owners block out dates (RENT-03).
+Decision:
+1. "Available now" is current for 5 days after the owner last confirmed it. Then customers read that it isn't recently
+   confirmed, never that it is available (INV-06), and one tap confirms it again.
+2. When the "available from" date comes, the item doesn't become available by itself: customers read "Was due back on
+   {date}. Call to check." until the owner says it is.
+3. "Not available for now" stays until the owner changes it.
+4. No blocked dates for now: they need a calendar, and "from a date" covers the common case.
+5. The screens are approved as drawn: the buttons in the owner's list, the check in "Needs your attention", and the line under
+   the rent on the item's page.
+Rationale / citations: owner, 2026-12-25: "Keep 5 Days availability"; "Approve the screens. Agree with 2nd point & 3rd". A
+bike often comes back late, and an old "available" sends a customer on a wasted trip.
+Affects: ST-111, ST-112; RENT-03's optional blocked dates.
+Revisit when: the pilot shows customers calling about items already rented out, or owners ask for a calendar.
+
 ## DEC-085 The rental screens are approved, one rent an item; the standee says "Scan for rental prices"   (2026-12-25)
 Status: APPROVED (by owner)
 Question: DEC-083 item 2 left open what a rental business prints.
