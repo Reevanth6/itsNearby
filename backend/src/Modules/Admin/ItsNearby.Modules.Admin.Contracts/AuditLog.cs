@@ -118,6 +118,9 @@ public static class AuditActions
     /// <summary>ST-053 §28.1 A9: the claimant took a file off a claim before review (API-40.19b).</summary>
     public const string EvidenceRemoved = "EVIDENCE_REMOVED";
     public const string BusinessArchived = "BUSINESS_ARCHIVED";
+
+    /// <summary>A business lost its last owner (BUG-032): both status changes, and counts of what went.</summary>
+    public const string BusinessUnmanaged = "BUSINESS_UNMANAGED";
     public const string StaffFactorEnrolled = "STAFF_FACTOR_ENROLLED";
     public const string StaffFactorLocked = "STAFF_FACTOR_LOCKED";
     public const string StaffFactorRevoked = "STAFF_FACTOR_REVOKED";
@@ -193,7 +196,7 @@ public static class AuditActions
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
-        EvidencePurged, BusinessArchived, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
+        EvidencePurged, BusinessArchived, BusinessUnmanaged, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
         BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,

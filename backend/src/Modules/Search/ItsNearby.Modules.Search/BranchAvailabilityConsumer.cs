@@ -28,14 +28,15 @@ public sealed class BranchAvailabilityConsumer(BranchAvailabilityWriter writer, 
 
     public IReadOnlySet<string> EventTypes { get; } = new HashSet<string>
     {
-        ProviderEvents.BranchUpdated, ProviderEvents.LiveStatusChanged, ProviderEvents.BusinessOperationalStatusChanged
+        ProviderEvents.BranchUpdated, ProviderEvents.LiveStatusChanged, ProviderEvents.BusinessOperationalStatusChanged,
+        ProviderEvents.BusinessManagementChanged
     };
 
     public string Queue => SearchIndexer.QueueName;
 
     /// <summary>
     /// A <c>BranchUpdated</c>'s and a <c>LiveStatusChanged</c>'s aggregate is the branch; a
-    /// <c>BusinessOperationalStatusChanged</c>'s, the business.
+    /// <c>BusinessOperationalStatusChanged</c>'s and a <c>BusinessManagementChanged</c>'s, the business.
     /// </summary>
     public async Task HandleAsync(EventDelivery delivery, CancellationToken ct) =>
         await writer.WriteAsync(await BranchesOfAsync(delivery, ct), clock.UtcNow, delivery.Transaction, ct);
@@ -43,7 +44,8 @@ public sealed class BranchAvailabilityConsumer(BranchAvailabilityWriter writer, 
     private static async Task<IReadOnlyCollection<Guid>> BranchesOfAsync(EventDelivery delivery, CancellationToken ct)
     {
         var changeEvent = delivery.Event;
-        if (changeEvent.Type != ProviderEvents.BusinessOperationalStatusChanged) return [changeEvent.AggregateId];
+        if (changeEvent.Type is ProviderEvents.BranchUpdated or ProviderEvents.LiveStatusChanged)
+            return [changeEvent.AggregateId];
         var branchIds = await delivery.Connection.QueryAsync<Guid>(new CommandDefinition(BusinessBranchesSql,
             new { businessId = changeEvent.AggregateId }, delivery.Transaction, cancellationToken: ct));
         return branchIds.AsList();

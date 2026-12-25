@@ -90,6 +90,7 @@ public sealed class ProviderModule : IModule
             .AddSingleton<IJobHandler, ClaimEvidenceRetentionJob>().AddSingleton(ClaimEvidenceRetentionJob.Schedule)
             .AddSingleton<IDatabaseGaugeSource, ClaimEvidenceRetentionGauge>()
             .AddEventConsumer<ClaimantDeletion>()
+            .AddEventConsumer<OwnerlessBusinesses>()
             .AddSingleton<IClaimEvidenceHolds, ClaimEvidenceHolds>()
             .AddSingleton<IStorefrontPoints, StorefrontPoints>()
             // ST-060 slice 2: Catalog's purge reads which branches were archived, and since when (S-7).

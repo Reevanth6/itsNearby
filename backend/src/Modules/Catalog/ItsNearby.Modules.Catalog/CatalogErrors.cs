@@ -10,7 +10,7 @@ namespace ItsNearby.Modules.Catalog;
 /// </summary>
 public static class CatalogErrors
 {
-    public const string BusinessUnmanaged = "business_unmanaged";
+    public const string BusinessUnmanaged = ProviderRefusals.UnmanagedCode;
     public const string OfferLimitReachedCode = "offer_limit_reached";
     public const string ItemLimitReachedCode = "item_limit_reached";
     public const string CategoryDirectoryOnly = "category_directory_only";

@@ -84,6 +84,9 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IDatabaseGaugeSource, OtpDailyCapGauge>(); // ADR-07's 80 % alert (ST-094)
         // ST-052: an approved claim makes its claimant OWNER (design §7).
         services.AddEventConsumer<OwnerRoleGrant>();
+        // BUG-032: who still owns a business, for Provider's consumer of a closed account; then its staff's roles end.
+        services.AddSingleton<IProviderRoles, ProviderRoles>();
+        services.AddEventConsumer<StaffRolesOfOwnerlessBusiness>();
     }
 
     /// <summary>

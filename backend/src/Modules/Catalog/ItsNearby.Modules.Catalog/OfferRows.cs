@@ -72,7 +72,8 @@ public sealed record OfferListQuery(Guid BranchId, string? Status, string? TextP
 /// <summary>
 /// The freshness filter in SQL (security code review C-7): the filter, the moment, the business's state.
 /// </summary>
-public sealed record FreshnessQuery(string Filter, DateTimeOffset Now, bool IsManaged);
+public sealed record FreshnessQuery(string Filter, DateTimeOffset Now, bool IsManaged,
+    DateTimeOffset? ManagementChangedAt);
 
 /// <summary>
 /// Per category: its id, its price, stock and service-details windows, and whether it tracks stock (Taxonomy's
@@ -168,9 +169,10 @@ public static class OfferRows
     /// <summary>
     /// A page of a branch's offers, newest first (UUIDv7 ids), never REMOVED. The <c>freshness</c> filter is applied
     /// here, so a page reads only its own rows (C-7). It states <see cref="Taxonomy.Contracts.OfferFreshness"/>'s
-    /// "not FRESH" again: expired, an unmanaged business, never confirmed, or older than the window; for stock, only
-    /// an offer that has stock as <see cref="OfferDtos"/> shows it; for service details, only a service; for
-    /// availability, only a rental that <see cref="RentalAvailability"/> reads as not confirmed or due back.
+    /// "not FRESH" again: expired, an unmanaged business, never confirmed, confirmed before the business changed hands,
+    /// or older than the window; for stock, only an offer that has stock as <see cref="OfferDtos"/> shows it; for
+    /// service details, only a service; for availability, only a rental that <see cref="RentalAvailability"/> reads as
+    /// not confirmed or due back.
     /// <c>stockStatus</c> lists an offer whose answer shows that stock: a product's stored status in any category, as
     /// <see cref="OfferDtos"/> shows it even where the category tracks none, and an unset one as UNKNOWN where it
     /// does (DEC-062).
@@ -206,6 +208,7 @@ public static class OfferRows
                     OR (@filter = '{OfferFreshnessFilters.StalePrice}'
                         AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
                              OR offer.price_confirmed_at IS NULL
+                             OR offer.price_confirmed_at <= @managedSince::timestamptz
                              OR offer.price_confirmed_at < @now::timestamptz
                                 - coalesce(window_of.price_window, @defaultPriceWindow::interval)))
                     OR (@filter = '{OfferFreshnessFilters.StaleStock}'
@@ -213,16 +216,19 @@ public static class OfferRows
                         AND (coalesce(window_of.is_stock_tracked, false) OR offer.stock_status IS NOT NULL)
                         AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
                              OR offer.stock_confirmed_at IS NULL
+                             OR offer.stock_confirmed_at <= @managedSince::timestamptz
                              OR offer.stock_confirmed_at < @now::timestamptz
                                 - coalesce(window_of.stock_window, @defaultStockWindow::interval)))
                     OR (@filter = '{OfferFreshnessFilters.StaleDetails}'
                         AND item.kind = '{ItemKinds.Service}'
                         AND (NOT @isManaged OR offer.valid_until <= @now::timestamptz
                              OR offer.service_details_confirmed_at IS NULL
+                             OR offer.service_details_confirmed_at <= @managedSince::timestamptz
                              OR offer.service_details_confirmed_at < @now::timestamptz
                                 - coalesce(window_of.details_window, @defaultDetailsWindow::interval)))
                     OR (@filter = '{OfferFreshnessFilters.StaleAvailability}' AND window_of.is_rental
                         AND (NOT @isManaged OR offer.rental_status IS NULL
+                             OR offer.rental_confirmed_at <= @managedSince::timestamptz
                              OR (offer.rental_status = '{RentalStatuses.Available}'
                                  AND offer.rental_confirmed_at < @now::timestamptz - window_of.availability_window)
                              OR offer.rental_available_from
@@ -233,7 +239,8 @@ public static class OfferRows
         {
             query.BranchId, query.Status, query.TextPattern, before = query.Before, query.Take, query.CategoryId,
             query.StockStatus, filter = freshness?.Filter, now = freshness?.Now,
-            isManaged = freshness?.IsManaged ?? true, categoryIds = windows?.CategoryIds ?? [],
+            isManaged = freshness?.IsManaged ?? true, managedSince = freshness?.ManagementChangedAt,
+            categoryIds = windows?.CategoryIds ?? [],
             priceWindows = windows?.PriceWindows ?? [], stockWindows = windows?.StockWindows ?? [],
             detailsWindows = windows?.ServiceDetailsWindows ?? [], areStockTracked = windows?.AreStockTracked ?? [],
             defaultPriceWindow = windows?.Defaults.PriceFreshFor, defaultStockWindow = windows?.Defaults.StockFreshFor,

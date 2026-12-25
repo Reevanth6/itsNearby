@@ -114,6 +114,7 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
 
     [Theory]
     [InlineData("management_status = 'NEVER_MANAGED'")]
+    [InlineData("management_status = 'UNMANAGED'")]
     [InlineData("operational_status = 'TEMPORARILY_CLOSED'")]
     public async Task A_business_nobody_manages_or_that_is_closed_cannot_set_but_can_clear(string businessState)
     {

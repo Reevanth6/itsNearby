@@ -204,9 +204,11 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
 
         private static bool IsManaged(PublicOfferRow offer) => offer.ManagementStatus == BusinessStates.Managed;
 
-        // S-9: a confirmation at or before the last management change isn't the current management's word.
+        // S-9: a confirmation at or before the last management change isn't the current management's word. While
+        // nobody manages the business it is history, always STALE: "Last confirmed price ({date})" (DEC-073 item 4).
         private static DateTimeOffset? Counted(PublicOfferRow offer, DateTime? confirmedAt) =>
-            confirmedAt is { } at && (offer.ManagementChangedAt is not { } since || at > since) ? Utc(at) : null;
+            confirmedAt is { } at && (offer.ManagementStatus == BusinessStates.Unmanaged
+                                      || offer.ManagementChangedAt is not { } since || at > since) ? Utc(at) : null;
     }
 
     private static DateTimeOffset? Utc(DateTime? timestamp) => timestamp is { } value

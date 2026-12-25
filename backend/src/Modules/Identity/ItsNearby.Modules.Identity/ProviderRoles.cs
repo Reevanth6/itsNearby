@@ -35,6 +35,31 @@ public sealed class ProviderRoles : IProviderRoles
             """, new { businessId, owner = ProviderRoleNames.Owner, active = RoleAssignmentStatus.Active },
             transaction, cancellationToken: ct));
 
+    public async Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection,
+        DbTransaction? transaction, Guid userId, CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT DISTINCT business_id FROM identity.role_assignments
+            WHERE user_id = @userId AND role = @owner AND status = @revoked AND revoke_reason = @accountDeleted
+            """, new
+        {
+            userId, owner = ProviderRoleNames.Owner, revoked = RoleAssignmentStatus.Revoked,
+            accountDeleted = DeletionStatuses.AccountDeletedReason
+        }, transaction, cancellationToken: ct))).ToList();
+
+    public Task<bool> IsOwnerGrantPendingAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
+        IReadOnlyCollection<Guid> claimantIds, CancellationToken ct) =>
+        connection.ExecuteScalarAsync<bool>(new CommandDefinition("""
+            SELECT EXISTS (SELECT 1 FROM identity.users claimant
+                           WHERE claimant.id = ANY(@claimantIds) AND claimant.status = @activeUser
+                             AND NOT EXISTS (SELECT 1 FROM identity.role_assignments assignment
+                                             WHERE assignment.user_id = claimant.id AND assignment.role = @owner
+                                               AND assignment.business_id = @businessId))
+            """, new
+        {
+            claimantIds = claimantIds.ToArray(), businessId, owner = ProviderRoleNames.Owner,
+            activeUser = UserStatus.Active
+        }, transaction, cancellationToken: ct));
+
     public async Task<IReadOnlyList<Guid>> OwnersOfAsync(DbConnection connection, Guid businessId,
         CancellationToken ct) =>
         (await connection.QueryAsync<Guid>(new CommandDefinition("""

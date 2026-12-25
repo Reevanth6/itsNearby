@@ -79,7 +79,7 @@ internal sealed record BusinessProfileRow
 
     /// <summary>The row as <see cref="ProviderScope"/> checks it.</summary>
     public ScopedBusiness ToScoped() => new(Id, CreatedBy, VerificationStatus, PublicationStatus, ManagementStatus,
-        OperationalStatus, Version);
+        OperationalStatus, Version, ManagementChangedAt: null);
 
     public BusinessFields Fields() => new(DisplayName, DisplayNameKn, LegalName, PrimaryCategoryId, CategoryIds,
         Description, Website);
