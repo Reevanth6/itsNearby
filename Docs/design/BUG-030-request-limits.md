@@ -38,7 +38,8 @@ All provisional, in `RateLimiting`, and checked when the host starts. At 8 calls
 `RequestLimits` in Infrastructure: one partitioned limiter whose key is the bucket and the person or address. Authentication
 (03 §1.4 step 5) runs before it (step 4), as it needs the person; it reads no database, and the live session is still checked at
 authorization, after the limit. Buckets are per process until ADR-08's shared store. `requests_refused_total{limit}` counts
-refusals by bucket, never by whom.
+refusals by bucket, never by whom. A refusal on an endpoint with a limit of its own (checking a code) counts as `endpoint`,
+whichever of the two refused it, so `guest` is a little low.
 
 **A new path under the person's four is counted by the person,** so a test lists every read there: adding one fails until
 someone has decided that it shows nobody else's phone, or has a limit of its own.
@@ -52,7 +53,8 @@ someone has decided that it shows nobody else's phone, or has a limit of its own
   to 20 an hour for each address.
 - **DEC-067's cycling of evidence files** was accepted as "bounded by the per-IP limiter". Its bound is now the 120 changes a
   minute of the person, from any number of addresses, where it was also 60 from one.
-- **A flood of bad tokens** costs a signature check each before the address limit refuses it.
+- **A flood of bad tokens** costs a signature check each before the address limit refuses it. It reads no database, and the
+  server's own limit on a request's headers (Kestrel's 32 KB) bounds each one; ADR-08's shared store could count the address first.
 
 ## 5. Not in this change
 

@@ -3587,7 +3587,7 @@ ST-060 slice 5 is after R0 by DEC-052 item 8), bulk reconfirm and the freshness 
     drafts in component state only, dropped on unmount and on another person (S-56). Two tabs: the version makes
     the second save a 412. The list re-reads the row it changed (by its answer) and keeps its place; after a 412 it
     reads the page again.
-15. A 429 (`RateLimits:ProviderWritesPerUserPerMinute`, 120) says when to try again; `offer_limit_reached` (1,000)
+15. A 429 (`RateLimits:WritesPerUserPerMinute`, 120) says when to try again; `offer_limit_reached` (1,000)
     and `item_limit_reached` (5,000) say the limit; offline: "Couldn't save – try again", nothing queued.
 16. Copy in a new `copy-catalog.ts` (`wp.catalog.*`, `wp.offer.*`), EN and KN (DEC-031 drafts); amounts through
     `Intl.NumberFormat('en-IN', INR)` (lakh grouping). No analytics event (no web event client yet).
