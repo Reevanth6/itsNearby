@@ -17,9 +17,8 @@ namespace ItsNearby.Modules.Search;
 /// delivery: a branch holds up to 1,000 offers. Stateless, so safe as a singleton.
 /// </summary>
 /// <remarks>
-/// Not yet followed, for the stories that send them (B-5): <c>BusinessManagementChanged</c> (03 §1.3), which would move
-/// an offer's management status and its S-9 confirmation cut-off, and ST-081's suspension or archive of a public
-/// business. Until then only a claim approval moves management, and it sends <c>ProviderVerified</c>.
+/// Two events move an offer's management status and its S-9 confirmation cut-off: <c>BusinessManagementChanged</c> when
+/// the last owner leaves (BUG-032), and <c>ProviderVerified</c> on a reclaim.
 /// </remarks>
 public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexRequests reindexes)
     : ISearchDocumentSource
@@ -57,12 +56,13 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
         """;
 
     /// <summary>
-    /// The offers' facts. S-9: a confirmation counts only after the business's last management change (a reclaim),
-    /// else it is left out (null), and the card shows it STALE. The attribute values (07 SD-5's C text) are the
-    /// view's merged attributes, in key order; a rental's terms (ST-110) aren't searched, since every one says "day"
-    /// and "true".
+    /// The offers' facts. S-9: a confirmation counts only after the business's last management change (a reclaim), else
+    /// it is left out (null), and the card shows it STALE. While nobody manages the business it stays, as the date of
+    /// "Last confirmed price" (DEC-073 item 4), STALE by the management status. The attribute values (07 SD-5's C text)
+    /// are the view's merged attributes, in key order; a rental's terms (ST-110) aren't searched, since every one says
+    /// "day" and "true".
     /// </summary>
-    private const string LoadSql = """
+    private const string LoadSql = $"""
         SELECT offer.offer_id AS id, offer.branch_id AS branchId, offer.business_id AS businessId,
                offer.catalog_item_id AS catalogItemId, offer.category_id AS categoryId, offer.title,
                offer.title_kn AS titleKn, offer.brand, offer.model, offer.identity_key AS identityKey,
@@ -81,21 +81,23 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
                offer.valid_until AS validUntil,
                offer.version::bigint + offer.branch_version + offer.business_version AS sourceVersion
         FROM catalog.v_public_offers offer
-        CROSS JOIN LATERAL (SELECT coalesce(offer.management_changed_at, '-infinity'::timestamptz) AS since) AS cut
+        CROSS JOIN LATERAL (
+          SELECT CASE WHEN offer.management_status = '{ManagementStatuses.Unmanaged}' THEN '-infinity'::timestamptz
+                      ELSE coalesce(offer.management_changed_at, '-infinity'::timestamptz) END AS since) AS cut
         WHERE offer.offer_id = ANY(@ids)
         """;
 
     public string DocKind => DocKinds.Offer;
 
     /// <summary>
-    /// EVT-15 changes its offer. EVT-09 with a place or status change, EVT-07 (the verified badge) and EVT-13 (the
-    /// operational status, which also decides whether a document is searchable) change every offer of the branch or of
-    /// the business's public branches: they queue the branch reindex.
+    /// EVT-15 changes its offer. EVT-09 with a place or status change, EVT-07 (the verified badge), EVT-13 (the
+    /// operational status, which also decides whether a document is searchable) and the loss of the last owner change
+    /// every offer of the branch or of the business's public branches: they queue the branch reindex.
     /// </summary>
     public IReadOnlySet<string> EventTypes { get; } = new HashSet<string>
     {
         CatalogEvents.OfferingChanged, ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified,
-        ProviderEvents.BusinessOperationalStatusChanged
+        ProviderEvents.BusinessOperationalStatusChanged, ProviderEvents.BusinessManagementChanged
     };
 
     /// <summary>

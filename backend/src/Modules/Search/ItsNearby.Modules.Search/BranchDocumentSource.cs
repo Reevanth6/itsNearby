@@ -67,18 +67,18 @@ public sealed class BranchDocumentSource(BranchPlaces places) : ISearchDocumentS
     public string DocKind => DocKinds.Branch;
 
     /// <summary>
-    /// EVT-09 changes the branch; EVT-07 (verification) and EVT-13 (operational status, ST-053 slice a2) the business's
-    /// public branches. A live status (EVT-11) is not in a document: the availability row holds it. 03 §2's
-    /// <c>ReviewPublished</c> and <c>BusinessManagementChanged</c> come with their stories.
+    /// EVT-09 changes the branch; EVT-07 (verification), EVT-13 (operational status, ST-053 slice a2) and the loss of
+    /// the last owner (BUG-032) the business's public branches. A live status (EVT-11) is not in a document: the
+    /// availability row holds it. 03 §2's <c>ReviewPublished</c> comes with its story.
     /// </summary>
     public IReadOnlySet<string> EventTypes { get; } = new HashSet<string>
     {
-        ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, ProviderEvents.BusinessOperationalStatusChanged
+        ProviderEvents.BranchUpdated, ProviderEvents.ProviderVerified, ProviderEvents.BusinessOperationalStatusChanged,
+        ProviderEvents.BusinessManagementChanged
     };
 
     /// <summary>
-    /// A <c>BranchUpdated</c>'s aggregate is the branch; a <c>ProviderVerified</c>'s and a
-    /// <c>BusinessOperationalStatusChanged</c>'s, the business.
+    /// A <c>BranchUpdated</c>'s aggregate is the branch; every other event's, the business.
     /// </summary>
     public async Task<IReadOnlyCollection<SearchDocumentKey>> DocumentsChangedByAsync(IntegrationEvent changeEvent,
         IndexingTransaction transaction, CancellationToken ct)

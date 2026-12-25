@@ -110,7 +110,11 @@ public sealed class PublicOfferStore(IDbConnectionFactory database)
         LIMIT @take
         """;
 
-    private const string ManagedSince = "coalesce(offer.management_changed_at, '-infinity')";
+    // An UNMANAGED listing's confirmations are its history (DEC-073 item 4): they count, and order it.
+    private const string ManagedSince = $"""
+        CASE WHEN offer.management_status = '{BusinessStates.Unmanaged}' THEN '-infinity'
+             ELSE coalesce(offer.management_changed_at, '-infinity') END
+        """;
 
     // §12: newest confirmation first; an offer never confirmed comes last. S-9 (security code review C-19): only
     // confirmations after the last management change count, so the previous management's don't order the profile.

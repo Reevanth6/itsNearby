@@ -27,6 +27,9 @@ public static class ProviderRefusals
 {
     /// <summary>J04 (ST-081 design §4.1): the same for every reason, which staff alone see (D-12).</summary>
     public const string Suspended = "This business is suspended. Contact support.";
+
+    /// <summary>The error code of a write to a business nobody manages (ST-060 S-14, BUG-032).</summary>
+    public const string UnmanagedCode = "business_unmanaged";
 }
 
 /// <summary>
@@ -43,7 +46,13 @@ public sealed record CatalogBranch(
     string BusinessVerificationStatus,
     string BusinessManagementStatus,
     bool IsDraftCreator,
-    bool IsSuspended);
+    bool IsSuspended)
+{
+    /// <summary>
+    /// When the business last lost its owner or was reclaimed (ST-060 S-9): a confirmation made by then doesn't count.
+    /// </summary>
+    public DateTimeOffset? ManagementChangedAt { get; init; }
+}
 
 /// <summary>
 /// Provider's permission check for Catalog (ARC-02.1, ST-060 design §10, security review S-1). Each reads on the

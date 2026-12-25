@@ -114,8 +114,12 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
         var business = locked.Business;
         await scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE provider.businesses
-            SET verification_status = 'VERIFIED', verified_at = @now, management_status = 'MANAGED'
+            SET verification_status = 'VERIFIED', verified_at = @now, management_status = 'MANAGED',
+                -- S-9: the last owner's confirmations end with a reclaim. Not on a first approval, whose creator's
+                -- own confirmations count (BUG-032 design §5).
+                management_changed_at = CASE WHEN @isReclaim THEN @now ELSE management_changed_at END
             WHERE id = @Id;
+            UPDATE provider.branches SET data_stale_since = NULL WHERE business_id = @Id AND @isReclaim;
             INSERT INTO provider.business_status_history
               (id, business_id, dimension, from_status, to_status, reason_code, evidence_ref, actor_user_id,
                occurred_at)
@@ -128,6 +132,7 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
             """, new
         {
             now, business.Id, business.VerificationStatus, business.ManagementStatus, Caller,
+            isReclaim = business.ManagementStatus == ManagementStatuses.Unmanaged,
             verificationId = dependencies.Ids.NewId(), managementId = dependencies.Ids.NewId(),
             claimId = locked.Claim.Id
         }, scope.Transaction, cancellationToken: ct));

@@ -38,6 +38,17 @@ public interface IProviderRoles
     Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
         CancellationToken ct);
 
+    /// <summary>The businesses the user's OWNER role ended on when their account closed (BUG-032).</summary>
+    Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection, DbTransaction? transaction,
+        Guid userId, CancellationToken ct);
+
+    /// <summary>
+    /// Whether one of these approved claimants is an ACTIVE account that never had an OWNER role on the business: the
+    /// role is on its way (<c>ProviderVerified</c>), so the business isn't ownerless (BUG-032 design §3).
+    /// </summary>
+    Task<bool> IsOwnerGrantPendingAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
+        IReadOnlyCollection<Guid> claimantIds, CancellationToken ct);
+
     /// <summary>Everyone holding an ACTIVE OWNER role on the business (ST-081: its staff page).</summary>
     Task<IReadOnlyList<Guid>> OwnersOfAsync(DbConnection connection, Guid businessId, CancellationToken ct);
 

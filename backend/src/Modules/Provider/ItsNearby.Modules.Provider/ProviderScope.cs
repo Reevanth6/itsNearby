@@ -11,7 +11,7 @@ namespace ItsNearby.Modules.Provider;
 /// slice a2: API-40.12 and API-40.15).
 /// </summary>
 public sealed record ScopedBusiness(Guid Id, Guid? CreatedBy, string VerificationStatus, string PublicationStatus,
-    string ManagementStatus, string OperationalStatus, int Version)
+    string ManagementStatus, string OperationalStatus, int Version, DateTime? ManagementChangedAt)
 {
     /// <summary>J04: staff suspended the business; only they lift it (SM-03).</summary>
     public bool IsSuspended => OperationalStatus == OperationalStatuses.Suspended;
@@ -189,7 +189,8 @@ public sealed class ProviderScope(IProviderRoles roles)
             """
             SELECT id, created_by AS createdBy, verification_status AS verificationStatus,
                    publication_status AS publicationStatus, management_status AS managementStatus,
-                   operational_status AS operationalStatus, version
+                   operational_status AS operationalStatus, version,
+                   management_changed_at AS managementChangedAt
             FROM provider.businesses WHERE id = @businessId AND archived_at IS NULL
             """ + LockClauseOf(businessLock), new { businessId }, transaction, cancellationToken: ct));
 
@@ -204,7 +205,8 @@ public sealed class ProviderScope(IProviderRoles roles)
             """
             SELECT id, created_by AS createdBy, verification_status AS verificationStatus,
                    publication_status AS publicationStatus, management_status AS managementStatus,
-                   operational_status AS operationalStatus, version
+                   operational_status AS operationalStatus, version,
+                   management_changed_at AS managementChangedAt
             FROM provider.businesses
             WHERE id = (SELECT business_id FROM provider.branches WHERE id = @branchId) AND archived_at IS NULL
             """ + LockClauseOf(businessLock), new { branchId }, transaction, cancellationToken: ct));

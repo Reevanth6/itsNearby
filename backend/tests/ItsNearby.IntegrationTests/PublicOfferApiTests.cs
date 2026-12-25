@@ -255,17 +255,19 @@ public sealed class PublicOfferApiTests(PostgresFixture database) : PublicOfferT
     }
 
     [Fact]
-    public async Task A_business_that_isnt_managed_shows_no_stock_and_a_stale_price()
+    public async Task A_business_that_isnt_managed_shows_no_stock_and_when_its_price_was_last_confirmed()
     {
-        // V2-LIF-03.1, INV-06: nobody answers for the stock of a business nobody manages.
+        // V2-LIF-03.1, INV-06: nobody answers for the stock of a business nobody manages. DEC-073 item 4: "Last
+        // confirmed price ({date})", from before the business lost its owner (BUG-032).
         await using var host = Host();
         var branch = await PublicBranchAsync(host);
         var fan = await PublishedFanAsync(host, branch, "Usha fan");
-        await ManagementAsync(branch.BusinessId, "UNMANAGED", DateTimeOffset.UtcNow.AddDays(-1));
+        await ManagementAsync(branch.BusinessId, "UNMANAGED", DateTimeOffset.UtcNow.AddDays(1));
 
         var detail = await GuestJsonAsync(host, $"/v1/offers/{fan}");
 
         Assert.False(detail.TryGetProperty("stock", out _));
-        Assert.Equal("STALE", detail.GetProperty("price").GetProperty("freshness").GetString());
+        Assert.Equal(("STALE", JsonValueKind.String), (detail.GetProperty("price").GetProperty("freshness").GetString(),
+            detail.GetProperty("price").GetProperty("confirmedAt").ValueKind));
     }
 }

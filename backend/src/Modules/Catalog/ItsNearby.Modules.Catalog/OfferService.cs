@@ -147,7 +147,7 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
             ? OfferListFilters.WindowsOf(await OfferRows.CategoriesAsync(connection, branchId, ct), context.Rules)
             : null;
         var freshness = filter.Freshness is { } named
-            ? new FreshnessQuery(named, context.Now, context.IsManaged)
+            ? new FreshnessQuery(named, context.Now, context.IsManaged, context.ManagementChangedAt)
             : null;
         var rows = await OfferRows.ListAsync(connection,
             query.Value with { Freshness = freshness, Windows = windows }, ct);
