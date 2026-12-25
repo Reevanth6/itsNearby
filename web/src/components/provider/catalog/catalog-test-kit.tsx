@@ -24,7 +24,9 @@ export const aDraftCreator = () =>
 
 export const frame = (business: ProviderBusiness, children: React.ReactNode) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       {children}
     </BusinessContext.Provider>
   </ProviderLocaleProvider>

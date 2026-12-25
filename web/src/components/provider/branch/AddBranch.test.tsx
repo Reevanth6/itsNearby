@@ -75,7 +75,9 @@ vi.mock("@/components/location/LocalitySearch", () => ({
 
 const pageElement = (business = aBusiness()) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <NewBranchPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>

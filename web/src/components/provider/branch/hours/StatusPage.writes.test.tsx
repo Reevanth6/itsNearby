@@ -48,7 +48,9 @@ vi.mock("@/lib/branch-hours-api", async (importOriginal) => ({
 
 const page = (business: ProviderBusiness) => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <StatusPage branchId="branch-1" />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>

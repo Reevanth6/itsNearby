@@ -1,6 +1,6 @@
 import { decidingRows } from "@/lib/hours-text";
 import type { Locale } from "@/lib/i18n";
-import { namesOf, type PublicBranch } from "@/lib/profile-api";
+import { shopTitleOf, type PublicBranch } from "@/lib/profile-api";
 
 // The profile's LocalBusiness JSON-LD (ST-042 design §1.6). A storefront or hybrid gives its public
 // address and point; a service area gives only the localities it serves, never a point or an
@@ -15,7 +15,7 @@ export function localBusinessJsonLd(
   locale: Locale,
   url: string,
 ): Record<string, unknown> {
-  const { name } = namesOf(branch, locale);
+  const { full: name } = shopTitleOf(branch, locale);
   const place = branch.locationType === "SERVICE_AREA_ONLY" ? undefined : branch.publicLocation;
   return {
     "@context": "https://schema.org",

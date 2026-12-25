@@ -81,7 +81,7 @@ function CheckList({ codes }: { codes: readonly string[] }) {
 
 export function PublishSection(props: PublicationProps) {
   const { locale } = useProviderLocale();
-  const { business } = useBusiness();
+  const { business, refresh } = useBusiness();
   const { branch, summary } = props;
   const [refused, setRefused] = useState<readonly string[]>([]);
   const [refusal, setRefusal] = useState<BranchRefusal | null>(null);
@@ -110,6 +110,7 @@ export function PublishSection(props: PublicationProps) {
       props.onSaved({ ...outcome.value.branch, privateAddress: branch.privateAddress });
       setWarnings(outcome.value.warnings);
       setIsPublished(true);
+      refresh();
     } else if (outcome.status === "invalid" && outcome.fields.length > 0) {
       setRefused(outcome.fields.map((field) => field.code));
     } else {
@@ -174,7 +175,7 @@ type Reloaded = { branch: ProviderBranch | null };
  */
 export function ManageSection(props: SectionProps) {
   const { locale } = useProviderLocale();
-  const { business } = useBusiness();
+  const { business, refresh } = useBusiness();
   const router = useRouter();
   const { branch } = props;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -202,6 +203,7 @@ export function ManageSection(props: SectionProps) {
     props.onSaved(outcome.value.branch);
     setSheet(null);
     setIsHidden(true);
+    refresh();
   };
   // Only a 412 or "not published" may mean someone else hid it first; any other refusal (a
   // permission, a suspended business) is said as it came.
@@ -234,6 +236,7 @@ export function ManageSection(props: SectionProps) {
     if (reloaded.branch !== null) props.onSaved(reloaded.branch);
     // 204, or 404: the branch is gone either way, so its page is too.
     if (outcome.status === "found" || outcome.status === "not-found") {
+      refresh();
       router.push(branchesPath(business.id));
       return;
     }

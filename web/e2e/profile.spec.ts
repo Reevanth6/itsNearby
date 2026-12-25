@@ -71,7 +71,9 @@ test("a service-area profile offers no Directions, even behind sign-in", async (
   await new ScriptedApi().attach(page);
   await page.goto(serviceAreaPath);
 
-  await expect(page.getByRole("link", { name: "Sign in to call Ravi Plumbing" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Sign in to call Ravi Plumbing Services" }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: /directions/i })).toHaveCount(0);
 });
 

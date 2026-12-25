@@ -100,7 +100,12 @@ export function ProviderShell({
       <BusinessMenu businessId={businessId} pathname={pathname} />
       <main id={MAIN_ID} className="provider">
         <BusinessContext.Provider
-          value={{ business: business.value, replace: reads.replace, reload: reads.reload }}
+          value={{
+            business: business.value,
+            replace: reads.replace,
+            reload: reads.reload,
+            refresh: reads.refresh,
+          }}
         >
           {isSuspended(business.value) && <SuspendedNotice text="wp.suspended.business" />}
           {children}

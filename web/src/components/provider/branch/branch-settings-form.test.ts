@@ -129,8 +129,25 @@ describe("the service area's checks", () => {
   const some = (count: number) =>
     Array.from({ length: count }, (_, at) => ({ id: `loc-${at}`, name: `L${at}` }));
 
-  it("needs a distance or a locality", () => {
-    expect(areaProblems(none, "HYBRID", "en")).toEqual({
+  const listed = {
+    kind: "LOCALITIES",
+    radiusKm: null,
+    localityIds: ["loc-2"],
+    aroundLocalityId: null,
+  };
+  const on = (locationType: string, isListing = false) => ({
+    locationType,
+    serviceAreas: isListing ? [listed] : [],
+  });
+
+  it("needs a distance, where localities can't be chosen yet (BUG-025)", () => {
+    expect(areaProblems(none, on("SERVICE_AREA_ONLY"), "en")).toEqual({
+      radiusKm: "Enter a distance from 2 to 25 km.",
+    });
+  });
+
+  it("needs a distance or a locality, for a branch that lists some", () => {
+    expect(areaProblems(none, on("HYBRID", true), "en")).toEqual({
       radiusKm: "Choose a distance, localities, or both.",
     });
   });
@@ -144,12 +161,14 @@ describe("the service area's checks", () => {
     ["HYBRID", "25.1", "Enter a distance from 1 to 25 km."],
     ["HYBRID", "five", "Enter a distance from 1 to 25 km."],
   ])("for a %s branch, a radius of %s km: %s", (type, radiusKm, problem) => {
-    expect(areaProblems({ radiusKm, localities: [] }, type, "en").radiusKm).toBe(problem);
+    expect(areaProblems({ radiusKm, localities: [] }, on(type), "en").radiusKm).toBe(problem);
   });
 
   it("takes up to 30 localities", () => {
-    expect(areaProblems({ radiusKm: "", localities: some(30) }, "HYBRID", "en")).toEqual({});
-    expect(areaProblems({ radiusKm: "", localities: some(31) }, "HYBRID", "en")).toEqual({
+    expect(areaProblems({ radiusKm: "", localities: some(30) }, on("HYBRID", true), "en")).toEqual(
+      {},
+    );
+    expect(areaProblems({ radiusKm: "", localities: some(31) }, on("HYBRID", true), "en")).toEqual({
       localities: "Choose up to 30 localities.",
     });
   });

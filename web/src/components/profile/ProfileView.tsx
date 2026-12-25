@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { t, type Locale } from "@/lib/i18n";
-import { categoryName, isBusinessClosed, namesOf, type PublicBranch } from "@/lib/profile-api";
+import { categoryName, isBusinessClosed, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
 import { OpenNowLine } from "./OpenNowLine";
 import { ProfileHours } from "./ProfileHours";
 import { ProfileLocation } from "./ProfileLocation";
@@ -21,14 +21,14 @@ type ProfileViewProps = {
  * components get only the fields they show (UX-WEB-04).
  */
 export function ProfileView({ locale, branch, actions, offers }: ProfileViewProps) {
-  const { name, businessName } = namesOf(branch, locale);
+  const { title, branchLine } = shopTitleOf(branch, locale);
   const isUnmanaged = branch.managementStatus === "UNMANAGED";
 
   return (
     <article className="profile">
       <header>
-        <h1>{name}</h1>
-        {businessName !== name && <p>{businessName}</p>}
+        <h1>{title}</h1>
+        {branchLine !== null && <p>{branchLine}</p>}
         <p className="muted">
           {branch.categories.map((category) => categoryName(category, locale)).join(" · ")}
         </p>

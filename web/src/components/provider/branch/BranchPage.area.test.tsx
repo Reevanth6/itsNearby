@@ -95,7 +95,9 @@ vi.mock("@/components/location/LocalitySearch", () => ({
 
 const page = () => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -149,13 +151,18 @@ afterEach(() => {
 });
 
 describe("the service area", () => {
+  const listing: ServiceArea = {
+    kind: "LOCALITIES",
+    radiusKm: null,
+    localityIds: ["loc-9"],
+    aroundLocalityId: null,
+    localities: [{ id: "loc-9", name: "Indiranagar", nameKn: null }],
+  };
   it("AC-c5: says what customers see now, with no address", async () => {
     await renderPage(aProviderBranch({ ...serviceArea(), serviceAreas: [radius(5, jayanagar)] }));
     expect(within(area()).getByText("About 5 km around Jayanagar")).toBeVisible();
     expect(distance()).toHaveValue("5");
-    expect(distance()).toHaveAccessibleDescription(
-      "From 2 to 25 km. Leave it empty to list localities only.",
-    );
+    expect(distance()).toHaveAccessibleDescription("From 2 to 25 km.");
     expect(within(area()).queryByText(/2nd Cross/)).toBeNull();
   });
 
@@ -186,9 +193,21 @@ describe("the service area", () => {
     expect(distance()).toHaveAccessibleDescription(/^From 1 to 25 km/);
   });
 
-  it("says none is set, and saves a radius with localities at the page's version", async () => {
+  it("BUG-025: says none is set, and offers a distance but no localities", async () => {
     await renderPage(aProviderBranch({ ...serviceArea(), version: 4 }));
     expect(within(area()).getByText("No areas set yet.")).toBeVisible();
+    expect(area()).toHaveTextContent("Customers see your locality and this distance");
+    expect(within(area()).queryByRole("group", { name: "Localities you serve" })).toBeNull();
+    expect(within(area()).queryByLabelText("Search for a locality")).toBeNull();
+    type("Distance around your locality (km)", "6");
+    await click("Save", area());
+    expect(settings.setServiceAreas.mock.calls[0]![1]).toEqual([{ kind: "RADIUS", radiusKm: 6 }]);
+  });
+
+  it("saves a radius with the localities it lists, at the page's version", async () => {
+    await renderPage(aProviderBranch({ ...serviceArea(), version: 4, serviceAreas: [listing] }));
+    expect(area()).toHaveTextContent("Customers see these localities and the distance");
+    expect(distance()).toHaveAccessibleDescription(/Leave it empty to list localities only/);
     type("Distance around your locality (km)", "6");
     await click("Choose Koramangala", area());
     await click("Choose Koramangala", area());
@@ -196,13 +215,13 @@ describe("the service area", () => {
       within(area())
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Koramangala ×"]);
+    ).toEqual(["Indiranagar ×", "Koramangala ×"]);
     await click("Save", area());
     expect(settings.setServiceAreas).toHaveBeenCalledWith(
       { id: "branch-1", version: 4 },
       [
         { kind: "RADIUS", radiusKm: 6 },
-        { kind: "LOCALITIES", localityIds: ["loc-2"] },
+        { kind: "LOCALITIES", localityIds: ["loc-9", "loc-2"] },
       ],
       PERSON,
     );
@@ -240,7 +259,7 @@ describe("the service area", () => {
     expect(distance()).toHaveAccessibleDescription(/Enter a distance from 2 to 25 km\./);
     type("Distance around your locality (km)", "");
     await click("Save", area());
-    expect(distance()).toHaveAccessibleDescription(/Choose a distance, localities, or both\./);
+    expect(distance()).toHaveAccessibleDescription(/Enter a distance from 2 to 25 km\./);
   });
 
   it("refuses more than 30 localities under the list", async () => {

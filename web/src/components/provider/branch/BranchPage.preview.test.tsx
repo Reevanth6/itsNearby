@@ -48,7 +48,9 @@ vi.mock("@/lib/branches-api", async (importOriginal) => ({
 
 const page = () => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider
+      value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+    >
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -91,8 +93,8 @@ describe("the preview", () => {
         "Customers can't see this branch yet. This is how it will look once it is published.",
       ),
     ).toBeVisible();
-    expect(within(preview()).getByRole("heading", { name: "Jayanagar" })).toBeVisible();
-    expect(within(preview()).getByText("Meera Tailors")).toBeVisible();
+    expect(within(preview()).getByRole("heading", { name: "Meera Tailors" })).toBeVisible();
+    expect(within(preview()).getByText("Jayanagar")).toBeVisible();
     expect(within(preview()).getByText("12, 4th Block")).toBeVisible();
     expect(within(preview()).getByText("Phone: +919876543210")).toBeVisible();
     expect(within(preview()).getByRole("heading", { name: "Opening hours" })).toBeVisible();
@@ -141,11 +143,17 @@ describe("the preview", () => {
 
   it("S-55: says a location waits from the review alone, never its pending address", async () => {
     const waiting = { reason: "MOVED_FAR", pending: { addressText: "40, 9th Block" } };
-    await renderPage(aProviderBranch({ locationReview: waiting }));
+    await renderPage(aProviderBranch({ status: "PUBLISHED", locationReview: waiting }));
     expect(within(preview()).getByRole("note")).toHaveTextContent(
       "Your new location is waiting for a check by our team.",
     );
     expect(preview()).not.toHaveTextContent("40, 9th Block");
+  });
+
+  it("BUG-028: doesn't say what customers see meanwhile of a draft, which is nothing", async () => {
+    const waiting = { reason: "GPS_UNCHECKED", pending: null };
+    await renderPage(aProviderBranch({ status: "DRAFT", locationReview: waiting }));
+    expect(within(preview()).queryByRole("note")).toBeNull();
   });
 
   it("says when customers see no contact", async () => {
@@ -162,19 +170,19 @@ describe("the preview", () => {
     );
     await act(async () => render(page()));
     await act(async () => answers[0]!(aPublicBody({ name: "First" })));
-    expect(within(preview()).getByRole("heading", { name: "First" })).toBeVisible();
+    expect(within(preview()).getByText("First")).toBeVisible();
     type("Branch name", "Jayanagar East");
     await click("Save", section("Name"));
     expect(auth.getWithSession).toHaveBeenCalledTimes(2);
-    expect(within(preview()).getByRole("heading", { name: "First" })).toBeVisible();
+    expect(within(preview()).getByText("First")).toBeVisible();
     api.updateBranch.mockResolvedValue(found(aProviderBranch({ version: 5 })));
     type("Branch name", "Jayanagar West");
     await click("Save", section("Name"));
     // The answer for version 4 comes after version 5's read began: it is never shown.
     await act(async () => answers[1]!(aPublicBody({ name: "Late" })));
-    expect(within(preview()).queryByRole("heading", { name: "Late" })).toBeNull();
+    expect(within(preview()).queryByText("Late")).toBeNull();
     await act(async () => answers[2]!(aPublicBody({ name: "Latest" })));
-    expect(within(preview()).getByRole("heading", { name: "Latest" })).toBeVisible();
+    expect(within(preview()).getByText("Latest")).toBeVisible();
   });
 
   it("is loading until the read answers, and reads again on 'Try again' when slow", async () => {

@@ -84,9 +84,10 @@ vi.mock("@/lib/branch-settings-api", async (importOriginal) => ({
 }));
 vi.mock("@/lib/branch-preview-api", () => ({ readPreview: () => new Promise(() => {}) }));
 let business = aBusiness();
+const refresh = vi.fn();
 const page = () => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn(), refresh }}>
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -109,6 +110,7 @@ let dropDialogs: () => void;
 beforeEach(() => {
   auth.session = signedIn();
   business = aBusiness();
+  refresh.mockReset();
   dropDialogs = standInForDialogs();
   route.params = { branchId: "branch-1" };
   route.push.mockReset();
@@ -161,6 +163,7 @@ describe("hiding (AC-c9)", () => {
     );
     expect(within(publishing()).getByText("Now: Hidden from customers")).toBeVisible();
     expect(within(manage()).queryByRole("button", { name: "Hide from customers" })).toBeNull();
+    expect(refresh).toHaveBeenCalledOnce(); // BUG-027: its last branch hides the business too
   });
 
   it("says a refusal inside the sheet, which stays open", async () => {
@@ -317,6 +320,7 @@ describe("archiving (AC-c9)", () => {
       "MOVED",
       PERSON,
     );
+    expect(refresh).toHaveBeenCalledOnce();
     expect(route.push).toHaveBeenCalledWith("/provider/b/business-1/branches");
   });
 

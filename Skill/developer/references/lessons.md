@@ -1473,7 +1473,8 @@ developer got wrong, and the check that would have caught it.
   sender and then one from another. *(architect hook on ST-088 a, d46c02a2: one sender's refused reports used up the total)*
 - **The formatter runs before the push, not in CI.** Check: `dotnet format whitespace --verify-no-changes --include` on the
   files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
-  any test, for one object initializer)*
+  any test, for one object initializer; #211: for the web, one e2e file, as only `src` had been formatted. `self-check.sh`
+  now lists each web file that isn't)*
 - **Break-checks start from a clean run, and stop without one.** Check: the script runs the tests unbroken first and exits if
   they fail. *(ST-088 b, 2026-12-24: one error left on `window` failed every run, so 26 of 27 breaks looked caught; two weren't)*
 - **A mock that returns a rejected promise handles it.** Check: to prove a `.catch`, spy on the promise's own `catch`, or stub
@@ -1520,6 +1521,19 @@ developer got wrong, and the check that would have caught it.
 - **One thing at a time uses the web build.** Check: before `playwright test`, no build of the same folder is still running,
   also one that a time limit moved to the background; after an overlap, build from an empty `.next`. *(ST-097 slice 6,
   2026-12-24: 106 browser tests failed without styles while a build ran beside them)*
+- **A link to the next step is on the page the person lands on.** Check: for each step a person can leave, a test starts from the
+  front page with that state and finds the way on. *(BUG-024: "Start verification" was on a list that a person with one
+  business is sent past)*
+- **A choice the server always refuses isn't offered.** Check: for each "refused until X" in the notes, look at the screen that
+  offers it. *(BUG-025: the notes knew that no locality could be used)*
+- **A status shown is one the server sets.** Check: for each status the copy words, find the write that makes it. *(BUG-026:
+  nothing sets a business to PENDING)*
+- **A break-check that is cut off leaves its break behind.** Check: after a time limit, `git diff` on the last file it named,
+  before anything else. *(BUG-027's check, 2026-12-24)*
+- **A read that can be asked for twice keeps the newest, and never lands over a save.** Check: a test answers two reads in the
+  wrong order, and one after a save. *(architect hook on BUG-027, 13ea20f6: `refresh` had one guard, for a page that is gone)*
+- **A function kept in a ref is cleared with the effect that put it there.** Check: a test signs in, signs out and calls it.
+  *(same review)*
 - **A read that fails in any way ends the loading state.** Check: each promise an effect starts has a path for a throw, and
   a test sends an answer of the wrong shape and finds the retry. *(architect hook on ST-098, 91ecb855: a category without
   its `ancestors` would have left the standee's page loading)*

@@ -10,7 +10,7 @@ import { getBranchOffers } from "@/lib/branch-offers-api";
 import { branchSegment, parseBranchSegment, profilePath } from "@/lib/branch-path";
 import { BRAND_NAME } from "@/lib/brand";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
-import { getPublicBranch, namesOf, type PublicBranch } from "@/lib/profile-api";
+import { getPublicBranch, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
 import type { OffersPage } from "@/lib/public-offers";
 import { pageAlternates, siteUrl } from "@/lib/site";
 
@@ -61,7 +61,7 @@ function Business({ locale, branch }: { locale: Locale; branch: PublicBranch }) 
     <>
       <p>
         <Link href={profilePath(locale, branch.id, branch.slug)} className="offers-see-all">
-          <bdi>{namesOf(branch, locale).name}</bdi>
+          <bdi>{shopTitleOf(branch, locale).full}</bdi>
         </Link>
       </p>
       <StatusBanner locale={locale} status={branch.operationalStatus} />
@@ -86,7 +86,7 @@ export async function generateMetadata({ params }: OffersPageProps): Promise<Met
   // The offers' own pages are what search engines keep, never this list of them.
   const robots = { index: false, follow: true };
   if (branch === null) return { title: `${t(locale, "offers.title")} | ${BRAND_NAME}`, robots };
-  const { name } = namesOf(branch, locale);
+  const { full: name } = shopTitleOf(branch, locale);
   return {
     metadataBase: siteUrl(),
     title: format(t(locale, "offers.metaTitle"), { name }),

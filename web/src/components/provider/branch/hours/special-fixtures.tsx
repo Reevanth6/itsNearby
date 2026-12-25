@@ -44,7 +44,7 @@ export function inShell(node: ReactNode) {
   return (
     <ProviderLocaleProvider>
       <BusinessContext.Provider
-        value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn() }}
+        value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
       >
         {node}
       </BusinessContext.Provider>

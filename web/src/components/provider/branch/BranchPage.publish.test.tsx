@@ -82,9 +82,10 @@ vi.mock("@/lib/branch-settings-api", async (importOriginal) => ({
 }));
 vi.mock("@/lib/branch-preview-api", () => ({ readPreview: () => new Promise(() => {}) }));
 let business = aBusiness();
+const refresh = vi.fn();
 const page = () => (
   <ProviderLocaleProvider>
-    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn() }}>
+    <BusinessContext.Provider value={{ business, replace: vi.fn(), reload: vi.fn(), refresh }}>
       <BranchDetailsPage />
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
@@ -105,6 +106,7 @@ const published = (overrides: Partial<ProviderBranch> = {}) =>
 beforeEach(() => {
   auth.session = signedIn();
   business = aBusiness();
+  refresh.mockReset();
   route.push.mockReset();
   list.readBusinessBranches.mockReset().mockResolvedValue({ status: "found", value: [summary()] });
   api.readBranch.mockReset();
@@ -206,6 +208,8 @@ describe("publishing", () => {
     expect(within(publishing()).getByText("Now: Published")).toBeVisible();
     expect(within(publishing()).getByRole("note")).toHaveTextContent(/Add opening hours/);
     expect(within(manage()).getByRole("button", { name: "Hide from customers" })).toBeVisible();
+    // BUG-027: a first branch publishes the business too, which the next page goes by.
+    expect(refresh).toHaveBeenCalledOnce();
     // m2: the checklist is read again for the new version.
     expect(list.readBusinessBranches).toHaveBeenCalledTimes(2);
   });

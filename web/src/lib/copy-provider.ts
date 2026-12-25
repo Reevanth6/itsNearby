@@ -77,6 +77,7 @@ export const englishProvider = {
   "wp.overview.verification.REVOKED": "Verification was withdrawn. Contact support.",
   "wp.overview.attention.title": "Needs your attention ({count})",
   "wp.overview.attention.none": "Nothing needs your attention.",
+  "wp.overview.attention.verify": "Verify your business, so that customers can find it",
   "wp.overview.attention.notPublishable":
     "{branch}: not ready to publish – {count, plural, one {# item} other {# items}} missing",
   "wp.overview.attention.locationWaiting": "{branch}: waiting for our team to check the location",
@@ -204,6 +205,7 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.overview.verification.REVOKED": "ಪರಿಶೀಲನೆಯನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ. ಸಹಾಯ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ.",
   "wp.overview.attention.title": "ನಿಮ್ಮ ಗಮನ ಬೇಕು ({count})",
   "wp.overview.attention.none": "ಗಮನ ಬೇಕಾದದ್ದು ಏನೂ ಇಲ್ಲ.",
+  "wp.overview.attention.verify": "ಗ್ರಾಹಕರು ಹುಡುಕಲು ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿ",
   "wp.overview.attention.notPublishable":
     "{branch}: ಪ್ರಕಟಿಸಲು ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ " +
     "– {count} ವಿಷಯ ಬಾಕಿ",
