@@ -1567,3 +1567,6 @@ developer got wrong, and the check that would have caught it.
 - **A renamed function's own comment is part of the rename.** Check: after a rename, read the comment above the declaration;
   it must say what every caller now uses it for. *(architect hook on 157c2518: "may suspend and lock" above a hook that
   also decides who takes a case)*
+- **After a merge, a test file split off on the branch gets what main gave the original.** Check: `git diff <old base> origin/main --`
+  the file it was split from, and copy each new fake; and read a run's exit code, not only "N passed". *(BUG-031 branch and
+  ST-111, 2026-12-25: 4,535 tests passed, but 13 unhandled errors from `Overview.verification.test.tsx` failed the run)*
