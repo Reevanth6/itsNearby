@@ -45,11 +45,6 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
         }, transaction, cancellationToken: ct));
         if (createdId is { } requestId)
         {
-            // DEC-008: carried out right away by the worker (DeletionRequestProcessor), in its own transaction.
-            await jobs.EnqueueAsync(connection, transaction, new NewJob(DeletionRequestProcessor.JobTypeName,
-                new DeletionRequestJobPayload(requestId),
-                DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{requestId}",
-                CorrelationId: correlationId), ct);
             if (kind == DeletionKinds.AccountDeletion)
                 await outbox.WriteAsync(connection, transaction, IdentityEvents.AccountDeletionRequested,
                     UserAggregate, caller.UserId, new AccountDeletionRequestedPayload(caller.UserId, requestId),
@@ -68,6 +63,12 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
             FROM identity.deletion_requests
             WHERE user_id = @userId AND kind = @kind AND status IN ('REQUESTED','BLOCKED','PROCESSING')
             """, new { userId = caller.UserId, kind }, transaction, cancellationToken: ct));
+        // DEC-008: carried out right away by the worker (DeletionRequestProcessor), in its own transaction. A repeat
+        // enqueues too: the dedup key keeps one active job, so it does something only when the request's job failed for
+        // good, which would else leave the person without their file or their deletion (BUG-036).
+        await jobs.EnqueueAsync(connection, transaction, new NewJob(DeletionRequestProcessor.JobTypeName,
+            new DeletionRequestJobPayload(open.Id), DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{open.Id}",
+            CorrelationId: correlationId), ct);
         await transaction.CommitAsync(ct);
         // TODO(ST-050): blockers from role assignments, e.g. SOLE_OWNER (ID-05.2: allowed, business becomes
         // unmanaged; the client shows the warning and offers a transfer first, 02 ID-05.1).
