@@ -18,6 +18,7 @@ namespace ItsNearby.UnitTests;
 /// <see cref="MmdbFixture"/> (the API side) and downloaded monthly (the worker side). Each download is one call in
 /// <c>external_calls_total</c> (ARC-06.1, ST-082).
 /// </summary>
+[Collection(IpDatabaseDownloads.Name)]
 public sealed class IpGeolocationTests : IDisposable
 {
     private const string CityDatabaseType = "DBIP-City-Lite";

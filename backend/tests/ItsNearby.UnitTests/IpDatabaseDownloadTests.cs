@@ -12,6 +12,7 @@ namespace ItsNearby.UnitTests;
 /// It decides where every guest is taken to be, and it is written to the disk the API reads. The rest of the
 /// download is in <see cref="IpGeolocationTests"/>.
 /// </summary>
+[Collection(IpDatabaseDownloads.Name)]
 public sealed class IpDatabaseDownloadTests : IDisposable
 {
     private const int Megabyte = 1024 * 1024;
@@ -89,4 +90,15 @@ public sealed class IpDatabaseDownloadTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
     }
+}
+
+/// <summary>
+/// The test classes that download an IP database, one class at a time: every download is counted on one meter of the
+/// process (<c>external_calls_total</c>), which <see cref="IpGeolocationTests"/> reads, so a download made by
+/// another class meanwhile was counted in its tests (CI, 2026-12-26).
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class IpDatabaseDownloads
+{
+    public const string Name = "IP database downloads";
 }
