@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { unstable_cache } from "next/cache";
 import { headers } from "next/headers";
-import { apiBaseUrl, type Lookup } from "@/lib/api";
+import { apiBaseUrl, type Category, type Lookup } from "@/lib/api";
 import { reportFailedRead } from "@/lib/faults/server";
 import { queryString } from "@/lib/query";
 import { timeoutSignal } from "@/lib/timeout";
@@ -95,19 +95,56 @@ export async function guestRead<T>(read: GuestRead): Promise<Lookup<T>> {
     const cached = await cachedRead();
     return (isExpired(cached) ? await readOnce() : cached).answer;
   } catch (error) {
-    if (error instanceof NotFoundError) return { status: "notFound" };
-    if (error instanceof RateLimitedError) {
-      countRateLimited();
-      return { status: "unavailable" };
-    }
-    console.warn(
-      "Guest read failed",
-      read.path,
-      error instanceof UnavailableError ? error.message : error,
-    );
-    reportFailedRead(read.path, error instanceof UnavailableError ? error.status : 0);
+    return failedRead(read.path, error);
+  }
+}
+
+/** What a guest read that threw answers the page with, leaving a trace of a real fault. */
+function failedRead(path: string, error: unknown): Lookup<never> {
+  if (error instanceof NotFoundError) return { status: "notFound" };
+  if (error instanceof RateLimitedError) {
+    countRateLimited();
     return { status: "unavailable" };
   }
+  console.warn(
+    "Guest read failed",
+    path,
+    error instanceof UnavailableError ? error.message : error,
+  );
+  reportFailedRead(path, error instanceof UnavailableError ? error.status : 0);
+  return { status: "unavailable" };
+}
+
+/**
+ * A guest GET that is kept nowhere, for a read that carries the visitor's own words. Each text
+ * typed would be a new entry in a cache Next never evicts (security scan 2026-12-26; the reason
+ * no 404 is kept either, ST-066 S-7). The visitor's address goes with it, as with every guest
+ * read, so the API's limit is theirs and not one the whole site shares.
+ */
+export async function guestReadUncached<T>(read: Omit<GuestRead, "tags">): Promise<Lookup<T>> {
+  const url = `${read.path}${queryString(read.params ?? {})}`;
+  try {
+    return await fetchAsGuest<T>(url, await visitorAddress(), read.isNotFoundAnAnswer);
+  } catch (error) {
+    return failedRead(read.path, error);
+  }
+}
+
+/**
+ * API-20.6: the categories matching a visitor's words, within `cluster` when there is one. The
+ * words are the visitor's, so the answer is never cached.
+ */
+export async function searchCategories(
+  lang: string,
+  q: string,
+  cluster: string | undefined,
+): Promise<Lookup<Category[]>> {
+  const found = await guestReadUncached<{ items: Category[] }>({
+    path: "/v1/categories",
+    params: { lang, q, cluster },
+    isNotFoundAnAnswer: false,
+  });
+  return found.status === "found" ? { status: "found", value: found.value.items } : found;
 }
 
 /**

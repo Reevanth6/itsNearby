@@ -12,6 +12,12 @@ const api = vi.hoisted(() => ({
   MAX_CATEGORY_QUERY_LENGTH: 60,
 }));
 vi.mock("@/lib/api", () => api);
+// A search carries the visitor's words, so it is the server's uncached read, not the taxonomy's.
+const serverApi = vi.hoisted(() => ({
+  searchCategories:
+    vi.fn<(lang: string, q: string, cluster: string | undefined) => Promise<Lookup<Category[]>>>(),
+}));
+vi.mock("@/lib/server-api", () => serverApi);
 
 const homeServicesCluster: Cluster = {
   code: "HOME_SERVICES",
@@ -108,6 +114,10 @@ beforeEach(() => {
   });
   api.getCategories.mockResolvedValue({ status: "found", value: [homeServices, plumbing] });
   api.getCategory.mockResolvedValue({ status: "found", value: homeServicesDetail });
+  serverApi.searchCategories.mockResolvedValue({
+    status: "found",
+    value: [homeServices, plumbing],
+  });
 });
 
 describe("All categories (SCR-MC-12, DEC-011)", () => {
@@ -268,7 +278,8 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
       await renderCategories("en", { q: "plumb", parentId: "not-a-category" });
 
       expect(api.getCategory).not.toHaveBeenCalled();
-      expect(api.getCategories).toHaveBeenCalledWith("en", { q: "plumb", cluster: undefined });
+      expect(serverApi.searchCategories).toHaveBeenCalledWith("en", "plumb", undefined);
+      expect(api.getCategories).not.toHaveBeenCalled();
     });
 
     it("is a 404 for an unknown or hidden category", async () => {
@@ -297,11 +308,12 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
 
   describe("search within categories", () => {
     it("searches every cluster with the trimmed query and keeps it in the box", async () => {
-      api.getCategories.mockResolvedValue({ status: "found", value: [plumbing] });
+      serverApi.searchCategories.mockResolvedValue({ status: "found", value: [plumbing] });
 
       await renderCategories("en", { q: "  plumb  " });
 
-      expect(api.getCategories).toHaveBeenCalledWith("en", { q: "plumb", cluster: undefined });
+      expect(serverApi.searchCategories).toHaveBeenCalledWith("en", "plumb", undefined);
+      expect(api.getCategories).not.toHaveBeenCalled();
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
         "Categories matching “plumb”",
       );
@@ -318,7 +330,7 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
     it("stays within the cluster it was started from", async () => {
       await renderCategories("kn", { q: "ನಲ್ಲಿ", cluster: "HOME_SERVICES" });
 
-      expect(api.getCategories).toHaveBeenCalledWith("kn", { q: "ನಲ್ಲಿ", cluster: "HOME_SERVICES" });
+      expect(serverApi.searchCategories).toHaveBeenCalledWith("kn", "ನಲ್ಲಿ", "HOME_SERVICES");
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("“ನಲ್ಲಿ” ಗೆ ಹೊಂದುವ ವರ್ಗಗಳು");
       expect(breadcrumb()).toEqual([
         ["ಎಲ್ಲಾ ವರ್ಗಗಳು", "/kn/categories"],
@@ -328,7 +340,7 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
     });
 
     it("says when nothing matches", async () => {
-      api.getCategories.mockResolvedValue({ status: "found", value: [] });
+      serverApi.searchCategories.mockResolvedValue({ status: "found", value: [] });
 
       await renderCategories("en", { q: "zzz" });
 
@@ -338,10 +350,7 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
     it("cuts a query to the 60 UTF-16 code units the API accepts", async () => {
       await renderCategories("en", { q: "a".repeat(70) });
 
-      expect(api.getCategories).toHaveBeenCalledWith("en", {
-        q: "a".repeat(60),
-        cluster: undefined,
-      });
+      expect(serverApi.searchCategories).toHaveBeenCalledWith("en", "a".repeat(60), undefined);
       expect(screen.getByRole("textbox", { name: "Search categories" })).toHaveAttribute(
         "maxlength",
         "60",
@@ -351,20 +360,18 @@ describe("All categories (SCR-MC-12, DEC-011)", () => {
     it("drops a space the cut ends on", async () => {
       await renderCategories("en", { q: `${"a".repeat(59)} b` });
 
-      expect(api.getCategories).toHaveBeenCalledWith("en", {
-        q: "a".repeat(59),
-        cluster: undefined,
-      });
+      expect(serverApi.searchCategories).toHaveBeenCalledWith("en", "a".repeat(59), undefined);
     });
 
     it("cuts a long Kannada query on whole characters", async () => {
       // "ಕಿ" is one character of 2 code units; 1 + 2 × 30 = 61, so the last "ಕಿ" is left out whole.
       await renderCategories("kn", { q: `ಅ${"ಕಿ".repeat(30)}` });
 
-      expect(api.getCategories).toHaveBeenCalledWith("kn", {
-        q: `ಅ${"ಕಿ".repeat(29)}`,
-        cluster: undefined,
-      });
+      expect(serverApi.searchCategories).toHaveBeenCalledWith(
+        "kn",
+        `ಅ${"ಕಿ".repeat(29)}`,
+        undefined,
+      );
     });
   });
 
