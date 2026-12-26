@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/core/session_store.dart';
@@ -80,12 +81,13 @@ class ResultsApp {
   final FakeIdentityApi identity;
   final ProviderContainer container;
 
-  /// The home, with [lastUsed] as the area (Koramangala unless null), signed in when
+  /// The home, with [area] as the last used (Koramangala unless given), signed in when
   /// [signedInAs] names a refresh token, and searches answered by [answer].
   static Future<ResultsApp> open(
     WidgetTester tester, {
     required FutureOr<Object?> Function(RequestOptions request) answer,
     bool hasArea = true,
+    Choice? area,
     String? signedInAs,
     SessionStore? sessionStore,
     FutureOr<Object?> approximate = const {'locality': null, 'attribution': null},
@@ -106,7 +108,9 @@ class ResultsApp {
     final container = testContainer(
       adapter,
       store: sessionStore ?? FakeSessionStore(refreshToken: signedInAs),
-      locationStore: FakeLocationStore(kept: hasArea ? keptLocation(lastUsed: koramangala) : null),
+      locationStore: FakeLocationStore(
+        kept: hasArea ? keptLocation(lastUsed: area ?? koramangala) : null,
+      ),
       lastResultsStore: lastResultsStore,
       clock: now,
     );

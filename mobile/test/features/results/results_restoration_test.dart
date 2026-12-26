@@ -82,10 +82,11 @@ void main() {
 
       await restart(tester, app, after: restoredListFor);
 
-      // Its title is above the place it comes back at.
       expect(find.widgetWithText(SearchBoxButton, 'bulb'), findsOneWidget);
       expect(_askedAfter(app, asked), ['null/$restoredPageLimit']);
       expect(_listPosition(tester).pixels, offset);
+      // Its title is at the top, above the place it came back at.
+      await scrollResultsTo(tester, find.text('Results for “bulb”'), -600);
     });
 
     testWidgets('80 cards come back in two pages of 50; the offline store keeps 20 of the first; '

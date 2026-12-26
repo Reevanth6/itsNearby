@@ -88,15 +88,33 @@ class AreaButton extends StatelessWidget {
   /// Beside the logo, "last used" goes under the area's name; [fitsInBar] says if there is room.
   const AreaButton.inBar(this.area, {super.key}) : _isInBar = true;
 
-  /// The longest line beside the logo on a phone 360 dp wide.
-  static const _barLineLength = 16;
+  static const _padding = EdgeInsetsDirectional.only(start: 14, end: 6);
+  static const _arrowSize = 20.0;
   static const _separator = ' · ';
 
-  static bool fitsInBar(BuildContext context, SearchArea area) {
-    final lines = area.text.split(_separator);
-    return hasRoomBeside(context) &&
-        lines.length <= 2 &&
-        lines.every((line) => line.length <= _barLineLength);
+  /// Beside the logo, "last used" stands under the area's name.
+  static String _barTextOf(SearchArea area) => area.text.replaceFirst(_separator, '\n');
+
+  /// Whether [area]'s words, as they are drawn, fit beside Back and the logo, with [endGap] after
+  /// the button. Two lines of large letters are higher than the bar, however short.
+  static bool fitsInBar(BuildContext context, SearchArea area, {required double endGap}) {
+    if (!hasRoomBeside(context)) return false;
+    final room =
+        MediaQuery.sizeOf(context).width -
+        kToolbarHeight -
+        BrandLogo.size.width -
+        NavigationToolbar.kMiddleSpacing -
+        _padding.horizontal -
+        _arrowSize -
+        endGap;
+    final words = TextPainter(
+      text: TextSpan(text: _barTextOf(area), style: Theme.of(context).textTheme.labelMedium),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fits = words.width <= room;
+    words.dispose();
+    return fits;
   }
 
   final SearchArea area;
@@ -109,7 +127,7 @@ class AreaButton extends StatelessWidget {
       onPressed: area.onPressed,
       style: OutlinedButton.styleFrom(
         shape: const StadiumBorder(),
-        padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+        padding: _padding,
         textStyle: Theme.of(context).textTheme.labelMedium,
       ),
       child: Row(
@@ -117,12 +135,12 @@ class AreaButton extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              _isInBar ? area.text.replaceFirst(_separator, '\n') : area.text,
+              _isInBar ? _barTextOf(area) : area.text,
               // Read as "Koramangala, search location": what it shows first, then what it sets.
               semanticsLabel: '${area.text}, ${strings.locationChipHint}',
             ),
           ),
-          const Icon(Icons.arrow_drop_down, size: 20),
+          const Icon(Icons.arrow_drop_down, size: _arrowSize),
         ],
       ),
     );

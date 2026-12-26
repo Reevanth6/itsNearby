@@ -95,7 +95,7 @@ class _Shortcuts extends ConsumerWidget {
 typedef _Shortcut = ({String label, VoidCallback onPressed});
 
 /// Two buttons a row, or one for large letters, each named by its cluster and growing with its
-/// text, so long Kannada names wrap instead of clipping (NFR-11.1: 48 dp targets).
+/// text, so long names wrap instead of clipping (NFR-11.1: 48 dp targets).
 class _ShortcutGrid extends StatelessWidget {
   const _ShortcutGrid({required this.tiles});
 

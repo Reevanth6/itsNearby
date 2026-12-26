@@ -1662,6 +1662,11 @@ developer got wrong, and the check that would have caught it.
 - **Look at a new style on the screen before its tests are written.** Check: photograph each kind of page with the app's own
   font, in light, dark and at twice the letters, and look at every control. *(ST-097 A1, 2026-12-26: the buttons and chips
   were not in the look's font, and the home's logo shrank to nothing at twice the letters; the tests passed)*
+- **A test that no longer sees the whole list gets a taller window, not a weaker check.** Check: in the diff of each changed test,
+  every `expect` that went has one in its place that would catch as much. *(architect hook, ST-097 A1, 2026-12-26: a new header
+  left four cards in view, and "these five, in order" had become "the fifth is there")*
+- **What fits is measured, not counted in letters.** Check: a rule on width uses the text as it is drawn (`TextPainter`), and a
+  test has a name of wide letters. *(architect hook, ST-097 A1: 16 characters were taken to fit beside the logo)*
 - **A test you change may have a twin in another part, which the pull request doesn't run.** Check: when you change what a test
   of a list, a page or a file expects, grep the whole repository for what it reads (`src/app`, the list's name), and run what
   you find. *(#231, 2026-12-26: the web's test left the new catch-all page out, the backend's test of the same folder didn't;

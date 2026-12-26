@@ -27,6 +27,8 @@ import 'results_controller.dart';
 import 'results_list.dart';
 import 'results_problem.dart';
 
+const _barEndGap = 12.0;
+
 /// SRCH-06.1: a list Android ended the app under comes back with its cards and place this long
 /// after it was last used; an older one starts from the top.
 const restoredListFor = Duration(minutes: 30);
@@ -135,7 +137,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
     ref.listen(locationProvider, (_, next) => _followChosenOrigin(next.value));
     final session = ref.watch(sessionProvider);
     final area = watchSearchArea(context, ref);
-    final isAreaInBar = AreaButton.fitsInBar(context, area);
+    final isAreaInBar = AreaButton.fitsInBar(context, area, endGap: _barEndGap);
     final panel = HeaderPanel(child: _searchHeader(area, hasAreaButton: !isAreaInBar));
     // Kept in view over the results; with large letters it would leave them no room, so it scrolls.
     final isPanelFixed = hasRoomBeside(context);
@@ -148,7 +150,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
         actions: [
           if (isAreaInBar)
             Padding(
-              padding: const EdgeInsetsDirectional.only(end: 12),
+              padding: const EdgeInsetsDirectional.only(end: _barEndGap),
               child: AreaButton.inBar(area),
             ),
         ],
