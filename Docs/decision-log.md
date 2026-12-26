@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-094 Every customer page carries a one-time key on its scripts, so none is stored ready-made   (2026-12-26)
+Status: APPROVED (by owner)
+Question: ST-092: customer pages let any script written into them run, as DEC-059 put speed and stored pages first. How is
+that closed before the launch, and what may it cost?
+Decision:
+1. Each response gets a key of its own, and the browser runs only the scripts that carry it, as in the consoles.
+2. The home page and the small pages that were stored for five minutes are made for each request. The API's answers stay
+   stored. Measured: about 10 ms more for the home page, about 1 ms for most others.
+3. The consoles don't get an address of their own for this: an injected script could still use the refresh cookie.
+Rationale / citations: owner, 2026-12-26: "Agree", to the measurements in `Docs/design/ST-092-script-policy.md` §2 and §3.
+Security S-47; launch item B6.
+Affects: ST-092; ARC-07.1 (no page is stored, the API's answers are); DEC-059 item 4 (the customer policy); ST-084 (Cloudflare
+stores no HTML and adds no script).
+Revisit when: the home page becomes the busiest page, or Next.js can add a key to a stored page.
+
 ## DEC-093 "Report wrong info": the shop is asked first, fraud goes to staff alone   (2026-12-26)
 Status: APPROVED (by owner)
 Question: ST-071, trimmed (DEC-071): who hears of a report, who corrects the information, and what is left out?

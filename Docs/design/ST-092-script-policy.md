@@ -1,7 +1,7 @@
 # ST-092: customer pages run only our own scripts
 
 Launch item B6; security S-47 (ST-053 slice f); DEC-059; ReqSec/05 web hardening; ARC-07.1. Status: **draft, before its
-reviews.** §3 waits for the owner, as it changes what DEC-059 was built on.
+reviews.** The owner chose A in §3 on 2026-12-26 (DEC-094).
 
 ## 1. The gap
 
@@ -45,7 +45,7 @@ the same 5-minute cache in both, so the API gets no more requests. Going back to
 | Cost | The home page takes about 10 ms longer, and one server gives a quarter as many of them | A second address, a second sign-in | Each page's scripts hold its own data, so each response would need its own list: a server of our own in front of Next.js |
 | Needs | Nothing | The final domain | A piece we would have to look after |
 
-**Recommended: A.** Even then one server gives twice as many home pages a second as shop pages, so the home page doesn't become
+**A, chosen by the owner (DEC-094).** Even then one server gives twice as many home pages a second as shop pages, so the home page doesn't become
 the limit, and 10 ms can't be noticed beside a phone's network.
 
 It departs from ARC-07.1, by which pages are stored for five minutes, and from the reason given in DEC-059 (speed). The answers
