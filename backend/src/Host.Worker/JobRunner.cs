@@ -195,7 +195,12 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
     internal static string StoredErrorOf(Exception exception)
     {
         var text = LogRedactor.Redact(LogRedactor.MessageTextOf(exception));
-        return text.Length <= MaxStoredErrorLength ? text : text[..MaxStoredErrorLength];
+        if (text.Length <= MaxStoredErrorLength) return text;
+        // Never half of a character written as two (an emoji): Postgres refuses the lone half.
+        var length = char.IsHighSurrogate(text[MaxStoredErrorLength - 1])
+            ? MaxStoredErrorLength - 1
+            : MaxStoredErrorLength;
+        return text[..length];
     }
 
     private Task RecordAttemptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LeasedJob job,

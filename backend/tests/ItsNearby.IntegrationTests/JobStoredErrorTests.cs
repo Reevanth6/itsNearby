@@ -42,6 +42,17 @@ public sealed class JobStoredErrorTests
         var stored = JobRunner.StoredErrorOf(new InvalidOperationException(new string('x', length)));
 
         Assert.Equal(storedLength, stored.Length);
-        Assert.Equal(JobRunner.MaxStoredErrorLength, 1000);
+    }
+
+    [Fact]
+    public void The_cut_never_leaves_half_of_a_character_written_as_two()
+    {
+        // An emoji is two UTF-16 units; the first of them falls on the last place kept.
+        var message = new string('x', JobRunner.MaxStoredErrorLength - 1) + "😀 and more";
+
+        var stored = JobRunner.StoredErrorOf(new InvalidOperationException(message));
+
+        Assert.Equal(1000, JobRunner.MaxStoredErrorLength);
+        Assert.Equal(new string('x', 999), stored);
     }
 }

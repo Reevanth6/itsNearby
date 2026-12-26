@@ -42,7 +42,8 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
     /// A person's page by id, for a link from a business. Audited like a look-up, and committed before the answer
     /// (security scan 2026-12-26): whose page an admin read leaves a trace whichever way they reached it. Not counted
     /// in the look-up limit, which is against trying phone numbers: an id comes from a business the admin already
-    /// sees.
+    /// sees. Audited whatever the answer, as a look-up is (<see cref="FindAsync"/>): the row says the admin asked
+    /// for this person's page, also when there is no such person or they may not be shown it.
     /// </summary>
     public async Task<Outcome<StaffUserDto>> GetAsync(Guid caller, Guid userId, CancellationToken ct)
     {
