@@ -44,7 +44,8 @@ asks "This can't be undone", then the code, then the request.
 **After it** the browser goes to `/{locale}/account/deleted`, which reads no session and asks nobody to sign in (A-7): "Your account
 is being deleted", because the worker does it seconds later. Then the page signs out, and clears the last area, the saved places
 and the recent searches of this browser (S-9). When the answer is lost, the page reads the requests again: 401 means that it is
-done. Another tab that meets 401 in the middle goes to the same page.
+done. As built, another tab doesn't go there: it hears that this browser signed out (DEC-009) and shows "Sign in to see your data",
+as a 401 alone may also mean "signed out of all devices", and the page must not say that an account is gone when it isn't.
 
 ## 3. The API
 
@@ -139,6 +140,14 @@ The lawyer reads the words before the public launch (C1, C5).
    - the code's sheet says where the code went and the one thing it does;
    - the question's main button is "Keep my account"; the other sends the code;
    - then "Your account is being deleted", with the way home.
+
+   As built (2026-12-26): `components/account/`; the code's steps are the sign-in's own (`useOneTimeCode`, `CodeStep`), and its sheet
+   the sign-in's (`Sheet`). A code that worked is kept for a retry while its request fails, so nobody waits for a second one. The
+   focus goes to "Preparing your file" when the button that asked for it is gone.
+
+   UX review (2026-12-26, against the drawing, at 320 and 390 px, light and dark, axe on the page and each sheet): the question is a
+   sheet like the code's, not a bordered box (fixed); "What stays" keeps the arrow that says it opens (fixed); the menu's link is as
+   large as its neighbours (fixed). Open: the words need the lawyer (C1, C5), and Kannada its native speaker (ST-106).
 
 For ST-086: both new reads, `data-exports/{id}`, the blockers' shape, the challenge's purpose. "Offer a transfer first" (SCR-MC-17)
 waits for ST-102.

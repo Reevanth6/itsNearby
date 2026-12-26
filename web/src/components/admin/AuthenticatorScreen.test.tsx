@@ -10,15 +10,16 @@ import type { CodeOutcome, EnrolOutcome } from "@/lib/staff-factor";
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,
   restoreSession: vi.fn(() => Promise.resolve()),
-  startStepUp: vi.fn<(mobile: string, locale: string) => Promise<Challenge>>(),
+}));
+const stepUp = vi.hoisted(() => ({
+  startStepUp: vi.fn<(purpose: string, locale: string, mobile?: string) => Promise<Challenge>>(),
   grantStepUp: vi.fn<(challengeId: string, code: string, purpose: string) => Promise<string>>(),
 }));
+vi.mock("@/lib/step-up", () => stepUp);
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ApiError: (await importOriginal<typeof import("@/lib/auth")>()).ApiError,
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
-  startStepUp: auth.startStepUp,
-  grantStepUp: auth.grantStepUp,
 }));
 
 const factor = vi.hoisted(() => ({
@@ -61,8 +62,7 @@ beforeEach(() => {
   navigation.replace.mockReset();
   navigation.params = new URLSearchParams("returnTo=/admin/zero-results");
   Object.values(factor).forEach((mock) => mock.mockReset());
-  auth.startStepUp.mockReset();
-  auth.grantStepUp.mockReset();
+  Object.values(stepUp).forEach((mock) => mock.mockReset());
 });
 
 describe("the code prompt", () => {

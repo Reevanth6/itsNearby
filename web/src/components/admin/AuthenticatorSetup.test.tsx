@@ -8,14 +8,11 @@ import { AuthenticatorSetup } from "./AuthenticatorSetup";
 // ST-091 (design §4, security review S-1, S-3): the set-up code and a WhatsApp step-up come first;
 // the key is shown once, as a QR code and as text; the app's first code finishes the set-up.
 
-const auth = vi.hoisted(() => ({
-  startStepUp: vi.fn<(mobile: string, locale: string) => Promise<Challenge>>(),
+const stepUp = vi.hoisted(() => ({
+  startStepUp: vi.fn<(purpose: string, locale: string, mobile?: string) => Promise<Challenge>>(),
   grantStepUp: vi.fn<(challengeId: string, code: string, purpose: string) => Promise<string>>(),
 }));
-vi.mock("@/lib/auth", async (importOriginal) => ({
-  ApiError: (await importOriginal<typeof import("@/lib/auth")>()).ApiError,
-  ...auth,
-}));
+vi.mock("@/lib/step-up", () => stepUp);
 
 const factor = vi.hoisted(() => ({
   confirm: vi.fn<(code: string) => Promise<CodeOutcome>>(),
@@ -51,7 +48,7 @@ async function typeCode(label: string, button: string, code = "123456") {
 }
 
 beforeEach(() => {
-  Object.values(auth).forEach((mock) => mock.mockReset());
+  Object.values(stepUp).forEach((mock) => mock.mockReset());
   Object.values(factor).forEach((mock) => mock.mockReset());
   onVerified.mockReset();
   render(<AuthenticatorSetup onVerified={onVerified} />);
@@ -59,16 +56,16 @@ beforeEach(() => {
 
 describe("setting up an authenticator app", () => {
   it("goes from the set-up and WhatsApp codes to the key, and finishes with a code", async () => {
-    auth.startStepUp.mockResolvedValueOnce(challenge);
-    auth.grantStepUp.mockResolvedValueOnce("step-token");
+    stepUp.startStepUp.mockResolvedValueOnce(challenge);
+    stepUp.grantStepUp.mockResolvedValueOnce("step-token");
     factor.enrol.mockResolvedValueOnce({ status: "started", enrolment });
     factor.confirm.mockResolvedValueOnce({ status: "verified" });
 
     await startWith();
-    expect(auth.startStepUp).toHaveBeenCalledWith("9999900001", "en", "ADMIN_ACTION");
+    expect(stepUp.startStepUp).toHaveBeenCalledWith("ADMIN_ACTION", "en", "9999900001");
     expect(screen.getByText("We sent a WhatsApp code to +91******0001.")).toBeVisible();
     await typeCode("WhatsApp code", "Continue", "654321");
-    expect(auth.grantStepUp).toHaveBeenCalledWith("step-1", "654321", "ADMIN_ACTION");
+    expect(stepUp.grantStepUp).toHaveBeenCalledWith("step-1", "654321", "ADMIN_ACTION");
     expect(factor.enrol).toHaveBeenCalledWith("abcd efgh", "step-token");
 
     expect(screen.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
@@ -79,8 +76,8 @@ describe("setting up an authenticator app", () => {
   });
 
   it("keeps the step until a wrong first code is corrected", async () => {
-    auth.startStepUp.mockResolvedValueOnce(challenge);
-    auth.grantStepUp.mockResolvedValueOnce("step-token");
+    stepUp.startStepUp.mockResolvedValueOnce(challenge);
+    stepUp.grantStepUp.mockResolvedValueOnce("step-token");
     factor.enrol.mockResolvedValueOnce({
       status: "started",
       enrolment: { secret: "", otpauthUri: "x" },
@@ -101,8 +98,8 @@ describe("setting up an authenticator app", () => {
   ] as const)(
     "goes back to the start, saying why, when set-up is refused (%s)",
     async (status, message) => {
-      auth.startStepUp.mockResolvedValueOnce(challenge);
-      auth.grantStepUp.mockResolvedValueOnce("step-token");
+      stepUp.startStepUp.mockResolvedValueOnce(challenge);
+      stepUp.grantStepUp.mockResolvedValueOnce("step-token");
       factor.enrol.mockResolvedValueOnce({ status });
       await startWith();
 
@@ -127,7 +124,7 @@ describe("setting up an authenticator app", () => {
     [new ApiError(500, "internal", null), `We couldn't reach ${BRAND_NAME}.`],
     [new TypeError("boom"), `We couldn't reach ${BRAND_NAME}.`],
   ])("explains a refused WhatsApp step (%s)", async (error, message) => {
-    auth.startStepUp.mockRejectedValueOnce(error);
+    stepUp.startStepUp.mockRejectedValueOnce(error);
 
     await startWith();
 
@@ -136,8 +133,8 @@ describe("setting up an authenticator app", () => {
   });
 
   it("explains a refused WhatsApp code and stays on that step", async () => {
-    auth.startStepUp.mockResolvedValueOnce(challenge);
-    auth.grantStepUp.mockRejectedValueOnce(new ApiError(401, "otp_expired", null));
+    stepUp.startStepUp.mockResolvedValueOnce(challenge);
+    stepUp.grantStepUp.mockRejectedValueOnce(new ApiError(401, "otp_expired", null));
     await startWith();
 
     await typeCode("WhatsApp code", "Continue");
@@ -154,7 +151,7 @@ describe("setting up an authenticator app", () => {
   });
 
   it("moves focus to each step's heading and starts again keeping the set-up code", async () => {
-    auth.startStepUp.mockResolvedValueOnce(challenge);
+    stepUp.startStepUp.mockResolvedValueOnce(challenge);
     await startWith();
 
     expect(screen.getByRole("heading", { name: "Enter the WhatsApp code" })).toHaveFocus();
@@ -173,8 +170,8 @@ describe("setting up an authenticator app", () => {
       works ? Promise.resolve() : Promise.reject(new Error("denied")),
     );
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    auth.startStepUp.mockResolvedValueOnce(challenge);
-    auth.grantStepUp.mockResolvedValueOnce("step-token");
+    stepUp.startStepUp.mockResolvedValueOnce(challenge);
+    stepUp.grantStepUp.mockResolvedValueOnce("step-token");
     factor.enrol.mockResolvedValueOnce({ status: "started", enrolment });
     await startWith();
     await typeCode("WhatsApp code", "Continue");

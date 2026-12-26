@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { grantStepUp, startStepUp } from "@/lib/auth";
 import { confirm, enrol, type Enrolment } from "@/lib/staff-factor";
+import { grantStepUp, startStepUp } from "@/lib/step-up";
 import { CodeForm } from "./CodeForm";
 import { FACTOR_MESSAGES, stepUpMessage } from "./factor-messages";
 import { QrCode } from "./QrCode";
@@ -108,7 +108,7 @@ function StartForm({ message, initialCode, onStarted }: StartFormProps) {
     event.preventDefault();
     setIsSending(true);
     try {
-      const challenge = await startStepUp(mobile, "en", "ADMIN_ACTION");
+      const challenge = await startStepUp("ADMIN_ACTION", "en", mobile);
       onStarted(challenge.challengeId, challenge.maskedPhone, enrolmentCode);
     } catch (failure) {
       setError(stepUpMessage(failure));

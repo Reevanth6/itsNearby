@@ -1958,6 +1958,12 @@ Remove a story's section once its items are done.
   (`PersonalDataPartException`, S-10). To see more, run the part locally on a copy of the case; don't add the inner error.
 - **Deploy the API before the worker with migration 0076:** an API of the release before answers 404 for a file the new worker
   sealed, until it is replaced too (architect hook, 2026-12-26). No environment has a file yet.
+- **The page** (slice 2, `st-115-s2-page`): "Your data" at `/{locale}/account`. Step-up calls live in `lib/step-up.ts` now, not in
+  `auth.ts`; a new use passes its purpose first, and no number. `useCodeSheet` gives any page a code for one thing.
+- **What the page says about deletion is `copy-account.ts`**, one line for each fact. A change of a retention, of
+  `OwnerDataScrub` or of `ClosureOutcomes` changes its line too; an outcome the page doesn't know is shown as a page that can't be
+  read, never guessed.
+- **A new page goes into both lists of pages**, `web/src/lib/faults/pages.ts` and the API's `ClientErrorRules.Pages`.
 - **To do, after one release (ST-116):** a migration that drops `identity.data_exports.content`, and `ClearContent` in `DataFileDownload` with
   it. Until then a file of the release before is still served in the clear for its 7 days.
 

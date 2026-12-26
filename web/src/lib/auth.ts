@@ -107,6 +107,9 @@ function tabChannel(): BroadcastChannel | null {
 
 // --- browser storage: conveniences only, never the session itself -----------------------------
 
+/** Names this browser to the per-device limits (DB-01.1). */
+export const deviceHeader = () => ({ "X-Device-Id": deviceId() });
+
 /** A random id per browser for the per-device OTP limits (DB-01.1); in memory if storage fails. */
 function deviceId(): string {
   try {
@@ -146,6 +149,8 @@ type CallOptions = {
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Longer than `API_TIMEOUT_MS`, for a big answer. */
+  timeoutMs?: number;
 };
 
 /**
@@ -158,6 +163,7 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
   const headers: Record<string, string> = { ...options.headers };
   // Only with a body: logout reads an optional JSON body; an empty one with this header is 400.
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const timeout = timeoutSignal(options.timeoutMs ?? API_TIMEOUT_MS);
   let response: Response;
   try {
     response = await apiFetch(`${apiBaseUrl()}${path}`, {
@@ -165,10 +171,7 @@ async function call(path: string, options: CallOptions = {}): Promise<Response> 
       credentials: "include",
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal:
-        options.signal === undefined
-          ? timeoutSignal(API_TIMEOUT_MS)
-          : firstSignal([options.signal, timeoutSignal(API_TIMEOUT_MS)]),
+      signal: options.signal === undefined ? timeout : firstSignal([options.signal, timeout]),
     });
   } catch {
     // Unreachable, or timed out: either way the user should check the connection and retry.
@@ -196,8 +199,12 @@ async function withToken(
 }
 
 /** A signed-in GET; an ApiError as for every call, 401 `unauthenticated` when signed out. */
-export function getWithSession(path: string, guard?: CallGuard): Promise<Response> {
-  return withToken(path, { method: "GET" }, guard);
+export function getWithSession(
+  path: string,
+  guard?: CallGuard,
+  options: Pick<CallOptions, "headers" | "timeoutMs"> = {},
+): Promise<Response> {
+  return withToken(path, { ...options, method: "GET" }, guard);
 }
 
 /**
@@ -239,43 +246,12 @@ const INVALID_STATE = "invalid_state_transition";
 const stateRefusalListeners = new Set<(path: string) => void>();
 
 /**
- * Told, with its path, when a signed-in change is refused for the state of what it is about:
- * someone changed that
- * state since the page was read, such as staff suspending a business (ST-081 security review).
+ * Told, with its path, when a signed-in change is refused for the state of what it is about: someone
+ * changed that since the page was read, such as staff suspending a business (ST-081 security review).
  */
 export function onStateRefusal(listener: (path: string) => void): () => void {
   stateRefusalListeners.add(listener);
   return () => stateRefusalListeners.delete(listener);
-}
-
-/** The purposes a step-up grant is asked for (API-10.6); the API checks each action's own. */
-export type StepUpPurpose = "ADMIN_ACTION";
-
-/**
- * API-10.1 with STEP_UP: a code to the signed-in user's own phone, +91 and the 10 digits typed. It
- * unlocks `purpose` and nothing else (ST-115).
- */
-export async function startStepUp(
-  mobile: string,
-  locale: Locale,
-  purpose: StepUpPurpose,
-): Promise<Challenge> {
-  const response = await withToken("/v1/auth/otp/challenges", {
-    body: { phone: `+91${mobile}`, purpose: "STEP_UP", stepUpPurpose: purpose, locale },
-    headers: { "X-Device-Id": deviceId() },
-  });
-  return (await response.json()) as Challenge;
-}
-
-/** API-10.6: the code confirms it's the user; the token goes with one action, within minutes. */
-export async function grantStepUp(
-  challengeId: string,
-  code: string,
-  purpose: StepUpPurpose,
-): Promise<string> {
-  const response = await withToken("/v1/auth/step-up", { body: { challengeId, code, purpose } });
-  const { stepUpToken } = (await response.json()) as { stepUpToken: string };
-  return stepUpToken;
 }
 
 /** API-10.1: send a sign-in code to +91 and the 10 digits. */

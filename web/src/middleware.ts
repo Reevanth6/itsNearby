@@ -77,6 +77,7 @@ export const config = {
     "/c/:path*",
     "/legal/:path*",
     "/grievance",
+    "/account/:path*",
     "/kn",
     "/kn/:path*",
     // In any letter case: next.config's `headers()` matches paths without regard to case, so a

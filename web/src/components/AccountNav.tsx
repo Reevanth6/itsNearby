@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ConfirmSheet } from "@/components/provider/ConfirmSheet";
 import { SignInLink } from "@/components/signin/SignInLink";
@@ -8,7 +9,7 @@ import { t, type Locale } from "@/lib/i18n";
 
 /**
  * The header's "Sign in" for guests (back to this page afterwards); once signed in, "Account" with
- * "Sign out" and "Sign out of all devices", which asks first (DEC-060 item 6).
+ * "Your data" (ST-115), "Sign out" and "Sign out of all devices", which asks first (DEC-060 item 6).
  */
 export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: string }) {
   const session = useSession();
@@ -42,6 +43,7 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
   return (
     <>
       <AccountMenu label={t(locale, "nav.account")}>
+        <Link href={`/${locale}/account`}>{t(locale, "nav.yourData")}</Link>
         <button type="button" onClick={() => void signOut()}>
           {t(locale, "nav.signOut")}
         </button>

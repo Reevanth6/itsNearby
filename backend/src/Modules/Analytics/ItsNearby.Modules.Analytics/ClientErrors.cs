@@ -85,7 +85,8 @@ public static partial class ClientErrorRules
         "/provider/b/[businessId]/branches/[branchId]/standee",
         "/provider/b/[businessId]/branches/[branchId]/status",
         "/provider/b/[businessId]/branches/new", "/provider/b/[businessId]/profile", "/provider/claims/[claimId]",
-        "/provider/onboarding", "/[locale]", "/[locale]/b/[branchPath]", "/[locale]/b/[branchPath]/o/[offerPath]",
+        "/provider/onboarding", "/[locale]", "/[locale]/account", "/[locale]/account/deleted",
+        "/[locale]/b/[branchPath]", "/[locale]/b/[branchPath]/o/[offerPath]",
         "/[locale]/b/[branchPath]/offers", "/[locale]/c/[categorySlug]", "/[locale]/c/[categorySlug]/[localitySlug]",
         "/[locale]/categories", "/[locale]/grievance", "/[locale]/legal/grievance-officer", "/[locale]/legal/privacy",
         "/[locale]/legal/terms", "/[locale]/search", "/[locale]/signin");

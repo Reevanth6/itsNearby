@@ -1,22 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { SignInForm } from "@/app/[locale]/signin/SignInForm";
-import { BrandLogo } from "@/components/BrandLogo";
-import { Icon } from "@/components/Icon";
 import { t, type Locale } from "@/lib/i18n";
 import { loadPage } from "@/lib/navigate";
 import { safeReturnTo } from "@/lib/returnTo";
+import { Sheet } from "./Sheet";
 
 export type SignInRequest = {
   /** Where to go once signed in, its action included (ADR-12). */
@@ -52,53 +42,18 @@ export function SignInSheetHost({ locale, children }: { locale: Locale; children
     <OpenSignIn value={open}>
       {children}
       {request !== null && (
-        <Sheet locale={locale} request={request} onClose={() => setRequest(null)} />
+        <Sheet
+          title={request.title}
+          closeLabel={t(locale, "signin.close")}
+          onClose={() => setRequest(null)}
+        >
+          <SignInForm
+            locale={locale}
+            onSignedIn={() => loadPage(safeReturnTo(request.returnTo, locale))}
+            onBrowse={() => setRequest(null)}
+          />
+        </Sheet>
       )}
     </OpenSignIn>
-  );
-}
-
-type SheetProps = { locale: Locale; request: SignInRequest; onClose: () => void };
-
-/** A native modal, so focus stays in it, Esc closes it and focus goes back to the link. */
-function Sheet({ locale, request, onClose }: SheetProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    // Rendered with the effect's component, so the ref is set.
-    const element = dialog.current as HTMLDialogElement;
-    // The link just tapped, or the page itself where a tap gives no focus (Safari).
-    const opener = document.activeElement as HTMLElement;
-    element.showModal();
-    return () => {
-      element.close();
-      // By hand: React has taken the dialog out by now, so the browser no longer does it.
-      opener.focus();
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={dialog}
-      className="signin-sheet"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <div className="signin-sheet-top">
-        <BrandLogo />
-        <button type="button" aria-label={t(locale, "signin.close")} onClick={onClose}>
-          <Icon name="close" />
-        </button>
-      </div>
-      <h2 id={titleId}>{request.title}</h2>
-      <SignInForm
-        locale={locale}
-        onSignedIn={() => loadPage(safeReturnTo(request.returnTo, locale))}
-        onBrowse={onClose}
-      />
-    </dialog>
   );
 }

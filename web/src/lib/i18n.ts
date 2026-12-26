@@ -1,6 +1,7 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
 import { BRAND_NAME } from "./brand";
+import { englishAccount, kannadaAccount } from "./copy-account";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishStay, kannadaStay } from "./copy-stay";
@@ -168,6 +169,7 @@ const english = {
   "nav.signOutEverywhere.confirm": "Sign out everywhere",
   "nav.signOutEverywhere.cancel": "Cancel",
   "nav.account": "Account",
+  "nav.yourData": "Your data",
   "signin.title": "Sign in",
   "signin.toCall": "Sign in to call {name}",
   "signin.forDirections": "Sign in for directions to {name}",
@@ -206,6 +208,7 @@ const english = {
   "fault.text": "We couldn't show this page. The fault is ours, not yours.",
   "fault.unsaved": "Changes you hadn't saved may be lost.",
   "fault.home": "Go to the home page",
+  ...englishAccount,
   ...englishOffers,
   ...englishStay,
   ...englishProfile,
@@ -369,6 +372,7 @@ const kannada: Record<CopyKey, string> = {
   "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
   "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "nav.account": "ಖಾತೆ",
+  "nav.yourData": english["nav.yourData"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.toCall": "{name} ಗೆ ಕರೆ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.forDirections": "{name} ಗೆ ದಾರಿ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -409,6 +413,7 @@ const kannada: Record<CopyKey, string> = {
   "fault.text": "ಈ ಪುಟವನ್ನು ತೋರಿಸಲಾಗಲಿಲ್ಲ. ತಪ್ಪು ನಮ್ಮದು, ನಿಮ್ಮದಲ್ಲ.",
   "fault.unsaved": "ನೀವು ಉಳಿಸದ ಬದಲಾವಣೆಗಳು ಕಳೆದುಹೋಗಿರಬಹುದು.",
   "fault.home": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ",
+  ...kannadaAccount,
   ...kannadaOffers,
   ...kannadaStay,
   ...kannadaProfile,

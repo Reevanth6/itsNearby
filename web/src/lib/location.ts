@@ -235,6 +235,9 @@ export function removePlace(id: string): void {
   update({ ...current, savedPlaces: current.savedPlaces.filter((place) => place.id !== id) });
 }
 
+/** Nothing chosen and no saved place: as on a browser never used before. */
+export const forgetLocation = (): void => update(NOTHING);
+
 function update(next: StoredLocation): void {
   stored = next;
   const persisted = {

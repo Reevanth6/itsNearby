@@ -34,6 +34,8 @@ export const PAGES = [
   "/provider/claims/[claimId]",
   "/provider/onboarding",
   "/[locale]",
+  "/[locale]/account",
+  "/[locale]/account/deleted",
   "/[locale]/b/[branchPath]",
   "/[locale]/b/[branchPath]/o/[offerPath]",
   "/[locale]/b/[branchPath]/offers",

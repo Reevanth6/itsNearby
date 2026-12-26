@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // API-10.1 with STEP_UP and API-10.6 (ST-091): staff confirm it's them with a WhatsApp code before
-// an admin action; the token goes with that action. Apart from auth.test.ts, which is past the file
-// size limit.
+// an admin action, and people before their file or the end of their account (ST-115); the token goes
+// with that action.
 type Auth = typeof import("./auth");
+type StepUp = typeof import("./step-up");
 
 const MINUTE = 60_000;
 
 let auth: Auth;
+let stepUp: StepUp;
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
 function json(body: unknown, status = 200): Response {
@@ -49,6 +51,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", fetchMock);
   vi.resetModules();
   auth = await import("./auth");
+  stepUp = await import("./step-up");
 });
 
 afterEach(() => {
@@ -61,7 +64,7 @@ describe("step-up (API-10.6)", () => {
     const created = { challengeId: "step-1", maskedPhone: "+91******0001", resendAvailableAt: "" };
     fetchMock.mockResolvedValueOnce(json(created, 202));
 
-    expect(await auth.startStepUp("9999900001", "en", "ADMIN_ACTION")).toEqual(created);
+    expect(await stepUp.startStepUp("ADMIN_ACTION", "en", "9999900001")).toEqual(created);
     const { url, init } = requestAt(1);
     expect(url).toMatch(/\/v1\/auth\/otp\/challenges$/);
     expect(JSON.parse(init.body as string)).toEqual({
@@ -71,13 +74,27 @@ describe("step-up (API-10.6)", () => {
       locale: "en",
     });
     expect(init.headers).toMatchObject({ Authorization: "Bearer access-1" });
+    expect((init.headers as Record<string, string>)["X-Device-Id"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("leaves the number out, so the code goes to the account's own phone (ST-115)", async () => {
+    await signIn();
+    fetchMock.mockResolvedValueOnce(json({ challengeId: "step-1" }, 202));
+
+    await stepUp.startStepUp("DATA_EXPORT", "en");
+
+    expect(JSON.parse(requestAt(1).init.body as string)).toEqual({
+      purpose: "STEP_UP",
+      stepUpPurpose: "DATA_EXPORT",
+      locale: "en",
+    });
   });
 
   it("turns the WhatsApp code into a token for the purpose asked", async () => {
     await signIn();
     fetchMock.mockResolvedValueOnce(json({ stepUpToken: "step-token", expiresAt: "" }));
 
-    expect(await auth.grantStepUp("step-1", "654321", "ADMIN_ACTION")).toBe("step-token");
+    expect(await stepUp.grantStepUp("step-1", "654321", "ADMIN_ACTION")).toBe("step-token");
     const { url, init } = requestAt(1);
     expect(url).toMatch(/\/v1\/auth\/step-up$/);
     expect(JSON.parse(init.body as string)).toEqual({

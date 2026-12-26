@@ -128,6 +128,15 @@ describe("the Account menu (ST-097d)", () => {
     );
   });
 
+  it("leads to the person's data (ST-115)", () => {
+    fireEvent.click(account());
+
+    const link = screen.getByRole("link", { name: "Your data" });
+    expect(link).toHaveAttribute("href", "/en/account");
+    fireEvent.click(link);
+    expect(account()).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("shows its choices with a tap and hides them with the next", () => {
     expect(signOut()).toBeNull();
     expect(account()).toHaveAttribute("aria-expanded", "false");
