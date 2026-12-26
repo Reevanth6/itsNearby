@@ -5,24 +5,28 @@ import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../claim/claim_screen.dart';
+import 'shop_report_rows.dart';
 import 'today_rules.dart';
 import 'today_text.dart';
 
-/// SCR-MP-01's "Needs your attention ({count})" (AC-m1.6, AC-m1.7), in the web's order: the rows
-/// to fix (the count), then a claim waiting on the caller, then "Recently ended", which the
-/// heading doesn't count (web N6). The claim row opens SCR-MP-03 (m3a). "Add opening hours" and a
-/// waiting location are information only; a row that opens the web says so to TalkBack.
+/// SCR-MP-01's "Needs your attention ({count})" (AC-m1.6, AC-m1.7), in the web's order: what
+/// customers say is wrong (ST-071) and the rows to fix, then a claim waiting on the caller (all of
+/// them in the count), then "Recently ended", which the heading doesn't count (web N6). The claim
+/// row opens SCR-MP-03 (m3a). "Add opening hours" and a waiting location are information only; a
+/// row that opens the web says so to TalkBack.
 class AttentionList extends StatelessWidget {
   const AttentionList({
     super.key,
     required this.business,
     required this.branches,
+    required this.reports,
     required this.verification,
     required this.now,
   });
 
   final MyBusiness business;
   final List<BranchSummary> branches;
+  final List<BranchReport> reports;
   final Verification verification;
   final DateTime now;
 
@@ -36,7 +40,7 @@ class AttentionList extends StatelessWidget {
       _ => null,
     };
     final recentlyEnded = recentlyEndedOf(branches, now);
-    final count = items.length + (claimInfo == null ? 0 : 1);
+    final count = reports.length + items.length + (claimInfo == null ? 0 : 1);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,6 +53,13 @@ class AttentionList extends StatelessWidget {
           ),
         ),
         if (count == 0) Text(strings.mpTodayAttentionNone),
+        for (final shown in reports)
+          ShopReportRow(
+            key: ValueKey(shown.report.id),
+            businessId: business.id,
+            shown: shown,
+            now: now,
+          ),
         for (final item in items) _itemRow(context, strings, item, languageCode),
         if (claimInfo != null)
           ListTile(

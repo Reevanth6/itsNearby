@@ -167,7 +167,7 @@ public sealed class RequestLimitTests
         Assert.Equal(
             [
                 // Staff only, behind the second factor; branch-contacts shows shops' numbers to be checked, and a report
-                // what people said, never who (ST-071).
+                // shows what people said, never who said it (ST-071).
                 "/v1/admin/branch-contacts",
                 "/v1/admin/branch-contacts/{branchId:guid}",
                 "/v1/admin/branch-locations",
