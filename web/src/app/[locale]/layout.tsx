@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { FaultWatch } from "@/components/faults/FaultWatch";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { SignInSheetHost } from "@/components/signin/SignInSheet";
 import { isLocale, t } from "@/lib/i18n";
-import { offeredLocales } from "@/lib/offered-locales";
 import "../globals.css";
 
 type LocaleLayoutProps = {
@@ -13,13 +11,11 @@ type LocaleLayoutProps = {
   params: Promise<{ locale: string }>;
 };
 
-// Only the offered languages exist: any other is a 404 at the router, before layout code runs.
-export const dynamicParams = false;
-
-// Pre-render each offered language's tree (ARC-07.1, ST-096).
-export function generateStaticParams() {
-  return offeredLocales().map((locale) => ({ locale }));
-}
+// Every page is rendered per request, so its scripts carry the nonce of the policy the middleware sets
+// on that response (ST-092 design §4, DEC-094); a stored page would have none. Said here, so that a
+// page that names its addresses (`generateStaticParams`) isn't stored either. What the API answered
+// stays stored, as each read names its own time.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -33,10 +29,11 @@ export async function generateMetadata({
 }
 
 // Root layout for customer pages. The page language follows the route so screen readers and browsers
-// use Kannada on /kn (BUG-001, WCAG 2.1 AA 3.1.1, D013).
+// use Kannada on /kn (BUG-001, WCAG 2.1 AA 3.1.1, D013). A first part that is no language
+// (/admin/typo) is drawn in English, for the page that says so: a throw here would be a blank page.
 export default async function LocaleLayout({ children, params }: LocaleLayoutProps) {
-  const { locale } = await params;
-  if (!isLocale(locale)) notFound();
+  const { locale: asked } = await params;
+  const locale = isLocale(asked) ? asked : "en";
 
   return (
     <html lang={locale}>

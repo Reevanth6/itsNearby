@@ -1651,3 +1651,11 @@ developer got wrong, and the check that would have caught it.
   in to call)*
 - **What one caller isn't given is null, not absent.** Check: before a rule reads a field, find who fills it and for whom.
   *(BUG-035: `PrimaryPhone` isn't read for a guest, so "has a phone" from it would have been no for every shop)*
+- **A list that must agree with another list is one list, or fails closed.** Check: for each pair (a matcher and an exclusion, a
+  policy here and one there), ask what a new entry gets when only one is changed. *(design review of ST-092, 2026-12-26: files and
+  other letter cases would have had no policy at all)*
+- **What a router setting refused by itself is refused somewhere else when the setting goes.** Check: before removing
+  `dynamicParams`, a matcher or a guard, open the addresses it refused, and read the status, not only the words. *(ST-092: once
+  no page was stored, `/fr/search` said "can't find this page" with a 200, as its frame had already gone)*
+- **A test that something doesn't happen has a control where it does.** Check: the same steps with the one thing changed that
+  should let it happen. *(design review of ST-092: "the injected script doesn't run" also passes when nothing was injected)*

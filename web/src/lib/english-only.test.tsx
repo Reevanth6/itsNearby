@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { generateStaticParams } from "@/app/[locale]/layout";
 import { browserLocale, ProviderLocaleProvider } from "@/components/provider/ProviderLocale";
 import { LanguageSwitch } from "@/components/provider/ProviderParts";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -9,10 +8,10 @@ import type { Session } from "@/lib/auth";
 import { isKannadaOffered, isOfferedLocale, offeredLocales } from "@/lib/offered-locales";
 import { pageAlternates } from "@/lib/site";
 import { urlsetXml } from "@/lib/sitemap-xml";
-import { config, middleware } from "@/middleware";
+import { middleware } from "@/middleware";
 import { BRAND_NAME } from "./brand";
 
-// ST-096 (DEC-071): what ships. English is the only language linked, redirected to, pre-rendered
+// ST-096 (DEC-071): what ships. English is the only language linked, redirected to
 // and indexed, and an old Kannada link opens its English page. The other tests offer both
 // languages.
 
@@ -51,10 +50,6 @@ describe("the languages offered", () => {
     vi.stubEnv("NEXT_PUBLIC_LANGUAGES", "en,kn");
     expect(offeredLocales()).toEqual(["en", "kn"]);
   });
-
-  it("pre-renders English alone, so /kn doesn't exist at the router", () => {
-    expect(generateStaticParams()).toEqual([{ locale: "en" }]);
-  });
 });
 
 describe("a Kannada address", () => {
@@ -76,10 +71,6 @@ describe("a Kannada address", () => {
       expect(new URL(get(path).headers.get("location")!).host).toBe("itsnearby.example");
     },
   );
-
-  it("the middleware runs on every one of them", () => {
-    expect(config.matcher).toEqual(expect.arrayContaining(["/kn", "/kn/:path*"]));
-  });
 
   it("a Kannada browser is sent to English", () => {
     expect(new URL(get("/").headers.get("location")!).pathname).toBe("/en");

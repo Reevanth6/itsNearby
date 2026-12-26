@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { needsKannada } from "./languages";
+import { expect, test } from "./watched";
 
 // ST-022 (SCR-MC-12, DEC-011). The e2e server has no API (playwright.config.ts), so the category
 // pages show that they couldn't load; the unit tests cover the lists themselves.

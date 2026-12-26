@@ -41,8 +41,14 @@ results is the same in both.
 nothing is stored: today the home page as it was last drawn hides that for five minutes, and afterwards each view asks the API
 again and waits up to 5 seconds before it shows its "couldn't load" state, as every other page does already.
 
-**A tap on the logo** is instant today, as the browser fetches the stored home page ahead of it. A page that isn't stored is
-fetched on the tap. §4.6 says what is done about it, and what it was measured to cost.
+**A tap on the logo** doesn't wait for the network today, as the browser fetches the stored home page ahead of it; a page that
+isn't stored is fetched on the tap. From the tap to the home page, on a phone, median of 10:
+
+| | 4G (60 ms) | A slow network (300 ms) |
+|---|---|---|
+| Today | 0.20 s | 0.20 s |
+| Fetched once the finger lands | 0.33 s | 0.96 s |
+| Fetched ahead (§4.6) | 0.22 s | 0.21 s |
 
 ## 3. The choice
 
@@ -73,11 +79,13 @@ from the API are still stored; only the page around them is made again.
    everything else is a page. Exact names, so that `/api/other` is a page that isn't there, with a policy, in any letter case
    (S-45).
 5. **Unknown addresses** get a page of ours, with 404 and a key: `[locale]/[...rest]` for any address, `[locale]/not-found.tsx` for
-   what it shows. That route also catches `/admin/typo` and `/fr`, with a first part that is no language, so the layout draws
-   those in English instead of throwing: a throw in a root layout is a blank page. Each page still refuses a language that isn't
-   one. It looks like the "no longer available" page of a shop: a title, a sentence and a way on.
-6. **The logo's link** asks for the whole home page ahead, once a finger or the pointer is on its way to it, not on every page
-   view: that would draw a home page for each page that anyone opens.
+   what it shows. An address that starts with no language and no console (`/fr/search`, `/Provider`, `/api/other`) is answered from
+   there by the middleware, before any page starts: the search sends its frame first, so its own refusal came with a 200 (found
+   by §6's tests). The route also catches `/admin/typo`, whose first part is no language, so the layout draws that in English
+   instead of throwing: a throw in a root layout is a blank page. It looks like the "no longer available" page of a shop: a title, a sentence and a way on.
+6. **The logo's link fetches the whole home page ahead** (`prefetch`), as Next.js does by itself only for a stored page. The
+   browser keeps it for five minutes: a visit of four pages asked for it once, today and after. So the server makes one more
+   home page a visit, not one a page.
 7. `'unsafe-inline'` stays for **styles**: React writes `style` attributes, and a style can't run code.
 
 ## 5. What to watch
@@ -104,8 +112,8 @@ from the API are still stored; only the page around them is made again.
   `/provider`, `/api/other`; and `/kn` with Kannada offered.
 - **The matcher** is run by Next.js's own code over every file in `web/public`, every route and every page, so a new file that
   isn't on the list fails.
-- Client-side navigation and what the browser fetches ahead; a page that throws (500); the home page with the API slow and with
-  it refusing; ten home pages in a row ask the API once.
+- The logo: one home page fetched ahead, and none on the tap. A page opened six times asks the API once. A page that throws, and
+  the home page with the API refusing, are the older browser tests', which now watch for refusals too.
 
 ## 7. Review (architect and security-privacy, one combined, 2026-12-26: APPROVE WITH CHANGES)
 
