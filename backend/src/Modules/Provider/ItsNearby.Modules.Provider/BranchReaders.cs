@@ -93,7 +93,8 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
                 ? null
                 : new CardLiveStatus(liveStatus.Status, liveStatus.SetAt, liveStatus.ExpiresAt, liveStatus.IsCurrent),
             branch.ManagementStatus, branch.OperationalStatus, branch.LocationType, branch.Slug,
-            batch.PrimaryPhones.GetValueOrDefault(branch.BranchId), branch.IsLocationApproximate);
+            batch.PrimaryPhones.GetValueOrDefault(branch.BranchId), branch.IsLocationApproximate,
+            HasPhone: batch.PrimaryPhones.ContainsKey(branch.BranchId));
     }
 
     /// <summary>
@@ -114,7 +115,7 @@ public sealed class BranchCardReader(IDbConnectionFactory database, ISearchVocab
 
 /// <summary>
 /// What a <see cref="BranchBatch"/> reads: special hours from <see cref="FirstDate"/> to <see cref="LastDate"/>, and
-/// the public primary phones only when <see cref="IncludePrimaryPhones"/> (ST-041, API-21.0).
+/// the numbers of the public primary phones only when <see cref="IncludePrimaryPhones"/> (ST-041, API-21.0).
 /// </summary>
 internal sealed record BranchBatchQuery(
     IReadOnlyCollection<Guid> BranchIds, DateOnly FirstDate, DateOnly LastDate, bool IncludePrimaryPhones = false);
@@ -129,7 +130,7 @@ internal sealed record BranchBatchQuery(
 internal sealed record BranchBatch(
     IReadOnlyList<BranchStatusRow> Branches, ILookup<Guid, WeeklyHoursRow> WeeklyHours,
     ILookup<Guid, SpecialHoursRow> SpecialHours, IReadOnlyDictionary<Guid, LiveStatusRow> LiveStatuses,
-    IReadOnlyDictionary<Guid, string> PrimaryPhones)
+    IReadOnlyDictionary<Guid, string?> PrimaryPhones)
 {
     private const string BranchesSql = """
         SELECT branch_id AS branchId, name, name_kn AS nameKn, business_name AS businessName,
@@ -149,12 +150,11 @@ internal sealed record BranchBatch(
 
         SELECT branch_id AS branchId, status, set_at AS setAt, expires_at AS expiresAt
         FROM provider.branch_live_status WHERE branch_id = ANY(@branchIds);
-        """;
 
-    // ux_branch_primary_contact serves it: at most one primary phone a branch.
-    private const string PrimaryPhonesSql = """
-
-        SELECT branch_id AS branchId, value FROM provider.branch_contacts
+        -- ux_branch_primary_contact serves it: at most one primary phone a branch. A guest's read learns which branches
+        -- have one (BUG-035); the number itself never leaves the database for them (API-21.0).
+        SELECT branch_id AS branchId, CASE WHEN @includePrimaryPhones THEN value END AS value
+        FROM provider.branch_contacts
         WHERE branch_id = ANY(@branchIds) AND kind = 'PHONE' AND is_primary AND is_public;
         """;
 
@@ -162,10 +162,10 @@ internal sealed record BranchBatch(
     public static async Task<BranchBatch> ReadAsync(DbConnection connection, DbTransaction? transaction,
         BranchBatchQuery query, CancellationToken ct)
     {
-        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(
-            query.IncludePrimaryPhones ? BranchesSql + PrimaryPhonesSql : BranchesSql,
+        await using var results = await connection.QueryMultipleAsync(new CommandDefinition(BranchesSql,
             new
             {
+                includePrimaryPhones = query.IncludePrimaryPhones,
                 branchIds = query.BranchIds.ToArray(),
                 firstDate = DayStart(query.FirstDate),
                 lastDate = DayStart(query.LastDate)
@@ -180,10 +180,8 @@ internal sealed record BranchBatch(
                 .ToLookup(row => row.BranchId),
             (await results.ReadAsync<LiveStatusRow>()).Where(row => publicIds.Contains(row.BranchId))
                 .ToDictionary(row => row.BranchId),
-            query.IncludePrimaryPhones
-                ? (await results.ReadAsync<PrimaryPhoneRow>()).Where(row => publicIds.Contains(row.BranchId))
-                    .ToDictionary(row => row.BranchId, row => row.Value)
-                : new Dictionary<Guid, string>());
+            (await results.ReadAsync<PrimaryPhoneRow>()).Where(row => publicIds.Contains(row.BranchId))
+                .ToDictionary(row => row.BranchId, row => row.Value));
     }
 
     public OpeningHours HoursOf(Guid branchId) => new(
@@ -217,5 +215,5 @@ public sealed record BranchStatusRow
     public required string Slug { get; init; }
 }
 
-/// <summary>A branch's public primary phone (ST-041).</summary>
-internal sealed record PrimaryPhoneRow(Guid BranchId, string Value);
+/// <summary>That a branch has a public primary phone, and its number for a caller who may see it (ST-041).</summary>
+internal sealed record PrimaryPhoneRow(Guid BranchId, string? Value);

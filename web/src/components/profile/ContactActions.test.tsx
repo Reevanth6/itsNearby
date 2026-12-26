@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/auth";
@@ -70,6 +70,7 @@ function renderActions(props: Partial<ContactActionsProps> = {}, strict = false)
       returnPath={profilePath}
       locationType="STOREFRONT"
       isPermanentlyClosed={false}
+      hasPhone
       pendingAction={null}
       {...props}
     />
@@ -93,6 +94,24 @@ describe("contact actions for guests (ADR-12, ID-01.1)", () => {
 
     expect(screen.queryAllByRole("link")).toHaveLength(0);
     expect(screen.getByRole("group", { name: "Contact Sharma Hardware" })).toBeInTheDocument();
+  });
+
+  it("asks nobody to sign in for a number the business doesn't have (BUG-035)", () => {
+    auth.session = guest;
+    renderActions({ hasPhone: false });
+
+    const actions = within(screen.getByRole("group", { name: "Contact Sharma Hardware" }));
+    expect(actions.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Directions Sharma Hardware, sign in first",
+    ]);
+  });
+
+  it("shows no bar when there is neither a number nor a place with a door (BUG-035)", () => {
+    auth.session = guest;
+    renderActions({ hasPhone: false, locationType: "SERVICE_AREA_ONLY" });
+
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
   it("offers sign-in that comes back with the action, and reads no contacts", () => {

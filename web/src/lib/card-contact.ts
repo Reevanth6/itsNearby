@@ -6,12 +6,13 @@ import { isSlug } from "@/lib/slug";
 // permanently closed business offer nothing (03 §4.7, DEC-034, SCR-MC-07).
 
 /**
- * - `SIGN_IN_REQUIRED`: a guest, or a user the API still answers as one: sign-in links only.
+ * - `SIGN_IN_REQUIRED`: a guest, or a user the API still answers as one: sign-in links only, and to
+ *   call only when the business has a number (BUG-035).
  * - `AVAILABLE`: the dialer link from the primary phone (E.164 only, security review S-3), and
  *   whether the card offers Directions, which open the profile, where the point is read.
  */
 export type CardContact =
-  | { access: "SIGN_IN_REQUIRED"; hasDirections: boolean }
+  | { access: "SIGN_IN_REQUIRED"; hasPhone: boolean; hasDirections: boolean }
   | { access: "AVAILABLE"; callHref: string | null; hasDirections: boolean };
 
 type CardFields = Record<string, unknown>;
@@ -23,7 +24,10 @@ export function cardContactOf(card: CardFields): CardContact | null {
   // A service area never has Directions, even behind sign-in (LOC-05.1, UX review §13).
   const isServiceArea = card.locationType === "SERVICE_AREA_ONLY";
   if (card.contactAccess === "SIGN_IN_REQUIRED") {
-    return { access: "SIGN_IN_REQUIRED", hasDirections: !isServiceArea };
+    // An API that doesn't say it (a release before) may have one.
+    const hasPhone = card.hasPhone !== false;
+    if (!hasPhone && isServiceArea) return null;
+    return { access: "SIGN_IN_REQUIRED", hasPhone, hasDirections: !isServiceArea };
   }
   if (card.contactAccess !== "AVAILABLE") return null;
   return {

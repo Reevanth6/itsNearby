@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Dapper;
 using static ItsNearby.IntegrationTests.JsonScan;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
@@ -58,9 +59,23 @@ public sealed class ProfileContactTests(PostgresFixture database) : IAsyncLifeti
         var profile = await ProfileAsync(host, ServiceAreaOnly, token);
 
         Assert.Equal([("WHATSAPP", "+919876500000", true)], ContactsOf(profile));
+        Assert.False(profile.GetProperty("hasPhone").GetBoolean());
         Assert.Equal(("AVAILABLE", false), (profile.GetProperty("contactAccess").GetString(),
             profile.GetProperty("directionsAvailable").GetBoolean()));
         Assert.False(profile.TryGetProperty("publicLocation", out _));
+    }
+
+    [Fact]
+    public async Task A_private_number_is_no_number_to_sign_in_for()
+    {
+        // BUG-035: the storefront's other phone is private, and no caller is ever given it.
+        await using var host = new AuthTestHost(database);
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("""
+                UPDATE provider.branch_contacts SET is_public = false WHERE branch_id = @id::uuid AND kind = 'PHONE'
+                """, new { id = Storefront });
+
+        Assert.False((await ProfileAsync(host, Storefront, null)).GetProperty("hasPhone").GetBoolean());
     }
 
     [Fact]
@@ -94,6 +109,8 @@ public sealed class ProfileContactTests(PostgresFixture database) : IAsyncLifeti
             Assert.Empty(profile.GetProperty("contacts").EnumerateArray());
             Assert.Equal(("SIGN_IN_REQUIRED", false), (profile.GetProperty("contactAccess").GetString(),
                 profile.GetProperty("directionsAvailable").GetBoolean()));
+            // BUG-035: that there is a number to sign in for, never which.
+            Assert.True(profile.GetProperty("hasPhone").GetBoolean());
             Assert.DoesNotContain(StringValuesOf(profile), value => ContactValues.Any(value.Contains));
         }
     }

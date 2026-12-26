@@ -143,6 +143,13 @@ public sealed record ResultCard
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ContactAccess { get; init; }
 
+    /// <summary>
+    /// Whether the branch has a public primary phone, the one a card calls, for everyone, so a guest isn't asked to
+    /// sign in for none (BUG-035); absent on a potential seller's card.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HasPhone { get; init; }
+
     /// <summary>The branch's public primary phone, for a caller who passed the default policy only (ADR-12).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PrimaryPhone { get; init; }

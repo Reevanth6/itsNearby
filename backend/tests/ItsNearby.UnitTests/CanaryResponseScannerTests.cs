@@ -169,7 +169,8 @@ public sealed class CanaryResponseScannerTests
         return new PublicBranchDto(BranchId, Guid.Parse(NeighbourId), "canary-bakery", "Canary Bakery", NameKn: null,
             "Canary Bakery", BusinessNameKn: null, Description: null, [], LocationTypes.ServiceAreaOnly, publicLocation,
             new PublicServiceArea("Serves Koramangala", ["Koramangala"], ApproxRadiusKm: 3), [], "SIGN_IN_REQUIRED",
-            DirectionsAvailable: false, new PublicHours([], [], OpenNow: null, NextChange: null), LiveStatus: null,
+            HasPhone: true, DirectionsAvailable: false, new PublicHours([], [], OpenNow: null, NextChange: null),
+            LiveStatus: null,
             IsVerifiedProvider: false, VerifiedAt: null, "MANAGED", "ACTIVE", StaleDataNotice: null,
             new RatingSummary(Avg: null, Count: 0, Histogram: []), [], [], updatedAt);
     }

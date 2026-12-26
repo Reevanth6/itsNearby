@@ -67,6 +67,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
             returnPath={`/${lookup.locale}${canonicalPath}`}
             locationType={branch.locationType}
             isPermanentlyClosed={branch.operationalStatus === "PERMANENTLY_CLOSED"}
+            hasPhone={branch.hasPhone !== false}
             pendingAction={action}
           />
         }

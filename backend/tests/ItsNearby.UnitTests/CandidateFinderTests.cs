@@ -234,9 +234,16 @@ public sealed class CandidateFinderTests : IDisposable
     {
         // Npgsql waits up to 2 s for Postgres to confirm a cancel. That may use up the time to read the fallback ring.
         store.Options = Options(LimitReadsTo100Ms);
+        var readLimit = CancellationToken.None;
+        store.HoldRead = (_, limit) =>
+        {
+            readLimit = limit;
+            return Task.CompletedTask;
+        };
         store.HoldCount = async countCancelled =>
         {
-            await Task.Delay(300, CancellationToken.None);
+            await EndlessWork.PastAsync(readLimit);
+            await EndlessWork.PastAsync(countCancelled);
             countCancelled.ThrowIfCancellationRequested();
         };
 

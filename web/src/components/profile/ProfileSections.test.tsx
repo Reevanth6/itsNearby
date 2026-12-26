@@ -167,6 +167,18 @@ describe("where a PG is (ST-114, DEC-091 item 4)", () => {
     }
   });
 
+  it("without a number says its locality alone, or nothing (BUG-035)", () => {
+    const noPhone = { isStay: true, hasPhone: false };
+    const { container, rerender } = render(
+      <ProfileLocation locale="en" branch={serviceArea({ ...noPhone, serviceArea: area })} />,
+    );
+    expect(container).toHaveTextContent(/^Koramangala$/);
+    rerender(
+      <ProfileLocation locale="en" branch={serviceArea({ ...noPhone, serviceArea: undefined })} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("that shows its address does, as any shop, and never asks to call for one", () => {
     const { container } = render(
       <ProfileLocation

@@ -22,6 +22,8 @@ export type ContactActionsProps = {
   returnPath: string;
   locationType: LocationType;
   isPermanentlyClosed: boolean;
+  /** Whether a guest who signs in finds a number (BUG-035). */
+  hasPhone: boolean;
   /** The action a guest chose before signing in (`?action=`), run once when the contacts arrive. */
   pendingAction: ProfileAction | null;
 };
@@ -45,6 +47,9 @@ export function ContactActions(props: ContactActionsProps) {
   // The banner says calls and directions are off (SCR-MC-07; DEC-034 keeps the data, the page hides
   // the buttons).
   if (props.isPermanentlyClosed) return null;
+  // Nothing to sign in for: no number (BUG-035), and a service area has no Directions.
+  const isEmptyForGuests = !props.hasPhone && props.locationType === "SERVICE_AREA_ONLY";
+  if (contacts.status === "sign-in" && isEmptyForGuests) return null;
 
   const label = format(t(props.locale, "a11y.contactBar"), { name: props.name });
   return (
@@ -70,20 +75,22 @@ export function ContactActions(props: ContactActionsProps) {
   );
 }
 
-function GuestActions({ locale, name, returnPath, locationType }: ContactActionsProps) {
+function GuestActions({ locale, name, returnPath, locationType, hasPhone }: ContactActionsProps) {
   return (
     <>
-      <SignInLink
-        locale={locale}
-        className="action"
-        returnTo={`${returnPath}?action=call`}
-        title={format(t(locale, "signin.toCall"), { name })}
-      >
-        <Icon name="phone" />
-        <span>
-          {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
-        </span>
-      </SignInLink>
+      {hasPhone && (
+        <SignInLink
+          locale={locale}
+          className="action"
+          returnTo={`${returnPath}?action=call`}
+          title={format(t(locale, "signin.toCall"), { name })}
+        >
+          <Icon name="phone" />
+          <span>
+            {t(locale, "profile.signInToCall")} <span className="visually-hidden">{name}</span>
+          </span>
+        </SignInLink>
+      )}
       {/* A service area has no Directions at all, not even behind sign-in (UX review §13). */}
       {locationType !== "SERVICE_AREA_ONLY" && (
         <SignInLink
