@@ -517,7 +517,10 @@ itself, as a crawler does.
   device-to-device transfer, which ignores that setting on Android 12 and later.
 - The web CI job stops on a high or critical advisory in a shipped package (`pnpm audit --prod`), and Dependabot
   proposes weekly grouped updates for NuGet, npm, pub and Docker as it did for the actions. A red `web` job with no
-  change of yours in it may be a new advisory: read the audit step first.
+  change of yours in it may be a new advisory: read the audit step first. If the advisory has no fixed version yet,
+  or doesn't apply to how the package is used, don't remove the step: add the advisory's id to
+  `pnpm.auditConfig.ignoreCves` in `web/package.json` with the reason and a date to look again in the PR, and take
+  it out when the fix is released. If the registry's advisory service itself is down, re-run the job once.
 - A failed job's message is stored as a log record would carry it (`JobRunner.StoredErrorOf`: phones, emails and
   coordinates masked, Postgres's row details left out) and cut to 1,000 characters, in `jobs.last_error`,
   `job_attempts.error` and `dead_letters.error`. A test that reads a stored error reads the masked text.

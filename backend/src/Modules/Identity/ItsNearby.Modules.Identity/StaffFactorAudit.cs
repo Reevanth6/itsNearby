@@ -19,8 +19,8 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
 
     /// <summary>
     /// Counts a wrong code and writes STAFF_FACTOR_CODE_REFUSED; the last allowed one locks the factor and writes
-    /// STAFF_FACTOR_LOCKED instead. True when this
-    /// attempt locked it. Locks are counted again from 1 once the window has passed.
+    /// STAFF_FACTOR_LOCKED instead. True when this attempt locked it. Locks are counted again from 1 once the
+    /// window has passed.
     /// </summary>
     public async Task<bool> RecordFailureAsync(DbScope scope, SignedInSession caller, LiveFactor factor,
         CancellationToken ct)
