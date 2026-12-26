@@ -166,7 +166,8 @@ public sealed class RequestLimitTests
 
         Assert.Equal(
             [
-                // Staff only, behind the second factor; branch-contacts shows shops' numbers to be checked.
+                // Staff only, behind the second factor; branch-contacts shows shops' numbers to be checked, and a report
+                // what people said, never who (ST-071).
                 "/v1/admin/branch-contacts",
                 "/v1/admin/branch-contacts/{branchId:guid}",
                 "/v1/admin/branch-locations",
@@ -177,6 +178,9 @@ public sealed class RequestLimitTests
                 "/v1/admin/businesses/{id:guid}",
                 "/v1/admin/grievances",
                 "/v1/admin/grievances/{id:guid}",
+                "/v1/admin/reports",
+                "/v1/admin/reports/counts",
+                "/v1/admin/reports/{id:guid}",
                 "/v1/admin/search/zero-results",
                 "/v1/admin/users/{id:guid}",
                 "/v1/admin/verification/cases",
@@ -191,7 +195,7 @@ public sealed class RequestLimitTests
                 "/v1/me/search-history/settings",
                 "/v1/me/sessions",
                 "/v1/media/{mediaId:guid}",
-                // The businesses, branches, offers and claims of the person's own.
+                // The businesses, branches, offers and claims of the person's own, and what is said to be wrong with them.
                 "/v1/provider/branches/{branchId:guid}",
                 "/v1/provider/branches/{branchId:guid}/offers",
                 "/v1/provider/branches/{branchId:guid}/public-preview",
@@ -203,6 +207,7 @@ public sealed class RequestLimitTests
                 "/v1/provider/claims/{claimId:guid}",
                 "/v1/provider/live-status-options",
                 "/v1/provider/offers/{offerId:guid}",
+                "/v1/provider/reports",
             ], reads);
     }
 

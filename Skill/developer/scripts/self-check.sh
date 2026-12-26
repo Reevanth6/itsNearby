@@ -6,7 +6,8 @@
 #   - added lines holding a hidden control or bidi character (write it as an escape);
 #   - a new guest endpoint that ConsentGateTests doesn't name yet, which the integration tests refuse (lessons.md, "A new
 #     guest endpoint is named in the list of guest endpoints");
-#   - for the author to confirm, not a failure: new write routes, while SuspendedProviderWriteTests didn't change;
+#   - for the author to confirm, not a failure: new write routes, while SuspendedProviderWriteTests didn't change, and
+#     new read routes, while RequestLimitTests didn't;
 #   - for the author to confirm, not a failure: a story whose branch this is and whose backlog row isn't IN_TEST yet
 #     (SKILL.md, "Working order" step 4);
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
@@ -262,6 +263,12 @@ if [[ -n "$write_routes" ]]; then
   echo "$write_routes"
   echo "self-check: $(wc -l <<<"$write_routes" | tr -d ' ') new write route(s); name each one under /v1/provider in" \
     "SuspendedProviderWriteTests, as refused or open (not counted as a failure)." >&2
+fi
+read_routes="$(routes_not_named '[.]MapGet[(]' 'backend/tests/ItsNearby.ApiTests/RequestLimitTests.cs')"
+if [[ -n "$read_routes" ]]; then
+  echo "$read_routes"
+  echo "self-check: $(wc -l <<<"$read_routes" | tr -d ' ') new read route(s); name each one that only a signed-in person" \
+    "reads in RequestLimitTests (not counted as a failure)." >&2
 fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then

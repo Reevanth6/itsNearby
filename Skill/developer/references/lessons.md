@@ -679,9 +679,13 @@ developer got wrong, and the check that would have caught it.
 - **A new guest endpoint is named in the list of guest endpoints.** Check: a change that adds `AllowAnonymous` adds
   the route to `ConsentGateTests.Only_account_management_skips_the_gate_and_only_guest_endpoints_are_public`, with
   its story and API id, and runs that test before the full gate. The same for a new write under `/v1/provider`, in
-  `SuspendedProviderWriteTests`. The self-check lists new routes when these tests didn't change. *(ST-060 slice 4,
-  2026-12-19: the full run failed on the two offer reads missing from the list; again in ST-071, 2026-12-26: CI
-  failed after 25 minutes on `POST /v1/reports` and the shop's answer, so the check is now a machine's)*
+  `SuspendedProviderWriteTests`, and for a new read of a signed-in person, in `RequestLimitTests`. The self-check lists
+  new routes when these tests didn't change. *(ST-060 slice 4, 2026-12-19: the full run failed on the two offer reads
+  missing from the list; again in ST-071, 2026-12-26: CI failed twice, on each list in turn, so the check is now a
+  machine's)*
+- **Before a push, run every test project that is quick, whole.** Check: `ApiTests`, `ArchitectureTests` and `UnitTests` take
+  a few minutes together, even on a busy laptop; only the integration tests are run by name. *(ST-071, 2026-12-26: `ApiTests` wasn't run for a
+  story that added eight routes, and CI found the missing list)*
 - **A refusal that changes state is a privileged write: it audits and announces like a decision.** Check: for each
   error path that commits (a drop, a clear, an expiry found on the way), the same transaction writes the audit row
   (ARC-05) and the event a later story needs, and its test asserts both. *(architect hook review of ST-053 b0b
