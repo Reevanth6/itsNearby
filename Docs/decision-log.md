@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-092 The downloaded file holds everything we have about the person; a deletion has no waiting time   (2026-12-25)
+Status: APPROVED (by owner, 2026-12-25: "Go with recommendation", then "Yes to both" to items 2 and 3)
+Question: ST-115: "Download my data" gives the account, the consents, the sign-ins and the requests (ST-015). We also hold a
+person's recent searches, claims, businesses and grievances. What should the file hold?
+Decision:
+1. Everything we hold about the person, each module adding its own part.
+2. Our staff's private notes about a claim and the risk marks stay out of the file, and the file says so. The lawyer confirms it
+   before the public launch.
+3. A deletion keeps having no waiting time and no undo (DEC-008), though someone who holds the person's unlocked phone could do it
+   (security review of BUG-032, S-10): the page names the shops first and asks twice.
+Rationale / citations: ID-05.3 "Data export of own data"; 05 §4 "Rights handling (ID-05)"; launch-readiness B4.
+Affects: ST-115 (`Docs/design/ST-115-account-and-data.md` §3), ST-072 (saved locations join the file), the Privacy Notice (C5).
+Revisit when: the lawyer reads the notice (C1), or a new module holds personal data.
+
 ## DEC-091 PG and co-living listings: room types, one category, and no address for a women-only PG   (2026-12-26)
 Status: APPROVED (by owner)
 Question: ST-114: what does a PG list, under which category, and what do customers see of a women-only PG's address?

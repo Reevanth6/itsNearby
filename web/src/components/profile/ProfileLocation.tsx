@@ -4,7 +4,10 @@ import type { PublicBranch } from "@/lib/profile-api";
 
 type ProfileLocationProps = {
   locale: Locale;
-  branch: Pick<PublicBranch, "locationType" | "publicLocation" | "serviceArea" | "isStay">;
+  branch: Pick<
+    PublicBranch,
+    "locationType" | "publicLocation" | "serviceArea" | "isStay" | "hasPhone"
+  >;
 };
 
 /**
@@ -12,7 +15,7 @@ type ProfileLocationProps = {
  * service area only the localities it serves and an approximate radius, never a point or an address
  * (LOC-05, UX-WEB-04); a hybrid shows both, its area as "Also serves". A PG that shows only its
  * area says the locality it is in, if one is known, and to call for the address (ST-114, DEC-091
- * item 4).
+ * item 4), unless its owner left and there is no number to call (BUG-035).
  */
 export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
   const isAreaOnly = branch.locationType === "SERVICE_AREA_ONLY";
@@ -21,6 +24,14 @@ export function ProfileLocation({ locale, branch }: ProfileLocationProps) {
   const servesKey = branch.locationType === "HYBRID" ? "profile.alsoServes" : "profile.serves";
   if (branch.isStay === true && isAreaOnly) {
     const locality = area?.localityNames[0];
+    if (branch.hasPhone === false) {
+      if (locality === undefined) return null;
+      return (
+        <section className="profile-location">
+          <p>{locality}</p>
+        </section>
+      );
+    }
     return (
       <section className="profile-location">
         <p>

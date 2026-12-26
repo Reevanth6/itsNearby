@@ -68,7 +68,8 @@ public sealed class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifeti
         [
             "id", "businessId", "slug", "name", "nameKn", "businessName", "businessNameKn", "description", "categories",
             "locationType",
-            "contacts", "contactAccess", "directionsAvailable", "hours", "isVerifiedProvider", "verifiedAt",
+            "contacts", "contactAccess", "hasPhone", "directionsAvailable", "hours", "isVerifiedProvider",
+            "verifiedAt",
             "managementStatus", "operationalStatus", "ratingSummary", "media", "offersPreview", "lastUpdatedAt",
         ];
         Assert.Equal(Sorted([.. always, "publicLocation", "liveStatus"]), NamesOf(storefront));

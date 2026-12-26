@@ -9,9 +9,10 @@ namespace ItsNearby.Modules.Identity;
 /// <summary>
 /// API-10.10 account deletion and data export requests (ID-05.1, ID-05.3, 05 §4 rights handling). Each needs a
 /// fresh step-up grant for its own purpose, spent in the same transaction as the request (01 §1.3). A user has at
-/// most one open request per kind (ux_deletion_open): asking again returns the open one. This records the request,
-/// enqueues the worker job that carries it out right away (DeletionRequestProcessor, DEC-008) and, for a deletion,
-/// publishes AccountDeletionRequested (EVT-04) for the modules that hold the user's data.
+/// most one open request per kind (ux_deletion_open): asking again returns the open one, and starts its job again when
+/// that failed for good (BUG-036). This records the request, enqueues the worker job that carries it out right away
+/// (DeletionRequestProcessor, DEC-008) and, for a deletion, publishes AccountDeletionRequested (EVT-04) for the modules
+/// that hold the user's data.
 /// </summary>
 public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
     IStepUpGrants stepUpGrants, OutboxWriter outbox, JobScheduler jobs, PrivacyOptions privacy, IAuditLog audit,
@@ -45,16 +46,11 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
         }, transaction, cancellationToken: ct));
         if (createdId is { } requestId)
         {
-            // DEC-008: carried out right away by the worker (DeletionRequestProcessor), in its own transaction.
-            await jobs.EnqueueAsync(connection, transaction, new NewJob(DeletionRequestProcessor.JobTypeName,
-                new DeletionRequestJobPayload(requestId),
-                DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{requestId}",
-                CorrelationId: correlationId), ct);
             if (kind == DeletionKinds.AccountDeletion)
                 await outbox.WriteAsync(connection, transaction, IdentityEvents.AccountDeletionRequested,
                     UserAggregate, caller.UserId, new AccountDeletionRequestedPayload(caller.UserId, requestId),
                     correlationId, actorUserId: caller.UserId);
-            // ARC-05.1: a new request only; a repeat finds the open one and changes nothing.
+            // ARC-05.1: a new request only; a repeat writes no second row or event.
             await audit.WriteAsync(connection, transaction, new AuditEntry(
                 kind == DeletionKinds.AccountDeletion
                     ? AuditActions.AccountDeletionRequested
@@ -68,6 +64,12 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
             FROM identity.deletion_requests
             WHERE user_id = @userId AND kind = @kind AND status IN ('REQUESTED','BLOCKED','PROCESSING')
             """, new { userId = caller.UserId, kind }, transaction, cancellationToken: ct));
+        // DEC-008: carried out right away by the worker (DeletionRequestProcessor), in its own transaction. A repeat
+        // enqueues too: the dedup key keeps one active job, so it does something only when the request's job failed for
+        // good, which would else leave the person without their file or their deletion (BUG-036).
+        await jobs.EnqueueAsync(connection, transaction, new NewJob(DeletionRequestProcessor.JobTypeName,
+            new DeletionRequestJobPayload(open.Id), DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{open.Id}",
+            CorrelationId: correlationId), ct);
         await transaction.CommitAsync(ct);
         // TODO(ST-050): blockers from role assignments, e.g. SOLE_OWNER (ID-05.2: allowed, business becomes
         // unmanaged; the client shows the warning and offers a transfer first, 02 ID-05.1).

@@ -346,6 +346,12 @@ describe("a room in a PG (ST-114, DEC-091)", () => {
     expect(card).not.toHaveTextContent("Serves your area");
   });
 
+  it("asks nobody to call for an address when there is no number (BUG-035)", () => {
+    const area = { locationType: "SERVICE_AREA_ONLY", distanceKm: undefined, coversYourArea: true };
+    const card = show(room({ ...area, hasPhone: false }));
+    expect(card).not.toHaveTextContent(/Call for the address|Serves your area/);
+  });
+
   it("asks nobody who can stay in a service apartment", () => {
     show(room({ rental: { state: "AVAILABLE", stay: { included: ["AC"] } } }));
     expect(document.querySelector(".guests")).toBeNull();

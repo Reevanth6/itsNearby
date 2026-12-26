@@ -7,7 +7,8 @@ namespace ItsNearby.Modules.Provider;
 /// API-21.1 <c>PublicBranchDto</c>: an allowlist of named fields (ARC-02.5). Never a private address, a pincode,
 /// who set a status, the legal name or a moderation reason (security review ST-040). A <c>SERVICE_AREA_ONLY</c>
 /// branch has no <see cref="PublicLocation"/> and never a distance (LOC-05). Contacts are for a caller who passed
-/// the default policy only (API-21.0, ADR-12, ST-041). <see cref="OffersPreview"/> holds up to 10 of the branch's
+/// the default policy only (API-21.0, ADR-12, ST-041); <see cref="HasPhone"/> tells anyone whether there is a number
+/// to sign in for, never which (BUG-035). <see cref="OffersPreview"/> holds up to 10 of the branch's
 /// public offers, built by Catalog (ST-060 design §12); media stays empty until the media story.
 /// </summary>
 public sealed record PublicBranchDto(
@@ -25,6 +26,7 @@ public sealed record PublicBranchDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PublicServiceArea? ServiceArea,
     IReadOnlyList<PublicContact> Contacts,
     string ContactAccess,
+    bool HasPhone,
     bool DirectionsAvailable,
     PublicHours Hours,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PublicLiveStatus? LiveStatus,

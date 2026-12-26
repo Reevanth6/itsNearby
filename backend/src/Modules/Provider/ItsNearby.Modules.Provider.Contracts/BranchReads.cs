@@ -85,8 +85,9 @@ public sealed record CardLiveStatus(string Status, DateTimeOffset SetAt, DateTim
 /// The branch details a search card shows (07 SR-2 step 4, 03 §4.7): a subset of the profile (API-21.1), with no
 /// point or address (LOC-05.1). <see cref="OpenNow"/> is null when hours are not provided. <see cref="PrimaryPhone"/>
 /// is the branch's public primary phone, read only when <see cref="BranchCardRequest.IncludePrimaryPhones"/> (ST-041,
-/// API-21.0), and null otherwise or when it has none. <see cref="Slug"/> is the business's slug, so a card links to
-/// the profile path <c>/b/{slug}-{branchId}</c> without a redirect (ST-042, architect review §11).
+/// API-21.0), and null otherwise or when it has none. <see cref="HasPhone"/> says for every caller whether there is
+/// one, so a guest isn't asked to sign in for none (BUG-035). <see cref="Slug"/> is the business's slug, so a card
+/// links to the profile path <c>/b/{slug}-{branchId}</c> without a redirect (ST-042, architect review §11).
 /// <see cref="Name"/> names the business with the branch (<see cref="BranchNames"/>, ST-051 UX §19).
 /// <see cref="IsLocationApproximate"/>: the public point came from a geocoded address, so a distance to it is shown
 /// as "~" (01 §4.4, ST-051 UX §12); always false for a SERVICE_AREA_ONLY branch, which has no point.
@@ -94,7 +95,7 @@ public sealed record CardLiveStatus(string Status, DateTimeOffset SetAt, DateTim
 public sealed record BranchCard(
     Guid BranchId, string Name, string? LocalityName, bool? OpenNow, IReadOnlyList<CardHours> TodayHours,
     CardLiveStatus? LiveStatus, string ManagementStatus, string OperationalStatus, string LocationType, string Slug,
-    string? PrimaryPhone = null, bool IsLocationApproximate = false);
+    string? PrimaryPhone = null, bool IsLocationApproximate = false, bool HasPhone = false);
 
 /// <summary>
 /// A page's branches, the names' locale (<c>en</c> or <c>kn</c>) and the moment the cards show. Primary phones only for

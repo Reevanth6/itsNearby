@@ -322,7 +322,7 @@ public sealed class ProfileBuilderTests
             branch => Assert.False(branch.OpenNow));
     }
 
-    internal static BranchProfileRows Rows(PublicBranchRow branch) => new(branch, [], [], [], null, []);
+    internal static BranchProfileRows Rows(PublicBranchRow branch) => new(branch, [], [], [], null, [], true);
 
     internal static PublicBranchRow Branch(string locationType)
     {

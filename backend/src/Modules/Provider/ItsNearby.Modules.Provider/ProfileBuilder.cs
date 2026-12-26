@@ -33,6 +33,7 @@ public static class ProfileBuilder
             branch.LocationType, location,
             hasServiceArea ? ServiceArea(branch, areas, vocabulary, locale) : null,
             Contacts(rows.Contacts), rows.Contacts is null ? ContactAccess.SignInRequired : ContactAccess.Available,
+            rows.HasPhone,
             DirectionsAvailable: rows.Contacts is not null && location is not null,
             Hours(rows.WeeklyHours, rows.SpecialHours, branch.OperationalStatus, now),
             IsClosed(branch.OperationalStatus) ? null : LiveStatus(rows.LiveStatus, branch.ManagementStatus, now),

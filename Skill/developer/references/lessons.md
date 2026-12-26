@@ -1589,6 +1589,11 @@ developer got wrong, and the check that would have caught it.
   *(BUG-032, A-2: a first approval would have made a new shop's prices unconfirmed)*
 - **A status that two modules compare is a constant in the owner's contracts.** Check: grep the literal in the other modules.
   *(architect hook on 14cdbe4a: "UNMANAGED" was written out in Identity)*
+- **"Once" is checked against the job, not the request.** Check: for each "a repeat changes nothing", kill the first one's job for good and
+  repeat; the work must still get done. *(BUG-036: a data file or a deletion whose job was dead could never be asked for again)*
+- **A test of a limit waits for the limit, not for a longer time.** Check: a test with `Task.Delay` beside a timeout is given the
+  limit's own token to wait on; try it with the limit set later than the old delay. *(CI on #220, 2026-12-25: a 300 ms delay and a
+  100 ms limit came due together on a busy runner, and `CandidateFinderTests` failed once)*
 - **A break counts only against a test seen passing first.** Check: the break script runs its tests unbroken and stops if
   one fails. *(ST-113, 2026-12-25: a new test with a badly chosen example "caught" a break it was failing without)*
 - **What customers see is on the web and on Android.** Check: before a story moves to IN_TEST, name for each of its screens
@@ -1612,3 +1617,8 @@ developer got wrong, and the check that would have caught it.
 - **Every `??`, `?.` and `is null` you add names the test that takes it.** Check: before the long coverage run, grep the diff for
   them, and collect coverage of the unit tests alone (two minutes) to see each changed file's branches. *(ST-114, 2026-12-26: the
   full gate, 1 h 10 min, failed on one `?? []` in `RentalRules.PeriodsOf`)*
+- **A new state of a thing is walked through every page that shows it.** Check: open each page and card for it as a guest and signed
+  in, on the real stack, before the pull request. *(BUG-035: a shop without a phone, new with BUG-032, still asked guests to sign
+  in to call)*
+- **What one caller isn't given is null, not absent.** Check: before a rule reads a field, find who fills it and for whom.
+  *(BUG-035: `PrimaryPhone` isn't read for a guest, so "has a phone" from it would have been no for every shop)*

@@ -34,6 +34,8 @@ export type PublicBranch = {
   serviceArea?: { summary: string; localityNames: string[]; approxRadiusKm?: number };
   contacts: PublicContact[];
   contactAccess: "AVAILABLE" | "SIGN_IN_REQUIRED";
+  /** Whether there is a number to sign in for (BUG-035); absent (an older API): there may be. */
+  hasPhone?: boolean;
   directionsAvailable: boolean;
   hours: {
     regular: WeeklyHours[];

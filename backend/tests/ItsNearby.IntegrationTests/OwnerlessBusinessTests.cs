@@ -37,6 +37,9 @@ public sealed class OwnerlessBusinessTests(PostgresFixture database) : Ownerless
         Assert.Equal((false, "UNMANAGED", "ACTIVE"), (after.GetProperty("isVerifiedProvider").GetBoolean(),
             after.GetProperty("managementStatus").GetString(), after.GetProperty("operationalStatus").GetString()));
         Assert.True(after.TryGetProperty("staleDataNotice", out _));
+        // BUG-035: a guest isn't asked to sign in for a number that is gone.
+        Assert.Equal((true, false), (before.GetProperty("hasPhone").GetBoolean(),
+            after.GetProperty("hasPhone").GetBoolean()));
         Assert.Equal(Ownerless, await StateAsync(shop.BusinessId));
         // "Previously verified": the date it was verified on stays, and S-9's cut-off is the moment it lost its owner.
         Assert.True(await ScalarAsync<bool>("""

@@ -30,12 +30,26 @@ describe("a card's contact offer", () => {
 
     expect(cardContactOf(offerCard(guest))).toEqual({
       access: "SIGN_IN_REQUIRED",
+      hasPhone: true,
       hasDirections: true,
     });
     expect(cardContactOf(providerCard(guest))).toEqual({
       access: "SIGN_IN_REQUIRED",
+      hasPhone: true,
       hasDirections: false,
     });
+  });
+
+  it("asks a guest to sign in only for what the business has (BUG-035)", () => {
+    const guest = { contactAccess: "SIGN_IN_REQUIRED", hasPhone: false };
+
+    expect(cardContactOf(offerCard(guest))).toEqual({
+      access: "SIGN_IN_REQUIRED",
+      hasPhone: false,
+      hasDirections: true,
+    });
+    expect(cardContactOf(providerCard(guest))).toBeNull();
+    expect(cardContactOf(providerCard({ ...guest, hasPhone: true }))).not.toBeNull();
   });
 
   it("never gives a service area Directions, even if the API says so (LOC-05.1)", () => {
