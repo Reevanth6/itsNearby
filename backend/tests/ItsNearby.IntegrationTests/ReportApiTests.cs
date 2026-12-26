@@ -115,6 +115,7 @@ public sealed class ReportApiTests(PostgresFixture database) : ReportTestBase(da
 
         Assert.Equal(HttpStatusCode.NotFound, (await PriceOf(other.BranchId, item)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await PriceOf(shop.BranchId, draft)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PriceOf(hidden.BranchId, item)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ReportAsync(host,
             new { branchId = hidden.BranchId, reason = "WRONG_PHONE" }, NewDevice())).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await ReportAsync(host,

@@ -127,8 +127,8 @@ internal sealed class StaffReports(
         if (!turn.IsOpen || turn.StaffFrom > now) return null;
         if (ReportReasons.IsStaffOnly(row.Reason)) return ReportWhys.StaffOnly;
         if (turn.ShopAskedAt is null) return ReportWhys.NobodyToAsk;
-        if (turn.ShopAnswer is null) return ReportWhys.NoAnswer;
-        if (turn.IsAskedByStaff || turn.ShopAnsweredAt > turn.StaffFrom) return ReportWhys.ShopAnswered;
+        if (turn.ShopAnsweredAt is not { } answeredAt) return ReportWhys.NoAnswer;
+        if (turn.IsAskedByStaff || answeredAt > turn.StaffFrom) return ReportWhys.ShopAnswered;
         return row.People >= options.PeopleOutweighingShop ? ReportWhys.PeopleDisagree : ReportWhys.ReportedAgain;
     }
 

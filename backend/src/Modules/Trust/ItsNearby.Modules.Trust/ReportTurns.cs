@@ -59,14 +59,15 @@ internal sealed class ReportTurns(ReportOptions options)
 
     /// <summary>Whether a report made now is about the thing the shop said was settled.</summary>
     public bool CanReopen(ReportTurn turn, DateTimeOffset now) =>
-        ReportOutcomes.IsShops(turn.Outcome) && turn.ClosedAt > now.AddDays(-options.ReopensWithinDays);
+        turn.ClosedAt is { } closedAt && ReportOutcomes.IsShops(turn.Outcome)
+        && closedAt > now.AddDays(-options.ReopensWithinDays);
 
     /// <summary>
     /// Someone says it is still wrong. A new person, while few have said so: the shop is asked again. Someone who had
     /// said so before, or enough people: they dispute the shop's word, so it is the staff's, and the shop has no say.
     /// </summary>
     public ReportTurn Reopen(ReportTurn turn, string reason, ReopenedBy by, DateTimeOffset now) =>
-        by is { IsNewPerson: true, CanShopAnswer: true } && by.People < options.PeopleOutweighingShop
+        by.IsNewPerson && by.CanShopAnswer && by.People < options.PeopleOutweighingShop
             ? AskShop(reason, isByStaff: false, now)
             : turn with { Outcome = null, ClosedAt = null, StaffFrom = now, StaffDueAt = DueAfter(reason, now) };
 
