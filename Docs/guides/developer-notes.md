@@ -951,6 +951,8 @@ Remove a story's section once its items are done.
   `itsnearby.reportDeviceId` for reports. `ReportApi` calls `dioProvider`, which sends no token; don't move it to the session.
 - Android's words are the web's: change both, `copy-report.ts` and the two `.arb` files.
 - A staff table that reads as cards on a phone has the class `report-table`, `data-label` on each cell and explicit roles.
+- **Open, small (architect hook on the merge into ST-115, 2026-12-26):** `StaffReportActions.AskShopAsync` calls
+  `ReportTargets.FindAsync` without its transaction, and `ShopReports.EditableAsync` checks one branch at a time (up to 50).
 
 ### ST-114 PGs and places to stay (DEC-091, 2026-12-26)
 
@@ -2016,8 +2018,48 @@ Remove a story's section once its items are done.
 - **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
 - **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
-- **For ST-115:** the deletion request still answers no blockers; the page must name the shops that will lose their owner,
-  and say that a business run from home keeps its name and area (DEC-089 item 3), before the code is asked for (S-10).
+
+### ST-115 your data (`st-115-your-data`, 2026-12-26; design `Docs/design/ST-115-account-and-data.md`)
+
+- **A STEP_UP code is asked for with the one action it unlocks** (`stepUpPurpose`, 0076), and `POST /v1/auth/step-up` with another
+  action answers like a wrong code. A new action goes into `StepUpPurposes.All`, and its client sends it both times.
+- **A page never asks for the full phone number of the signed-in person:** leave `phone` out of a STEP_UP challenge and the code goes
+  to the account's own.
+- **What a deletion does to a business is decided in one place**, `AccountClosurePreview.OutcomeWithoutOwner`; the deletion
+  (`OwnerlessBusinesses`) uses it too, and `AccountClosurePreviewTests` compares what was said with what was done. A new outcome needs
+  its words on the page.
+- **A data file's download may answer 403 `step_up_required`** (S-2): then get a `DATA_EXPORT` code and send its token as
+  `X-Step-Up-Token` with the GET. The browser that confirmed the request is free for `DownloadWithoutCodeMinutes` (15).
+- **The page must read `/v1/me/account-closure` again when it asks**, since a co-owner may have left (design §6).
+- **Open, narrow (older than ST-115):** a request repeated in the very moment its job completes can answer 500, as the open request
+  is gone between two statements of `DeletionRequestService.RequestAsync`. Taking the user's row first would deadlock with the
+  worker's deletion of the grants; retry once instead when the page makes it likelier (slice 2).
+
+**The file:**
+
+- **The worker needs `Security:FieldEncryption` now**, the API's own keys: it seals a person's file and the API opens it. Without it
+  the worker doesn't start. Its `appsettings.Development.json` holds the local key, the same as the API's
+  (`PersonalDataPartsTests` compares them). A new key goes to both hosts before either makes it `CurrentKeyVersion`.
+- **A module that starts to hold something about a person adds it to its `IPersonalDataPart`**, and a new part goes into
+  `PersonalDataParts` (worker) and the list in `PersonalDataPartsTests`. `PersonalDataCoverageTests` fails for a new column whose
+  name says that it names a person or holds a contact, an address or their words, until it is in a part or has its reason there. A
+  column with another kind of name isn't noticed: think of the file when you add one.
+- **A part reads lists through `PersonalDataReader.ListAsync` only**, with a SELECT that ends in its ORDER BY, newest first; it adds
+  the limit of 5,000 and the file names the list it cut.
+- **Whose business it is has one answer for the file**, `IPersonalBusinesses.OwnAsync`: owned now, or a draft of theirs that nobody
+  verified or owns. Don't use `created_by` alone (S-4).
+- **A failed part shows only its section and the error's type and stack** in `platform.jobs.last_error` and the log
+  (`PersonalDataPartException`, S-10). To see more, run the part locally on a copy of the case; don't add the inner error.
+- **Deploy the API before the worker with migration 0077:** an API of the release before answers 404 for a file the new worker
+  sealed, until it is replaced too (architect hook, 2026-12-26). No environment has a file yet.
+- **The page** is "Your data" at `/{locale}/account`; the Android app has none yet, and needs one before its own launch (ST-043). Step-up calls live in `lib/step-up.ts` now, not in
+  `auth.ts`; a new use passes its purpose first, and no number. `useCodeSheet` gives any page a code for one thing.
+- **What the page says about deletion is `copy-account.ts`**, one line for each fact. A change of a retention, of
+  `OwnerDataScrub` or of `ClosureOutcomes` changes its line too; an outcome the page doesn't know is shown as a page that can't be
+  read, never guessed.
+- **A new page goes into both lists of pages**, `web/src/lib/faults/pages.ts` and the API's `ClientErrorRules.Pages`.
+- **To do, after one release (ST-116):** a migration that drops `identity.data_exports.content`, and `ClearContent` in `DataFileDownload` with
+  it. Until then a file of the release before is still served in the clear for its 7 days.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
@@ -3473,8 +3515,7 @@ Remove a story's section once its items are done.
   `ISearchHistory.RememberAsync`), and the count reads `QueryVocabularyCache.Latest`, which never loads the taxonomy.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
-  withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
-  review: the data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the
+  withdrawn, the user must turn recording back on (or the withdrawal must). The history keeps the
   query as typed (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can
   clear it.
 - Zero-result counts (`search.zero_result_searches`, migrations 0023 and 0024; DEC-020 part 4 and item 7): a typed
@@ -3517,7 +3558,7 @@ Remove a story's section once its items are done.
   DB-01.4 list of retained records (ST-086); a settings `PUT` in the seconds between the deletion request and its
   processing could re-enable recording, but the live-session gate shuts the token once processing deletes the
   sessions, and any row it kept is purged at 90 days and points at the anonymised user. Still open, before launch:
-  the export without the history (ST-072), staff grants without an audit row and OTP-only staff sign-in (ST-052),
+  staff grants without an audit row and OTP-only staff sign-in (ST-052),
   and the CDN rule for suggestions (ST-084, above). Architect follow-ups for the same reviewers: the revocations
   made by an account deletion belong in ST-082's ACCOUNT_ANONYMISED audit event (ARC-05); the revoked, pseudonymous
   `role_assignments` rows go on the DB-01.4 retained-records list (ST-086); before ST-050 adds OWNER roles, decide
@@ -3563,7 +3604,8 @@ Remove a story's section once its items are done.
   `--force`, which is recorded in the audit diff. Revoke and reset also clear the verification on all the user's
   sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The `staff-factor`
   command needs `Security__OtpPepper` (it hashes enrolment codes), so run it with the API's secrets; the worker
-  registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
+  registers it only for that command, so a worker that only runs jobs needs no pepper. Every start of the worker, a
+  command's too, needs `Security__FieldEncryption__*` (ST-115). The hourly identity purge deletes used and
   expired codes. Every command takes the user's row lock first (`FOR NO KEY UPDATE`), then factor rows, then sessions and code rows;
   keep that order in any new staff-factor path. A staff member has at most one open enrolment code (`ux_staff_enrolment_codes_open`,
   migration 0045), and enrolments take turns on that code's row, so the factor's unique index never refuses one

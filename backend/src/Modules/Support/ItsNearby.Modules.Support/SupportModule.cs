@@ -38,6 +38,12 @@ public sealed class SupportModule : IModule
             .AddEventConsumer<GrievanceAccountPurge>().AddSingleton<IDatabaseGaugeSource, GrievanceSlaGauge>();
     }
 
+    /// <summary>
+    /// ST-115: the grievances of a person's file (<see cref="IPersonalDataPart"/>), for the worker's job.
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services, IConfiguration configuration) =>
+        services.AddFieldEncryptor(configuration).AddSingleton<IPersonalDataPart, GrievancesDataPart>();
+
     private static GrievanceOptions OptionsOf(IConfiguration configuration)
     {
         var options = new GrievanceOptions();

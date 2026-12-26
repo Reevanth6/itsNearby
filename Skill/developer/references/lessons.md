@@ -560,7 +560,8 @@ developer got wrong, and the check that would have caught it.
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. A test that adds rows or statistics for itself alone
   removes them in a `finally`, so a failing step doesn't leave them for the next test (architect review of ST-060
-  slice 6, 2026-12-20: the EXPLAIN test's 5,000 rows). *(architect review of ST-051 slice 4b, 2026-12-17: the
+  slice 6, 2026-12-20: the EXPLAIN test's 5,000 rows; again, architect hook on ST-115 slice 1b, 2026-12-26: 501 role rows
+  and a claim's seed. Grep a new test for `DELETE FROM` and `DeleteAsync` outside a `finally`). *(architect review of ST-051 slice 4b, 2026-12-17: the
   publication tests left `search.search_index_state` rows behind; full coverage run of ST-060 slice 2, 2026-12-18: the
   offer tests left PUBLISHED businesses named as another test's draft, which then met them in its duplicate check and
   in the availability refresh's public branches; `OfferApiTestBase` now archives them when a test ends)*
@@ -1626,7 +1627,8 @@ developer got wrong, and the check that would have caught it.
   tests with coverage, then `python Skill/developer/scripts/uncovered-branches.py`, which lists every branch of the changed
   files that they don't take. *(ST-114, 2026-12-26: the full gate, 1 h 10 min, failed on one `?? []` in
   `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
-  cut its list with `head`)*
+  cut its list with `head`; again in ST-115 the same day, on `error.TargetSite?.` and a new setting whose check had no test.
+  A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the
@@ -1651,6 +1653,17 @@ developer got wrong, and the check that would have caught it.
   in to call)*
 - **What one caller isn't given is null, not absent.** Check: before a rule reads a field, find who fills it and for whom.
   *(BUG-035: `PrimaryPhone` isn't read for a guest, so "has a phone" from it would have been no for every shop)*
+- **Every cap says when it cut something, not only the one you wrote for it.** Check: grep your diff for `LIMIT`, `Max` and
+  `Take`, and name for each the test that meets it and what the person is told. *(architect hook, ST-115 slice 1b, 2026-12-26: the
+  file named each list cut at 5,000 rows, while the 501st business vanished in silence)*
+- **A read of many things for one person is one query a kind, on the transaction it belongs to.** Check: look for an `await` inside
+  a `foreach` in your diff; join it into `= ANY(@ids)`, or write down why there are only a few. *(architect hook, ST-115 slice 1b:
+  one query for each branch's private address, without the job's transaction, while the job held the person's row)*
+- **"It is there" proves nothing if it could have been there before.** Check: when a lost answer is looked up in a list, name what
+  the list may hold from an earlier request, and give the lookup the one to ignore. *(architect hook, ST-115 slice 2, 2026-12-26: an
+  old file still listed would have passed for the new request)*
+- **An answer that comes after its timer stopped is dropped.** Check: for each poll, a test answers the last call after the limit.
+  *(architect hook, ST-115 slice 2: a late "still preparing" would have started the minute again)*
 - **A list that must agree with another list is one list, or fails closed.** Check: for each pair (a matcher and an exclusion, a
   policy here and one there), ask what a new entry gets when only one is changed. *(design review of ST-092, 2026-12-26: files and
   other letter cases would have had no policy at all)*

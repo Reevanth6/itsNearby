@@ -1,26 +1,28 @@
 "use client";
 
 import type { FormEvent } from "react";
-import type { Challenge } from "@/lib/auth";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import { NOTICE_ID, type InvalidField } from "./sign-in-errors";
 
 type CodeStepProps = {
   locale: Locale;
-  challenge: Challenge;
+  /** Where the code went, and what it is for. */
+  intro: string;
+  submitLabel: string;
   code: string;
   onCodeChange: (code: string) => void;
   isBusy: boolean;
   /** The code can no longer be checked or resent; the resend button asks for a new code. */
   isSpent: boolean;
-  /** The code worked and only recording the consents is left. */
+  /** The code worked, and only what comes after it is left. */
   isVerified: boolean;
   verifyWaitSeconds: number;
   resendWaitSeconds: number;
   newCodeWaitSeconds: number;
   onVerify: (event: FormEvent) => void;
   onResend: () => void;
-  onChangeNumber: () => void;
+  /** Only when signing in: a signed-in person's code goes to their own phone. */
+  onChangeNumber?: () => void;
   /** The control the shown error is about, if any. */
   invalidField?: InvalidField;
 };
@@ -38,7 +40,7 @@ export function CodeStep(props: CodeStepProps) {
 
   return (
     <form className="signin" onSubmit={props.onVerify} noValidate>
-      <p>{format(text("signin.code.sentTo"), { phone: props.challenge.maskedPhone })}</p>
+      <p>{props.intro}</p>
       <label htmlFor="signin-code">{text("signin.code.label")}</label>
       <input
         id="signin-code"
@@ -57,7 +59,7 @@ export function CodeStep(props: CodeStepProps) {
         type="submit"
         disabled={isBusy || props.verifyWaitSeconds > 0 || (isSpent && !props.isVerified)}
       >
-        {text("signin.verify")}
+        {props.submitLabel}
       </button>
       <button
         type="button"
@@ -67,9 +69,16 @@ export function CodeStep(props: CodeStepProps) {
       >
         {resendLabel}
       </button>
-      <button type="button" className="secondary" onClick={props.onChangeNumber} disabled={isBusy}>
-        {text("signin.changeNumber")}
-      </button>
+      {props.onChangeNumber && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={props.onChangeNumber}
+          disabled={isBusy}
+        >
+          {text("signin.changeNumber")}
+        </button>
+      )}
     </form>
   );
 }

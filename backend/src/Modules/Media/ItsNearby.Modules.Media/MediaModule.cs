@@ -68,6 +68,12 @@ public sealed class MediaModule : IModule
             .AddSingleton<IJobHandler, UnheldEvidenceOwnerJob>()
             .AddEventConsumer<ClosedAccountEvidence>();
 
+    /// <summary>
+    /// ST-115: the uploads of a person's file (<see cref="IPersonalDataPart"/>), for the worker's job.
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services) =>
+        services.AddSingleton<IPersonalDataPart, UploadsDataPart>();
+
     private static Guid Caller(HttpContext context) => SignedInUsers.RequiredIdOf(context.User);
 
     private static IResult Respond<T>(HttpContext context, Result<T> result, Func<T, IResult> onSuccess) =>

@@ -35,6 +35,17 @@ public sealed class ProviderRoles : IProviderRoles
             """, new { businessId, owner = ProviderRoleNames.Owner, active = RoleAssignmentStatus.Active },
             transaction, cancellationToken: ct));
 
+    public async Task<IReadOnlySet<Guid>> OwnedByOthersAsync(DbConnection connection, DbTransaction? transaction,
+        Guid userId, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT DISTINCT business_id FROM identity.role_assignments
+            WHERE business_id = ANY(@businessIds) AND user_id <> @userId AND role = @owner AND status = @active
+            """, new
+        {
+            businessIds = businessIds.ToArray(), userId, owner = ProviderRoleNames.Owner,
+            active = RoleAssignmentStatus.Active
+        }, transaction, cancellationToken: ct))).ToHashSet();
+
     public async Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection,
         DbTransaction? transaction, Guid userId, CancellationToken ct) =>
         (await connection.QueryAsync<Guid>(new CommandDefinition("""
@@ -109,12 +120,13 @@ public sealed class ProviderRoles : IProviderRoles
         }, cancellationToken: ct))).ToList();
 
     public async Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
-        Guid userId, int limit, CancellationToken ct) =>
+        DbTransaction? transaction, Guid userId, int limit, CancellationToken ct) =>
         (await connection.QueryAsync<ProviderRoleHolding>(new CommandDefinition("""
             SELECT user_id AS userId, business_id AS businessId, role, branch_id AS branchId
             FROM identity.role_assignments
             WHERE user_id = @userId AND business_id IS NOT NULL AND status = @active
             ORDER BY business_id, role, branch_id
             LIMIT @limit
-            """, new { userId, active = RoleAssignmentStatus.Active, limit }, cancellationToken: ct))).ToList();
+            """, new { userId, active = RoleAssignmentStatus.Active, limit }, transaction,
+            cancellationToken: ct))).ToList();
 }

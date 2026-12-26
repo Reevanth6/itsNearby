@@ -26,8 +26,9 @@ public sealed record SignedInSession(Guid UserId, Guid SessionId);
 
 /// <summary>
 /// API-10.6 step-up (ID-X1, T-02 account takeover). The user proves they still hold the account's phone with a
-/// STEP_UP challenge sent to their own number, inside a session that is still live. The result is an opaque,
-/// single-use token (X-Step-Up-Token) bound to that session and one purpose, stored only as its SHA-256.
+/// STEP_UP challenge sent to their own number for this very purpose (ST-115, S-7), inside a session that is still
+/// live. The result is an opaque, single-use token (X-Step-Up-Token) bound to that session and one purpose, stored
+/// only as its SHA-256.
 /// </summary>
 public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator ids, IClock clock,
     OtpCodeChecker codes, StepUpOptions options, IAuditLog audit, IAuditActors actors) : IStepUpGrants
@@ -46,7 +47,7 @@ public sealed class StepUpService(IDbConnectionFactory database, IIdGenerator id
         if (session is null) return Outcome<StepUpGranted>.Fail(IdentityErrors.SessionInvalid);
 
         var checkedCode = await codes.CheckAsync(scope,
-            new CodeCheck(valid.ChallengeId, valid.Code, OtpPurpose.StepUp, ExpectedPhone: session.Phone), ct);
+            new CodeCheck(valid.ChallengeId, valid.Code, OtpPurpose.StepUp, session.Phone, valid.Purpose), ct);
         if (!checkedCode.Outcome.IsSuccess)
         {
             await transaction.CommitAsync(ct); // keep the counted attempt or the new EXPIRED/LOCKED status

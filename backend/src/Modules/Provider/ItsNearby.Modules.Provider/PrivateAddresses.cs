@@ -54,13 +54,22 @@ public sealed class PrivateAddresses(FieldEncryptor encryptor, IIdGenerator ids)
             new { branchId = write.BranchId }, write.Transaction, cancellationToken: ct));
 
     /// <summary>The branch's private address, opened, or null when it has none.</summary>
-    public async Task<PrivateAddressDto?> ReadAsync(NpgsqlConnection connection, Guid branchId, CancellationToken ct)
+    public async Task<PrivateAddressDto?> ReadAsync(NpgsqlConnection connection, Guid branchId,
+        CancellationToken ct) => (await ReadAsync(connection, null, [branchId], ct)).GetValueOrDefault(branchId);
+
+    /// <summary>The private addresses of those of the branches that have one, opened, in one query.</summary>
+    public async Task<IReadOnlyDictionary<Guid, PrivateAddressDto>> ReadAsync(NpgsqlConnection connection,
+        NpgsqlTransaction? transaction, IReadOnlyCollection<Guid> branchIds, CancellationToken ct) =>
+        (await connection.QueryAsync<SealedRow>(new CommandDefinition("""
+            SELECT branch_id AS branchId, address_ciphertext AS address, point_ciphertext AS point,
+                   key_version AS keyVersion
+            FROM provider.branch_private_addresses WHERE branch_id = ANY(@branchIds)
+            """, new { branchIds = branchIds.ToArray() }, transaction, cancellationToken: ct)))
+        .ToDictionary(row => row.BranchId, Open);
+
+    private PrivateAddressDto Open(SealedRow row)
     {
-        var row = await connection.QuerySingleOrDefaultAsync<SealedRow>(new CommandDefinition("""
-            SELECT address_ciphertext AS address, point_ciphertext AS point, key_version AS keyVersion
-            FROM provider.branch_private_addresses WHERE branch_id = @branchId
-            """, new { branchId }, cancellationToken: ct));
-        if (row is null) return null;
+        var branchId = row.BranchId;
         var address = JsonSerializer.Deserialize<SealedAddress>(
             encryptor.Decrypt(new EncryptedValue(row.Address, row.KeyVersion), AddressAssociatedData(branchId)), Json)!;
         var point = row.Point is null
@@ -79,5 +88,5 @@ public sealed class PrivateAddresses(FieldEncryptor encryptor, IIdGenerator ids)
 
     private sealed record SealedAddress(string Line1, string? Line2, string? Landmark, string Pincode);
 
-    private sealed record SealedRow(byte[] Address, byte[]? Point, short KeyVersion);
+    private sealed record SealedRow(Guid BranchId, byte[] Address, byte[]? Point, short KeyVersion);
 }
