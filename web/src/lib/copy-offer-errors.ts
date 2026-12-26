@@ -100,6 +100,9 @@ export const englishOfferErrors = {
   "wp.offer.err.conflict.catalogItemId":
     "This branch already lists this, with the same name, brand, model and details. Change one " +
     "of them, or find it in your list.",
+  "wp.offer.err.needs_area_only":
+    "A women's PG never shows its address. Add a branch that shows only the area, and list this " +
+    "room there.",
   "wp.offer.err.fallback": "This couldn't be saved. Check it and try again.",
 } as const;
 
@@ -238,6 +241,10 @@ export const kannadaOfferErrors: Record<OfferErrorsCopyKey, string> = {
     "ಈ ಶಾಖೆಯಲ್ಲಿ ಇದು ಈಗಾಗಲೇ ಇದೆ – ಅದೇ ಹೆಸರು, ಬ್ರ್ಯಾಂಡ್, " +
     "ಮಾಡೆಲ್ ಮತ್ತು ವಿವರಗಳೊಂದಿಗೆ. ಇವುಗಳಲ್ಲಿ ಒಂದನ್ನು " +
     "ಬದಲಿಸಿ, ಅಥವಾ ನಿಮ್ಮ ಪಟ್ಟಿಯಲ್ಲಿ ಹುಡುಕಿ.",
+  "wp.offer.err.needs_area_only":
+    "ಮಹಿಳಾ ಪಿಜಿಯ ವಿಳಾಸವನ್ನು ಎಂದೂ ತೋರಿಸುವುದಿಲ್ಲ. " +
+    "ಪ್ರದೇಶ ಮಾತ್ರ ತೋರಿಸುವ ಶಾಖೆ ಸೇರಿಸಿ, " +
+    "ಈ ಕೋಣೆಯನ್ನು ಅಲ್ಲಿ ಸೇರಿಸಿ.",
   "wp.offer.err.fallback":
     "ಇದನ್ನು ಉಳಿಸಲು ಆಗಲಿಲ್ಲ. ನೋಡಿ, " +
     "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",

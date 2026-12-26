@@ -194,6 +194,31 @@ const branches = new Map([
   ],
 ]);
 
+/** ST-114: a kind of room for women, its rent for one person by the month. */
+const room = (number, title, amount) =>
+  offer(number, {
+    title,
+    categoryId: "pgs",
+    brand: undefined,
+    model: undefined,
+    stock: undefined,
+    price: { ...storefrontOffers[4].price, amount, unit: "month" },
+    serviceDetails: { confirmedAt: daysAgo(1), freshness: "FRESH" },
+    description: null,
+    attributes: {
+      stay_for: "WOMEN",
+      stay_sharing: "DOUBLE",
+      stay_food: true,
+      stay_wifi: true,
+      rental_min: 1,
+      rental_min_period: "MONTH",
+      rental_deposit: "One month's rent",
+      rental_id_proof: true,
+    },
+    stay: { for: "WOMEN", included: ["FOOD", "WIFI"] },
+    availability: { state: "NOT_CONFIRMED", confirmedAt: daysAgo(6) },
+  });
+
 /** ST-066: shops in each state of the offers' pages, in no list, search or sitemap. */
 const shop = (number, name, overrides) => {
   const id = `0193b000-0000-7000-8000-0000000000e${number}`;
@@ -243,6 +268,17 @@ const shops = new Map([
         availability: { state: "NOT_CONFIRMED", confirmedAt: daysAgo(6) },
       }),
     ],
+  }),
+  // ST-114: a women-only PG. Wrongly built on purpose, as an API bug would send it: its address and
+  // point are in the answer, and no page may show them (DEC-091 item 4, LOC-05).
+  shop(8, "Lakshmi Ladies PG", {
+    isStay: true,
+    categories: [{ id: "pgs", name: "PG, hostels & co-living", nameKn: null }],
+    locationType: "SERVICE_AREA_ONLY",
+    directionsAvailable: false,
+    serviceArea: { summary: "Koramangala", localityNames: ["Koramangala"] },
+    publicLocation: { lat: 12.9111, lon: 77.5999, addressText: "9th Block private" },
+    offersPreview: [room(68, "Double sharing room", 8500), room(69, "Single room", 14000)],
   }),
   shop(3, "Unmanaged Shop", { managementStatus: "UNMANAGED", offersPreview: undefined }),
 ]);
@@ -372,6 +408,21 @@ const rentalsDetail = {
   ],
 };
 
+const pgsDetail = {
+  ...rentalsDetail,
+  id: "pgs",
+  name: "PG, hostels & co-living",
+  attributes: [
+    attribute("rental_min_period", "ENUM", "Shortest stay, counted in", {
+      enumOptions: [{ value: "MONTH", label: "Months" }],
+    }),
+    attribute("stay_food", "BOOLEAN", "Food"),
+    attribute("stay_for", "ENUM", "Who can stay", {
+      enumOptions: [{ value: "WOMEN", label: "Women" }],
+    }),
+  ],
+};
+
 /** S-12: an offer still answered though its business is hidden now, as the cache can hold one. */
 const HIDDEN_SHOPS_OFFER = "0193b000-0000-7000-8000-0000000fbeef";
 const HIDDEN_SHOP = "0193b000-0000-7000-8000-0000000000e9";
@@ -411,6 +462,7 @@ function answerOf(url) {
   }
   if (url.pathname === `/v1/categories/${plumbers.id}`) return [200, plumbersDetail];
   if (url.pathname === "/v1/categories/rentals") return [200, rentalsDetail];
+  if (url.pathname === "/v1/categories/pgs") return [200, pgsDetail];
   const offerMatch = /^\/v1\/offers\/([^/]+)$/.exec(url.pathname);
   if (offerMatch) {
     if (offerMatch[1] === UNREADABLE_OFFER) return [503, { status: 503 }];

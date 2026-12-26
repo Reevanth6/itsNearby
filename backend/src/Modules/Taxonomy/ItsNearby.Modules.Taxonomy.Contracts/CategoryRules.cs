@@ -51,6 +51,15 @@ public sealed record AttributeRule(
     bool IsRequired,
     bool IsIdentity);
 
+/// <summary>
+/// A category whose offers are places to stay (ST-114): one that defines <see cref="MarkerKey"/>, so another is a
+/// migration's row. Catalog, Provider and Search go by this one fact.
+/// </summary>
+public static class StayCategories
+{
+    public const string MarkerKey = "stay_food";
+}
+
 /// <summary>The <c>attribute_definitions.data_type</c> values (03 §3.3).</summary>
 public static class AttributeDataTypes
 {

@@ -1,4 +1,4 @@
-import type { Locale } from "@/lib/i18n";
+import { t, type Locale } from "@/lib/i18n";
 import type { PriceWords } from "@/lib/offer-price";
 import { confirmedAtText, priceConfirmedText, stockConfirmedText } from "@/lib/result-text";
 import type { CardPrice, CardStock } from "@/lib/search-answer";
@@ -15,13 +15,16 @@ export function PriceFact({
   price,
   locale,
   now,
-}: Moment & { words: PriceWords; price: CardPrice }) {
+  isPerPerson = false,
+}: Moment & { words: PriceWords; price: CardPrice; isPerPerson?: boolean }) {
   return (
     <>
       <p>
         <strong>
           <PriceLine parts={words.parts} />
         </strong>
+        {/* A PG's rent is a person's, not the room's (ST-114). */}
+        {isPerPerson && <span className="muted"> {t(locale, "stay.perPerson")}</span>}
         <Confirmation
           text={priceConfirmedText(locale, price, now)}
           at={confirmedAtText(locale, price.confirmedAt)}

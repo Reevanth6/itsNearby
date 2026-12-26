@@ -84,4 +84,25 @@ void main() {
     expect(rentalStateText(_kn, rental, now: _now, isKept: false), contains('ರಿಂದ ಲಭ್ಯ'));
     expect(rentalAsksText(_kn, rental), contains('ಚಾಲನಾ ಪರವಾನಗಿ ಮತ್ತು ಗುರುತಿನ ಪುರಾವೆ'));
   });
+
+  test('says who can stay in a room, and first what its rent includes (ST-114)', () {
+    CardRental room(StayGuests? guests, List<StayInclusion> included) => CardRental(
+      state: RentalState.available,
+      shortest: (count: 1, period: RentalPeriod.month),
+      stay: CardStay(guests: guests, included: included),
+    );
+
+    expect(stayGuestsText(_en, room(StayGuests.women, const [])), 'Women only');
+    expect(stayGuestsText(_en, room(StayGuests.men, const [])), 'Men only');
+    expect(stayGuestsText(_en, room(StayGuests.anyone, const [])), 'Women and men');
+    expect(stayGuestsText(_en, room(null, const [])), isNull);
+    expect(stayGuestsText(_en, const CardRental(state: RentalState.available)), isNull);
+    expect(rentalAsksText(_en, room(null, const [])), 'At least 1 month');
+    expect(rentalAsksText(_en, room(null, [StayInclusion.ac])), 'AC · At least 1 month');
+    expect(
+      rentalAsksText(_en, room(null, StayInclusion.values)),
+      'Food, Wi-Fi, AC, attached bathroom, laundry and housekeeping · At least 1 month',
+    );
+    expect(rentalAsksText(_kn, room(null, StayInclusion.values)), startsWith('ಊಟ, ವೈ-ಫೈ'));
+  });
 }

@@ -139,4 +139,55 @@ void main() {
       expect(find.textContaining('At least 1 day'), findsOneWidget);
     });
   });
+
+  group("a PG's room in the results (ST-114, DEC-091)", () {
+    Map<String, Object?> room(Map<String, Object?> changes) => resultCard(
+      1,
+      changes: {
+        'title': 'Double sharing room',
+        'price': {'type': 'FIXED', 'amount': 8500, 'unit': 'month', 'freshness': 'FRESH'},
+        'rental': {
+          'state': 'AVAILABLE',
+          'stay': {
+            'for': 'WOMEN',
+            'included': ['FOOD', 'WIFI'],
+          },
+        },
+        'isStay': true,
+        ...changes,
+      },
+    );
+
+    testWidgets('says who can stay, and to call for an address it never shows', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final app = await ResultsApp.open(
+        tester,
+        answer: (_) => resultsPage([
+          room({'locationType': 'SERVICE_AREA_ONLY', 'distanceKm': null, 'coversYourArea': true}),
+        ]),
+      );
+      await app.search('pg near me');
+
+      expect(find.text('Women only'), findsOneWidget);
+      expect(find.text('Food and Wi-Fi'), findsOneWidget);
+      expect(find.text('Call for the address'), findsOneWidget);
+      expect(find.text('Serves your area'), findsNothing);
+      expect(
+        find.bySemanticsLabel(
+          'Double sharing room, ₹8,500 / month, Women only, Available now, Food and Wi-Fi, '
+          'Call for the address',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a PG that shows its address says how far it is', (tester) async {
+      final app = await ResultsApp.open(tester, answer: (_) => resultsPage([room({})]));
+      await app.search('pg near me');
+
+      expect(find.text('1.5 km'), findsOneWidget);
+      expect(find.text('Call for the address'), findsNothing);
+    });
+  });
 }

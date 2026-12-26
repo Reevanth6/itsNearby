@@ -9,18 +9,23 @@ namespace ItsNearby.Modules.Taxonomy;
 /// </summary>
 internal static class SearchVocabularyBuilder
 {
+    /// <summary>What a category inherits, by the snapshot's rules.</summary>
+    internal sealed record InheritedFacts(
+        Func<CategoryEntry, CategoryFreshness> FreshnessOf,
+        Func<CategoryEntry, IReadOnlyList<AttributeRow>> AttributesOf);
+
     public static SearchVocabulary Build(IEnumerable<CategoryEntry> visibleCategories,
-        ILookup<Guid, AliasRow> aliasesByCategory, TaxonomyRows rows,
-        Func<CategoryEntry, CategoryFreshness> freshnessOf,
+        ILookup<Guid, AliasRow> aliasesByCategory, TaxonomyRows rows, InheritedFacts inherited,
         CategoryFreshness defaultFreshness)
     {
         var rentedItemsByCategory = rows.RentedItems.ToLookup(item => item.CategoryId,
             item => new VocabularyRentedItem(item.Locale, item.TermNormalized, item.IsHome));
         return new SearchVocabulary(
             visibleCategories.OrderBy(entry => entry.Id)
-                .Select(entry => CategoryOf(entry, aliasesByCategory[entry.Id], freshnessOf(entry)) with
+                .Select(entry => CategoryOf(entry, aliasesByCategory[entry.Id], inherited.FreshnessOf(entry)) with
                 {
-                    RentedItems = rentedItemsByCategory[entry.Id].ToList()
+                    RentedItems = rentedItemsByCategory[entry.Id].ToList(),
+                    IsStay = inherited.AttributesOf(entry).Any(attribute => attribute.Key == StayCategories.MarkerKey)
                 }).ToList(),
             rows.Localities.Select(LocalityOf).ToList(),
             rows.Synonyms.Select(SynonymOf).ToList(),

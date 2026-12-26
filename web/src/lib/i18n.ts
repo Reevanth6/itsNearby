@@ -3,6 +3,7 @@
 import { BRAND_NAME } from "./brand";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
+import { englishStay, kannadaStay } from "./copy-stay";
 import { englishTrust, kannadaTrust } from "./copy-trust";
 
 export const locales = ["en", "kn"] as const;
@@ -206,6 +207,7 @@ const english = {
   "fault.unsaved": "Changes you hadn't saved may be lost.",
   "fault.home": "Go to the home page",
   ...englishOffers,
+  ...englishStay,
   ...englishProfile,
   ...englishTrust,
 } as const;
@@ -408,6 +410,7 @@ const kannada: Record<CopyKey, string> = {
   "fault.unsaved": "ನೀವು ಉಳಿಸದ ಬದಲಾವಣೆಗಳು ಕಳೆದುಹೋಗಿರಬಹುದು.",
   "fault.home": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ",
   ...kannadaOffers,
+  ...kannadaStay,
   ...kannadaProfile,
   ...kannadaTrust,
 };

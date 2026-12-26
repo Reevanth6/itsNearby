@@ -36,7 +36,15 @@ public sealed record PublicBranchDto(
     RatingSummary RatingSummary,
     IReadOnlyList<object> Media,
     IReadOnlyList<OfferCard> OffersPreview,
-    DateTimeOffset LastUpdatedAt);
+    DateTimeOffset LastUpdatedAt)
+{
+    /// <summary>
+    /// Its first category is a stay (ST-114): its offers are kinds of room, and an area-only one is where people live,
+    /// not where it goes to work.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsStay { get; init; }
+}
 
 /// <summary>A public contact (API-21.1): <c>PHONE</c>, <c>WHATSAPP</c> or <c>EMAIL</c>.</summary>
 public sealed record PublicContact(string Kind, string Value, bool IsPrimary);

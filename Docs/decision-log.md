@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-091 PG and co-living listings: room types, one category, and no address for a women-only PG   (2026-12-26)
+Status: APPROVED (by owner)
+Question: ST-114: what does a PG list, under which category, and what do customers see of a women-only PG's address?
+Decision:
+1. The four screens are approved as drawn: "Add a room type", the search card, the room type's page and the PG's page. A PG
+   lists each kind of room once ("Double sharing room"), with the rent for one person, never one room (08 §5 Q5).
+2. Co-living goes under the PG category, renamed "PG, hostels & co-living".
+3. Service apartments and guest houses get the same form without the sharing and "who can stay" questions.
+4. A women-only PG shows only its area, never its exact address or Directions. The PG gives the address by phone.
+5. A PG's registration waits for the lawyer (C1) and is ST-064's; until then no page says that one was checked, or is missing.
+Rationale / citations: owner, 2026-12-26: "I agree with all your recommendations and approve the screens". LOC-05, RENT-05,
+RENT-07, DEC-077.
+Affects: ST-114, ST-064; 08 §3.22 and §5 Q5; 03 §4.7 and §4.8.
+Revisit when: the lawyer says whether a PG may be listed before it shows a registration.
+
 ## DEC-090 Rental words in search; no single houses; no house agents or Kannada rental words yet   (2026-12-25)
 Status: APPROVED (by owner)
 Question: ST-113: what does search say to "house on rent" and "bike on rent", and whom does it show?

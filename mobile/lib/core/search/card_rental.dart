@@ -46,6 +46,41 @@ enum RentalPaper with ApiNamed {
   final String apiName;
 }
 
+/// Who can stay in a PG's room (ST-114, DEC-091).
+enum StayGuests with ApiNamed {
+  women('WOMEN'),
+  men('MEN'),
+  anyone('ANYONE');
+
+  const StayGuests(this.apiName);
+
+  @override
+  final String apiName;
+}
+
+/// What a room's rent includes, in the order the cards list it.
+enum StayInclusion with ApiNamed {
+  food('FOOD'),
+  wifi('WIFI'),
+  ac('AC'),
+  attachedBathroom('ATTACHED_BATHROOM'),
+  laundry('LAUNDRY'),
+  housekeeping('HOUSEKEEPING');
+
+  const StayInclusion(this.apiName);
+
+  @override
+  final String apiName;
+}
+
+/// A kind of room (ST-114); [guests] is null for a service apartment, which isn't asked.
+class CardStay {
+  const CardStay({this.guests, this.included = const []});
+
+  final StayGuests? guests;
+  final List<StayInclusion> included;
+}
+
 class CardRental {
   const CardRental({
     required this.state,
@@ -53,6 +88,7 @@ class CardRental {
     this.confirmedAt,
     this.shortest,
     this.papers = const [],
+    this.stay,
   });
 
   final RentalState state;
@@ -62,6 +98,9 @@ class CardRental {
   final String? confirmedAt;
   final ({int count, RentalPeriod period})? shortest;
   final List<RentalPaper> papers;
+
+  /// Null for anything but a room.
+  final CardStay? stay;
 }
 
 const _maxShortest = 999;
@@ -99,6 +138,19 @@ CardRental? cardRentalOf(Object? value) {
     papers: [
       for (final paper in RentalPaper.values)
         if (papers is List<dynamic> && papers.contains(paper.apiName)) paper,
+    ],
+    stay: _stayOf(rental['stay']),
+  );
+}
+
+CardStay? _stayOf(Object? value) {
+  if (value is! Map<String, dynamic>) return null;
+  final included = value['included'];
+  return CardStay(
+    guests: byApiName(StayGuests.values, value['for']),
+    included: [
+      for (final inclusion in StayInclusion.values)
+        if (included is List<dynamic> && included.contains(inclusion.apiName)) inclusion,
     ],
   );
 }

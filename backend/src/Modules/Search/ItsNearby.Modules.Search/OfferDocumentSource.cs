@@ -60,7 +60,7 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
     /// it is left out (null), and the card shows it STALE. While nobody manages the business it stays, as the date of
     /// "Last confirmed price" (DEC-073 item 4), STALE by the management status. The attribute values (07 SD-5's C text)
     /// are the view's merged attributes, in key order; a rental's terms (ST-110) aren't searched, since every one says
-    /// "day" and "true".
+    /// "day" and "true", and of a room (ST-114) only its sharing and who can stay are.
     /// </summary>
     private const string LoadSql = $"""
         SELECT offer.offer_id AS id, offer.branch_id AS branchId, offer.business_id AS businessId,
@@ -69,7 +69,9 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
                concat_ws(' ', offer.description, offer.description_kn) AS description,
                (SELECT string_agg(attribute.value, ' ' ORDER BY attribute.key)
                 FROM jsonb_each_text(offer.attributes) AS attribute
-                WHERE NOT starts_with(attribute.key, 'rental_')) AS attributesText,
+                WHERE NOT starts_with(attribute.key, 'rental_')
+                  AND (NOT starts_with(attribute.key, 'stay_') OR attribute.key IN ('stay_for', 'stay_sharing'))
+               ) AS attributesText,
                offer.price_type AS priceType, offer.price_amount AS priceAmount,
                offer.price_max_amount AS priceMaxAmount, offer.price_unit AS priceUnit,
                offer.price_unit_kn AS priceUnitKn, offer.price_min_hours AS priceMinHours,

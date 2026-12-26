@@ -34,14 +34,16 @@ PlaceText approximateDistanceText(AppLocalizations strings, num distanceKm) {
   return (shown: strings.resultsKmApprox(km), spoken: strings.resultsKmApproxSpoken(km));
 }
 
-/// A distance, or "Serves your area" (LOC-05.1); null when neither is known.
+/// A distance, or "Serves your area" (LOC-05.1); null when neither is known. A PG that shows no
+/// address doesn't serve an area, people live there: it says to call for it (ST-114, DEC-091).
 PlaceText? placeText(AppLocalizations strings, ResultCard card) {
   final distanceKm = card.distanceKm;
   if (distanceKm != null) {
     if (card.isLocationApproximate) return approximateDistanceText(strings, distanceKm);
     return _sayAsShown(distanceText(strings, distanceKm));
   }
-  return card.coversYourArea ? _sayAsShown(strings.cardServesYourArea) : null;
+  if (!card.coversYourArea) return null;
+  return _sayAsShown(card.isStay ? strings.stayCallForAddress : strings.cardServesYourArea);
 }
 
 PlaceText _sayAsShown(String text) => (shown: text, spoken: text);

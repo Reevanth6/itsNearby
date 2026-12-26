@@ -47,8 +47,8 @@ public sealed class CatalogBranchAccess(ProviderScope scope) : ICatalogBranchAcc
         var answer = await scope.CheckAsync(connection, transaction,
             new ScopeCheck(found.Caller, business, found.Branch.Id, permission, found.Branch.Status), ct);
         return answer.IsAllowed
-            ? new CatalogBranch(found.Branch.Id, business.Id, found.Branch.Status, business.VerificationStatus,
-                business.ManagementStatus, answer.IsDraftCreator,
+            ? new CatalogBranch(found.Branch.Id, business.Id, found.Branch.Status, found.Branch.LocationType,
+                business.VerificationStatus, business.ManagementStatus, answer.IsDraftCreator,
                 business.SuspendsWritesTo(found.Branch))
             {
                 ManagementChangedAt = business.ManagementChangedAt is { } changedAt

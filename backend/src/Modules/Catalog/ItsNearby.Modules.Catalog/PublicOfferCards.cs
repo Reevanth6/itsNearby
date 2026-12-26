@@ -39,6 +39,10 @@ public sealed record OfferDetailDto(
     /// <summary>Whether a rental can be had now (ST-111); absent outside the rental categories.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RentalAvailabilityDto? Availability { get; init; }
+
+    /// <summary>Who can stay and what is included, of a room (ST-114); absent outside the stays.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StayDto? Stay { get; init; }
 }
 
 /// <summary>The card's price with a product's MRP (owner Q17: on the detail only).</summary>
@@ -117,7 +121,8 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             await BranchOf(branch, locale, ct))
         {
             Slug = card.Slug,
-            Availability = card.Availability
+            Availability = card.Availability,
+            Stay = card.Stay
         };
     }
 
@@ -165,7 +170,8 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
                 price, StockOf(offer, windows), Utc(offer.ValidUntil), [])
             {
                 Slug = OfferSlug.Of(offer.Title),
-                Availability = AvailabilityOf(offer)
+                Availability = AvailabilityOf(offer),
+                Stay = StayOf(offer)
             };
         }
 
@@ -185,6 +191,8 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
             var fact = new RentalFact(offer.RentalStatus, offer.RentalAvailableFrom, confirmedAt);
             return RentalAvailability.StateOf(fact, rules.Freshness.AvailabilityFreshFor, Now);
         }
+
+        public StayDto? StayOf(PublicOfferRow offer) => StayRules.Of(Rules.Find(offer.CategoryId), offer.Attributes);
 
         // V2-LIF-03.1, S-9: no stock for a business that isn't MANAGED, nor for a service.
         private OfferCardStock? StockOf(PublicOfferRow offer, CategoryFreshness windows) =>

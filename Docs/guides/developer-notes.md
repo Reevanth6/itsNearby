@@ -854,6 +854,18 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-114 PGs and places to stay (DEC-091, 2026-12-26)
+
+- **A category is a stay when it defines the attribute `stay_food`** (migration 0074), and a stay is a rental too. The API
+  (`StayCategories`, `StayRules`), the owner's forms and the pages all read that; a business is a stay by its first category.
+- **"Women only" depends on `SERVICE_AREA_ONLY`.** Don't add a flag that hides a storefront's address: some twenty places read
+  the location type. If a branch's location type ever becomes changeable, check its rooms for women first (`StayRules.Check`).
+- **Of `stay_*`, only `stay_for` and `stay_sharing` are searched** (`OfferDocumentSource`): "Wi-Fi: true" would match every
+  room. Don't start another attribute's key with `stay_`.
+- **A room has no brand or model**, so two rooms of a kind need two names. The new form clears a typed brand when a stay is
+  chosen (`withCategory`); the edit form keeps a saved one, because clearing it there would change which item it is.
+- The periods a rent can be in are the category's own (`rental_min_period`'s values): a PG has none by the hour.
+
 ### ST-113 rental words in search (DEC-090, 2026-12-25)
 
 - **"Bike on rent" is read by `RentalFinder`** from two lists in the taxonomy (migration 0073): rental words

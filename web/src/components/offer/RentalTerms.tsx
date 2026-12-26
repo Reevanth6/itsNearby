@@ -3,28 +3,51 @@ import { t, type Locale } from "@/lib/i18n";
 import type { OfferDetail } from "@/lib/offer-detail";
 import { RENTAL_PAPERS, RENTAL_TERMS } from "@/lib/rental";
 import { rentalTimeText } from "@/lib/rental-text";
+import { inclusionText, SHARING, sharingText, type Stay } from "@/lib/stay";
 
 // A rental's terms on its page (ST-110, RENT-02): the shortest rental, the deposit, and what to
-// bring. The provider's own texts are isolated. Nothing is booked or paid here (INV-01).
+// bring; of a room (ST-114), first who shares it and what its rent includes. The provider's own
+// texts are isolated. Nothing is booked or paid here (INV-01).
 
 type Attributes = OfferDetail["attributes"];
 
-export function RentalTerms({ locale, attributes }: { locale: Locale; attributes: Attributes }) {
+type TermsProps = { locale: Locale; attributes: Attributes; stay: Stay | null };
+
+export function RentalTerms({ locale, attributes, stay }: TermsProps) {
   const minimum = shortestRentalText(locale, attributes);
   const deposit = attributes.get(RENTAL_TERMS.deposit);
   const papers = RENTAL_PAPERS.filter((paper) => attributes.get(RENTAL_TERMS[paper]) === "true");
   const other = attributes.get(RENTAL_TERMS.bring);
   const hasBring = papers.length > 0 || other !== undefined;
-  if (minimum === null && deposit === undefined && !hasBring) return null;
+  const sharing = sharingText(locale, attributes.get(SHARING));
+  const included = stay?.included ?? [];
+  const hasRoom = sharing !== null || included.length > 0;
+  if (minimum === null && deposit === undefined && !hasBring && !hasRoom) return null;
   return (
     <section className="rental-terms">
-      <h2>{t(locale, "offer.rental")}</h2>
+      <h2>{t(locale, stay === null ? "offer.rental" : "stay.title")}</h2>
       <dl className="offer-facts">
-        {minimum !== null && <Term label={t(locale, "offer.rental.minimum")}>{minimum}</Term>}
+        {sharing !== null && <Term label={t(locale, "stay.sharing")}>{sharing}</Term>}
+        {included.length > 0 && (
+          <Term label={t(locale, "stay.included")}>
+            <ul>
+              {included.map((inclusion) => (
+                <li key={inclusion}>{inclusionText(locale, inclusion)}</li>
+              ))}
+            </ul>
+          </Term>
+        )}
+        {minimum !== null && (
+          <Term label={t(locale, stay === null ? "offer.rental.minimum" : "stay.shortest")}>
+            {minimum}
+          </Term>
+        )}
         {deposit !== undefined && (
           <Term label={t(locale, "offer.rental.deposit")}>
             <bdi>{deposit}</bdi>
-            <span className="muted">{t(locale, "offer.rental.depositNote")}</span>
+            <span className="muted">
+              {t(locale, stay === null ? "offer.rental.depositNote" : "stay.depositNote")}
+            </span>
           </Term>
         )}
         {hasBring && (

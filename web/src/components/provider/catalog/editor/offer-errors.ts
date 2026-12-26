@@ -2,6 +2,7 @@ import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider
 import type { Locale } from "@/lib/i18n";
 import type { AttributeDefinition, OfferCategory } from "@/lib/offer-category";
 import { isRentalCategory, MAX_SHORTEST_RENTAL, RENTAL_TERMS } from "@/lib/rental";
+import { isStayCategory } from "@/lib/stay";
 import { isolated } from "../catalog-text";
 import { MAX_BATCHES, MAX_NOTE_LENGTH } from "./offer-batches";
 import { MAX_ATTRIBUTE_TEXT, TEXT_RULES, type Problem } from "./offer-checks";
@@ -57,7 +58,9 @@ function keyOf({ field, code }: Problem, context: ErrorContext): Words {
       if (field === "sku") return "wp.offer.err.conflict.sku";
       // Only edit draws a conflict at the brand: its 409 on `catalogItemId` (E3-UX6 d).
       if (field === "newItem.brand") return "wp.offer.err.conflict.catalogItemIdEdit";
-      return field === "catalogItemId" ? "wp.offer.err.conflict.catalogItemId" : FALLBACK;
+      if (field !== "catalogItemId") return FALLBACK;
+      // ST-114: its name alone tells one room from another, as its form draws nothing else.
+      return isRoom(context.category) ? "wp.stay.sameName" : "wp.offer.err.conflict.catalogItemId";
     case "owner_required":
       return "wp.catalog.check.owner_required";
   }
@@ -67,6 +70,8 @@ function keyOf({ field, code }: Problem, context: ErrorContext): Words {
 }
 
 const FALLBACK = "wp.offer.err.fallback";
+
+const isRoom = (category: OfferCategory | null) => category !== null && isStayCategory(category);
 
 /** A key of `wp.offer.err.<code>` that is a code's own sentence, not a variant's. */
 function isOwnCode(key: string): key is ProviderCopyKey {
@@ -236,6 +241,7 @@ const BATCH_INPUT = /^batches\[(\d+)\]\.(days|startTime|endTime|ageGroup|level|n
 export function inputIdOf(field: string, category: OfferCategory | null): string | null {
   const fixed = FIELD_IDS.get(field);
   if (fixed !== undefined) return fixed;
+  if (field === "catalogItemId" && isRoom(category)) return fieldIdOf("newItem.name");
   const batch = BATCH_INPUT.exec(field);
   if (batch !== null) return batchInputId(Number(batch[1]), batch[2] as string);
   const key = ATTRIBUTE.exec(field)?.[1];

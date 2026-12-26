@@ -8,6 +8,7 @@ import {
   type RentalAvailability,
   type RentalState,
 } from "@/lib/rental-availability";
+import { includedText } from "@/lib/stay";
 
 // A rental in the customer's words (ST-110 to ST-112), the same on its page, a search card and its
 // shop's list.
@@ -39,14 +40,19 @@ export function rentalTimeText(locale: Locale, count: number, period: string): s
   }).format(count);
 }
 
-/** "At least 1 day · Bring a driving licence and ID proof"; null when its shop asks for neither. */
-export function rentalAsksText(locale: Locale, { shortest, papers }: CardRental): string | null {
+/**
+ * "At least 1 day · Bring a driving licence and ID proof", after what a room's rent includes
+ * (ST-114); null when there is nothing to say.
+ */
+export function rentalAsksText(locale: Locale, rental: CardRental): string | null {
+  const { shortest, papers, stay } = rental;
   const time = shortest === null ? null : rentalTimeText(locale, shortest.count, shortest.period);
   const names = papers.map((paper) => t(locale, `card.rental.${paper}`));
   const list = new Intl.ListFormat(locale === "kn" ? "kn-IN" : "en-IN", { type: "conjunction" });
   const asks = [
+    stay !== null && includedText(locale, stay),
     time !== null && format(t(locale, "card.rental.atLeast"), { time }),
     names.length > 0 && format(t(locale, "card.rental.bring"), { papers: list.format(names) }),
-  ].filter((ask) => ask !== false);
+  ].filter((ask) => ask !== false && ask !== null);
   return asks.length === 0 ? null : asks.join(" · ");
 }

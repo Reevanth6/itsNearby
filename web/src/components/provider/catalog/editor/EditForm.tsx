@@ -5,6 +5,7 @@ import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { EXPIRED, type ProviderOffer } from "@/lib/offers-api";
 import { isRentalCategory } from "@/lib/rental";
+import { isStayCategory } from "@/lib/stay";
 import { DetailsGroup } from "./AttributesGroup";
 import { BatchesGroup } from "./BatchesGroup";
 import { DETAILS_GROUPS, groupOfField } from "./edit-fields";
@@ -24,6 +25,7 @@ import {
 } from "./OfferGroups";
 import { PriceGroup } from "./PriceGroup";
 import { BringGroup, RentalTermsGroup, RentGroup } from "./RentalGroups";
+import { IncludedGroup, RoomGroup } from "./StayGroups";
 
 // The edit form (ST-053 slice e3a; design §43.11 items 4, 7 and 10; E3-UX2, E3-UX3, E3-UX8): one
 // fieldset per body group in create's order, each stamped group with its freshness and "Still
@@ -68,6 +70,9 @@ export function EditForm(props: Props) {
     ) : undefined;
   const isService = kind === SERVICE;
   const isRental = isRentalCategory(base.category);
+  const isStay = isStayCategory(base.category);
+  // A room has no brand or model; one saved with them can still be corrected.
+  const hasIdentity = !isStay || base.held.brand !== "" || base.held.model !== "";
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()}>
       {isRental ? (
@@ -82,7 +87,9 @@ export function EditForm(props: Props) {
         <ServiceDetails {...props} isChanged={isChanged}>
           {isRental && (
             <>
+              <RoomGroup {...parts} />
               <RentalTermsGroup {...parts} />
+              {isStay && <IncludedGroup {...parts} />}
               <BringGroup {...parts} />
             </>
           )}
@@ -95,7 +102,7 @@ export function EditForm(props: Props) {
       )}
       {!isRental && <NameGroup {...parts} />}
       {!isService && <DescriptionGroup {...parts} />}
-      <IdentityGroup {...parts} />
+      {hasIdentity && <IdentityGroup {...parts} />}
       {!isService && <DetailsGroup {...parts} note={dropped} />}
       <MoreGroup {...parts} {...edit.validity} />
     </form>

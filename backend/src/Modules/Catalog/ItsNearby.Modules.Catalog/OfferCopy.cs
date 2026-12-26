@@ -145,7 +145,7 @@ public sealed class OfferCopier(IDbConnectionFactory database, OfferAccess acces
         var request = OfferService.Checked(Result<OfferInput>.Ok(InputOf(source, target.BranchId, write.Now)),
             isCreate: true, check);
         if (!request.IsSuccess) return Result<OfferValues>.Fail(request.Error);
-        var plan = await dependencies.Planner.PlanAsync(write, target.BusinessId,
+        var plan = await dependencies.Planner.PlanAsync(write, target,
             request.Value with { LockedItem = item }, book, ct);
         return plan.IsSuccess ? Result<OfferValues>.Ok(plan.Value.Values) : Result<OfferValues>.Fail(plan.Error);
     }

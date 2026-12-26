@@ -89,6 +89,13 @@ public sealed record ResultCard
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardRental? Rental { get; init; }
 
+    /// <summary>
+    /// A place to stay (ST-114): present and true when its first category is a PG, hostel or service apartment. One
+    /// with no distance is where people live, so its card says to call for the address, not that it serves the area.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? IsStay { get; init; }
+
     /// <summary>True only when stock is fresh and IN_STOCK or LOW_STOCK; always false for a potential seller.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AvailabilityConfirmed { get; init; }
@@ -191,7 +198,20 @@ public sealed record CardRental(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ConfirmedAt,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Minimum,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MinimumPeriod,
-    IReadOnlyList<string> Papers);
+    IReadOnlyList<string> Papers)
+{
+    /// <summary>For a room in a PG, hostel or service apartment (ST-114); else absent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardStay? Stay { get; init; }
+}
+
+/// <summary>
+/// A kind of room (ST-114): <see cref="For"/> is WOMEN, MEN or ANYONE, absent where the owner isn't asked; what is
+/// included is of FOOD, WIFI, AC, ATTACHED_BATHROOM, LAUNDRY and HOUSEKEEPING.
+/// </summary>
+public sealed record CardStay(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? For,
+    IReadOnlyList<string> Included);
 
 public sealed record CardRating(CardPlatformRating Platform);
 

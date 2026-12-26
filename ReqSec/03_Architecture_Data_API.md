@@ -1490,6 +1490,8 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 | `price {type, amount?, maxAmount?, unit?, currency, confirmedAt, freshness: FRESH|AGING|STALE}` | ✓ (`QUOTE` → no amount, label "Price on request") | — | **never** |
 | `stock {status, confirmedAt, freshness}` | products only | — | **never** |
 | `availabilityConfirmed` | true only if stock fresh & IN/LOW_STOCK | — | **false** + `disclaimer: "Product availability not confirmed"` (localized) |
+| `rental {state, availableFrom?, confirmedAt?, minimum?, minimumPeriod?, papers[], stay? {for: WOMEN|MEN|ANYONE, included[]}}` (ST-112, ST-114): read when the page is answered, never indexed | offers of a rental category; `stay` for a kind of room, without `for` in a service apartment | — | **never** |
+| `isStay` (true or absent, ST-114): a PG, hostel or service apartment, by its first category. With no distance, clients say "Call for the address" | ✓ | ✓ | ✓ |
 | `isVerifiedProvider`, `managementStatus` (`UNMANAGED` → `staleDataNotice`) | ✓ | ✓ | false |
 | `rating { platform: {avg,count}, thirdParty?: {source, avg, count} }` — never merged (REV-03) | ✓ | ✓ | thirdParty only |
 | `liveStatus {status, setAt, expiresAt, isCurrent}` | ✓ | ✓ | — |
@@ -1523,6 +1525,13 @@ Ranking (SRCH-04, A-09): **Build default (provisional)** weights, configurable, 
 | API-21.4 | `GET /v1/businesses/{businessId}` | G | `{ id, name, categories[], branches: [branch summary], isVerifiedProvider }` |
 | API-21.5 | `GET /v1/branches/{branchId}/reviews` | G | paged `ReviewDto { id, authorDisplay ("Ravi K." or "Former user"), stars, title, body, context, dimensions, edited: bool, publishedAt, reply?: {body, publishedAt, attributedTo: businessName} }`; sort `RECENT|HIGHEST|LOWEST` |
 | API-21.0 | Contact visibility (ADR-12) | — | Applies to API-20.x and 21.x responses: unauthenticated requests receive no phone values (`contacts: []`, `primaryPhone` omitted) plus `contactAccess: "SIGN_IN_REQUIRED"` and `directionsAvailable: false`. Authenticated requests receive `contactAccess: "AVAILABLE"` and the public contacts. Caches (07 SR-6) store the guest variant only; contacts are added per request after the session check. |
+
+> **Places to stay (ST-114, DEC-091, 2026-12-26).** API-21.1 carries `isStay: true` for a business whose first category is a
+> stay (its attributes include `stay_food`), and is without it for every other. Such a `SERVICE_AREA_ONLY` branch's
+> `serviceArea` names only the locality it is in, with no radius: the areas it chose are where a search finds it. API-21.2's
+> cards and API-21.3 carry `stay { for?, included[] }` for a kind of room. **A room with `attributes.stay_for = WOMEN` is
+> refused, `400 validation_failed` with `needs_area_only` on `attributes.stay_for`, in a branch of any other location type**, at
+> a create, an edit and a copy (API-50.x); a branch's location type never changes.
 | API-21.6 | `POST /v1/events/contact-click` | C (ADR-12) | `{ branchId, kind: CALL|DIRECTIONS|WHATSAPP, anonSessionId, resultKind?, rankPosition? }` → `202`. Recorded as click only (ENG-04). |
 | API-21.7 | `POST /v1/analytics/events` | G | batch ≤ 50 `{ eventName, occurredAt, anonSessionId, branchId?, offerId?, … }` → `202` |
 
