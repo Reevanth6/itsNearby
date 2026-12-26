@@ -157,6 +157,15 @@ describe("download your data", () => {
     expect(screen.getByRole("status")).toHaveTextContent("This takes longer than usual.");
   });
 
+  it("waits for the newer file while an older one is still in the list", async () => {
+    api.accountRequests.mockResolvedValue([making, file()]); // newest first (accountRequests)
+
+    await open();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Preparing your file…");
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
   it.each([
     ["a deletion is no file", [{ ...making, kind: "ACCOUNT_DELETION" }]],
     ["an old file is gone", [file({ fileId: null, readyUntil: null })]],

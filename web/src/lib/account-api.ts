@@ -73,7 +73,7 @@ export async function askFor(
   }
 }
 
-/** The person's file, saved by the browser under our name. 403 `step_up_required` asks for a code. */
+/** The person's file, saved by the browser under our name; 403 `step_up_required`: a code first. */
 export async function downloadFile(fileId: string, stepUpToken?: string): Promise<void> {
   const response = await getWithSession(
     `/v1/me/data-exports/${encodeURIComponent(fileId)}`,

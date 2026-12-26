@@ -246,8 +246,8 @@ const INVALID_STATE = "invalid_state_transition";
 const stateRefusalListeners = new Set<(path: string) => void>();
 
 /**
- * Told, with its path, when a signed-in change is refused for the state of what it is about: someone
- * changed that since the page was read, such as staff suspending a business (ST-081 security review).
+ * Told, with its path, when a signed-in change is refused for the state of what it is about, which
+ * someone changed since the page was read: staff suspended a business (ST-081 security review).
  */
 export function onStateRefusal(listener: (path: string) => void): () => void {
   stateRefusalListeners.add(listener);

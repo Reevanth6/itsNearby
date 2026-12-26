@@ -75,7 +75,8 @@ describe("delete your account", () => {
     const said = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(said.slice(0, 5)).toEqual([
       `Kaveri Fans${unmanaged}`,
-      `Meera Tailoring${unmanaged}You run it from home: its name and area stay too. After this, you can ask us to remove them.`,
+      `Meera Tailoring${unmanaged}You run it from home: its name and area stay too. ` +
+        "After this, you can ask us to remove them.",
       "Asha SweetsStays with its other owner.",
       "Ravi ToolsStays suspended, and nobody sees it.",
       "Old DraftIt was never published. It is removed.",

@@ -35,8 +35,8 @@ export function CodeSheet({ locale, purpose, challenge, onToken, onClose }: Prop
       await onToken(granted);
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== "step_up_required") throw error;
-      // Its token waited too long, or was used (S-7: it works once, for this). Only a new code helps,
-      // so the person is told what they are told of a code that expired.
+      // Its token waited too long, or was used (S-7: it works once, for this). Only a new code
+      // helps, so the person is told what they are told of a code that expired.
       setToken(null);
       throw new ApiError(error.status, "otp_expired", null);
     }

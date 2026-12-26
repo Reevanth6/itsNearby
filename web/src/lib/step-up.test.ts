@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // API-10.1 with STEP_UP and API-10.6 (ST-091): staff confirm it's them with a WhatsApp code before
-// an admin action, and people before their file or the end of their account (ST-115); the token goes
-// with that action.
+// an admin action, and people before their file or the end of their account (ST-115). The token
+// goes with that action.
 type Auth = typeof import("./auth");
 type StepUp = typeof import("./step-up");
 
