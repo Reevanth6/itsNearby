@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   card,
   chooseIndiranagarNow,
@@ -12,6 +11,7 @@ import {
   scriptApi,
   scrollToCard25,
 } from "./results-helpers";
+import { expect, test } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-035 (LOC-01.7, LOC-01.9, DEC-016, DEC-026 items 3 and 7): where a search on the results

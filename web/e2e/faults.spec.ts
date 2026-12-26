@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-088 (design §4, §7; DEC-080): a page that fails in a real browser, from a production build:

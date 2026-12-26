@@ -1,14 +1,12 @@
-// The site's security headers (ST-053 slice f; DEC-059 item 4; security S-33; design §30 item 1,
-// §30.1 items 1, 2 and 4). `next.config.ts` and the middleware both build them here, so this file
-// imports nothing through "@/" and nothing that runs only in a browser.
+// The site's security headers (ST-053 slice f; DEC-059 item 4; security S-33; ST-092, DEC-094).
+// `next.config.ts` and the middleware both build them here, so this file imports nothing through
+// "@/" and nothing that runs only in a browser.
 //
-// - Customer pages: a static policy. Next.js bootstraps with inline scripts, and only a per-request
-//   nonce removes `'unsafe-inline'`; a nonce makes a page dynamic, and these pages need ISR
-//   (ARC-07.1) and speed (owner, 2026-12-10).
-// - `/provider` and `/admin`: they hold the access token in page memory and need no ISR, so each
-//   response gets its own nonce, and only scripts carrying it (or loaded by them) run.
-// - Every page: no framing by another site, no plugins, no `<base>` hijack, forms only to the site,
-//   and connections (fetch, XHR, every redirect hop) only to the site, the API and upload store.
+// - Every address gets the closed policy from `next.config.ts`: nothing may load, run or be framed.
+// - On a page, customer or console, the middleware puts the page's own policy in its place, with a
+//   nonce made for that response: only scripts carrying it (or loaded by them) run. A nonce can't
+//   be stored, so every page is rendered for its request.
+// - An address that both forget is refused everything, never allowed everything.
 
 export const DEFAULT_API_ORIGIN = "http://localhost:5080";
 /** The compose store (ADR-15); production sets the Spaces origin (ST-084). */
@@ -61,64 +59,69 @@ function connectSources(settings: HeaderSettings): string {
   return ["'self'", api, uploadOriginOf(settings)].join(" ");
 }
 
-type PolicyParts = { script: string; object: string; frameAncestors: string };
+/**
+ * What an address gets that isn't a page: the site's files and routes. Inline styles stay, as the
+ * logo's file has one for the dark theme; a style can't run code.
+ */
+export const CLOSED_POLICY = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 
-function policy(settings: HeaderSettings, parts: PolicyParts): string {
+/**
+ * A page's policy, with this response's nonce (ST-053 design §30.1 item 2; ST-092 design §4). A
+ * blob frame inherits its page's policy, so on the admin case page, which shows evidence
+ * (`EvidencePanel`), the viewer's frame needs `object-src blob:` for Chromium's PDF viewer and
+ * `frame-ancestors 'self'` to sit in the page. `frame-ancestors` overrides `X-Frame-Options`, so
+ * that page can be framed by the site's own pages; every other page refuses all framing (security
+ * S-46).
+ */
+export function pagePolicy(
+  settings: HeaderSettings,
+  nonce: string,
+  showsEvidence: boolean,
+): string {
   // React's refresh in `next dev` evaluates code; a built site never does.
-  const script = settings.isDevelopment ? `${parts.script} 'unsafe-eval'` : parts.script;
+  const evaluation = settings.isDevelopment ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
-    `script-src ${script}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${evaluation}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src ${connectSources(settings)}`,
     // The admin evidence viewer shows a file from a blob URL (EvidencePanel.tsx).
     "frame-src blob:",
-    `object-src ${parts.object}`,
+    `object-src ${showsEvidence ? "blob:" : "'none'"}`,
     "base-uri 'self'",
     "form-action 'self'",
-    `frame-ancestors ${parts.frameAncestors}`,
+    `frame-ancestors ${showsEvidence ? "'self'" : "'none'"}`,
   ].join("; ");
 }
 
-/** The customer pages' policy (design §30 item 1). */
-export function sitePolicy(settings: HeaderSettings): string {
-  return policy(settings, {
-    script: "'self' 'unsafe-inline'",
-    object: "'none'",
-    frameAncestors: "'none'",
-  });
-}
-
 /**
- * A console page's policy, with this response's nonce (§30.1 item 2). A blob frame inherits its
- * page's policy, so on the admin case page, which shows evidence (`EvidencePanel`), the viewer's
- * frame needs `object-src blob:` for Chromium's PDF viewer and `frame-ancestors 'self'` to sit in
- * the page. `frame-ancestors` overrides `X-Frame-Options`, so that page can be framed by the site's
- * own pages; every other console page refuses all framing (security S-46).
+ * What the site serves that isn't a page, by exact name: a file of `public/`, a metadata route or a
+ * route handler. A new one is added here, or it is served as a page that isn't there; the
+ * middleware's test finds it. Exact, so `/api/other` is an unknown page, with a page's policy
+ * (security S-45).
  */
-export function consolePolicy(
-  settings: HeaderSettings,
-  nonce: string,
-  showsEvidence: boolean,
-): string {
-  return policy(settings, {
-    script: `'self' 'nonce-${nonce}' 'strict-dynamic'`,
-    object: showsEvidence ? "blob:" : "'none'",
-    frameAncestors: showsEvidence ? "'self'" : "'none'",
-  });
+const FILES = new Set([
+  "/api/revalidate",
+  "/apple-icon.png",
+  "/brand/pin.svg",
+  "/icon.svg",
+  "/robots.txt",
+  "/sitemap.xml",
+]);
+
+export function isFile(pathname: string): boolean {
+  return FILES.has(pathname) || /^\/sitemaps\/[^/]+$/.test(pathname);
 }
 
-/**
- * Whether a path is a console page, whose policy the middleware sets per response. In any letter
- * case, as next.config's `headers()` leaves them out (security S-45).
- */
-export function isConsolePath(pathname: string): boolean {
-  return /^\/(provider|admin)(\/|$)/i.test(pathname);
-}
-
-/** Whether a console path is the admin case page, the one page that shows evidence in a frame. */
+/** Whether a path is the admin case page, the one page that shows evidence in a frame. */
 export function isEvidenceViewerPath(pathname: string): boolean {
   return /^\/admin\/verification\/[^/]+\/?$/i.test(pathname);
 }

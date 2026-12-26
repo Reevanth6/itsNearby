@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   BRANCH_ID,
   branchReadsOf,
@@ -9,6 +8,7 @@ import {
   signedInAs,
 } from "./catalog-kit";
 import type { Call } from "./scripted-api";
+import { expect, test } from "./watched";
 
 // ST-053 slice e2 (design §41.10; S-75, S-77, S-82, S-91 to S-96): an owner adds a product at a
 // phone's width on the built site against the scripted API. The first two creates are lost;

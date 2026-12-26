@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { chooseKoramangala, chooseTenKm, FANS_URL, scriptApi } from "./results-helpers";
+import { expect, test, type Page } from "./watched";
 
 // ST-097b: the results page's filters (SRCH-08, DEC-082). A phone has a sheet and four quick
 // buttons; a wide window has the same form at the side.
