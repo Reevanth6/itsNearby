@@ -37,6 +37,10 @@ public interface IStaffQueries
     Task<bool> HasHeldBusinessRoleAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
         Guid businessId, CancellationToken ct);
 
+    /// <summary>Every business on which the user holds or ever held a role (ST-071: a list leaves them out).</summary>
+    Task<IReadOnlyList<Guid>> BusinessesEverHeldAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
+        CancellationToken ct);
+
     /// <summary>The users that exist, masked; a missing id is left out.</summary>
     Task<IReadOnlyList<StaffUserSummary>> SummariesAsync(DbConnection connection, DbTransaction? transaction,
         IReadOnlyCollection<Guid> userIds, CancellationToken ct);

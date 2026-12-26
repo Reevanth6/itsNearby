@@ -4,6 +4,7 @@ using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Identity;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Support;
+using ItsNearby.Modules.Trust;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Metrics;
@@ -100,6 +101,19 @@ public sealed class MetricsTests : IDisposable
         var reveals = metrics.All(GrievanceMetrics.ContactRevealsRefused);
         Assert.Equal([0d, 1d], reveals.Select(measurement => measurement.Value));
         Assert.All(reveals, measurement => Assert.Empty(measurement.Tags));
+    }
+
+    [Fact]
+    public void Refused_reports_start_at_zero_for_each_limit()
+    {
+        // ST-071: an increase from nothing is one the alert on "everyone" can see.
+        var reports = new ReportMetrics(metrics.Factory);
+        reports.RecordZeros();
+        reports.RecordRefused("everyone");
+
+        var refused = metrics.All(ReportMetrics.ReportsRefused);
+        Assert.Equal(["device 0", "network 0", "everyone 0", "branch 0", "everyone 1"],
+            refused.Select(measurement => $"{measurement.Tags["limit"]} {measurement.Value}"));
     }
 
     [Fact]

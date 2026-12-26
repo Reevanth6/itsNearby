@@ -4,6 +4,7 @@ import { cache } from "react";
 import { BackToResults } from "@/components/BackToResults";
 import { OfferView } from "@/components/offer/OfferView";
 import { ContactActions } from "@/components/profile/ContactActions";
+import { ReportLink } from "@/components/report/ReportLink";
 import { SiteHeader } from "@/components/SiteHeader";
 import { parseBranchSegment, profilePath } from "@/lib/branch-path";
 import { isLocale, type Locale } from "@/lib/i18n";
@@ -88,6 +89,7 @@ export default async function OfferPage({ params, searchParams }: OfferPageProps
           />
         }
       />
+      <ReportLink locale={locale} pagePath={pagePath} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd) }} />
     </main>
   );

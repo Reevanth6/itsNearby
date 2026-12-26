@@ -219,7 +219,8 @@
   html:has(.contact-bar:not(:empty)) {
     scroll-padding-bottom: calc(var(--contact-bar-height, 88px) + 8px);
   }
-  .profile:has(.contact-bar:not(:empty)) {
+  /* The whole page, not the profile in it: "Report wrong info" comes after that (ST-071). */
+  main:has(.contact-bar:not(:empty)) {
     /* The bar's own height, as ContactActions measures it: it wraps at large text. */
     padding-bottom: calc(var(--contact-bar-height, 88px) + 8px);
   }

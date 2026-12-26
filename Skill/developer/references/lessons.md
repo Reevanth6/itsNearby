@@ -1612,3 +1612,19 @@ developer got wrong, and the check that would have caught it.
 - **Every `??`, `?.` and `is null` you add names the test that takes it.** Check: before the long coverage run, grep the diff for
   them, and collect coverage of the unit tests alone (two minutes) to see each changed file's branches. *(ST-114, 2026-12-26: the
   full gate, 1 h 10 min, failed on one `?? []` in `RentalRules.PeriodsOf`)*
+- **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
+  the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
+  first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the
+  photos, after the tests were written)*
+- **For each thing a person can do in a flow, ask what doing it again and again gives them.** Check: the design names, for each
+  action, who can repeat it, what it puts off or silences, and what limits it. *(ST-071's design review, 2026-12-26: a shop
+  could keep a case from staff by answering every three days, and repeats counted towards no limit)*
+- **A key made from a person's device is a link between the tables that hold it.** Check: list the tables a new hash or id shares
+  with others, and what they hold beside it; if one holds a contact, use another label or id. *(ST-071's design review: a report's
+  device key equalled the one that grievances keep beside a phone number)*
+- **A break script can be stopped half way, with a break in the code.** Check: copy the sources first, run it a test class at a
+  time inside the time limit, and compare the sources with the copy at the end. *(ST-071, 2026-12-26: a run was about to pass the
+  two-hour limit)*
+- **A test of a refusal checks that nothing was done, not only the answer.** Check: after each expected 403, 404, 409, 412 or 422 of
+  a write, read the row it would have changed. *(ST-071's break-checks, 2026-12-26: without its conflict-of-interest check a
+  staff decision was saved and still answered 403, as reading the case back was refused; the test passed)*

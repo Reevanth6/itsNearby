@@ -46,6 +46,17 @@ public sealed class GuestKeys
     public byte[] ContactKeyOf(string ticketNumber, string normalisedContact) =>
         Hash($"contact:{ticketNumber}:{normalisedContact}");
 
+    /// <summary>
+    /// The keys a report is counted by (ST-071 design §3): labelled apart, so they equal no key that grievances or
+    /// sessions keep, and the device's comes from an id the clients make for reports alone. The same header.
+    /// </summary>
+    public (byte[]? Device, byte[]? Network) ReportKeysOf(HttpContext context) =>
+        (DeviceKeyOf(context) is { } device ? Within("report-device", device) : null,
+            IpKeyOf(context) is { } network ? Within("report-network", network) : null);
+
+    /// <summary>A key as one scope knows it, such as one report case: it matches nothing in another.</summary>
+    public byte[] Within(string scope, byte[] key) => Hash($"{scope}:{Convert.ToHexString(key)}");
+
     private byte[] Hash(string value) => HMACSHA256.HashData(_pepper, Encoding.UTF8.GetBytes(value));
 }
 

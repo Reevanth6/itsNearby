@@ -3,6 +3,7 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.Modules.Support.Contracts;
+using ItsNearby.Modules.Trust.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Support;
@@ -15,7 +16,7 @@ namespace ItsNearby.Modules.Support;
 /// </summary>
 internal sealed class StaffGrievanceActions(
     IDbConnectionFactory database, GrievanceConflicts conflicts, IStaffQueries staff,
-    GrievanceActionWriter writer, StaffGrievanceQueue queue)
+    GrievanceActionWriter writer, StaffGrievanceQueue queue, IReportCases reportCases)
 {
     private const int MinNoteLength = 10;
     private const int MaxNoteLength = 2000;
@@ -69,6 +70,9 @@ internal sealed class StaffGrievanceActions(
                 StaffGrievanceErrors.Invalid($"note must be {MinNoteLength}–{MaxNoteLength} characters.")));
         return ActAsync(caller, id, version, async (scope, row) =>
         {
+            if (request.LinkedModerationCaseId is { } linked
+                && !await reportCases.ExistsAsync(scope.Connection, scope.Transaction, linked, ct))
+                return StaffGrievanceErrors.LinkedCaseUnknown;
             await writer.ChangeAsync(scope, row, new GrievanceChange(caller, request.Outcome,
                 AuditActions.GrievanceDecided)
             {

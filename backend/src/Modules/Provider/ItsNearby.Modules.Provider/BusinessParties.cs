@@ -10,8 +10,19 @@ namespace ItsNearby.Modules.Provider;
 /// OPS-01's conflict of interest for a staff member and a business (ST-081 design §2): a role on it now or
 /// ever, having created it, or a claim on it in any status, as a rejected claimant has a reason to see it gone.
 /// </summary>
-public sealed class BusinessParties(IStaffQueries staff)
+public sealed class BusinessParties(IStaffQueries staff) : IBusinessParties
 {
+    public async Task<IReadOnlySet<Guid>> BusinessesOfAsync(DbConnection connection, DbTransaction? transaction,
+        Guid userId, CancellationToken ct)
+    {
+        var held = await staff.BusinessesEverHeldAsync(connection, transaction, userId, ct);
+        var made = await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT id FROM provider.businesses WHERE created_by = @userId
+            UNION SELECT business_id FROM provider.claims WHERE claimant_user_id = @userId
+            """, new { userId }, transaction, cancellationToken: ct));
+        return held.Concat(made).ToHashSet();
+    }
+
     public async Task<bool> IsPartyAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid userId,
         Guid businessId, CancellationToken ct) =>
         await staff.HasHeldBusinessRoleAsync(connection, transaction, userId, businessId, ct)

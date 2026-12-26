@@ -1717,6 +1717,63 @@ main.provider:has(> .provider-steps) {
   gap: 4px;
   margin-block: 8px;
 }
+/* Which reports the staff's list shows (ST-071): a tint, an edge and bold, as the menu's. */
+.report-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.report-views button[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--fg);
+  font-weight: 800;
+}
+.report-table td > .muted {
+  display: block;
+}
+/* One report (ST-071): its facts beside what to do about them, where there is room. */
+.report-case > div > :is(section, form) {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.report-case h2 {
+  margin-top: 0;
+}
+@media (min-width: 1024px) {
+  .report-case {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+  }
+}
+.case-number {
+  overflow-wrap: anywhere;
+}
+/* What customers say is wrong, for the owner (ST-071). */
+.shop-report {
+  max-width: 34rem;
+}
+.shop-report p {
+  margin: 8px 0;
+}
+.shop-report .shop-report-now {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+}
+.shop-report > a.action {
+  display: flex;
+  margin-block: 12px;
+}
+.shop-report .rental-answers > button {
+  flex: 1 1 9rem;
+}
 .rental-answers {
   display: flex;
   flex-wrap: wrap;
@@ -2053,7 +2110,7 @@ html:lang(kn) {
 }
 
 @media (max-width: 599px) {
-  .branch-table thead {
+  :is(.branch-table, .report-table) thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -2061,22 +2118,33 @@ html:lang(kn) {
     clip-path: inset(50%);
   }
 
-  .branch-table tr {
+  :is(.branch-table, .report-table) tr {
     display: block;
     padding-block: 0.5rem;
     border-block-end: 1px solid var(--hairline);
   }
 
-  .branch-table td {
+  :is(.branch-table, .report-table) td {
     display: block;
     padding: 0.25rem 0;
     border: 0;
     overflow-wrap: anywhere;
   }
 
-  .branch-table td::before {
+  :is(.branch-table, .report-table) td::before {
     content: attr(data-label) ": ";
     font-weight: 700;
+  }
+
+  /* The staff's reports (ST-071): a card on the staff page's grey ground. A caption is as narrow as
+     its longest word unless it is a block too. */
+  .report-table caption {
+    display: block;
+  }
+
+  .report-table tr {
+    padding-inline: 14px;
+    background: var(--bg);
   }
 }
 

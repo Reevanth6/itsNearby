@@ -174,6 +174,23 @@ paged (DEC-049 Q3); the owner may ask for P1 on unlawful-content takedowns (ST-0
 2. Assign and acknowledge; record the decision.
 3. If the queue is understaffed, tell the owner: the Grievance Officer's deadlines are legal duties.
 
+## reports-overdue
+
+**Reports overdue (P2).** A report of wrong information or fraud is past the staff's own time: 24 hours for a possible fraud,
+72 for the rest (RPT-02.4, ST-071). Not paged.
+1. The admin console's Reports page, "Needs you", oldest deadline first.
+2. A possible fraud first: open the business and suspend it if it is one.
+3. If it happens often, the 3 days shops get, or the staff's hours, don't fit: tell the owner (`Trust:Reports`).
+
+## reports-refused-for-everyone
+
+**Reports refused for everyone (P2).** So many reports came in an hour that the limit on everyone together was reached: 300,
+or 100 for possible frauds (ST-071 design §4). Honest reports are refused meanwhile.
+1. The admin console's Reports page: are they about one shop, or many? `trust.report_attempts` has the hour's rows; its keys
+   tell how many devices and addresses, never who.
+2. A flood: block its network at Cloudflare. It ends by itself within the hour.
+3. Real use: raise `Trust:Reports:EveryonePerHour`.
+
 ## reveal-limit
 
 **Reveal limit (P3).** A staff member was refused a grievance contact reveal at the hourly limit (ST-080 C-6). The

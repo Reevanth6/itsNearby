@@ -3,6 +3,7 @@ using ItsNearby.Infrastructure;
 using ItsNearby.Infrastructure.Telemetry;
 using ItsNearby.Modules.Admin;
 using ItsNearby.Modules.Support;
+using ItsNearby.Modules.Trust;
 using ItsNearby.UnitTests;
 using ItsNearby.Worker;
 using Microsoft.Extensions.Configuration;
@@ -221,9 +222,9 @@ public sealed class DatabaseGaugeTests(PostgresFixture database) : IDisposable
         // The sampler refuses two sources of one name, and its log names the source that failed.
         IDatabaseGaugeSource[] sources =
             [new PlatformGauges(Queues(), _logger.For<PlatformGauges>()), new AuditPartitionGauge(),
-                new GrievanceSlaGauge()];
+                new GrievanceSlaGauge(), new ReportsOverdueGauge()];
 
-        Assert.Equal(["platform", "audit", "grievances"], sources.Select(source => source.Name));
+        Assert.Equal(["platform", "audit", "grievances", "reports"], sources.Select(source => source.Name));
         Assert.Equal([AuditPartitionGauge.MonthsAhead], sources[1].Gauges.Select(gauge => gauge.Name));
     }
 

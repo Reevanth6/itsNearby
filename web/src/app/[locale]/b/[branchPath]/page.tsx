@@ -4,6 +4,7 @@ import { BackToResults } from "@/components/BackToResults";
 import { ContactActions } from "@/components/profile/ContactActions";
 import { ProfileOffers } from "@/components/profile/ProfileOffers";
 import { ProfileView } from "@/components/profile/ProfileView";
+import { ReportLink } from "@/components/report/ReportLink";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Lookup } from "@/lib/api";
 import { branchSegment, parseBranchSegment, profilePath } from "@/lib/branch-path";
@@ -84,6 +85,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
           )
         }
       />
+      <ReportLink locale={lookup.locale} pagePath={canonicalPath} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd) }} />
     </main>
   );

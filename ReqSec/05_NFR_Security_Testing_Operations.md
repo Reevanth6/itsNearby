@@ -79,7 +79,7 @@ All retention values are **Build default (provisional)** pending OD-11 / A-10 / 
 | Search queries | Personal-ish | Relevance, analytics | Anonymous session id, no user id in analytics store | 90 d raw, aggregates indefinite |
 | Favorites, alerts | Personal | Engagement | | Until deleted |
 | Reviews | Personal + public | Trust | | Life of listing; on account deletion → anonymized "Former user" (policy pending) |
-| Reports (reporter id) | Personal | Moderation | Hidden from provider | 2 years |
+| Reports | Personal (words); pseudonymous (keys) | Moderation | No account is kept; words encrypted; never shown to the shop (ST-071) | The day's limit 1 day; the device's and address's keys 90 days; words 90 days after the case closes, 180 at most; the case 2 years |
 | Provider private address | Sensitive-business/personal | Service-area matching | Column-encrypted, never in public DTO | While branch exists + 90 d |
 | Verification/ownership evidence | Sensitive | Claims, D038 exceptions | Separate encrypted bucket, access audited | Decision + 1 year (rejected) / 3 years (approved) |
 | Payment records, invoices, ledger | Financial | Billing, tax | Append-only | 8 years |

@@ -71,7 +71,8 @@ Write down, in the incident note:
 | Provider private addresses | `provider.branch_private_addresses` | Column-encrypted, separate grants | A home address exposed (D008): high |
 | Claim and ownership evidence | Private bucket; `provider.claim_evidence`, views in `provider.evidence_views` | Encrypted, access audited | Identity documents: high |
 | Grievances: description, contact email and phone, outcome note | `support.grievances`, reveals in `support.grievance_contact_reveals` | Column-encrypted; contacts masked to staff; reveals audited | Complaint text, contact details |
-| Saved locations, reviews, reports | Not built yet (ST-070, ST-071): add their rows when they ship | | Where a user lives; who reported whom |
+| Reports of wrong information | `trust.reports`, `trust.report_cases`, `trust.report_case_events`, `trust.report_attempts` | No account; the device's and address's keys are HMACs, another in each case; words and notes column-encrypted | What people said of a shop, a possible fraud too; who said it only with the key and a device's id |
+| Saved locations, reviews | Not built yet (ST-070, ST-072): add their rows when they ship | | Where a user lives |
 | Audit events | `admin.audit_events` | Append-only | Staff actions, reasons given |
 | Application logs | Grafana | Redacted (phone last 4, no OTP, coordinates 3 dp) | Low unless redaction failed |
 
