@@ -4,6 +4,7 @@ using ItsNearby.Modules.Provider.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ItsNearby.Modules.Provider;
 
@@ -61,7 +62,9 @@ public sealed class ProviderModule : IModule
             .AddSingleton<IBusinessParties>(services => services.GetRequiredService<BusinessParties>())
             .AddSingleton<EnforcementDependencies>()
             .AddSingleton<EnforcementService>().AddSingleton<BusinessLookupDependencies>()
-            .AddSingleton<BusinessLookup>().AddSingleton<IUserBusinesses, UserBusinesses>();
+            .AddSingleton<BusinessLookup>().AddSingleton<IUserBusinesses, UserBusinesses>()
+            // ST-115: what closing an account does to the person's businesses.
+            .AddSingleton<IAccountClosurePreview, AccountClosurePreview>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);
@@ -97,6 +100,18 @@ public sealed class ProviderModule : IModule
             .AddSingleton<IStorefrontPoints, StorefrontPoints>()
             // ST-060 slice 2: Catalog's purge reads which branches were archived, and since when (S-7).
             .AddSingleton<IArchivedBranchSource, ArchivedBranchSource>();
+
+    /// <summary>
+    /// ST-115: the claims and the businesses of a person's file (<see cref="IPersonalDataPart"/>), for the worker's
+    /// job, and which businesses are theirs, which Catalog's part asks too.
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton(ClaimReviewOptions.From(configuration));
+        services.AddFieldEncryptor(configuration).AddSingleton<PrivateAddresses>()
+            .AddSingleton<IPersonalBusinesses, PersonalBusinesses>()
+            .AddSingleton<IPersonalDataPart, ClaimsDataPart>().AddSingleton<IPersonalDataPart, BusinessesDataPart>();
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

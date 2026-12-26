@@ -23,6 +23,10 @@ public sealed class ProviderScopeTests
         public Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection,
             DbTransaction? transaction, Guid userId, CancellationToken ct) => throw new NotSupportedException();
 
+        public Task<IReadOnlySet<Guid>> OwnedByOthersAsync(DbConnection connection, DbTransaction? transaction,
+            Guid userId, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<bool> IsOwnerGrantPendingAsync(DbConnection connection, DbTransaction? transaction,
             Guid businessId, IReadOnlyCollection<Guid> claimantIds, CancellationToken ct) =>
             throw new NotSupportedException();
@@ -48,7 +52,8 @@ public sealed class ProviderScopeTests
 
         // The dashboard's business list (API-40.1, ST-053 slice b0) is an integration test.
         public Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
-            Guid userId, int limit, CancellationToken ct) => throw new NotSupportedException();
+            DbTransaction? transaction, Guid userId, int limit, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<IReadOnlySet<Guid>> OwnedAmongAsync(DbConnection connection,
             IReadOnlyCollection<Guid> businessIds, CancellationToken ct) => throw new NotSupportedException();

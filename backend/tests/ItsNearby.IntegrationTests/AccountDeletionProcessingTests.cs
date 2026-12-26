@@ -226,17 +226,19 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
         Assert.True(ready.Headers.CacheControl?.NoStore); // personal data: never cached
         Assert.Equal("application/json", ready.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("itsnearby-data-export.json", ready.Content.Headers.ContentDisposition?.FileName);
+        Assert.Equal(["nosniff"], ready.Headers.GetValues("X-Content-Type-Options")); // not escaped for HTML
+        Assert.Equal("stepnear-your-data.json", ready.Content.Headers.ContentDisposition?.FileName);
         var export = JsonDocument.Parse(await ready.Content.ReadAsStringAsync()).RootElement;
-        Assert.Equal(DataExport.CurrentFormat, export.GetProperty("format").GetInt32());
+        Assert.Equal(DataFileBuilder.CurrentFormat, export.GetProperty("format").GetInt32());
         var account = export.GetProperty("account");
-        Assert.Equal(phone, account.GetProperty("phone").GetString()); // the user's own data: the full number
-        Assert.Equal("Asha", account.GetProperty("displayName").GetString());
-        Assert.Equal(3, export.GetProperty("consents").GetArrayLength());
-        var session = export.GetProperty("sessions")[0];
-        Assert.Equal("ANDROID", session.GetProperty("clientType").GetString());
-        Assert.Equal("device-1", session.GetProperty("deviceId").GetString());
-        Assert.Equal("DATA_EXPORT", export.GetProperty("requests")[0].GetProperty("kind").GetString());
+        var profile = account.GetProperty("profile");
+        Assert.Equal(phone, profile.GetProperty("phone").GetString()); // the user's own data: the full number
+        Assert.Equal("Asha", profile.GetProperty("displayName").GetString());
+        Assert.Equal(3, account.GetProperty("consents").GetArrayLength());
+        var device = Assert.Single(account.GetProperty("devices").EnumerateArray());
+        Assert.Equal("ANDROID", device.GetProperty("clientType").GetString());
+        Assert.Equal("device-1", device.GetProperty("deviceId").GetString());
+        Assert.Equal("DATA_EXPORT", account.GetProperty("requests")[0].GetProperty("kind").GetString());
 
         host.Clock.Advance(TimeSpan.FromDays(7));
         var expired = await DownloadAsync(host, signedIn, exportId);

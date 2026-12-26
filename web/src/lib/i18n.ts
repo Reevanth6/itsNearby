@@ -1,6 +1,7 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
 import { BRAND_NAME } from "./brand";
+import { englishAccount, kannadaAccount } from "./copy-account";
 import { englishFault, kannadaFault } from "./copy-fault";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
@@ -170,6 +171,7 @@ const english = {
   "nav.signOutEverywhere.confirm": "Sign out everywhere",
   "nav.signOutEverywhere.cancel": "Cancel",
   "nav.account": "Account",
+  "nav.yourData": "Your data",
   "signin.title": "Sign in",
   "signin.toCall": "Sign in to call {name}",
   "signin.forDirections": "Sign in for directions to {name}",
@@ -204,6 +206,7 @@ const english = {
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
   "err.GENERIC": "Something went wrong. Try again.",
+  ...englishAccount,
   ...englishFault,
   ...englishOffers,
   ...englishStay,
@@ -369,6 +372,7 @@ const kannada: Record<CopyKey, string> = {
   "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
   "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "nav.account": "ಖಾತೆ",
+  "nav.yourData": english["nav.yourData"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.toCall": "{name} ಗೆ ಕರೆ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.forDirections": "{name} ಗೆ ದಾರಿ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -405,6 +409,7 @@ const kannada: Record<CopyKey, string> = {
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": `${BRAND_NAME} ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.`,
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  ...kannadaAccount,
   ...kannadaFault,
   ...kannadaOffers,
   ...kannadaStay,

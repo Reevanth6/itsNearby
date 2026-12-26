@@ -43,7 +43,8 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     public async Task<IReadOnlyList<MyBusinessDto>> ListAsync(Guid caller, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        var holdings = await dependencies.Roles.BusinessesWithRolesAsync(connection, caller, MaximumRoleRows, ct);
+        var holdings = await dependencies.Roles.BusinessesWithRolesAsync(connection, null, caller, MaximumRoleRows,
+            ct);
         var draftIds = await OpenDraftIdsAsync(connection, caller, ct);
         var owned = await dependencies.Roles.OwnedAmongAsync(connection, draftIds, ct);
         var rows = await connection.QueryAsync<ListedBusinessRow>(new CommandDefinition("""

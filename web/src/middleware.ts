@@ -23,7 +23,7 @@ const settings: HeaderSettings = {
 };
 
 /** Customer paths without a language: bookmarks, typed addresses and old links (ARC-07.1). */
-const PATH_WITHOUT_LANGUAGE = /^\/($|(search|signin|grievance)$|(b|c|legal)(\/|$))/;
+const PATH_WITHOUT_LANGUAGE = /^\/($|(search|signin|grievance)$|(account|b|c|legal)(\/|$))/;
 
 /** Where every page is: a language, or a console, by its exact name. */
 const PAGE_PATH = /^\/(en|kn|provider|admin)(\/|$)/;

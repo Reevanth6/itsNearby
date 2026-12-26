@@ -1,7 +1,7 @@
 # ST-115 Delete my account, download my data: design
 
 Status: reviewed 2026-12-25 by the architect and by security, both APPROVE WITH CHANGES; every finding is taken in (§9), and
-the owner has confirmed §8. Open: the page's drawing, before slice 2.
+the owner has confirmed §8 and the page's drawing (DEC-092 item 4, 2026-12-26).
 Requirements: ID-05.1, ID-05.2, ID-05.3, AC-ID-05.a, API-10.6, API-10.10, 02 SCR-MC-15 and SCR-MC-17, V2-LIF-01.2, D036, B4.
 Decisions: DEC-008 (both are carried out at once; the file for 7 days), DEC-089 (a deleted owner's shop; the web first), DEC-092
 (the file holds everything we have about the person). Android before its own launch.
@@ -44,7 +44,10 @@ asks "This can't be undone", then the code, then the request.
 **After it** the browser goes to `/{locale}/account/deleted`, which reads no session and asks nobody to sign in (A-7): "Your account
 is being deleted", because the worker does it seconds later. Then the page signs out, and clears the last area, the saved places
 and the recent searches of this browser (S-9). When the answer is lost, the page reads the requests again: 401 means that it is
-done. Another tab that meets 401 in the middle goes to the same page.
+done. As built, another tab doesn't go there: it hears that this browser signed out (DEC-009) and shows "Sign in to see your data",
+as a 401 alone may also mean "signed out of all devices", and the page must not say that an account is gone when it isn't. One case
+stays: the answer is lost and, in the same moment, the session is ended elsewhere. The API's 401 doesn't say which it was, so the
+page then says "being deleted"; whoever signs in again finds the account as it was (accepted, architect hook 2026-12-26).
 
 ## 3. The API
 
@@ -52,7 +55,7 @@ done. Another tab that meets 401 in the middle goes to the same page.
 
 - `GET /v1/me/deletion-requests` (new): the caller's own, newest first, at most 10: kind, status, `requestedAt`, and for a file its
   id and `readyUntil`. No id for a deletion.
-- `GET /v1/me/data-exports/{id}`: as today for 15 minutes in the session family that asked for it. After that, or in another
+- `GET /v1/me/data-exports/{id}`: as today for 15 minutes in the session family that confirmed it with a code. After that, or in another
   session, it needs a new `DATA_EXPORT` grant, else 403 `step_up_required` (S-2). Audited as `DATA_EXPORT_DOWNLOADED`.
 - **BUG-036:** a repeated POST enqueues the job again when none is active. The job's dedup key makes that safe.
 - A new file replaces the old one.
@@ -78,12 +81,16 @@ list, `ConsentGateTests`).
 ## 4. The file
 
 **Sealed.** The whole file is stored encrypted (`FieldEncryptor`, bound to the request's id) with its key version, instead of the
-clear `jsonb`, and opened only for the download (S-1). So the worker needs the key: compose, the tests and the deployment give it,
-and it refuses to start without it (A-1).
+clear `jsonb`, and opened only for the download (S-1). So the worker needs the key: its Development settings (which compose uses),
+the tests and the deployment give it, and it refuses to start without it (A-1). `content` stays for one release: a file that the
+release before made is still downloaded for its 7 days, and a later migration drops the column (ARC-08.4).
 
-**Parts.** One contract in Identity.Contracts, `IPersonalDataPart`: a section name, and plain reads on the job's connection, without
-locks (ARC-02.3). All of the file or none. An exception of a part never carries a value: the job stores its message (S-10). A
-part holds at most 5,000 rows and then says that it was shortened; sessions are one entry a device (A-8). A test starts the worker's
+**Parts.** One contract, `IPersonalDataPart`: a section name, and plain reads on the job's connection, without locks (ARC-02.3). As
+built it is in Infrastructure, beside `IJobHandler` and `IEventConsumer`, which modules implement and the worker registers too, so
+Admin and Catalog need no reference to Identity. The worker registers all of them in one place, `PersonalDataParts`, in the file's
+order; the job can't be made without it. All of the file or none. An exception of a part never carries a value: the job stores its message (S-10). A
+list holds at most 5,000 rows, the newest (`PersonalDataReader.ListAsync` is the one way to read a list), and the file names each
+list that was shortened; sessions are one entry a device (A-8). A test starts the worker's
 real registrations and compares the exact set of parts, since a forgotten one would vanish in silence (A-5).
 
 | Part | In the file | Left out, and why |
@@ -91,13 +98,16 @@ real registrations and compares the exact set of parts, since a forgotten one wo
 | Identity | the account with its status, consents, one entry a device, requests, roles | hashes, tokens, codes (24 h), authenticator secrets, counters |
 | Engagement | recent searches, the recording setting | |
 | Provider: claims | what the claim's own page shows: status, dates, notes, replies, appeals, the reference number given, each paper's type, date and how long it is kept | the papers themselves (the file says how to ask for a copy); staff notes, risk, queue, who decided (§8). Built on `ClaimService.ReadAsync`, so it can't say more than the page (S-6, DEC-068) |
-| Provider: businesses | for an active owner, or the creator of an open draft: profile, legal name, contacts and earlier ones, private address, branches, offers | everything of a business the person only once created: its name and "created by you" (A-6, S-4). Never co-owners or staff |
-| Support | the person's grievances: text, contact, status, dates | who handled it, the outcome note for staff |
-| Media | uploads: type, date | the files |
-| Admin | the person's own actions in the audit log: what and when | hashes |
+| Provider: businesses | for an active owner, or the creator of a draft nobody verified or owns, open or archived (what the account's deletion scrubs): profile, names before and waiting, legal name, branches with their place, contacts and earlier ones, private address, notes on days off and on the live status | everything of a business the person only once created: its name and when (A-6, S-4). Never co-owners or staff. Opening hours and service areas: the shop's, not a person's |
+| Catalog: offers | the offers of those same businesses (`IPersonalBusinesses`, Provider's answer) | who of the business changed one |
+| Support | the person's grievances: text, contact, status, dates, outcome, and the answer staff wrote to them | who handled it |
+| Trust | nothing: a report of wrong information is kept without the account, under a key that matches nothing else (ST-071, DEC-093) | the file says so |
+| Media | uploads: type, size, date | the files, and what the scan measured of a photo's place |
+| Admin | the person's own actions in the audit log: what, when and with which browser | hashes; what or whom it was done to, as a staff member's actions name other people |
 
 A test maps every column that names a user or holds a contact to a part or to a written reason; a new column without either fails
-it (A-5, S-5). The file starts with what it leaves out.
+it (A-5, S-5; `PersonalDataCoverageTests`). The file starts with what it leaves out, in English and Kannada (`DataFileNotes`). Its
+format is 2.
 
 ## 5. What the page says about deletion
 
@@ -118,15 +128,31 @@ The lawyer reads the words before the public launch (C1, C5).
 - An export and a deletion of one person take turns on the user's row (built, tested on two workers).
 - A co-owner who leaves between the page and the deletion: `OwnerlessBusinesses` decides when it happens; the page read the list again.
 - Two tabs: the second request returns the first (`ux_deletion_open`).
-- The export holds the user's row for as long as its reads take, which the limits of §4 bound; measured with 5,000 rows a part.
+- The export holds the user's row for as long as its reads take, which the limits of §4 bound. Measured on the local stack
+  (2026-12-26) with 5,000 branches, contacts, offers, searches and actions each: 1.8 s for the job and 0.8 s for the download of
+  a file of 13.4 MB.
 
 ## 7. Slices
 
 0. **BUG-036**, alone and first: a failed request can be repeated.
 1. **1a, the API:** the two reads, the outcomes, the code's action, the last admin; the UUIDv7 ids of BUG-032's cleared live
-   statuses (architect hook).
-2. **1b, the file:** the parts, the key, the encryption, the download's code. Security review of the code.
-3. **2, the page**, after the owner has seen its drawing.
+   statuses (architect hook); and the download's code (S-2), since the list gives the file's id.
+2. **1b, the file:** the parts, the key, the encryption. Security review of the code.
+3. **2, the page**, as drawn and approved on 2026-12-26:
+   - the download box says what the file holds and leaves out; once ready, its last day, Download, that it stays in this device's
+     Downloads, and to sign out of all devices if the person didn't ask for it;
+   - the delete box says what goes, names each shop with its outcome, and opens "What stays, and for how long";
+   - the code's sheet says where the code went and the one thing it does;
+   - the question's main button is "Keep my account"; the other sends the code;
+   - then "Your account is being deleted", with the way home.
+
+   As built (2026-12-26): `components/account/`; the code's steps are the sign-in's own (`useOneTimeCode`, `CodeStep`), and its sheet
+   the sign-in's (`Sheet`). A code that worked is kept for a retry while its request fails, so nobody waits for a second one. The
+   focus goes to "Preparing your file" when the button that asked for it is gone.
+
+   UX review (2026-12-26, against the drawing, at 320 and 390 px, light and dark, axe on the page and each sheet): the question is a
+   sheet like the code's, not a bordered box (fixed); "What stays" keeps the arrow that says it opens (fixed); the menu's link is as
+   large as its neighbours (fixed). Open: the words need the lawyer (C1, C5), and Kannada its native speaker (ST-106).
 
 For ST-086: both new reads, `data-exports/{id}`, the blockers' shape, the challenge's purpose. "Offer a transfer first" (SCR-MC-17)
 waits for ST-102.

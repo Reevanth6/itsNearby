@@ -38,6 +38,13 @@ public interface IProviderRoles
     Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
         CancellationToken ct);
 
+    /// <summary>
+    /// Those of the businesses on which someone else holds an ACTIVE OWNER role too (ST-115: they stay with that person
+    /// when this one closes their account).
+    /// </summary>
+    Task<IReadOnlySet<Guid>> OwnedByOthersAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct);
+
     /// <summary>The businesses the user's OWNER role ended on when their account closed (BUG-032).</summary>
     Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection, DbTransaction? transaction,
         Guid userId, CancellationToken ct);
@@ -77,6 +84,6 @@ public interface IProviderRoles
     /// The user's ACTIVE business roles on every business, at most <paramref name="limit"/> of them (API-40.1, ST-053
     /// design §17.2, architect §18 F5: the dashboard's business list). Ordered by business, then role.
     /// </summary>
-    Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection, Guid userId, int limit,
-        CancellationToken ct);
+    Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
+        DbTransaction? transaction, Guid userId, int limit, CancellationToken ct);
 }
