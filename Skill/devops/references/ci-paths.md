@@ -33,6 +33,9 @@ at the top of `ci.yml` in step.
   `ci-passed` green.
 - **A push to `main` runs every job.** Main's history stays complete, and the caches PRs restore from (Gradle,
   pnpm, Flutter) are saved there.
+- **A test reads only files whose change runs its job.** A backend test that read `web/src/app` was skipped on a
+  web-only PR and failed on main after the merge (#231, 2026-12-26). What compares two parts belongs to the part whose
+  job runs for a change of either: a `backend/` change runs the web's job too, so the web's tests compare the lists.
 - **`ci-passed`** sums the run up: skipped is fine, failed or cancelled fails it. If `main` gets branch protection,
   require `ci-passed` only; requiring a job that a PR skips would still pass, but naming every job breaks when one
   is renamed.

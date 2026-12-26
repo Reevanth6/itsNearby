@@ -106,6 +106,37 @@ public sealed class ClaimEvidenceRulesTests
         Assert.Throws<InvalidOperationException>(() =>
             OptionsOf(("1", KeyOne), ("CurrentKeyVersion", "2")));
 
+    [Theory]
+    [InlineData("Staging")]
+    [InlineData("Production")]
+    public void A_local_development_key_of_any_version_is_refused_outside_development(string environment)
+    {
+        // ARC-08.2 (security scan 2026-12-26): an old version still opens old rows, so it counts too.
+        var developmentKey = Convert.ToBase64String("local-dev-field-key-not-a-secret"u8);
+        var asCurrent = OptionsOf(("1", developmentKey));
+        var asOldVersion = OptionsOf(("1", KeyOne), ("2", developmentKey));
+
+        var current = Assert.Throws<InvalidOperationException>(() =>
+            asCurrent.EnsureNotLocalDevelopment(new TestHostEnvironment(environment)));
+        var old = Assert.Throws<InvalidOperationException>(() =>
+            asOldVersion.EnsureNotLocalDevelopment(new TestHostEnvironment(environment)));
+
+        Assert.Contains($"not allowed in {environment}", current.Message);
+        Assert.Contains($"not allowed in {environment}", old.Message);
+    }
+
+    [Fact]
+    public void A_local_development_key_runs_in_development_and_other_keys_anywhere()
+    {
+        var developmentKey = Convert.ToBase64String("local-dev-field-key-not-a-secret"u8);
+        // The marker counts only at the start of the key, as it does for the text secrets.
+        var markerInside = Convert.ToBase64String("0123456789local-dev-field-key-xx"u8);
+
+        OptionsOf(("1", developmentKey)).EnsureNotLocalDevelopment(new TestHostEnvironment("Development"));
+        OptionsOf(("1", KeyOne)).EnsureNotLocalDevelopment(new TestHostEnvironment("Production"));
+        OptionsOf(("1", markerInside)).EnsureNotLocalDevelopment(new TestHostEnvironment("Production"));
+    }
+
     private static FieldEncryptionOptions OptionsOf(params (string Name, string Value)[] settings)
     {
         var values = new Dictionary<string, string?> { ["Security:FieldEncryption:CurrentKeyVersion"] = "1" };

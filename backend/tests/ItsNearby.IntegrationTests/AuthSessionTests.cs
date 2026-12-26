@@ -205,6 +205,28 @@ public sealed class AuthSessionTests(PostgresFixture database)
             (await host.RefreshAsync(AuthTestHost.RefreshTokenOf(otherDevice))).StatusCode);
     }
 
+    [Fact]
+    public async Task A_session_already_ended_cannot_sign_the_other_devices_out()
+    {
+        // Security scan 2026-12-26: an access token outlives its session by up to 15 minutes. Whoever holds the
+        // token of a session the person removed must not end the sessions they kept.
+        await using var host = new AuthTestHost(database);
+        var phone = AuthTestHost.NewPhone();
+        var endedDevice = await host.SignInAsync(phone);
+        var keptDevice = await host.SignInAsync(phone);
+        var endedToken = AuthTestHost.AccessTokenOf(endedDevice);
+        await host.LogoutAsync(endedToken, null);
+
+        var everyDevice = await host.LogoutAsync(endedToken, new { allDevices = true });
+        var itself = await host.LogoutAsync(endedToken, null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, everyDevice.StatusCode);
+        Assert.Equal("unauthenticated", await AuthTestHost.ErrorCodeOf(everyDevice));
+        // Ending its own ended session again is still a quiet success, and neither call touched the other device.
+        Assert.Equal(HttpStatusCode.NoContent, itself.StatusCode);
+        await RefreshOkAsync(host, AuthTestHost.RefreshTokenOf(keptDevice));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("not.a.jwt")]

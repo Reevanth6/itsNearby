@@ -71,7 +71,8 @@ public static class AuthEndpoints
                 var caller = Callers.Of(context.User);
                 var body = await ReadOptionalBodyAsync<LogoutRequest>(context, ct);
                 if (!body.IsSuccess) return Problems.ToResult(context, body.Error);
-                await sessions.LogoutAsync(caller.UserId, caller.SessionId, body.Value.AllDevices ?? false, ct);
+                var signedOut = await sessions.LogoutAsync(caller, body.Value.AllDevices ?? false, ct);
+                if (!signedOut.IsSuccess) return Problems.ToResult(context, signedOut.Error);
                 RefreshCookie.Clear(context); // a web client's cookie goes with the session
                 return Results.NoContent();
             })

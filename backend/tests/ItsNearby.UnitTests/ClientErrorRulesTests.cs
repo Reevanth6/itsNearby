@@ -155,17 +155,6 @@ public sealed class ClientErrorRulesTests
     public void A_scripts_folders_are_those_of_a_page_we_know(string file, string expected) =>
         Assert.Equal(expected, ClientErrorRules.FileOf(file));
 
-    [Fact]
-    public void Every_page_of_the_web_is_known_and_no_other()
-    {
-        var app = Path.Combine(RepositoryRoot(), "web", "src", "app");
-        var pages = Directory.EnumerateFiles(app, "page.tsx", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(app, Path.GetDirectoryName(file)!).Split(Path.DirectorySeparatorChar))
-            .Select(parts => "/" + string.Join('/', parts.Where(part => part[0] != '(')));
-
-        Assert.Equal(pages.Order(StringComparer.Ordinal), ClientErrorRules.Pages.Order(StringComparer.Ordinal));
-    }
-
     private const string AppleKit = "AppleWebKit/537.36 (KHTML, like Gecko) ";
 
     [Theory]
@@ -284,14 +273,6 @@ public sealed class ClientErrorRulesTests
                 ReservedPerHour = reserved
             }
         }, clock);
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Directory.Exists(Path.Combine(directory.FullName, "infra", "db", "migrations")))
-            directory = directory.Parent!;
-        return directory.FullName;
-    }
 
     private sealed class SettableClock : IClock
     {
