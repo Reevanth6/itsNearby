@@ -45,7 +45,9 @@ asks "This can't be undone", then the code, then the request.
 is being deleted", because the worker does it seconds later. Then the page signs out, and clears the last area, the saved places
 and the recent searches of this browser (S-9). When the answer is lost, the page reads the requests again: 401 means that it is
 done. As built, another tab doesn't go there: it hears that this browser signed out (DEC-009) and shows "Sign in to see your data",
-as a 401 alone may also mean "signed out of all devices", and the page must not say that an account is gone when it isn't.
+as a 401 alone may also mean "signed out of all devices", and the page must not say that an account is gone when it isn't. One case
+stays: the answer is lost and, in the same moment, the session is ended elsewhere. The API's 401 doesn't say which it was, so the
+page then says "being deleted"; whoever signs in again finds the account as it was (accepted, architect hook 2026-12-26).
 
 ## 3. The API
 
@@ -125,7 +127,9 @@ The lawyer reads the words before the public launch (C1, C5).
 - An export and a deletion of one person take turns on the user's row (built, tested on two workers).
 - A co-owner who leaves between the page and the deletion: `OwnerlessBusinesses` decides when it happens; the page read the list again.
 - Two tabs: the second request returns the first (`ux_deletion_open`).
-- The export holds the user's row for as long as its reads take, which the limits of §4 bound; measured with 5,000 rows a part.
+- The export holds the user's row for as long as its reads take, which the limits of §4 bound. Measured on the local stack
+  (2026-12-26) with 5,000 branches, contacts, offers, searches and actions each: 1.8 s for the job and 0.8 s for the download of
+  a file of 13.4 MB.
 
 ## 7. Slices
 

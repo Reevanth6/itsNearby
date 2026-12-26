@@ -1629,3 +1629,8 @@ developer got wrong, and the check that would have caught it.
 - **A read of many things for one person is one query a kind, on the transaction it belongs to.** Check: look for an `await` inside
   a `foreach` in your diff; join it into `= ANY(@ids)`, or write down why there are only a few. *(architect hook, ST-115 slice 1b:
   one query for each branch's private address, without the job's transaction, while the job held the person's row)*
+- **"It is there" proves nothing if it could have been there before.** Check: when a lost answer is looked up in a list, name what
+  the list may hold from an earlier request, and give the lookup the one to ignore. *(architect hook, ST-115 slice 2, 2026-12-26: an
+  old file still listed would have passed for the new request)*
+- **An answer that comes after its timer stopped is dropped.** Check: for each poll, a test answers the last call after the limit.
+  *(architect hook, ST-115 slice 2: a late "still preparing" would have started the minute again)*

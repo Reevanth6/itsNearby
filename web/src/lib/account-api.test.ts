@@ -120,13 +120,15 @@ describe("asking for a file or for the deletion", () => {
     ["DATA_EXPORT", () => Promise.resolve(json({ items: [requested("ACCOUNT_DELETION")] }))],
     ["DATA_EXPORT", () => Promise.reject(new ApiError(401, "unauthenticated", null))],
     ["ACCOUNT_DELETION", () => Promise.resolve(json({ items: [FILE] }))],
+    // The file that was here before, still in the list for a moment.
+    ["DATA_EXPORT", () => Promise.resolve(json({ items: [{ ...FILE, fileId: "old-file" }] }))],
     ["ACCOUNT_DELETION", () => Promise.reject(lost())],
     ["ACCOUNT_DELETION", () => Promise.reject(new Error("a bug"))],
   ] as const)("says that a %s didn't arrive", async (kind, latest) => {
     auth.sendWithSession.mockRejectedValue(lost());
     auth.getWithSession.mockImplementation(latest);
 
-    await expect(askFor(kind, "token-1")).rejects.toMatchObject({ code: "network" });
+    await expect(askFor(kind, "token-1", "old-file")).rejects.toMatchObject({ code: "network" });
   });
 
   it.each([new ApiError(409, "last_platform_admin", null), new Error("a bug")])(

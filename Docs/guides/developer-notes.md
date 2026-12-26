@@ -1925,7 +1925,7 @@ Remove a story's section once its items are done.
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
 - **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
 
-### ST-115 your data (slice 1a on `st-115-s1a-account-api`, 2026-12-26; design `Docs/design/ST-115-account-and-data.md`)
+### ST-115 your data (`st-115-your-data`, 2026-12-26; design `Docs/design/ST-115-account-and-data.md`)
 
 - **A STEP_UP code is asked for with the one action it unlocks** (`stepUpPurpose`, 0075), and `POST /v1/auth/step-up` with another
   action answers like a wrong code. A new action goes into `StepUpPurposes.All`, and its client sends it both times.
@@ -1941,7 +1941,7 @@ Remove a story's section once its items are done.
   is gone between two statements of `DeletionRequestService.RequestAsync`. Taking the user's row first would deadlock with the
   worker's deletion of the grants; retry once instead when the page makes it likelier (slice 2).
 
-**Slice 1b, the file** (`st-115-s1b-data-file`, 2026-12-26):
+**The file:**
 
 - **The worker needs `Security:FieldEncryption` now**, the API's own keys: it seals a person's file and the API opens it. Without it
   the worker doesn't start. Its `appsettings.Development.json` holds the local key, the same as the API's
@@ -1958,7 +1958,7 @@ Remove a story's section once its items are done.
   (`PersonalDataPartException`, S-10). To see more, run the part locally on a copy of the case; don't add the inner error.
 - **Deploy the API before the worker with migration 0076:** an API of the release before answers 404 for a file the new worker
   sealed, until it is replaced too (architect hook, 2026-12-26). No environment has a file yet.
-- **The page** (slice 2, `st-115-s2-page`): "Your data" at `/{locale}/account`. Step-up calls live in `lib/step-up.ts` now, not in
+- **The page** is "Your data" at `/{locale}/account`; the Android app has none yet, and needs one before its own launch (ST-043). Step-up calls live in `lib/step-up.ts` now, not in
   `auth.ts`; a new use passes its purpose first, and no number. `useCodeSheet` gives any page a code for one thing.
 - **What the page says about deletion is `copy-account.ts`**, one line for each fact. A change of a retention, of
   `OwnerDataScrub` or of `ClosureOutcomes` changes its line too; an outcome the page doesn't know is shown as a page that can't be

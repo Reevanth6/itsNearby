@@ -54,8 +54,13 @@ export async function closingBusinesses(): Promise<ClosingBusiness[]> {
 /**
  * POST /v1/me/deletion-requests with a code's token. When the answer is lost on the way, the list
  * says whether the request arrived; for a deletion, so does an account that is no longer there.
+ * `oldFileId` is a file that was here before, which the list may still show.
  */
-export async function askFor(kind: RequestKind, stepUpToken: string): Promise<void> {
+export async function askFor(
+  kind: RequestKind,
+  stepUpToken: string,
+  oldFileId: string | null = null,
+): Promise<void> {
   try {
     await sendWithSession(
       REQUESTS,
@@ -64,7 +69,7 @@ export async function askFor(kind: RequestKind, stepUpToken: string): Promise<vo
       { "Idempotency-Key": randomId(), "X-Step-Up-Token": stepUpToken },
     );
   } catch (error) {
-    if (!isLost(error) || !(await hasArrived(kind))) throw error;
+    if (!isLost(error) || !(await hasArrived(kind, oldFileId))) throw error;
   }
 }
 
@@ -86,15 +91,16 @@ export async function downloadFile(fileId: string, stepUpToken?: string): Promis
   setTimeout(() => URL.revokeObjectURL(address), ADDRESS_KEPT_MS);
 }
 
-async function hasArrived(kind: RequestKind): Promise<boolean> {
+async function hasArrived(kind: RequestKind, oldFileId: string | null): Promise<boolean> {
   try {
     const requests = await accountRequests();
-    // A file that is there is this request's: the page offers a new one only when there is none.
     return requests.some(
-      (request) =>
-        request.kind === kind && (request.status === "REQUESTED" || request.fileId !== null),
+      ({ kind: asked, status, fileId }) =>
+        asked === kind && (status === "REQUESTED" || (fileId !== null && fileId !== oldFileId)),
     );
   } catch (error) {
+    // This session had a code accepted a moment ago; that it is gone means that the account is. The
+    // API says no more, so one that was signed out elsewhere in that moment reads the same (§2).
     return kind === "ACCOUNT_DELETION" && error instanceof ApiError && error.status === 401;
   }
 }

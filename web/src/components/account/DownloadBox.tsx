@@ -12,7 +12,9 @@ const POLL_MS = 3_000;
 const POLLS = 20;
 
 type FileState =
-  { name: "none" | "preparing" | "slow" | "gone" } | { name: "ready"; id: string; until: string };
+  | { name: "none" | "preparing" | "slow" }
+  | { name: "gone"; id: string }
+  | { name: "ready"; id: string; until: string };
 
 /** ID-05.3 (ST-115): asks for the person's file, waits for it and downloads it for its 7 days. */
 export function DownloadBox({ locale, requests }: { locale: Locale; requests: AccountRequest[] }) {
@@ -23,7 +25,7 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
   const hasAsked = useRef(false);
   const code = useCodeSheet(locale, "DATA_EXPORT", async (token) => {
     if (file.name === "ready") return save(file.id, token);
-    await askFor("DATA_EXPORT", token);
+    await askFor("DATA_EXPORT", token, file.name === "gone" ? file.id : null);
     hasAsked.current = true;
     setFile({ name: "preparing" });
   });
@@ -40,15 +42,20 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
   useEffect(() => {
     if (!isPreparing) return;
     let polls = 0;
+    let isWaiting = true;
     const timer = setInterval(() => {
       polls += 1;
       if (polls > POLLS) return setFile({ name: "slow" });
       accountRequests().then(
-        (latest) => setFile(fileIn(latest)),
+        // An answer after the last poll would start the minute again.
+        (latest) => isWaiting && setFile(fileIn(latest)),
         () => undefined, // the next one may get through
       );
     }, POLL_MS);
-    return () => clearInterval(timer);
+    return () => {
+      isWaiting = false;
+      clearInterval(timer);
+    };
   }, [isPreparing]);
 
   /** The browser that asked with a code needs no other for a while; later it does (S-2). */
@@ -57,7 +64,7 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
       await downloadFile(id, token);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 404) throw error;
-      setFile({ name: "gone" });
+      setFile({ name: "gone", id });
     }
   }
 

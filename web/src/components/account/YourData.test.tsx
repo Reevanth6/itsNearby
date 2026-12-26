@@ -113,7 +113,7 @@ describe("download your data", () => {
     await enterCode();
 
     expect(stepUp.grantStepUp).toHaveBeenCalledWith("step-1", "417123", "DATA_EXPORT");
-    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1");
+    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", null);
     expect(sheet()).toBeNull();
     // The button is gone: a keyboard or a screen reader goes on from what took its place.
     expect(screen.getByRole("status")).toHaveFocus();
@@ -142,6 +142,19 @@ describe("download your data", () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000));
 
     expect(api.accountRequests).toHaveBeenCalledTimes(asked);
+  });
+
+  it("doesn't start the minute again when the last answer comes late", async () => {
+    let answer: (requests: AccountRequest[]) => void = () => undefined;
+    api.accountRequests.mockResolvedValue([making]);
+    await open();
+    await act(() => vi.advanceTimersByTimeAsync(57_000));
+    api.accountRequests.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    await act(async () => answer([making]));
+
+    expect(screen.getByRole("status")).toHaveTextContent("This takes longer than usual.");
   });
 
   it.each([
@@ -178,7 +191,9 @@ describe("download your data", () => {
     await click("Download");
 
     expect(screen.getByRole("status")).toHaveTextContent("This file is no longer here.");
-    expect(button("Get my data")).toBeEnabled();
+    await click("Get my data");
+    await enterCode();
+    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", "file-1");
   });
 
   it.each([

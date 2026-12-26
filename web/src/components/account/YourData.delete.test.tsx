@@ -42,15 +42,12 @@ vi.mock("@/lib/navigate", () => ({ loadPage }));
 const forgetThisDevice = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/forget-device", () => ({ forgetThisDevice }));
 beforeEach(() => {
-  loadPage.mockClear();
-  forgetThisDevice.mockClear();
-  auth.signOut.mockReset().mockResolvedValue(undefined);
-});
-
-beforeEach(() => {
   setUpPage();
   auth.useSession.mockReturnValue({ status: "signed-in", user });
   auth.restoreSession.mockReset().mockResolvedValue(undefined);
+  auth.signOut.mockReset().mockResolvedValue(undefined);
+  loadPage.mockClear();
+  forgetThisDevice.mockClear();
   api.accountRequests.mockReset().mockResolvedValue([]);
   api.closingBusinesses.mockReset().mockResolvedValue([]);
   api.askFor.mockReset().mockResolvedValue(undefined);
