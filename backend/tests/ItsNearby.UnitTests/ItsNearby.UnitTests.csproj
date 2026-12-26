@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\Modules\Media\ItsNearby.Modules.Media\ItsNearby.Modules.Media.csproj" />
     <ProjectReference Include="..\..\src\Modules\Admin\ItsNearby.Modules.Admin\ItsNearby.Modules.Admin.csproj" />
     <ProjectReference Include="..\..\src\Modules\Support\ItsNearby.Modules.Support\ItsNearby.Modules.Support.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Trust\ItsNearby.Modules.Trust\ItsNearby.Modules.Trust.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- ST-082 slice 3: a real meter provider, to see what reaches an exporter. -->

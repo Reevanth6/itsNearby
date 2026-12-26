@@ -19,6 +19,7 @@ import {
   type OfferErrorsCopyKey,
 } from "@/lib/copy-offer-errors";
 import { englishRental, kannadaRental, type RentalCopyKey } from "@/lib/copy-rental";
+import { englishShopReports, kannadaShopReports, type ShopReportsCopyKey } from "@/lib/copy-report";
 import { englishStandee, kannadaStandee, type StandeeCopyKey } from "@/lib/copy-standee";
 import { englishStayForm, kannadaStayForm, type StayFormCopyKey } from "@/lib/copy-stay";
 import {
@@ -154,6 +155,7 @@ export type ProviderCopyKey =
   | OfferEditCopyKey
   | OfferErrorsCopyKey
   | RentalCopyKey
+  | ShopReportsCopyKey
   | StayFormCopyKey
   | StandeeCopyKey
   | SuspensionCopyKey;
@@ -289,6 +291,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishOfferEdit,
     ...englishOfferErrors,
     ...englishRental,
+    ...englishShopReports,
     ...englishStayForm,
     ...englishStandee,
     ...englishSuspension,
@@ -304,6 +307,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaOfferEdit,
     ...kannadaOfferErrors,
     ...kannadaRental,
+    ...kannadaShopReports,
     ...kannadaStayForm,
     ...kannadaStandee,
     ...kannadaSuspension,

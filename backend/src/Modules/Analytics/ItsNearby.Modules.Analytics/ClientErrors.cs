@@ -76,7 +76,8 @@ public static partial class ClientErrorRules
         "/admin", "/admin/authenticator", "/admin/branches", "/admin/branches/contacts/[branchId]",
         "/admin/branches/locations/[branchId]", "/admin/business-renames", "/admin/business-renames/[businessId]",
         "/admin/businesses", "/admin/businesses/[businessId]", "/admin/users", "/admin/users/[userId]",
-        "/admin/grievances", "/admin/grievances/[grievanceId]", "/admin/verification", "/admin/verification/[caseId]",
+        "/admin/grievances", "/admin/grievances/[grievanceId]", "/admin/reports", "/admin/reports/[caseId]",
+        "/admin/verification", "/admin/verification/[caseId]",
         "/admin/zero-results", "/provider", "/provider/b/[businessId]", "/provider/b/[businessId]/branches",
         "/provider/b/[businessId]/branches/[branchId]", "/provider/b/[businessId]/branches/[branchId]/catalog",
         "/provider/b/[businessId]/branches/[branchId]/catalog/[offerId]",
@@ -86,6 +87,7 @@ public static partial class ClientErrorRules
         "/provider/b/[businessId]/branches/[branchId]/status",
         "/provider/b/[businessId]/branches/new", "/provider/b/[businessId]/profile", "/provider/claims/[claimId]",
         "/provider/onboarding", "/[locale]", "/[locale]/b/[branchPath]", "/[locale]/b/[branchPath]/o/[offerPath]",
+        "/[locale]/b/[branchPath]/o/[offerPath]/report", "/[locale]/b/[branchPath]/report",
         "/[locale]/b/[branchPath]/offers", "/[locale]/c/[categorySlug]", "/[locale]/c/[categorySlug]/[localitySlug]",
         "/[locale]/categories", "/[locale]/grievance", "/[locale]/legal/grievance-officer", "/[locale]/legal/privacy",
         "/[locale]/legal/terms", "/[locale]/search", "/[locale]/signin");

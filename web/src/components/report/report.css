@@ -1,0 +1,72 @@
+/* ST-071: the report of wrong information, and the quiet link to it. */
+.report-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 6px;
+  color: var(--muted);
+}
+.report-link .icon {
+  width: 18px;
+  height: 18px;
+}
+.report-form {
+  max-width: 34rem;
+}
+.report-form fieldset,
+.report-card {
+  margin: 16px 0;
+  padding: 8px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.report-form label:has(> input) {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 12px;
+}
+.report-form input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.report-form label:has(> :checked) {
+  font-weight: 700;
+}
+/* Under its choice, and in line with the choice's words where there is room. */
+.report-words {
+  display: grid;
+  gap: 4px;
+  padding: 0 0 12px 32px;
+}
+.report-words label {
+  font-weight: 600;
+}
+.report-words p {
+  margin: 0;
+}
+.report-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+}
+.report-private {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--sunken);
+}
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.report-actions > * {
+  flex: 1 1 9rem;
+}
+.report-form > a.action {
+  display: flex;
+}

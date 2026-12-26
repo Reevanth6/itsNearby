@@ -359,6 +359,8 @@ is queried as `dead_letter_count_total`. Labels never hold an id.
 | `postgres_jit_on` | gauge | worker | 1 when `jit` is on; logs a warning once per change to on |
 | `audit_partition_months_ahead` | gauge | worker | reads 1 at a month's start until the daily job runs: its rule waits an hour |
 | `grievance_sla_breached{kind}` | gauge | worker | kind acknowledge, resolve |
+| `reports_overdue` | gauge | worker | ST-071: open report cases past the staff's time |
+| `reports_refused_total{limit}` | counter | API | ST-071; limit device, network, branch, everyone |
 | `external_calls_total{adapter,outcome}` | counter | both | ARC-06.1; outcome success, timeout, failure; adapters otp, storage.s3, scanner.clamav, ipdb.dbip |
 | `otp_sends_total{result,channel}`, `otp_verifies_total{result,channel}` | counter | API | verify result is `verified` or the error code |
 | `search_best_effort_skipped_total{work}` | counter | API | ST-033 |

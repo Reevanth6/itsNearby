@@ -3,6 +3,7 @@
 import { BRAND_NAME } from "./brand";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
+import { englishReport, kannadaReport } from "./copy-report";
 import { englishStay, kannadaStay } from "./copy-stay";
 import { englishTrust, kannadaTrust } from "./copy-trust";
 
@@ -208,6 +209,7 @@ const english = {
   "fault.home": "Go to the home page",
   ...englishOffers,
   ...englishStay,
+  ...englishReport,
   ...englishProfile,
   ...englishTrust,
 } as const;
@@ -411,6 +413,7 @@ const kannada: Record<CopyKey, string> = {
   "fault.home": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ",
   ...kannadaOffers,
   ...kannadaStay,
+  ...kannadaReport,
   ...kannadaProfile,
   ...kannadaTrust,
 };

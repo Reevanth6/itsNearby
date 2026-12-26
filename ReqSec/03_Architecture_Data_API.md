@@ -916,6 +916,13 @@ CREATE TABLE trust.abuse_signals (
 CREATE INDEX ix_abuse_subject ON trust.abuse_signals(subject_type, subject_id, created_at DESC);
 ```
 
+> **Reports as built (ST-071, DEC-093, 2026-12-26; migration 0075).** In place of `reports`, `report_evidence` and, for reports,
+> `moderation_cases`: `trust.report_cases` (one open case for a shop or item and a reason, whose turn it is, the shop's answer, the
+> outcome), `trust.reports` (one a person; the words encrypted; no account), `trust.report_case_events` (the history) and
+> `trust.report_attempts` (the day's limits, kept one day). `WRONG_HOURS` is a reason; `FAKE_BUSINESS`, `ABUSIVE_CONTENT`, `SPAM` and
+> `PRIVACY_EXPOSURE` aren't offered. Limits (`Trust:Reports`): 3 a day for a device, 10 for an internet address, 10 new cases a day for
+> a branch, and 300 an hour for everyone (100 more for frauds). The sentence on reports below is replaced by these.
+
 Trust limits — **Build default (provisional)** (A-08): reviews: account age ≥ 0 but phone-verified; ≤ 5 new reviews/user/day; review of own business (any role on business) forbidden (`self_review_forbidden`); auto-publish when no filter hit, else PENDING; review-bombing detector: > 10 reviews on one branch in 1 h → new ones held PENDING. Reports: anonymous ≤ 5/day per fingerprint, ≤ 3 per target per fingerprint per 7 days; signed-in ≤ 20/day.
 
 ### 3.7 Engagement (`engagement`) — LOC-01/02, ENG-01..03, D020, D029
@@ -1644,6 +1651,11 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-70.12 | `POST /v1/grievances` | G (rate-limited 3/day/device) / C | ✓ | `{ category: CONTENT|PRIVACY|ACCOUNT|IMPERSONATION|OTHER, targetType?, targetId?, description (20–2000), contactEmail? , contactPhone? }` | `201 { ticketNumber, status: RECEIVED, acknowledgeBy, resolveBy }` (05 LEG-01). `GET /v1/grievances/{ticketNumber}?contact=` returns status. Admin queue in API-90.21. |
 | API-70.11 | `POST /v1/moderation-decisions/{id}/appeals` | affected author/provider | ✓ | `{ reason }` | `201` |
 
+> **Reports as built (ST-071, DEC-093, 2026-12-26).** `POST /v1/reports` takes `{ branchId, offerId?, reason, details? (≤ 500) }` and
+> answers `202 { isShopAsked }`; it needs no `Idempotency-Key` and reads no session, so there is no API-70.8. API-70.9 takes
+> `businessId` and answers the cases waiting for the shop on the branches the caller may edit. API-70.10 takes
+> `{ answer: FIXED | RIGHT }` with `If-Match`, and answers `204`.
+
 ### 4.14 Provider analytics & notifications
 
 | # | Method & path | Auth | Request | Response |
@@ -1664,7 +1676,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.5 | `POST /v1/admin/claim-appeals/{id}/decision` | A ✓Idem | `{ decision: UPHELD|DENIED, note }` |
 | API-90.6 | `GET /v1/admin/moderation/cases?queue&status`, `GET …/{id}` | M | |
 | API-90.7 | `POST /v1/admin/moderation/cases/{id}/decision` | M ✓Idem | `{ decision, reasonCode, note, appliedChanges? }` (APPLY_CORRECTION e.g. phone for RPT-02.1 → Provider updates contact with source REPORT_CORRECTION) |
-| API-90.8 | `GET /v1/admin/reports?status&reason`, `POST /v1/admin/reports/{id}/triage` `{ status, duplicateOf?, notifyProvider: bool }` | M | |
+| API-90.8 | `GET /v1/admin/reports?status&reason`, `POST /v1/admin/reports/{id}/triage` `{ status, duplicateOf?, notifyProvider: bool }` | M | *(As built, ST-071:)* `GET /v1/admin/reports?view=STAFF|SHOP|CLOSED&cursor`, `GET …/counts`, `GET …/{id}`, `POST …/{id}/decision` `{ outcome, note? }` and `POST …/{id}/ask-shop`, the last two with `If-Match` and audited; `403 conflict_of_interest` for staff with a part in the business |
 | API-90.9 | `POST /v1/admin/trust-appeals/{id}/decision` | A | |
 | API-90.10 | Taxonomy: `GET/POST/PATCH /v1/admin/categories`, `PUT /v1/admin/categories/{id}/translations`, `POST/DELETE /v1/admin/categories/{id}/aliases`, `GET/POST/PATCH /v1/admin/attribute-definitions`, `GET/POST/PATCH /v1/admin/search-synonyms`, `GET /v1/admin/taxonomy-proposals`, `POST /v1/admin/taxonomy-proposals/{id}/decision` | A | emits TaxonomyChanged |
 | API-90.11 | Templates: `GET/POST/PATCH /v1/admin/catalog-templates`, `POST /v1/admin/license-sources` | A | |
@@ -1677,7 +1689,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | API-90.17 | Ops: `GET /v1/admin/ops/dead-letters`, `POST /v1/admin/ops/dead-letters/{id}/replay`, `POST /v1/admin/ops/search-index/rebuild` `{ scope: ALL|BRANCH, id? }`, `GET /v1/admin/ops/queues` | A | |
 | API-90.18 | Notifications: `GET/POST/PATCH /v1/admin/message-templates` | A | approval status tracked |
 | API-90.19 | Third-party: `POST /v1/admin/third-party-places/{id}/link` `{ businessId }`, `/suppress` | A | dedup governance |
-| API-90.21 | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/admin/grievances/{id}/decision` `{ outcome, reasonCode, note, linkedModerationCaseId? }` | M/A ✓Idem | SLA timers, complainant notified, audited (OPS-01.7) |
+| API-90.21 | Grievances: `GET /v1/admin/grievances?status&slaBreach`, `POST /v1/admin/grievances/{id}/assign`, `POST /v1/admin/grievances/{id}/decision` `{ outcome, reasonCode, note, linkedModerationCaseId? }` | M/A ✓Idem | SLA timers, complainant notified, audited (OPS-01.7). `linkedModerationCaseId` names a report case that exists (ST-071, DEC-048) |
 | API-90.20 | Seeding: `POST /v1/admin/businesses` (ADMIN_SEEDED unclaimed listings), `POST /v1/admin/localities` | A | |
 | API-90.22 | `POST /v1/admin/auth/totp/enrolment` `{ enrolmentCode }` | M/A + step-up `ADMIN_ACTION`, no factor yet | `201 { secret, otpauthUri }`, shown once and never stored by a cache (`no-store`). The one-time enrolment code is issued out of band by the ops command (ST-091, DEC-040); `403 enrolment_code_invalid`, `409 staff_factor_active` |
 | API-90.23 | `POST /v1/admin/auth/totp/enrolment/confirm` `{ code }` | M/A, no factor yet | `204`: the factor becomes ACTIVE and this session is verified; audited `STAFF_FACTOR_ENROLLED`. `404` when no set-up is waiting (15 min) |

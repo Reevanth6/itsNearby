@@ -100,6 +100,9 @@ internal static class StaffGrievanceErrors
     public static readonly Error PreconditionRequired = new(ErrorCodes.PreconditionRequired,
         "Send If-Match with the grievance version you read.", StatusCodes.Status428PreconditionRequired);
 
+    /// <summary>DEC-048: a grievance links only to a report case that exists (ST-071).</summary>
+    public static readonly Error LinkedCaseUnknown = Invalid("linkedModerationCaseId names no report.");
+
     public static readonly Error PersonalDataRemoved = new("personal_data_removed",
         "This grievance's personal data was removed under the retention rules.", 410);
 

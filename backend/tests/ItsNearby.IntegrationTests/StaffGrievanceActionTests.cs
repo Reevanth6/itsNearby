@@ -104,7 +104,13 @@ public sealed class StaffGrievanceActionTests(PostgresFixture database)
         var moderator = await steps.Staff.StaffAsync();
         var grievance = await steps.RaiseAsync();
         const string note = "We removed the photo that showed the home address.";
-        var linkedCase = Guid.CreateVersion7();
+        var linkedCase = Guid.CreateVersion7(); // a real one: anything else is refused (DEC-048, StaffReportTests)
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            INSERT INTO trust.report_cases (id, business_id, branch_id, reason, people, last_reported_at, staff_from,
+                staff_due_at, created_at)
+            VALUES (@linkedCase, @linkedCase, @linkedCase, 'OTHER', 1, now(), now(), now(), now())
+            """, new { linkedCase });
 
         var decided = await steps.ActAsync(moderator.Token, grievance, "decision",
             new { outcome = "RESOLVED", reasonCode = "CONTENT_REMOVED", note, linkedModerationCaseId = linkedCase });
@@ -119,7 +125,6 @@ public sealed class StaffGrievanceActionTests(PostgresFixture database)
             .Select(entry => entry.GetProperty("toStatus").GetString()));
         Assert.Equal(HttpStatusCode.Conflict, afterwards.StatusCode);
         Assert.Equal("CONTENT_REMOVED", (await AuthTestHost.ReadJsonAsync(status)).GetProperty("outcome").GetString());
-        await using var connection = await database.DataSource.OpenConnectionAsync();
         var stored = await connection.QuerySingleAsync<byte[]>(
             "SELECT outcome_note_enc FROM support.grievances WHERE id = @Id", new { grievance.Id });
         Assert.DoesNotContain("home address", Encoding.UTF8.GetString(stored));

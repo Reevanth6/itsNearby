@@ -445,6 +445,7 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 - **States:** success → "Thanks – our team will review this." with a reference number; 429 → UX-ST-07.
 - **Analytics:** `report_submitted`.
 - **Links:** D018, RPT-01, RPT-02, J07.
+- **R0 as built (ST-071, DEC-093), which comes before the lines above:** a page of its own from a link at the end of a shop's and an item's page. For a shop: the phone number, the address (or the area), the opening hours, it has closed for good, this may be a fraud, something else. For an item: the price, it isn't sold here, this may be a fraud, something else. Two taps: choose, then "Send report"; the words go under the choice. No sign-in, photo, captcha or reference number; 3 a day for a device. After sending it says who looks at it: the shop, or our team alone.
 
 ### SCR-MC-12 All categories
 - Tree from the API (locale names), with search-within-categories. Selecting a category opens Results. Empty subcategories are hidden. Links: D006, D025, PROV-07, OD-03.
@@ -645,6 +646,7 @@ Global: business switcher; branch switcher (scoped); role badge (Owner, Branch m
 
 ### SCR-WP-16 Reports about my listing
 - Shows reports **about factual data** with reason, status and resolution. Reporter identity is never shown (RPT-01). Provider can respond with "Fixed" (link to the edit) or "Dispute" with an optional note.
+- **R0 as built (ST-071, DEC-093):** not a page of its own but rows of the overview's "Needs your attention": what customers say is wrong, how many, the day of the last report, a button to change it, "I have fixed it" and "It is right" (no note), and the day by which to answer. A possible fraud is never shown.
 
 ### SCR-WP-17 Analytics (ANA-01, ANA-02, J09)
 - Date range (7/30/90 days, custom ≤ 12 months), branch selector. Charts: impressions, profile views, call clicks, directions clicks, top search *categories* bringing impressions (aggregate only), freshness score.
@@ -754,7 +756,7 @@ Global rules:
 | AD-02/03 Verification queue/case | Applicant, business (existing listing vs new), evidence viewer, duplicate/conflict panel (other claims, same phone/name), risk signals, case history, audit | Approve, Reject (reason codes), Request info, Escalate, Link to existing listing | PROV-02/03, J10, D004 |
 | AD-04 Review moderation | Flagged reviews, abuse signals (burst, same device cluster), revision history, provider reply | Publish, Hold, Remove (reason), Restore | REV-02, J07 |
 | AD-05 Media moderation | Scan result, image, provenance, rights attestation, AI diff | Approve, Reject (reason) | IMG-03 |
-| AD-06/07 Reports | Report details, target current data vs suggested correction, evidence, provider response | Apply correction (edits public data with diff preview), No change, Escalate, Notify provider | RPT-02 |
+| AD-06/07 Reports | Report details, target current data vs suggested correction, evidence, provider response | Apply correction (edits public data with diff preview), No change, Escalate, Notify provider. *(ST-071, DEC-093:)* in R0 the list shows what needs staff, what is with the shop and what is closed; staff close a case or ask the shop again, and suspend on the business's own page. Correcting comes with ST-083 | RPT-02 |
 | AD-08 Appeals | Original decision, new evidence | Uphold, Overturn | PROV-03 |
 | AD-09 Taxonomy | Tree editor with stable IDs, EN/KN names (both required for activation), attribute definitions, freshness window per category | Create, Rename, Deactivate (no hard delete), Move | D006, PROV-07, CAT-07 |
 | AD-10 Category proposals | Provider free-text proposals with frequency | Accept as new / Map to existing / Reject | PROV-07 |

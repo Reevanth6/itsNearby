@@ -854,6 +854,18 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-071 reports of wrong information (DEC-093, 2026-12-26)
+
+- **No job moves a report case.** `staff_from` says from when it is the staff's, and a round (`shop_asked_at` set, no answer) whether
+  the shop may answer. Ask `ReportTurn`; don't add a status for "with the shop".
+- **`POST /v1/reports` must never learn who sends it.** It is `WithoutUserLogScope`, the web sends no token and no cookie, and the
+  device's id (`itsnearby.reportDeviceId`) and key (`GuestKeys.ReportKeysOf`) are used for nothing else. Don't reuse the ones of
+  sign-in or grievances: a report could then be joined to a person's phone number.
+- **Staff routes about a business check `IBusinessParties`,** in the list, the count and the case itself (J10).
+- **The room for the fixed call bar is on `main`,** not on the profile, as the report link comes after it (`profile.css`). Whatever
+  is added last on those pages is checked against the bar by `offer-page.spec.ts` and `profile-offers.spec.ts`.
+- A staff table that reads as cards on a phone has the class `report-table`, `data-label` on each cell and explicit roles.
+
 ### ST-114 PGs and places to stay (DEC-091, 2026-12-26)
 
 - **A category is a stay when it defines the attribute `stay_food`** (migration 0074), and a stay is a rental too. The API

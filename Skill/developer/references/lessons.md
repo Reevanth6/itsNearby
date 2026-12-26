@@ -470,8 +470,9 @@ developer got wrong, and the check that would have caught it.
 - **A UUIDv7 id or `created_at` doesn't order the rows of one save.** Check: grep the diff for `ORDER BY id` and
   `ORDER BY created_at`; rows written in one transaction share `now()`, and `Guid.CreateVersion7()` is ordered only
   to the millisecond, so order by a column that says the order (a position, a kind's rank), and a test sends the
-  rows out of that order. *(CI on PR #130, ST-051 slice 3, 2026-12-17: contacts came back in a different order on
-  the runner; the local runs had passed by luck)*
+  rows out of that order. The self-check lists each added `ORDER BY` that ends in an id after a time. *(CI on PR #130,
+  ST-051 slice 3, 2026-12-17: contacts came back in a different order on the runner; the local runs had passed by luck;
+  again in ST-071, 2026-12-26: a report case's history, green on #226 and red on #227 with the same code)*
 - **Count an event once its transaction commits.** Check: for every metric recorded inside a `DbScope` or an
   open transaction, ask what the count says when the caller rolls back; record after `CommitAsync` (return what to
   count to the caller), and a test rolls one back and asserts no count. *(architect review of ST-082 slice 2,
@@ -678,8 +679,14 @@ developer got wrong, and the check that would have caught it.
   ST-060 slice 4, 2026-12-19, C-19: the profile's preview was ordered by confirmations it showed as none)*
 - **A new guest endpoint is named in the list of guest endpoints.** Check: a change that adds `AllowAnonymous` adds
   the route to `ConsentGateTests.Only_account_management_skips_the_gate_and_only_guest_endpoints_are_public`, with
-  its story and API id, and runs that test before the full gate. *(ST-060 slice 4, 2026-12-19: the full run failed
-  on the two offer reads missing from the list)*
+  its story and API id, and runs that test before the full gate. The same for a new write under `/v1/provider`, in
+  `SuspendedProviderWriteTests`, and for a new read of a signed-in person, in `RequestLimitTests`. The self-check lists
+  new routes when these tests didn't change. *(ST-060 slice 4, 2026-12-19: the full run failed on the two offer reads
+  missing from the list; again in ST-071, 2026-12-26: CI failed twice, on each list in turn, so the check is now a
+  machine's)*
+- **Before a push, run every test project that is quick, whole.** Check: `ApiTests`, `ArchitectureTests` and `UnitTests` take
+  a few minutes together, even on a busy laptop; only the integration tests are run by name. *(ST-071, 2026-12-26: `ApiTests` wasn't run for a
+  story that added eight routes, and CI found the missing list)*
 - **A refusal that changes state is a privileged write: it audits and announces like a decision.** Check: for each
   error path that commits (a drop, a clear, an expiry found on the way), the same transaction writes the audit row
   (ARC-05) and the event a later story needs, and its test asserts both. *(architect hook review of ST-053 b0b
@@ -1614,9 +1621,31 @@ developer got wrong, and the check that would have caught it.
   fields from the API's own test, and for each edge case of a shared answer compare what the web and Android say. *(architect
   hook, ST-114, 2026-12-26: a PG with no locality said "Call for the address" on Android and nothing on the web, and the
   Android test gave it a radius that the API leaves out; without one it said nothing there too)*
-- **Every `??`, `?.` and `is null` you add names the test that takes it.** Check: before the long coverage run, grep the diff for
-  them, and collect coverage of the unit tests alone (two minutes) to see each changed file's branches. *(ST-114, 2026-12-26: the
-  full gate, 1 h 10 min, failed on one `?? []` in `RentalRules.PeriodsOf`)*
+- **Every `??`, `?.` and `is null` you add names the test that takes it.** So do a comparison with a nullable value and an
+  `is { … }` on something that is never null: each hides a null branch. Check: before the long coverage run, run the change's
+  tests with coverage, then `python Skill/developer/scripts/uncovered-branches.py`, which lists every branch of the changed
+  files that they don't take. *(ST-114, 2026-12-26: the full gate, 1 h 10 min, failed on one `?? []` in
+  `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
+  cut its list with `head`)*
+- **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
+  the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
+  first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the
+  photos, after the tests were written)*
+- **For each thing a person can do in a flow, ask what doing it again and again gives them.** Check: the design names, for each
+  action, who can repeat it, what it puts off or silences, and what limits it. *(ST-071's design review, 2026-12-26: a shop
+  could keep a case from staff by answering every three days, and repeats counted towards no limit)*
+- **A key made from a person's device is a link between the tables that hold it.** Check: list the tables a new hash or id shares
+  with others, and what they hold beside it; if one holds a contact, use another label or id. *(ST-071's design review: a report's
+  device key equalled the one that grievances keep beside a phone number)*
+- **A break script can be stopped half way, with a break in the code.** Check: copy the sources first, run it a test class at a
+  time inside the time limit, and compare the sources with the copy at the end. *(ST-071, 2026-12-26: a run was about to pass the
+  two-hour limit)*
+- **A test of a refusal checks that nothing was done, not only the answer.** Check: after each expected 403, 404, 409, 412 or 422 of
+  a write, read the row it would have changed. *(ST-071's break-checks, 2026-12-26: without its conflict-of-interest check a
+  staff decision was saved and still answered 403, as reading the case back was refused; the test passed)*
+- **A name looked up in another module's answer may not be there.** Check: grep the diff for `[key]` on a dictionary built from
+  such an answer, and say in each what is shown instead. *(architect hook, ST-071, 2026-12-26: one case about a business that is
+  gone would have answered 500 for the staff's whole list)*
 - **A new state of a thing is walked through every page that shows it.** Check: open each page and card for it as a guest and signed
   in, on the real stack, before the pull request. *(BUG-035: a shop without a phone, new with BUG-032, still asked guests to sign
   in to call)*
