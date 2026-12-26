@@ -72,6 +72,9 @@ CREATE INDEX ix_report_kept ON trust.reports (reported_at)
 
 CREATE TABLE trust.report_case_events (
   id          uuid PRIMARY KEY,
+  -- The order they were written in: one report can write two at one moment, and neither the time nor the id tells which
+  -- came first. All of a case's are written under its row's lock, so their numbers follow what happened.
+  position    bigint GENERATED ALWAYS AS IDENTITY,
   case_id     uuid NOT NULL REFERENCES trust.report_cases (id) ON DELETE CASCADE,
   kind        text NOT NULL CONSTRAINT ck_report_event_kind CHECK (kind IN (
                 'SHOP_ASKED','STAFF_ASKED_SHOP','SHOP_ANSWERED','REOPENED','STAFF_CLOSED')),
@@ -81,7 +84,7 @@ CREATE TABLE trust.report_case_events (
   created_at  timestamptz NOT NULL,
   CONSTRAINT ck_report_event_note_whole CHECK ((note_enc IS NULL) = (key_version IS NULL))
 );
-CREATE INDEX ix_report_event_case ON trust.report_case_events (case_id, created_at);
+CREATE INDEX ix_report_event_case ON trust.report_case_events (case_id, position);
 CREATE INDEX ix_report_event_note ON trust.report_case_events (created_at) WHERE note_enc IS NOT NULL;
 
 CREATE TABLE trust.report_attempts (

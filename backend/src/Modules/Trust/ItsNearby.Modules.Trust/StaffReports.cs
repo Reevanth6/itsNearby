@@ -146,7 +146,7 @@ internal sealed class StaffReports(
         (await connection.QueryAsync<EventRow>(new CommandDefinition("""
             SELECT id AS Id, kind AS Kind, code AS Code, note_enc AS NoteEnc, key_version AS KeyVersion,
                    created_at AS At
-            FROM trust.report_case_events WHERE case_id = @caseId ORDER BY created_at, id
+            FROM trust.report_case_events WHERE case_id = @caseId ORDER BY position
             """, new { caseId }, cancellationToken: ct)))
         .Select(row => new ReportEventDto(row.Kind, row.Code,
             DecryptedOrNull(row.NoteEnc, row.KeyVersion, NoteOf(row.Id)), ReportCaseRow.Utc(row.At))).ToList();

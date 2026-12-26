@@ -8,6 +8,8 @@
 #     guest endpoint is named in the list of guest endpoints");
 #   - for the author to confirm, not a failure: new write routes, while SuspendedProviderWriteTests didn't change, and
 #     new read routes, while RequestLimitTests didn't;
+#   - for the author to confirm, not a failure: added queries that order by a time and then an id (lessons.md, "A UUIDv7
+#     id or `created_at` doesn't order the rows of one save");
 #   - for the author to confirm, not a failure: a story whose branch this is and whose backlog row isn't IN_TEST yet
 #     (SKILL.md, "Working order" step 4);
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
@@ -208,6 +210,27 @@ routes_not_named() {
   '
 }
 
+# Prints "path:line: text" for each added line of C# or SQL that orders by a time and then by an id.
+orders_by_time_and_id() {
+  {
+    git diff --no-color --no-ext-diff -U0 "$start" -- '*.cs' '*.sql'
+    git ls-files --others --exclude-standard -z -- '*.cs' '*.sql' | while IFS= read -r -d '' new_file; do
+      git diff --no-color --no-ext-diff --no-index -U0 /dev/null "$new_file" || true
+    done
+  } | awk '
+    /^diff --git / { in_header = 1; next }
+    in_header && /^\+\+\+ / { file = substr($0, 7); next }
+    /^@@ / { in_header = 0; split($3, added, ","); line = substr(added[1], 2) + 0; next }
+    !in_header && /^\+/ {
+      text = substr($0, 2)
+      sub(/\r$/, "", text)
+      sub(/^ +/, "", text)
+      if (text ~ /ORDER BY [a-z_.]*_at( DESC| ASC)?, *[a-z_.]*id([^a-z_]|$)/) printf "%s:%d: %s\n", file, line, text
+      line++
+    }
+  '
+}
+
 # "ST-111 is IN_PROGRESS" for a branch st-111-…, unless the row has moved on; nothing on another branch.
 state_of_this_story() {
   local branch story state
@@ -269,6 +292,12 @@ if [[ -n "$read_routes" ]]; then
   echo "$read_routes"
   echo "self-check: $(wc -l <<<"$read_routes" | tr -d ' ') new read route(s); name each one that only a signed-in person" \
     "reads in RequestLimitTests (not counted as a failure)." >&2
+fi
+time_orders="$(orders_by_time_and_id)"
+if [[ -n "$time_orders" ]]; then
+  echo "$time_orders"
+  echo "self-check: $(wc -l <<<"$time_orders" | tr -d ' ') added order(s) by a time and then an id; confirm that no two of" \
+    "these rows are written in one transaction, or order by a position (not counted as a failure)." >&2
 fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then

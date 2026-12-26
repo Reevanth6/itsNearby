@@ -330,7 +330,7 @@ public sealed class ReportApiTests(PostgresFixture database) : ReportTestBase(da
     }
 
     private Task<string> EventsOfAsync(Guid caseId) => ScalarAsync<string>("""
-        SELECT string_agg(kind, ',' ORDER BY created_at, id) FROM trust.report_case_events WHERE case_id = @caseId
+        SELECT string_agg(kind, ',' ORDER BY position) FROM trust.report_case_events WHERE case_id = @caseId
         """, new { caseId });
 
     private static double Refused(MetricCapture metrics, string limit) =>
