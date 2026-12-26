@@ -10,6 +10,7 @@ using ItsNearby.Modules.Media;
 using ItsNearby.Modules.Provider;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Support;
+using ItsNearby.Modules.Trust;
 using ItsNearby.SharedKernel;
 using ItsNearby.Worker;
 using ItsNearby.Worker.PrivacyCanary;
@@ -55,6 +56,8 @@ SearchModule.RegisterSitemap(builder.Services, builder.Configuration);
 // ST-033: the hourly purge of search history older than 90 days (ARC-04.8), and a user's history on EVT-04.
 EngagementModule.RegisterJobs(builder.Services, builder.Configuration);
 SupportModule.RegisterJobs(builder.Services, builder.Configuration);
+// ST-071: the hourly purge of what reports keep of people, and the count of overdue cases.
+TrustModule.RegisterJobs(builder.Services, builder.Configuration);
 // ST-041: the raw analytics events' months.
 AnalyticsModule.RegisterJobs(builder.Services, builder.Configuration);
 // ST-090: the audit writer for jobs and consumers, and the audit log's months.

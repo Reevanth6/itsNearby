@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/provider/shop_report.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/provider/today/today_providers.dart';
 
@@ -33,5 +36,39 @@ void main() {
     await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
 
     expect(container.read(todaySelectionProvider), (businessId: null, branchId: null));
+  });
+
+  test("one account's reports are never read as another's, not even while its own come", () async {
+    Map<String, Object?> answerOf(String id) => {
+      'items': [
+        {
+          'id': id,
+          'branchId': 'branch-1',
+          'offer': null,
+          'reason': 'WRONG_PHONE',
+          'people': 1,
+          'lastReportedOn': '2026-12-20',
+          'answerBy': '2026-12-22T06:30:00Z',
+          'currentPhone': null,
+          'version': 1,
+        },
+      ],
+    };
+    final reports = shopReportsProvider('business-1');
+    api.answers['/v1/provider/reports'] = (_) => answerOf('report-1');
+    final shown = container.listen(reports, (_, _) {});
+    await container.read(reports.future);
+    expect(shown.read(), isA<AsyncData<List<ShopReport>>>());
+
+    final held = Completer<Object?>();
+    api
+      ..userId = 'user-2'
+      ..answers['/v1/provider/reports'] = (_) => held.future;
+    await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
+    // Today draws an AsyncData alone, so nothing of the first account's is on the screen.
+    expect(shown.read(), isNot(isA<AsyncData<List<ShopReport>>>()));
+
+    held.complete(answerOf('report-2'));
+    expect([for (final report in await container.read(reports.future)) report.id], ['report-2']);
   });
 }

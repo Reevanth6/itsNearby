@@ -24,6 +24,7 @@ const PATHS = {
   sparkle:
     "M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 3v4M16.5 5h4M19 16v4M17 18h4",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  flag: "M6 21V4M6 4.5h11l-2.5 4l2.5 4H6",
   shop: "M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0a3 3 0 0 1-6 0a3 3 0 0 1-6 0M10 20v-5h4v5",
 } as const;
 

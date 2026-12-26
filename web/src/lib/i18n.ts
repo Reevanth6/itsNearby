@@ -4,6 +4,7 @@ import { BRAND_NAME } from "./brand";
 import { englishAccount, kannadaAccount } from "./copy-account";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
+import { englishReport, kannadaReport } from "./copy-report";
 import { englishStay, kannadaStay } from "./copy-stay";
 import { englishTrust, kannadaTrust } from "./copy-trust";
 
@@ -211,6 +212,7 @@ const english = {
   ...englishAccount,
   ...englishOffers,
   ...englishStay,
+  ...englishReport,
   ...englishProfile,
   ...englishTrust,
 } as const;
@@ -416,6 +418,7 @@ const kannada: Record<CopyKey, string> = {
   ...kannadaAccount,
   ...kannadaOffers,
   ...kannadaStay,
+  ...kannadaReport,
   ...kannadaProfile,
   ...kannadaTrust,
 };

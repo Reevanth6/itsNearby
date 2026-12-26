@@ -34,6 +34,13 @@ public sealed class StaffQueries : IStaffQueries
                            WHERE user_id = @userId AND business_id = @businessId)
             """, new { userId, businessId }, transaction, cancellationToken: ct));
 
+    public async Task<IReadOnlyList<Guid>> BusinessesEverHeldAsync(DbConnection connection, DbTransaction? transaction,
+        Guid userId, CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT DISTINCT business_id FROM identity.role_assignments
+            WHERE user_id = @userId AND business_id IS NOT NULL
+            """, new { userId }, transaction, cancellationToken: ct))).ToList();
+
     public async Task<IReadOnlyList<StaffUserSummary>> SummariesAsync(DbConnection connection,
         DbTransaction? transaction, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
     {

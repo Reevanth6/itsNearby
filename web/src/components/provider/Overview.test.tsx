@@ -21,6 +21,10 @@ vi.mock("@/lib/auth", () => ({
   useSession: () => auth.session,
   restoreSession: auth.restoreSession,
 }));
+// What customers say is wrong has its own tests (ST-071, ShopReports.test.tsx).
+vi.mock("@/lib/shop-reports-api", () => ({
+  readShopReports: () => Promise.resolve({ status: "found", value: [] }),
+}));
 vi.mock("next/navigation", () => ({ usePathname: () => "/provider/b/business-1" }));
 
 type ReadBranches = (id: string, locale: string) => Promise<ProviderOutcome<BranchSummary[]>>;

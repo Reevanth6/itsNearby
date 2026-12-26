@@ -635,12 +635,12 @@ AC-REV-03: Given Google 4.2 (120) and platform 3.8 (14), then two distinct label
 
 | ID | Requirement |
 |---|---|
-| RPT-01 | Structured reports: `WRONG_PRICE`, `WRONG_STOCK`, `WRONG_PHONE`, `CLOSED_PERMANENTLY`, `WRONG_LOCATION`, `WRONG_COVERAGE`, `SUSPICIOUS_OR_FRAUD`, `INAPPROPRIATE_CONTENT`, `OTHER`; target (branch/offer/review/media); optional note ≤ 500; optional evidence photo (signed-in only). |
-| RPT-01.1 | Guest reports: rate limit PROVISIONAL 3/day/device and 10/day/IP; CAPTCHA after threshold; duplicate reports on same target by same device within 7 days merged. |
+| RPT-01 | Structured reports: `WRONG_PRICE`, `WRONG_STOCK`, `WRONG_PHONE`, `CLOSED_PERMANENTLY`, `WRONG_LOCATION`, `WRONG_COVERAGE`, `SUSPICIOUS_OR_FRAUD`, `INAPPROPRIATE_CONTENT`, `OTHER`; target (branch/offer/review/media); optional note ≤ 500; optional evidence photo (signed-in only). *(ST-071, DEC-093:)* R0 takes a report of a shop or an item, with `WRONG_HOURS` added and no photo; the codes are 03 §3.6's. |
+| RPT-01.1 | Guest reports: rate limit PROVISIONAL 3/day/device and 10/day/IP; CAPTCHA after threshold; duplicate reports on same target by same device within 7 days merged. *(ST-071, DEC-093:)* nobody needs to sign in and no captcha in R0; a device's repeat joins its own report for as long as the case is open. |
 | RPT-01.2 | Reporter identity never exposed to provider. |
-| RPT-02 | Workflow: `OPEN → TRIAGED → (PROVIDER_NOTIFIED → PROVIDER_RESPONDED) → RESOLVED_ACTION_TAKEN | RESOLVED_NO_ACTION | ESCALATED → …`; appeals for provider on action. |
+| RPT-02 | Workflow: `OPEN → TRIAGED → (PROVIDER_NOTIFIED → PROVIDER_RESPONDED) → RESOLVED_ACTION_TAKEN | RESOLVED_NO_ACTION | ESCALATED → …`; appeals for provider on action. *(ST-071, DEC-093:)* in R0 an ordinary mistake goes to the shop first, which has 3 days to answer; a possible fraud, "something else" and a shop nobody can answer for go to staff alone (`Docs/design/ST-071-reports.md` §2). |
 | RPT-02.1 | Priority scoring: SUSPICIOUS/FRAUD high; N independent reports on same field auto-raise priority (PROVISIONAL N=3) and may mark field "Reported as possibly incorrect" pending review. |
-| RPT-02.2 | Approved correction updates public data (e.g. phone) via audited admin edit and case history. |
+| RPT-02.2 | Approved correction updates public data (e.g. phone) via audited admin edit and case history. *(DEC-093:)* comes with ST-083; until then the shop corrects it, and staff can suspend it. |
 | RPT-02.3 | Moderation actions: hide content, edit factual field, mark stale, suspend offer, suspend branch/business, warn provider, ban user; all with reason code + audit. |
 | RPT-02.4 | Moderation queue SLA PROVISIONAL(OD-09): high 24 h, normal 72 h. |
 

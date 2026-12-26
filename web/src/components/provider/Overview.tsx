@@ -23,6 +23,12 @@ import {
   useRentalChecks,
   type RentalChecks,
 } from "./today/RentalChecks";
+import {
+  ShopReportRows,
+  ShopReportsSaid,
+  useShopReports,
+  type ShopReports,
+} from "./today/ShopReports";
 import { TodayBranch } from "./today/TodayBranch";
 import { useBusiness } from "./useProviderBusiness";
 import { canStartVerification } from "./YourClaims";
@@ -49,6 +55,8 @@ export function Overview() {
   const { business } = useBusiness();
   const branches = useBusinessBranches(business.id, locale);
   const claims = useClaims(business.id);
+  // Here, and not in the list that draws them: that one is drawn anew once the branches are read.
+  const shop = useShopReports(business.id);
   // API-40.21 lists the newest first.
   const claim = claims?.status === "found" ? (claims.value[0] ?? null) : null;
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -69,6 +77,7 @@ export function Overview() {
   const today = list?.filter((branch) => !isSuspended(business, branch.status)) ?? [];
   const shown = today.find((branch) => branch.id === chosenId) ?? today[0];
   const attentionProps = {
+    shop,
     branches: branches.read,
     onRetry: branches.reload,
     canVerify: canStartVerification(business, claims?.status === "found" ? claims.value : null),
@@ -173,6 +182,8 @@ function OperationalBanner({ business, locale }: { business: ProviderBusiness; l
 }
 
 type AttentionProps = {
+  /** What customers say is wrong (ST-071). */
+  shop: ShopReports;
   branches: ProviderOutcome<BranchSummary[]> | null;
   onRetry: () => void;
   /** The business waits for its owner to verify it, by an appeal or a new claim (BUG-024). */
@@ -190,7 +201,7 @@ function Attention(props: AttentionProps & { checks?: RentalChecks }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const pathname = usePathname();
-  const { branches, checks } = props;
+  const { branches, checks, shop } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   if (branches === null) return <LoadingState onRetry={props.onRetry} />;
   if (branches.status !== "found") {
@@ -220,7 +231,11 @@ function Attention(props: AttentionProps & { checks?: RentalChecks }) {
     })),
   );
   const rows = props.canVerify ? [verify, ...branchRows] : branchRows;
-  const count = rows.length + (checks?.rentals.length ?? 0);
+  const count = shop.reports.length + rows.length + (checks?.rentals.length ?? 0);
+  const branchNameOf = (branchId: string) => {
+    const branch = branches.value.find(({ id }) => id === branchId);
+    return branch === undefined ? "" : branchName(branch, locale);
+  };
   const recent = branches.value.flatMap((branch) => {
     const text = recentlyEndedOf(branch, now, locale);
     return text === null ? [] : [{ key: branch.id, text }];
@@ -230,11 +245,18 @@ function Attention(props: AttentionProps & { checks?: RentalChecks }) {
       <h2 id="attention" ref={heading} tabIndex={-1}>
         {tp(locale, "wp.overview.attention.title", { count })}
       </h2>
+      <ShopReportsSaid shop={shop} />
       {checks !== undefined && <RentalChecksSaid checks={checks} />}
       {count === 0 ? (
         <p>{tp(locale, "wp.overview.attention.none")}</p>
       ) : (
         <ul>
+          {/* What customers say is wrong comes first (DEC-093). */}
+          <ShopReportRows
+            shop={shop}
+            branchNameOf={branchNameOf}
+            onAnswered={() => heading.current?.focus()}
+          />
           {checks !== undefined && (
             <RentalCheckRows checks={checks} onAnswered={() => heading.current?.focus()} />
           )}

@@ -2,6 +2,22 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-093 "Report wrong info": the shop is asked first, fraud goes to staff alone   (2026-12-26)
+Status: APPROVED (by owner)
+Question: ST-071, trimmed (DEC-071): who hears of a report, who corrects the information, and what is left out?
+Decision:
+1. The six screens are approved as drawn.
+2. An ordinary mistake goes to the shop first. A possible fraud goes to staff alone, and the shop is never told.
+3. Staff don't correct a shop's facts for now: the shop does, and staff can suspend it. Correcting (RPT-02.2) comes with
+   listings that have no owner yet (ST-083).
+4. A shop has 3 days to answer; then staff look at it.
+5. No sign-in; 3 reports a day for each device. No photo and no captcha for now.
+6. Two taps, not one: choose what is wrong, then "Send report". "The opening hours" is added to the reasons of RPT-01.
+Rationale / citations: owner, 2026-12-26: "I approve the screens and your recommendations".
+Affects: ST-071, ST-083; RPT-01, RPT-01.1, RPT-02.2, AC-RPT-02 (waits with RPT-02.2); 02 SCR-MC-11, SCR-WP-16, AD-06/07; 03 §3.6,
+API-70.7, 70.9, 70.10, API-90.8.
+Revisit when: listings without an owner are added, or false reports become a burden.
+
 ## DEC-092 The downloaded file holds everything we have about the person; a deletion has no waiting time   (2026-12-25)
 Status: APPROVED (by owner, 2026-12-25: "Go with recommendation", then "Yes to both" to items 2 and 3)
 Question: ST-115: "Download my data" gives the account, the consents, the sign-ins and the requests (ST-015). We also hold a

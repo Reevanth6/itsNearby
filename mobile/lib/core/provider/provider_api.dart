@@ -7,6 +7,7 @@ import '../random_id.dart';
 import '../session.dart';
 import 'live_status_queue.dart';
 import 'provider_models.dart';
+import 'shop_report.dart';
 
 /// API-40.12's body for a status that lasts until the branch closes (DEC-054 item 2).
 const _untilClosing = 'CLOSING';
@@ -168,6 +169,24 @@ class ProviderApi {
   /// API-40.12's DELETE: the branch has no live status after it.
   Future<void> clearLiveStatus(String branchId, {CancelToken? cancelToken}) =>
       _session.sendSignedIn('DELETE', _liveStatusPath(branchId), cancelToken: cancelToken);
+
+  /// API-70.9: what customers say is wrong with [businessId]'s branches (ST-071).
+  Future<List<ShopReport>> shopReports(String businessId) => _session.readSignedIn(
+    _reportsPath,
+    (json) => _items(json, ShopReport.of).nonNulls.toList(),
+    queryParameters: {'businessId': businessId},
+  );
+
+  /// API-70.10: the shop's answer to [report] as it was read (`If-Match`), so one settled since
+  /// answers 412 or 422, and one sent twice changes nothing.
+  Future<void> answerShopReport(ShopReport report, ShopAnswer answer) => _session.sendSignedIn(
+    'POST',
+    '$_reportsPath/${Uri.encodeComponent(report.id)}/response',
+    body: {'answer': answer.apiName},
+    headers: {'If-Match': '"${report.version}"'},
+  );
+
+  static const _reportsPath = '/v1/provider/reports';
 
   static String _branchPath(String branchId) =>
       '/v1/provider/branches/${Uri.encodeComponent(branchId)}';

@@ -58,7 +58,9 @@ public sealed class ProviderModule : IModule
             .AddSingleton<BusinessRenameQueue>().AddSingleton<BusinessRenameDependencies>()
             .AddSingleton<BusinessRenameDecider>()
             // ST-081 slice 2: staff suspend and reinstate (API-90.14).
-            .AddSingleton<BusinessParties>().AddSingleton<EnforcementDependencies>()
+            .AddSingleton<BusinessParties>()
+            .AddSingleton<IBusinessParties>(services => services.GetRequiredService<BusinessParties>())
+            .AddSingleton<EnforcementDependencies>()
             .AddSingleton<EnforcementService>().AddSingleton<BusinessLookupDependencies>()
             .AddSingleton<BusinessLookup>().AddSingleton<IUserBusinesses, UserBusinesses>()
             // ST-115: what closing an account does to the person's businesses.

@@ -158,7 +158,7 @@ for (const who of ["a guest", "a signed-in customer"])
       await expect
         .poll(async () => {
           await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-          const last = await page.locator(".offers-see-all").boundingBox();
+          const last = await page.locator(".report-link").boundingBox();
           const over = await bar.boundingBox();
           return last!.y + last!.height <= over!.y;
         })

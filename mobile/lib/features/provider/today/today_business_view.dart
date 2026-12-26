@@ -5,6 +5,7 @@ import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
 import '../../../core/browser.dart';
 import '../../../core/provider/provider_models.dart';
+import '../../../core/provider/shop_report.dart';
 import '../../../core/provider/web_pages.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -14,6 +15,7 @@ import '../status/status_panels.dart';
 import 'attention_list.dart';
 import 'live_status_control.dart';
 import 'rebuild_at.dart';
+import 'shop_report_rows.dart';
 import 'today_providers.dart';
 import 'today_rules.dart';
 import 'today_screen.dart';
@@ -112,6 +114,11 @@ class _BranchPart extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final branch = chosenBranchOf(value, ref.watch(todaySelectionProvider).branchId);
     final isManager = !business.isOwner && business.roles.contains(BusinessRole.branchManager);
+    // Only an answer as it was read: until then, or when it can't be, nothing is said of them.
+    final reports = switch (ref.watch(shopReportsProvider(business.id))) {
+      AsyncData(:final value) => value,
+      _ => const <ShopReport>[],
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -148,7 +155,13 @@ class _BranchPart extends ConsumerWidget {
           ],
         ],
         const SizedBox(height: 8),
-        AttentionList(business: business, branches: value, verification: verification, now: now),
+        AttentionList(
+          business: business,
+          branches: value,
+          reports: branchReportsOf(reports, value),
+          verification: verification,
+          now: now,
+        ),
       ],
     );
   }
@@ -172,7 +185,8 @@ Future<void> _reloadAccess(ProviderContainer container) async {
   container
     ..invalidate(myBusinessesProvider)
     ..invalidate(branchesProvider)
-    ..invalidate(myClaimsProvider);
+    ..invalidate(myClaimsProvider)
+    ..invalidate(shopReportsProvider);
   try {
     await container.read(sessionProvider.notifier).refresh();
   } on ApiProblem {

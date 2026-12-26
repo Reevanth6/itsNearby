@@ -73,6 +73,7 @@ public static class AuditTargets
     public const string Evidence = "EVIDENCE";
     public const string StaffFactor = "STAFF_FACTOR";
     public const string Grievance = "GRIEVANCE";
+    public const string ReportCase = "REPORT_CASE";
 }
 
 /// <summary>03 §1.6 / §3.11 categories; the table's CHECK holds the same list.</summary>
@@ -194,6 +195,10 @@ public static class AuditActions
     public const string UserLocked = "USER_LOCKED";
     public const string UserUnlocked = "USER_UNLOCKED";
 
+    /// <summary>ST-071 (API-90.8): staff closed a report case, or asked its shop again (MODERATION).</summary>
+    public const string ReportDecided = "REPORT_DECIDED";
+    public const string ReportShopAsked = "REPORT_SHOP_ASKED";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
@@ -207,6 +212,6 @@ public static class AuditActions
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
         BusinessRenameDropped, EvidenceRemoved, BusinessSuspended, BusinessReinstated, BranchSuspended,
-        BranchReinstated, UserLookedUp, UserLocked, UserUnlocked
+        BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
     };
 }

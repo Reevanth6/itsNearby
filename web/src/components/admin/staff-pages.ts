@@ -12,6 +12,11 @@ export const STAFF_PAGES = [
     menu: "Names",
     title: "Names to check (new names of verified businesses)",
   },
+  {
+    href: "/admin/reports",
+    menu: "Reports",
+    title: "Reports of wrong information and possible fraud",
+  },
   { href: "/admin/grievances", menu: "Grievances", title: "Grievances" },
   { href: "/admin/businesses", menu: "Businesses", title: "Find a business (and suspend it)" },
   {

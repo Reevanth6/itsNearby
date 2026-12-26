@@ -50,6 +50,10 @@ export default async function PrivacyPage({ params }: PageProps) {
           <strong>A complaint and its contact details</strong>, to answer it.
         </li>
         <li>
+          <strong>What you report as wrong about a shop</strong>, to have it put right. We
+          don&apos;t keep who you are with it, and the shop never sees your words.
+        </li>
+        <li>
           <strong>Technical data</strong> (a random device id, the IP address in protected form), to
           stop abuse such as fake sign-ins.
         </li>
@@ -61,6 +65,10 @@ export default async function PrivacyPage({ params }: PageProps) {
         <li>
           A complaint&apos;s text and contact details: 1 year after the decision. The ticket number,
           dates and outcome stay.
+        </li>
+        <li>
+          What you report about a shop: your words 90 days after it is settled, and 180 days at the
+          most; your device&apos;s id and IP address, in protected form, 90 days.
         </li>
         <li>Records of what staff did (audit): 3 years.</li>
         <li>Samples of searches, to improve results: 30 days, with no link to you.</li>

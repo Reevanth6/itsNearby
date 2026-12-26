@@ -492,6 +492,56 @@ groups:
         annotations:
           summary: 'Grievances are past their acknowledge or resolve date.'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#grievance-sla
+      - uid: itsnearby-reports-overdue
+        title: Reports overdue
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'max(reports_overdue{job=~"(.+/)?itsnearby-worker"})'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'Reports of wrong information or fraud are past the staff time.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#reports-overdue
+      - uid: itsnearby-reports-refused-everyone
+        title: Reports refused for everyone
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(reports_refused_total{job=~"(.+/)?itsnearby-api",limit="everyone"}[1h]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P2, team: itsnearby }
+        annotations:
+          summary: 'The limit on reports for everyone together was reached: honest reports are refused.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#reports-refused-for-everyone
       - uid: itsnearby-claim-evidence-retention-late
         title: Claim evidence retention late
         condition: C

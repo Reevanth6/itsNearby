@@ -6,6 +6,7 @@
     <ProjectReference Include="..\..\Admin\ItsNearby.Modules.Admin.Contracts\ItsNearby.Modules.Admin.Contracts.csproj" />
     <ProjectReference Include="..\..\Provider\ItsNearby.Modules.Provider.Contracts\ItsNearby.Modules.Provider.Contracts.csproj" />
     <ProjectReference Include="..\..\Media\ItsNearby.Modules.Media.Contracts\ItsNearby.Modules.Media.Contracts.csproj" />
+    <ProjectReference Include="..\..\Trust\ItsNearby.Modules.Trust.Contracts\ItsNearby.Modules.Trust.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ItsNearby.IntegrationTests" />
