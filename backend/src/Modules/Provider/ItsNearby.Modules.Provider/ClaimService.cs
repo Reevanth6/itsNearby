@@ -83,14 +83,14 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             }, ct);
         await transaction.CommitAsync(ct);
 
-        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, claimId, review, ct))!);
+        return Result<ClaimDto>.Ok((await ReadAsync(connection, null, caller, claimId, review, ct))!);
     }
 
     /// <summary>API-40.21: one of the caller's claims, else 404.</summary>
     public async Task<Result<ClaimDto>> GetAsync(Guid caller, Guid claimId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
-        return await ReadAsync(connection, caller, claimId, review, ct) is { } claim
+        return await ReadAsync(connection, null, caller, claimId, review, ct) is { } claim
             ? Result<ClaimDto>.Ok(claim)
             : Result<ClaimDto>.Fail(ProviderErrors.NotFound);
     }
@@ -166,7 +166,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             }, ct);
         await transaction.CommitAsync(ct);
 
-        return Result<ClaimDto>.Ok((await ReadAsync(connection, caller, move.ClaimId, review, ct))!);
+        return Result<ClaimDto>.Ok((await ReadAsync(connection, null, caller, move.ClaimId, review, ct))!);
     }
 
     private static Error? RequestProblem(CreateClaimRequest request)
@@ -211,8 +211,12 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         },
             scope.Transaction, cancellationToken: ct));
 
-    internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
-        ClaimReviewOptions review, CancellationToken ct, NpgsqlTransaction? transaction = null)
+    /// <summary>
+    /// The caller's claim as its page shows it, or null when it isn't theirs; in <paramref name="transaction"/>, or in
+    /// none once a change has committed.
+    /// </summary>
+    internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        Guid caller, Guid claimId, ClaimReviewOptions review, CancellationToken ct)
     {
         using var reader = await connection.QueryMultipleAsync(new CommandDefinition($"""
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.relationship,

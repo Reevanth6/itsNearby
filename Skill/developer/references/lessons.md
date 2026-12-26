@@ -559,7 +559,8 @@ developer got wrong, and the check that would have caught it.
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. A test that adds rows or statistics for itself alone
   removes them in a `finally`, so a failing step doesn't leave them for the next test (architect review of ST-060
-  slice 6, 2026-12-20: the EXPLAIN test's 5,000 rows). *(architect review of ST-051 slice 4b, 2026-12-17: the
+  slice 6, 2026-12-20: the EXPLAIN test's 5,000 rows; again, architect hook on ST-115 slice 1b, 2026-12-26: 501 role rows
+  and a claim's seed. Grep a new test for `DELETE FROM` and `DeleteAsync` outside a `finally`). *(architect review of ST-051 slice 4b, 2026-12-17: the
   publication tests left `search.search_index_state` rows behind; full coverage run of ST-060 slice 2, 2026-12-18: the
   offer tests left PUBLISHED businesses named as another test's draft, which then met them in its duplicate check and
   in the availability refresh's public branches; `OfferApiTestBase` now archives them when a test ends)*

@@ -21,26 +21,37 @@ public sealed class DataFileContentTests(PostgresFixture database) : DataFileTes
     {
         await using var host = Host();
         await WriteAsync(Database.DataSource);
-        var steps = new VerificationSteps(host, Database);
-        var claim = await steps.SubmittedClaimAsync();
-        var staff = await steps.StaffAsync();
-        await steps.AddResponseAndAppealAsync(claim);
-        await ExecuteAsync("""
-            UPDATE provider.claims
-            SET note = 'I run it with my brother', status = 'REJECTED', decision_reason_code = 'INSUFFICIENT_EVIDENCE',
-                decision_note = 'The licence has expired', decided_by = @staffId, decided_at = now(), risk_score = 87
-            WHERE id = @ClaimId;
-            INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, reason_code, actor_user_id)
-            VALUES (gen_random_uuid(), @ClaimId, 'IN_REVIEW', 'REJECTED', 'SUSPECTED_FRAUD', @staffId);
-            INSERT INTO provider.verification_case_notes (id, case_id, author_user_id, note)
-            VALUES (gen_random_uuid(), @CaseId, @staffId, 'Looks like the same person as last week');
-            UPDATE provider.claim_evidence SET status = 'INSUFFICIENT', retention_until = '2027-12-25T00:00:00Z'
-            WHERE claim_id = @ClaimId;
-            """, new { claim.ClaimId, claim.CaseId, staffId = staff.UserId });
+        SubmittedClaim claim;
+        StaffMember staff;
+        string text;
+        try
+        {
+            var steps = new VerificationSteps(host, Database);
+            claim = await steps.SubmittedClaimAsync();
+            staff = await steps.StaffAsync();
+            await steps.AddResponseAndAppealAsync(claim);
+            await ExecuteAsync("""
+                UPDATE provider.claims
+                SET note = 'I run it with my brother', status = 'REJECTED',
+                    decision_reason_code = 'INSUFFICIENT_EVIDENCE', decision_note = 'The licence has expired',
+                    decided_by = @staffId, decided_at = now(), risk_score = 87
+                WHERE id = @ClaimId;
+                INSERT INTO provider.claim_status_history
+                  (id, claim_id, from_status, to_status, reason_code, actor_user_id)
+                VALUES (gen_random_uuid(), @ClaimId, 'IN_REVIEW', 'REJECTED', 'SUSPECTED_FRAUD', @staffId);
+                INSERT INTO provider.verification_case_notes (id, case_id, author_user_id, note)
+                VALUES (gen_random_uuid(), @CaseId, @staffId, 'Looks like the same person as last week');
+                UPDATE provider.claim_evidence SET status = 'INSUFFICIENT', retention_until = '2027-12-25T00:00:00Z'
+                WHERE claim_id = @ClaimId;
+                """, new { claim.ClaimId, claim.CaseId, staffId = staff.UserId });
 
-        var text = await FileTextAsync(host, claim.ClaimantId);
-        await DeleteAsync(Database.DataSource);
-        await EvidenceFiles.DeleteAllAsync(Database);
+            text = await FileTextAsync(host, claim.ClaimantId);
+        }
+        finally
+        {
+            await DeleteAsync(Database.DataSource);
+            await EvidenceFiles.DeleteAllAsync(Database);
+        }
 
         var inFile = Only(JsonDocument.Parse(text).RootElement.GetProperty("claims"));
         Assert.Equal(("Closed Plumbing", "REJECTED", "I run it with my brother", "The licence has expired"),
@@ -157,14 +168,20 @@ public sealed class DataFileContentTests(PostgresFixture database) : DataFileTes
             FROM generate_series(1, @rows) number;
             """, new { userId, rows, phone = AuthTestHost.NewPhone() });
 
-        var file = await FileAsync(host, userId);
-        await ExecuteAsync("DELETE FROM engagement.search_history WHERE user_id = @userId", new { userId });
+        try
+        {
+            var file = await FileAsync(host, userId);
 
-        var recent = file.GetProperty("searches").GetProperty("recent");
-        Assert.Equal((PersonalDataReader.MaxRows, "search 1", $"search {PersonalDataReader.MaxRows}"),
-            (recent.GetArrayLength(), Text(recent[0], "query"), Text(recent[recent.GetArrayLength() - 1], "query")));
-        Assert.Equal(Enumerable.Repeat("searches.recent", shortened),
-            file.GetProperty("shortened").EnumerateArray().Select(name => name.GetString()));
+            var recent = file.GetProperty("searches").GetProperty("recent");
+            Assert.Equal((PersonalDataReader.MaxRows, "search 1", $"search {PersonalDataReader.MaxRows}"),
+                (recent.GetArrayLength(), Text(recent[0], "query"), Text(recent.EnumerateArray().Last(), "query")));
+            Assert.Equal(Enumerable.Repeat("searches.recent", shortened),
+                file.GetProperty("shortened").EnumerateArray().Select(name => name.GetString()));
+        }
+        finally
+        {
+            await ExecuteAsync("DELETE FROM engagement.search_history WHERE user_id = @userId", new { userId });
+        }
     }
 
     [Fact]

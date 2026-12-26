@@ -159,11 +159,20 @@ public sealed class DataFileBusinessTests(PostgresFixture database) : DataFileTe
             FROM generate_series(1, @drafts) number;
             """, new { person.UserId, roles, drafts });
 
-        var file = await FileAsync(host, person.UserId);
-        await ExecuteAsync("DELETE FROM provider.businesses WHERE created_by = @UserId", new { person.UserId });
+        try
+        {
+            var file = await FileAsync(host, person.UserId);
 
-        Assert.Equal(isCut ? ["businesses"] : [],
-            file.GetProperty("shortened").EnumerateArray().Select(name => name.GetString()));
+            Assert.Equal(isCut ? ["businesses"] : [],
+                file.GetProperty("shortened").EnumerateArray().Select(name => name.GetString()));
+        }
+        finally
+        {
+            await ExecuteAsync("""
+                DELETE FROM provider.businesses WHERE created_by = @UserId;
+                DELETE FROM identity.role_assignments WHERE user_id = @UserId;
+                """, new { person.UserId });
+        }
     }
 
     [Fact]
