@@ -144,7 +144,7 @@ describe("trusted origins (S-41, §30.1 item 4)", () => {
 
 describe("the headers every response gets", () => {
   it("refuses framing and sniffing, keeps the Referer and location to the origin", () => {
-    expect(commonHeaders()).toEqual([
+    expect(commonHeaders({ isDevelopment: true })).toEqual([
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -153,5 +153,15 @@ describe("the headers every response gets", () => {
         value: "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
       },
     ]);
+  });
+
+  it("keeps a built site on https for a year, subdomains too (NFR-08)", () => {
+    const built = commonHeaders({ isDevelopment: false });
+
+    expect(built[0]).toEqual({
+      key: "Strict-Transport-Security",
+      value: "max-age=31536000; includeSubDomains",
+    });
+    expect(built.slice(1)).toEqual(commonHeaders({ isDevelopment: true }));
   });
 });

@@ -508,6 +508,21 @@ itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
 
+**On the web, a visitor's own words are read without a cache, and `?action=` needs a tap** (security scan,
+2026-12-26)
+- A server read whose address carries text the visitor typed uses `guestReadUncached` (`server-api.ts`), never
+  `guestRead` or a `fetch` with `revalidate`: each new text would be a new entry in a cache Next never evicts. The
+  category search (`searchCategories`) is the first. It forwards the visitor's address like every guest read, so the
+  API's limit is the visitor's. Reads by an id or a known code stay cached.
+- A profile runs `?action=call` or `?action=directions` only when this tab holds the mark of a tap on that action
+  for that profile, made in the last 30 minutes (`chosen-action.ts`, in sessionStorage). `SignInLink` leaves the
+  mark for any `returnTo` that asks for an action, and the results card's Directions link leaves its own. A new
+  link that carries `?action=` must leave the mark too (`rememberChosenAction`), or the profile strips the
+  parameter and runs nothing. A sign-in link opened in a new tab comes back without the mark: the buttons are
+  there, and nothing runs by itself.
+- A built site sends `Strict-Transport-Security` for a year with `includeSubDomains` (NFR-08), so every host under
+  the site's domain must answer https before launch (ST-084). `next dev` doesn't send it.
+
 **Signing out of every device needs a live session; `/health/ready` asks the database once a second** (security
 scan, 2026-12-26)
 - `POST /v1/auth/logout {"allDevices": true}` answers 401 `unauthenticated` when the caller's own session has

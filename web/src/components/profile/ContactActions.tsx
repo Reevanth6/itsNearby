@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/Icon";
 import { SignInLink } from "@/components/signin/SignInLink";
+import { takeChosenAction } from "@/lib/chosen-action";
 import { sendContactClick, type ContactKind } from "@/lib/contact-click";
 import type { ContactLinks } from "@/lib/contact-links";
 import { format, t, type Locale } from "@/lib/i18n";
@@ -170,9 +171,9 @@ function SignedInActions({
 }
 
 /**
- * Runs the action a guest chose before signing in, once (a ref, so React's strict-mode double
- * effect can't run it twice), then takes `action` out of the URL so a reload or Back doesn't call
- * again (design §4, §8).
+ * Runs the action chosen before signing in (or on a results card), if this tab holds its mark,
+ * once (a ref, so React's strict-mode double effect can't run it twice), then takes `action` out
+ * of the URL so a reload or Back doesn't call again (design §4, §8).
  */
 function usePendingAction(
   { branchId, pendingAction }: ContactActionsProps,
@@ -186,6 +187,8 @@ function usePendingAction(
     const url = new URL(window.location.href);
     url.searchParams.delete("action");
     window.history.replaceState(window.history.state, "", url);
+    // Only an action tapped in this tab runs: an address alone, passed around, calls nobody.
+    if (!takeChosenAction(url.pathname, pendingAction)) return;
     const target = pendingAction === "call" ? (links.call?.href ?? null) : links.directionsHref;
     if (target === null) return;
     sendContactClick(branchId, pendingAction === "call" ? "CALL" : "DIRECTIONS");
