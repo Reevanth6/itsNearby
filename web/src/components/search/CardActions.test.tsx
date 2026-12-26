@@ -93,6 +93,19 @@ describe("a guest's card actions (ADR-12, ID-01.1)", () => {
     expect(takeChosenAction(`/en/b/sharma-hardware-${offerBranch}`, "call")).toBe(true);
   });
 
+  it("leaves no mark for a tap that opens another tab, which has its own storage", () => {
+    sessionStorage.clear();
+    show(offerCard({ ...guest, name: "Sharma Hardware", slug: "sharma-hardware" }));
+    const call = screen.getByRole("link", { name: "Sign in to call Sharma Hardware" });
+    call.addEventListener("click", (event) => event.preventDefault());
+
+    for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"]) {
+      fireEvent.click(call, { [key]: true });
+    }
+
+    expect(takeChosenAction(`/en/b/sharma-hardware-${offerBranch}`, "call")).toBe(false);
+  });
+
   it("offers a service area no Directions (LOC-05.1)", () => {
     show(providerCard(guest));
 
@@ -128,6 +141,8 @@ describe("a signed-in user's card actions (DEC-033, ENG-04)", () => {
     // The test page doesn't navigate; the mark is what the tap leaves.
     directions.addEventListener("click", (event) => event.preventDefault());
 
+    expect(takeChosenAction(`/en/b/${offerBranch}`, "directions")).toBe(false);
+    fireEvent.click(directions, { ctrlKey: true });
     expect(takeChosenAction(`/en/b/${offerBranch}`, "directions")).toBe(false);
     fireEvent.click(directions);
 

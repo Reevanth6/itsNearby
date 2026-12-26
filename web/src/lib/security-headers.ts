@@ -128,7 +128,11 @@ export function isEvidenceViewerPath(pathname: string): boolean {
 
 const PERMISSIONS_POLICY = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
 
-/** A year: once a browser has seen the site over https, it asks for nothing of it over http. */
+/**
+ * A year: once a browser has seen the site over https, it asks for nothing of it over http. No
+ * `preload`: joining the browsers' built-in list can't be undone quickly, so it is the owner's
+ * decision to make separately.
+ */
 const TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains";
 
 /** Headers every response gets, whatever its policy. */

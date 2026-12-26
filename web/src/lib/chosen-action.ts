@@ -13,12 +13,24 @@ const MAX_AGE_MS = 30 * 60_000;
 
 const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
-/** The ids a profile's path carries: the same before and after a redirect to its current name. */
+/**
+ * The ids a profile's path carries: the same before and after a redirect to its current name. This
+ * counts on a profile's path holding no uuid but the branch's and, on an offer's page, the
+ * offer's: a route that put another uuid in its path would have to be told apart here.
+ */
 const idsOf = (pathname: string) => (pathname.toLowerCase().match(UUIDS) ?? []).join("/");
 
 type Mark = { action: ProfileAction; ids: string; at: number };
 
-/** Leaves the mark for a tap on a link whose address asks for an action; else nothing. */
+type Tap = { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean };
+
+/** A tap that opens the link here: with a modifier key it opens in another tab or window. */
+export const isPlainTap = (tap: Tap) => !(tap.metaKey || tap.ctrlKey || tap.shiftKey || tap.altKey);
+
+/**
+ * Leaves the mark for a tap on a link whose address asks for an action; else nothing. Call it for a
+ * plain tap only: another tab has its own storage, and the mark would wait here for nothing.
+ */
 export function rememberChosenAction(href: string): void {
   const url = new URL(href, window.location.origin);
   const action = profileActionOf(url.searchParams.get("action") ?? undefined);
