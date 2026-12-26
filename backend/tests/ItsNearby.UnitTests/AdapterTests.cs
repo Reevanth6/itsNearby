@@ -57,7 +57,10 @@ public sealed class AdapterTests
     }
 
     private static IConfiguration PushOff() => new ConfigurationBuilder().AddInMemoryCollection(
-        new Dictionary<string, string?> { ["Adapters:AllowFakes"] = "true", ["Adapters:Push:Provider"] = "Off" }).Build();
+        new Dictionary<string, string?>
+        {
+            ["Adapters:AllowFakes"] = "true", ["Adapters:Push:Provider"] = "Off"
+        }).Build();
 
     [Fact]
     public void Db_ip_is_the_ip_geolocator_when_configured()

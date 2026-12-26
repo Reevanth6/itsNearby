@@ -122,7 +122,10 @@ public interface IWebRevalidator
 
 public static class AdapterRegistration
 {
-    /// <summary>The setting that lets a fake run outside Development: a test host, never Production.</summary>
+    /// <summary>
+    /// The setting that lets a fake run outside Development, for a test host. Production refuses first, whatever
+    /// this says.
+    /// </summary>
     public const string AllowFakesSetting = "Adapters:AllowFakes";
 
     /// <summary>

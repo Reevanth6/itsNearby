@@ -187,7 +187,7 @@ All adapters live in `ItsNearby.Adapters` and are chosen by configuration `Adapt
 |---|---|
 | ARC-06.1 | Every adapter call MUST be wrapped with timeout (**Build default (provisional)**: Places 1.5 s, OTP 5 s, AI 30 s, push/SMS/WA 10 s), retry policy (idempotent calls only), circuit breaker, and cost/usage metric `external_calls_total{adapter,outcome}` (NFR-12). |
 | ARC-06.2 | Degradation (Arch §16): Places failure → return first-party results with `meta.thirdPartyStatus="UNAVAILABLE"`; AI failure → original image remains usable; notification failure → in-app message retained; parser failure → plain keyword search. |
-| ARC-06.3 | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). |
+| ARC-06.3 | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). Outside Development a fake starts only where the host sets `Adapters:AllowFakes=true` (tightened 2026-12-26, security scan: an environment is not safe for being named something other than Production). |
 | ARC-06.4 | OTP values MUST NOT be logged by real or fake adapters except into the Development-only dev inbox. |
 | ARC-06.5 | Third-party data from `IPlacesProvider` is stored only in `platform.third_party_places` with `allowed_cache_until`; never copied into `provider.*` first-party columns (Arch §7). |
 
