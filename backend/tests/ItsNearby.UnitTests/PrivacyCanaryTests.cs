@@ -12,6 +12,7 @@ namespace ItsNearby.UnitTests;
 /// ST-082 slice 3 (design §11, §13, §14; LEG-03, T-11): the privacy canary's settings, its request key, its counters
 /// and the log and trace watch. How an answer is read is in <see cref="CanaryResponseScannerTests"/>.
 /// </summary>
+[Collection(TraceListenerTests.Name)]
 public sealed class PrivacyCanaryTests : IDisposable
 {
     internal const string Marker = "cnry-7Rk2Wq9Lm4Xz8Pv3Ts6Hd1Jb";

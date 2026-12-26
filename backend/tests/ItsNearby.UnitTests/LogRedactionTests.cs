@@ -12,6 +12,7 @@ namespace ItsNearby.UnitTests;
 /// ST-082 slice 1 (design §11; architect review A-1 (a), (b)): the one redaction step both log outputs take, the JSON
 /// console formatter and the OTLP log processor.
 /// </summary>
+[Collection(TraceListenerTests.Name)]
 public sealed class LogRedactionTests
 {
     private static readonly byte[] Key = "unit-test-user-id-hash-key-not-a-secret-0123"u8.ToArray();

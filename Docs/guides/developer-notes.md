@@ -20,6 +20,19 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 
 ## 1. Local environment
 
+**A fake adapter runs in Development, or where the host says so; no settings file names a database for every
+environment** (security scan, 2026-12-26)
+- `AdapterRegistration.EnsureFakeAllowed` refuses a `Fake` provider outside Development unless
+  `Adapters:AllowFakes` is `true`, and in Production whatever it says. A host named "Staging" or "Prod" that
+  forgot a provider used to start with the fake scanner and in-memory storage. The test hosts (`ApiFactory`,
+  `DatabaseApiFactory`) set the flag; a test that builds its own services in "Staging" sets it too.
+- A deployed test environment that really wants fakes sets `Adapters__AllowFakes=true` itself (ST-084). Don't put
+  the flag in `appsettings.json`.
+- `ConnectionStrings:Postgres` is only in each host's `appsettings.Development.json` now. Run a host locally with
+  `ASPNETCORE_ENVIRONMENT=Development` (API, from `launchSettings.json`) or `DOTNET_ENVIRONMENT=Development`
+  (worker); anywhere else, a host without its connection string stops at start. The compose file and the test
+  hosts always set their own.
+
 **The local stack listens on this machine only** (security scan, 2026-12-26)
 - Every port in `infra/docker-compose.yml` is published on `127.0.0.1`: the file's passwords are public, and its API
   serves `/dev/otp-inbox`. `RepositorySafetyTests` fails when a port is published without it.
@@ -494,6 +507,20 @@ leaves them there: CI's trace of `profile-offers.spec.ts` shows the profile's `i
 itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
+
+**Signing out of every device needs a live session; `/health/ready` asks the database once a second** (security
+scan, 2026-12-26)
+- `POST /v1/auth/logout {"allDevices": true}` answers 401 `unauthenticated` when the caller's own session has
+  ended: an access token outlives its session by up to 15 minutes, and a removed session must not end the ones the
+  person kept. Signing out one's own ended session is still a quiet 204. A client that gets the 401 is signed out
+  already and only clears its own state.
+- `/health/ready` stays open and unlimited for the load balancer (BUG-003), so `DatabaseReadiness` shares one
+  database answer among all probes for 1 second, a failure too. A replica can therefore report `ready` or
+  `unavailable` up to a second late. The question belongs to no probe, so it takes no cancellation token: the
+  command timeout ends it.
+- The column encryption key has its own "no local dev secret outside Development" check
+  (`FieldEncryptionGuard`): a key is bytes, so `SecretRules` can't read it. It looks at every key version. A new
+  dev key must still start with the bytes `local-dev-`.
 
 **No request body is longer than 256 KiB** (`RequestBodyLimit`, NFR-08, security scan, 2026-12-26)
 - `Http:MaxRequestBodyBytes` (default 262144, from 1 KiB to 16 MiB) holds for every request, a guest's too: a

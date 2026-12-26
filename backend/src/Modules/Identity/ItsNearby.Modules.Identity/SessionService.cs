@@ -65,15 +65,24 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         return Outcome<SignedIn>.Ok(signedIn);
     }
 
-    /// <summary>API-10.5: revokes this session, or every active session of the user.</summary>
-    public async Task LogoutAsync(Guid userId, Guid sessionId, bool isAllDevices, CancellationToken ct)
+    /// <summary>
+    /// API-10.5: revokes this session, or every active session of the user. Ending every session needs a live one:
+    /// an access token outlives its session by up to 15 minutes, and a session the person has just removed must
+    /// not sign their other devices out (security scan 2026-12-26). Ending one's own dead session changes nothing.
+    /// </summary>
+    public async Task<Outcome<bool>> LogoutAsync(SignedInSession caller, bool isAllDevices, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        var scope = new DbScope(connection, transaction);
+        if (isAllDevices && await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
+            return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
         var whereClause = isAllDevices ? "user_id = @userId" : "id = @sessionId AND user_id = @userId";
-        await RevokeAsync(new DbScope(connection, transaction), whereClause,
-            new { userId, sessionId, now = clock.UtcNow, reason = LogoutReason }, ct);
+        await RevokeAsync(scope, whereClause,
+            new { userId = caller.UserId, sessionId = caller.SessionId, now = clock.UtcNow, reason = LogoutReason },
+            ct);
         await transaction.CommitAsync(ct);
+        return Outcome<bool>.Ok(true);
     }
 
     /// <summary>
