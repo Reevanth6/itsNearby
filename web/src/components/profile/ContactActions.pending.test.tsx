@@ -182,6 +182,7 @@ describe("the action chosen before sign-in (design §4, §8)", () => {
 
   it("says there is no phone instead of calling nothing (UX review §13)", async () => {
     window.history.replaceState(null, "", `${profilePath}?action=call`);
+    rememberChosenAction(`${profilePath}?action=call`);
     auth.session = signedIn;
     auth.getWithSession.mockResolvedValue(signedInAnswer({ contacts: [] }));
     renderActions({ pendingAction: "call" });
