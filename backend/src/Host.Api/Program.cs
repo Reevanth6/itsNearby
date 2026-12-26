@@ -41,7 +41,8 @@ builder.Services.AddSingleton(services =>
             await using var connection = await dataSource.OpenConnectionAsync();
             return await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
         }
-        catch (NpgsqlException exception)
+        // Whatever went wrong, every probe sharing this answer hears "unavailable" (503), never a 500.
+        catch (Exception exception)
         {
             logger.LogWarning(exception, "Readiness check failed");
             return null;

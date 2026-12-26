@@ -23,6 +23,7 @@ public interface IReadinessCheck
 /// </summary>
 public sealed class DatabaseReadiness(Func<Task<int?>> countAppliedMigrations, TimeProvider time)
 {
+    /// <summary>Shorter than any load balancer's probe interval, so no probe hears an answer older than one.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(1);
 
     private readonly Lock gate = new();
