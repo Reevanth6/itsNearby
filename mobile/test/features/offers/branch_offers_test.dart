@@ -324,6 +324,36 @@ void main() {
       expect(find.text('Offer 1'), findsOneWidget);
     });
 
+    testWidgets('read by "Try again", it is current from then', (tester) async {
+      var now = OffersApp.now;
+      var isDown = true;
+      final app = await OffersApp.start(
+        tester,
+        clock: () => now,
+        answers: {
+          OffersApp.offersPath: (_) => isDown
+              ? const FakeResponse(400, {'code': 'x'})
+              : {
+                  'items': [offerCard(1)],
+                  'nextCursor': null,
+                },
+        },
+      );
+      await app.openList();
+      now = now.add(const Duration(minutes: 20));
+      isDown = false;
+      await tester.tap(find.text('Try again'));
+      await app.settle();
+      expect(app.api.requestsTo(OffersApp.offersPath), hasLength(2));
+
+      now = now.add(const Duration(minutes: 20));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await app.settle();
+
+      expect(app.api.requestsTo(OffersApp.offersPath), hasLength(2));
+    });
+
     testWidgets('comes back after Android ended the app; a broken saved route asks for nothing', (
       tester,
     ) async {

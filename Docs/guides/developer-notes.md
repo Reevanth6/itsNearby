@@ -2053,7 +2053,7 @@ Remove a story's section once its items are done.
   near". The next page is asked for by the last five rows.
 - **A page reached by `restorablePush` checks its saved arguments** and shows `NotAvailableScreen` for any other shape,
   without asking the API.
-- **A page with prices or hours mixes in `ReadAgainOnReturn`** and names all its reads in `readAgain`; "open now" on any page
+- **A page with prices or hours mixes in `ReadAgainOnReturn`** and names all its reads in `invalidateReads`; "open now" on any page
   is `openStateOf`.
 - **A provider's name in a line with other words goes through `isolated()`** (S-84, S-17); a test then finds it with the
   same function.

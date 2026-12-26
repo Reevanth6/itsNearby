@@ -54,7 +54,7 @@ class _BranchOffersScreenState extends ConsumerState<BranchOffersScreen> with Re
   BranchProfileQuery get hoursQuery => (branchId: widget.branchId, languageCode: _languageCode);
 
   @override
-  void readAgain() => ref
+  void invalidateReads() => ref
     ..invalidate(branchProfileProvider(hoursQuery))
     ..invalidate(branchOffersProvider(_offersQuery));
 

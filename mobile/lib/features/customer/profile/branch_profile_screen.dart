@@ -48,7 +48,7 @@ class _BranchProfileScreenState extends ConsumerState<BranchProfileScreen> with 
   BranchProfileQuery get hoursQuery => _query;
 
   @override
-  void readAgain() => ref.invalidate(branchProfileProvider(_query));
+  void invalidateReads() => ref.invalidate(branchProfileProvider(_query));
 
   @override
   Widget build(BuildContext context) {

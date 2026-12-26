@@ -52,14 +52,15 @@ class OfferScreen extends ConsumerStatefulWidget {
 }
 
 class _OfferScreenState extends ConsumerState<OfferScreen> with ReadAgainOnReturn {
-  OfferQuery _in(String id) => (id: id, languageCode: Localizations.localeOf(context).languageCode);
+  String get _languageCode => Localizations.localeOf(context).languageCode;
+
+  OfferQuery _in(String id) => (id: id, languageCode: _languageCode);
 
   @override
-  BranchProfileQuery get hoursQuery =>
-      (branchId: widget.branchId, languageCode: Localizations.localeOf(context).languageCode);
+  BranchProfileQuery get hoursQuery => (branchId: widget.branchId, languageCode: _languageCode);
 
   @override
-  void readAgain() => ref
+  void invalidateReads() => ref
     ..invalidate(offerDetailProvider(_in(widget.offerId)))
     ..invalidate(branchProfileProvider(hoursQuery));
 

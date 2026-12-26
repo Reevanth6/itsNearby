@@ -18,8 +18,14 @@ mixin ReadAgainOnReturn<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// The business whose hours the page shows.
   BranchProfileQuery get hoursQuery;
 
-  /// Reads all that the page shows.
-  void readAgain();
+  /// Has all that the page shows read again; called through [readAgain] only.
+  void invalidateReads();
+
+  /// Reads the page again, on return or on "Try again": it is current from now.
+  void readAgain() {
+    _readAt = ref.read(clockProvider)();
+    invalidateReads();
+  }
 
   @override
   void initState() {
@@ -38,8 +44,6 @@ mixin ReadAgainOnReturn<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final now = ref.read(clockProvider)();
     final change = ref.read(branchProfileProvider(hoursQuery)).value?.hours.nextChange;
     final hasChanged = change != null && !now.isBefore(change.at);
-    if (!hasChanged && now.difference(_readAt) < currentFor) return;
-    _readAt = now;
-    readAgain();
+    if (hasChanged || now.difference(_readAt) >= currentFor) readAgain();
   }
 }
