@@ -195,7 +195,7 @@ All adapters live in `ItsNearby.Adapters` and are chosen by configuration `Adapt
 
 | ID | Client | Requirement |
 |---|---|---|
-| ARC-07.1 | web-customer | Next.js App Router, SSR for `/`, `/search`, `/b/[slug]-[branchId]`, `/c/[categorySlug]`; locale prefix `/en`, `/kn`; ISR revalidate for profile pages **Build default (provisional)** 300 s plus on-demand revalidation webhook from `BranchUpdated`. |
+| ARC-07.1 | web-customer | Next.js App Router, SSR for `/`, `/search`, `/b/[slug]-[branchId]`, `/c/[categorySlug]`; locale prefix `/en`, `/kn`; ISR revalidate for profile pages **Build default (provisional)** 300 s plus on-demand revalidation webhook from `BranchUpdated`. *(ST-092, DEC-094:)* no page is stored: each is rendered for its request, as its scripts carry a one-time key. The API's answers are stored for those 300 s, and the webhook drops them. |
 | ARC-07.2 | web-customer | Guest local state (recent searches, favorites, saved locations) in `localStorage` with schema version; offered merge on login (ENG-02). |
 | ARC-07.3 | web-provider | Client-rendered authenticated dashboard at `/provider/*`; admin/moderator console at `/admin/*` (same app, role-gated routes, and API enforcement is authoritative). |
 | ARC-07.4 | web (both) | Typed API client generated from OpenAPI (`packages/api-client`) in CI; build fails if spec and client drift. |

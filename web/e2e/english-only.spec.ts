@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
 import { isKannadaOffered } from "./languages";
 import { ScriptedApi } from "./scripted-api";
+import { expect, test } from "./watched";
 
 // ST-096 (DEC-071): the site people get at launch is English only. Old and shared Kannada links
 // open the same page in English, and nothing links, lists or offers a Kannada one.

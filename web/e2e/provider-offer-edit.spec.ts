@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
   BUSINESS_ID,
@@ -16,6 +15,7 @@ import {
 } from "./catalog-kit";
 import { needsKannada } from "./languages";
 import { signedIn, type Call } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-053 slice e3a (design §43.11; S-82, S-102, S-105, S-110; D-E3; E3-UX4, E3-UX18): an owner

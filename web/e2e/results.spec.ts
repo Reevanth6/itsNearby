@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import {
   card,
   chooseKoramangala,
@@ -17,6 +16,7 @@ import {
   scrollY,
   tapVerified,
 } from "./results-helpers";
+import { expect, test } from "./watched";
 
 // ST-035 the results page (SCR-WC-02, DEC-026) against a scripted API, as the browser calls it.
 // What jsdom can't show: real history entries, real scrolling and Next.js's own URL handling.

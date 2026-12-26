@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { needsKannada } from "./languages";
 import {
@@ -12,6 +11,7 @@ import {
   signedIn,
   SITE,
 } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-013 web sign-in (SCR-WC-12, ADR-12, DEC-009) against the scripted API of scripted-api.ts.
 

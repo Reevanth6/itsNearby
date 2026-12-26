@@ -31,7 +31,7 @@ Overall status: **NOT READY** (0 / 28 done). Last reviewed: 2026-12-01 (B4 added
 | B3 | BOLA/IDOR matrix and OTP abuse tests green in CI | Security & Privacy | NOT_STARTED | |
 | B4 | Data-principal rights: account deletion and data export requests completed within the SLA (ID-05.1, ID-05.3, AC-ID-05.a; 30 days, OD-11), with evidence (DEC-007, ST-015; ST-017 retention purges verified 2026-12-10, which closes security review ST-015 S-1; still needs the ARC-04.10 dead-letter alert, ST-015 S-2, with an alert when a purge stops, ST-017 S-4) | Security & Privacy + Developer | NOT_STARTED | |
 | B5 | No stored claim evidence image keeps its EXIF: no READY `CLAIM_EVIDENCE` JPEG or PNG with a null `geotag_band` (stored before ST-052 slice 4), or such files purged | Security & Privacy + Developer | NOT_STARTED | Security review ST-052 S-10: no backfill, as nothing real is stored before launch. |
-| B6 | Customer pages' scripts run without `'unsafe-inline'`, or the consoles have their own origin (ST-092; security S-47, ST-053 slice f) | Security & Privacy + Developer | NOT_STARTED | |
+| B6 | Customer pages' scripts run without `'unsafe-inline'`, or the consoles have their own origin (ST-092; security S-47, ST-053 slice f) | Security & Privacy + Developer | IN_PROGRESS | Built by ST-092 (DEC-094): `Docs/security/reviews/ST-092.md`, `web/e2e/script-policy.spec.ts`. Left: the check through Cloudflare (ST-084) |
 
 ## C. Legal (LEG-01..05)
 

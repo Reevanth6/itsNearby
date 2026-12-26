@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { LOCALES, WIDEST_LOCALE } from "./languages";
 import { ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-066 slice s1 (design §3; SCR-MC-07's catalog section): what a business sells, on its profile
 // and in its whole list. The server's reads come from stub-api.mjs; "Show more" goes to the
