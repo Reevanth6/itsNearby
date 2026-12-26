@@ -8,7 +8,7 @@ Question: ST-092: customer pages let any script written into them run, as DEC-05
 that closed before the launch, and what may it cost?
 Decision:
 1. Each response gets a key of its own, and the browser runs only the scripts that carry it, as in the consoles.
-2. The home page and the small pages that were stored for five minutes are made for each request. The API's answers stay
+2. The home page and the complaint form, which were stored for five minutes, are made for each request. The API's answers stay
    stored. Measured: about 10 ms more for the home page, about 1 ms for most others.
 3. The consoles don't get an address of their own for this: an injected script could still use the refresh cookie.
 Rationale / citations: owner, 2026-12-26: "Agree", to the measurements in `Docs/design/ST-092-script-policy.md` §2 and §3.
