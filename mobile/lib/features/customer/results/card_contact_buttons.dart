@@ -6,18 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/profile/contact_actions.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../profile/contact_layout.dart';
 import '../profile/contact_runner.dart';
-
-/// 48 dp, as every target on the card (NFR-11, UX review ST-043 §10).
-const _targetSize = Size(48, 48);
 
 /// Call and Directions on a first-party card (design ST-043 §4, UX review §10): their own tap
 /// targets, which never open the profile.
 ///
-/// A guest's "Sign in to call" and "Sign in for directions" open sign-in and then the dialer or
-/// the maps app (ADR-12). A signed-in user's Call dials the card's primary phone; Directions reads
-/// the profile's point first, as the card carries none (LOC-05.1). Each tap is counted with the
-/// card's group and place in the list (API-21.6, ENG-04).
+/// A guest's "Sign in to call", offered where there is a number (BUG-035), and Directions open
+/// sign-in and then the dialer or the maps app (ADR-12). A signed-in user's Call dials the card's
+/// primary phone; Directions reads the profile's point first, as the card carries none (LOC-05.1).
+/// Each tap is counted with the card's group and place in the list (API-21.6, ENG-04).
 class CardContactButtons extends ConsumerWidget {
   const CardContactButtons({
     super.key,
@@ -39,34 +37,38 @@ class CardContactButtons extends ConsumerWidget {
     void runAfterSignIn(ContactAction action) =>
         unawaited(runContactAfterSignIn(context, ref, card.branchId, action, placement));
     final callNumber = contact.callNumber;
+    final style = contactButtonStyle(context);
+    final callAsGuest = contact.isSignInRequired && contact.hasPhone;
     final buttons = [
-      if (contact.isSignInRequired)
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: _targetSize),
+      if (callAsGuest)
+        FilledButton.icon(
+          style: style,
           onPressed: () => runAfterSignIn(ContactAction.call),
-          child: Text(strings.contactSignInToCall),
+          icon: const Icon(Icons.call),
+          label: Text(strings.contactSignInToCall),
         )
       else if (callNumber != null)
-        TextButton.icon(
-          style: TextButton.styleFrom(minimumSize: _targetSize),
+        FilledButton.icon(
+          style: style,
           onPressed: () => unawaited(openCardCall(ref.read, card.branchId, callNumber, placement)),
           icon: const Icon(Icons.call),
           label: Text(strings.contactCall),
         ),
       if (contact.hasDirections)
-        IconButton(
-          constraints: BoxConstraints.tight(_targetSize),
-          tooltip: contact.isSignInRequired
-              ? strings.contactSignInForDirections
-              : strings.contactDirections,
+        OutlinedButton.icon(
+          style: style,
           onPressed: () => runAfterSignIn(ContactAction.directions),
           icon: const Icon(Icons.directions),
+          label: Text(
+            strings.contactDirections,
+            semanticsLabel: contact.isSignInRequired ? strings.contactSignInForDirections : null,
+          ),
         ),
     ];
     if (buttons.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 4, end: 4, bottom: 4),
-      child: Wrap(spacing: 4, runSpacing: 4, children: buttons),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: ContactLayout(buttons: buttons),
     );
   }
 }

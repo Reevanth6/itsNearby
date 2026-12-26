@@ -1659,6 +1659,12 @@ developer got wrong, and the check that would have caught it.
   no page was stored, `/fr/search` said "can't find this page" with a 200, as its frame had already gone)*
 - **A test that something doesn't happen has a control where it does.** Check: the same steps with the one thing changed that
   should let it happen. *(design review of ST-092: "the injected script doesn't run" also passes when nothing was injected)*
+- **A page that can be left open says what was sure when it was read, not now.** Check: for each fact with a freshness, ask what
+  the page says after the app was away for two days, and test the return. *(UX review of ST-066 s3, 2026-12-27: an offer's page
+  would have gone on saying "In stock")*
+- **A page that shows part of another page's facts shows all that go together.** Check: list what the first page says of the thing
+  (open now, the live status, a banner), and find each on the second. *(UX review of ST-066 s3: an offer's page said "Open now" of a
+  plumber who had set "Not available right now")*
 - **Look at a new style on the screen before its tests are written.** Check: photograph each kind of page with the app's own
   font, in light, dark and at twice the letters, and look at every control. *(ST-097 A1, 2026-12-26: the buttons and chips
   were not in the look's font, and the home's logo shrank to nothing at twice the letters; the tests passed)*

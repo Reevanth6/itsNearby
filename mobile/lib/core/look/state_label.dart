@@ -3,7 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import 'brand_colors.dart';
 
 /// What a label's colour stands for. The words always say it too (UX-DS-01).
-enum LabelTone { good, careful, bad, plain, verified, guests }
+enum LabelTone {
+  good,
+  careful,
+  bad,
+  plain,
+  verified,
+  guests;
+
+  /// The colour of its words and of what they stand on.
+  ({Color words, Color ground}) inColors(BrandColors colors) => switch (this) {
+    good => (words: colors.good, ground: colors.goodGround),
+    careful => (words: colors.careful, ground: colors.carefulGround),
+    bad => (words: colors.bad, ground: colors.badGround),
+    plain => (words: colors.ink, ground: colors.sunken),
+    verified => (words: colors.verified, ground: colors.verifiedGround),
+    guests => (words: colors.guests, ground: colors.guestsGround),
+  };
+}
 
 /// A round label that isn't a control: a state or a mark of trust, in words, on its colour (ST-097
 /// design §1). A long one wraps.
@@ -16,15 +33,7 @@ class StateLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = BrandColors.of(context);
-    final (words, ground) = switch (tone) {
-      LabelTone.good => (colors.good, colors.goodGround),
-      LabelTone.careful => (colors.careful, colors.carefulGround),
-      LabelTone.bad => (colors.bad, colors.badGround),
-      LabelTone.plain => (colors.ink, colors.sunken),
-      LabelTone.verified => (colors.verified, colors.verifiedGround),
-      LabelTone.guests => (colors.guests, colors.guestsGround),
-    };
+    final (:words, :ground) = tone.inColors(BrandColors.of(context));
     return DecoratedBox(
       decoration: BoxDecoration(
         color: ground,

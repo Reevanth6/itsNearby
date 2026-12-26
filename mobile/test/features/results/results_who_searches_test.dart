@@ -192,6 +192,8 @@ void main() {
       );
       await app.search('bulb');
       await scrollResultsTo(tester, find.text('Sign in to see more results'), 300);
+      await tester.ensureVisible(find.text('Sign in to see more results'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sign in to see more results'));
       await tester.pumpAndSettle();
 

@@ -5,24 +5,31 @@ import '../profile/profile_view.dart';
 
 // The words of "Report wrong info" (ST-071), the same as the web's.
 
-/// A shop's page offers no choice about an item, so those have no words here.
-String reasonText(AppLocalizations strings, ReportReason reason, PublicBranch branch) =>
-    switch (reason) {
-      ReportReason.wrongPhone => strings.reportWrongPhone,
-      ReportReason.wrongLocation => strings.reportWrongLocation,
-      // A PG that shows only its area doesn't serve it: people live there (ST-114).
-      ReportReason.wrongCoverage =>
-        branch.isStay ? strings.reportWrongCoverageStay : strings.reportWrongCoverage,
-      ReportReason.wrongHours => strings.reportWrongHours,
-      ReportReason.permanentlyClosed => strings.reportPermanentlyClosed,
-      ReportReason.suspicious => strings.reportSuspicious,
-      _ => strings.reportOther,
-    };
+/// [isService] is of the item reported; a shop's page offers no choice about one.
+String reasonText(
+  AppLocalizations strings,
+  ReportReason reason,
+  PublicBranch branch, {
+  bool isService = false,
+}) => switch (reason) {
+  ReportReason.wrongPrice => strings.reportWrongPrice,
+  ReportReason.wrongStock => isService ? strings.reportWrongStockService : strings.reportWrongStock,
+  ReportReason.wrongPhone => strings.reportWrongPhone,
+  ReportReason.wrongLocation => strings.reportWrongLocation,
+  // A PG that shows only its area doesn't serve it: people live there (ST-114).
+  ReportReason.wrongCoverage =>
+    branch.isStay ? strings.reportWrongCoverageStay : strings.reportWrongCoverage,
+  ReportReason.wrongHours => strings.reportWrongHours,
+  ReportReason.permanentlyClosed => strings.reportPermanentlyClosed,
+  ReportReason.suspicious => strings.reportSuspicious,
+  ReportReason.other => strings.reportOther,
+};
 
 /// The label of the words that go with a choice.
 String detailsLabel(AppLocalizations strings, ReportReason reason) => switch (reason) {
   ReportReason.suspicious || ReportReason.other => strings.reportDetailsNeeded,
   ReportReason.permanentlyClosed => strings.reportDetailsHelp,
+  ReportReason.wrongStock => strings.reportDetailsHelp,
   _ => strings.reportDetails,
 };
 
@@ -39,7 +46,9 @@ String detailsLabel(AppLocalizations strings, ReportReason reason) => switch (re
     ReportReason.wrongCoverage => strings.reportAskedCoverage,
     ReportReason.wrongHours => strings.reportAskedHours,
     ReportReason.permanentlyClosed => strings.reportAskedClosed,
-    _ => null,
+    ReportReason.wrongPrice => strings.reportAskedPrice,
+    ReportReason.wrongStock => strings.reportAskedStock,
+    ReportReason.suspicious || ReportReason.other => null,
   };
   return isShopAsked && asked != null
       ? (what: asked, next: strings.reportAskedNext)

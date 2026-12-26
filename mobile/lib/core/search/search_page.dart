@@ -1,9 +1,12 @@
 import '../error_reporting.dart';
+import '../shape.dart';
 import 'card_contact.dart';
+import 'card_facts.dart';
 import 'card_rental.dart';
 import 'search_values.dart';
 
 export 'card_contact.dart' show CardContact;
+export 'card_facts.dart' hide cardPriceOf, cardStockOf;
 export 'card_rental.dart' hide cardRentalOf;
 export 'search_values.dart';
 
@@ -24,33 +27,6 @@ class CardCategory {
   final String name;
 }
 
-/// A price by its type: [amountInr] is null only for a quote, which never shows a figure.
-class CardPrice {
-  const CardPrice({
-    required this.type,
-    required this.amountInr,
-    required this.confirmedAt,
-    required this.freshness,
-    this.unit,
-  });
-
-  final PriceType type;
-  final num? amountInr;
-
-  /// What it is for, in the provider's words: "day", "kg". Null for a single price.
-  final String? unit;
-  final String? confirmedAt;
-  final Freshness freshness;
-}
-
-class CardStock {
-  const CardStock({required this.status, required this.confirmedAt, required this.freshness});
-
-  final StockStatus status;
-  final String? confirmedAt;
-  final Freshness freshness;
-}
-
 class CardRating {
   const CardRating({required this.average, required this.count});
 
@@ -67,12 +43,16 @@ class ResultCard {
     required this.categories,
     required this.isVerifiedProvider,
     required this.isManaged,
+    this.offerId,
+    this.shopName,
+    this.localityName,
     this.brand,
     this.model,
     this.distanceKm,
     this.isLocationApproximate = false,
     this.coversYourArea = false,
     this.isStay = false,
+    this.hasPhone = true,
     this.price,
     this.stock,
     this.rental,
@@ -91,6 +71,13 @@ class ResultCard {
   final String? model;
   final String branchId;
 
+  /// An exact offer's, whose own page the card opens (DEC-073 item 1); null for a business.
+  final String? offerId;
+
+  /// Who sells an offer; null where [title] is already the business.
+  final String? shopName;
+  final String? localityName;
+
   /// Straight-line; always null for a service-area-only provider (LOC-05.1).
   final num? distanceKm;
 
@@ -103,6 +90,9 @@ class ResultCard {
 
   /// A PG, hostel or service apartment (ST-114): with no distance, to call for its address.
   final bool isStay;
+
+  /// There is a number to call, though a guest isn't told which (BUG-035).
+  final bool hasPhone;
   final List<CardCategory> categories;
   final CardPrice? price;
   final CardStock? stock;
@@ -214,16 +204,16 @@ String? _wrongEnvelopeField(Object? body) {
   if (body['nextCursor'] is! String?) return 'nextCursor';
   if (body['notices'] is! List<dynamic>) return 'notices';
   final location = body['location'];
-  if (location is! Map<String, dynamic> || !_isNonNegative(location['radiusKm'])) {
+  if (location is! Map<String, dynamic> || !isNonNegative(location['radiusKm'])) {
     return 'location.radiusKm';
   }
-  if (!_isOptional(location['radiusExpandedFromKm'], _isNonNegative)) {
+  if (!isOptional(location['radiusExpandedFromKm'], isNonNegative)) {
     return 'location.radiusExpandedFromKm';
   }
   final query = body['query'];
   if (query is! Map<String, dynamic>) return 'query';
-  if (!_isOptional(query['interpretedLocation'], _isNamed)) return 'query.interpretedLocation';
-  if (!_isOptional(query['didYouMean'], _isDidYouMean)) return 'query.didYouMean';
+  if (!isOptional(query['interpretedLocation'], _isNamed)) return 'query.interpretedLocation';
+  if (!isOptional(query['didYouMean'], _isDidYouMean)) return 'query.didYouMean';
   return null;
 }
 
@@ -245,7 +235,7 @@ ResultCard? _cardOf(Object? value) {
   final title = isOffer ? value['title'] : value['name'];
   final id = isOffer ? value['offerId'] : value['branchId'];
   final branchId = value['branchId'];
-  if (!_isText(title) || !_isText(id) || !_isText(branchId) || !_hasValidDetails(value)) {
+  if (!isText(title) || !isText(id) || !isText(branchId) || !_hasValidDetails(value)) {
     return null;
   }
   final distanceKm = _distanceOf(value);
@@ -253,21 +243,26 @@ ResultCard? _cardOf(Object? value) {
     key: '${kind.apiName}:$id',
     kind: kind,
     title: title as String,
-    brand: _textOrNull(value['brand']),
-    model: _textOrNull(value['model']),
+    brand: textOrNull(value['brand']),
+    model: textOrNull(value['model']),
     branchId: branchId as String,
+    offerId: isOffer ? id as String : null,
+    shopName: isOffer ? textOrNull(value['name']) : null,
+    localityName: textOrNull(value['localityName']),
     distanceKm: distanceKm,
     isLocationApproximate: distanceKm != null && value['isLocationApproximate'] == true,
     coversYourArea: value['coversYourArea'] == true,
     isStay: value['isStay'] == true,
+    // Absent from an older API: it may have one.
+    hasPhone: value['hasPhone'] != false,
     categories: [
       for (final category in value['categories'] as List<dynamic>)
         CardCategory(id: category['id'] as String, name: category['name'] as String),
     ],
-    price: _priceOf(value['price']),
-    stock: _stockOf(value['stock']),
+    price: cardPriceOf(value['price']),
+    stock: cardStockOf(value['stock']),
     rental: isOffer ? cardRentalOf(value['rental']) : null,
-    disclaimer: _textOrNull(value['disclaimer']),
+    disclaimer: textOrNull(value['disclaimer']),
     isVerifiedProvider: value['isVerifiedProvider'] as bool,
     isManaged: value['managementStatus'] == 'MANAGED',
     rating: _ratingOf(value['rating']),
@@ -288,10 +283,12 @@ ResultCard _withoutOfferDetails(ResultCard card) {
     kind: card.kind,
     title: card.title,
     branchId: card.branchId,
+    localityName: card.localityName,
     distanceKm: card.distanceKm,
     isLocationApproximate: card.isLocationApproximate,
     coversYourArea: card.coversYourArea,
     isStay: card.isStay,
+    hasPhone: card.hasPhone,
     categories: card.categories,
     disclaimer: card.disclaimer,
     isVerifiedProvider: card.isVerifiedProvider,
@@ -311,38 +308,16 @@ num? _distanceOf(Map<String, dynamic> card) {
 
 bool _hasValidDetails(Map<String, dynamic> card) =>
     _locationTypes.contains(card['locationType']) &&
-    _isOptional(card['distanceKm'], _isNonNegative) &&
-    _isOptional(card['isLocationApproximate'], (value) => value is bool) &&
-    _isOptional(card['coversYourArea'], (value) => value is bool) &&
+    isOptional(card['distanceKm'], isNonNegative) &&
+    isOptional(card['isLocationApproximate'], (value) => value is bool) &&
+    isOptional(card['coversYourArea'], (value) => value is bool) &&
     card['categories'] is List<dynamic> &&
     (card['categories'] as List<dynamic>).every(_isCategory) &&
-    _isOptional(card['price'], _isPrice) &&
-    _isOptional(card['stock'], _isStock) &&
-    _isOptional(card['rating'], _isRating) &&
+    isOptional(card['price'], (price) => cardPriceOf(price) != null) &&
+    isOptional(card['stock'], (stock) => cardStockOf(stock) != null) &&
+    isOptional(card['rating'], _isRating) &&
     card['isVerifiedProvider'] is bool &&
     _managementStatuses.contains(card['managementStatus']);
-
-CardPrice? _priceOf(Object? value) {
-  if (value is! Map<String, dynamic>) return null;
-  final type = byApiName(PriceType.values, value['type'])!;
-  return CardPrice(
-    type: type,
-    // A quote never shows a number, whatever came with it.
-    amountInr: type == PriceType.quote ? null : value['amount'] as num,
-    confirmedAt: _textOrNull(value['confirmedAt']),
-    freshness: byApiName(Freshness.values, value['freshness'])!,
-    unit: _textOrNull(value['unit']),
-  );
-}
-
-CardStock? _stockOf(Object? value) {
-  if (value is! Map<String, dynamic>) return null;
-  return CardStock(
-    status: byApiName(StockStatus.values, value['status'])!,
-    confirmedAt: _textOrNull(value['confirmedAt']),
-    freshness: byApiName(Freshness.values, value['freshness'])!,
-  );
-}
 
 CardRating? _ratingOf(Object? value) => switch (value) {
   {'platform': {'avg': final num average, 'count': final int count}} => CardRating(
@@ -352,50 +327,22 @@ CardRating? _ratingOf(Object? value) => switch (value) {
   _ => null,
 };
 
-bool _isPrice(Object? value) {
-  if (value is! Map<String, dynamic>) return false;
-  final type = byApiName(PriceType.values, value['type']);
-  return type != null &&
-      // 01 §5.2: only a quote has no amount; a fixed price without a figure can't be shown.
-      (type == PriceType.quote || _isNonNegative(value['amount'])) &&
-      _isOptional(value['confirmedAt'], _isText) &&
-      byApiName(Freshness.values, value['freshness']) != null;
-}
-
-bool _isStock(Object? value) =>
-    value is Map<String, dynamic> &&
-    byApiName(StockStatus.values, value['status']) != null &&
-    _isOptional(value['confirmedAt'], _isText) &&
-    byApiName(Freshness.values, value['freshness']) != null;
-
 bool _isRating(Object? value) => switch (value) {
   {'platform': {'avg': final num average, 'count': final int count}} =>
-    _isNonNegative(average) && average <= _maxStars && count > 0,
+    isNonNegative(average) && average <= _maxStars && count > 0,
   _ => false,
 };
 
 bool _isCategory(Object? value) =>
-    value is Map<String, dynamic> && _isText(value['id']) && _isText(value['name']);
+    value is Map<String, dynamic> && isText(value['id']) && isText(value['name']);
 
-bool _isNamed(Object? value) => value is Map<String, dynamic> && _isText(value['name']);
+bool _isNamed(Object? value) => value is Map<String, dynamic> && isText(value['name']);
 
 bool _isDidYouMean(Object? value) =>
     value is Map<String, dynamic> &&
     byApiName(DidYouMeanKind.values, value['kind']) != null &&
-    _isText(value['id']) &&
-    _isText(value['name']);
-
-/// A finite number that isn't negative: a distance, a radius, an amount, a rating. JSON can hold
-/// 1e400, which Dart reads as infinity.
-bool _isNonNegative(Object? value) => value is num && value.isFinite && value >= 0;
-
-bool _isText(Object? value) => value is String && value.isNotEmpty;
-
-/// Absent, null, or as [isValid] says: the API leaves out what a card doesn't carry.
-bool _isOptional(Object? value, bool Function(Object? present) isValid) =>
-    value == null || isValid(value);
-
-String? _textOrNull(Object? value) => _isText(value) ? value as String : null;
+    isText(value['id']) &&
+    isText(value['name']);
 
 void _report(String what) =>
     reportError(FormatException(what), StackTrace.current, _readingContext);
