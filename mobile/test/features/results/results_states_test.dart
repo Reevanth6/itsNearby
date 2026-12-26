@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/customer/results/results_controller.dart';
+import 'package:itsnearby/features/customer/search/search_box_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/test_app.dart';
@@ -20,7 +21,7 @@ void main() {
         tester,
         answer: (_) => ++asked == 1 ? held.future : resultsPage([resultCard(1)]),
       );
-      await tester.tap(find.byType(TextField));
+      await tester.tap(find.byType(SearchBoxButton));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'bulb');
       await tester.testTextInput.receiveAction(TextInputAction.search);

@@ -1659,6 +1659,9 @@ developer got wrong, and the check that would have caught it.
   no page was stored, `/fr/search` said "can't find this page" with a 200, as its frame had already gone)*
 - **A test that something doesn't happen has a control where it does.** Check: the same steps with the one thing changed that
   should let it happen. *(design review of ST-092: "the injected script doesn't run" also passes when nothing was injected)*
+- **Look at a new style on the screen before its tests are written.** Check: photograph each kind of page with the app's own
+  font, in light, dark and at twice the letters, and look at every control. *(ST-097 A1, 2026-12-26: the buttons and chips
+  were not in the look's font, and the home's logo shrank to nothing at twice the letters; the tests passed)*
 - **A test you change may have a twin in another part, which the pull request doesn't run.** Check: when you change what a test
   of a list, a page or a file expects, grep the whole repository for what it reads (`src/app`, the list's name), and run what
   you find. *(#231, 2026-12-26: the web's test left the new catch-all page out, the backend's test of the same folder didn't;

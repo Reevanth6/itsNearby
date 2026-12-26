@@ -142,7 +142,7 @@ class _NoBusiness extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(strings.mpTodayNoBusinessBody, textAlign: TextAlign.center),
+            Text(strings.mpTodayNoBusinessBody(strings.appName), textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => openInBrowser(context, ProviderWebPages.onboarding()),

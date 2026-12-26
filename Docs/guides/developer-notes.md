@@ -1059,7 +1059,7 @@ Remove a story's section once its items are done.
 
 - **The name on the web is `BRAND_NAME` (`web/src/lib/brand.ts`)**; a test fails if it is typed anywhere else. The drawn
   wordmark in `BrandLogo.tsx` changes with it. Browser tests may import it too: it is a plain constant.
-- **Still itsNearby, until the name is final:** Android; the API's "covers Bengaluru for now"; the WhatsApp message (none is
+- **Still itsNearby, until the name is final:** the API's "covers Bengaluru for now"; the WhatsApp message (none is
   registered yet); and the entry in a staff member's authenticator app (`Totp.Issuer`, `AUTHENTICATOR_ENTRY` on the web),
   where a new name would leave the entries people already have under the old one.
 - **`pin.svg` changes its edge in dark mode by itself.** Seen in Chromium only; look at it on an iPhone.
@@ -1068,6 +1068,26 @@ Remove a story's section once its items are done.
 - **Amber is never a text colour**: 1.8:1 on white. Links and focus rings are ink.
 - **`inter-rupee.woff2` holds one sign.** Inter keeps ₹ in an 85 kB file that every page with a price would load. Another
   sign outside `inter-latin.woff2` falls back to the system's font.
+
+### ST-097 the StepNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
+
+- **The look is in `mobile/lib/core/look/`.** Colours outside the theme come from `BrandColors.of(context)`; a state or a
+  mark of trust is a `StateLabel`, never a `Chip`, which looks like a button now.
+- **A customer's page has a `BrandBar` and a `PageTitle`.** The title is what TalkBack says as the page opens: in a bar, an
+  image's own label stands apart from the title that names the page, so `BrandLogo` gives its name by `Semantics`.
+- **A style given to a control's own theme needs `fontFamily`.** `ThemeData(fontFamily:)` reaches the text theme only: the
+  buttons and chips were in the phone's font, and no test saw it, only a photograph.
+- **`FilledButton.tonal` takes the filled button's theme**, so it is amber too. One main button a page; the others are
+  outlined.
+- **Only the weights 400, 600, 700 and 800 are in the app.** Another one falls to the nearest; a test compares the theme with
+  `pubspec.yaml`. To make the files again: Google Fonts' `Inter[opsz,wght].ttf`, `fonttools` instances at `opsz` 14, then
+  Latin, arrows and the rupee sign.
+- **`hasRoomBeside(context)`** says if the letters are small enough to put things side by side; if not, each gets a line.
+- **The name is `appName` in the strings**; a string that says it takes it as `{appName}`. `brand_name_test.dart` compares the
+  manifest and iOS with it, and refuses the name typed anywhere else.
+- **The tests' font is far wider than Inter.** A test of what fits loads the app's own files (`results_header_test.dart`).
+- **The logo and the icons are made from the web's files** by `Docs/marketing/brand/render-icons.cjs`; run it again when the
+  logo changes.
 
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 

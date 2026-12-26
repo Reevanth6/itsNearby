@@ -68,7 +68,7 @@ void main() {
       await tester.tap(find.text('Try again'));
       await app.settle();
       expect(find.text(_banner(locationNow)), findsNothing);
-      expect(cardTitles(tester), ['Bulb 1', 'Bulb 2', 'Bulb 3', 'Bulb 4', 'Bulb 5']);
+      await scrollResultsTo(tester, find.text('Bulb 5'), 200);
     });
 
     testWidgets('kept yesterday says so, in Kannada too', (tester) async {

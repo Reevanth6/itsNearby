@@ -75,7 +75,7 @@ class _CurrentLocationButtonState extends ConsumerState<CurrentLocationButton> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton.tonalIcon(
+        FilledButton.icon(
           onPressed: _isLocating ? null : _locate,
           icon: _isLocating
               ? const SizedBox.square(

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/search/search_suggestions.dart';
 import 'package:itsnearby/features/customer/results/results_screen.dart';
+import 'package:itsnearby/features/customer/search/search_box_button.dart';
 import 'package:itsnearby/features/customer/search/search_screen.dart';
 import 'package:itsnearby/features/customer/search/suggestion_list.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,7 +56,7 @@ Future<FakeRecentSearchStore> _openSearch(
   final container = testContainer(adapter, recentSearchStore: store);
   addTearDown(container.dispose);
   await pumpApp(tester, container, locale: locale);
-  await tester.tap(find.byType(TextField));
+  await tester.tap(find.byType(SearchBoxButton));
   await tester.pumpAndSettle();
   return store;
 }
@@ -351,7 +352,7 @@ void main() {
     );
     addTearDown(container.dispose);
     await pumpApp(tester, container);
-    await tester.tap(find.byType(TextField));
+    await tester.tap(find.byType(SearchBoxButton));
     await tester.pumpAndSettle();
     expect(_shown(tester), ['Recent searches', 'plumber near me']);
 

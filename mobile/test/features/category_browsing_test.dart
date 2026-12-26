@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/features/customer/category_list_screen.dart';
 import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
 import 'package:itsnearby/features/customer/results/results_screen.dart';
@@ -69,7 +70,7 @@ Future<FakeHttpAdapter> _openAllCategories(
   final container = testContainer(adapter);
   addTearDown(container.dispose);
   await pumpApp(tester, container, locale: locale);
-  await tester.tap(find.byType(FilledButton).last);
+  await tester.tap(find.byType(OutlinedButton).last);
   await tester.pumpAndSettle();
   return adapter;
 }
@@ -94,7 +95,7 @@ void main() {
   testWidgets('All categories lists the clusters that have categories (SCR-MC-12)', (tester) async {
     final adapter = await _openAllCategories(tester);
 
-    expect(find.widgetWithText(AppBar, 'All categories'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'All categories'), findsOneWidget);
     expect(_tileNames(tester), ['Home services', 'Groceries & daily needs']);
     expect(adapter.requests.last.queryParameters, {'lang': 'en'});
     expect(find.widgetWithText(TextFormField, 'Search categories'), findsOneWidget);
@@ -140,7 +141,7 @@ void main() {
     await _search(tester, '  plumb  ');
 
     expect(adapter.requests.last.queryParameters, {'lang': 'en', 'q': 'plumb'});
-    expect(find.widgetWithText(AppBar, 'Categories matching “plumb”'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Categories matching “plumb”'), findsOneWidget);
     expect(_tileNames(tester), ['Plumbing']);
     // The search box keeps the query, ready to refine.
     expect(find.widgetWithText(TextFormField, 'plumb'), findsOneWidget);
@@ -206,13 +207,13 @@ void main() {
 
   testWidgets('category screens are fully Kannada on a Kannada device (D013)', (tester) async {
     final adapter = await _openAllCategories(tester, locale: const Locale('kn'));
-    expect(find.widgetWithText(AppBar, 'ಎಲ್ಲಾ ವರ್ಗಗಳು'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'ಎಲ್ಲಾ ವರ್ಗಗಳು'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'ವರ್ಗಗಳನ್ನು ಹುಡುಕಿ'), findsOneWidget);
 
     await _search(tester, 'ನಲ್ಲಿ');
 
     expect(adapter.requests.last.queryParameters, {'lang': 'kn', 'q': 'ನಲ್ಲಿ'});
-    expect(find.widgetWithText(AppBar, '“ನಲ್ಲಿ” ಗೆ ಹೊಂದುವ ವರ್ಗಗಳು'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, '“ನಲ್ಲಿ” ಗೆ ಹೊಂದುವ ವರ್ಗಗಳು'), findsOneWidget);
   });
 
   group('when the API fails', () {
@@ -257,7 +258,7 @@ void main() {
       addTearDown(container.dispose);
       await pumpApp(tester, container);
       adapter.statusCode = 503;
-      await tester.tap(find.byType(FilledButton).last);
+      await tester.tap(find.byType(OutlinedButton).last);
       await tester.pumpAndSettle();
       expect(find.text('Categories could not be loaded.'), findsOneWidget);
 

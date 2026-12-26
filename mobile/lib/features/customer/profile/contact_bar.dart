@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/brand_colors.dart';
 import '../../../core/profile/contact_actions.dart';
 import '../../../core/profile/contact_links.dart';
 import '../../../core/profile/public_branch.dart';
@@ -28,8 +29,10 @@ Widget? contactBarOf(BuildContext context, WidgetRef ref, PublicBranch branch) {
       : _guestButtons(context, ref, strings, branch);
   if (buttons.isEmpty) return null;
   final name = namesOf(branch, strings.localeName).name;
+  final colors = BrandColors.of(context);
   return Material(
-    elevation: 3,
+    color: colors.card,
+    shape: Border(top: BorderSide(color: colors.hairline)),
     child: SafeArea(
       top: false,
       child: Semantics(

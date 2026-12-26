@@ -132,6 +132,14 @@ Future<void> chooseKind(WidgetTester tester, String kind) =>
     tapAndSettle(tester, find.widgetWithText(RadioListTile<String>, kind));
 
 Future<void> enterNote(WidgetTester tester, String text) async {
+  final note = find.byType(TextField);
+  if (note.evaluate().isEmpty) {
+    // From the top, wherever the last tap or answer left the form.
+    final form = find.byType(Scrollable).first;
+    await tester.drag(form, const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(note, 200, scrollable: form);
+  }
   await tester.enterText(find.byType(TextField), text);
   await tester.pumpAndSettle();
 }

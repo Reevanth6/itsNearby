@@ -8,6 +8,8 @@ import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/features/customer/location/locality_search.dart';
 import 'package:itsnearby/features/customer/results/result_card_view.dart';
+import 'package:itsnearby/features/customer/search/search_box_button.dart';
+import 'package:itsnearby/features/customer/search/search_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
@@ -113,10 +115,13 @@ class ResultsApp {
     return ResultsApp._(tester, adapter, identity, container);
   }
 
-  /// Types [text] in the search screen and searches it.
+  /// Types [text] in the search screen, opened from the page's search box unless it is there
+  /// already, and searches it.
   Future<void> search(String text) async {
-    await tester.tap(find.byType(TextField));
-    await tester.pumpAndSettle();
+    if (find.byType(SearchScreen).evaluate().isEmpty) {
+      await tester.tap(find.byType(SearchBoxButton));
+      await tester.pumpAndSettle();
+    }
     await tester.enterText(find.byType(TextField), text);
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await settle();

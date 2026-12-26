@@ -102,12 +102,15 @@ List<ResultsItem> resultsItems(ResultsState state) {
 class ResultsList extends StatelessWidget {
   const ResultsList({
     super.key,
+    required this.top,
     required this.state,
     required this.actions,
     required this.now,
     required this.controller,
   });
 
+  /// What stands over the rows and scrolls with them: the page's name.
+  final Widget top;
   final ResultsState state;
   final ResultsActions actions;
   final DateTime now;
@@ -119,42 +122,45 @@ class ResultsList extends StatelessWidget {
     final cardCount = state.cards.length;
     return ListView.builder(
       controller: controller,
-      itemCount: items.length,
-      itemBuilder: (context, position) => switch (items[position]) {
-        KeptItem(:final keptAt) => KeptResultsBanner(
-          keptAt: keptAt,
-          now: now,
-          onRetry: actions.onRetry,
-        ),
-        NoticesItem(:final summary) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: SearchNotices(
-            summary: summary,
-            hasCards: true,
-            onSearchWithoutPlace: actions.onSearchWithoutPlace,
-            onTakeOffer: actions.onTakeOffer,
-          ),
-        ),
-        GroupHeadingItem(:final kind, :final isNoneConfirmed) => _GroupHeading(
-          kind: kind,
-          isNoneConfirmed: isNoneConfirmed,
-        ),
-        CardItem(:final card, :final index) => () {
-          // A lazy list builds a card only as it nears the screen, so building one of the last
-          // [prefetchDistance] is the moment to ask for the next page. The screen asks after the
-          // frame (design §10), as a provider can't change while widgets build.
-          if (index >= cardCount - prefetchDistance) actions.onNearEnd();
-          return ResultCardView(
-            card: card,
-            now: now,
-            rankPosition: index + 1,
-            isKept: state.keptAt != null,
-          );
-        }(),
-        EndItem() => _End(state: state, actions: actions),
-      },
+      itemCount: 1 + items.length,
+      itemBuilder: (context, position) =>
+          position == 0 ? top : _row(items[position - 1], cardCount),
     );
   }
+
+  Widget _row(ResultsItem item, int cardCount) => switch (item) {
+    KeptItem(:final keptAt) => KeptResultsBanner(
+      keptAt: keptAt,
+      now: now,
+      onRetry: actions.onRetry,
+    ),
+    NoticesItem(:final summary) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: SearchNotices(
+        summary: summary,
+        hasCards: true,
+        onSearchWithoutPlace: actions.onSearchWithoutPlace,
+        onTakeOffer: actions.onTakeOffer,
+      ),
+    ),
+    GroupHeadingItem(:final kind, :final isNoneConfirmed) => _GroupHeading(
+      kind: kind,
+      isNoneConfirmed: isNoneConfirmed,
+    ),
+    CardItem(:final card, :final index) => () {
+      // A lazy list builds a card only as it nears the screen, so building one of the last
+      // [prefetchDistance] is the moment to ask for the next page. The screen asks after the
+      // frame (design §10), as a provider can't change while widgets build.
+      if (index >= cardCount - prefetchDistance) actions.onNearEnd();
+      return ResultCardView(
+        card: card,
+        now: now,
+        rankPosition: index + 1,
+        isKept: state.keptAt != null,
+      );
+    }(),
+    EndItem() => _End(state: state, actions: actions),
+  };
 }
 
 class _GroupHeading extends StatelessWidget {

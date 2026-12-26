@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show LocaleStringAttribute;
 import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
+import 'package:itsnearby/features/customer/location/location_chip.dart';
 import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -135,7 +136,7 @@ void main() {
     );
 
     expect(app.chipText, 'Bengaluru');
-    expect(tester.widget<TextButton>(app.chip).onPressed, isNull);
+    expect(tester.widget<AreaButton>(app.chip).area.onPressed, isNull);
 
     read.complete();
     await tester.pumpAndSettle();
@@ -190,7 +191,7 @@ void main() {
   });
 
   testWidgets(
-    'says itsNearby covers Bengaluru for a fix outside, still searching from it (LOC-01.6)',
+    'says StepNear covers Bengaluru for a fix outside, still searching from it (LOC-01.6)',
     (tester) async {
       final app = await LocationApp.open(
         tester,
@@ -198,7 +199,7 @@ void main() {
       );
 
       expect(app.chipText, 'Current location · last used');
-      expect(find.text('itsNearby currently covers Bengaluru.'), findsOneWidget);
+      expect(find.text('StepNear currently covers Bengaluru.'), findsOneWidget);
     },
   );
 
@@ -208,7 +209,7 @@ void main() {
       kept: keptLocation(lastUsed: fixHoursAgo(1, isInServiceRegion: null)),
     );
 
-    expect(find.text('itsNearby currently covers Bengaluru.'), findsNothing);
+    expect(find.text('StepNear currently covers Bengaluru.'), findsNothing);
   });
 
   testWidgets('a Keystore that refuses the read is reported, and the app starts afresh', (

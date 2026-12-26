@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/look/brand_bar.dart';
 import '../../core/search/results_query.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'category_search_field.dart';
@@ -91,11 +92,15 @@ class CategoryListScreen extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider(request));
 
     return Scaffold(
-      appBar: AppBar(title: Text(isSearch ? strings.categoriesMatching(_name) : _name)),
+      appBar: const BrandBar(),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(categoriesProvider(request).future),
         child: ListView(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: PageTitle(isSearch ? strings.categoriesMatching(_name) : _name),
+            ),
             CategorySearchField(scope: scope, initialQuery: isSearch ? _name : null),
             LoadedTiles(
               items: categories,

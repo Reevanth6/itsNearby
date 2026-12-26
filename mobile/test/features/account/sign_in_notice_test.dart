@@ -54,7 +54,7 @@ void main() {
     (
       'network',
       SignInRequest.send,
-      "We couldn't reach itsNearby. Check your connection and try again.",
+      "We couldn't reach StepNear. Check your connection and try again.",
       null,
     ),
     ('internal', SignInRequest.send, 'Something went wrong. Try again.', null),

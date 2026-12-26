@@ -45,7 +45,7 @@ void main() {
       );
       await app.search('bulb');
       expect(app.searches, hasLength(2), reason: 'all 3 are near the end');
-      expect(cardTitles(tester), hasLength(5));
+      await scrollResultsTo(tester, find.text('Bulb 5'), 200);
     });
 
     testWidgets('a next page that fails keeps the cards, and Try again asks for it', (

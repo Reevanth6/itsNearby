@@ -1,0 +1,67 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/generated/app_localizations.dart';
+
+const _logoSize = Size(114, 28);
+
+/// Whether the phone's letters leave room to put things side by side, as they are drawn; larger
+/// ones get a line each.
+bool hasRoomBeside(BuildContext context) => MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+
+/// The pin and the wordmark (DEC-081). They are drawn, so they change with the name: the files come
+/// from the web's own (`Docs/marketing/brand/render-icons.cjs`). Read out as the app's name, which
+/// a bar's title takes as its own: an image's own label would stand apart from it.
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      label: AppLocalizations.of(context).appName,
+      child: Image.asset(
+        isDark ? 'assets/brand/logo_dark.png' : 'assets/brand/logo.png',
+        width: _logoSize.width,
+        height: _logoSize.height,
+        excludeFromSemantics: true,
+      ),
+    );
+  }
+}
+
+/// The top bar of a customer's page: Back when there is a page before, the logo and the name, then
+/// [actions] (owner, 2026-12-26, DEC-095). The page says its own name in a [PageTitle], which a
+/// screen reader reads when it opens; on the home, which has none, that is the logo.
+class BrandBar extends StatelessWidget implements PreferredSizeWidget {
+  const BrandBar({super.key, this.actions = const []});
+
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBack = Navigator.of(context).canPop();
+    return AppBar(
+      titleSpacing: hasBack ? 0 : NavigationToolbar.kMiddleSpacing,
+      excludeHeaderSemantics: hasBack,
+      title: const BrandLogo(),
+      actions: actions,
+    );
+  }
+}
+
+/// A page's name under its [BrandBar]: a heading, and what TalkBack says as the page opens.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    namesRoute: true,
+    child: Text(text, style: Theme.of(context).textTheme.headlineSmall),
+  );
+}

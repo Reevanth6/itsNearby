@@ -52,7 +52,7 @@ class SignInNotice {
       NoticeMessage.rateLimited => strings.rateLimited(secondsLeft),
       NoticeMessage.codeSendFailed => strings.codeSendFailed,
       NoticeMessage.accountUnavailable => strings.accountUnavailable,
-      NoticeMessage.network => strings.networkError,
+      NoticeMessage.network => strings.networkError(strings.appName),
       NoticeMessage.generic => strings.genericError,
       NoticeMessage.codeResent => strings.codeResent,
     };
