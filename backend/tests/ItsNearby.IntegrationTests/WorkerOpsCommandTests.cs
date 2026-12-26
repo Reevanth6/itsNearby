@@ -51,6 +51,8 @@ public sealed class WorkerOpsCommandTests(PostgresFixture database)
             foreach (var arg in args) start.ArgumentList.Add(arg);
             start.Environment["ConnectionStrings__Postgres"] = database.ConnectionString;
             start.Environment["Security__OtpPepper"] = DatabaseApiFactory.TestOtpPepper;
+            start.Environment["Security__FieldEncryption__CurrentKeyVersion"] = "1";
+            start.Environment["Security__FieldEncryption__Keys__1"] = DatabaseApiFactory.TestFieldKey;
             start.Environment["DOTNET_ENVIRONMENT"] = "Development";
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();

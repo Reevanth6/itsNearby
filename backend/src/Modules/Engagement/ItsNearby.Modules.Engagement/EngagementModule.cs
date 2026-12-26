@@ -34,6 +34,12 @@ public sealed class EngagementModule : IModule
             .AddEventConsumer<SearchHistoryPurge>();
     }
 
+    /// <summary>
+    /// ST-115: the searches of a person's file (<see cref="IPersonalDataPart"/>), for the worker's job.
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services) =>
+        services.AddSingleton<IPersonalDataPart, SearchesDataPart>();
+
     private static SearchHistoryOptions OptionsOf(IConfiguration configuration)
     {
         var options = new SearchHistoryOptions();

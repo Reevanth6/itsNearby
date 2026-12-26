@@ -52,7 +52,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<StepUpService>()
             .AddSingleton<IStepUpGrants>(provider => provider.GetRequiredService<StepUpService>());
         services.AddSingleton<MeService>().AddSingleton<ConsentService>().AddSingleton<DeletionRequestService>();
-        services.AddSingleton<AccountRequestReader>(); // ST-115
+        services.AddSingleton<AccountRequestReader>().AddSingleton<DataFileDownload>(); // ST-115
         services.AddSingleton<IStaffQueries, StaffQueries>();
         services.AddSingleton<IProviderRoles, ProviderRoles>();
         // ST-091: the staff second factor; its seed is encrypted like other sensitive columns (DB-00.9).
@@ -78,7 +78,8 @@ public sealed class IdentityModule : IModule
         exportOptions.EnsureValid();
         var retentionOptions = Bind<IdentityRetentionOptions>(configuration, IdentityRetentionOptions.Section);
         retentionOptions.EnsureValid();
-        services.AddSingleton(exportOptions).AddSingleton(retentionOptions);
+        // ST-115 (A-1): a person's file is sealed with this key, so a worker without it refuses to start.
+        services.AddSingleton(exportOptions).AddSingleton(retentionOptions).AddFieldEncryptor(configuration);
         services.AddSingleton<IJobHandler, DeletionRequestProcessor>().AddSingleton<IJobHandler, DataExportCleanup>();
         // ARC-04.8 hourly purge of sign-in codes, sessions and expired exports (ST-017).
         services.AddSingleton<IJobHandler, IdentityRetentionCleanup>().AddSingleton(IdentityRetentionCleanup.Schedule);
@@ -89,6 +90,13 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IProviderRoles, ProviderRoles>();
         services.AddEventConsumer<StaffRolesOfOwnerlessBusiness>();
     }
+
+    /// <summary>
+    /// ST-115: the builder of a person's file, which <see cref="DeletionRequestProcessor"/> can't be made without, and
+    /// Identity's part of it. The worker adds the other modules' parts (<c>PersonalDataParts</c>).
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services) =>
+        services.AddSingleton<DataFileBuilder>().AddSingleton<IPersonalDataPart, AccountDataPart>();
 
     /// <summary>
     /// ST-091: the ops command for staff factors (issue, revoke, reset) until API-90.15. Registered only when the

@@ -47,4 +47,10 @@ public sealed class CatalogModule : IModule
             .AddSingleton<IJobHandler, OfferExpiryJob>().AddSingleton(OfferExpiryJob.ScheduleOf(options))
             .AddSingleton<IJobHandler, OfferPurgeJob>().AddSingleton(OfferPurgeJob.Schedule);
     }
+
+    /// <summary>
+    /// ST-115: the offers of a person's file (<see cref="IPersonalDataPart"/>), for the worker's job.
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services) =>
+        services.AddSingleton<IPersonalDataPart, OffersDataPart>();
 }

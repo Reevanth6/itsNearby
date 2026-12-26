@@ -301,7 +301,7 @@ public sealed class OwnerlessBusinessTests(PostgresFixture database) : Ownerless
             .AddSingleton<IClock, SystemClock>().AddSingleton<OutboxWriter>().AddSingleton<JobScheduler>()
             .AddSingleton(TestAudit.Log);
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
-        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        IdentityModule.RegisterJobs(services, WorkerSettings.WithFieldKey);
         using var worker = services.BuildServiceProvider();
         var consumers = worker.GetServices<IEventConsumer>().ToList();
         var businesses = Assert.Single(consumers.OfType<OwnerlessBusinesses>());

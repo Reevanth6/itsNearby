@@ -47,7 +47,9 @@ Stop further access before investigating in depth. As fits the cause:
   tabletop that used them, and re-seed the branch's private address line with the new marker (alerts runbook, "The
   privacy canary"); whoever saw the leak now knows the old marker (security review of ST-082, S-8, S-26).
 - **Field-encryption keys** (`FieldEncryption`, `key_version` on each encrypted column): if a key may be exposed, add
-  a new key, make it `CurrentKeyVersion`, and deploy. New writes use it at once. Rows written under the old key stay
+  a new key to **both the API and the worker**, deploy, then make it `CurrentKeyVersion` and deploy again: the worker
+  seals a person's data file and the API opens it (ST-115), so neither may use a key that the other lacks. New writes
+  use it at once. Rows written under the old key stay
   readable only while that key is configured: there is no re-encryption job yet, so plan one before removing the old
   key (follow-up for the review).
 - **Cloudflare:** block the abusing IPs or bots; tighten the rate limits on the affected routes.

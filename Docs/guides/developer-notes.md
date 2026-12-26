@@ -1941,6 +1941,24 @@ Remove a story's section once its items are done.
   is gone between two statements of `DeletionRequestService.RequestAsync`. Taking the user's row first would deadlock with the
   worker's deletion of the grants; retry once instead when the page makes it likelier (slice 2).
 
+**Slice 1b, the file** (`st-115-s1b-data-file`, 2026-12-26):
+
+- **The worker needs `Security:FieldEncryption` now**, the API's own keys: it seals a person's file and the API opens it. Without it
+  the worker doesn't start. Its `appsettings.Development.json` holds the local key, the same as the API's
+  (`PersonalDataPartsTests` compares them). A new key goes to both hosts before either makes it `CurrentKeyVersion`.
+- **A module that starts to hold something about a person adds it to its `IPersonalDataPart`**, and a new part goes into
+  `PersonalDataParts` (worker) and the list in `PersonalDataPartsTests`. `PersonalDataCoverageTests` fails for a new column whose
+  name says that it names a person or holds a contact, an address or their words, until it is in a part or has its reason there. A
+  column with another kind of name isn't noticed: think of the file when you add one.
+- **A part reads lists through `PersonalDataReader.ListAsync` only**, with a SELECT that ends in its ORDER BY, newest first; it adds
+  the limit of 5,000 and the file names the list it cut.
+- **Whose business it is has one answer for the file**, `IPersonalBusinesses.OwnAsync`: owned now, or a draft of theirs that nobody
+  verified or owns. Don't use `created_by` alone (S-4).
+- **A failed part shows only its section and the error's type and place** in `platform.jobs.last_error` and the log
+  (`PersonalDataPartException`, S-10). To see more, run the part locally on a copy of the case; don't add the inner error.
+- **To do, after one release:** a migration that drops `identity.data_exports.content`, and `ClearContent` in `DataFileDownload` with
+  it. Until then a file of the release before is still served in the clear for its 7 days.
+
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
@@ -3395,8 +3413,7 @@ Remove a story's section once its items are done.
   `ISearchHistory.RememberAsync`), and the count reads `QueryVocabularyCache.Latest`, which never loads the taxonomy.
 - EVT-04 (`SearchHistoryPurge`) deletes the user's history and sets `is_recording_enabled = false` for good, so a
   search still recording under a token that outlives the request isn't kept. If an account deletion can ever be
-  withdrawn, the user must turn recording back on (or the withdrawal must). Known gaps for the security-privacy
-  review: the data export (ID-05.3) doesn't include the search history yet (TODO, ST-072). The history keeps the
+  withdrawn, the user must turn recording back on (or the withdrawal must). The history keeps the
   query as typed (spaces collapsed), which may hold whatever the user typed; only they can read it, and they can
   clear it.
 - Zero-result counts (`search.zero_result_searches`, migrations 0023 and 0024; DEC-020 part 4 and item 7): a typed
@@ -3439,7 +3456,7 @@ Remove a story's section once its items are done.
   DB-01.4 list of retained records (ST-086); a settings `PUT` in the seconds between the deletion request and its
   processing could re-enable recording, but the live-session gate shuts the token once processing deletes the
   sessions, and any row it kept is purged at 90 days and points at the anonymised user. Still open, before launch:
-  the export without the history (ST-072), staff grants without an audit row and OTP-only staff sign-in (ST-052),
+  staff grants without an audit row and OTP-only staff sign-in (ST-052),
   and the CDN rule for suggestions (ST-084, above). Architect follow-ups for the same reviewers: the revocations
   made by an account deletion belong in ST-082's ACCOUNT_ANONYMISED audit event (ARC-05); the revoked, pseudonymous
   `role_assignments` rows go on the DB-01.4 retained-records list (ST-086); before ST-050 adds OWNER roles, decide
@@ -3485,7 +3502,8 @@ Remove a story's section once its items are done.
   `--force`, which is recorded in the audit diff. Revoke and reset also clear the verification on all the user's
   sessions, and a session counts as verified only after the ACTIVE factor's `confirmed_at`. The `staff-factor`
   command needs `Security__OtpPepper` (it hashes enrolment codes), so run it with the API's secrets; the worker
-  registers it only for that command, so a worker that only runs jobs needs no pepper. The hourly identity purge deletes used and
+  registers it only for that command, so a worker that only runs jobs needs no pepper. Every start of the worker, a
+  command's too, needs `Security__FieldEncryption__*` (ST-115). The hourly identity purge deletes used and
   expired codes. Every command takes the user's row lock first (`FOR NO KEY UPDATE`), then factor rows, then sessions and code rows;
   keep that order in any new staff-factor path. A staff member has at most one open enrolment code (`ux_staff_enrolment_codes_open`,
   migration 0045), and enrolments take turns on that code's row, so the factor's unique index never refuses one

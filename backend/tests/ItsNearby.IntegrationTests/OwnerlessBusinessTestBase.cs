@@ -50,7 +50,8 @@ public abstract class OwnerlessBusinessTestBase(PostgresFixture database) : Bran
             await using var transaction = await connection.BeginTransactionAsync();
             var ids = new UuidV7Generator();
             await new DeletionRequestProcessor(WorkerClock, new DataExportOptions(), new JobScheduler(ids, WorkerClock),
-                new OutboxWriter(ids), TestAudit.Log).HandleAsync(new JobExecution(Guid.CreateVersion7(),
+                new OutboxWriter(ids), TestAudit.Log, new DataFileBuilder([]), WorkerSettings.Encryptor)
+                .HandleAsync(new JobExecution(Guid.CreateVersion7(),
                     DeletionRequestProcessor.JobTypeName,
                     JsonSerializer.Serialize(new DeletionRequestJobPayload(requestId), JsonSerializerOptions.Web), 1,
                     null, connection, transaction), CancellationToken.None);

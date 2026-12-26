@@ -78,12 +78,16 @@ list, `ConsentGateTests`).
 ## 4. The file
 
 **Sealed.** The whole file is stored encrypted (`FieldEncryptor`, bound to the request's id) with its key version, instead of the
-clear `jsonb`, and opened only for the download (S-1). So the worker needs the key: compose, the tests and the deployment give it,
-and it refuses to start without it (A-1).
+clear `jsonb`, and opened only for the download (S-1). So the worker needs the key: its Development settings (which compose uses),
+the tests and the deployment give it, and it refuses to start without it (A-1). `content` stays for one release: a file that the
+release before made is still downloaded for its 7 days, and a later migration drops the column (ARC-08.4).
 
-**Parts.** One contract in Identity.Contracts, `IPersonalDataPart`: a section name, and plain reads on the job's connection, without
-locks (ARC-02.3). All of the file or none. An exception of a part never carries a value: the job stores its message (S-10). A
-part holds at most 5,000 rows and then says that it was shortened; sessions are one entry a device (A-8). A test starts the worker's
+**Parts.** One contract, `IPersonalDataPart`: a section name, and plain reads on the job's connection, without locks (ARC-02.3). As
+built it is in Infrastructure, beside `IJobHandler` and `IEventConsumer`, which modules implement and the worker registers too, so
+Admin and Catalog need no reference to Identity. The worker registers all of them in one place, `PersonalDataParts`, in the file's
+order; the job can't be made without it. All of the file or none. An exception of a part never carries a value: the job stores its message (S-10). A
+list holds at most 5,000 rows, the newest (`PersonalDataReader.ListAsync` is the one way to read a list), and the file names each
+list that was shortened; sessions are one entry a device (A-8). A test starts the worker's
 real registrations and compares the exact set of parts, since a forgotten one would vanish in silence (A-5).
 
 | Part | In the file | Left out, and why |
@@ -91,13 +95,15 @@ real registrations and compares the exact set of parts, since a forgotten one wo
 | Identity | the account with its status, consents, one entry a device, requests, roles | hashes, tokens, codes (24 h), authenticator secrets, counters |
 | Engagement | recent searches, the recording setting | |
 | Provider: claims | what the claim's own page shows: status, dates, notes, replies, appeals, the reference number given, each paper's type, date and how long it is kept | the papers themselves (the file says how to ask for a copy); staff notes, risk, queue, who decided (§8). Built on `ClaimService.ReadAsync`, so it can't say more than the page (S-6, DEC-068) |
-| Provider: businesses | for an active owner, or the creator of an open draft: profile, legal name, contacts and earlier ones, private address, branches, offers | everything of a business the person only once created: its name and "created by you" (A-6, S-4). Never co-owners or staff |
-| Support | the person's grievances: text, contact, status, dates | who handled it, the outcome note for staff |
-| Media | uploads: type, date | the files |
-| Admin | the person's own actions in the audit log: what and when | hashes |
+| Provider: businesses | for an active owner, or the creator of a draft nobody verified or owns, open or archived (what the account's deletion scrubs): profile, names before and waiting, legal name, branches with their place, contacts and earlier ones, private address, notes on days off and on the live status | everything of a business the person only once created: its name and when (A-6, S-4). Never co-owners or staff. Opening hours and service areas: the shop's, not a person's |
+| Catalog: offers | the offers of those same businesses (`IPersonalBusinesses`, Provider's answer) | who of the business changed one |
+| Support | the person's grievances: text, contact, status, dates, outcome, and the answer staff wrote to them | who handled it |
+| Media | uploads: type, size, date | the files, and what the scan measured of a photo's place |
+| Admin | the person's own actions in the audit log: what, when and with which browser | hashes; what or whom it was done to, as a staff member's actions name other people |
 
 A test maps every column that names a user or holds a contact to a part or to a written reason; a new column without either fails
-it (A-5, S-5). The file starts with what it leaves out.
+it (A-5, S-5; `PersonalDataCoverageTests`). The file starts with what it leaves out, in English and Kannada (`DataFileNotes`). Its
+format is 2.
 
 ## 5. What the page says about deletion
 

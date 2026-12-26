@@ -76,7 +76,7 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
             new DeletionRequestJobPayload(open.Id), DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{open.Id}",
             CorrelationId: correlationId), ct);
         // S-2: confirmed with a code, a new request or a repeat, so the file is this browser's to download now.
-        await ConfirmAsync(connection, transaction, open.Id, caller.SessionId, ct);
+        await ConfirmAsync(new DbScope(connection, transaction), open.Id, caller.SessionId, now, ct);
         // ID-05.2: named, never refused. The page has told the person before the code (AccountRequestReader).
         var blockers = isDeletion
             ? (await closure.BusinessesOfAsync(connection, transaction, caller.UserId, ct))
@@ -110,62 +110,15 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
         return admins.Except(leaving).All(adminId => adminId == userId);
     }
 
-    /// <summary>
-    /// DEC-008: the signed-in owner downloads their export (JSON) until it expires. 409 while it is still being
-    /// prepared; 404 for another user's id, an unknown id, a deletion request or an expired export (API-04.2).
-    /// ST-115, S-2: the browser that confirmed it with a code needs no other for a while. Any other session, or that
-    /// one later, spends a new DATA_EXPORT grant, else 403: an open browser alone doesn't give the file away.
-    /// </summary>
-    public async Task<Outcome<string>> DownloadExportAsync(SignedInSession caller, Guid requestId,
-        string? stepUpToken, CancellationToken ct)
-    {
-        await using var connection = await database.OpenAsync(ct);
-        await using var transaction = await connection.BeginTransactionAsync(ct);
-        if (await UserAccounts.LiveSessionAsync(new DbScope(connection, transaction), caller, ct) is null)
-            return Outcome<string>.Fail(IdentityErrors.SessionInvalid);
-        var export = await connection.QuerySingleOrDefaultAsync<ExportState>(new CommandDefinition("""
-            SELECT r.status, e.content::text AS content,
-                   coalesce(r.confirmed_at > @freeSince AND r.confirmed_family_id =
-                     (SELECT refresh_family_id FROM identity.sessions WHERE id = @sessionId), false) AS isConfirmed
-            FROM identity.deletion_requests r
-            LEFT JOIN identity.data_exports e ON e.request_id = r.id AND e.expires_at > @now
-            WHERE r.id = @requestId AND r.user_id = @userId AND r.kind = @dataExport
-            """, new
-        {
-            requestId, userId = caller.UserId, sessionId = caller.SessionId, now = clock.UtcNow,
-            freeSince = clock.UtcNow.AddMinutes(-privacy.DownloadWithoutCodeMinutes),
-            dataExport = DeletionKinds.DataExport
-        }, transaction, cancellationToken: ct));
-        // Processing runs in one transaction (DeletionRequestProcessor), so PROCESSING is never visible here.
-        if (export?.Content is not { } content)
-            return Outcome<string>.Fail(export?.Status == DeletionStatuses.Requested
-                ? IdentityErrors.ExportNotReady
-                : IdentityErrors.ExportNotFound);
-        if (!export.IsConfirmed)
-        {
-            if (!await stepUpGrants.TryConsumeAsync(caller.SessionId, StepUpPurposes.DataExport, stepUpToken,
-                    transaction, ct))
-                return Outcome<string>.Fail(IdentityErrors.StepUpRequired);
-            await ConfirmAsync(connection, transaction, requestId, caller.SessionId, ct);
-        }
-        await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.DataExportDownloaded,
-            AuditCategories.Privacy, AuditTargets.DeletionRequest, requestId, actors.CurrentUser(caller.UserId),
-            actors.CurrentCorrelationId()), ct);
-        await transaction.CommitAsync(ct);
-        return Outcome<string>.Ok(content);
-    }
-
     /// <summary>The caller's session family has just confirmed the request with a code.</summary>
-    private Task ConfirmAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid requestId,
-        Guid sessionId, CancellationToken ct) =>
-        connection.ExecuteAsync(new CommandDefinition("""
+    internal static Task ConfirmAsync(DbScope scope, Guid requestId, Guid sessionId, DateTimeOffset now,
+        CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE identity.deletion_requests
             SET confirmed_at = @now,
                 confirmed_family_id = (SELECT refresh_family_id FROM identity.sessions WHERE id = @sessionId)
             WHERE id = @requestId
-            """, new { requestId, sessionId, now = clock.UtcNow }, transaction, cancellationToken: ct));
-
-    private sealed record ExportState(string Status, string? Content, bool IsConfirmed);
+            """, new { requestId, sessionId, now }, scope.Transaction, cancellationToken: ct));
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
     private sealed record OpenRequest(Guid Id, string Kind, string Status, DateTime RequestedAtUtc, DateTime DueByUtc)

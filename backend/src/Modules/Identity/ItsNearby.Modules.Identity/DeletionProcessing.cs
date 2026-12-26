@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dapper;
 using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Admin.Contracts;
@@ -15,7 +14,7 @@ public sealed record DeletionRequestJobPayload(Guid RequestId);
 /// request is COMPLETED exactly when its effects commit (ID-05.1, ID-05.3, DB-01.4, AC-ID-05.a).
 /// </summary>
 public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exportOptions, JobScheduler jobs,
-    OutboxWriter outbox, IAuditLog audit) : IJobHandler
+    OutboxWriter outbox, IAuditLog audit, DataFileBuilder files, FieldEncryptor encryptor) : IJobHandler
 {
     private const string UserAggregate = "User";
 
@@ -110,55 +109,28 @@ public sealed class DeletionRequestProcessor(IClock clock, DataExportOptions exp
     }
 
     /// <summary>
-    /// ID-05.3: the user's own data as one JSON file, downloadable in the app for ExportDownloadDays (DEC-008), then
-    /// deleted by <see cref="DataExportCleanup"/>. Covers Identity's data; other modules add their part when they
-    /// hold personal data (saved locations ST-072, reviews ST-070).
-    /// TODO(R0, ST-072): add Engagement's search history (ST-033) with the saved locations, through
-    /// Engagement.Contracts (ID-05.3).
+    /// ID-05.3, DEC-092: everything we have about the person as one JSON file (<see cref="DataFileBuilder"/>), sealed,
+    /// so that a copy of the database gives nobody away (security review ST-115 S-1). Downloadable for
+    /// ExportDownloadDays (DEC-008), then deleted by <see cref="DataExportCleanup"/>. It replaces the person's older
+    /// files (S-10).
     /// </summary>
     private async Task ExportAsync(JobExecution job, OpenRequest request, DateTimeOffset now, CancellationToken ct)
     {
-        var content = await BuildExportAsync(job, request.UserId, now, ct);
+        var content = await files.BuildAsync(new PersonalDataReader(job.Connection, job.Transaction, request.UserId),
+            now, ct);
+        var sealedFile = encryptor.Encrypt(content, DataFileSeal.AssociatedData(request.Id));
         var expiresAt = now.AddDays(exportOptions.ExportDownloadDays);
         await job.Connection.ExecuteAsync(new CommandDefinition("""
-            INSERT INTO identity.data_exports (request_id, user_id, content, created_at, expires_at)
-            VALUES (@Id, @UserId, @content::jsonb, @now, @expiresAt)
-            """, new { request.Id, request.UserId, content, now, expiresAt }, job.Transaction,
-            cancellationToken: ct));
+            DELETE FROM identity.data_exports WHERE user_id = @UserId;
+            INSERT INTO identity.data_exports
+              (request_id, user_id, content_ciphertext, key_version, created_at, expires_at)
+            VALUES (@Id, @UserId, @Ciphertext, @KeyVersion, @now, @expiresAt)
+            """, new { request.Id, request.UserId, sealedFile.Ciphertext, sealedFile.KeyVersion, now, expiresAt },
+            job.Transaction, cancellationToken: ct));
         await jobs.EnqueueAsync(job.Connection, job.Transaction, new NewJob(DataExportCleanup.JobTypeName,
             new DeletionRequestJobPayload(request.Id), RunAt: expiresAt,
             DedupKey: $"{DataExportCleanup.JobTypeName}:{request.Id}", CorrelationId: job.CorrelationId), ct);
     }
-
-    private static async Task<string> BuildExportAsync(JobExecution job, Guid userId, DateTimeOffset now,
-        CancellationToken ct)
-    {
-        var connection = job.Connection;
-        var parameters = new { userId };
-        var account = await connection.QuerySingleAsync<ExportedAccount>(new CommandDefinition("""
-            SELECT id, phone_e164 AS phone, display_name AS displayName, preferred_locale AS preferredLocale,
-                   created_at AS createdAt, last_login_at AS lastLoginAt
-            FROM identity.users WHERE id = @userId
-            """, parameters, job.Transaction, cancellationToken: ct));
-        var consents = await connection.QueryAsync<ExportedConsent>(new CommandDefinition("""
-            SELECT consent_type AS type, granted, policy_version AS policyVersion, source, created_at AS recordedAt
-            FROM identity.consents WHERE user_id = @userId ORDER BY created_at, id
-            """, parameters, job.Transaction, cancellationToken: ct));
-        var sessions = await connection.QueryAsync<ExportedSession>(new CommandDefinition("""
-            SELECT client_type AS clientType, device_id AS deviceId, user_agent AS userAgent,
-                   created_at AS createdAt, last_seen_at AS lastSeenAt, revoked_at AS revokedAt,
-                   revoke_reason AS revokeReason
-            FROM identity.sessions WHERE user_id = @userId ORDER BY created_at, id
-            """, parameters, job.Transaction, cancellationToken: ct));
-        var requests = await connection.QueryAsync<ExportedRequest>(new CommandDefinition("""
-            SELECT kind, status, created_at AS requestedAt, completed_at AS completedAt
-            FROM identity.deletion_requests WHERE user_id = @userId ORDER BY created_at, id
-            """, parameters, job.Transaction, cancellationToken: ct));
-        return JsonSerializer.Serialize(new DataExport(DataExport.CurrentFormat, now, account, consents.ToList(),
-            sessions.ToList(), requests.ToList()), ExportJson);
-    }
-
-    private static readonly JsonSerializerOptions ExportJson = new(JsonSerializerDefaults.Web);
 
     private sealed record OpenRequest(Guid Id, Guid UserId, string Kind);
 }
@@ -179,22 +151,8 @@ public sealed class DataExportCleanup : IJobHandler
             new { job.PayloadAs<DeletionRequestJobPayload>().RequestId }, job.Transaction, cancellationToken: ct));
 }
 
-/// <summary>ID-05.3 export file. Format is versioned so clients and support can read old files.</summary>
-public sealed record DataExport(int Format, DateTimeOffset ExportedAt, ExportedAccount Account,
-    IReadOnlyList<ExportedConsent> Consents, IReadOnlyList<ExportedSession> Sessions,
-    IReadOnlyList<ExportedRequest> Requests)
+/// <summary>What seals a person's file: its request and column, so a copy put on another request won't open.</summary>
+public static class DataFileSeal
 {
-    public const int CurrentFormat = 1;
+    public static string AssociatedData(Guid requestId) => $"identity.data_exports.content_ciphertext:{requestId}";
 }
-
-// The user's own data, so the phone is complete here (unlike MeDto). Npgsql reads timestamptz as UTC DateTime.
-public sealed record ExportedAccount(Guid Id, string Phone, string? DisplayName, string PreferredLocale,
-    DateTime CreatedAt, DateTime? LastLoginAt);
-
-public sealed record ExportedConsent(string Type, bool Granted, string PolicyVersion, string Source,
-    DateTime RecordedAt);
-
-public sealed record ExportedSession(string ClientType, string? DeviceId, string? UserAgent, DateTime CreatedAt,
-    DateTime? LastSeenAt, DateTime? RevokedAt, string? RevokeReason);
-
-public sealed record ExportedRequest(string Kind, string Status, DateTime RequestedAt, DateTime? CompletedAt);

@@ -1,5 +1,8 @@
 using System.Net;
+using System.Text;
+using System.Text.Json;
 using Dapper;
+using ItsNearby.Infrastructure;
 using ItsNearby.Modules.Identity;
 
 namespace ItsNearby.IntegrationTests;
@@ -23,6 +26,7 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         var later = await DownloadAsync(host, token, fileId);
 
         Assert.Equal(HttpStatusCode.OK, soon.StatusCode);
+        Assert.Equal("{}", await soon.Content.ReadAsStringAsync()); // this file is of the release before 0076
         Assert.Equal((HttpStatusCode.Forbidden, "step_up_required"),
             (later.StatusCode, await AuthTestHost.ErrorCodeOf(later)));
         // Audited once: the refused one gave nothing.
@@ -64,6 +68,59 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         Assert.Equal((fileId, HttpStatusCode.OK), (same, download.StatusCode));
     }
 
+    [Fact]
+    public async Task The_stored_file_is_sealed_and_only_the_download_opens_it()
+    {
+        // S-1: a copy of the database gives nobody's phone away.
+        await using var host = Host();
+        var (phone, token) = await SignInAsync(host);
+        var fileId = await RequestAsync(host, phone, token);
+        await RunWorkerAsync(host, fileId);
+
+        var stored = await StoredAsync(fileId);
+        var download = await DownloadAsync(host, token, fileId);
+
+        Assert.Equal((null, (short)1), (stored.Content, stored.KeyVersion));
+        Assert.DoesNotContain(phone, Encoding.Latin1.GetString(stored.Ciphertext!));
+        Assert.Contains(phone, await download.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_file_moved_to_another_person_s_request_doesn_t_open()
+    {
+        await using var host = Host();
+        var (phone, token) = await SignInAsync(host);
+        var fileId = await RequestAsync(host, phone, token);
+        await RunWorkerAsync(host, fileId);
+        var (otherPhone, otherToken) = await SignInAsync(host);
+        var otherId = await RequestAsync(host, otherPhone, otherToken);
+        await RunWorkerAsync(host, otherId);
+        await using (var connection = await database.DataSource.OpenConnectionAsync())
+            await connection.ExecuteAsync("""
+                UPDATE identity.data_exports SET content_ciphertext = @Ciphertext WHERE request_id = @otherId
+                """, new { (await StoredAsync(fileId)).Ciphertext, otherId });
+
+        var download = await DownloadAsync(host, otherToken, otherId);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, download.StatusCode);
+        Assert.DoesNotContain(phone, await download.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task A_new_file_replaces_the_one_before()
+    {
+        await using var host = Host();
+        var (phone, token) = await SignInAsync(host);
+        var first = await RequestAsync(host, phone, token);
+        await RunWorkerAsync(host, first);
+        var second = await RequestAsync(host, phone, token);
+        await RunWorkerAsync(host, second);
+        var older = await DownloadAsync(host, token, first);
+        var newer = await DownloadAsync(host, token, second);
+
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.OK), (older.StatusCode, newer.StatusCode));
+    }
+
     private AuthTestHost Host() => new(database, settings: new Dictionary<string, string?>
     {
         ["Identity:Otp:SendsPerPhonePerHour"] = "50",
@@ -97,7 +154,33 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         return (await AuthTestHost.ReadJsonAsync(response)).GetProperty("id").GetGuid();
     }
 
-    /// <summary>The worker's part, as it leaves the request and its file.</summary>
+    /// <summary>The worker's job for the request, as the worker runs it.</summary>
+    private async Task RunWorkerAsync(AuthTestHost host, Guid requestId)
+    {
+        await using var jobs = new IdentityJobs(host);
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await jobs.Processor.HandleAsync(new JobExecution(Guid.CreateVersion7(), DeletionRequestProcessor.JobTypeName,
+            JsonSerializer.Serialize(new DeletionRequestJobPayload(requestId), JsonSerializerOptions.Web), 1, null,
+            connection, transaction), CancellationToken.None);
+        await transaction.CommitAsync();
+    }
+
+    private async Task<StoredFile> StoredAsync(Guid requestId)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<StoredFile>("""
+            SELECT content::text AS content, content_ciphertext AS ciphertext, key_version AS keyVersion
+            FROM identity.data_exports WHERE request_id = @requestId
+            """, new { requestId });
+    }
+
+    private sealed record StoredFile(string? Content, byte[]? Ciphertext, short? KeyVersion);
+
+    /// <summary>
+    /// The request and its file as the worker of the release before migration 0076 leaves them: in the clear, and still
+    /// downloadable for the days it has left.
+    /// </summary>
     private async Task FinishAsync(AuthTestHost host, Guid requestId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();

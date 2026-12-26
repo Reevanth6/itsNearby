@@ -224,7 +224,7 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
             .AddSingleton<IClock, SystemClock>().AddSingleton<OutboxWriter>().AddSingleton(TestAudit.Log);
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         // OwnerlessBusinesses asks Identity who still owns a business (BUG-032).
-        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        IdentityModule.RegisterJobs(services, WorkerSettings.WithFieldKey);
         static IConfiguration Settings(params (string Key, string Value)[] settings) => new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(setting =>
                 new KeyValuePair<string, string?>($"Provider:Claims:{setting.Key}", setting.Value))).Build();

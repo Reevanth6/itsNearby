@@ -185,7 +185,7 @@ public sealed class DeletionGapTests(PostgresFixture database) : IAsyncLifetime
             .AddSingleton<OutboxWriter>();
         ProviderModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         // OwnerlessBusinesses asks Identity who still owns a business (BUG-032).
-        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        IdentityModule.RegisterJobs(services, WorkerSettings.WithFieldKey);
         MediaModule.RegisterJobs(services, new ConfigurationBuilder().Build());
         var provider = services.BuildServiceProvider();
         var zero = new ConfigurationBuilder()

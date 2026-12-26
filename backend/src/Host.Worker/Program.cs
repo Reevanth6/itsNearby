@@ -66,6 +66,8 @@ builder.Services.AddItsNearbyAdapters(builder.Configuration, builder.Environment
 MediaModule.RegisterJobs(builder.Services, builder.Configuration);
 // ARC-04.6 jobs. Identity carries out deletion and export requests (ST-015, DEC-008) and purges its security records.
 IdentityModule.RegisterJobs(builder.Services, builder.Configuration);
+// ST-115: what each module puts in the file a person downloads with everything we have about them.
+PersonalDataParts.Register(builder.Services, builder.Configuration);
 // ARC-04.8 hourly purge of the platform tables (ST-017).
 PlatformJobs.Register(builder.Services, builder.Configuration);
 // DEC-013: the daily check for the month's IP database, when the API uses DB-IP (LOC-01.7).

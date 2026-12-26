@@ -87,12 +87,17 @@ public static class MeEndpoints
             .Produces<AccountClosureDto>().ProducesProblem(StatusCodes.Status401Unauthorized);
 
         // DEC-008: the export file, for its owner only; a right, so it works before consents.
-        me.MapGet("/data-exports/{id:guid}", async (Guid id, HttpContext context, DeletionRequestService requests,
+        me.MapGet("/data-exports/{id:guid}", async (Guid id, HttpContext context, DataFileDownload download,
                 CancellationToken ct) =>
-                Respond(context, await requests.DownloadExportAsync(Callers.Of(context.User), id,
+                Respond(context, await download.ReadAsync(Callers.Of(context.User), id,
                         context.Request.Headers[StepUpTokenHeader].ToString(), ct),
-                    content => Results.File(Encoding.UTF8.GetBytes(content), "application/json",
-                        fileDownloadName: "itsnearby-data-export.json")))
+                    content =>
+                    {
+                        // The file isn't escaped for HTML (DataFileBuilder), so no browser may guess that it is.
+                        context.Response.Headers.XContentTypeOptions = "nosniff";
+                        return Results.File(Encoding.UTF8.GetBytes(content), "application/json",
+                            fileDownloadName: "stepnear-your-data.json");
+                    }))
             .WithName("DownloadDataExport").AllowBeforeConsents()
             .Produces(StatusCodes.Status200OK, contentType: "application/json")
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden)
