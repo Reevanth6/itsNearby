@@ -73,12 +73,14 @@ public static class SpecialHoursRules
     {
         if (note is null) return Result<NoteText>.Ok(new NoteText(null));
         // Before trimming, which would drop a trailing line break the provider typed.
-        if (note.Any(char.IsControl) || ContactText.HasContactDetails(note))
-            return Result<NoteText>.Fail(ProviderErrors.ContactDetails("note"));
+        if (note.Any(char.IsControl)) return Result<NoteText>.Fail(ProviderErrors.ContactDetails("note"));
         var trimmed = note.Trim();
         if (trimmed.Length == 0) return Result<NoteText>.Ok(new NoteText(null));
-        return trimmed.Length > MaxNoteLength
-            ? Result<NoteText>.Fail(Invalid("note", $"note may be at most {MaxNoteLength} characters."))
+        // The length before the patterns, so that they only ever read a short text (security scan 2026-12-26).
+        if (trimmed.Length > MaxNoteLength)
+            return Result<NoteText>.Fail(Invalid("note", $"note may be at most {MaxNoteLength} characters."));
+        return ContactText.HasContactDetails(trimmed)
+            ? Result<NoteText>.Fail(ProviderErrors.ContactDetails("note"))
             : Result<NoteText>.Ok(new NoteText(trimmed));
     }
 
