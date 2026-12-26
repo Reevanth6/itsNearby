@@ -46,6 +46,22 @@ public sealed partial class RepositorySafetyTests
         Assert.Contains(pattern, ignored);
     }
 
+    [Theory]
+    [InlineData("Host.Api")]
+    [InlineData("Host.Worker")]
+    public void The_settings_every_environment_loads_name_no_database(string host)
+    {
+        // Security scan 2026-12-26: a host that forgot its connection string stops at start, rather than trying
+        // the local stack's public password. The Development file holds the local one.
+        var folder = Path.Combine(RepositoryRoot(), "backend", "src", host);
+        var shared = File.ReadAllText(Path.Combine(folder, "appsettings.json"));
+        var development = File.ReadAllText(Path.Combine(folder, "appsettings.Development.json"));
+
+        Assert.DoesNotContain("ConnectionStrings", shared, StringComparison.Ordinal);
+        Assert.DoesNotContain("Password", shared, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"Postgres\": \"Host=localhost;", development, StringComparison.Ordinal);
+    }
+
     // A port entry of a `ports: [...]` list: "5432:5432" or "127.0.0.1:5432:5432".
     [GeneratedRegex("""(?<=ports:\s*\[[^\]]*)"([0-9.:]+)"(?=[^\]]*\])""")]
     private static partial Regex PublishedPortRegex();

@@ -32,6 +32,8 @@ internal sealed class ApiFactory(
         builder.UseSetting("Security:FieldEncryption:CurrentKeyVersion", "1");
         builder.UseSetting("Security:FieldEncryption:Keys:1", "YXBpLXRlc3QtZmllbGQta2V5LW5vdC1hLXNlY3JldCE=");
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
+        // A test host runs the fakes by saying so (ARC-06.3); Production refuses them whatever this says.
+        builder.UseSetting("Adapters:AllowFakes", "true");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
             builder.UseSetting(key, value);
 

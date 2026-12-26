@@ -20,6 +20,19 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 
 ## 1. Local environment
 
+**A fake adapter runs in Development, or where the host says so; no settings file names a database for every
+environment** (security scan, 2026-12-26)
+- `AdapterRegistration.EnsureFakeAllowed` refuses a `Fake` provider outside Development unless
+  `Adapters:AllowFakes` is `true`, and in Production whatever it says. A host named "Staging" or "Prod" that
+  forgot a provider used to start with the fake scanner and in-memory storage. The test hosts (`ApiFactory`,
+  `DatabaseApiFactory`) set the flag; a test that builds its own services in "Staging" sets it too.
+- A deployed test environment that really wants fakes sets `Adapters__AllowFakes=true` itself (ST-084). Don't put
+  the flag in `appsettings.json`.
+- `ConnectionStrings:Postgres` is only in each host's `appsettings.Development.json` now. Run a host locally with
+  `ASPNETCORE_ENVIRONMENT=Development` (API, from `launchSettings.json`) or `DOTNET_ENVIRONMENT=Development`
+  (worker); anywhere else, a host without its connection string stops at start. The compose file and the test
+  hosts always set their own.
+
 **The local stack listens on this machine only** (security scan, 2026-12-26)
 - Every port in `infra/docker-compose.yml` is published on `127.0.0.1`: the file's passwords are public, and its API
   serves `/dev/otp-inbox`. `RepositorySafetyTests` fails when a port is published without it.

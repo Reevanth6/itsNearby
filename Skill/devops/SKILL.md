@@ -37,6 +37,8 @@ Grow the current `ci.yml` toward this one stage at a time. Each new stage must b
 - **Feature flags** (not deploys) turn features on. V2 flags stay OFF in production until go/no-go. `wallet.live_payments` is a legal blocker.
 - **Rollback ≤ 15 min (NFR-10):** redeploy the previous image tag. Flags flip back. Migrations are never rolled back destructively; expand/contract makes the old version compatible.
 - **Fake adapters must not start in Production.** The API fails fast (ARC-06.3). Verify `ASPNETCORE_ENVIRONMENT=Production` and real adapter config before promoting.
+- **Outside Development a fake starts only with `Adapters:AllowFakes=true`.** Never set it in staging or any deployed environment that holds real data or real uploads.
+- **Every deployed host supplies `ConnectionStrings:Postgres` itself**, from the secret store. No settings file in the image names a database, so a host without it stops at start.
 - `/dev/*` routes must return 404 outside Development.
 - Health: `/health/live` (process) and `/health/ready` (DB + migrations) for the load balancer only, not public (ARC-09.3).
 

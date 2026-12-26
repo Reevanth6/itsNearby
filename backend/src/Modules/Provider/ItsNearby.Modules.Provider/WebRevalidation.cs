@@ -42,9 +42,7 @@ public static class WebRevalidation
         var provider = configuration[ProviderSetting] ?? FakeProvider;
         if (provider == FakeProvider)
         {
-            if (environment.IsProduction())
-                throw new InvalidOperationException(
-                    "Fake adapter 'WebRevalidator' is not allowed in Production (ARC-06.3).");
+            AdapterRegistration.EnsureFakeAllowed("WebRevalidator", configuration, environment);
             services.AddSingleton<IWebRevalidator, FakeWebRevalidator>();
         }
         else if (provider == WebRevalidationOptions.ProviderName)

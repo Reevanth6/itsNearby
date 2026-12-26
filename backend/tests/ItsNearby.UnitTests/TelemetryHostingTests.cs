@@ -19,6 +19,7 @@ namespace ItsNearby.UnitTests;
 /// ST-082 slice 1 (design §2, §11): telemetry settings, sampling, inbound trace context, span hygiene and the host
 /// wiring of the API and the worker.
 /// </summary>
+[Collection(TraceListenerTests.Name)]
 public sealed class TelemetryHostingTests
 {
     private const string Key = "unit-test-user-id-hash-key-not-a-secret-0123";

@@ -299,7 +299,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-05.3 | 1.6 Audit | Audit fields: actor (user/service id, role used), action code, target type/id, business/branch scope, reason c… | - | NOT TRACKED |
 | ARC-06.1 | 1.7 External adapters and local fakes | Every adapter call MUST be wrapped with timeout (**Build default (provisional)**: Places 1.5 s, OTP 5 s, AI 30… | PARTIAL | AUTO_PASS |
 | ARC-06.2 | 1.7 External adapters and local fakes | Degradation (Arch §16): Places failure → return first-party results with `meta.thirdPartyStatus="UNAVAILABLE"`… | - | NOT TRACKED |
-| ARC-06.3 | 1.7 External adapters and local fakes | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). | BUILT | AUTO_PASS |
+| ARC-06.3 | 1.7 External adapters and local fakes | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). Outside Development a fake starts only where the host sets `Adapters:AllowFakes=true` (tightened 2026-12-26, security scan: an environment is not safe for being named something other than Production). | BUILT | AUTO_PASS |
 | ARC-06.4 | 1.7 External adapters and local fakes | OTP values MUST NOT be logged by real or fake adapters except into the Development-only dev inbox. | - | NOT TRACKED |
 | ARC-06.5 | 1.7 External adapters and local fakes | Third-party data from `IPlacesProvider` is stored only in `platform.third_party_places` with `allowed_cache_un… | - | NOT TRACKED |
 | ARC-07.1 | 1.8 Web and mobile client architecture | web-customer | PARTIAL | AUTO_PASS |
