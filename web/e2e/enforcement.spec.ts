@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-081 slice 3 (design §7; UX-AD-03, UX-A11Y-01): an admin finds a business and suspends it, on

@@ -1,4 +1,3 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
   branchReadsOf,
@@ -15,6 +14,7 @@ import {
   type Watch,
 } from "./catalog-kit";
 import type { Call } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-053 slice e1 (design §38.10; AC-e4 to AC-e6; security S-75, S-77, S-78, S-82): a branch's
 // catalog at a phone's width on the built site against the scripted API. 40.6b's list and 40.7

@@ -1,6 +1,6 @@
 import { locales, type Locale } from "@/lib/i18n";
 
-// Which languages people are offered: what is linked, redirected to, pre-rendered and indexed.
+// Which languages people are offered: what is linked, redirected to and indexed.
 // English only at launch (DEC-071, ST-096); the Kannada pages and copy stay in the code.
 
 /**

@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { isKannadaOffered, LOCALES, WIDEST_LOCALE } from "./languages";
 import { chooseKoramangala, FANS_URL } from "./results-helpers";
 import { enterCode, GOOD_CODE, requestCode, ScriptedApi } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
 // ST-066 slice s2 (design §4; SCR-WC-07, SCR-MC-08): one product or service, from a search to its

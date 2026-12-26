@@ -33,6 +33,16 @@ const eslintConfig = [
       ],
     },
   },
+  {
+    // ST-092 (design §5): the shared `test` fails when a page's policy refused anything.
+    files: ["e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { name: "@playwright/test", message: "Import from ./watched, which fails on a refusal." },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;

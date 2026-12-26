@@ -496,6 +496,9 @@ function notFound() {
   return [404, { status: 404, code: "not_found" }];
 }
 
+/** How often each path was asked for (ST-092): given back at /test/calls?path=… */
+const calls = new Map();
+
 /** Grafana as the web server sees it (ST-088): what it was sent, given back at /test/logs. */
 const logs = [];
 
@@ -513,7 +516,13 @@ createServer((request, response) => {
     response.end(logs.join("\n"));
     return;
   }
-  const [status, body] = answerOf(new URL(request.url ?? "/", `http://127.0.0.1:${port}`));
+  const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
+  if (url.pathname === "/test/calls") {
+    response.end(String(calls.get(url.searchParams.get("path")) ?? 0));
+    return;
+  }
+  calls.set(url.pathname, (calls.get(url.pathname) ?? 0) + 1);
+  const [status, body] = answerOf(url);
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body));
 }).listen(port, "127.0.0.1");

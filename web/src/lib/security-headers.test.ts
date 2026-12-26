@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLOSED_POLICY,
   commonHeaders,
-  consolePolicy,
-  isConsolePath,
+  isEvidenceViewerPath,
+  isFile,
   isLoopback,
-  sitePolicy,
+  pagePolicy,
   trustedOrigin,
   uploadOriginOf,
 } from "./security-headers";
@@ -22,20 +23,18 @@ function directives(policy: string): Map<string, string> {
   );
 }
 
-describe("the customer pages' policy", () => {
+describe("a page's policy", () => {
   it("names only the site, the API and the upload store; refuses framing and plugins", () => {
-    const policy = directives(
-      sitePolicy({
-        apiBaseUrl: "https://api.itsnearby.example/v1",
-        uploadOrigin: "https://evidence.blr1.digitaloceanspaces.com/",
-        isDevelopment: false,
-      }),
-    );
+    const settings = {
+      apiBaseUrl: "https://api.itsnearby.example/v1",
+      uploadOrigin: "https://evidence.blr1.digitaloceanspaces.com/",
+      isDevelopment: false,
+    };
+    const policy = directives(pagePolicy(settings, "abc=", false));
     expect(policy.get("connect-src")).toBe(
       "'self' https://api.itsnearby.example https://evidence.blr1.digitaloceanspaces.com",
     );
     expect(policy.get("default-src")).toBe("'self'");
-    expect(policy.get("script-src")).toBe("'self' 'unsafe-inline'");
     expect(policy.get("object-src")).toBe("'none'");
     expect(policy.get("frame-ancestors")).toBe("'none'");
     expect(policy.get("base-uri")).toBe("'self'");
@@ -44,46 +43,66 @@ describe("the customer pages' policy", () => {
     expect(policy.get("frame-src")).toBe("blob:");
   });
 
+  it("ST-092: runs only scripts with the response's nonce", () => {
+    const policy = directives(pagePolicy(built, "abc=", false));
+    expect(policy.get("script-src")).toBe("'self' 'nonce-abc=' 'strict-dynamic'");
+  });
+
   it("uses the local API and store when nothing is set, or a setting is blank", () => {
     const expected = "'self' http://localhost:5080 http://localhost:9000";
-    expect(directives(sitePolicy(built)).get("connect-src")).toBe(expected);
+    expect(directives(pagePolicy(built, "n", false)).get("connect-src")).toBe(expected);
     const blank = { ...built, apiBaseUrl: " ", uploadOrigin: "" };
-    expect(directives(sitePolicy(blank)).get("connect-src")).toBe(expected);
+    expect(directives(pagePolicy(blank, "n", false)).get("connect-src")).toBe(expected);
   });
 
   it("allows eval only in development, for React's refresh", () => {
-    const development = directives(sitePolicy({ ...built, isDevelopment: true }));
-    expect(development.get("script-src")).toBe("'self' 'unsafe-inline' 'unsafe-eval'");
-    expect(
-      directives(consolePolicy({ ...built, isDevelopment: true }, "n", false)).get("script-src"),
-    ).toBe("'self' 'nonce-n' 'strict-dynamic' 'unsafe-eval'");
-  });
-});
-
-describe("the consoles' policy", () => {
-  it("runs only scripts with the response's nonce, and the provider pages refuse framing", () => {
-    const policy = directives(consolePolicy(built, "abc=", false));
-    expect(policy.get("script-src")).toBe("'self' 'nonce-abc=' 'strict-dynamic'");
-    expect(policy.get("object-src")).toBe("'none'");
-    expect(policy.get("frame-ancestors")).toBe("'none'");
+    const development = pagePolicy({ ...built, isDevelopment: true }, "n", false);
+    expect(directives(development).get("script-src")).toBe(
+      "'self' 'nonce-n' 'strict-dynamic' 'unsafe-eval'",
+    );
   });
 
-  it("lets the admin viewer's blob frame show a PDF in its page", () => {
-    const policy = directives(consolePolicy(built, "abc=", true));
+  it("S-46: lets the admin viewer's blob frame show a PDF in its page", () => {
+    const policy = directives(pagePolicy(built, "abc=", true));
     expect(policy.get("object-src")).toBe("blob:");
     expect(policy.get("frame-ancestors")).toBe("'self'");
   });
 
   it.each([
-    ["/provider", true],
-    ["/provider/claims/c-1", true],
-    ["/admin", true],
-    ["/admin/verification", true],
-    ["/providers", false],
-    ["/en/provider", false],
+    ["/admin/verification/case-1", true],
+    ["/ADMIN/Verification/case-1/", true],
+    ["/admin/verification", false],
+    ["/en/admin/verification/case-1", false],
+  ])("counts %s as the page that shows evidence: %s", (path, expected) => {
+    expect(isEvidenceViewerPath(path)).toBe(expected);
+  });
+});
+
+describe("the policy of what isn't a page (ST-092)", () => {
+  it("lets nothing load, run, frame or be framed", () => {
+    expect(directives(CLOSED_POLICY)).toEqual(
+      new Map([
+        ["default-src", "'none'"],
+        ["style-src", "'unsafe-inline'"],
+        ["base-uri", "'none'"],
+        ["form-action", "'none'"],
+        ["frame-ancestors", "'none'"],
+      ]),
+    );
+  });
+
+  it.each([
+    ["/robots.txt", true],
+    ["/sitemaps/1.xml", true],
+    ["/api/revalidate", true],
+    ["/api/other", false],
+    ["/Robots.txt", false],
+    ["/sitemaps", false],
+    ["/sitemaps/1/2", false],
+    ["/en/robots.txt", false],
     ["/", false],
-  ])("counts %s as a console path: %s", (path, expected) => {
-    expect(isConsolePath(path)).toBe(expected);
+  ])("counts %s as a file, by its exact name: %s", (path, expected) => {
+    expect(isFile(path)).toBe(expected);
   });
 });
 
@@ -111,7 +130,7 @@ describe("trusted origins (S-41, §30.1 item 4)", () => {
     expect(() => uploadOriginOf({ uploadOrigin: "http://store.example" })).toThrow(
       "NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGIN must be https, or http on loopback",
     );
-    expect(() => sitePolicy({ ...built, apiBaseUrl: "http://api.example" })).toThrow(
+    expect(() => pagePolicy({ ...built, apiBaseUrl: "http://api.example" }, "", false)).toThrow(
       "NEXT_PUBLIC_API_BASE_URL must be https, or http on loopback",
     );
   });

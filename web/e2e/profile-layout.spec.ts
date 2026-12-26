@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { ScriptedApi } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-097c (DEC-082, SCR-MC-07): the shop page's layout. Its axe runs are in
 // profile-offers.spec.ts, the way back to the results in offer-page.spec.ts. The page's guest

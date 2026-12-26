@@ -1,5 +1,5 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
 import { ScriptedApi, signedIn, type Call } from "./scripted-api";
+import { expect, test, type BrowserContext } from "./watched";
 
 // ST-053 slices c1, c2 (design §33.5): the branch list at a phone's width, "Add branch" from a
 // GPS fix, a refused publish listing its checks, and a service-area branch's preview with no

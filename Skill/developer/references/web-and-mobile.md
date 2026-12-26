@@ -5,7 +5,7 @@ Read the part for the client you are changing. The code conventions for TypeScri
 
 ## Web rules (Next.js 15)
 
-- SSR for `/`, `/search`, `/b/[slug]-[branchId]`, `/c/[categorySlug]` under `/en` and `/kn`. ISR 300 s for profiles (ARC-07.1).
+- SSR for `/`, `/search`, `/b/[slug]-[branchId]`, `/c/[categorySlug]` under `/en` and `/kn`. No page is stored, as its scripts carry a one-time key; the API's answers are, for 300 s (ARC-07.1, DEC-094).
 - Provider dashboard at `/provider/*` and admin at `/admin/*` (client-rendered, role-gated). The **API is the real enforcement**.
 - Every string goes through the i18n dictionary, with `en` and `kn` both present. A missing key is a bug (NFR-11.4).
 - Guest state (recents, favourites, saved locations) lives in versioned `localStorage` and is offered for merge on login (ARC-07.2).

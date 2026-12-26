@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 import { aCase, summaryItem } from "../src/components/admin/verification/fixtures";
 
 // ST-097 slice 6 (UX-AD-03, AD-01, AD-02): the staff console's menu, queue and case, on the built

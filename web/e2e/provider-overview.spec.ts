@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
   branchReadsOf,
@@ -12,6 +11,7 @@ import {
   signedInAs,
 } from "./catalog-kit";
 import type { ScriptedApi } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 
 // ST-097a (SCR-WP-01, SCR-MP-01, DEC-082): the owner's day on one screen, on the built site against
 // the scripted API: a branch's live status is set and its products are seen without leaving it.

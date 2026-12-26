@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
-import { config, middleware } from "@/middleware";
+import { middleware } from "@/middleware";
 import { expectNotFound } from "@/test/expect-not-found";
 import AccountDeletedPage, { metadata as deletedMetadata } from "./deleted/page";
 import AccountPage, { generateMetadata } from "./page";
@@ -57,5 +57,4 @@ it.each(["/account", "/account/deleted"])("%s without a language goes to one", (
   const response = middleware(new NextRequest(new URL(path, "https://stepnear.example")));
 
   expect(response.headers.get("location")).toBe(`https://stepnear.example/en${path}`);
-  expect(config.matcher).toContain("/account/:path*");
 });

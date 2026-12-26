@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
 import { LOCALES } from "./languages";
+import { expect, test, type APIRequestContext } from "./watched";
 
 // The privacy scanner over the public pages a guest gets (ST-042, LOC-05, ADR-12, security review
 // S-1, UX-WEB-04): everything the server sends for the page, its HTML (markup, metadata, JSON-LD)

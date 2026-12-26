@@ -58,6 +58,37 @@ public sealed class IdempotencyFilterTests(PostgresFixture database)
         Assert.Contains("neither a device id nor an address", error.Message);
     }
 
+    [Fact]
+    public async Task A_long_body_is_hashed_to_its_last_byte()
+    {
+        // API-03.2: the same key with another body is a conflict, wherever the bodies differ. The hash reads the
+        // body in pieces (security scan 2026-12-26), so the difference is put past the first piece.
+        await using var host = new AuthTestHost(database);
+        var filter = ActivatorUtilities.CreateInstance<IdempotencyFilter>(host.Services);
+        var userId = Guid.CreateVersion7().ToString();
+        var key = Guid.CreateVersion7().ToString();
+        var body = Encoding.UTF8.GetBytes(new string('a', 40 * 1024));
+        var otherBody = (byte[])body.Clone();
+        otherBody[^1] = (byte)'b';
+        var actionRuns = 0;
+        EndpointFilterDelegate action = _ =>
+        {
+            actionRuns++;
+            return ValueTask.FromResult<object?>(Results.NoContent());
+        };
+
+        await filter.InvokeAsync(Invocation(host, userId, key, body), action);
+        var otherContext = Invocation(host, userId, key, otherBody);
+        var other = await filter.InvokeAsync(otherContext, action);
+        var sameContext = Invocation(host, userId, key, body);
+        await filter.InvokeAsync(sameContext, action);
+
+        Assert.Equal(1, actionRuns);
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsAssignableFrom<IStatusCodeHttpResult>(other).StatusCode);
+        Assert.False(otherContext.HttpContext.Response.Headers.ContainsKey(Idempotency.ReplayedHeader));
+        Assert.Equal("true", sameContext.HttpContext.Response.Headers[Idempotency.ReplayedHeader].ToString());
+    }
+
     private static object? ResultOf(string shape) => shape switch
     {
         "no content" => Results.NoContent(),
@@ -74,7 +105,8 @@ public sealed class IdempotencyFilterTests(PostgresFixture database)
         _ => (StatusCodes.Status200OK, null)
     };
 
-    private static DefaultEndpointFilterInvocationContext Invocation(AuthTestHost host, string? userId, string key)
+    private static DefaultEndpointFilterInvocationContext Invocation(AuthTestHost host, string? userId, string key,
+        byte[]? body = null)
     {
         var context = new DefaultHttpContext { RequestServices = host.Services };
         if (userId is not null)
@@ -83,7 +115,7 @@ public sealed class IdempotencyFilterTests(PostgresFixture database)
         context.Request.Method = HttpMethods.Post;
         context.Request.Path = "/v1/test-idempotent";
         context.Request.Headers[Idempotency.KeyHeader] = key;
-        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("""{"anything":1}"""));
+        context.Request.Body = new MemoryStream(body ?? Encoding.UTF8.GetBytes("""{"anything":1}"""));
         return new DefaultEndpointFilterInvocationContext(context);
     }
 }

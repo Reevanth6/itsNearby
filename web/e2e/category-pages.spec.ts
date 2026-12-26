@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { isKannadaOffered, needsKannada, WIDEST_LOCALE } from "./languages";
+import { expect, test } from "./watched";
 
 // ST-042 category pages, sitemap and robots.txt (SCR-WC-03/04, design §5 and §7, UX-WEB-01),
 // served from the fixtures of stub-api.mjs: three plumbers, one of them a service area, and the

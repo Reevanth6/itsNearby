@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
   BUSINESS_ID,
@@ -11,6 +10,7 @@ import {
 } from "./catalog-kit";
 import { FANS_URL } from "./results-helpers";
 import { ScriptedApi } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-114 (DEC-091) on the built site: a PG's owner adds a kind of room and a branch that shows only
 // its area, and a customer finds it, with who can stay and never an address. The customer's profile

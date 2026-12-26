@@ -14,7 +14,10 @@ export function SiteHeader({ locale, path }: { locale: Locale; path: string }) {
 
   return (
     <header className="top">
-      <Link href={`/${locale}`} className="brand">
+      {/* The whole home page ahead, so the tap doesn't wait for the network: no page is stored
+          (DEC-094), and by itself Next.js fetches only a stored one ahead. It is kept for five
+          minutes, so a visit asks for it about once. */}
+      <Link href={`/${locale}`} prefetch className="brand">
         <BrandLogo />
       </Link>
       <nav>

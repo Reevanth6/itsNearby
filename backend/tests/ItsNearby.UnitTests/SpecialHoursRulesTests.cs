@@ -86,4 +86,13 @@ public sealed class SpecialHoursRulesTests
         Assert.True(Check(Closed(note: $"  {new string('a', 200)}  ")).IsSuccess);
         Assert.Equal((ErrorCodes.ValidationFailed, "note"), FailureOf(Check(Closed(note: new string('a', 201)))));
     }
+
+    [Fact]
+    public void A_note_too_long_is_refused_for_its_length_before_it_is_read_for_contact_details()
+    {
+        // Security scan 2026-12-26: the patterns only ever read a note of 200 characters or fewer.
+        var note = $"Call 98450 12345 {new string('a', 200)}";
+
+        Assert.Equal((ErrorCodes.ValidationFailed, "note"), FailureOf(Check(Closed(note: note))));
+    }
 }

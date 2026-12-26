@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./watched";
 
 // ST-053 slice f (DEC-059 item 4, security S-33; design §30 item 1, §30.1 items 1 and 2): the
 // built site's security headers, and what the browser does under them.
@@ -20,13 +20,12 @@ function policyMessages(page: Page): string[] {
   return messages;
 }
 
-test("a customer page refuses framing and sniffing, with the static policy", async ({ page }) => {
+test("a customer page refuses framing and sniffing", async ({ page }) => {
   const response = await page.goto("/en");
   const headers = response?.headers() ?? {};
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
-  expect(headers["content-security-policy"]).toContain("script-src 'self' 'unsafe-inline'");
 });
 
 test("S-60: every page allows location for itself only, and no camera or payments", async ({
@@ -36,27 +35,6 @@ test("S-60: every page allows location for itself only, and no camera or payment
   for (const path of ["/en", "/provider"]) {
     const response = await page.goto(path);
     expect(response?.headers()["permissions-policy"], path).toBe(policy);
-  }
-});
-
-test("S-45, S-52: each page has one policy, a console path in any letter case too", async ({
-  page,
-}) => {
-  const paths = [
-    "/en",
-    "/provider",
-    "/admin/verification/case-1",
-    "/Provider",
-    "/PROVIDER/claims/x",
-  ];
-  for (const path of paths) {
-    const response = await page.goto(path);
-    const headers = (await response?.headersArray()) ?? [];
-    const policies = headers.filter(
-      (header) => header.name.toLowerCase() === "content-security-policy",
-    );
-    expect(policies, path).toHaveLength(1);
-    if (path !== "/en") expect(policies[0].value, path).toContain("'nonce-");
   }
 });
 
@@ -99,19 +77,23 @@ test("the admin viewer's blob frame and image load under its page's policy", asy
   expect(messages).toEqual([]);
 });
 
-test("a page can't send to an origin the policy doesn't name", async ({ page }) => {
-  const messages = policyMessages(page);
-  await page.goto("/provider");
-  const outcome = await page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const request = new XMLHttpRequest();
-        request.open("PUT", "https://elsewhere.invalid/evidence");
-        request.onerror = () => resolve("refused");
-        request.onload = () => resolve("sent");
-        request.send("bytes");
-      }),
-  );
-  expect(outcome).toBe("refused");
-  expect(messages.join("\n")).toContain("connect-src");
+test.describe("a refusal that is meant", () => {
+  test.use({ mayBeRefused: true });
+
+  test("a page can't send to an origin the policy doesn't name", async ({ page }) => {
+    const messages = policyMessages(page);
+    await page.goto("/provider");
+    const outcome = await page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const request = new XMLHttpRequest();
+          request.open("PUT", "https://elsewhere.invalid/evidence");
+          request.onerror = () => resolve("refused");
+          request.onload = () => resolve("sent");
+          request.send("bytes");
+        }),
+    );
+    expect(outcome).toBe("refused");
+    expect(messages.join("\n")).toContain("connect-src");
+  });
 });

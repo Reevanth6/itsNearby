@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { GOOD_CODE, ScriptedApi, signedIn, SITE, type Call } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-115 (ID-05.1, ID-05.3, V2-LIF-01.2): a person gets their file, and closes their account.
 

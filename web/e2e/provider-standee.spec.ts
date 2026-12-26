@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import jsQR from "jsqr";
 import { ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 
 // ST-098 (DEC-083): the QR standee on the built site: the drawn code is read back from the page's
 // picture, and the paper is one page in the size chosen.

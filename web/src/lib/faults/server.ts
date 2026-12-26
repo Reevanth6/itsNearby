@@ -78,8 +78,8 @@ function report(fault: ServerFault) {
   if (lastTold.size >= MAX_KEPT) lastTold.clear(); // bounded; at worst a line comes twice
   lastTold.set(line, now);
   console.warn("Web server fault", line);
-  // Only kept here: a request made while a page is drawn would turn a static page into a dynamic
-  // one, and Next.js would stop drawing it (review M-2). `startSending`'s timer sends it.
+  // Only kept here: the visitor would wait for a request made while the page is drawn, and Next.js
+  // would stop redrawing a stored page (review M-2). `startSending`'s timer sends it.
   if (waiting.length < MAX_WAITING) waiting.push({ line, at: now });
 }
 

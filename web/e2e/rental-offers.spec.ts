@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { BRANCH_ID, CATALOG_PATH, fan, openCatalog, pastTheWidth, signedInAs } from "./catalog-kit";
 import { FANS_URL } from "./results-helpers";
 import { ScriptedApi } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-110 (RENT-02, DEC-085) on the built site: an owner adds a rental, and a customer reads its
 // rent and terms. The customer's page is the stub API's; the owner's calls are scripted.

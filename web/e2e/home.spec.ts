@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { needsKannada } from "./languages";
+import { expect, test } from "./watched";
 
 // R0 smoke journey for the web shell. The API is not running here, so the home shows its empty state.
 // Its address is refused outright, so a locally running API can't change what the pages show (the

@@ -20,6 +20,14 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 
 ## 1. Local environment
 
+**The local stack listens on this machine only** (security scan, 2026-12-26)
+- Every port in `infra/docker-compose.yml` is published on `127.0.0.1`: the file's passwords are public, and its API
+  serves `/dev/otp-inbox`. `RepositorySafetyTests` fails when a port is published without it.
+- The Android emulator still reaches the API at `10.0.2.2:5080`, which is this machine's loopback. A real phone on
+  the Wi-Fi no longer does: run `adb reverse tcp:5080 tcp:5080` (and `tcp:9000` for uploads) and use `localhost`.
+- A new secret file belongs in `.gitignore` before it is created: `.env.*` (but not `.env.example`), `*.tfvars`,
+  keys and keystores, the two Firebase files and `*.mmdb` are ignored, and the same test lists them.
+
 **Windows line endings make `dotnet format` flag every file** (2026-12-04)
 - `core.autocrlf=true` checks files out with CRLF, while `.editorconfig` requires LF (CS-32). So
   `dotnet format --verify-no-changes` reports `ENDOFLINE` and `WHITESPACE` errors in files you never touched.
@@ -487,6 +495,21 @@ itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
 
+**No request body is longer than 256 KiB** (`RequestBodyLimit`, NFR-08, security scan, 2026-12-26)
+- `Http:MaxRequestBodyBytes` (default 262144, from 1 KiB to 16 MiB) holds for every request, a guest's too: a
+  longer declared length is refused before the endpoint runs, and a body with no declared length when the bytes
+  read pass the limit. The answer is 413 `payload_too_large`, written by the limit itself: an endpoint whose body
+  is bound for it would answer a bare 413 with no body. Files never pass through the API (they go to object
+  storage by a signed URL), so nothing honest is near the limit.
+- `UseRequestBodyLimit` stays above `UseIdempotencyBuffering` in `Program.cs`: the other way round, the
+  Idempotency-Key hash's second read would be counted again and an honest body of over half the limit refused.
+- An endpoint that should read less still sets its own limit (`OfferBodies` 64 KiB, client faults 8 KiB). An
+  endpoint that needs more needs the setting raised for everyone, so ask first.
+- The in-memory test server has no body limit of its own, which is why the limit is middleware and not only the
+  server's setting: `RequestBodyLimitTests` runs against it.
+- Check a text's length before running a pattern over it (`SpecialHoursRules.NoteOf`), so a pattern only ever reads
+  a short text.
+
 **On Android a 503 is never asked again on its own** (`appRetryPolicy`, ST-036, DEC-025 item 2, 2026-12-12)
 - Riverpod's app-wide retry asks a failed provider again twice for other 5xx answers and dropped connections, but not
   for a 503: the API sends 503 with `Retry-After` to say "busy, come back then". This holds for every endpoint, not
@@ -854,6 +877,24 @@ itself, as a crawler does.
 
 Remove a story's section once its items are done.
 
+### ST-092 one-time key on every script (DEC-094, 2026-12-26)
+
+- **No page is stored; the API's answers are.** `middleware.ts` makes a nonce for each response, so both root layouts are
+  `force-dynamic`. A read keeps its answer only if it names its time (`next: { revalidate }`, or `guestRead`): on a rendered page
+  a plain `fetch` is asked for on every view.
+- **A new file in `web/public`, metadata route or route handler goes into `FILES`** (`security-headers.ts`), or it answers 404;
+  `middleware.test.ts` reads the folders and fails until it is there. A new page needs nothing.
+- **A new inline or third-party script is refused** unless it carries the nonce: use `next/script`. Every browser test fails on
+  a refusal, through the `test` of `e2e/watched.ts`, which the lint asks for in place of Playwright's.
+- **A link's page is fetched ahead whole only with `prefetch`,** as no page is stored; the logo's has it. It costs the server a
+  page, so give it only to a link that most visits use.
+- **A page under a `loading.tsx` can't answer 404:** its frame has gone with a 200. That is why the middleware itself answers
+  addresses without a language or console (`/fr/search`), from `[locale]/[...rest]`.
+- **A middleware that throws takes every page down now,** not the consoles alone.
+- **For ST-084:** Cloudflare stores no HTML and adds no script (Rocket Loader, e-mail hiding, Web Analytics); each deploy checks
+  that a page's header and body hold the same key and that the next fetch holds another; the headers are set at the edge too, as
+  Next.js answers a malformed address (`/en/b/%E0%A4%A`) with none.
+
 ### ST-071 reports of wrong information (DEC-093, 2026-12-26)
 
 - **No job moves a report case.** `staff_from` says from when it is the staff's, and a round (`shop_asked_at` set, no answer) whether
@@ -947,8 +988,8 @@ Remove a story's section once its items are done.
   warning, call `reportUnreadable(code)`; both are safe in server pages.
 - **A new page, code, error type or kind of failure goes on both lists**, the web's (`web/src/lib/faults/`) and
   `ClientErrorRules`: `contract.test.ts` compares them. Deploy the API first, as it refuses a type or kind it doesn't know.
-- **Never call `fetch` for a side matter while a page is drawn on the server**: Next.js then takes a static page for a dynamic
-  one and stops redrawing it, with only "Page changed from static to dynamic" in the log. Queue it, as `server.ts` does.
+- **Never call `fetch` for a side matter while a page is drawn on the server**: the visitor waits for it. Queue it, as
+  `server.ts` does. (No page is stored since ST-092; for one that is, Next.js would also stop redrawing it.)
 - **The web server's sender runs in the middleware's runtime too, on purpose:** a middleware that throws takes every admin and
   provider page down, and its faults wait in that runtime's own memory (tried on a build, 2026-12-24).
 - **Lines that Grafana refuses aren't sent again.** For a gap there, read the web container's own log for "Web server fault".
@@ -1066,7 +1107,7 @@ Remove a story's section once its items are done.
 - **What people are offered is one setting; the Kannada code and copy stay.** Web: `NEXT_PUBLIC_LANGUAGES` at build,
   English alone unless it is **exactly** `en,kn` (not `kn,en`, no space) (`lib/offered-locales.ts`). Android: `offeredLocales` in
   `main.dart`. `locales`, `Locale` and `isLocale` still know both languages.
-- **New code that links, redirects to, pre-renders or indexes a language uses `offeredLocales`,** never `locales`.
+- **New code that links, redirects to or indexes a language uses `offeredLocales`,** never `locales`.
 - **`/kn…` moves to `/en…` with a 307, not a 308:** browsers keep a 308, and Kannada is to come back. The legal and
   grievance pages keep their 308, as they are English only for good (DEC-047).
 - **The unit tests offer both languages** (`vitest.setup.ts`; the app's `pumpApp`), so the Kannada code stays covered. What
@@ -1745,17 +1786,10 @@ Remove a story's section once its items are done.
     It goes into the CSP's `connect-src` and the PUT's origin check, so it must be https or loopback, or
     `next build` throws. One image can't serve two environments: each builds its own (ST-084 sets the Spaces
     origin). `NEXT_PUBLIC_API_BASE_URL` is in the same policy.
-  - **Two CSPs.** Customer pages get a static policy from `next.config.ts` `headers()` (scripts `'unsafe-inline'`,
-    which keeps ISR). `/provider` and `/admin` get a per-request nonce policy from `middleware.ts`
-    (`'nonce-…' 'strict-dynamic'`), so `(console)/layout.tsx` is `force-dynamic`. A new console route needs nothing;
-    a new top-level console path must be added to the middleware's matcher, `isConsolePath` and the
-    `next.config.ts` source pattern that leaves it out, or it gets the customer policy (or both). Those patterns
-    ignore letter case (`headers()` matches `/Provider` too), so the matcher lists each console path as a
-    character class in any case and `isConsolePath` is `/i` (security S-45). Only the admin case page
-    (`isEvidenceViewerPath`, `/admin/verification/{id}`) allows `object-src blob:` and `frame-ancestors 'self'`
-    for the PDF viewer (S-46, accepted by the owner under DEC-059); browsers then ignore its `X-Frame-Options`.
-    `e2e/security-headers.spec.ts` checks one policy per response, a nonce on every script, hydration, the blob
-    PDF and the `connect-src` block.
+  - **The CSP** is every page's own since ST-092, below. Only the admin case page (`isEvidenceViewerPath`,
+    `/admin/verification/{id}`) allows `object-src blob:` and `frame-ancestors 'self'` for the PDF viewer (S-46, accepted by the
+    owner under DEC-059); browsers then ignore its `X-Frame-Options`. `e2e/security-headers.spec.ts` checks the blob PDF and the
+    `connect-src` block.
   - **A new third-party origin (analytics, a map tile host, fonts) is refused by `connect-src` / `img-src`** until
     `security-headers.ts` lists it; the browser console says "Refused to connect".
   - **Session calls can name their person** (`CallGuard {signal, userId}` in `auth.ts`): once the signal aborts, or

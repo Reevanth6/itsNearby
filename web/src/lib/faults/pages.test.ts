@@ -5,12 +5,14 @@ import { callTemplate, homeOf, PAGES, pageOf, typedInAddress } from "./pages";
 
 // ST-088 design §3: a fault names its page by a template, never by its address.
 describe("pageOf", () => {
+  // The catch-all (ST-092) stands for the addresses that no page has: reported as "unknown".
   it("knows every page of the site and no other", () => {
     const app = join(import.meta.dirname, "..", "..", "app");
     const pages = readdirSync(app, { recursive: true, withFileTypes: true })
       .filter((file) => file.name === "page.tsx")
       .map((file) => relative(app, file.parentPath).split(sep))
-      .map((parts) => `/${parts.filter((part) => !part.startsWith("(")).join("/")}`);
+      .map((parts) => `/${parts.filter((part) => !part.startsWith("(")).join("/")}`)
+      .filter((page) => page !== "/[locale]/[...rest]");
     expect([...PAGES].sort()).toEqual(pages.sort());
   });
 

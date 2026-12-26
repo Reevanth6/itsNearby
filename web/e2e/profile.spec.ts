@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
 import { isKannadaOffered, needsKannada } from "./languages";
 import { enterCode, GOOD_CODE, requestCode, ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type Page } from "./watched";
 
 // ST-042 profile and result-card journeys (SCR-WC-05, ADR-12, DEC-033, UX-WEB-01/02, LOC-05.1).
 // The page's guest read comes from stub-api.mjs; the browser's signed-in reads and click events go

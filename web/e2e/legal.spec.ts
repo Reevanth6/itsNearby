@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { ScriptedApi } from "./scripted-api";
+import { expect, test } from "./watched";
 
 // ST-080 slice 3 (LEG-01, LEG-04, DEC-047 Q1): the legal pages and the grievance form in a browser.
 
