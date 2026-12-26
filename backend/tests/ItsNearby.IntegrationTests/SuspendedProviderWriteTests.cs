@@ -170,7 +170,8 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
     public async Task Every_provider_write_endpoint_is_named_as_refused_or_open()
     {
         // The next endpoint can't be forgotten: it fails here until it is put on one side. The refused
-        // ones are each sent below or in SuspendedOfferWriteTests; this test compares the names alone.
+        // ones are each sent below, in SuspendedOfferWriteTests or in ShopReportTests; this test compares the names
+        // alone.
         await using var host = Host();
         var writes = host.Auth.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/provider/", StringComparison.Ordinal))
@@ -201,6 +202,7 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         "POST offers/{offerId:guid}/confirm",
         "POST offers/{offerId:guid}/pause",
         "POST offers/{offerId:guid}/publish",
+        "POST reports/{id:guid}/response",
         "PUT branches/{branchId:guid}/contacts",
         "PUT branches/{branchId:guid}/hours",
         "PUT branches/{branchId:guid}/live-status",

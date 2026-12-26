@@ -678,8 +678,10 @@ developer got wrong, and the check that would have caught it.
   ST-060 slice 4, 2026-12-19, C-19: the profile's preview was ordered by confirmations it showed as none)*
 - **A new guest endpoint is named in the list of guest endpoints.** Check: a change that adds `AllowAnonymous` adds
   the route to `ConsentGateTests.Only_account_management_skips_the_gate_and_only_guest_endpoints_are_public`, with
-  its story and API id, and runs that test before the full gate. *(ST-060 slice 4, 2026-12-19: the full run failed
-  on the two offer reads missing from the list)*
+  its story and API id, and runs that test before the full gate. The same for a new write under `/v1/provider`, in
+  `SuspendedProviderWriteTests`. The self-check lists new routes when these tests didn't change. *(ST-060 slice 4,
+  2026-12-19: the full run failed on the two offer reads missing from the list; again in ST-071, 2026-12-26: CI
+  failed after 25 minutes on `POST /v1/reports` and the shop's answer, so the check is now a machine's)*
 - **A refusal that changes state is a privileged write: it audits and announces like a decision.** Check: for each
   error path that commits (a drop, a clear, an expiry found on the way), the same transaction writes the audit row
   (ARC-05) and the event a later story needs, and its test asserts both. *(architect hook review of ST-053 b0b

@@ -4,6 +4,9 @@
 #   - CS-10: source files the change made longer that are now over 400 lines;
 #   - web files of the change that Prettier would lay out differently, which CI refuses (CS-34);
 #   - added lines holding a hidden control or bidi character (write it as an escape);
+#   - a new guest endpoint that ConsentGateTests doesn't name yet, which the integration tests refuse (lessons.md, "A new
+#     guest endpoint is named in the list of guest endpoints");
+#   - for the author to confirm, not a failure: new write routes, while SuspendedProviderWriteTests didn't change;
 #   - for the author to confirm, not a failure: a story whose branch this is and whose backlog row isn't IN_TEST yet
 #     (SKILL.md, "Working order" step 4);
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
@@ -177,6 +180,33 @@ unformatted_web_files() {
 ' "$file"; done
 }
 
+# Prints "path:line: text" for each added line of the backend's own code that matches $1 (an awk pattern), unless the
+# change also touches the test named $2: that test lists every such route, and fails until a new one is in it.
+routes_not_named() {
+  local pattern="$1" listing_test="$2"
+  {
+    git diff --name-only "$start" -- "$listing_test"
+    git ls-files --others --exclude-standard -- "$listing_test"
+  } | grep -q . && return 0
+  {
+    git diff --no-color --no-ext-diff -U0 "$start" -- 'backend/src/*.cs'
+    git ls-files --others --exclude-standard -z -- 'backend/src/*.cs' | while IFS= read -r -d '' new_file; do
+      git diff --no-color --no-ext-diff --no-index -U0 /dev/null "$new_file" || true
+    done
+  } | awk -v pattern="$pattern" '
+    /^diff --git / { in_header = 1; next }
+    in_header && /^\+\+\+ / { file = substr($0, 7); next }
+    /^@@ / { in_header = 0; split($3, added, ","); line = substr(added[1], 2) + 0; next }
+    !in_header && /^\+/ {
+      text = substr($0, 2)
+      sub(/\r$/, "", text)
+      sub(/^ +/, "", text)
+      if (text ~ pattern && text !~ /^\/\//) printf "%s:%d: %s\n", file, line, text
+      line++
+    }
+  '
+}
+
 # "ST-111 is IN_PROGRESS" for a branch st-111-…, unless the row has moved on; nothing on another branch.
 state_of_this_story() {
   local branch story state
@@ -220,6 +250,19 @@ if [[ -n "$casts" ]]; then
   echo "self-check: $(wc -l <<<"$casts" | tr -d ' ') added web line(s) cast with \"as\"; narrow each value or" \
     "check it with \"satisfies\" (not counted as a failure)." >&2
 fi
+guest_routes="$(routes_not_named '[.]AllowAnonymous[(]' 'backend/tests/ItsNearby.IntegrationTests/ConsentGateTests.cs')"
+if [[ -n "$guest_routes" ]]; then
+  echo "$guest_routes"
+  echo "self-check: $(wc -l <<<"$guest_routes" | tr -d ' ') new guest route(s) that ConsentGateTests doesn't name; add" \
+    "each there, with its story and API id." >&2
+fi
+write_routes="$(routes_not_named '[.]Map(Post|Put|Patch|Delete)[(]' \
+  'backend/tests/ItsNearby.IntegrationTests/SuspendedProviderWriteTests.cs')"
+if [[ -n "$write_routes" ]]; then
+  echo "$write_routes"
+  echo "self-check: $(wc -l <<<"$write_routes" | tr -d ' ') new write route(s); name each one under /v1/provider in" \
+    "SuspendedProviderWriteTests, as refused or open (not counted as a failure)." >&2
+fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then
   echo "self-check: $story_state in the backlog. If this is its last PR and nothing blocks it, set it to IN_TEST here;" \
@@ -230,7 +273,7 @@ if [[ -n "$hidden_characters" ]]; then
   echo "self-check: $(wc -l <<<"$hidden_characters" | tr -d ' ') added line(s) hold a hidden control or bidi" \
     "character; write each as an escape." >&2
 fi
-if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" ]]; then
+if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" || -n "$guest_routes" ]]; then
   exit 1
 fi
 echo "self-check: every web file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \

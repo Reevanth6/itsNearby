@@ -133,6 +133,7 @@ public sealed class StaffReportTests(PostgresFixture database) : ReportTestBase(
         await ExecuteAsync("UPDATE trust.report_cases SET business_id = gen_random_uuid() WHERE id = @caseId",
             new { caseId });
         Assert.Equal("A business that is gone, ", WhereOf(await StaffReadAsync(host, staff.Token, caseId)));
+        Assert.Equal(["WRONG_PHONE "], await WhysAsync(host, staff.Token, "SHOP", shop));
     }
 
     [Fact]
