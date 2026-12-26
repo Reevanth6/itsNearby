@@ -160,7 +160,8 @@ describe("a page's policy (ST-092; ST-053 design §30.1 item 2)", () => {
   });
 });
 
-// Read from the disk, so a page, a route or a file that someone adds is in it without being named here.
+// Read from the disk, so a page, a route or a file that someone adds is in it without being named
+// here.
 describe("every address of the site (ST-092 design §4)", () => {
   const app = join(import.meta.dirname, "app");
   const publicFiles = join(import.meta.dirname, "..", "public");

@@ -36,7 +36,7 @@ describe("customer root layout", () => {
     expect(types).toContain(HistoryWatch);
   });
 
-  it("draws an address without a language in English: a throw here would be a blank page", async () => {
+  it("draws an address without a language in English, as a throw is a blank page", async () => {
     expect((await renderLayout("admin")).props.lang).toBe("en");
   });
 

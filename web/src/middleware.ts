@@ -32,14 +32,14 @@ const PAGE_PATH = /^\/(en|kn|provider|admin)(\/|$)/;
 const UNKNOWN_ADDRESS = "/en/404";
 
 // Runs for every address but the built scripts, and decides here, not in its matcher: a file keeps
-// the closed policy of next.config.ts, a path without its language moves, and anything else is a page
-// or an address that isn't one, which a page says (ST-092 design §4).
+// the closed policy of next.config.ts, a path without its language moves, and anything else is a
+// page or an address that isn't one, which a page says (ST-092 design §4).
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (isFile(pathname)) return NextResponse.next();
   if (pathname === "/kn" || pathname.startsWith("/kn/")) return kannadaPath(req);
   if (PAGE_PATH.test(pathname)) return asPage(req);
-  // Before any page starts: one that sends its frame first, as the search does, can't take back its 200.
+  // Before any page starts: one that sends its frame first, as the search does, has answered 200.
   if (!PATH_WITHOUT_LANGUAGE.test(pathname)) return asPage(req, UNKNOWN_ADDRESS);
   return NextResponse.redirect(
     // Keep the query: /search?q=… and /signin?returnTo=… must survive the redirect.

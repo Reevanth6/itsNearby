@@ -45,6 +45,8 @@ const FILES = [
   "/api/revalidate",
 ];
 
+const shortOf = (path: string) => path.replace(SHOP, "/en/b/…");
+
 function policyOf(response: APIResponse): string {
   const policies = response
     .headersArray()
@@ -60,7 +62,7 @@ function scriptsIn(html: string): string[] {
 }
 
 for (const path of [...PAGES, ...UNKNOWN])
-  test(`one policy, one nonce on every script, never stored: ${path.replace(SHOP, "/en/b/…")}`, async ({
+  test(`one policy, a nonce on every script, never stored: ${shortOf(path)}`, async ({
     request,
   }) => {
     const [first, second] = [await request.get(path), await request.get(path)];
@@ -123,7 +125,7 @@ test("a page asks the API once in five minutes, however often it is opened", asy
 test.describe("a script that someone got into a page", () => {
   test.use({ mayBeRefused: true });
 
-  /** Opens `path` with a script and an `onerror` written into its HTML, as an injection would be. */
+  /** Opens `path` with a script and an `onerror` in its HTML, as an injection would write them. */
   async function openInjected(page: Page, path: string, isKeyKnown: boolean) {
     await page.route(
       (url) => url.pathname === path,
@@ -147,7 +149,7 @@ test.describe("a script that someone got into a page", () => {
   }
 
   for (const path of ["/en", SHOP, "/en/nothing-here"])
-    test(`doesn't run: ${path.replace(SHOP, "/en/b/…")}`, async ({ page }) => {
+    test(`doesn't run: ${shortOf(path)}`, async ({ page }) => {
       expect(await openInjected(page, path, false)).toEqual([false, false]);
       // The page itself works all the same: only its own scripts, once they run, draw this link.
       await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();

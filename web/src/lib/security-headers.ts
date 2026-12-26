@@ -4,8 +4,8 @@
 //
 // - Every address gets the closed policy from `next.config.ts`: nothing may load, run or be framed.
 // - On a page, customer or console, the middleware puts the page's own policy in its place, with a
-//   nonce made for that response: only scripts carrying it (or loaded by them) run. A nonce can't be
-//   stored, so every page is rendered for its request.
+//   nonce made for that response: only scripts carrying it (or loaded by them) run. A nonce can't
+//   be stored, so every page is rendered for its request.
 // - An address that both forget is refused everything, never allowed everything.
 
 export const DEFAULT_API_ORIGIN = "http://localhost:5080";
@@ -72,11 +72,12 @@ export const CLOSED_POLICY = [
 ].join("; ");
 
 /**
- * A page's policy, with this response's nonce (ST-053 design §30.1 item 2; ST-092 design §4). A blob
- * frame inherits its page's policy, so on the admin case page, which shows evidence
+ * A page's policy, with this response's nonce (ST-053 design §30.1 item 2; ST-092 design §4). A
+ * blob frame inherits its page's policy, so on the admin case page, which shows evidence
  * (`EvidencePanel`), the viewer's frame needs `object-src blob:` for Chromium's PDF viewer and
- * `frame-ancestors 'self'` to sit in the page. `frame-ancestors` overrides `X-Frame-Options`, so that
- * page can be framed by the site's own pages; every other page refuses all framing (security S-46).
+ * `frame-ancestors 'self'` to sit in the page. `frame-ancestors` overrides `X-Frame-Options`, so
+ * that page can be framed by the site's own pages; every other page refuses all framing (security
+ * S-46).
  */
 export function pagePolicy(
   settings: HeaderSettings,
@@ -103,8 +104,9 @@ export function pagePolicy(
 
 /**
  * What the site serves that isn't a page, by exact name: a file of `public/`, a metadata route or a
- * route handler. A new one is added here, or it is served as a page that isn't there; the middleware's
- * test finds it. Exact, so `/api/other` is an unknown page, with a page's policy (security S-45).
+ * route handler. A new one is added here, or it is served as a page that isn't there; the
+ * middleware's test finds it. Exact, so `/api/other` is an unknown page, with a page's policy
+ * (security S-45).
  */
 const FILES = new Set([
   "/api/revalidate",

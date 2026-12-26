@@ -22,10 +22,10 @@ export function refusalsIn(context: BrowserContext): string[] {
 }
 
 /**
- * The `test` of every spec (ST-092 design §5): it fails when the browser refused anything on any page
- * it opened, such as a script without the response's nonce. The lint refuses Playwright's own. A test
- * that expects a refusal says so: `test.use({ mayBeRefused: true })`. A context that a test makes
- * itself, with `browser.newContext()`, isn't watched.
+ * The `test` of every spec (ST-092 design §5): it fails when the browser refused anything on any
+ * page it opened, such as a script without the response's nonce. The lint refuses Playwright's own.
+ * A test that expects a refusal says so: `test.use({ mayBeRefused: true })`. A context that a test
+ * makes itself, with `browser.newContext()`, isn't watched.
  */
 export const test = base.extend<{ mayBeRefused: boolean; watch: void }>({
   mayBeRefused: [false, { option: true }],

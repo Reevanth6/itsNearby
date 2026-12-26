@@ -20,8 +20,8 @@ pagePolicy(settings, "", false);
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Security headers (DEC-059 item 4, security S-33; src/lib/security-headers.ts). The policy here is
-  // the closed one; on a page the middleware puts the page's own in its place (ST-092 design §4).
+  // Security headers (DEC-059 item 4, security S-33; src/lib/security-headers.ts). The policy here
+  // is the closed one; the middleware puts a page's own in its place (ST-092 design §4).
   headers: () =>
     Promise.resolve([
       {

@@ -11,10 +11,10 @@ type LocaleLayoutProps = {
   params: Promise<{ locale: string }>;
 };
 
-// Every page is rendered per request, so its scripts carry the nonce of the policy the middleware sets
-// on that response (ST-092 design §4, DEC-094); a stored page would have none. Said here, so that a
-// page that names its addresses (`generateStaticParams`) isn't stored either. What the API answered
-// stays stored, as each read names its own time.
+// Every page is rendered per request, so its scripts carry the nonce of the policy the middleware
+// sets on that response (ST-092 design §4, DEC-094); a stored page would have none. Said here, so
+// that a page that names its addresses (`generateStaticParams`) isn't stored either. What the API
+// answered stays stored, as each read names its own time.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
@@ -28,8 +28,8 @@ export async function generateMetadata({
   };
 }
 
-// Root layout for customer pages. The page language follows the route so screen readers and browsers
-// use Kannada on /kn (BUG-001, WCAG 2.1 AA 3.1.1, D013). A first part that is no language
+// Root layout for customer pages. The page language follows the route so screen readers and
+// browsers use Kannada on /kn (BUG-001, WCAG 2.1 AA 3.1.1, D013). A first part that is no language
 // (/admin/typo) is drawn in English, for the page that says so: a throw here would be a blank page.
 export default async function LocaleLayout({ children, params }: LocaleLayoutProps) {
   const { locale: asked } = await params;
