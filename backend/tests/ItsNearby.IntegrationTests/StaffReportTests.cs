@@ -128,6 +128,11 @@ public sealed class StaffReportTests(PostgresFixture database) : ReportTestBase(
         Assert.Equal("Meera Tailoring Works, ", WhereOf(suspended));
         Assert.Equal(HttpStatusCode.NotFound,
             (await host.SendAsync(HttpMethod.Get, $"{StaffPath}/{Guid.CreateVersion7()}", staff.Token)).StatusCode);
+
+        // A business that isn't there takes neither its case nor the list with it.
+        await ExecuteAsync("UPDATE trust.report_cases SET business_id = gen_random_uuid() WHERE id = @caseId",
+            new { caseId });
+        Assert.Equal("A business that is gone, ", WhereOf(await StaffReadAsync(host, staff.Token, caseId)));
     }
 
     [Fact]

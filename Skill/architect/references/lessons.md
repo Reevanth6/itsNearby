@@ -40,3 +40,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **Before saying a Next.js page is prerendered, read every layout above it.** Check: a finding about build-time rendering
   names the root layout's `dynamic` and the page's mark (`ƒ` or `○`) in the build's output. *(ST-098 review, 2026-12-25: the
   console's root layout is `force-dynamic`, so the setting said to be fixed at build was read per request)*
+- **A finding about when a row is deleted traces who writes that row.** Check: before saying that a purge looks at the wrong
+  date, list the statements that write the column it reads, and what else happens in their transaction. *(ST-071, 2026-12-26:
+  a staff note's own date was said to be wrong for "90 days after closing"; notes are only written as their case closes)*

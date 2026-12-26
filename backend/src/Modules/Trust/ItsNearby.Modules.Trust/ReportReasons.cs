@@ -21,6 +21,9 @@ internal static class ReportReasons
     private static readonly IReadOnlySet<string> OfOffers =
         new HashSet<string>(StringComparer.Ordinal) { WrongPrice, WrongStock, Suspicious, Other };
 
+    /// <summary>The reasons of <see cref="IsStaffOnly"/>, for a query.</summary>
+    public static readonly string[] StaffOnly = [Suspicious, Other];
+
     /// <summary>Whether this can be said of a shop, or of one of its items.</summary>
     public static bool Fits(string? reason, bool isOffer) =>
         reason is not null && (isOffer ? OfOffers : OfShops).Contains(reason);
@@ -29,7 +32,7 @@ internal static class ReportReasons
     /// DEC-093 item 2: a possible fraud goes to staff alone. So does "something else": what it is about is only in the
     /// person's own words, which the shop never sees (RPT-01.2). Both need a text.
     /// </summary>
-    public static bool IsStaffOnly(string reason) => reason is Suspicious or Other;
+    public static bool IsStaffOnly(string reason) => StaffOnly.Contains(reason);
 }
 
 /// <summary>What a shop answers (DEC-093 item 2), and how a case ends.</summary>

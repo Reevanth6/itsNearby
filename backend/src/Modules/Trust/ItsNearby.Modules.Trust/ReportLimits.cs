@@ -52,9 +52,13 @@ internal sealed class ReportLimits(ReportOptions options, ILogger<ReportLimits> 
         var counted = await scope.ReadAsync<DateTime?>("""
             SELECT created_at FROM trust.report_cases
             WHERE branch_id = @branchId AND created_at > @since
-              AND (reason IN ('SUSPICIOUS_BEHAVIOR','OTHER')) = @isStaffOnly
+              AND (reason = ANY(@staffOnly)) = @isStaffOnly
             ORDER BY created_at DESC OFFSET @offset LIMIT 1
-            """, new { branchId, isStaffOnly, since = now - Day, offset = options.NewCasesPerBranchPerDay - 1 }, ct);
+            """, new
+        {
+            branchId, isStaffOnly, staffOnly = ReportReasons.StaffOnly, since = now - Day,
+            offset = options.NewCasesPerBranchPerDay - 1
+        }, ct);
         return counted is { } oldest ? new ReportLimitHit(Branch, ReportCaseRow.Utc(oldest) + Day - now) : null;
     }
 

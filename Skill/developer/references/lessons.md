@@ -1628,3 +1628,6 @@ developer got wrong, and the check that would have caught it.
 - **A test of a refusal checks that nothing was done, not only the answer.** Check: after each expected 403, 404, 409, 412 or 422 of
   a write, read the row it would have changed. *(ST-071's break-checks, 2026-12-26: without its conflict-of-interest check a
   staff decision was saved and still answered 403, as reading the case back was refused; the test passed)*
+- **A name looked up in another module's answer may not be there.** Check: grep the diff for `[key]` on a dictionary built from
+  such an answer, and say in each what is shown instead. *(architect hook, ST-071, 2026-12-26: one case about a business that is
+  gone would have answered 500 for the staff's whole list)*

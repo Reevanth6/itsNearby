@@ -8,7 +8,8 @@ namespace ItsNearby.Modules.Trust;
 
 /// <summary>
 /// Hourly (ST-071 design §3): the limits' rows go after a day; a person's keys and words, and the staff's notes, when
-/// their time is over; a closed case after two years. Skips rows another transaction holds, so it never waits on a
+/// their time is over; a closed case after two years. A note is only ever written as its case closes, so its own time
+/// is the closing. Skips rows another transaction holds, so it never waits on a
 /// request (CS-45).
 /// </summary>
 public sealed class ReportRetentionJob(IClock clock, ReportOptions options) : IJobHandler

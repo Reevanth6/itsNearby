@@ -20,6 +20,9 @@ internal sealed class StaffReports(
     public const int DefaultPageSize = 25;
     public const int MaximumPageSize = 100;
 
+    /// <summary>For a business that isn't there: one such row must not take the whole list away (CS-17).</summary>
+    private const string NoName = "A business that is gone";
+
     /// <summary>Theirs now, with the shop, or closed.</summary>
     private const string ViewStaff = "STAFF";
     private const string ViewShop = "SHOP";
@@ -111,7 +114,7 @@ internal sealed class StaffReports(
     private ReportSummaryDto SummaryOf(ReportCaseRow row, Places places, DateTimeOffset now)
     {
         var turn = row.Turn;
-        return new ReportSummaryDto(row.Id, places.BusinessNames[row.BusinessId],
+        return new ReportSummaryDto(row.Id, places.BusinessNames.GetValueOrDefault(row.BusinessId, NoName),
             places.Localities.GetValueOrDefault(row.BranchId), row.Offer, row.Reason, row.People,
             WhyStaffs(row, now), turn.StaffFrom, turn.StaffDueAt, turn.IsOpen && turn.StaffDueAt < now, turn.Outcome,
             turn.ClosedAt, row.Version);
