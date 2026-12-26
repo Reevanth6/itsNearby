@@ -509,6 +509,15 @@ itself, as a crawler does.
 ## 4. Runtime behaviour that surprises people
 
 **Small rules from the security scan's low findings** (2026-12-26)
+- A wrong staff authenticator code short of a lock writes a `STAFF_FACTOR_CODE_REFUSED` security audit row with the
+  count so far; the fifth writes `STAFF_FACTOR_LOCKED` instead. A test that lists a factor's audit rows sees them.
+- The root `.dockerignore` sends an image build only `backend/` and `infra/db/migrations`, without `bin/`, `obj/`
+  or any local secret file. Something new that a Dockerfile copies from elsewhere needs a line there.
+- The Android app is in no cloud backup (`android:allowBackup="false"`); the two rule files stay for
+  device-to-device transfer, which ignores that setting on Android 12 and later.
+- The web CI job stops on a high or critical advisory in a shipped package (`pnpm audit --prod`), and Dependabot
+  proposes weekly grouped updates for NuGet, npm, pub and Docker as it did for the actions. A red `web` job with no
+  change of yours in it may be a new advisory: read the audit step first.
 - A failed job's message is stored as a log record would carry it (`JobRunner.StoredErrorOf`: phones, emails and
   coordinates masked, Postgres's row details left out) and cut to 1,000 characters, in `jobs.last_error`,
   `job_attempts.error` and `dead_letters.error`. A test that reads a stored error reads the masked text.

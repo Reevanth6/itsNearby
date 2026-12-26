@@ -124,6 +124,9 @@ public static class AuditActions
     public const string BusinessUnmanaged = "BUSINESS_UNMANAGED";
     public const string StaffFactorEnrolled = "STAFF_FACTOR_ENROLLED";
     public const string StaffFactorLocked = "STAFF_FACTOR_LOCKED";
+
+    /// <summary>A wrong authenticator code short of a lock: guesses leave a trace before the fifth.</summary>
+    public const string StaffFactorCodeRefused = "STAFF_FACTOR_CODE_REFUSED";
     public const string StaffFactorRevoked = "STAFF_FACTOR_REVOKED";
     public const string StaffEnrolmentCodeIssued = "STAFF_ENROLMENT_CODE_ISSUED";
     public const string CaseAssigned = "CASE_ASSIGNED";
@@ -201,7 +204,8 @@ public static class AuditActions
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
-        EvidencePurged, BusinessArchived, BusinessUnmanaged, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
+        EvidencePurged, BusinessArchived, BusinessUnmanaged, StaffFactorEnrolled, StaffFactorLocked,
+        StaffFactorCodeRefused, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,
         BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,
