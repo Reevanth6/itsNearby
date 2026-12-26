@@ -122,6 +122,26 @@ public interface IWebRevalidator
 
 public static class AdapterRegistration
 {
+    /// <summary>The setting that lets a fake run outside Development: a test host, never Production.</summary>
+    public const string AllowFakesSetting = "Adapters:AllowFakes";
+
+    /// <summary>
+    /// A fake runs in Development, and elsewhere only where <see cref="AllowFakesSetting"/> says so; never in
+    /// Production (ARC-06.3). An environment is not safe for being named something else (security scan
+    /// 2026-12-26): a host called "Staging" or "Prod" that forgot a provider would otherwise scan no file and keep
+    /// uploads in memory, without a word.
+    /// </summary>
+    public static void EnsureFakeAllowed(string adapterName, IConfiguration configuration, IHostEnvironment env)
+    {
+        if (env.IsProduction())
+            throw new InvalidOperationException(
+                $"Fake adapter '{adapterName}' is not allowed in Production (ARC-06.3).");
+        if (!env.IsDevelopment() && !configuration.GetValue(AllowFakesSetting, false))
+            throw new InvalidOperationException(
+                $"Fake adapter '{adapterName}' is not allowed in {env.EnvironmentName} unless {AllowFakesSetting} "
+                + "is true (ARC-06.3).");
+    }
+
     /// <summary>
     /// Selects implementations from "Adapters:{Name}:Provider". Fakes must never start in Production (ARC-06.3).
     /// </summary>
@@ -131,8 +151,7 @@ public static class AdapterRegistration
         foreach (var name in AdapterNames)
         {
             var provider = ProviderOf(configuration, name);
-            if (provider == "Fake" && env.IsProduction())
-                throw new InvalidOperationException($"Fake adapter '{name}' is not allowed in Production (ARC-06.3).");
+            if (provider == "Fake") EnsureFakeAllowed(name, configuration, env);
             if (provider != "Fake" && !RealProviders.Contains((name, provider)))
                 throw new NotSupportedException($"Adapter '{name}' provider '{provider}' is not implemented yet.");
         }

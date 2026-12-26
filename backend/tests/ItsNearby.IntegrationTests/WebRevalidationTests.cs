@@ -237,6 +237,19 @@ public sealed class WebRevalidationTests(PostgresFixture database) : BranchPubli
     }
 
     [Fact]
+    public void The_fake_is_refused_outside_development_unless_the_host_allows_fakes()
+    {
+        // ARC-06.3 (security scan 2026-12-26): the same rule as every other adapter's fake.
+        var queue = ("Jobs:Queues:web-revalidate", "1");
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => Registered(Settings(queue), "Staging"));
+        using var allowed = Registered(Settings(queue, ("Adapters:AllowFakes", "true")), "Staging");
+
+        Assert.Contains("'WebRevalidator' is not allowed in Staging", refusal.Message, StringComparison.Ordinal);
+        Assert.IsType<FakeWebRevalidator>(allowed.GetRequiredService<IWebRevalidator>());
+    }
+
+    [Fact]
     public async Task Without_a_provider_setting_the_fake_is_used_and_does_nothing()
     {
         using var provider = Registered(Settings(("Jobs:Queues:web-revalidate", "1")), Environments.Development);

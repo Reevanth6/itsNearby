@@ -214,6 +214,7 @@ public sealed class PhotonGeocoderTests
         // DEC-046: ST-084 sets the provider in each deployed environment.
         var configuration = Configuration(new()
         {
+            ["Adapters:AllowFakes"] = "true",
             ["Adapters:Geocoder:Provider"] = "Photon",
             ["Adapters:Geocoder:Photon:BaseUrl"] = BaseUrl
         });

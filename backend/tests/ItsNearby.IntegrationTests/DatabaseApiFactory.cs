@@ -44,6 +44,8 @@ internal sealed class DatabaseApiFactory(
         builder.UseSetting("Identity:Otp:SendsPerDay", "1000000");
         builder.UseSetting("Identity:Sessions:SigningKey", TestSigningKey);
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
+        // A test host runs the fakes by saying so (ARC-06.3).
+        builder.UseSetting("Adapters:AllowFakes", "true");
         builder.UseSetting("Security:FieldEncryption:CurrentKeyVersion", "1");
         builder.UseSetting("Security:FieldEncryption:Keys:1", TestFieldKey);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

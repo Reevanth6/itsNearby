@@ -57,7 +57,7 @@ public sealed class AdapterTests
     }
 
     private static IConfiguration PushOff() => new ConfigurationBuilder().AddInMemoryCollection(
-        new Dictionary<string, string?> { ["Adapters:Push:Provider"] = "Off" }).Build();
+        new Dictionary<string, string?> { ["Adapters:AllowFakes"] = "true", ["Adapters:Push:Provider"] = "Off" }).Build();
 
     [Fact]
     public void Db_ip_is_the_ip_geolocator_when_configured()
@@ -65,6 +65,7 @@ public sealed class AdapterTests
         // DEC-013: DB-IP Lite is the one real vendor adapter so far.
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["Adapters:AllowFakes"] = "true",
             ["Adapters:IpGeolocator:Provider"] = "DbIp",
             ["Adapters:IpGeolocator:DatabaseDirectory"] = Path.GetTempPath()
         }).Build();
@@ -83,6 +84,7 @@ public sealed class AdapterTests
         // DEC-032: storage over the S3 API, and clamd for the scan.
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["Adapters:AllowFakes"] = "true",
             ["Adapters:ObjectStorage:Provider"] = "S3",
             ["Adapters:ObjectStorage:ServiceUrl"] = "http://localhost:9000",
             ["Adapters:ObjectStorage:Bucket"] = "evidence",
@@ -167,7 +169,10 @@ public sealed class AdapterTests
     public void Another_ip_geolocator_vendor_is_rejected()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Adapters:IpGeolocator:Provider"] = "MaxMind" })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Adapters:AllowFakes"] = "true", ["Adapters:IpGeolocator:Provider"] = "MaxMind"
+            })
             .Build();
 
         var exception = Assert.Throws<NotSupportedException>(() =>
@@ -187,6 +192,44 @@ public sealed class AdapterTests
 
         Assert.Contains("ARC-06.3", exception.Message);
     }
+
+    [Theory]
+    [InlineData("Staging")]
+    [InlineData("Prod")]
+    [InlineData("production-blr")]
+    public void Fake_adapters_refuse_to_start_outside_development_unless_the_host_allows_them(string environment)
+    {
+        // ARC-06.3 (security scan 2026-12-26): an environment isn't safe for not being named "Production".
+        var refused = Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
+            .AddItsNearbyAdapters(EmptyConfiguration(), new TestHostEnvironment(environment)));
+        var allowed = new ServiceCollection().AddLogging()
+            .AddItsNearbyAdapters(Fakes(isAllowed: "true"), new TestHostEnvironment(environment));
+
+        Assert.Contains($"not allowed in {environment} unless Adapters:AllowFakes is true", refused.Message);
+        Assert.Contains(allowed, service => service.ImplementationType == typeof(FakeMalwareScanner));
+    }
+
+    [Fact]
+    public void A_host_that_says_no_to_fakes_runs_them_only_in_development()
+    {
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
+            .AddItsNearbyAdapters(Fakes(isAllowed: "false"), new TestHostEnvironment(Environments.Staging)));
+
+        new ServiceCollection().AddLogging()
+            .AddItsNearbyAdapters(Fakes(isAllowed: "false"), new TestHostEnvironment(Environments.Development));
+    }
+
+    [Fact]
+    public void Production_refuses_fakes_even_where_the_host_allows_them()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
+            .AddItsNearbyAdapters(Fakes(isAllowed: "true"), new TestHostEnvironment(Environments.Production)));
+
+        Assert.Contains("not allowed in Production (ARC-06.3)", exception.Message);
+    }
+
+    private static IConfiguration Fakes(string isAllowed) => new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Adapters:AllowFakes"] = isAllowed }).Build();
 
     [Fact]
     public void Unknown_vendor_provider_is_rejected()
