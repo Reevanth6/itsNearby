@@ -28,6 +28,26 @@ builder.Services.AddSingleton<SqlMigrator>();
 builder.Services.AddItsNearbyAdapters(config, builder.Environment);
 // ST-082 slice 2: a replica stuck at /health/ready "starting" shows in its metrics.
 builder.Services.AddInstrumentsAtStart<ReadinessMetrics>();
+// One database question a second for /health/ready, whatever the number of probes (security scan 2026-12-26). The
+// question isn't any one probe's, so no probe's cancellation ends it: the command timeout does.
+builder.Services.AddSingleton(services =>
+{
+    var dataSource = services.GetRequiredService<NpgsqlDataSource>();
+    var logger = services.GetRequiredService<ILogger<DatabaseReadiness>>();
+    return new DatabaseReadiness(async () =>
+    {
+        try
+        {
+            await using var connection = await dataSource.OpenConnectionAsync();
+            return await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
+        }
+        catch (NpgsqlException exception)
+        {
+            logger.LogWarning(exception, "Readiness check failed");
+            return null;
+        }
+    }, TimeProvider.System);
+});
 
 builder.Services.AddExceptionHandler<ProblemExceptionHandler>();
 // 03 §4.2: a value that doesn't bind (a non-GUID id, `shortcuts=yes`) is a 400 validation_failed problem in every
@@ -108,22 +128,11 @@ app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 // load and healthy instances are taken out of rotation.
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }))
     .ExcludeFromDescription().AllowAnonymous().DisableRateLimiting();
-app.MapGet("/health/ready", async (NpgsqlDataSource dataSource, IEnumerable<IReadinessCheck> readinessChecks,
-    ILogger<Program> logger, CancellationToken ct) =>
+app.MapGet("/health/ready", async (DatabaseReadiness database, IEnumerable<IReadinessCheck> readinessChecks) =>
 {
-    int appliedMigrationCount;
-    try
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-        appliedMigrationCount =
-            await connection.ExecuteScalarAsync<int>("SELECT count(*) FROM platform.schema_migrations");
-    }
-    catch (NpgsqlException exception)
-    {
-        // Not ready: the load balancer stops routing here until the database is reachable (ARC-09.3).
-        logger.LogWarning(exception, "Readiness check failed");
+    // Not ready: the load balancer stops routing here until the database is reachable (ARC-09.3).
+    if (await database.AppliedMigrationCountAsync() is not { } appliedMigrationCount)
         return Results.Json(new { status = "unavailable" }, statusCode: 503);
-    }
 
     // Nor while a module is still preparing what its requests need (ST-032: the search vocabulary).
     var preparing = readinessChecks.Where(check => !check.IsReady).Select(check => check.Name).ToList();

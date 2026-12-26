@@ -211,6 +211,22 @@ public sealed class PipelineTests
     }
 
     [Fact]
+    public async Task A_local_development_field_key_stops_the_api_outside_development()
+    {
+        // ARC-08.2 (security scan 2026-12-26): the column key is bytes, so it has a check of its own.
+        var developmentKey = Convert.ToBase64String("local-dev-field-key-not-a-secret"u8);
+        await using var factory = new ApiFactory("Staging", new Dictionary<string, string?>
+        {
+            ["Security:FieldEncryption:Keys:1"] = developmentKey
+        });
+
+        var error = await Record.ExceptionAsync(() => factory.CreateClient().GetAsync("/health/live"));
+
+        Assert.IsType<InvalidOperationException>(error);
+        Assert.Contains("Local development secrets are not allowed in Staging", error.Message);
+    }
+
+    [Fact]
     public void Api_refuses_to_start_in_production_with_fake_adapters()
     {
         // ARC-06.3. Telemetry is configured, so the refusal is the adapters' (ST-082 refuses its absence first).
