@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 
 // ST-024 location chip and picker (SCR-MC-02, LOC-01) against a scripted API: the browser calls the
 // location endpoints itself, as in production (LOC-01.7 must see the visitor's IP address).

@@ -2,8 +2,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from "rea
 import { describe, expect, it } from "vitest";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { BRAND_NAME } from "@/lib/brand";
-import { expectNotFound } from "@/test/expect-not-found";
-import LocaleLayout, { dynamicParams, generateMetadata, generateStaticParams } from "./layout";
+import LocaleLayout, { dynamic, generateMetadata } from "./layout";
 
 // Root layouts render <html>, which cannot be mounted inside a test container, so the returned
 // element is inspected directly.
@@ -37,13 +36,12 @@ describe("customer root layout", () => {
     expect(types).toContain(HistoryWatch);
   });
 
-  it("returns 404 for an unsupported locale", async () => {
-    await expectNotFound(renderLayout("fr"));
+  it("draws an address without a language in English, as a throw is a blank page", async () => {
+    expect((await renderLayout("admin")).props.lang).toBe("en");
   });
 
-  it("pre-renders both language trees and rejects any other locale at the router", () => {
-    expect(generateStaticParams()).toEqual([{ locale: "en" }, { locale: "kn" }]);
-    expect(dynamicParams).toBe(false);
+  it("renders every page for its request, so its scripts can carry a nonce (ST-092)", () => {
+    expect(dynamic).toBe("force-dynamic");
   });
 
   it("uses translated title and description", async () => {

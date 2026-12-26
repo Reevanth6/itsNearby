@@ -1,6 +1,7 @@
 // English + Kannada copy (D013, 02 §2). Keys mirror the copy keys in ReqSec/02; err.* follow the
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
 import { BRAND_NAME } from "./brand";
+import { englishFault, kannadaFault } from "./copy-fault";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishReport, kannadaReport } from "./copy-report";
@@ -203,10 +204,7 @@ const english = {
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
   "err.GENERIC": "Something went wrong. Try again.",
-  "fault.title": "Something went wrong",
-  "fault.text": "We couldn't show this page. The fault is ours, not yours.",
-  "fault.unsaved": "Changes you hadn't saved may be lost.",
-  "fault.home": "Go to the home page",
+  ...englishFault,
   ...englishOffers,
   ...englishStay,
   ...englishReport,
@@ -407,10 +405,7 @@ const kannada: Record<CopyKey, string> = {
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": `${BRAND_NAME} ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.`,
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-  "fault.title": "ಏನೋ ತಪ್ಪಾಗಿದೆ",
-  "fault.text": "ಈ ಪುಟವನ್ನು ತೋರಿಸಲಾಗಲಿಲ್ಲ. ತಪ್ಪು ನಮ್ಮದು, ನಿಮ್ಮದಲ್ಲ.",
-  "fault.unsaved": "ನೀವು ಉಳಿಸದ ಬದಲಾವಣೆಗಳು ಕಳೆದುಹೋಗಿರಬಹುದು.",
-  "fault.home": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ",
+  ...kannadaFault,
   ...kannadaOffers,
   ...kannadaStay,
   ...kannadaReport,

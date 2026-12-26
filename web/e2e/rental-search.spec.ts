@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
 import { pastTheWidth } from "./catalog-kit";
 import { scriptApi } from "./results-helpers";
+import { expect, test, type Page } from "./watched";
 
 // ST-113 (RENT-09, DEC-090) on the built site: what a search to rent something says when nobody
 // nearby rents it out, and that single homes are never listed. Which words are such a search is the

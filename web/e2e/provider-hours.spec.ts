@@ -1,5 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ScriptedApi, signedIn, type Call } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 
 // ST-053 slice d (design §36.8 item 9): a branch's weekly hours and a holiday, and its live
 // status, at a phone's width on the built site against the scripted API. Each answer carries a

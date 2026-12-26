@@ -1,5 +1,4 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import {
   BRANCH_ID,
   CATALOG_PATH,
@@ -11,6 +10,7 @@ import {
 } from "./catalog-kit";
 import { LOCALES, WIDEST_LOCALE } from "./languages";
 import { signedIn } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 
 // UX-A11Y-01, NFR-11.2, ST-053 E3-UX18: axe finds nothing against WCAG 2.2 A and AA on the
 // customer's main pages and on every state of a branch's catalog and its editor, in each offered

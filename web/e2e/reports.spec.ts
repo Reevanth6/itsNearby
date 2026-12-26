@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { BRANCH_ID, BUSINESS_ID, openCatalog, pastTheWidth, signedInAs } from "./catalog-kit";
 import { ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type BrowserContext, type Page } from "./watched";
 import { aReportCase, aReportSummary } from "../src/components/admin/reports/fixtures";
 import { aShopReport } from "../src/components/provider/today/shop-report-fixtures";
 
