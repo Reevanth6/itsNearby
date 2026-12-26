@@ -69,7 +69,8 @@ public static partial class ClientErrorRules
     private static readonly IReadOnlySet<string> StepKinds = Set("page", "call");
 
     /// <summary>
-    /// The web's pages (<c>web/src/app/**/page.tsx</c>, without its route groups). A test compares the two, so a new
+    /// The web's pages (<c>web/src/app/**/page.tsx</c>, without its route groups and its catch-all for addresses no
+    /// page has). The web's tests compare its folder, its own list and this one (<c>contract.test.ts</c>), so a new
     /// page is added here; until then its faults say <c>unknown</c>.
     /// </summary>
     public static readonly IReadOnlySet<string> Pages = Set(
