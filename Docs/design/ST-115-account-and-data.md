@@ -101,6 +101,7 @@ real registrations and compares the exact set of parts, since a forgotten one wo
 | Provider: businesses | for an active owner, or the creator of a draft nobody verified or owns, open or archived (what the account's deletion scrubs): profile, names before and waiting, legal name, branches with their place, contacts and earlier ones, private address, notes on days off and on the live status | everything of a business the person only once created: its name and when (A-6, S-4). Never co-owners or staff. Opening hours and service areas: the shop's, not a person's |
 | Catalog: offers | the offers of those same businesses (`IPersonalBusinesses`, Provider's answer) | who of the business changed one |
 | Support | the person's grievances: text, contact, status, dates, outcome, and the answer staff wrote to them | who handled it |
+| Trust | nothing: a report of wrong information is kept without the account, under a key that matches nothing else (ST-071, DEC-093) | the file says so |
 | Media | uploads: type, size, date | the files, and what the scan measured of a photo's place |
 | Admin | the person's own actions in the audit log: what, when and with which browser | hashes; what or whom it was done to, as a staff member's actions name other people |
 

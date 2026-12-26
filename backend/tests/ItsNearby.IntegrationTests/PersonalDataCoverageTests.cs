@@ -19,6 +19,8 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
     private const string Secret = "a hash or a secret, of no use to the person and a risk in a file";
     private const string ShortLived =
         "a record against misuse or a passing copy of an answer; it says nothing more about the person";
+    private const string KeptWithoutThePerson =
+        "a report of wrong information: kept without the account, under a key that matches nothing else (DEC-093)";
     private const string NotAPerson = "names a thing, a time or a check of ours, not a person";
     private const string SaidElsewhere = "the same is said in the claim, or it is the file itself";
 
@@ -90,6 +92,10 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
         ("platform.rate_limit_buckets", "bucket_key", ShortLived),
         ("provider.geocode_request_counts", "user_id", ShortLived),
         ("support.grievance_lookup_failures", "contact_hash ip_key", ShortLived),
+        ("trust.report_attempts", "device_key network_key", KeptWithoutThePerson),
+        ("trust.report_case_events", "note_enc", StaffsOwn),
+        ("trust.report_cases", "is_asked_by_staff reason", NotAPerson),
+        ("trust.reports", "details_enc network_key reporter_key", KeptWithoutThePerson),
         ("catalog.catalog_items", "identity_key", NotAPerson),
         ("search.search_documents", "identity_key public_point", NotAPerson),
         ("media.media_assets", "original_object_key", NotAPerson),

@@ -26,7 +26,7 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         var later = await DownloadAsync(host, token, fileId);
 
         Assert.Equal(HttpStatusCode.OK, soon.StatusCode);
-        Assert.Equal("{}", await soon.Content.ReadAsStringAsync()); // this file is of the release before 0076
+        Assert.Equal("{}", await soon.Content.ReadAsStringAsync()); // this file is of the release before 0077
         Assert.Equal((HttpStatusCode.Forbidden, "step_up_required"),
             (later.StatusCode, await AuthTestHost.ErrorCodeOf(later)));
         // Audited once: the refused one gave nothing.
@@ -178,7 +178,7 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
     private sealed record StoredFile(string? Content, byte[]? Ciphertext, short? KeyVersion);
 
     /// <summary>
-    /// The request and its file as the worker of the release before migration 0076 leaves them: in the clear, and still
+    /// The request and its file as the worker of the release before migration 0077 leaves them: in the clear, and still
     /// downloadable for the days it has left.
     /// </summary>
     private async Task FinishAsync(AuthTestHost host, Guid requestId)

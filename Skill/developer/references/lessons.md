@@ -1627,7 +1627,8 @@ developer got wrong, and the check that would have caught it.
   tests with coverage, then `python Skill/developer/scripts/uncovered-branches.py`, which lists every branch of the changed
   files that they don't take. *(ST-114, 2026-12-26: the full gate, 1 h 10 min, failed on one `?? []` in
   `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
-  cut its list with `head`)*
+  cut its list with `head`; again in ST-115 the same day, on `error.TargetSite?.` and a new setting whose check had no test.
+  A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the

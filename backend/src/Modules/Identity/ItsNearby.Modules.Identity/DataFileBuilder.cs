@@ -51,12 +51,11 @@ public sealed class DataFileBuilder(IEnumerable<IPersonalDataPart> parts)
 
 /// <summary>
 /// A part of the file failed. The job keeps this message and logs it, and the error behind it may quote what it read
-/// ("the input string '...' was not in a correct format"), so only its type and its place are named, never the error
-/// itself (security review ST-115 S-10).
+/// ("the input string '...' was not in a correct format"). So only its type and its stack are in it, which hold names
+/// of code and never a value; not the error itself (security review ST-115 S-10).
 /// </summary>
 public sealed class PersonalDataPartException(string section, Exception error)
-    : Exception($"The part '{section}' of a data file failed with {error.GetType().Name}"
-                + $" in {error.TargetSite?.DeclaringType?.FullName}.{error.TargetSite?.Name}.");
+    : Exception($"The part '{section}' of a data file failed with {error.GetType().Name}.\n{error.StackTrace}");
 
 /// <summary>
 /// What the file says first: what it holds, what it leaves out and why (DEC-092). In both languages, as the file may be
@@ -71,6 +70,8 @@ public static class DataFileNotes
             + " write to us on the page 'Raise or check a grievance'.",
             "Our staff's private notes about a claim, and the marks we make against misuse, are not in it.",
             "It does not name our staff or the other people who run your shop, or say what others told us about you.",
+            "What you reported as wrong about a shop is kept without your account, so we can't tell which reports are"
+            + " yours.",
             "Codes and sign-in keys are not in it. The record of the codes we sent you is kept for a day.",
             "Of a shop you once added and no longer run, it holds only the name.",
             "A list has at most 5,000 entries, the newest. 'shortened' names the lists that had more."
@@ -81,6 +82,8 @@ public static class DataFileNotes
             + " ಅವುಗಳ ಪ್ರತಿ ಬೇಕಿದ್ದರೆ 'Raise or check a grievance' ಪುಟದಲ್ಲಿ ನಮಗೆ ಬರೆಯಿರಿ.",
             "ಕ್ಲೇಮ್ ಬಗ್ಗೆ ನಮ್ಮ ಸಿಬ್ಬಂದಿಯ ಖಾಸಗಿ ಟಿಪ್ಪಣಿಗಳು ಮತ್ತು ದುರ್ಬಳಕೆ ತಡೆಯಲು ನಾವು ಮಾಡುವ ಗುರುತುಗಳು ಇದರಲ್ಲಿಲ್ಲ.",
             "ನಮ್ಮ ಸಿಬ್ಬಂದಿಯ ಅಥವಾ ನಿಮ್ಮ ಅಂಗಡಿ ನಡೆಸುವ ಇತರರ ಹೆಸರು, ಹಾಗೂ ಇತರರು ನಿಮ್ಮ ಬಗ್ಗೆ ಹೇಳಿದ್ದು ಇದರಲ್ಲಿಲ್ಲ.",
+            "ಅಂಗಡಿಯ ಬಗ್ಗೆ ನೀವು ತಪ್ಪೆಂದು ವರದಿ ಮಾಡಿದ್ದನ್ನು ನಿಮ್ಮ ಖಾತೆಯ ಹೆಸರಿಲ್ಲದೆ ಇಡುತ್ತೇವೆ; ಆದ್ದರಿಂದ ಯಾವ ವರದಿಗಳು"
+            + " ನಿಮ್ಮವೆಂದು ನಮಗೆ ತಿಳಿಯುವುದಿಲ್ಲ.",
             "ಕೋಡ್‌ಗಳು ಮತ್ತು ಸೈನ್-ಇನ್ ಕೀಲಿಗಳು ಇದರಲ್ಲಿಲ್ಲ. ನಿಮಗೆ ಕಳುಹಿಸಿದ ಕೋಡ್‌ಗಳ ದಾಖಲೆಯನ್ನು ಒಂದು ದಿನ ಇಡುತ್ತೇವೆ.",
             "ನೀವು ಹಿಂದೆ ಸೇರಿಸಿ ಈಗ ನಡೆಸದಿರುವ ಅಂಗಡಿಯ ಹೆಸರು ಮಾತ್ರ ಇದರಲ್ಲಿದೆ.",
             "ಒಂದು ಪಟ್ಟಿಯಲ್ಲಿ ಹೆಚ್ಚೆಂದರೆ 5,000 ಹೊಸ ನಮೂದುಗಳಿವೆ. ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿದ್ದ ಪಟ್ಟಿಗಳ ಹೆಸರು 'shortened' ನಲ್ಲಿದೆ."

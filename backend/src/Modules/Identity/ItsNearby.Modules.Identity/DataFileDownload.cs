@@ -62,7 +62,7 @@ public sealed class DataFileDownload(IDbConnectionFactory database, IClock clock
         }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>
-    /// The file, opened. TODO(R0, ST-115): once no file of the release before migration 0076 is left (they live 7
+    /// The file, opened. TODO(R0, ST-115): once no file of the release before migration 0077 is left (they live 7
     /// days), drop <c>data_exports.content</c> and the clear answer with it.
     /// </summary>
     private string ContentOf(StoredFile file, Guid requestId) =>

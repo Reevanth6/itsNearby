@@ -868,6 +868,8 @@ Remove a story's section once its items are done.
   `itsnearby.reportDeviceId` for reports. `ReportApi` calls `dioProvider`, which sends no token; don't move it to the session.
 - Android's words are the web's: change both, `copy-report.ts` and the two `.arb` files.
 - A staff table that reads as cards on a phone has the class `report-table`, `data-label` on each cell and explicit roles.
+- **Open, small (architect hook on the merge into ST-115, 2026-12-26):** `StaffReportActions.AskShopAsync` calls
+  `ReportTargets.FindAsync` without its transaction, and `ShopReports.EditableAsync` checks one branch at a time (up to 50).
 
 ### ST-114 PGs and places to stay (DEC-091, 2026-12-26)
 
@@ -1942,7 +1944,7 @@ Remove a story's section once its items are done.
 
 ### ST-115 your data (`st-115-your-data`, 2026-12-26; design `Docs/design/ST-115-account-and-data.md`)
 
-- **A STEP_UP code is asked for with the one action it unlocks** (`stepUpPurpose`, 0075), and `POST /v1/auth/step-up` with another
+- **A STEP_UP code is asked for with the one action it unlocks** (`stepUpPurpose`, 0076), and `POST /v1/auth/step-up` with another
   action answers like a wrong code. A new action goes into `StepUpPurposes.All`, and its client sends it both times.
 - **A page never asks for the full phone number of the signed-in person:** leave `phone` out of a STEP_UP challenge and the code goes
   to the account's own.
@@ -1969,9 +1971,9 @@ Remove a story's section once its items are done.
   the limit of 5,000 and the file names the list it cut.
 - **Whose business it is has one answer for the file**, `IPersonalBusinesses.OwnAsync`: owned now, or a draft of theirs that nobody
   verified or owns. Don't use `created_by` alone (S-4).
-- **A failed part shows only its section and the error's type and place** in `platform.jobs.last_error` and the log
+- **A failed part shows only its section and the error's type and stack** in `platform.jobs.last_error` and the log
   (`PersonalDataPartException`, S-10). To see more, run the part locally on a copy of the case; don't add the inner error.
-- **Deploy the API before the worker with migration 0076:** an API of the release before answers 404 for a file the new worker
+- **Deploy the API before the worker with migration 0077:** an API of the release before answers 404 for a file the new worker
   sealed, until it is replaced too (architect hook, 2026-12-26). No environment has a file yet.
 - **The page** is "Your data" at `/{locale}/account`; the Android app has none yet, and needs one before its own launch (ST-043). Step-up calls live in `lib/step-up.ts` now, not in
   `auth.ts`; a new use passes its purpose first, and no number. `useCodeSheet` gives any page a code for one thing.

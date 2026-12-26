@@ -338,15 +338,18 @@ public sealed class IdentityTests
     }
 
     [Theory]
-    [InlineData("", "v1", 30)]
-    [InlineData(" v1", "v1", 30)]
-    [InlineData("v1", "a-policy-version-name-over-32-chars", 30)]
-    [InlineData("v1", "v1", 0)]
-    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays)
+    [InlineData("", "v1", 30, 15)]
+    [InlineData(" v1", "v1", 30, 15)]
+    [InlineData("v1", "a-policy-version-name-over-32-chars", 30, 15)]
+    [InlineData("v1", "v1", 0, 15)]
+    [InlineData("v1", "v1", 30, -1)] // ST-115: 0 asks for a code each time
+    public void Unusable_privacy_settings_stop_startup(string termsVersion, string privacyVersion, int dueDays,
+        int downloadWithoutCodeMinutes)
     {
         var options = new PrivacyOptions
         {
-            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays
+            TermsVersion = termsVersion, PrivacyVersion = privacyVersion, RequestDueDays = dueDays,
+            DownloadWithoutCodeMinutes = downloadWithoutCodeMinutes
         };
 
         var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
