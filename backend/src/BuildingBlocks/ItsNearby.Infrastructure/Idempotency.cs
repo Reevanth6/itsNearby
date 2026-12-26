@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -93,6 +94,7 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
     IServiceProvider services) : IEndpointFilter
 {
     private const string Completed = "COMPLETED";
+    private const int HashBufferBytes = 16 * 1024;
 
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
     {
@@ -219,9 +221,18 @@ internal sealed class IdempotencyFilter(IDbConnectionFactory database, IClock cl
         hash.AppendData(Encoding.UTF8.GetBytes($"{request.Method} {request.Path}\n"));
         // Buffered by UseIdempotencyBuffering; without it this throws, which is better than hashing no body.
         request.Body.Position = 0;
-        using var body = new MemoryStream();
-        await request.Body.CopyToAsync(body, context.RequestAborted);
-        hash.AppendData(body.ToArray());
+        // In pieces, so that the body is never held whole in memory a second time (security scan 2026-12-26).
+        var buffer = ArrayPool<byte>.Shared.Rent(HashBufferBytes);
+        try
+        {
+            int read;
+            while ((read = await request.Body.ReadAsync(buffer, context.RequestAborted)) > 0)
+                hash.AppendData(buffer.AsSpan(0, read));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
         return hash.GetHashAndReset();
     }
 

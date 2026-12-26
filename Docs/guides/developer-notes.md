@@ -20,6 +20,14 @@ start a task, read the entries for the areas and the story you touch (`Skill/dev
 
 ## 1. Local environment
 
+**The local stack listens on this machine only** (security scan, 2026-12-26)
+- Every port in `infra/docker-compose.yml` is published on `127.0.0.1`: the file's passwords are public, and its API
+  serves `/dev/otp-inbox`. `RepositorySafetyTests` fails when a port is published without it.
+- The Android emulator still reaches the API at `10.0.2.2:5080`, which is this machine's loopback. A real phone on
+  the Wi-Fi no longer does: run `adb reverse tcp:5080 tcp:5080` (and `tcp:9000` for uploads) and use `localhost`.
+- A new secret file belongs in `.gitignore` before it is created: `.env.*` (but not `.env.example`), `*.tfvars`,
+  keys and keystores, the two Firebase files and `*.mmdb` are ignored, and the same test lists them.
+
 **Windows line endings make `dotnet format` flag every file** (2026-12-04)
 - `core.autocrlf=true` checks files out with CRLF, while `.editorconfig` requires LF (CS-32). So
   `dotnet format --verify-no-changes` reports `ENDOFLINE` and `WHITESPACE` errors in files you never touched.
@@ -486,6 +494,19 @@ leaves them there: CI's trace of `profile-offers.spec.ts` shows the profile's `i
 itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
+
+**No request body is longer than 256 KiB** (`RequestBodyLimit`, NFR-08, security scan, 2026-12-26)
+- `Http:MaxRequestBodyBytes` (default 262144, from 1 KiB to 16 MiB) holds for every request, a guest's too: a
+  longer declared length is refused before the endpoint runs, and a body with no declared length when the bytes
+  read pass the limit. The answer is 413 `payload_too_large`, written by the limit itself: an endpoint whose body
+  is bound for it would answer a bare 413 with no body. Files never pass through the API (they go to object
+  storage by a signed URL), so nothing honest is near the limit.
+- An endpoint that should read less still sets its own limit (`OfferBodies` 64 KiB, client faults 8 KiB). An
+  endpoint that needs more needs the setting raised for everyone, so ask first.
+- The in-memory test server has no body limit of its own, which is why the limit is middleware and not only the
+  server's setting: `RequestBodyLimitTests` runs against it.
+- Check a text's length before running a pattern over it (`SpecialHoursRules.NoteOf`), so a pattern only ever reads
+  a short text.
 
 **On Android a 503 is never asked again on its own** (`appRetryPolicy`, ST-036, DEC-025 item 2, 2026-12-12)
 - Riverpod's app-wide retry asks a failed provider again twice for other 5xx answers and dropped connections, but not

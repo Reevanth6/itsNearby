@@ -53,6 +53,8 @@ builder.Services.AddOpenApi("v1");
 
 // 03 §4.3: a limit on every request, by the person on their own pages, else by address (BUG-030).
 var requestLimits = RequestLimitOptions.From(config);
+// NFR-08: no body longer than Http:MaxRequestBodyBytes, whoever sends it (security scan 2026-12-26).
+var requestBodyLimit = RequestBodyLimitOptions.From(config);
 builder.Services.AddInstrumentsAtStart<RequestLimitMetrics>();
 builder.Services.AddRateLimiter(o =>
 {
@@ -86,6 +88,7 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseCors(); // before the rate limiter: a CORS preflight is answered here and never costs a token
 app.UseExceptionHandler();
+app.UseRequestBodyLimit(requestBodyLimit); // after the handler that turns its refusal into a 413 problem
 // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module. Before step 4, whose limit is the
 // person's on their own pages; it reads no database (the live session is authorization's to check, after the limit).
 app.UseAuthentication();

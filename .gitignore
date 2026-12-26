@@ -1,6 +1,23 @@
-# Secrets
+# Secrets: nothing that holds a key, a token or a password is committed (ARC-08.2); only the examples are.
 .env
+.env.*
+!.env.example
 *.local.json
+appsettings.Production.json
+appsettings.Staging.json
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+*.mmdb
 .claude/settings.local.json
 # Junction to Skill/ (created locally, see Skill/README.md); Skill/ is the tracked source
 .claude/skills
