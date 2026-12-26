@@ -12,6 +12,8 @@ Decision:
    before the public launch.
 3. A deletion keeps having no waiting time and no undo (DEC-008), though someone who holds the person's unlocked phone could do it
    (security review of BUG-032, S-10): the page names the shops first and asks twice.
+4. (2026-12-26, "Yes") The page as drawn: "Your data" from the Account menu with a box to download and a box to delete that names
+   each shop; a code that says what it does; the file with its last day; "Keep my account" as the main button of the question.
 Rationale / citations: ID-05.3 "Data export of own data"; 05 §4 "Rights handling (ID-05)"; launch-readiness B4.
 Affects: ST-115 (`Docs/design/ST-115-account-and-data.md` §3), ST-072 (saved locations join the file), the Privacy Notice (C5).
 Revisit when: the lawyer reads the notice (C1), or a new module holds personal data.

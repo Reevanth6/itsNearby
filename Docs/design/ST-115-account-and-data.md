@@ -1,7 +1,7 @@
 # ST-115 Delete my account, download my data: design
 
 Status: reviewed 2026-12-25 by the architect and by security, both APPROVE WITH CHANGES; every finding is taken in (§9), and
-the owner has confirmed §8. Open: the page's drawing, before slice 2.
+the owner has confirmed §8 and the page's drawing (DEC-092 item 4, 2026-12-26).
 Requirements: ID-05.1, ID-05.2, ID-05.3, AC-ID-05.a, API-10.6, API-10.10, 02 SCR-MC-15 and SCR-MC-17, V2-LIF-01.2, D036, B4.
 Decisions: DEC-008 (both are carried out at once; the file for 7 days), DEC-089 (a deleted owner's shop; the web first), DEC-092
 (the file holds everything we have about the person). Android before its own launch.
@@ -126,7 +126,13 @@ The lawyer reads the words before the public launch (C1, C5).
 1. **1a, the API:** the two reads, the outcomes, the code's action, the last admin; the UUIDv7 ids of BUG-032's cleared live
    statuses (architect hook); and the download's code (S-2), since the list gives the file's id.
 2. **1b, the file:** the parts, the key, the encryption. Security review of the code.
-3. **2, the page**, after the owner has seen its drawing.
+3. **2, the page**, as drawn and approved on 2026-12-26:
+   - the download box says what the file holds and leaves out; once ready, its last day, Download, that it stays in this device's
+     Downloads, and to sign out of all devices if the person didn't ask for it;
+   - the delete box says what goes, names each shop with its outcome, and opens "What stays, and for how long";
+   - the code's sheet says where the code went and the one thing it does;
+   - the question's main button is "Keep my account"; the other sends the code;
+   - then "Your account is being deleted", with the way home.
 
 For ST-086: both new reads, `data-exports/{id}`, the blockers' shape, the challenge's purpose. "Offer a transfer first" (SCR-MC-17)
 waits for ST-102.
