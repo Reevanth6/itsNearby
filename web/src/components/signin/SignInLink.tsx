@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
+import { rememberChosenAction } from "@/lib/chosen-action";
 import { t, type Locale } from "@/lib/i18n";
 import { signInHref } from "@/lib/returnTo";
 import { useSignInSheet } from "./SignInSheet";
@@ -22,6 +23,8 @@ type SignInLinkProps = {
 export function SignInLink({ locale, returnTo, title, className, children }: SignInLinkProps) {
   const openSheet = useSignInSheet();
   function open(event: MouseEvent) {
+    // A tap on "Sign in to call": the profile runs the call on return only for this mark.
+    rememberChosenAction(returnTo);
     const isPlain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
     if (openSheet === null || !isPlain) return;
     event.preventDefault();

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { takeChosenAction } from "@/lib/chosen-action";
 import type { Locale } from "@/lib/i18n";
 import { searchPageOf } from "@/lib/search-answer";
 import { offerCard, potentialSellerCard, providerCard, searchAnswer } from "@/test/search";
@@ -81,6 +82,17 @@ describe("a guest's card actions (ADR-12, ID-01.1)", () => {
     expect(card.innerHTML).not.toMatch(/tel:|98765/);
   });
 
+  it("marks the tap on a sign-in action, so the profile runs it on return", () => {
+    sessionStorage.clear();
+    show(offerCard({ ...guest, name: "Sharma Hardware", slug: "sharma-hardware" }));
+    const call = screen.getByRole("link", { name: "Sign in to call Sharma Hardware" });
+    call.addEventListener("click", (event) => event.preventDefault());
+
+    fireEvent.click(call);
+
+    expect(takeChosenAction(`/en/b/sharma-hardware-${offerBranch}`, "call")).toBe(true);
+  });
+
   it("offers a service area no Directions (LOC-05.1)", () => {
     show(providerCard(guest));
 
@@ -107,6 +119,19 @@ describe("a signed-in user's card actions (DEC-033, ENG-04)", () => {
     show(offerCard({ ...signedIn, name: "Sharma Hardware", directionsAvailable: true }));
 
     expect(hrefOf("Directions Sharma Hardware")).toBe(`/en/b/${offerBranch}?action=directions`);
+  });
+
+  it("marks the tap on Directions, so the profile runs it (security scan 2026-12-26)", () => {
+    sessionStorage.clear();
+    show(offerCard({ ...signedIn, name: "Sharma Hardware", directionsAvailable: true }));
+    const directions = screen.getByRole("link", { name: "Directions Sharma Hardware" });
+    // The test page doesn't navigate; the mark is what the tap leaves.
+    directions.addEventListener("click", (event) => event.preventDefault());
+
+    expect(takeChosenAction(`/en/b/${offerBranch}`, "directions")).toBe(false);
+    fireEvent.click(directions);
+
+    expect(takeChosenAction(`/en/b/sharma-hardware-${offerBranch}`, "directions")).toBe(true);
   });
 
   it("names the offer's title when the card has no branch name", () => {

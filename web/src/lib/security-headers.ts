@@ -128,9 +128,18 @@ export function isEvidenceViewerPath(pathname: string): boolean {
 
 const PERMISSIONS_POLICY = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
 
+/** A year: once a browser has seen the site over https, it asks for nothing of it over http. */
+const TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains";
+
 /** Headers every response gets, whatever its policy. */
-export function commonHeaders(): Header[] {
+export function commonHeaders({ isDevelopment }: Pick<HeaderSettings, "isDevelopment">): Header[] {
+  // NFR-08 (security scan 2026-12-26). Not while developing, where the site is plain http on this
+  // machine; a browser ignores the header over http anyway, so a built site run locally is safe.
+  const transport = isDevelopment
+    ? []
+    : [{ key: "Strict-Transport-Security", value: TRANSPORT_SECURITY }];
   return [
+    ...transport,
     // A results URL holds what was searched and from where (security review ST-035, S-3).
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "X-Frame-Options", value: "DENY" },

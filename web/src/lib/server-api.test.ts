@@ -155,6 +155,80 @@ describe("guest reads", () => {
 });
 
 // BUG-023, DEC-041: a page is at most 5 minutes old, however long nobody asked for it.
+// Security scan 2026-12-26: a read that carries a visitor's words is kept in no cache, and is
+// charged to the visitor who typed them.
+describe("a search within categories", () => {
+  const plumbing = { id: "c-1", name: "Plumbing" };
+
+  it("asks the API each time, in no cache, with the visitor's address", async () => {
+    fetchMock.mockImplementation(async () => json(200, { items: [plumbing] }));
+    requestHeaders = new Headers({ "cf-connecting-ip": "203.0.113.7" });
+    const first = await serverApi.searchCategories("kn", "ನಲ್ಲಿ", "HOME_SERVICES");
+    requestHeaders = new Headers({ "cf-connecting-ip": "198.51.100.9" });
+    const second = await serverApi.searchCategories("kn", "ನಲ್ಲಿ", "HOME_SERVICES");
+
+    expect(first).toEqual({ status: "found", value: [plumbing] });
+    expect(second).toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${API}/v1/categories?lang=kn&q=${encodeURIComponent("ನಲ್ಲಿ")}&cluster=HOME_SERVICES`,
+    );
+    expect(fetchMock.mock.calls[0][1]!.cache).toBe("no-store");
+    expect(fetchMock.mock.calls[0][1]!.next).toBeUndefined();
+    expect([sentHeaders(0), sentHeaders(1)]).toEqual([
+      { "X-Forwarded-For": "203.0.113.7" },
+      { "X-Forwarded-For": "198.51.100.9" },
+    ]);
+    expect(cacheEntries.size).toBe(0);
+    expect(cacheOptions).toEqual([]);
+  });
+
+  it("leaves the cluster out when the search isn't within one", async () => {
+    fetchMock.mockResolvedValue(json(200, { items: [] }));
+
+    expect(await serverApi.searchCategories("en", "plumb", undefined)).toEqual({
+      status: "found",
+      value: [],
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API}/v1/categories?lang=en&q=plumb`);
+  });
+
+  it("is unavailable, with a trace, when the API fails or the list is a 404", async () => {
+    fetchMock.mockResolvedValueOnce(json(500, {})).mockResolvedValueOnce(json(404, {}));
+
+    expect(await serverApi.searchCategories("en", "plumb", undefined)).toEqual({
+      status: "unavailable",
+    });
+    expect(await serverApi.searchCategories("en", "plumb", undefined)).toEqual({
+      status: "unavailable",
+    });
+    expect(console.warn).toHaveBeenCalledWith("Guest read failed", "/v1/categories", "status 500");
+    expect(console.warn).toHaveBeenCalledWith("Guest read failed", "/v1/categories", "status 404");
+  });
+
+  it("counts a visitor over the API's limit as theirs, not as a fault", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2031-01-01T00:00:00Z");
+    fetchMock.mockImplementation(async () => json(429, {}));
+
+    expect(await serverApi.searchCategories("en", "plumb", undefined)).toEqual({
+      status: "unavailable",
+    });
+    expect(vi.mocked(console.warn).mock.calls).toEqual([["Guest reads over the API's limit", 1]]);
+  });
+});
+
+describe("a single item read without the cache", () => {
+  it("answers notFound for its 404", async () => {
+    fetchMock.mockResolvedValue(json(404, {}));
+
+    expect(
+      await serverApi.guestReadUncached({ path: "/v1/categories/x", isNotFoundAnAnswer: true }),
+    ).toEqual({ status: "notFound" });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API}/v1/categories/x`);
+  });
+});
+
 describe("an answer past its 5 minutes", () => {
   const MINUTE = 60_000;
   beforeEach(() => {

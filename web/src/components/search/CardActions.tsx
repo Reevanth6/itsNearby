@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/Icon";
 import { SignInLink } from "@/components/signin/SignInLink";
+import { rememberChosenAction } from "@/lib/chosen-action";
 import { sendContactClick } from "@/lib/contact-click";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import type { ResultCard } from "@/lib/search-answer";
@@ -81,7 +82,11 @@ export function CardActions({ locale, card, profileHref, rankPosition }: CardAct
         </a>
       )}
       {contact.hasDirections && (
-        <Link className="action" href={directionsHref}>
+        <Link
+          className="action"
+          href={directionsHref}
+          onClick={() => rememberChosenAction(directionsHref)}
+        >
           <ActionName
             locale={locale}
             icon="directions"

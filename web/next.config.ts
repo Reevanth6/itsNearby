@@ -26,7 +26,10 @@ const nextConfig: NextConfig = {
     Promise.resolve([
       {
         source: "/:path*",
-        headers: [...commonHeaders(), { key: "Content-Security-Policy", value: CLOSED_POLICY }],
+        headers: [
+          ...commonHeaders(settings),
+          { key: "Content-Security-Policy", value: CLOSED_POLICY },
+        ],
       },
     ]),
 };

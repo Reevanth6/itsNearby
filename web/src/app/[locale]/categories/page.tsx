@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { queryString } from "@/lib/query";
+import { searchCategories } from "@/lib/server-api";
 import { cutToCodeUnits } from "@/lib/text";
 import { isUuid } from "@/lib/uuid";
 
@@ -140,7 +141,8 @@ async function searchView(
   query: string,
   cluster: Cluster | undefined,
 ): Promise<View> {
-  const found = await getCategories(locale, { q: query, cluster: cluster?.code });
+  // The visitor's words: asked for them alone and kept in no cache (security scan 2026-12-26).
+  const found = await searchCategories(locale, query, cluster?.code);
   return {
     heading: format(t(locale, "categories.matching"), { q: query }),
     trail: cluster ? [all, clusterCrumb(locale, cluster)] : [all],
