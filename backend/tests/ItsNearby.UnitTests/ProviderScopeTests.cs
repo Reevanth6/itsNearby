@@ -23,6 +23,10 @@ public sealed class ProviderScopeTests
         public Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection,
             DbTransaction? transaction, Guid userId, CancellationToken ct) => throw new NotSupportedException();
 
+        public Task<IReadOnlySet<Guid>> OwnedByOthersAsync(DbConnection connection, DbTransaction? transaction,
+            Guid userId, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<bool> IsOwnerGrantPendingAsync(DbConnection connection, DbTransaction? transaction,
             Guid businessId, IReadOnlyCollection<Guid> claimantIds, CancellationToken ct) =>
             throw new NotSupportedException();

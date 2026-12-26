@@ -35,6 +35,17 @@ public sealed class ProviderRoles : IProviderRoles
             """, new { businessId, owner = ProviderRoleNames.Owner, active = RoleAssignmentStatus.Active },
             transaction, cancellationToken: ct));
 
+    public async Task<IReadOnlySet<Guid>> OwnedByOthersAsync(DbConnection connection, DbTransaction? transaction,
+        Guid userId, IReadOnlyCollection<Guid> businessIds, CancellationToken ct) =>
+        (await connection.QueryAsync<Guid>(new CommandDefinition("""
+            SELECT DISTINCT business_id FROM identity.role_assignments
+            WHERE business_id = ANY(@businessIds) AND user_id <> @userId AND role = @owner AND status = @active
+            """, new
+        {
+            businessIds = businessIds.ToArray(), userId, owner = ProviderRoleNames.Owner,
+            active = RoleAssignmentStatus.Active
+        }, transaction, cancellationToken: ct))).ToHashSet();
+
     public async Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection,
         DbTransaction? transaction, Guid userId, CancellationToken ct) =>
         (await connection.QueryAsync<Guid>(new CommandDefinition("""

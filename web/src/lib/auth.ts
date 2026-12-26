@@ -251,10 +251,17 @@ export function onStateRefusal(listener: (path: string) => void): () => void {
 /** The purposes a step-up grant is asked for (API-10.6); the API checks each action's own. */
 export type StepUpPurpose = "ADMIN_ACTION";
 
-/** API-10.1 with STEP_UP: a code to the signed-in user's own phone, +91 and the 10 digits typed. */
-export async function startStepUp(mobile: string, locale: Locale): Promise<Challenge> {
+/**
+ * API-10.1 with STEP_UP: a code to the signed-in user's own phone, +91 and the 10 digits typed. It
+ * unlocks `purpose` and nothing else (ST-115).
+ */
+export async function startStepUp(
+  mobile: string,
+  locale: Locale,
+  purpose: StepUpPurpose,
+): Promise<Challenge> {
   const response = await withToken("/v1/auth/otp/challenges", {
-    body: { phone: `+91${mobile}`, purpose: "STEP_UP", locale },
+    body: { phone: `+91${mobile}`, purpose: "STEP_UP", stepUpPurpose: purpose, locale },
     headers: { "X-Device-Id": deviceId() },
   });
   return (await response.json()) as Challenge;

@@ -52,7 +52,7 @@ done. Another tab that meets 401 in the middle goes to the same page.
 
 - `GET /v1/me/deletion-requests` (new): the caller's own, newest first, at most 10: kind, status, `requestedAt`, and for a file its
   id and `readyUntil`. No id for a deletion.
-- `GET /v1/me/data-exports/{id}`: as today for 15 minutes in the session family that asked for it. After that, or in another
+- `GET /v1/me/data-exports/{id}`: as today for 15 minutes in the session family that confirmed it with a code. After that, or in another
   session, it needs a new `DATA_EXPORT` grant, else 403 `step_up_required` (S-2). Audited as `DATA_EXPORT_DOWNLOADED`.
 - **BUG-036:** a repeated POST enqueues the job again when none is active. The job's dedup key makes that safe.
 - A new file replaces the old one.
@@ -124,8 +124,8 @@ The lawyer reads the words before the public launch (C1, C5).
 
 0. **BUG-036**, alone and first: a failed request can be repeated.
 1. **1a, the API:** the two reads, the outcomes, the code's action, the last admin; the UUIDv7 ids of BUG-032's cleared live
-   statuses (architect hook).
-2. **1b, the file:** the parts, the key, the encryption, the download's code. Security review of the code.
+   statuses (architect hook); and the download's code (S-2), since the list gives the file's id.
+2. **1b, the file:** the parts, the key, the encryption. Security review of the code.
 3. **2, the page**, after the owner has seen its drawing.
 
 For ST-086: both new reads, `data-exports/{id}`, the blockers' shape, the challenge's purpose. "Offer a transfer first" (SCR-MC-17)

@@ -59,7 +59,8 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
         CancellationToken ct)
     {
         const string managed = """
-            SELECT id, publication_status AS publicationStatus, pending_display_name IS NOT NULL AS hasWaitingName
+            SELECT id, publication_status AS publicationStatus, operational_status AS operationalStatus,
+                   pending_display_name IS NOT NULL AS hasWaitingName
             FROM provider.businesses
             WHERE id = @businessId AND verification_status = 'VERIFIED' AND management_status = 'MANAGED'
               AND archived_at IS NULL
@@ -86,7 +87,7 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
     {
         var (connection, transaction) = (leaving.Delivery.Connection, leaving.Delivery.Transaction);
         // Never published: nothing public, and nobody could find it to claim it (as ClaimantDeletion's drafts).
-        var isArchiving = business.PublicationStatus == BusinessStatuses.Draft;
+        var isArchiving = business.IsRemoved;
         var parameters = new
         {
             business.Id, now = clock.UtcNow.UtcDateTime, isArchiving, reason = ClaimantDeletion.AccountDeletedReason,
@@ -103,13 +104,9 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
               (id, business_id, dimension, from_status, to_status, reason_code, occurred_at)
             VALUES (@verificationId, @Id, 'VERIFICATION', 'VERIFIED', 'REVOKED', @reason, @now),
                    (@managementId, @Id, 'MANAGEMENT', 'MANAGED', 'UNMANAGED', @reason, @now);
-            WITH cleared AS (
-              DELETE FROM provider.branch_live_status
-              WHERE branch_id IN (SELECT id FROM provider.branches WHERE business_id = @Id) RETURNING *)
-            INSERT INTO provider.live_status_history (id, branch_id, status, set_by, set_at, expires_at, cleared_reason)
-            SELECT gen_random_uuid(), branch_id, status, set_by, set_at, expires_at, 'UNMANAGED' FROM cleared;
             UPDATE provider.branches SET data_stale_since = @now WHERE business_id = @Id AND archived_at IS NULL;
             """, parameters, transaction, cancellationToken: ct));
+        await ClearLiveStatusesAsync(leaving.Delivery, business.Id, ct);
         // S-2: never public (SM-04), but the next owner could read its exact place. By its status: a branch we seeded
         // is public without a published_at.
         var archived = await connection.QueryAsync<(Guid Id, string From)>(new CommandDefinition("""
@@ -124,6 +121,25 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
         await RecordAsync(leaving, business, archived.AsList(), scrubbed, ct);
     }
 
+    /// <summary>SM-11: nobody says "available now" for the shop any more; each status goes to the history.</summary>
+    private async Task ClearLiveStatusesAsync(EventDelivery delivery, Guid businessId, CancellationToken ct)
+    {
+        var cleared = await delivery.Connection.QueryAsync<ClearedLiveStatus>(new CommandDefinition("""
+            DELETE FROM provider.branch_live_status
+            WHERE branch_id IN (SELECT id FROM provider.branches WHERE business_id = @businessId)
+            RETURNING branch_id AS branchId, status, set_by AS setBy, set_at AS setAt, expires_at AS expiresAt
+            """, new { businessId }, delivery.Transaction, cancellationToken: ct));
+        foreach (var status in cleared)
+            await delivery.Connection.ExecuteAsync(new CommandDefinition("""
+                INSERT INTO provider.live_status_history
+                  (id, branch_id, status, set_by, set_at, expires_at, cleared_reason)
+                VALUES (@id, @BranchId, @Status, @SetBy, @SetAt, @ExpiresAt, 'UNMANAGED')
+                """, new
+            {
+                id = ids.NewId(), status.BranchId, status.Status, status.SetBy, status.SetAt, status.ExpiresAt
+            }, delivery.Transaction, cancellationToken: ct));
+    }
+
     private async Task RecordAsync(LeavingOwner leaving, OwnerlessBusiness business,
         IReadOnlyList<(Guid Id, string From)> archivedBranches, ScrubbedCounts scrubbed, CancellationToken ct)
     {
@@ -134,7 +150,7 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
             contactCount = scrubbed.Contacts, addressCount = scrubbed.PrivateAddresses,
             phoneHistoryCount = scrubbed.PhoneHistories
         }, ct);
-        if (business.PublicationStatus == BusinessStatuses.Draft)
+        if (business.IsRemoved)
             await WriteAuditAsync(leaving, business.Id, AuditActions.BusinessArchived, null, ct);
         if (business.HasWaitingName)
             await WriteAuditAsync(leaving, business.Id, AuditActions.BusinessRenameDropped, null, ct);
@@ -168,5 +184,14 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
         public Guid CorrelationId => Delivery.Event.CorrelationId;
     }
 
-    private sealed record OwnerlessBusiness(Guid Id, string PublicationStatus, bool HasWaitingName);
+    private sealed record OwnerlessBusiness(Guid Id, string PublicationStatus, string OperationalStatus,
+        bool HasWaitingName)
+    {
+        /// <summary>By the rule the "delete my account" page tells the owner of (ST-115 design §3.2).</summary>
+        public bool IsRemoved => AccountClosurePreview.OutcomeWithoutOwner(PublicationStatus, OperationalStatus)
+                                 == ClosureOutcomes.Removed;
+    }
+
+    private sealed record ClearedLiveStatus(Guid BranchId, string Status, Guid SetBy, DateTime SetAt,
+        DateTime ExpiresAt);
 }

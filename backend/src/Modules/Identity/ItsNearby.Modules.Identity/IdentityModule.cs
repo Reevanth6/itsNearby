@@ -52,6 +52,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<StepUpService>()
             .AddSingleton<IStepUpGrants>(provider => provider.GetRequiredService<StepUpService>());
         services.AddSingleton<MeService>().AddSingleton<ConsentService>().AddSingleton<DeletionRequestService>();
+        services.AddSingleton<AccountRequestReader>(); // ST-115
         services.AddSingleton<IStaffQueries, StaffQueries>();
         services.AddSingleton<IProviderRoles, ProviderRoles>();
         // ST-091: the staff second factor; its seed is encrypted like other sensitive columns (DB-00.9).

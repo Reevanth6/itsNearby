@@ -1,6 +1,7 @@
 using System.Net;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Identity.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
@@ -30,16 +31,17 @@ public sealed class OtpChallengeService(
         if (dispatch.RefusesWhileProviderDown(valid.Channel))
             return Outcome<ChallengeCreated>.Fail(IdentityErrors.SendFailed);
         var now = clock.UtcNow;
-        var challenge = new NewChallenge(ids.NewId(), valid.Phone, valid.Purpose, SecretHasher.NewOtpCode(),
-            valid.Channel, LimitedIpHashOf(origin), origin.DeviceId, now,
-            now.AddSeconds(options.CodeTtlSeconds));
+        NewChallenge challenge;
 
         await using (var connection = await database.OpenAsync(ct))
         await using (var transaction = await connection.BeginTransactionAsync(ct))
         {
             var scope = new DbScope(connection, transaction);
-            var stepUpRefusal = await StepUpRefusalAsync(scope, valid, origin.SignedIn, ct);
-            if (stepUpRefusal is not null) return stepUpRefusal;
+            var phone = await PhoneToSendToAsync(scope, valid, origin.SignedIn, ct);
+            if (!phone.IsSuccess) return phone.As<ChallengeCreated>();
+            challenge = new NewChallenge(ids.NewId(), phone.Value, valid.Purpose, valid.StepUpPurpose,
+                SecretHasher.NewOtpCode(), valid.Channel, LimitedIpHashOf(origin), origin.DeviceId, now,
+                now.AddSeconds(options.CodeTtlSeconds));
             var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId);
             await OtpLimits.LockAsync(scope, subjects, ct);
             var refusal = await limits.RefusalAsync<ChallengeCreated>(scope, subjects, ct);
@@ -90,15 +92,19 @@ public sealed class OtpChallengeService(
     }
 
     /// <summary>
-    /// API-10.6: a STEP_UP code goes only to the signed-in user's own phone, in a live session; LOGIN needs nothing.
+    /// The phone given, for LOGIN. API-10.6: a STEP_UP code goes only to the signed-in user's own phone, in a live
+    /// session. A page knows that phone masked only, so it may leave it out (ST-115); one it gives must be the
+    /// account's.
     /// </summary>
-    private static async Task<Outcome<ChallengeCreated>?> StepUpRefusalAsync(DbScope scope,
-        ValidChallengeRequest valid, SignedInSession? caller, CancellationToken ct)
+    private static async Task<Outcome<string>> PhoneToSendToAsync(DbScope scope, ValidChallengeRequest valid,
+        SignedInSession? caller, CancellationToken ct)
     {
-        if (valid.Purpose != OtpPurpose.StepUp) return null;
+        if (valid.Purpose != OtpPurpose.StepUp) return Outcome<string>.Ok(valid.Phone!);
         var session = caller is null ? null : await UserAccounts.LiveSessionAsync(scope, caller, ct);
-        if (session is null) return Outcome<ChallengeCreated>.Fail(IdentityErrors.SessionInvalid);
-        return session.Phone == valid.Phone ? null : Outcome<ChallengeCreated>.Fail(IdentityErrors.StepUpPhoneMismatch);
+        if (session is null) return Outcome<string>.Fail(IdentityErrors.SessionInvalid);
+        return valid.Phone is null || valid.Phone == session.Phone
+            ? Outcome<string>.Ok(session.Phone)
+            : Outcome<string>.Fail(IdentityErrors.StepUpPhoneMismatch);
     }
 
     /// <summary>null when this challenge may be resent now; otherwise why not.</summary>
@@ -123,18 +129,22 @@ public sealed class OtpChallengeService(
     private Outcome<ValidChallengeRequest> Validate(ChallengeRequest request)
     {
         var phone = request.Phone;
-        if (!PhoneNumbers.IsIndianMobile(phone))
+        var isStepUp = request.Purpose == OtpPurpose.StepUp;
+        if (!PhoneNumbers.IsIndianMobile(phone) && !(isStepUp && phone is null))
             return Outcome<ValidChallengeRequest>.Fail(IdentityErrors.Validation(
                 "phone must be an Indian mobile number in E.164 form, e.g. +919876543210."));
         // BRANCH_PHONE_VERIFY arrives with provider onboarding (ST-051).
         if (request.Purpose is not { } purpose || purpose is not (OtpPurpose.Login or OtpPurpose.StepUp))
             return Outcome<ValidChallengeRequest>.Fail(IdentityErrors.Validation("purpose must be LOGIN or STEP_UP."));
+        if (isStepUp && (request.StepUpPurpose is null || !StepUpPurposes.All.Contains(request.StepUpPurpose)))
+            return Outcome<ValidChallengeRequest>.Fail(IdentityErrors.Validation(
+                $"stepUpPurpose must be one of {string.Join(", ", StepUpPurposes.All)}."));
         var channel = request.Channel ?? options.Channel;
         if (channel != options.Channel)
             return Outcome<ValidChallengeRequest>.Fail(
                 IdentityErrors.Validation($"channel must be {options.Channel}."));
-        return Outcome<ValidChallengeRequest>.Ok(new ValidChallengeRequest(phone, purpose, channel,
-            request.Locale is "kn" ? "kn" : "en"));
+        return Outcome<ValidChallengeRequest>.Ok(new ValidChallengeRequest(phone, purpose,
+            isStepUp ? request.StepUpPurpose : null, channel, request.Locale is "kn" ? "kn" : "en"));
     }
 
     private static Task<ResendableChallenge?> FindForResendAsync(DbScope scope, Guid challengeId,
@@ -163,15 +173,16 @@ public sealed class OtpChallengeService(
     private Task InsertAsync(DbScope scope, NewChallenge challenge, CancellationToken ct) =>
         scope.Connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO identity.otp_challenges
-              (id, phone_e164, purpose, code_hash, channel, max_attempts, expires_at, ip_hash, device_id,
-               created_at, last_sent_at)
-            VALUES (@challengeId, @phone, @purpose, @codeHash, @channel, @maxAttempts, @expiresAt, @ipHash,
-                    @deviceId, @now, @now)
+              (id, phone_e164, purpose, step_up_purpose, code_hash, channel, max_attempts, expires_at, ip_hash,
+               device_id, created_at, last_sent_at)
+            VALUES (@challengeId, @phone, @purpose, @stepUpPurpose, @codeHash, @channel, @maxAttempts, @expiresAt,
+                    @ipHash, @deviceId, @now, @now)
             """, new
         {
             challengeId = challenge.Id,
             phone = challenge.Phone,
             purpose = challenge.Purpose,
+            stepUpPurpose = challenge.StepUpPurpose,
             codeHash = hasher.HashOtpCode(challenge.Id, challenge.Code),
             channel = challenge.Channel,
             maxAttempts = (short)options.MaxVerifyAttempts,
@@ -191,10 +202,12 @@ public sealed class OtpChallengeService(
     private static int SecondsUntil(DateTimeOffset moment, DateTimeOffset now) =>
         (int)Math.Ceiling((moment - now).TotalSeconds);
 
-    private sealed record ValidChallengeRequest(string Phone, string Purpose, string Channel, string Locale);
+    // No phone: a STEP_UP code, for the account's own.
+    private sealed record ValidChallengeRequest(string? Phone, string Purpose, string? StepUpPurpose, string Channel,
+        string Locale);
 
-    private sealed record NewChallenge(Guid Id, string Phone, string Purpose, string Code, string Channel,
-        byte[]? IpHash, string? DeviceId, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
+    private sealed record NewChallenge(Guid Id, string Phone, string Purpose, string? StepUpPurpose, string Code,
+        string Channel, byte[]? IpHash, string? DeviceId, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
     private sealed record ResendableChallenge(Guid Id, string Phone, string Channel, string Status, short ResendCount,

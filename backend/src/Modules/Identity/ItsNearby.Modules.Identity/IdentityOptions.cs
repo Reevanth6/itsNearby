@@ -130,6 +130,12 @@ public sealed class PrivacyOptions
     public string PrivacyVersion { get; set; } = "";
     public int RequestDueDays { get; set; } = 30;
 
+    /// <summary>
+    /// How long the browser that confirmed a data file with a code downloads it without another (ST-115, S-2).
+    /// Provisional.
+    /// </summary>
+    public int DownloadWithoutCodeMinutes { get; set; } = 15;
+
     /// <summary>LEG-04: the date each published version took effect, shown on the legal pages (ST-080).</summary>
     public DateOnly? TermsEffectiveDate { get; set; }
     public DateOnly? PrivacyEffectiveDate { get; set; }
@@ -147,6 +153,8 @@ public sealed class PrivacyOptions
                     $"{Section}:{name} must be 1–{MaxVersionLength} characters with no surrounding spaces.");
         if (RequestDueDays <= 0)
             throw new InvalidOperationException($"{Section}:RequestDueDays must be greater than 0.");
+        if (DownloadWithoutCodeMinutes < 0)
+            throw new InvalidOperationException($"{Section}:DownloadWithoutCodeMinutes must not be negative.");
     }
 }
 

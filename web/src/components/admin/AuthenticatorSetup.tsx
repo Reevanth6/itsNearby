@@ -108,7 +108,7 @@ function StartForm({ message, initialCode, onStarted }: StartFormProps) {
     event.preventDefault();
     setIsSending(true);
     try {
-      const challenge = await startStepUp(mobile, "en");
+      const challenge = await startStepUp(mobile, "en", "ADMIN_ACTION");
       onStarted(challenge.challengeId, challenge.maskedPhone, enrolmentCode);
     } catch (failure) {
       setError(stepUpMessage(failure));

@@ -1924,8 +1924,22 @@ Remove a story's section once its items are done.
 - **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
 - **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
-- **For ST-115:** the deletion request still answers no blockers; the page must name the shops that will lose their owner,
-  and say that a business run from home keeps its name and area (DEC-089 item 3), before the code is asked for (S-10).
+
+### ST-115 your data (slice 1a on `st-115-s1a-account-api`, 2026-12-26; design `Docs/design/ST-115-account-and-data.md`)
+
+- **A STEP_UP code is asked for with the one action it unlocks** (`stepUpPurpose`, 0075), and `POST /v1/auth/step-up` with another
+  action answers like a wrong code. A new action goes into `StepUpPurposes.All`, and its client sends it both times.
+- **A page never asks for the full phone number of the signed-in person:** leave `phone` out of a STEP_UP challenge and the code goes
+  to the account's own.
+- **What a deletion does to a business is decided in one place**, `AccountClosurePreview.OutcomeWithoutOwner`; the deletion
+  (`OwnerlessBusinesses`) uses it too, and `AccountClosurePreviewTests` compares what was said with what was done. A new outcome needs
+  its words on the page.
+- **A data file's download may answer 403 `step_up_required`** (S-2): then get a `DATA_EXPORT` code and send its token as
+  `X-Step-Up-Token` with the GET. The browser that confirmed the request is free for `DownloadWithoutCodeMinutes` (15).
+- **The page must read `/v1/me/account-closure` again when it asks**, since a co-owner may have left (design §6).
+- **Open, narrow (older than ST-115):** a request repeated in the very moment its job completes can answer 500, as the open request
+  is gone between two statements of `DeletionRequestService.RequestAsync`. Taking the user's row first would deadlock with the
+  worker's deletion of the grants; retry once instead when the page makes it likelier (slice 2).
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 

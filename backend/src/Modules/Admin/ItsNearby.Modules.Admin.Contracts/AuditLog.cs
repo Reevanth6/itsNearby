@@ -107,6 +107,9 @@ public static class AuditActions
     public const string AccountDeletionRequested = "ACCOUNT_DELETION_REQUESTED";
     public const string DataExportRequested = "DATA_EXPORT_REQUESTED";
     public const string DataExportCreated = "DATA_EXPORT_CREATED";
+
+    /// <summary>The person fetched their data file (ST-115, S-10).</summary>
+    public const string DataExportDownloaded = "DATA_EXPORT_DOWNLOADED";
     public const string ClaimCreated = "CLAIM_CREATED";
     public const string ClaimSubmitted = "CLAIM_SUBMITTED";
     public const string ClaimWithdrawn = "CLAIM_WITHDRAWN";
@@ -195,6 +198,7 @@ public static class AuditActions
     {
         AuthLogin, AuthStepUp, RoleGranted, RoleRevoked, ClaimDecided, ClaimAppealDecided, EvidenceViewed,
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
+        DataExportDownloaded,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
         EvidencePurged, BusinessArchived, BusinessUnmanaged, StaffFactorEnrolled, StaffFactorLocked, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,

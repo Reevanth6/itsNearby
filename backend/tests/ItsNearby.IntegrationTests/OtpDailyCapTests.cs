@@ -66,7 +66,7 @@ public sealed class OtpDailyCapTests(PostgresFixture database)
         var accessToken = AuthTestHost.AccessTokenOf(await host.SignInAsync(phone));
 
         var stepUp = await capped.SendSignedInAsync(HttpMethod.Post, "/v1/auth/otp/challenges", accessToken,
-            new { phone, purpose = "STEP_UP" });
+            new { phone, purpose = "STEP_UP", stepUpPurpose = "DATA_EXPORT" });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, stepUp.StatusCode);
         Assert.Equal(OtpDailyCap.RetryAfterSeconds, AuthTestHost.RetryAfterSecondsOf(stepUp));

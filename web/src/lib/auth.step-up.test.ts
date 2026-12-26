@@ -61,12 +61,13 @@ describe("step-up (API-10.6)", () => {
     const created = { challengeId: "step-1", maskedPhone: "+91******0001", resendAvailableAt: "" };
     fetchMock.mockResolvedValueOnce(json(created, 202));
 
-    expect(await auth.startStepUp("9999900001", "en")).toEqual(created);
+    expect(await auth.startStepUp("9999900001", "en", "ADMIN_ACTION")).toEqual(created);
     const { url, init } = requestAt(1);
     expect(url).toMatch(/\/v1\/auth\/otp\/challenges$/);
     expect(JSON.parse(init.body as string)).toEqual({
       phone: "+919999900001",
       purpose: "STEP_UP",
+      stepUpPurpose: "ADMIN_ACTION",
       locale: "en",
     });
     expect(init.headers).toMatchObject({ Authorization: "Bearer access-1" });

@@ -74,15 +74,28 @@ public static class MeEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
 
+        // ST-115: a person's rights (ID-05), so both work before consents, as the request itself does.
+        me.MapGet("/deletion-requests", async (HttpContext context, AccountRequestReader reader,
+                CancellationToken ct) =>
+                Respond(context, await reader.RequestsAsync(Callers.Of(context.User), ct), Results.Ok))
+            .WithName("ListAccountRequests").AllowBeforeConsents()
+            .Produces<AccountRequestsDto>().ProducesProblem(StatusCodes.Status401Unauthorized);
+        me.MapGet("/account-closure", async (HttpContext context, AccountRequestReader reader,
+                CancellationToken ct) =>
+                Respond(context, await reader.ClosureAsync(Callers.Of(context.User), ct), Results.Ok))
+            .WithName("GetAccountClosure").AllowBeforeConsents()
+            .Produces<AccountClosureDto>().ProducesProblem(StatusCodes.Status401Unauthorized);
+
         // DEC-008: the export file, for its owner only; a right, so it works before consents.
         me.MapGet("/data-exports/{id:guid}", async (Guid id, HttpContext context, DeletionRequestService requests,
                 CancellationToken ct) =>
-                Respond(context, await requests.DownloadExportAsync(Callers.Of(context.User), id, ct),
+                Respond(context, await requests.DownloadExportAsync(Callers.Of(context.User), id,
+                        context.Request.Headers[StepUpTokenHeader].ToString(), ct),
                     content => Results.File(Encoding.UTF8.GetBytes(content), "application/json",
                         fileDownloadName: "itsnearby-data-export.json")))
             .WithName("DownloadDataExport").AllowBeforeConsents()
             .Produces(StatusCodes.Status200OK, contentType: "application/json")
-            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
     }
 }

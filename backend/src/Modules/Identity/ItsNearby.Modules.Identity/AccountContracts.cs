@@ -1,3 +1,5 @@
+using ItsNearby.Modules.Provider.Contracts;
+
 namespace ItsNearby.Modules.Identity;
 
 /// <summary>API-10.8 request body: only the fields sent change.</summary>
@@ -30,8 +32,27 @@ public sealed record SessionDto(Guid Id, string ClientType, DateTimeOffset LastS
 public sealed record DeletionRequestInput(string? Kind);
 
 /// <summary>
-/// API-10.10 202 body. RequestedAt is for "Deletion requested on {date}" (02 ID-05.1); DueBy is the 30-day
-/// deadline (ID-05.1, OD-11 provisional). Blockers are informational, e.g. sole owner of a business (ID-05.2).
+/// API-10.10 202 body. RequestedAt is for "Deletion requested on {date}" (02 ID-05.1); DueBy is the 30-day deadline
+/// (ID-05.1, OD-11 provisional). Blockers never stop the request: they name the businesses that lose their last
+/// owner with a deletion (ID-05.2).
 /// </summary>
 public sealed record DeletionRequestDto(Guid Id, string Kind, string Status, DateTimeOffset RequestedAt,
-    DateTimeOffset DueBy, IReadOnlyList<string> Blockers);
+    DateTimeOffset DueBy, IReadOnlyList<DeletionBlocker> Blockers);
+
+/// <summary>A business that loses its last owner, and what happens to it (<c>ClosureOutcomes</c>).</summary>
+public sealed record DeletionBlocker(string Code, Guid BusinessId, string Name, string Outcome)
+{
+    public const string SoleOwner = "SOLE_OWNER";
+}
+
+/// <summary>
+/// One of the person's own requests (ST-115). <see cref="FileId"/> and <see cref="ReadyUntil"/> only while a data file
+/// can be downloaded (DEC-008).
+/// </summary>
+public sealed record AccountRequestDto(string Kind, string Status, DateTimeOffset RequestedAt, Guid? FileId,
+    DateTimeOffset? ReadyUntil);
+
+public sealed record AccountRequestsDto(IReadOnlyList<AccountRequestDto> Items);
+
+/// <summary>What closing the account does to the person's businesses, said before the code is asked for.</summary>
+public sealed record AccountClosureDto(IReadOnlyList<ClosingBusiness> Businesses);

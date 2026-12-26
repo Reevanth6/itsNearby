@@ -1,7 +1,11 @@
 namespace ItsNearby.Modules.Identity;
 
 /// <summary>API-10.1 request body (03 §4).</summary>
-public sealed record ChallengeRequest(string? Phone, string? Purpose, string? Channel, string? Locale);
+public sealed record ChallengeRequest(string? Phone, string? Purpose, string? Channel, string? Locale)
+{
+    /// <summary>For STEP_UP: the one action the code will unlock (<c>StepUpPurposes.All</c>; ST-115, S-7).</summary>
+    public string? StepUpPurpose { get; init; }
+}
 
 /// <summary>API-10.1 202 body.</summary>
 public sealed record ChallengeCreated(Guid ChallengeId, DateTimeOffset ExpiresAt, DateTimeOffset ResendAvailableAt,

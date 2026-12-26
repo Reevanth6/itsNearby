@@ -98,7 +98,7 @@ public sealed class AuthStepUpTests(PostgresFixture database)
         await using var host = new AuthTestHost(database);
 
         var response = await host.Client.PostAsync("/v1/auth/otp/challenges",
-            JsonContent.Create(new { phone = AuthTestHost.NewPhone(), purpose = "STEP_UP" }));
+            JsonContent.Create(new { phone = AuthTestHost.NewPhone(), purpose = "STEP_UP", stepUpPurpose = Purpose }));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -264,7 +264,8 @@ public sealed class AuthStepUpTests(PostgresFixture database)
 
     private static Task<HttpResponseMessage> RequestStepUpChallengeAsync(AuthTestHost host, JsonElement signedIn,
         string phone) =>
-        PostAsSignedIn(host, signedIn, "/v1/auth/otp/challenges", new { phone, purpose = "STEP_UP" });
+        PostAsSignedIn(host, signedIn, "/v1/auth/otp/challenges",
+            new { phone, purpose = "STEP_UP", stepUpPurpose = Purpose });
 
     private static Task<HttpResponseMessage> StepUpAsync(AuthTestHost host, JsonElement signedIn, Guid challengeId,
         string code, string purpose) =>

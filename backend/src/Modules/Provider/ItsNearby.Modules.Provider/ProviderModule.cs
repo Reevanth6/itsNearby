@@ -59,7 +59,9 @@ public sealed class ProviderModule : IModule
             // ST-081 slice 2: staff suspend and reinstate (API-90.14).
             .AddSingleton<BusinessParties>().AddSingleton<EnforcementDependencies>()
             .AddSingleton<EnforcementService>().AddSingleton<BusinessLookupDependencies>()
-            .AddSingleton<BusinessLookup>().AddSingleton<IUserBusinesses, UserBusinesses>();
+            .AddSingleton<BusinessLookup>().AddSingleton<IUserBusinesses, UserBusinesses>()
+            // ST-115: what closing an account does to the person's businesses.
+            .AddSingleton<IAccountClosurePreview, AccountClosurePreview>();
         ContactViewers.Register(services, configuration);
         RegisterBranchAvailability(services);
         RegisterBranchCards(services);

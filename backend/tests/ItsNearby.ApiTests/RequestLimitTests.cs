@@ -185,8 +185,10 @@ public sealed class RequestLimitTests
                 "/v1/admin/verification/summary",
                 // The person's own account and uploads.
                 "/v1/me",
+                "/v1/me/account-closure",
                 "/v1/me/consents",
                 "/v1/me/data-exports/{id:guid}",
+                "/v1/me/deletion-requests",
                 "/v1/me/search-history",
                 "/v1/me/search-history/settings",
                 "/v1/me/sessions",

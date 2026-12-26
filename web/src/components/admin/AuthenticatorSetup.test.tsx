@@ -65,7 +65,7 @@ describe("setting up an authenticator app", () => {
     factor.confirm.mockResolvedValueOnce({ status: "verified" });
 
     await startWith();
-    expect(auth.startStepUp).toHaveBeenCalledWith("9999900001", "en");
+    expect(auth.startStepUp).toHaveBeenCalledWith("9999900001", "en", "ADMIN_ACTION");
     expect(screen.getByText("We sent a WhatsApp code to +91******0001.")).toBeVisible();
     await typeCode("WhatsApp code", "Continue", "654321");
     expect(auth.grantStepUp).toHaveBeenCalledWith("step-1", "654321", "ADMIN_ACTION");

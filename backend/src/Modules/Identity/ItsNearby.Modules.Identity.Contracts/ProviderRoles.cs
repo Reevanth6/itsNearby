@@ -38,6 +38,13 @@ public interface IProviderRoles
     Task<bool> HasOwnerAsync(DbConnection connection, DbTransaction? transaction, Guid businessId,
         CancellationToken ct);
 
+    /// <summary>
+    /// Those of the businesses on which someone else holds an ACTIVE OWNER role too (ST-115: they stay with that person
+    /// when this one closes their account).
+    /// </summary>
+    Task<IReadOnlySet<Guid>> OwnedByOthersAsync(DbConnection connection, DbTransaction? transaction, Guid userId,
+        IReadOnlyCollection<Guid> businessIds, CancellationToken ct);
+
     /// <summary>The businesses the user's OWNER role ended on when their account closed (BUG-032).</summary>
     Task<IReadOnlyList<Guid>> OwnershipsEndedByClosureAsync(DbConnection connection, DbTransaction? transaction,
         Guid userId, CancellationToken ct);
