@@ -88,7 +88,9 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseCors(); // before the rate limiter: a CORS preflight is answered here and never costs a token
 app.UseExceptionHandler();
-app.UseRequestBodyLimit(requestBodyLimit); // after the handler that turns its refusal into a 413 problem
+// After the handler that turns its refusal into a 413 problem, and before UseIdempotencyBuffering: the buffer
+// then holds bytes already counted, so the Idempotency-Key hash's second read isn't counted again.
+app.UseRequestBodyLimit(requestBodyLimit);
 // 03 §1.4 step 5: JWT access tokens (ADR-08), registered by the Identity module. Before step 4, whose limit is the
 // person's on their own pages; it reads no database (the live session is authorization's to check, after the limit).
 app.UseAuthentication();

@@ -501,6 +501,8 @@ itself, as a crawler does.
   read pass the limit. The answer is 413 `payload_too_large`, written by the limit itself: an endpoint whose body
   is bound for it would answer a bare 413 with no body. Files never pass through the API (they go to object
   storage by a signed URL), so nothing honest is near the limit.
+- `UseRequestBodyLimit` stays above `UseIdempotencyBuffering` in `Program.cs`: the other way round, the
+  Idempotency-Key hash's second read would be counted again and an honest body of over half the limit refused.
 - An endpoint that should read less still sets its own limit (`OfferBodies` 64 KiB, client faults 8 KiB). An
   endpoint that needs more needs the setting raised for everyone, so ask first.
 - The in-memory test server has no body limit of its own, which is why the limit is middleware and not only the

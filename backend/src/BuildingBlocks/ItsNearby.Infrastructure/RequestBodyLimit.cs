@@ -75,7 +75,10 @@ internal sealed class LimitedBody(Stream inner, long maxBytes) : Stream
 {
     private long bytesRead;
 
-    /// <summary>True once a read has passed the limit.</summary>
+    /// <summary>
+    /// True once a read has passed the limit: for whoever catches the read's exception and answers without a body,
+    /// as an endpoint whose body is bound for it does.
+    /// </summary>
     public bool IsPastLimit => bytesRead > maxBytes;
 
     public override bool CanRead => inner.CanRead;
