@@ -42,11 +42,13 @@ public static class IdentityErrors
         new(ErrorCodes.Forbidden, "This site can't refresh the session.", 403);
     public static readonly Error ExportNotFound = new(ErrorCodes.NotFound, "Export not found.", 404);
     /// <summary>DEC-008: the worker prepares the file within minutes; the app retries.</summary>
+    public static readonly Error ExportNotReady =
+        new(ErrorCodes.Conflict, "Your export is still being prepared. Try again in a few minutes.", 409);
+
     /// <summary>ST-115: the platform always has an admin; `staff-role grant` makes another first.</summary>
     public static readonly Error LastPlatformAdmin = new("last_platform_admin",
         "You are the only platform admin. Make someone else one before you delete your account.", 409);
-    public static readonly Error ExportNotReady =
-        new(ErrorCodes.Conflict, "Your export is still being prepared. Try again in a few minutes.", 409);
+
     public static readonly Error AccountUnavailable = new(ErrorCodes.Forbidden, "This account can't sign in.", 403);
     /// <summary>DEC-020: an admin endpoint for a caller without the staff role it needs (03 §4.15).</summary>
     public static readonly Error StaffRoleRequired =

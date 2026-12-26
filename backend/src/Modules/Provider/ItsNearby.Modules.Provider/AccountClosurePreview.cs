@@ -18,7 +18,7 @@ internal sealed class AccountClosurePreview(IProviderRoles roles) : IAccountClos
     public async Task<IReadOnlyList<ClosingBusiness>> BusinessesOfAsync(DbConnection connection,
         DbTransaction? transaction, Guid userId, CancellationToken ct)
     {
-        var owned = (await roles.BusinessesWithRolesAsync(connection, userId, MaxRoles, ct))
+        var owned = (await roles.BusinessesWithRolesAsync(connection, transaction, userId, MaxRoles, ct))
             .Where(holding => holding.Role == ProviderRoleNames.Owner).Select(holding => holding.BusinessId)
             .Distinct().ToList();
         var shared = await roles.OwnedByOthersAsync(connection, transaction, userId, owned, ct);

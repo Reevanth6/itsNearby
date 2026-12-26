@@ -46,8 +46,8 @@ public sealed record DeletionBlocker(string Code, Guid BusinessId, string Name, 
 }
 
 /// <summary>
-/// One of the person's own requests (ST-115). <see cref="FileId"/> and <see cref="ReadyUntil"/> only while a data file
-/// can be downloaded (DEC-008).
+/// One of the person's own requests (ST-115). <see cref="FileId"/>, the request's id as the download takes it, and
+/// <see cref="ReadyUntil"/> only while a data file can be downloaded (DEC-008).
 /// </summary>
 public sealed record AccountRequestDto(string Kind, string Status, DateTimeOffset RequestedAt, Guid? FileId,
     DateTimeOffset? ReadyUntil);

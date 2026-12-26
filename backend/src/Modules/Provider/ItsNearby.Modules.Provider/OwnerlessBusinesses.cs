@@ -121,7 +121,10 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
         await RecordAsync(leaving, business, archived.AsList(), scrubbed, ct);
     }
 
-    /// <summary>SM-11: nobody says "available now" for the shop any more; each status goes to the history.</summary>
+    /// <summary>
+    /// SM-11: nobody says "available now" for the shop any more; each status goes to the history. A row at a time, as
+    /// its id is a UUIDv7 made here; a business has at most <c>MaxBranchesPerBusiness</c> of them.
+    /// </summary>
     private async Task ClearLiveStatusesAsync(EventDelivery delivery, Guid businessId, CancellationToken ct)
     {
         var cleared = await delivery.Connection.QueryAsync<ClearedLiveStatus>(new CommandDefinition("""

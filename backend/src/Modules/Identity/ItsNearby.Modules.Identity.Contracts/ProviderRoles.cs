@@ -84,6 +84,6 @@ public interface IProviderRoles
     /// The user's ACTIVE business roles on every business, at most <paramref name="limit"/> of them (API-40.1, ST-053
     /// design §17.2, architect §18 F5: the dashboard's business list). Ordered by business, then role.
     /// </summary>
-    Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection, Guid userId, int limit,
-        CancellationToken ct);
+    Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
+        DbTransaction? transaction, Guid userId, int limit, CancellationToken ct);
 }

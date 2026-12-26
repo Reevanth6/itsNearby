@@ -120,12 +120,13 @@ public sealed class ProviderRoles : IProviderRoles
         }, cancellationToken: ct))).ToList();
 
     public async Task<IReadOnlyList<ProviderRoleHolding>> BusinessesWithRolesAsync(DbConnection connection,
-        Guid userId, int limit, CancellationToken ct) =>
+        DbTransaction? transaction, Guid userId, int limit, CancellationToken ct) =>
         (await connection.QueryAsync<ProviderRoleHolding>(new CommandDefinition("""
             SELECT user_id AS userId, business_id AS businessId, role, branch_id AS branchId
             FROM identity.role_assignments
             WHERE user_id = @userId AND business_id IS NOT NULL AND status = @active
             ORDER BY business_id, role, branch_id
             LIMIT @limit
-            """, new { userId, active = RoleAssignmentStatus.Active, limit }, cancellationToken: ct))).ToList();
+            """, new { userId, active = RoleAssignmentStatus.Active, limit }, transaction,
+            cancellationToken: ct))).ToList();
 }

@@ -75,7 +75,7 @@ public sealed class DeletionRequestService(IDbConnectionFactory database, IIdGen
         await jobs.EnqueueAsync(connection, transaction, new NewJob(DeletionRequestProcessor.JobTypeName,
             new DeletionRequestJobPayload(open.Id), DedupKey: $"{DeletionRequestProcessor.JobTypeName}:{open.Id}",
             CorrelationId: correlationId), ct);
-        // S-2: a repeat was confirmed with a code too, so the file is this browser's to download now.
+        // S-2: confirmed with a code, a new request or a repeat, so the file is this browser's to download now.
         await ConfirmAsync(connection, transaction, open.Id, caller.SessionId, ct);
         // ID-05.2: named, never refused. The page has told the person before the code (AccountRequestReader).
         var blockers = isDeletion
