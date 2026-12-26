@@ -1002,8 +1002,9 @@ Remove a story's section once its items are done.
 
 ### ST-088 error reporting (DEC-080, ADR-18; the API and the web built, 2026-12-24)
 
-- **A new page of the web goes on `ClientErrorRules.Pages`**, or a unit test fails: it compares the list with
-  `web/src/app/**/page.tsx`. Until the API knows a page, its faults say `unknown`, so a web deployed first is still heard.
+- **A new page of the web goes on `PAGES` (`web/src/lib/faults/pages.ts`) and `ClientErrorRules.Pages`**, or a test of the
+  web fails: `pages.test.ts` compares its list with `web/src/app/**/page.tsx`, `contract.test.ts` with the API's. Until the
+  API knows a page, its faults say `unknown`, so a web deployed first is still heard. The catch-all page is on neither list.
 - **`POST /v1/events/client-error` skips the guests' limit** and has its own (`Analytics:ClientErrors`), so a failing page
   doesn't use up the visitor's searches. Each API replica counts its own.
 - **A report's fields are from lists or strict shapes.** To send something new, add a rule in `ClientErrorRules` with a test
