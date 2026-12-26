@@ -217,7 +217,8 @@ public sealed class ClaimFollowUpService(IDbConnectionFactory database, ClaimEvi
 
     private async Task<Result<ClaimDto>> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
         CancellationToken ct) =>
-        Result<ClaimDto>.Ok((await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
+        Result<ClaimDto>.Ok((await ClaimService.ReadAsync(connection, null, caller, claimId, dependencies.Review,
+            ct))!);
 
     private sealed record ClaimMoveScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
         Guid ClaimId, Guid BusinessId)

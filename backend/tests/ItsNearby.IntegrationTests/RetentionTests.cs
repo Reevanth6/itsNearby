@@ -203,7 +203,8 @@ public sealed class RetentionTests(PostgresFixture database)
         services.AddSingleton(database.DataSource).AddSingleton<IClock>(_clock).AddSingleton<OutboxWriter>()
             .AddSingleton<IIdGenerator, UuidV7Generator>().AddSingleton<JobScheduler>().AddLogging()
             .AddSingleton<ItsNearby.Modules.Admin.Contracts.IAuditLog, ItsNearby.Modules.Admin.AuditLog>();
-        IdentityModule.RegisterJobs(services, new ConfigurationBuilder().Build());
+        IdentityModule.RegisterJobs(services, WorkerSettings.WithFieldKey);
+        IdentityModule.RegisterPersonalData(services);
         PlatformJobs.Register(services, new ConfigurationBuilder().Build());
         services.AddSingleton<RecurringJobScheduler>();
         await using var provider = services.BuildServiceProvider();

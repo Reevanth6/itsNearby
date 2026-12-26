@@ -139,7 +139,7 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
             }, ct);
         await transaction.CommitAsync(ct);
         return Result<ClaimDto>.Ok(
-            (await ClaimService.ReadAsync(connection, caller, claimId, dependencies.Review, ct))!);
+            (await ClaimService.ReadAsync(connection, null, caller, claimId, dependencies.Review, ct))!);
     }
 
     private async Task RecordSubmissionAsync(SubmitScope scope, string fromStatus,

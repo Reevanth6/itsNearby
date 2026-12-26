@@ -4,8 +4,12 @@ using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
 
-/// <summary>A code to check: the challenge, the code, the purpose it must have, and (step-up) whose phone.</summary>
-public sealed record CodeCheck(Guid ChallengeId, string Code, string Purpose, string? ExpectedPhone = null);
+/// <summary>
+/// A code to check: the challenge, the code, the purpose it must have, and for step-up whose phone and which action it
+/// was sent for (ST-115, S-7).
+/// </summary>
+public sealed record CodeCheck(Guid ChallengeId, string Code, string Purpose, string? ExpectedPhone = null,
+    string? StepUpPurpose = null);
 
 /// <summary>A check's outcome and the channel its challenge was sent on (null when there is no such challenge).</summary>
 public sealed record CheckedCode(Outcome<string> Outcome, string? Channel);
@@ -13,8 +17,8 @@ public sealed record CheckedCode(Outcome<string> Outcome, string? Channel);
 /// <summary>
 /// The one OTP code check used by sign-in (API-10.3) and step-up (API-10.6), 01 §1.2 / DB-01.1. The challenge
 /// row is locked, the attempt counted, and the status flips PENDING → VERIFIED inside the caller's transaction,
-/// so a code works once (no replay). After max attempts the challenge locks (brute force). A wrong purpose or
-/// someone else's challenge fails like a wrong code (no enumeration) and doesn't spend an attempt.
+/// so a code works once (no replay). After max attempts the challenge locks (brute force). A wrong purpose, another
+/// action's code or someone else's challenge fails like a wrong code (no enumeration) and doesn't spend an attempt.
 /// </summary>
 public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher, OtpMetrics metrics)
 {
@@ -32,11 +36,11 @@ public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher, Ot
     public async Task<CheckedCode> CheckAsync(DbScope scope, CodeCheck check, CancellationToken ct)
     {
         var challenge = await scope.Connection.QuerySingleOrDefaultAsync<PendingChallenge>(new CommandDefinition("""
-            SELECT id, phone_e164 AS phone, purpose, channel, code_hash AS codeHash, status, attempts,
-                   max_attempts AS maxAttempts, expires_at AS expiresAtUtc
+            SELECT id, phone_e164 AS phone, purpose, step_up_purpose AS stepUpPurpose, channel,
+                   code_hash AS codeHash, status, attempts, max_attempts AS maxAttempts, expires_at AS expiresAtUtc
             FROM identity.otp_challenges WHERE id = @challengeId FOR UPDATE
             """, new { challengeId = check.ChallengeId }, scope.Transaction, cancellationToken: ct));
-        if (challenge is null || challenge.Purpose != check.Purpose
+        if (challenge is null || challenge.Purpose != check.Purpose || challenge.StepUpPurpose != check.StepUpPurpose
             || (check.ExpectedPhone is not null && challenge.Phone != check.ExpectedPhone))
             return new CheckedCode(Outcome<string>.Fail(IdentityErrors.InvalidOtp), challenge?.Channel);
         return new CheckedCode(await CheckPendingAsync(scope, challenge, check.Code, ct), challenge.Channel);
@@ -99,8 +103,8 @@ public sealed partial class OtpCodeChecker(IClock clock, SecretHasher hasher, Ot
     private sealed record ChallengeUpdate(Guid ChallengeId, string Status, short Attempts, DateTimeOffset Now);
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
-    private sealed record PendingChallenge(Guid Id, string Phone, string Purpose, string Channel, byte[] CodeHash,
-        string Status, short Attempts, short MaxAttempts, DateTime ExpiresAtUtc)
+    private sealed record PendingChallenge(Guid Id, string Phone, string Purpose, string? StepUpPurpose,
+        string Channel, byte[] CodeHash, string Status, short Attempts, short MaxAttempts, DateTime ExpiresAtUtc)
     {
         public DateTimeOffset ExpiresAt => new(ExpiresAtUtc, TimeSpan.Zero);
     }

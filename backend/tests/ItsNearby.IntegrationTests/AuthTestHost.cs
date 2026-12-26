@@ -129,7 +129,7 @@ internal sealed class AuthTestHost : IAsyncDisposable
     public async Task<string> GrantStepUpAsync(string phone, string accessToken, string purpose)
     {
         var challenge = await SendSignedInAsync(HttpMethod.Post, "/v1/auth/otp/challenges", accessToken,
-            new { phone, purpose = "STEP_UP" });
+            new { phone, purpose = "STEP_UP", stepUpPurpose = purpose });
         Assert.Equal(HttpStatusCode.Accepted, challenge.StatusCode);
         var challengeId = (await ReadJsonAsync(challenge)).GetProperty("challengeId").GetGuid();
         var grant = await SendSignedInAsync(HttpMethod.Post, "/v1/auth/step-up", accessToken,

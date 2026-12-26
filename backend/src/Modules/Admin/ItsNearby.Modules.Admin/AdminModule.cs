@@ -29,6 +29,12 @@ public sealed class AdminModule : IModule
             .AddSingleton<IJobHandler, AuditPartitionMaintenance>().AddSingleton(AuditPartitionMaintenance.Schedule)
             .AddSingleton<IDatabaseGaugeSource, AuditPartitionGauge>();
 
+    /// <summary>
+    /// ST-115: the actions of a person's file (<see cref="IPersonalDataPart"/>), for the worker's job.
+    /// </summary>
+    public static void RegisterPersonalData(IServiceCollection services) =>
+        services.AddSingleton<IPersonalDataPart, ActivityDataPart>();
+
     private static AdminOptions OptionsOf(IConfiguration configuration)
     {
         var options = new AdminOptions();
