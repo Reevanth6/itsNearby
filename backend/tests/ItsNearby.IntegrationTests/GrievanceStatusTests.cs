@@ -75,6 +75,28 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task Guesses_at_a_ticket_never_hide_it_from_the_signed_in_person_who_raised_it()
+    {
+        // Security scan 2026-12-26: five wrong contacts an hour used to shut the complainant out of a statutory
+        // grievance's status. Their own session is no guess; a contact, even theirs, still waits out the hour.
+        await using var host = Host();
+        var raiser = AuthTestHost.AccessTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
+        var other = AuthTestHost.AccessTokenOf(await host.SignInAsync(AuthTestHost.NewPhone()));
+        var ticket = await Grievances.TicketOfAsync(
+            await Grievances.RaiseAsync(host, Grievances.Body(), accessToken: raiser));
+        for (var miss = 0; miss < 5; miss++)
+            await Grievances.StatusAsync(host, ticket, $"guess{miss}@example.com");
+
+        var asRaiser = await Grievances.StatusAsync(host, ticket, null, raiser);
+        var byContact = await Grievances.StatusAsync(host, ticket, "me@example.com");
+        var asOther = await Grievances.StatusAsync(host, ticket, "me@example.com", other);
+
+        Assert.Equal(HttpStatusCode.OK, asRaiser.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, byContact.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, asOther.StatusCode);
+    }
+
+    [Fact]
     public async Task Five_misses_on_a_ticket_in_an_hour_hide_it_even_from_the_right_contact()
     {
         await using var host = Host();

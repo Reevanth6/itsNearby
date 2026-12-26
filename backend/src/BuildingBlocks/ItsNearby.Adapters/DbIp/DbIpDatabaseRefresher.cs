@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO.Compression;
 using System.Net;
 using ItsNearby.Adapters.Resilience;
@@ -24,6 +25,8 @@ public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, 
     public const string AdapterName = "ipdb.dbip";
 
     private const string CityDatabaseTypePrefix = "DBIP-City";
+    private const long BytesPerMegabyte = 1024 * 1024;
+    private const int CopyBufferBytes = 81920;
 
     /// <summary>Every attempt ends within the download timeout: a partial file this old was left by a crash.</summary>
     private static readonly TimeSpan AbandonedPartialFileAge = TimeSpan.FromDays(1);
@@ -80,13 +83,37 @@ public sealed class DbIpDatabaseRefresher(IHttpClientFactory httpClientFactory, 
             await using (var compressed = await response.Content.ReadAsStreamAsync(ct))
             await using (var database = new GZipStream(compressed, CompressionMode.Decompress))
             await using (var partial = new FileStream(partialFile, FileMode.CreateNew, FileAccess.Write))
-                await database.CopyToAsync(partial, ct);
+                await CopyWithinLimitAsync(database, partial, ct);
             EnsureCityDatabase(partialFile);
             return MoveIntoPlace(partialFile, file);
         }
         finally
         {
             File.Delete(partialFile);
+        }
+    }
+
+    /// <summary>Unpacks no more than the limit: a small download can unpack to any size.</summary>
+    private async Task CopyWithinLimitAsync(Stream database, Stream file, CancellationToken ct)
+    {
+        var maxBytes = options.MaxDatabaseMegabytes * BytesPerMegabyte;
+        var buffer = ArrayPool<byte>.Shared.Rent(CopyBufferBytes);
+        try
+        {
+            long written = 0;
+            int read;
+            while ((read = await database.ReadAsync(buffer, ct)) > 0)
+            {
+                written += read;
+                if (written > maxBytes)
+                    throw new InvalidDataException(
+                        $"The IP database is larger than {options.MaxDatabaseMegabytes} MB unpacked.");
+                await file.WriteAsync(buffer.AsMemory(0, read), ct);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 

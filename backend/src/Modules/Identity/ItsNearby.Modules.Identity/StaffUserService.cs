@@ -38,11 +38,21 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
             : found.As<FoundUserDto>();
     }
 
+    /// <summary>
+    /// A person's page by id, for a link from a business. Audited like a look-up, and committed before the answer
+    /// (security scan 2026-12-26): whose page an admin read leaves a trace whichever way they reached it. Not counted
+    /// in the look-up limit, which is against trying phone numbers: an id comes from a business the admin already
+    /// sees.
+    /// </summary>
     public async Task<Outcome<StaffUserDto>> GetAsync(Guid caller, Guid userId, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        return await reader.ReadAsync(new DbScope(connection, transaction), caller, userId, ct);
+        var scope = new DbScope(connection, transaction);
+        var found = await reader.ReadAsync(scope, caller, userId, ct);
+        await writer.RecordViewAsync(scope, caller, userId, ct);
+        await transaction.CommitAsync(ct);
+        return found;
     }
 
     /// <summary>ACTIVE → LOCKED: their sessions end, and signing in is refused.</summary>

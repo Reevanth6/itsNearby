@@ -182,6 +182,14 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
         }, ct);
     }
 
+    /// <summary>A person's page read by id: the same audit row as a look-up that found them, with no count.</summary>
+    public Task RecordViewAsync(DbScope scope, Guid caller, Guid viewedUserId, CancellationToken ct) =>
+        AuditAsync(scope, new AuditEntry(AuditActions.UserLookedUp, AuditCategories.Privacy, AuditTargets.User,
+            viewedUserId, ActorOf(caller), recorders.Actors.CurrentCorrelationId())
+        {
+            Diff = new { count = 1 }
+        }, ct);
+
     /// <summary>The sessions first, then the status, so an unlocked account has none left from before.</summary>
     public async Task MoveAsync(DbScope scope, Guid caller, AccountChange change, CancellationToken ct)
     {
