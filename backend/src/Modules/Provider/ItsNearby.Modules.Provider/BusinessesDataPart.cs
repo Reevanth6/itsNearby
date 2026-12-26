@@ -42,7 +42,8 @@ internal sealed class BusinessesDataPart(IPersonalBusinesses businesses, Private
     public async Task<object> ReadAsync(PersonalDataReader reader, CancellationToken ct)
     {
         var own = await businesses.OwnAsync(reader.Connection, reader.Transaction, reader.UserId, ct);
-        var ids = new { own = own.ToArray(), reader.UserId };
+        if (own.IsCut) reader.MarkShortened("businesses");
+        var ids = new { own = own.Ids.ToArray(), reader.UserId };
         var profiles = await reader.ListAsync<BusinessRow>("businesses", BusinessSql, ids, ct);
         var branches = (await BranchesAsync(reader, ids, ct)).ToLookup(branch => branch.Branch.BusinessId);
         var once = await reader.ListAsync<OnceAdded>("businesses.onceAdded", """
@@ -71,11 +72,10 @@ internal sealed class BusinessesDataPart(IPersonalBusinesses businesses, Private
             FROM provider.branch_special_hours day JOIN provider.branches branch ON branch.id = day.branch_id
             WHERE branch.business_id = ANY(@own) ORDER BY day.date_from DESC, day.id DESC
             """, ids, ct)).ToLookup(day => day.BranchId);
-        var inFile = new List<BranchInFile>();
-        foreach (var branch in branches)
-            inFile.Add(new BranchInFile(branch, await privateAddresses.ReadAsync(reader.Connection, branch.Id, ct),
-                contacts[branch.Id].ToList(), earlierPhones[branch.Id].ToList(), specialDays[branch.Id].ToList()));
-        return inFile;
+        var addresses = await privateAddresses.ReadAsync(reader.Connection, reader.Transaction,
+            branches.Select(branch => branch.Id).ToList(), ct);
+        return branches.Select(branch => new BranchInFile(branch, addresses.GetValueOrDefault(branch.Id),
+            contacts[branch.Id].ToList(), earlierPhones[branch.Id].ToList(), specialDays[branch.Id].ToList())).ToList();
     }
 
     private sealed record BusinessesSection(IReadOnlyList<BusinessInFile> Yours, IReadOnlyList<OnceAdded> OnceAdded);

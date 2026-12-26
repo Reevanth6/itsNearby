@@ -47,7 +47,10 @@ public sealed class PersonalDataReader(NpgsqlConnection connection, NpgsqlTransa
         var rows = (await Connection.QueryAsync<T>(new CommandDefinition($"{sql}\nLIMIT {MaxRows + 1}", parameters,
             Transaction, cancellationToken: ct))).AsList();
         if (rows.Count <= MaxRows) return rows;
-        _shortened.Add(list);
+        MarkShortened(list);
         return rows.GetRange(0, MaxRows);
     }
+
+    /// <summary>Names a list that a part itself had to cut; the file never drops anything in silence.</summary>
+    public void MarkShortened(string list) => _shortened.Add(list);
 }

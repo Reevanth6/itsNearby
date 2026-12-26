@@ -28,7 +28,7 @@ internal sealed class OffersDataPart(IPersonalBusinesses businesses) : IPersonal
                    offer.created_at AS createdAt, offer.removed_at AS removedAt
             FROM catalog.offers offer JOIN catalog.catalog_items item ON item.id = offer.catalog_item_id
             WHERE offer.business_id = ANY(@own) ORDER BY offer.created_at DESC, offer.id DESC
-            """, new { own = own.ToArray() }, ct);
+            """, new { own = own.Ids.ToArray() }, ct);
     }
 
     private sealed record OfferInFile

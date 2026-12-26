@@ -47,6 +47,21 @@ public sealed class DataFileBusinessTests(PostgresFixture database) : DataFileTe
     }
 
     [Fact]
+    public async Task Each_branch_has_its_own_private_address_or_none()
+    {
+        await using var host = Host();
+        var (shop, sibling) = await ManagedPairAsync(host);
+        await ExecuteAsync("DELETE FROM provider.branch_private_addresses WHERE branch_id = @sibling", new { sibling });
+
+        var file = await FileAsync(host, shop.Owner.UserId);
+
+        var branches = Only(file.GetProperty("businesses").GetProperty("yours")).GetProperty("branches")
+            .EnumerateArray().ToDictionary(branch => branch.GetProperty("branch").GetProperty("id").GetGuid(),
+                branch => branch.GetProperty("privateAddress").ValueKind);
+        Assert.Equal((JsonValueKind.Object, JsonValueKind.Null), (branches[shop.BranchId], branches[sibling]));
+    }
+
+    [Fact]
     public async Task Two_owners_each_get_the_business_and_neither_is_told_of_the_other()
     {
         await using var host = Host();
@@ -124,6 +139,31 @@ public sealed class DataFileBusinessTests(PostgresFixture database) : DataFileTe
 
         Assert.All(texts, text => Assert.DoesNotContain(OwnersNumber, text));
         Assert.All(texts, text => Assert.Contains("Meera Tailoring Works", text));
+    }
+
+    [Theory]
+    [InlineData(500, 0, false)]
+    [InlineData(501, 0, true)]
+    [InlineData(0, 500, false)]
+    [InlineData(0, 501, true)]
+    public async Task More_businesses_than_one_file_reads_are_said_to_be_cut(int roles, int drafts, bool isCut)
+    {
+        await using var host = Host();
+        var person = await host.SignInAsUserAsync();
+        await ExecuteAsync("""
+            INSERT INTO identity.role_assignments (id, user_id, role, business_id)
+            SELECT gen_random_uuid(), @UserId, 'OWNER', gen_random_uuid() FROM generate_series(1, @roles);
+            INSERT INTO provider.businesses (id, display_name, slug, source, primary_category_id, created_by)
+            SELECT gen_random_uuid(), 'Draft ' || number, 'cut-' || gen_random_uuid(), 'FIRST_PARTY', gen_random_uuid(),
+                   @UserId
+            FROM generate_series(1, @drafts) number;
+            """, new { person.UserId, roles, drafts });
+
+        var file = await FileAsync(host, person.UserId);
+        await ExecuteAsync("DELETE FROM provider.businesses WHERE created_by = @UserId", new { person.UserId });
+
+        Assert.Equal(isCut ? ["businesses"] : [],
+            file.GetProperty("shortened").EnumerateArray().Select(name => name.GetString()));
     }
 
     [Fact]

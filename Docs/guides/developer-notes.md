@@ -1956,7 +1956,9 @@ Remove a story's section once its items are done.
   verified or owns. Don't use `created_by` alone (S-4).
 - **A failed part shows only its section and the error's type and place** in `platform.jobs.last_error` and the log
   (`PersonalDataPartException`, S-10). To see more, run the part locally on a copy of the case; don't add the inner error.
-- **To do, after one release:** a migration that drops `identity.data_exports.content`, and `ClearContent` in `DataFileDownload` with
+- **Deploy the API before the worker with migration 0076:** an API of the release before answers 404 for a file the new worker
+  sealed, until it is replaced too (architect hook, 2026-12-26). No environment has a file yet.
+- **To do, after one release (ST-116):** a migration that drops `identity.data_exports.content`, and `ClearContent` in `DataFileDownload` with
   it. Until then a file of the release before is still served in the clear for its 7 days.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)

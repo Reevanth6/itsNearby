@@ -212,7 +212,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             scope.Transaction, cancellationToken: ct));
 
     internal static async Task<ClaimDto?> ReadAsync(NpgsqlConnection connection, Guid caller, Guid claimId,
-        ClaimReviewOptions review, CancellationToken ct)
+        ClaimReviewOptions review, CancellationToken ct, NpgsqlTransaction? transaction = null)
     {
         using var reader = await connection.QueryMultipleAsync(new CommandDefinition($"""
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.relationship,
@@ -246,7 +246,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             """, new
         {
             claimId, caller, appealWindowDays = review.AppealWindowDays, infoRequestDays = review.InfoRequestDays
-        }, cancellationToken: ct));
+        }, transaction, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
             .Select(row => new ClaimHistoryDto(row.Status, Utc(row.At))).ToList();

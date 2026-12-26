@@ -37,10 +37,12 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
             WHERE claim.claimant_user_id = @UserId ORDER BY evidence.created_at DESC, evidence.id DESC
             """, person, ct)).ToLookup(paper => paper.ClaimId);
 
+        // One read a claim: a person has three open at once (MaximumOpenClaims), so a handful in all.
         var inFile = new List<ClaimInFile>();
         foreach (var claim in claims)
         {
-            var page = (await ClaimService.ReadAsync(reader.Connection, reader.UserId, claim.ClaimId, review, ct))!;
+            var page = (await ClaimService.ReadAsync(reader.Connection, reader.UserId, claim.ClaimId, review, ct,
+                reader.Transaction))!;
             inFile.Add(new ClaimInFile(page.Target.Name, page.Target.BusinessId, page.ClaimType, page.Relationship,
                 page.Status, page.CreatedAt, claim.Note, page.DecisionReasonCode, page.DecisionNote,
                 page.InfoRequested, page.RespondBy, page.AppealBy, page.History, replies[claim.ClaimId].ToList(),

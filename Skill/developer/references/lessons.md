@@ -1622,3 +1622,9 @@ developer got wrong, and the check that would have caught it.
   in to call)*
 - **What one caller isn't given is null, not absent.** Check: before a rule reads a field, find who fills it and for whom.
   *(BUG-035: `PrimaryPhone` isn't read for a guest, so "has a phone" from it would have been no for every shop)*
+- **Every cap says when it cut something, not only the one you wrote for it.** Check: grep your diff for `LIMIT`, `Max` and
+  `Take`, and name for each the test that meets it and what the person is told. *(architect hook, ST-115 slice 1b, 2026-12-26: the
+  file named each list cut at 5,000 rows, while the 501st business vanished in silence)*
+- **A read of many things for one person is one query a kind, on the transaction it belongs to.** Check: look for an `await` inside
+  a `foreach` in your diff; join it into `= ANY(@ids)`, or write down why there are only a few. *(architect hook, ST-115 slice 1b:
+  one query for each branch's private address, without the job's transaction, while the job held the person's row)*
