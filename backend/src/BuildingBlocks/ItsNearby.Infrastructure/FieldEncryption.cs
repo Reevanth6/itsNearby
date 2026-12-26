@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace ItsNearby.Infrastructure;
 
@@ -33,6 +34,20 @@ public sealed class FieldEncryptionOptions
         if (!keys.ContainsKey(current))
             throw new InvalidOperationException($"{Section}:CurrentKeyVersion must name one of {Section}:Keys.");
         return new FieldEncryptionOptions { CurrentKeyVersion = current, Keys = keys };
+    }
+
+    /// <summary>
+    /// Local dev keys never run anywhere else (ARC-08.2; security scan 2026-12-26). A key is bytes, not text, so
+    /// <see cref="SecretRules.EnsureNotLocalDevelopment"/> can't read it: the marker is looked for in the bytes, of
+    /// every version, since an old version still opens old rows.
+    /// </summary>
+    public void EnsureNotLocalDevelopment(IHostEnvironment environment)
+    {
+        if (environment.IsDevelopment()) return;
+        var marker = Encoding.UTF8.GetBytes(SecretRules.LocalDevelopmentMarker);
+        if (Keys.Values.Any(key => key.AsSpan().StartsWith(marker)))
+            throw new InvalidOperationException(
+                $"Local development secrets are not allowed in {environment.EnvironmentName} (ARC-08.2).");
     }
 
     private static bool TryDecode(string? value, out byte[] bytes)
@@ -96,7 +111,23 @@ public static class FieldEncryptionRegistration
 {
     public static IServiceCollection AddFieldEncryptor(this IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddSingleton(new FieldEncryptor(FieldEncryptionOptions.From(configuration)));
+        var options = FieldEncryptionOptions.From(configuration);
+        services.TryAddSingleton(options);
+        services.TryAddSingleton(new FieldEncryptor(options));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, FieldEncryptionGuard>());
         return services;
     }
+}
+
+/// <summary>Stops startup when a local development key reaches any other environment (ARC-08.2).</summary>
+public sealed class FieldEncryptionGuard(IHostEnvironment environment, FieldEncryptionOptions options)
+    : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        options.EnsureNotLocalDevelopment(environment);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

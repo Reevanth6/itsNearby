@@ -495,6 +495,20 @@ itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
 
+**Signing out of every device needs a live session; `/health/ready` asks the database once a second** (security
+scan, 2026-12-26)
+- `POST /v1/auth/logout {"allDevices": true}` answers 401 `unauthenticated` when the caller's own session has
+  ended: an access token outlives its session by up to 15 minutes, and a removed session must not end the ones the
+  person kept. Signing out one's own ended session is still a quiet 204. A client that gets the 401 is signed out
+  already and only clears its own state.
+- `/health/ready` stays open and unlimited for the load balancer (BUG-003), so `DatabaseReadiness` shares one
+  database answer among all probes for 1 second, a failure too. A replica can therefore report `ready` or
+  `unavailable` up to a second late. The question belongs to no probe, so it takes no cancellation token: the
+  command timeout ends it.
+- The column encryption key has its own "no local dev secret outside Development" check
+  (`FieldEncryptionGuard`): a key is bytes, so `SecretRules` can't read it. It looks at every key version. A new
+  dev key must still start with the bytes `local-dev-`.
+
 **No request body is longer than 256 KiB** (`RequestBodyLimit`, NFR-08, security scan, 2026-12-26)
 - `Http:MaxRequestBodyBytes` (default 262144, from 1 KiB to 16 MiB) holds for every request, a guest's too: a
   longer declared length is refused before the endpoint runs, and a body with no declared length when the bytes
