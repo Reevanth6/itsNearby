@@ -137,6 +137,28 @@ public sealed class StaffReportTests(PostgresFixture database) : ReportTestBase(
     }
 
     [Fact]
+    public async Task The_history_is_in_the_order_it_was_written_even_within_one_moment()
+    {
+        await using var host = Host();
+        var staff = await new VerificationSteps(host, Database).StaffAsync();
+        var shop = await PublicBranchAsync(host);
+        await ReportedAsync(host, shop.BranchId);
+        var caseId = await CaseOfAsync(shop.BranchId);
+        // One report can write two entries at one moment, and their ids fall in either order.
+        await ExecuteAsync("""
+            INSERT INTO trust.report_case_events (id, case_id, kind, created_at)
+            VALUES (@last, @caseId, 'REOPENED', @at), (@first, @caseId, 'SHOP_ASKED', @at)
+            """, new { last = IdStarting("ffffffff"), first = IdStarting("00000000"), caseId, at = Later });
+
+        var history = (await StaffReadAsync(host, staff.Token, caseId)).GetProperty("history").EnumerateArray();
+
+        Assert.Equal(["SHOP_ASKED", "REOPENED", "SHOP_ASKED"],
+            history.Select(entry => entry.GetProperty("kind").GetString()!));
+    }
+
+    private static Guid IdStarting(string first) => Guid.Parse(first + Guid.NewGuid().ToString()[first.Length..]);
+
+    [Fact]
     public async Task Closing_a_case_is_audited_and_its_note_kept_encrypted()
     {
         await using var host = Host();

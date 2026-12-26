@@ -470,8 +470,9 @@ developer got wrong, and the check that would have caught it.
 - **A UUIDv7 id or `created_at` doesn't order the rows of one save.** Check: grep the diff for `ORDER BY id` and
   `ORDER BY created_at`; rows written in one transaction share `now()`, and `Guid.CreateVersion7()` is ordered only
   to the millisecond, so order by a column that says the order (a position, a kind's rank), and a test sends the
-  rows out of that order. *(CI on PR #130, ST-051 slice 3, 2026-12-17: contacts came back in a different order on
-  the runner; the local runs had passed by luck)*
+  rows out of that order. The self-check lists each added `ORDER BY` that ends in an id after a time. *(CI on PR #130,
+  ST-051 slice 3, 2026-12-17: contacts came back in a different order on the runner; the local runs had passed by luck;
+  again in ST-071, 2026-12-26: a report case's history, green on #226 and red on #227 with the same code)*
 - **Count an event once its transaction commits.** Check: for every metric recorded inside a `DbScope` or an
   open transaction, ask what the count says when the caller rolls back; record after `CommitAsync` (return what to
   count to the caller), and a test rolls one back and asserts no count. *(architect review of ST-082 slice 2,
