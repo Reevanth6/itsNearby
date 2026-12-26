@@ -1620,9 +1620,12 @@ developer got wrong, and the check that would have caught it.
   fields from the API's own test, and for each edge case of a shared answer compare what the web and Android say. *(architect
   hook, ST-114, 2026-12-26: a PG with no locality said "Call for the address" on Android and nothing on the web, and the
   Android test gave it a radius that the API leaves out; without one it said nothing there too)*
-- **Every `??`, `?.` and `is null` you add names the test that takes it.** Check: before the long coverage run, grep the diff for
-  them, and collect coverage of the unit tests alone (two minutes) to see each changed file's branches. *(ST-114, 2026-12-26: the
-  full gate, 1 h 10 min, failed on one `?? []` in `RentalRules.PeriodsOf`)*
+- **Every `??`, `?.` and `is null` you add names the test that takes it.** So do a comparison with a nullable value and an
+  `is { … }` on something that is never null: each hides a null branch. Check: before the long coverage run, run the change's
+  tests with coverage, then `python Skill/developer/scripts/uncovered-branches.py`, which lists every branch of the changed
+  files that they don't take. *(ST-114, 2026-12-26: the full gate, 1 h 10 min, failed on one `?? []` in
+  `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
+  cut its list with `head`)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the

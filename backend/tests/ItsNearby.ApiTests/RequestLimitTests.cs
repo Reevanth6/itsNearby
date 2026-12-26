@@ -166,8 +166,8 @@ public sealed class RequestLimitTests
 
         Assert.Equal(
             [
-                // Staff only, behind the second factor; branch-contacts shows shops' numbers to be checked, and a report
-                // shows what people said, never who said it (ST-071).
+                // Staff only, behind the second factor; branch-contacts shows shops' numbers to be checked, and a
+                // report shows what people said, never who said it (ST-071).
                 "/v1/admin/branch-contacts",
                 "/v1/admin/branch-contacts/{branchId:guid}",
                 "/v1/admin/branch-locations",
@@ -195,7 +195,8 @@ public sealed class RequestLimitTests
                 "/v1/me/search-history/settings",
                 "/v1/me/sessions",
                 "/v1/media/{mediaId:guid}",
-                // The businesses, branches, offers and claims of the person's own, and what is said to be wrong with them.
+                // The businesses, branches, offers and claims of the person's own, and what is reported as wrong
+                // with them.
                 "/v1/provider/branches/{branchId:guid}",
                 "/v1/provider/branches/{branchId:guid}/offers",
                 "/v1/provider/branches/{branchId:guid}/public-preview",
