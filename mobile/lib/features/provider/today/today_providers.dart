@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
+import '../../../core/provider/shop_report.dart';
 import '../../../core/session.dart';
 
 /// The signed-in account; every provider read below depends on it, so another account (or a
@@ -42,6 +43,15 @@ final branchesProvider = FutureProvider.autoDispose.family<List<BranchSummary>, 
 ) {
   ref.watch(providerAccountProvider);
   return ref.watch(providerApiProvider).branches(query.businessId, query.languageCode);
+});
+
+/// What customers say is wrong with a business (ST-071).
+final shopReportsProvider = FutureProvider.autoDispose.family<List<ShopReport>, String>((
+  ref,
+  businessId,
+) {
+  ref.watch(providerAccountProvider);
+  return ref.watch(providerApiProvider).shopReports(businessId);
 });
 
 /// SCR-MP-04's read of one branch (design §9.2 item 4).

@@ -864,6 +864,9 @@ Remove a story's section once its items are done.
 - **Staff routes about a business check `IBusinessParties`,** in the list, the count and the case itself (J10).
 - **The room for the fixed call bar is on `main`,** not on the profile, as the report link comes after it (`profile.css`). Whatever
   is added last on those pages is checked against the bar by `offer-page.spec.ts` and `profile-offers.spec.ts`.
+- **On Android each purpose has its own device id** (`SecureDeviceId`, a key each): `itsnearby.deviceId` for signing in,
+  `itsnearby.reportDeviceId` for reports. `ReportApi` calls `dioProvider`, which sends no token; don't move it to the session.
+- Android's words are the web's: change both, `copy-report.ts` and the two `.arb` files.
 - A staff table that reads as cards on a phone has the class `report-table`, `data-label` on each cell and explicit roles.
 
 ### ST-114 PGs and places to stay (DEC-091, 2026-12-26)

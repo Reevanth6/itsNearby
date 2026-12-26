@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/profile/public_branch.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../report/report_screen.dart';
 import 'hours_text.dart';
 import 'profile_hours_section.dart';
 
@@ -51,6 +52,8 @@ class ProfileView extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(description)),
         _Location(branch: branch),
         ProfileHoursSection(hours: branch.hours),
+        const SizedBox(height: 12),
+        _ReportLink(branch: branch),
       ],
     );
   }
@@ -64,6 +67,26 @@ class ProfileView extends StatelessWidget {
       LiveStatusValue.unavailable => strings.liveUnavailable,
     };
   }
+}
+
+/// "Report wrong info", quietly at the end of the page (ST-071, DEC-093).
+class _ReportLink extends StatelessWidget {
+  const _ReportLink({required this.branch});
+
+  final PublicBranch branch;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: TextButton.icon(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      onPressed: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => ReportScreen(branch: branch))),
+      icon: const Icon(Icons.flag_outlined),
+      label: Text(AppLocalizations.of(context).reportLink),
+    ),
+  );
 }
 
 /// The branch's and the business's names in the app's language (UX-I18N-03): Kannada when given.

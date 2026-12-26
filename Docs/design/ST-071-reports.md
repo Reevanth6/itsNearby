@@ -100,7 +100,8 @@ twenty people don't make twenty rows of work. Two things are stored, and no job 
 ## 6. Screens
 
 As approved (DEC-093), in `web/src/app/[locale]/b/…/report`, the owner's overview ("Needs your attention") and `/admin/reports`.
-Android: the link and the form on a shop's page, and the owner's rows in provider mode, in a second pull request.
+Android: the link and the form on a shop's page, and the owner's rows in Today, with the opening hours changed in the app and the
+rest on the web. It has no page of an item yet (ST-066 s3), so none is reported there.
 
 ## 7. Observability
 
