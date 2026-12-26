@@ -44,6 +44,7 @@ internal static class SearchCards
             DistanceKm = distanceKm is { } kilometres ? Math.Round(kilometres, DistanceDecimals) : null,
             CoversYourArea = distanceKm is null && candidate.CoversOrigin ? true : null,
             Categories = CategoriesOf(candidate, context),
+            IsStay = IsStay(candidate, context.Vocabulary) ? true : null,
             IsVerifiedProvider = candidate.IsVerifiedProvider,
             ManagementStatus = candidate.ManagementStatus,
             Rating = candidate.ReviewCount > 0 && candidate.RatingAvg is { } average
@@ -156,7 +157,15 @@ internal static class SearchCards
 
     private static CardRental RentalOf(RentalCard rental) =>
         new(rental.Availability.State, rental.Availability.AvailableFrom, rental.Availability.ConfirmedAt,
-            rental.Minimum, rental.MinimumPeriod, rental.Papers);
+            rental.Minimum, rental.MinimumPeriod, rental.Papers)
+        {
+            Stay = rental.Stay is { } stay ? new CardStay(stay.For, stay.Included) : null
+        };
+
+    /// <summary>By the document's first category, the business's primary one or the offer's own.</summary>
+    private static bool IsStay(SearchCandidate candidate, QueryVocabulary vocabulary) =>
+        candidate.CategoryIds is [var first, ..] && vocabulary.CategoriesById.TryGetValue(first, out var category)
+        && category.IsStay;
 
     /// <summary>
     /// A QUOTE has no number at all (01 §5.2); the other types take the page's price details when the document still

@@ -1599,6 +1599,24 @@ developer got wrong, and the check that would have caught it.
 - **What customers see is on the web and on Android.** Check: before a story moves to IN_TEST, name for each of its screens
   where Android shows it, or write in the backlog row what is left. *(ST-112, 2026-12-25: #218 changed the web's cards only
   and said IN_TEST; Android showed a scooter's rent as "₹400")*
+- **A fact taken out of one place must be shown in another.** Check: for each stored fact a customer page filters out of its plain
+  details, name where the page says it, whatever the owner typed elsewhere. *(ST-114, 2026-12-26: how many share a room was
+  only in its suggested name, so "Corner room" said nothing; found on reading the page's test, not by a failure)*
+- **Hiding a field hides what it was the way out of.** Check: when a form stops drawing a field, read each refusal that names it,
+  and what a saved value of it does on the next save. *(ST-114: with no brand or model, "change the brand, model or details" was
+  no help to a second "Double sharing room", and an edit would have rewritten the item)*
+- **A `beforeEach` that returns something hands it to Vitest as the clean-up.** Check: braces round a mock's reset or set-up, never
+  `beforeEach(() => mock.mockReset())`. *(ST-114: the mock was then called after the test, and one that never answers hung it)*
+- **A test's example must be able to show the fault.** Check: a test that something is not drawn uses data the page would draw
+  otherwise. *(ST-114's break-checks: a fact of the wrong kind was dropped in any case; `as never` on a mocked refusal hid that its
+  field was called `fields`, not `problems`)*
+- **A client's test uses an answer the API can send, and both clients are tested with the same one.** Check: take the fixture's
+  fields from the API's own test, and for each edge case of a shared answer compare what the web and Android say. *(architect
+  hook, ST-114, 2026-12-26: a PG with no locality said "Call for the address" on Android and nothing on the web, and the
+  Android test gave it a radius that the API leaves out; without one it said nothing there too)*
+- **Every `??`, `?.` and `is null` you add names the test that takes it.** Check: before the long coverage run, grep the diff for
+  them, and collect coverage of the unit tests alone (two minutes) to see each changed file's branches. *(ST-114, 2026-12-26: the
+  full gate, 1 h 10 min, failed on one `?? []` in `RentalRules.PeriodsOf`)*
 - **A new state of a thing is walked through every page that shows it.** Check: open each page and card for it as a guest and signed
   in, on the real stack, before the pull request. *(BUG-035: a shop without a phone, new with BUG-032, still asked guests to sign
   in to call)*

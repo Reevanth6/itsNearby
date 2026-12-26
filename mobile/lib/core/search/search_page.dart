@@ -4,7 +4,7 @@ import 'card_rental.dart';
 import 'search_values.dart';
 
 export 'card_contact.dart' show CardContact;
-export 'card_rental.dart' show CardRental, RentalPaper, RentalPeriod, RentalState;
+export 'card_rental.dart' hide cardRentalOf;
 export 'search_values.dart';
 
 // What the results screen shows of an API-20.1 answer (03 §4.7), checked field by field before
@@ -72,6 +72,7 @@ class ResultCard {
     this.distanceKm,
     this.isLocationApproximate = false,
     this.coversYourArea = false,
+    this.isStay = false,
     this.price,
     this.stock,
     this.rental,
@@ -99,6 +100,9 @@ class ResultCard {
 
   /// A service area covers the origin: "Serves your area" in place of a distance.
   final bool coversYourArea;
+
+  /// A PG, hostel or service apartment (ST-114): with no distance, to call for its address.
+  final bool isStay;
   final List<CardCategory> categories;
   final CardPrice? price;
   final CardStock? stock;
@@ -255,6 +259,7 @@ ResultCard? _cardOf(Object? value) {
     distanceKm: distanceKm,
     isLocationApproximate: distanceKm != null && value['isLocationApproximate'] == true,
     coversYourArea: value['coversYourArea'] == true,
+    isStay: value['isStay'] == true,
     categories: [
       for (final category in value['categories'] as List<dynamic>)
         CardCategory(id: category['id'] as String, name: category['name'] as String),
@@ -286,6 +291,7 @@ ResultCard _withoutOfferDetails(ResultCard card) {
     distanceKm: card.distanceKm,
     isLocationApproximate: card.isLocationApproximate,
     coversYourArea: card.coversYourArea,
+    isStay: card.isStay,
     categories: card.categories,
     disclaimer: card.disclaimer,
     isVerifiedProvider: card.isVerifiedProvider,

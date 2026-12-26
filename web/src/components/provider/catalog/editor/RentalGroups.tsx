@@ -2,11 +2,13 @@
 
 import { BRAND_NAME } from "@/lib/brand";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
-import { RENT_PERIODS, RENTAL_PAPERS, RENTAL_TERMS, type RentPeriod } from "@/lib/rental";
+import { RENTAL_PAPERS, RENTAL_TERMS, rentPeriodsOf, type RentPeriod } from "@/lib/rental";
+import { isStayCategory } from "@/lib/stay";
 import { CheckField, Group, RadioGroup, SelectField, TextField } from "./fields";
 import { frameOf, type PartProps } from "./form-parts";
 import { attributeInputId } from "./offer-errors";
 import { Preview } from "./PriceGroup";
+import { asksWhoStays } from "./StayGroups";
 import "./rental.css";
 
 // A rental's own groups (ST-110; design Docs/design/ST-110-rental-offers.md §3; DEC-085), in a
@@ -20,11 +22,14 @@ export function RentGroup(props: PartProps) {
   const { locale, draft, update } = props;
   const isCreating = props.edit === undefined;
   return (
-    <Group legend={tp(locale, "wp.rental.legend")} header={props.edit?.headerOf("price")}>
+    <Group
+      legend={tp(locale, asksWhoStays(props) ? "wp.stay.rent" : "wp.rental.legend")}
+      header={props.edit?.headerOf("price")}
+    >
       <div className="rent-periods">
         <RadioGroup
           {...frameOf(props, "priceUnit", "wp.rental.per", { isRequired: true })}
-          options={RENT_PERIODS.map((period) => ({
+          options={rentPeriodsOf(props.category).map((period) => ({
             value: period,
             label: tp(locale, `wp.rental.per.${period}`),
           }))}
@@ -58,8 +63,9 @@ export function RentGroup(props: PartProps) {
 
 /** On edit only: the shortest rental and the deposit, under the stamp of the service's details. */
 export function RentalTermsGroup(props: PartProps) {
+  const legend = isStayCategory(props.category) ? "wp.stay.terms" : "wp.rental.terms";
   return (
-    <Group legend={tp(props.locale, "wp.rental.terms")} header={props.edit?.headerOf("details")}>
+    <Group legend={tp(props.locale, legend)} header={props.edit?.headerOf("details")}>
       <Terms {...props} />
     </Group>
   );
@@ -74,7 +80,11 @@ function Terms(props: PartProps) {
     <>
       <div className="shortest-rental">
         <TextField
-          {...termOf(props, "minimum", "wp.rental.minimum")}
+          {...termOf(
+            props,
+            "minimum",
+            isStayCategory(category) ? "wp.stay.minimum" : "wp.rental.minimum",
+          )}
           {...valueOf(props, "minimum")}
           inputMode="numeric"
         />
@@ -98,10 +108,14 @@ function Terms(props: PartProps) {
 }
 
 export function BringGroup(props: PartProps) {
-  const { locale } = props;
+  const { locale, category } = props;
+  const isAsked = (key: string) => category.attributes.some((attribute) => attribute.key === key);
   return (
-    <Group legend={tp(locale, "wp.rental.bringLegend")}>
-      {RENTAL_PAPERS.map((paper) => {
+    <Group
+      legend={tp(locale, isStayCategory(category) ? "wp.stay.bring" : "wp.rental.bringLegend")}
+    >
+      {/* A PG asks for no driving licence. */}
+      {RENTAL_PAPERS.filter((paper) => isAsked(RENTAL_TERMS[paper])).map((paper) => {
         const { value, onChange } = valueOf(props, paper);
         return (
           <CheckField

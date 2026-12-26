@@ -59,8 +59,8 @@ public sealed class TaxonomySnapshot
             .ToDictionary(policy => (policy.CategoryId.GetValueOrDefault(), policy.Field), policy => policy.FreshFor);
         defaultFreshness = DefaultFreshness(rows.FreshnessPolicies.Where(policy => policy.CategoryId is null));
         Localities = new LocalityIndex(rows.Localities, misspellingThreshold);
-        SearchVocabulary = SearchVocabularyBuilder.Build(visible.Values, aliasesByCategory, rows, FreshnessOf,
-            defaultFreshness);
+        SearchVocabulary = SearchVocabularyBuilder.Build(visible.Values, aliasesByCategory, rows,
+            new SearchVocabularyBuilder.InheritedFacts(FreshnessOf, AttributesOf), defaultFreshness);
     }
 
     /// <summary>Locality search (API-20.7).</summary>

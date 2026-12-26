@@ -10,6 +10,7 @@ import { descriptionOf, detailPriceWords, isForSale } from "@/lib/offer-facts";
 import { isBusinessClosed, type PublicBranch } from "@/lib/profile-api";
 import { isRentalCategory, isRentalTerm } from "@/lib/rental";
 import { dateText, stockConfirmedText, stockText } from "@/lib/result-text";
+import { guestsText, isStayFact } from "@/lib/stay";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 import { OfferBatches, OfferDetails } from "./OfferDetails";
@@ -35,8 +36,11 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
   const description = descriptionOf(offer, locale);
   // "Call to join" is no use for a closed business, whose calls are off (W2-U3).
   const hasBatches = offer.batches.length > 0 && isForSale(branch);
-  const terms = [...offer.attributes].filter(([key]) => isRentalTerm(key));
-  const details = new Map([...offer.attributes].filter(([key]) => !isRentalTerm(key)));
+  // A room's facts (ST-114) are drawn with its terms, and who can stay under its name.
+  const isTerm = (key: string) => isRentalTerm(key) || isStayFact(key);
+  const terms = [...offer.attributes].filter(([key]) => isTerm(key));
+  const details = new Map([...offer.attributes].filter(([key]) => !isTerm(key)));
+  const guests = offer.stay === null ? null : guestsText(locale, offer.stay);
   // The category says it; without it (it couldn't be read), any of the terms does.
   const isRental = category === null ? terms.length > 0 : isRentalCategory(category);
   // The terms are of a sale that a closed business no longer makes, as its price is.
@@ -54,6 +58,7 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
           </p>
         )}
         {category !== null && <p className="muted">{category.name}</p>}
+        {guests !== null && <p className="state guests">{guests}</p>}
       </header>
       <StatusBanner locale={locale} status={branch.operationalStatus} />
       {branch.managementStatus === "UNMANAGED" && (
@@ -65,7 +70,7 @@ export function OfferView({ locale, offer, branch, category, now, actions }: Off
       )}
       {hasTerms && (
         <>
-          <RentalTerms locale={locale} attributes={offer.attributes} />
+          <RentalTerms locale={locale} attributes={offer.attributes} stay={offer.stay} />
           {confirmed}
         </>
       )}
@@ -98,6 +103,7 @@ function Price({ locale, offer, now }: Shown) {
         price={offer.price}
         locale={locale}
         now={now}
+        isPerPerson={offer.stay !== null && offer.stay.guests !== null}
       />
       {offer.stock !== null && stock !== null && (
         <StockFact text={stock} stock={offer.stock} locale={locale} now={now} />
@@ -117,11 +123,12 @@ function Seller({
   isRental,
 }: Omit<Shown, "now"> & { branch: PublicBranch; isRental: boolean }) {
   const { name, localityName, isVerifiedProvider } = offer.branch;
-  const heading = offer.serviceDetails === null ? "offer.soldBy" : "offer.providedBy";
+  const seller = offer.serviceDetails === null ? "offer.soldBy" : "offer.providedBy";
+  const heading = offer.stay !== null ? "stay.runBy" : isRental ? "offer.rentedBy" : seller;
   const isUnmanaged = branch.managementStatus === "UNMANAGED";
   return (
     <section>
-      <h2>{t(locale, isRental ? "offer.rentedBy" : heading)}</h2>
+      <h2>{t(locale, heading)}</h2>
       <p>
         <Link href={profilePath(locale, branch.id, branch.slug)} className="offers-see-all">
           <bdi>{name}</bdi>

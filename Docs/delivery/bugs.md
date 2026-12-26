@@ -147,7 +147,7 @@ Severity: S3        Status: FIXED        Story: ST-042
 - **Expected:** No call is offered, as the shop has no number.
 - **Actual:** The page and the search card offer "Sign in to call"; only after signing in does the page say that there is no number. A guest's answer never says whether a number exists, and until BUG-032 every published shop had one. Hiding the button on every unmanaged shop would be wrong: a listing we seeded can have a number.
 - **Found:** 2026-12-25, real local stack (developer, checking BUG-032)
-- **Fix:** PR #224: the profile and the search card say whether there is a phone (`hasPhone`), never which; the web offers a guest "Sign in to call" only then. The app still draws both buttons: before its own launch (developer notes, ST-043).
+- **Fix:** PR #224: the profile and the search card say whether there is a phone (`hasPhone`), never which; the web offers a guest "Sign in to call" only then, and a PG without a number no longer says "Call for the address". The app still draws both buttons: before its own launch (developer notes, ST-043).
 - **Regression test:** web `ContactActions.test.tsx`, `CardActions.test.tsx`, both page tests (BUG-035); `IntegrationTests/ProfileContactTests`, `SearchCardPrivacyTests`, `OwnerlessBusinessTests`
 
 ### BUG-032: A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over

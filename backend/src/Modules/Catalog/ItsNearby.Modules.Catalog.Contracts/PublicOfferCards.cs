@@ -46,6 +46,10 @@ public sealed record OfferCard(
     /// <summary>Whether a rental can be had now (ST-111, ST-112); absent outside the rental categories.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RentalAvailabilityDto? Availability { get; init; }
+
+    /// <summary>Who can stay and what is included, of a room (ST-114); absent outside the stays.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StayDto? Stay { get; init; }
 }
 
 /// <summary>

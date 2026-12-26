@@ -8,6 +8,7 @@ import { tp } from "@/lib/copy-provider";
 import type { Choice } from "@/lib/location";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { useProviderLocale } from "../ProviderLocale";
+import { useBusiness } from "../useProviderBusiness";
 import {
   areaLocalityOf,
   areaProblems,
@@ -24,6 +25,7 @@ import {
 import { BranchRefusalLine } from "./BranchRefusalLine";
 import { SectionForm, type SectionProps } from "./BranchSections";
 import { TextInput } from "./TextInput";
+import { useIsStay } from "./use-is-stay";
 import { useBranchSection } from "./useBranchSection";
 
 // Where a service-area or hybrid branch works (ST-053 slice c2; AC-c5; design §33.3, §33.10 item
@@ -33,6 +35,8 @@ import { useBranchSection } from "./useBranchSection";
 export function ServiceAreaSection(props: SectionProps) {
   const { locale } = useProviderLocale();
   const { branch } = props;
+  // A PG that shows only its area doesn't go to work there: it is where people find it (ST-114).
+  const isStay = useIsStay(useBusiness().business.primaryCategoryId);
   const [isTrimmed, setIsTrimmed] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const section = useBranchSection<AreaValues, ServiceAreasAnswer>({
@@ -64,8 +68,18 @@ export function ServiceAreaSection(props: SectionProps) {
   const min = minRadiusKmOf(branch.locationType);
   const isListing = hasLocalities(branch);
   return (
-    <SectionForm id="branch-area" title="wp.area.title" section={section} onSave={save}>
-      <p>{tp(locale, isListing ? "wp.area.hint" : "wp.area.hintDistance")}</p>
+    <SectionForm
+      id="branch-area"
+      title={isStay ? "wp.stay.area.title" : "wp.area.title"}
+      section={section}
+      onSave={save}
+    >
+      <p>
+        {tp(
+          locale,
+          isStay ? "wp.stay.area.hint" : isListing ? "wp.area.hint" : "wp.area.hintDistance",
+        )}
+      </p>
       <SavedAreas branch={branch} />
       <TextInput
         label="wp.area.radius"

@@ -25,7 +25,18 @@ public sealed record RentalQuestion(Guid OfferId, IReadOnlyList<Guid> CategoryId
 /// <param name="MinimumPeriod">HOUR, DAY, WEEK or MONTH.</param>
 /// <param name="Papers">Of DRIVING_LICENCE, ID_PROOF and ADDRESS_PROOF, in that order.</param>
 public sealed record RentalCard(RentalAvailabilityDto Availability, int? Minimum, string? MinimumPeriod,
-    IReadOnlyList<string> Papers);
+    IReadOnlyList<string> Papers)
+{
+    /// <summary>For a room in a PG, hostel or service apartment (ST-114); else null.</summary>
+    public StayDto? Stay { get; init; }
+}
+
+/// <summary>A kind of room (ST-114): who can stay, and what the rent includes.</summary>
+/// <param name="For">WOMEN, MEN or ANYONE; null where the owner isn't asked (service apartments).</param>
+/// <param name="Included">Of FOOD, WIFI, AC, ATTACHED_BATHROOM, LAUNDRY and HOUSEKEEPING, in that order.</param>
+public sealed record StayDto(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? For,
+    IReadOnlyList<string> Included);
 
 /// <summary>A rental's availability in an answer: guests and owners read the same state.</summary>
 /// <param name="State">AVAILABLE, FROM_DATE, UNAVAILABLE, DUE_BACK or NOT_CONFIRMED (DEC-086).</param>

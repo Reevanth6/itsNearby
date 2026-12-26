@@ -34,10 +34,22 @@ String _dayText(String localeName, String date, DateTime now) {
       : DateFormat('d MMM y', localeName).format(day);
 }
 
-/// "At least 1 day · Bring a driving licence and ID proof"; null when its shop asks for neither.
+/// "Women only" (ST-114); null for anything but a PG's room.
+String? stayGuestsText(AppLocalizations strings, CardRental rental) =>
+    switch (rental.stay?.guests) {
+      StayGuests.women => strings.stayWomen,
+      StayGuests.men => strings.stayMen,
+      StayGuests.anyone => strings.stayAnyone,
+      null => null,
+    };
+
+/// "At least 1 day · Bring a driving licence and ID proof", after what a room's rent includes
+/// (ST-114); null when there is nothing to say.
 String? rentalAsksText(AppLocalizations strings, CardRental rental) {
   final shortest = rental.shortest;
+  final included = rental.stay?.included ?? const [];
   final asks = [
+    if (included.isNotEmpty) _includedText(strings, included),
     if (shortest != null) strings.cardRentalAtLeast(_timeText(strings, shortest)),
     if (rental.papers.isNotEmpty) strings.cardRentalBring(_papersText(strings, rental.papers)),
   ];
@@ -53,15 +65,33 @@ String _timeText(AppLocalizations strings, ({int count, RentalPeriod period}) ti
     };
 
 /// "a driving licence, ID proof and address proof".
-String _papersText(AppLocalizations strings, List<RentalPaper> papers) {
-  final names = [
-    for (final paper in papers)
-      switch (paper) {
-        RentalPaper.drivingLicence => strings.rentalDrivingLicence,
-        RentalPaper.idProof => strings.rentalIdProof,
-        RentalPaper.addressProof => strings.rentalAddressProof,
+String _papersText(AppLocalizations strings, List<RentalPaper> papers) => _listText(strings, [
+  for (final paper in papers)
+    switch (paper) {
+      RentalPaper.drivingLicence => strings.rentalDrivingLicence,
+      RentalPaper.idProof => strings.rentalIdProof,
+      RentalPaper.addressProof => strings.rentalAddressProof,
+    },
+]);
+
+/// "Food, Wi-Fi and attached bathroom".
+String _includedText(AppLocalizations strings, List<StayInclusion> included) {
+  final text = _listText(strings, [
+    for (final inclusion in included)
+      switch (inclusion) {
+        StayInclusion.food => strings.stayFood,
+        StayInclusion.wifi => strings.stayWifi,
+        StayInclusion.ac => strings.stayAc,
+        StayInclusion.attachedBathroom => strings.stayAttachedBathroom,
+        StayInclusion.laundry => strings.stayLaundry,
+        StayInclusion.housekeeping => strings.stayHousekeeping,
       },
-  ];
+  ]);
+  return '${text[0].toUpperCase()}${text.substring(1)}';
+}
+
+/// "A", "A and B", "A, B and C".
+String _listText(AppLocalizations strings, List<String> names) {
   if (names.length == 1) return names.single;
   return strings.listAnd(names.take(names.length - 1).join(', '), names.last);
 }

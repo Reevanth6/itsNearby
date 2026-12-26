@@ -97,6 +97,55 @@ const term = (
   choices,
 });
 
+/** ST-114: a PG's room types, as migration 0074 defines them. */
+export function aPgCategory(overrides: Partial<OfferCategory> = {}): OfferCategory {
+  const choices = (...values: [string, string][]) =>
+    values.map(([value, label]) => ({ value, label }));
+  return aCategory({
+    id: "category-pg",
+    name: "PG, hostels & co-living",
+    kind: "SERVICE",
+    path: ["PG, hostels & co-living"],
+    rules: { ...productRules, allowedPriceTypes: ["FIXED", "STARTING_AT"], isStockTracked: false },
+    attributes: [
+      term("rental_address_proof", "BOOLEAN", "Address proof"),
+      term("rental_bring", "TEXT", "Anything else to bring"),
+      term("rental_deposit", "TEXT", "Deposit"),
+      term("rental_id_proof", "BOOLEAN", "ID proof"),
+      term("rental_min", "NUMBER", "Shortest stay"),
+      term(
+        "rental_min_period",
+        "ENUM",
+        "Shortest stay, counted in",
+        choices(["DAY", "Days"], ["WEEK", "Weeks"], ["MONTH", "Months"]),
+      ),
+      term("stay_ac", "BOOLEAN", "AC"),
+      term("stay_attached_bathroom", "BOOLEAN", "Attached bathroom"),
+      term("stay_food", "BOOLEAN", "Food"),
+      {
+        ...term(
+          "stay_for",
+          "ENUM",
+          "Who can stay",
+          choices(["WOMEN", "Women"], ["MEN", "Men"], ["ANYONE", "Anyone"]),
+        ),
+        isRequired: true,
+      },
+      term("stay_housekeeping", "BOOLEAN", "Housekeeping"),
+      term("stay_laundry", "BOOLEAN", "Laundry"),
+      {
+        ...term("stay_sharing", "ENUM", "Sharing", [
+          ...choices(["SINGLE", "Single"], ["DOUBLE", "Double"], ["TRIPLE", "Triple"]),
+          { value: "FOUR_OR_MORE", label: null },
+        ]),
+        isRequired: true,
+      },
+      term("stay_wifi", "BOOLEAN", "Wi-Fi"),
+    ],
+    ...overrides,
+  });
+}
+
 /** Self-drive rentals as migration 0070 leaves it, in the API's key order (ST-110). */
 export function aRentalCategory(overrides: Partial<OfferCategory> = {}): OfferCategory {
   return aCategory({

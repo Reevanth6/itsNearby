@@ -175,6 +175,7 @@ class PublicBranch {
     this.place,
     this.serviceArea,
     this.liveStatus,
+    this.isStay = false,
   });
 
   final String id;
@@ -190,6 +191,9 @@ class PublicBranch {
   final LocationType locationType;
   final PublicPlace? place;
   final ServiceArea? serviceArea;
+
+  /// A PG, hostel or service apartment (ST-114): an area-only one is where people live.
+  final bool isStay;
 
   /// Empty unless [isContactAvailable] (ADR-12, API-21.0).
   final List<PublicContact> contacts;

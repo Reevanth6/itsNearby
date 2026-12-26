@@ -32,6 +32,7 @@ describe("the offers of an answer", () => {
         stock: { status: "IN_STOCK", confirmedAt: "2026-12-13T08:00:00Z", freshness: "FRESH" },
         validUntil: "2026-12-31T18:29:59Z",
         availability: null,
+        stay: null,
       },
     ]);
   });
@@ -50,6 +51,7 @@ describe("the offers of an answer", () => {
         stock: null,
         validUntil: null,
         availability: null,
+        stay: null,
       },
     ]);
   });

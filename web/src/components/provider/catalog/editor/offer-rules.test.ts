@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { aCategory, aDraft, aRentalCategory, aServiceCategory, sweep } from "./editor-fixtures";
+import {
+  aCategory,
+  aDraft,
+  aPgCategory,
+  aRentalCategory,
+  aServiceCategory,
+  sweep,
+} from "./editor-fixtures";
 import { isoDayOf } from "./offer-batches";
 import {
   closedReasonOf,
@@ -114,6 +121,24 @@ describe("withCategory (D-E2-6, E2-UX2)", () => {
     expect(change.draft.priceType).toBeNull();
     expect(change.draft.batches).toEqual([]);
   });
+
+  it.each([{ brand: "Usha" }, { model: "Striker" }])(
+    "clears %j for a room, which has neither, and brings it back (ST-114)",
+    (typed) => {
+      const plain = { stockStatus: "", stockQuantity: "", attributes: new Map() };
+      const draft = aDraft({ brand: "", model: "", ...plain, ...typed });
+
+      const change = withCategory(draft, "PRODUCT", aPgCategory(), undefined);
+
+      expect(change.cleared).toContain("brand");
+      expect(change.draft).toMatchObject({ brand: "", model: "" });
+      expect(withCategory(change.draft, "SERVICE", yoga, draft).draft).toMatchObject(typed);
+      const empty = aDraft({ brand: "", model: "", ...plain });
+      expect(withCategory(empty, "PRODUCT", aPgCategory(), undefined).cleared).not.toContain(
+        "brand",
+      );
+    },
+  );
 
   it("says nothing was cleared when nothing was there", () => {
     const draft = aDraft({ stockStatus: "", attributes: new Map([["fabric", ""]]) });

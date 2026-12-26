@@ -108,7 +108,7 @@ Travel agents & tour operators · Taxi & cab operators · Tempo & goods transpor
 Day care & crèche ⚠️ · Babysitters & nannies ⚠️ · Elder care & attendants ⚠️ · Maids & housekeeping ⚠️ · Cooks ⚠️ · Personal drivers ⚠️. *R0: registered agencies only; individuals from R1 with ID verification (§5 Q6).*
 
 ### 3.22 PGs, stays & rentals (ಪಿಜಿ, ವಸತಿ ಮತ್ತು ಬಾಡಿಗೆ)
-PG & hostels ⚠️ · Service apartments & guest houses · Co-working spaces · Storage & warehousing · Event equipment rental
+PG, hostels & co-living ⚠️ · Service apartments & guest houses · Co-working spaces · Storage & warehousing · Event equipment rental
 
 ### 3.23 Garden, plants & agriculture (ತೋಟ, ಸಸ್ಯ ಮತ್ತು ಕೃಷಿ)
 Plant nurseries · Garden tools & pots · Seeds & fertilisers · Terrace gardening services (SA) · Agricultural equipment & supplies
@@ -139,7 +139,7 @@ Liquor sale · Tobacco & vape · Firearms & weapons · Adult services · Gamblin
 | Q2 | Doctors, clinics, hospitals, AYUSH | Verification **requires a medical registration number** (NMC/KMC/state AYUSH council). Consultation fees only as STARTING_AT. Reviews use service dimensions only (waiting time, staff behaviour, cleanliness); review text making medical-outcome claims is rejected by moderation. |
 | Q3 | Pharmacies | Listed as a business with hours and contact. General products (OTC, personal care) may be listed. **No per-medicine stock or prices for prescription drugs.** |
 | Q4 | Lawyers, advocates, notary | **Directory entry only:** name, categories, area, hours, phone. No prices, promotions, ratings or reviews, and they are excluded from the coverage-specificity bonus and "Nearby" home highlights. |
-| Q5 | Real-estate agents; PGs & hostels | Agents need a **RERA registration number** for verification. PGs/hostels are listed as businesses only, with no individual room or property listings. |
+| Q5 | Real-estate agents; PGs & hostels | Agents need a **RERA registration number** for verification. PGs/hostels are listed as businesses only, with no individual room or property listings. *(ST-114, DEC-091:)* a PG, hostel or co-living business lists each **kind of room** once, with the rent for one person, the sharing and who can stay. A room for **women only** is taken only in a branch that shows its area and never its address (LOC-05). |
 | Q6 | Individual maids, nannies, babysitters, cooks, drivers, elder attendants, home tutors | **Deferred to R1** with ID verification (government ID + phone OTP) and the label "Background not verified by itsNearby". **Agencies** (registered businesses) can list at R0. |
 | Q7 | Pre-schools, day care, crèche | Allowed. A licence is optional; if provided and verified, show "Licence verified". |
 | Q8 | Spa & massage | **Storefront only**, with a **trade licence** for verification. Stricter moderation: all photos and descriptions are pre-moderated. |

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ItsNearby.Modules.Catalog.Contracts;
+using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
 using ItsNearby.SharedKernel;
 
@@ -39,9 +40,11 @@ public sealed class OfferPlanner(CatalogOptions options, IIdGenerator ids)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<Result<OfferPlan>> PlanAsync(OfferWrite write, Guid businessId, OfferRequest request,
+    /// <summary>For the offer's branch, locked: a copy's is the one it goes to.</summary>
+    public async Task<Result<OfferPlan>> PlanAsync(OfferWrite write, CatalogBranch branch, OfferRequest request,
         CategoryRuleBook book, CancellationToken ct)
     {
+        var businessId = branch.BusinessId;
         var check = new FieldCheck(options, write.Now);
         var target = await ItemTargetAsync(write, businessId, request, check, ct);
         if (!target.IsSuccess) return Result<OfferPlan>.Fail(target.Error);
@@ -56,6 +59,7 @@ public sealed class OfferPlanner(CatalogOptions options, IIdGenerator ids)
             request.Input.StockQuantity.Or(request.Current?.StockQuantity), BatchesOf(request));
         OfferRules.Check(facts, rules!, check);
         RentalRules.Check(price, offerAttributes, rules!, check);
+        StayRules.Check(offerAttributes, branch.LocationType, check);
         if (check.Errors.Count > 0) return Result<OfferPlan>.Fail(CatalogErrors.Invalid(check.Errors));
         if (!OfferRules.IsPriceTypeAllowed(price.Type!, target.Value.Kind, rules!))
             return Result<OfferPlan>.Fail(CatalogErrors.PriceTypeRefused);

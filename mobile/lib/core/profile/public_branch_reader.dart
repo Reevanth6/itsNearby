@@ -42,6 +42,8 @@ PublicBranch publicBranchOf(Map<String, dynamic> json) {
     locationType: locationType,
     place: _placeOf(json, locationType),
     serviceArea: _serviceAreaOf(json['serviceArea']),
+    // Absent for every other business (ST-114).
+    isStay: json['isStay'] == true,
     contacts: _contactsOf(json, isContactAvailable: isContactAvailable),
     isContactAvailable: isContactAvailable,
     isDirectionsAvailable:

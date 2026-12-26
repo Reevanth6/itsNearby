@@ -9,6 +9,8 @@ type ProfileOffersProps = {
   branch: { id: string; slug: string | null };
   /** The business's name as the page shows it, for "See all"'s own name. */
   name: string;
+  /** A place to stay, whose offers are kinds of room (ST-114). */
+  isStay: boolean;
   /** The whole list, `/{locale}/b/{branch}/offers`. */
   listPath: string;
   now: number;
@@ -23,13 +25,14 @@ export function ProfileOffers({
   preview,
   branch,
   name,
+  isStay,
   listPath,
   now,
 }: ProfileOffersProps) {
   const { offers } = preview;
   return (
     <section className="profile-offers" aria-labelledby="offers-title">
-      <h2 id="offers-title">{t(locale, "offers.title")}</h2>
+      <h2 id="offers-title">{t(locale, isStay ? "stay.rooms" : "offers.title")}</h2>
       {offers.length === 0 ? (
         <p>{t(locale, preview.isUnreadable ? "offers.unavailable" : "offers.empty")}</p>
       ) : (

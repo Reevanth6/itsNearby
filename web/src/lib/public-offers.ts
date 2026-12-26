@@ -6,6 +6,7 @@ import { queryString } from "@/lib/query";
 import { rentalAvailabilityOf, type RentalAvailability } from "@/lib/rental-availability";
 import { cardPriceFrom, cardStockFrom, type CardPrice, type CardStock } from "@/lib/search-answer";
 import { isSlug } from "@/lib/slug";
+import { stayOf, type Stay } from "@/lib/stay";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
 
 // A business's offers as customers see them (ST-066 design §3; API-21.1's `offersPreview`,
@@ -32,6 +33,8 @@ export type PublicOffer = {
   validUntil: string | null;
   /** Whether a rental can be had (ST-111, ST-112); null for every other item. */
   availability: RentalAvailability | null;
+  /** Who can stay and what is included, of a kind of room (ST-114); null for every other item. */
+  stay: Stay | null;
 };
 
 /**
@@ -110,7 +113,8 @@ export async function readMoreOffers(
 
 export function publicOfferOf(value: unknown): PublicOffer | null {
   if (typeof value !== "object" || value === null) return null;
-  const { id, slug, title, brand, model, price, stock, validUntil, availability } = value as Fields;
+  const { id, slug, title, brand, model, price, stock, validUntil, availability, stay } =
+    value as Fields;
   const checkedPrice = cardPriceFrom(price);
   if (!isWords(id) || !isWords(title) || checkedPrice === null) return null;
   return {
@@ -123,6 +127,7 @@ export function publicOfferOf(value: unknown): PublicOffer | null {
     stock: cardStockFrom(stock),
     validUntil: isWords(validUntil) && !Number.isNaN(Date.parse(validUntil)) ? validUntil : null,
     availability: rentalAvailabilityOf(availability),
+    stay: stayOf(stay),
   };
 }
 

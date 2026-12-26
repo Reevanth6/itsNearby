@@ -312,3 +312,49 @@ describe("a rental (ST-112, RENT-06, DEC-088)", () => {
     expect(card).not.toHaveTextContent("Available now");
   });
 });
+
+describe("a room in a PG (ST-114, DEC-091)", () => {
+  const room = (more: Record<string, unknown> = {}) =>
+    offerCard({
+      title: "Double sharing room",
+      brand: undefined,
+      model: undefined,
+      stock: undefined,
+      price: { type: "FIXED", amount: 8500, unit: "month", currency: "INR", freshness: "FRESH" },
+      rental: {
+        state: "AVAILABLE",
+        minimum: 1,
+        minimumPeriod: "MONTH",
+        papers: ["ID_PROOF"],
+        stay: { for: "WOMEN", included: ["FOOD", "WIFI"] },
+      },
+      isStay: true,
+      ...more,
+    });
+
+  it("says who can stay, and what the rent includes before the rest", () => {
+    const card = show(room());
+    expect(screen.getByText("Women only")).toHaveClass("state", "guests");
+    expect(screen.getByText("Food and Wi-Fi · At least 1 month · Bring ID proof")).toBeVisible();
+    expect(card).toHaveAccessibleName(/₹8,500 \/ month.*Women only, Available now, Food and Wi-Fi/);
+  });
+
+  it("says to call for an address that isn't shown, where a plumber serves the area", () => {
+    const area = { locationType: "SERVICE_AREA_ONLY", distanceKm: undefined, coversYourArea: true };
+    const card = show(room(area));
+    expect(card).toHaveTextContent("Call for the address");
+    expect(card).not.toHaveTextContent("Serves your area");
+  });
+
+  it("asks nobody to call for an address when there is no number (BUG-035)", () => {
+    const area = { locationType: "SERVICE_AREA_ONLY", distanceKm: undefined, coversYourArea: true };
+    const card = show(room({ ...area, hasPhone: false }));
+    expect(card).not.toHaveTextContent(/Call for the address|Serves your area/);
+  });
+
+  it("asks nobody who can stay in a service apartment", () => {
+    show(room({ rental: { state: "AVAILABLE", stay: { included: ["AC"] } } }));
+    expect(document.querySelector(".guests")).toBeNull();
+    expect(screen.getByText("AC")).toBeVisible();
+  });
+});

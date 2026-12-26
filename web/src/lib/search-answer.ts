@@ -93,12 +93,16 @@ export type ResultCard = {
   stock: CardStock | null;
   /** Only on a rental offer's card. */
   rental: CardRental | null;
+  /** A PG, hostel or service apartment (ST-114): with no distance, to call for its address. */
+  isStay: boolean;
   /** A potential seller's "Product availability not confirmed", in the answer's language. */
   disclaimer: string | null;
   isVerifiedProvider: boolean;
   /** False for a listing its owner doesn't manage: its details may be out of date. */
   isManaged: boolean;
   rating: { average: number; count: number } | null;
+  /** Whether there is a number to call (BUG-035); true from an API that doesn't say. */
+  hasPhone: boolean;
   /** Call and Directions (ST-042): null for a potential seller or a closed business. */
   contact: CardContact | null;
 };
@@ -228,6 +232,8 @@ function cardOf(value: unknown): ResultCard | null {
     price: priceOf(fieldsOf(card.price)),
     stock: stockOf(fieldsOf(card.stock)),
     rental: isOffer ? cardRentalOf(fieldsOf(card.rental)) : null,
+    isStay: card.isStay === true,
+    hasPhone: card.hasPhone !== false,
     disclaimer: textOrNull(card.disclaimer),
     isVerifiedProvider: card.isVerifiedProvider === true,
     isManaged: card.managementStatus === "MANAGED",

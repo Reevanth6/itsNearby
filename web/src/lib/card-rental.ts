@@ -1,4 +1,5 @@
 import { rentalAvailabilityOf, type RentalAvailability } from "@/lib/rental-availability";
+import { stayOf, type Stay } from "@/lib/stay";
 
 /** The papers a rental's shop asks for, in the order the API sends them. */
 const RENTAL_PAPERS = ["DRIVING_LICENCE", "ID_PROOF", "ADDRESS_PROOF"] as const;
@@ -8,6 +9,8 @@ export type CardRental = {
   availability: RentalAvailability;
   shortest: { count: number; period: string } | null;
   papers: (typeof RENTAL_PAPERS)[number][];
+  /** Only a kind of room in a PG or a service apartment (ST-114). */
+  stay: Stay | null;
 };
 
 /** What it can't read of a rental is left out; its state then reads as not confirmed (INV-06). */
@@ -23,5 +26,6 @@ export function cardRentalOf(rental: Record<string, unknown> | null): CardRental
         ? { count: minimum, period: minimumPeriod }
         : null,
     papers: RENTAL_PAPERS.filter((paper) => sent.includes(paper)),
+    stay: stayOf(rental.stay),
   };
 }

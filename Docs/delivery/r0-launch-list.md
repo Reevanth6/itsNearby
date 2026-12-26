@@ -65,7 +65,9 @@ tester, and A1 needs them verified.
 
 The slow ones first, as each holds up something above.
 
-1. **Lawyer:** hire one and share the drafts (C1, C5). It holds up the pilot too.
+1. **Lawyer:** hire one and share the drafts (C1, C5). It holds up the pilot too. Also ask, for the rental stories: may a
+   PG be listed before it shows a registration, and which one (ST-064, ST-114); may a rental shop or a PG ask for Aadhaar; and
+   does the rental page need a warning (ST-110)?
 2. **WhatsApp:** choose Interakt or Gupshup, open the account and submit the sign-in template (item 1).
 3. **Penetration test:** book it for when staging runs (B1).
 4. **Play Store:** say whether the account is personal and when it was opened (item 13).

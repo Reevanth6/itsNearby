@@ -35,14 +35,17 @@ public static class ProviderRefusals
 /// <summary>
 /// A branch as an offer write needs it (ST-060 design §10): its ids from the branch row, never from the request
 /// (S-1); its status; its business's verification and management; and whether the caller's access comes from a role
-/// or from being the creator of a never-published draft nobody owns (S-13). Catalog refuses a role holder's writes to
-/// a business that isn't VERIFIED and MANAGED (S-14); the creator's path is S-13's. It refuses everyone's writes while
-/// <paramref name="IsSuspended"/>: staff suspended the branch or its business (J04, ST-081 design §4.1).
+/// or from being the creator of a never-published draft nobody owns (S-13). Its location type, which never changes
+/// (ST-051 design §13), says whether its address is public: a women-only room needs one that isn't (ST-114). Catalog
+/// refuses a role holder's writes to a business that isn't VERIFIED and MANAGED (S-14); the creator's path is S-13's.
+/// It refuses everyone's writes while <paramref name="IsSuspended"/>: staff suspended the branch or its business (J04,
+/// ST-081 design §4.1).
 /// </summary>
 public sealed record CatalogBranch(
     Guid BranchId,
     Guid BusinessId,
     string BranchStatus,
+    string LocationType,
     string BusinessVerificationStatus,
     string BusinessManagementStatus,
     bool IsDraftCreator,

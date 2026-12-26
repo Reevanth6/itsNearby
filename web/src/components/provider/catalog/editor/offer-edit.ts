@@ -127,8 +127,10 @@ export function baseOf(offer: ProviderOffer, category: OfferCategory): EditBase 
     offer,
     category,
     held,
-    shown: change.draft,
-    cleared: change.cleared,
+    // ST-114: a room saved with a brand keeps it until its owner changes it: to clear it here would
+    // change which item this is on the next save, whatever was edited.
+    shown: { ...change.draft, brand: held.brand, model: held.model },
+    cleared: change.cleared.filter((part) => part !== "brand"),
     dropped,
     isDetailsForced: dropped > 0 || isRequiredEmpty,
   };

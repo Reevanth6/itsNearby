@@ -79,6 +79,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
               branch={{ id: branch.id, slug: branch.slug }}
               name={shopTitleOf(branch, lookup.locale).full}
               listPath={`/${lookup.locale}${canonicalPath}/offers`}
+              isStay={branch.isStay === true}
               now={Date.now()}
             />
           )

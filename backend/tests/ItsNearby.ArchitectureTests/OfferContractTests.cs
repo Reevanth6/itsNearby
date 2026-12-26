@@ -21,11 +21,12 @@ public sealed class OfferContractTests
 
     [Theory]
     [InlineData(typeof(OfferCard), "Id,Title,CategoryId,Brand,Model,Price,Stock,ValidUntil,Images,Slug,"
-        + "Availability")]
+        + "Availability,Stay")]
     [InlineData(typeof(OfferCardPrice), "Type,Amount,MaxAmount,Unit,MinHours,Currency,ConfirmedAt,Freshness")]
     [InlineData(typeof(OfferCardStock), "Status,ConfirmedAt,Freshness")]
     [InlineData(typeof(OfferDetailDto), "Id,Title,CategoryId,Brand,Model,Price,Stock,ValidUntil,Images,Description,"
-        + "DescriptionKn,Attributes,Batches,ServiceDetails,Branch,Slug,Availability")]
+        + "DescriptionKn,Attributes,Batches,ServiceDetails,Branch,Slug,Availability,Stay")]
+    [InlineData(typeof(StayDto), "For,Included")]
     [InlineData(typeof(RentalAvailabilityDto), "State,AvailableFrom,ConfirmedAt,CurrentUntil")]
     [InlineData(typeof(OfferDetailPrice), "Type,Amount,MaxAmount,Unit,MinHours,Mrp,Currency,ConfirmedAt,Freshness")]
     [InlineData(typeof(OfferServiceDetails), "ConfirmedAt,Freshness")]
@@ -45,6 +46,7 @@ public sealed class OfferContractTests
     [InlineData(typeof(OfferDetailPrice))]
     [InlineData(typeof(OfferServiceDetails))]
     [InlineData(typeof(RentalAvailabilityDto))]
+    [InlineData(typeof(StayDto))]
     [InlineData(typeof(OfferBranchSummary))]
     [InlineData(typeof(OfferBatchDto))]
     public void No_public_offer_field_names_a_place_an_actor_or_a_providers_own_detail(Type answerType)

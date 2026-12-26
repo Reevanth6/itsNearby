@@ -186,6 +186,77 @@ describe("a rental (ST-110, RENT-02)", () => {
   });
 });
 
+describe("a room in a PG (ST-114, DEC-091)", () => {
+  const room = (more: Record<string, unknown> = {}) => ({
+    title: "Double sharing room",
+    stock: undefined,
+    description: null,
+    price: { ...apiOfferDetail().price, amount: 8500, unit: "month" },
+    serviceDetails: { confirmedAt: "2026-12-14T07:00:00Z", freshness: "FRESH" },
+    attributes: { stay_for: "WOMEN", stay_food: true, stay_ac: false, rental_deposit: "1 month" },
+    stay: { for: "WOMEN", included: ["FOOD", "ATTACHED_BATHROOM"] },
+    ...more,
+  });
+  const attribute = { unit: null, isRequired: false, isIdentity: false, choices: [], label: "x" };
+  const pg: OfferCategory = {
+    ...fanCategory,
+    name: "PG, hostels & co-living",
+    // Readable by the page, so that a fact it draws twice shows: food, and who can stay.
+    attributes: [
+      { ...attribute, key: "rental_min_period", kind: "ENUM" as const },
+      { ...attribute, key: "stay_food", kind: "BOOLEAN" as const },
+      {
+        ...attribute,
+        key: "stay_for",
+        kind: "ENUM" as const,
+        choices: [{ value: "WOMEN", label: "Women" }],
+      },
+    ],
+  };
+  const headings = () =>
+    screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+
+  beforeEach(() => {
+    reads.getOfferCategory.mockResolvedValue(found(pg));
+  });
+
+  it("says who can stay, a person's rent, what it includes, then who runs it", async () => {
+    offerIs(room());
+    await show();
+    const page = screen.getByRole("article");
+    for (const text of ["Women only", "₹8,500 / month", "for one person", "Paid to the PG"])
+      expect(page).toHaveTextContent(text);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Food",
+      "Attached bathroom",
+    ]);
+    // Its facts are drawn once: not again as plain details.
+    expect(headings()).toEqual(["Staying here", "Run by"]);
+  });
+
+  it("says how many share it, whatever its owner named it, even with nothing else", async () => {
+    const attributes = { stay_for: "WOMEN", stay_sharing: "TRIPLE" };
+    offerIs(room({ title: "Corner room", attributes, stay: { for: "WOMEN", included: [] } }));
+    await show();
+    expect(screen.getByRole("article")).toHaveTextContent(
+      "Staying hereSharingThree people share it",
+    );
+  });
+
+  it("says a service apartment's rent is the room's, and nobody's in particular", async () => {
+    offerIs(
+      room({
+        attributes: { rental_min: 2, rental_min_period: "DAY" },
+        stay: { included: [] },
+      }),
+    );
+    await show();
+    const page = screen.getByRole("article");
+    expect(page).toHaveTextContent("Shortest stay2 days");
+    expect(page).not.toHaveTextContent(/only|for one person/);
+  });
+});
+
 describe("whether it can be had now (ST-111, RENT-04, DEC-086)", () => {
   const confirmedAt = "2026-12-13T07:00:00Z";
   const line = () => document.querySelector(".rental-line");

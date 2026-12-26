@@ -27,7 +27,7 @@ public sealed class RentalCards(PublicOfferStore store, ICategoryRuleSource rule
         // An offer moved out of the rental categories since it was indexed has no availability, so it has no card here.
         return (await store.OffersAsync(rentals, ct))
             .Select(offer => (offer.Id, Card: reading.AvailabilityOf(offer) is { } availability
-                ? CardOf(availability, offer.Attributes)
+                ? CardOf(availability, offer.Attributes) with { Stay = reading.StayOf(offer) }
                 : null))
             .Where(rental => rental.Card is not null)
             .ToDictionary(rental => rental.Id, rental => rental.Card!);

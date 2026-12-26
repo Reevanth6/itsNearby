@@ -28,5 +28,17 @@ export const isRentPeriod = (unit: string): unit is RentPeriod =>
 export const isRentalCategory = (category: { attributes: readonly { key: string }[] }): boolean =>
   category.attributes.some(({ key }) => key === RENTAL_TERMS.minimumPeriod);
 
+type WithPeriods = {
+  attributes: readonly { key: string; choices: readonly { value: string }[] }[];
+};
+
+/** The periods a category's rent is for: a PG has none by the hour (ST-114). */
+export function rentPeriodsOf(category: WithPeriods): RentPeriod[] {
+  const codes = category.attributes.flatMap(({ key, choices }) =>
+    key === RENTAL_TERMS.minimumPeriod ? choices.map(({ value }) => value) : [],
+  );
+  return RENT_PERIODS.filter((period) => codes.includes(period.toUpperCase()));
+}
+
 const TERM_KEYS: ReadonlySet<string> = new Set(Object.values(RENTAL_TERMS));
 export const isRentalTerm = (key: string): boolean => TERM_KEYS.has(key);

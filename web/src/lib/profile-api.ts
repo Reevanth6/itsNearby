@@ -29,6 +29,8 @@ export type PublicBranch = {
   categories: { id: string; name: string; nameKn: string | null }[];
   locationType: LocationType;
   publicLocation?: { lat: number; lon: number; addressText: string | null };
+  /** A PG, hostel or service apartment (ST-114). */
+  isStay?: boolean;
   serviceArea?: { summary: string; localityNames: string[]; approxRadiusKm?: number };
   contacts: PublicContact[];
   contactAccess: "AVAILABLE" | "SIGN_IN_REQUIRED";

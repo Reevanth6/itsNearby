@@ -322,9 +322,9 @@ public sealed class ProfileBuilderTests
             branch => Assert.False(branch.OpenNow));
     }
 
-    private static BranchProfileRows Rows(PublicBranchRow branch) => new(branch, [], [], [], null, [], true);
+    internal static BranchProfileRows Rows(PublicBranchRow branch) => new(branch, [], [], [], null, [], true);
 
-    private static PublicBranchRow Branch(string locationType)
+    internal static PublicBranchRow Branch(string locationType)
     {
         var isServiceAreaOnly = locationType == "SERVICE_AREA_ONLY";
         return new PublicBranchRow

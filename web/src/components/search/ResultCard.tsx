@@ -19,6 +19,7 @@ import {
   type PlaceText,
 } from "@/lib/result-text";
 import type { ResultCard as Card } from "@/lib/search-answer";
+import { guestsText } from "@/lib/stay";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 import { CardActions } from "./CardActions";
@@ -65,6 +66,7 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
     card.price && priceConfirmedText(locale, card.price, now),
     stock,
     stock && card.stock && stockConfirmedText(locale, card.stock, now),
+    rental?.guests ?? null,
     rental?.state ?? null,
     rental?.asks ?? null,
     shopName,
@@ -103,6 +105,9 @@ export function ResultCard({ ref, locale, card, now, rankPosition }: ResultCardP
               <StockFact text={stock} stock={card.stock} locale={locale} now={now} />
             </div>
           )}
+          {rental !== null && rental.guests !== null && (
+            <p className="state guests">{rental.guests}</p>
+          )}
           {rental !== null && <p className={`state ${rental.tone}`}>{rental.state}</p>}
           {open !== null && card.hours !== null && (
             <p className={`state ${card.hours.isOpen ? "good" : "bad"}`}>{open}</p>
@@ -139,6 +144,7 @@ function rentalWordsOf(locale: Locale, rental: CardRental, now: number) {
   const confirmed =
     availability.state === AVAILABLE ? confirmedText(locale, availability.confirmedAt, now) : null;
   return {
+    guests: rental.stay === null ? null : guestsText(locale, rental.stay),
     state: confirmed === null ? words : `${words} · ${confirmed}`,
     tone: rentalTone(availability.state),
     asks: rentalAsksText(locale, rental),

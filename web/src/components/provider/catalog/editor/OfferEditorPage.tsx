@@ -7,6 +7,7 @@ import { tp } from "@/lib/copy-provider";
 import type { OfferCategory } from "@/lib/offer-category";
 import { PUBLISHED, type Written } from "@/lib/offers-api";
 import type { BranchSummary, ProviderBusiness } from "@/lib/provider-api";
+import { isStayCategory } from "@/lib/stay";
 import { branchName } from "../../attention";
 import { ConfirmSheet } from "../../ConfirmSheet";
 import { catalogPath } from "../../paths";
@@ -159,10 +160,11 @@ function Editor({ summary, rights, scope, startCategoryId }: EditorProps) {
     locale,
   });
   const words = wordsByField(worded);
+  const isRoom = editor.category !== null && isStayCategory(editor.category);
   return (
     <>
       <h1 id={EDITOR_TITLE_ID} tabIndex={-1}>
-        {tp(locale, "wp.offer.new.title")}
+        {tp(locale, isRoom ? "wp.stay.newTitle" : "wp.offer.new.title")}
       </h1>
       <Summary editor={editor} worded={worded} isLocked={isLocked} />
       <OfferForm

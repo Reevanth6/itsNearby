@@ -29,4 +29,33 @@ void main() {
       isNull,
     );
   });
+
+  test('a place to stay is known by the API alone, on every kind of card (ST-114)', () {
+    bool isStayOf(Map<String, Object?> changes) => searchPageOf({
+      'query': <String, Object?>{},
+      'location': {'radiusKm': 5},
+      'results': [
+        {
+          'resultKind': 'PROVIDER',
+          'name': 'Lakshmi Ladies PG',
+          'branchId': 'branch-1',
+          'locationType': 'SERVICE_AREA_ONLY',
+          'coversYourArea': true,
+          'categories': <Object>[],
+          'isVerifiedProvider': true,
+          'managementStatus': 'MANAGED',
+          ...changes,
+        },
+      ],
+      'nextCursor': null,
+      'notices': <Object>[],
+    })!.cards.single.isStay;
+
+    expect(isStayOf({}), isFalse);
+    expect(isStayOf({'isStay': true}), isTrue);
+    expect(isStayOf({'isStay': 'yes'}), isFalse);
+    // Also on a potential seller's, whose price is taken off (SRCH-05.1).
+    const price = {'type': 'FIXED', 'amount': 8500, 'freshness': 'FRESH'};
+    expect(isStayOf({'isStay': true, 'resultKind': 'POTENTIAL_SELLER', 'price': price}), isTrue);
+  });
 }

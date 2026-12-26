@@ -56,7 +56,7 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
         var branch = await access.LockAsync(write, input.BranchId.Value!.Value, ProviderPermissions.CatalogOfferEdit,
             ManagementRule.RequiresManaged, ct);
         if (!branch.IsSuccess) return Result<ProviderOfferDto>.Fail(branch.Error);
-        var plan = await dependencies.Planner.PlanAsync(write, branch.Value.BusinessId, request.Value, book, ct);
+        var plan = await dependencies.Planner.PlanAsync(write, branch.Value, request.Value, book, ct);
         if (!plan.IsSuccess) return Result<ProviderOfferDto>.Fail(plan.Error);
         if (await OfferWrites.CountInBranchAsync(write, branch.Value.BranchId, ct) >= Options.MaxOffersPerBranch)
             return Result<ProviderOfferDto>.Fail(CatalogErrors.OfferLimitReached(Options.MaxOffersPerBranch));
@@ -112,7 +112,7 @@ public sealed class OfferService(IDbConnectionFactory database, OfferAccess acce
         if (!branch.IsSuccess) return Result<ProviderOfferDto>.Fail(branch.Error);
         var current = await OfferRows.ReadAsync(connection, transaction, patch.OfferId, allowed.BranchId, ct);
         if (EditRefusal(current, version) is { } refusal) return Result<ProviderOfferDto>.Fail(refusal);
-        var plan = await dependencies.Planner.PlanAsync(write, branch.Value.BusinessId,
+        var plan = await dependencies.Planner.PlanAsync(write, branch.Value,
             request.Value with { Current = current }, book, ct);
         if (!plan.IsSuccess) return Result<ProviderOfferDto>.Fail(plan.Error);
 
