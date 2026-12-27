@@ -27,8 +27,8 @@ To create an account or to call or get directions to a shop, you sign in with yo
 |---|---|---|
 | Name you choose (optional display name) | To show who you are in reviews and requests | While the account exists |
 | Your location (approximate area or the point you give us) | To show shops near you. We keep only a rounded area with search events. | Search events with a coarse location: 90 days, then aggregated [LAWYER L-07] |
-| Search words | To find the right results and improve search | 90 days raw, then aggregated; no user identity in the analytics store [LAWYER L-07] |
-| Reviews, reports and saved places you make | To run reviews and reports; to keep your saved places | Reviews stay with the shop; on account deletion they show as "Former user" [LAWYER L-13] |
+| Search words | To find the right results and improve search | 30 days raw (product decision, 2026-12-27), then aggregated; no user identity in the analytics store [LAWYER L-07] |
+| Reviews, reports and saved places you make | To run reviews and reports; to keep your saved places | Reviews you wrote are removed when your account is deleted (product decision, 2026-12-27) [LAWYER L-13] |
 | Device and session data (hashed) | To keep you signed in safely and to stop abuse | Sessions: until they expire, plus 30 days |
 | Consent records (what you agreed to, which version) | To prove consent under the law | Kept (see section 7) [LAWYER L-06] |
 | Security and audit records (who did what on admin tools) | Accountability and security | Security 2 years, financial 8 years (05 §4); the engineering target is 3 years [LAWYER L-07] |
@@ -70,7 +70,7 @@ To ask, use the app or write to our Grievance Officer. We reply within **48 hour
 
 - Deleting your account starts at once and is carried out at once. You can download your data before you delete it (DEC-092).
 - We delete your name, phone number, sessions and saved places. We keep the records we must keep by law, as listed in section 3 and the pack [LAWYER L-07].
-- Public reviews remain, shown as "Former user" [LAWYER L-13].
+- Reviews you wrote are removed with your account (product decision, 2026-12-27) [LAWYER L-13].
 - A shop you ran stays listed as unmanaged if you delete your account (DEC-089), with a notice that its details may be out of date.
 
 ## 8. Keeping your data safe

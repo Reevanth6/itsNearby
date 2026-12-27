@@ -146,3 +146,18 @@ This pack is not legal advice. It lists the questions our product decisions depe
 - The product owner (you) answers the product questions in L-02, L-07, L-13 and L-19 before the lawyer does.
 - The lawyer answers the legal questions.
 - The developer will implement the answers; nothing in the product changes until the answers are recorded in a decision.
+
+---
+
+## G. Product owner's answers, 2026-12-27 (recorded before the lawyer's review)
+
+These are the owner's answers to the product questions. The lawyer confirms or changes each one.
+
+| Item | Owner's answer | Effect on the drafts |
+|---|---|---|
+| **L-02** grievance timelines | Not sure it is legal. **The lawyer must confirm.** | The 48-hour reply promise is held back until the lawyer confirms it. The legal minimum (24 hours to acknowledge, 15 days to resolve) stays. |
+| **L-07** audit log period | Lawyer to decide | 3 years kept, marked for the lawyer. |
+| **L-07** search words | **30 days** raw, then aggregated | Privacy notice changed from 90 to 30 days. |
+| **L-07** account deletion | Lawyer to decide | "At once" (DEC-092) kept, marked for the lawyer. |
+| **L-13** reviews after deletion | **Removed with the account** | Privacy notice changed: reviews are removed when the account is deleted, not shown as "Former user". |
+| **L-19** languages | **English only at launch** (DEC-071) | Unchanged. The lawyer confirms English-only is allowed. |
