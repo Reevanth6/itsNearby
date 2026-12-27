@@ -66,7 +66,8 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
             SELECT category, target_id, diff::text FROM admin.audit_events
             WHERE action = 'USER_LOOKED_UP' AND actor_id = @UserId ORDER BY occurred_at, id
             """, new { admin.UserId })).ToList();
-        Assert.Equal([("PRIVACY", person.UserId, "{\"count\": 1}"), ("PRIVACY", null, "{\"count\": 0}")], audits);
+        Assert.Equal([("PRIVACY", person.UserId, "{\"kind\": \"BY_PHONE\", \"count\": 1}"),
+            ("PRIVACY", null, "{\"kind\": \"BY_PHONE\", \"count\": 0}")], audits);
     }
 
     [Fact]

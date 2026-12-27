@@ -77,18 +77,37 @@ public sealed class DbIpOptions
     {
         if (string.IsNullOrWhiteSpace(DatabaseDirectory))
             throw new InvalidOperationException($"{Section}:{nameof(DatabaseDirectory)} is required.");
-        if (!DownloadUrlFormat.Contains("{0}", StringComparison.Ordinal))
-            throw new InvalidOperationException($"{Section}:{nameof(DownloadUrlFormat)} needs a {{0}} for the month.");
-        // The file decides where every guest is taken to be, so it comes over https (or from this machine, in tests).
-        if (!Uri.TryCreate(DownloadUrlFormat, UriKind.Absolute, out var address)
-            || !(address.Scheme == Uri.UriSchemeHttps || (address.Scheme == Uri.UriSchemeHttp && address.IsLoopback)))
-            throw new InvalidOperationException($"{Section}:{nameof(DownloadUrlFormat)} must be an https address.");
+        EnsureValidDownloadAddress();
         if (ReloadCheckMinutes <= 0 || DownloadTimeoutSeconds <= 0 || KeptFileCount <= 0 || MaxDatabaseMegabytes <= 0)
             throw new InvalidOperationException(
                 $"{Section}: ReloadCheckMinutes, DownloadTimeoutSeconds, KeptFileCount and MaxDatabaseMegabytes "
                 + "must be positive.");
         if (CityAccuracyKm <= 0)
             throw new InvalidOperationException($"{Section}:{nameof(CityAccuracyKm)} must be positive.");
+    }
+
+    /// <summary>
+    /// The address as it will be asked for, with a month in it: "{{0}}", "{1}" or a brace too many hold the text "{0}"
+    /// and would fail at the first download, or ask for the same file each month.
+    /// </summary>
+    private void EnsureValidDownloadAddress()
+    {
+        const string Setting = $"{Section}:{nameof(DownloadUrlFormat)}";
+        string january, february;
+        try
+        {
+            january = DownloadUrlFor(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+            february = DownloadUrlFor(new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero));
+        }
+        catch (FormatException exception)
+        {
+            throw new InvalidOperationException($"{Setting} takes only a {{0}}, for the month.", exception);
+        }
+        if (january == february) throw new InvalidOperationException($"{Setting} needs a {{0}} for the month.");
+        // The file decides where every guest is taken to be, so it comes over https (or from this machine, in tests).
+        if (!Uri.TryCreate(january, UriKind.Absolute, out var address)
+            || !(address.Scheme == Uri.UriSchemeHttps || (address.Scheme == Uri.UriSchemeHttp && address.IsLoopback)))
+            throw new InvalidOperationException($"{Setting} must be an https address.");
     }
 
     private static string MonthOf(DateTimeOffset asOf) =>

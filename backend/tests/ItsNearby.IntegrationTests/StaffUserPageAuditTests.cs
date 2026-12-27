@@ -35,8 +35,8 @@ public sealed class StaffUserPageAuditTests(PostgresFixture database) : Provider
             """, new { admin.UserId })).ToList();
         Assert.Equal(
         [
-            ("PRIVACY", person.UserId, "{\"count\": 1}"), ("PRIVACY", person.UserId, "{\"count\": 1}"),
-            ("PRIVACY", nobody, "{\"count\": 1}")
+            ("PRIVACY", person.UserId, "{\"kind\": \"BY_ID\"}"), ("PRIVACY", person.UserId, "{\"kind\": \"BY_ID\"}"),
+            ("PRIVACY", nobody, "{\"kind\": \"BY_ID\"}")
         ], audits);
     }
 }
