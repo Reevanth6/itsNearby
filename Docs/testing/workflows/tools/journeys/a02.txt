@@ -12,7 +12,7 @@ a02-02-account-menu | Press the account button. | "Switch to business mode", "Si
 a02-03-today | Press "Switch to business mode". | Today: verification, the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention". | UX-57
 
 == Live status
-a02-04-status-duration | Press "Change" under the status. | "For how long?": 1, 2 or 4 hours, each with the time it ends. "Until closing" isn't offered while the branch is closed. | BUG-041
+a02-04-status-duration | Press "Change" under the status. | "For how long?": 1, 2, 4, 8, 12 or 24 hours; beside it, the length chosen and the time it ends. "Until closing" isn't offered while the branch is closed. | BUG-041
 a02-05-status-busy | Press Busy. | "Status set: Busy until …. After this time customers see “Not recently confirmed”." |
 
 == Hours

@@ -200,6 +200,7 @@ describe("every address of the site (ST-092 design §4)", () => {
       "/api/revalidate",
       "/apple-icon.png",
       "/brand/pin.svg",
+      "/brand/share-card.png",
       "/icon.svg",
       "/robots.txt",
       "/sitemap.xml",

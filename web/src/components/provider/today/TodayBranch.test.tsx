@@ -79,7 +79,7 @@ describe("the live status", () => {
       "Busy",
       "Unavailable",
     ]);
-    expect(within(status()!).getByText(/^2 hours/, { selector: "strong" })).toBeInTheDocument();
+    expect(within(status()!).getByText(/^4 hours/, { selector: "strong" })).toBeInTheDocument();
   });
 
   it("S-77: isn't read or shown for a catalog editor", async () => {

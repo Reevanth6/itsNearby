@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Cluster, Lookup } from "@/lib/api";
 import { BRAND_NAME } from "@/lib/brand";
 import { expectNotFound } from "@/test/expect-not-found";
-import Home from "./page";
+import Home, { generateMetadata } from "./page";
 
 const getClusters = vi.hoisted(() =>
   vi.fn<(lang: string, options: { shortcuts: boolean }) => Promise<Lookup<Cluster[]>>>(),
@@ -100,5 +100,56 @@ describe("customer home (SCR-WC, D009)", () => {
   it("returns 404 for an unsupported locale without calling the API", async () => {
     await expectNotFound(Home({ params: Promise.resolve({ locale: "fr" }) }));
     expect(getClusters).not.toHaveBeenCalled();
+  });
+});
+
+// BUG-043 (02 §4.2, the Home row): the name in results, the search box, and one address.
+describe("what the home page tells search engines", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("says which site it is and how to search it", async () => {
+    vi.stubEnv("WEB_SITE_URL", "https://www.example.com");
+    getClusters.mockResolvedValue({ status: "found", value: [] });
+    const { container } = render(await Home({ params: Promise.resolve({ locale: "en" }) }));
+
+    const data = container.querySelector('script[type="application/ld+json"]')!.innerHTML;
+    expect(JSON.parse(data)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: BRAND_NAME,
+      url: "https://www.example.com/en",
+      inLanguage: "en-IN",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: {
+          "@type": "EntryPoint",
+          urlTemplate: "https://www.example.com/en/search?q={search_term_string}",
+        },
+        "query-input": "required name=search_term_string",
+      },
+    });
+  });
+
+  it("has a title, a canonical address and the branded picture", async () => {
+    vi.stubEnv("WEB_SITE_URL", "https://www.example.com");
+
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
+
+    const title = `${BRAND_NAME} – Find products, shops and services near you in Bengaluru`;
+    expect(metadata).toMatchObject({
+      title,
+      alternates: { canonical: "/en", languages: { "x-default": "/en" } },
+      openGraph: { title, images: [{ url: "/brand/share-card.png", width: 1200, height: 630 }] },
+      twitter: { card: "summary_large_image" },
+    });
+    expect(metadata.metadataBase?.toString()).toBe("https://www.example.com/");
+  });
+
+  it("names the Kannada page's own address, and nothing for an unknown language", async () => {
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "kn" }) });
+
+    expect(metadata.alternates?.canonical).toBe("/kn");
+    expect(metadata.openGraph).toMatchObject({ locale: "kn_IN" });
+    expect(await generateMetadata({ params: Promise.resolve({ locale: "fr" }) })).toEqual({});
   });
 });

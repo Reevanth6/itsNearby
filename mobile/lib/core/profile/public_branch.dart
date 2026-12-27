@@ -54,6 +54,9 @@ enum ContactKind with ApiNamed {
 const openingSchedule = 'OPENING';
 const serviceSchedule = 'SERVICE';
 
+/// Never decides open now; shown apart as emergency service (01 §4.6).
+const emergencySchedule = 'EMERGENCY';
+
 /// Special-hours kinds with their own text; any other kind reads as closed.
 const specialHoursKind = 'SPECIAL_HOURS';
 const emergencyOnlyKind = 'EMERGENCY_ONLY';

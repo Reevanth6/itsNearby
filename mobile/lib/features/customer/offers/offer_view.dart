@@ -66,7 +66,7 @@ class OfferView extends StatelessWidget {
         ProfileBanners(branch: branch),
         if (isForSale) OfferPrice(detail: detail, now: now),
         if (terms != null && !terms.isEmpty)
-          RentalTermsCard(terms: terms, isStay: offer.rental?.stay != null),
+          RentalTermsCard(terms: terms, stay: offer.rental?.stay),
         SellerCard(detail: detail, branch: branch, now: now),
         // Over the first of what it is about (design §12 item 6).
         if (serviceConfirmed != null && (description != null || hasDetails(detail) || hasBatches))

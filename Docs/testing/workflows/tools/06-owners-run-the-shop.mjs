@@ -234,6 +234,16 @@ await part(10, meena, async () => {
   await meena.getByRole("button", { name: "Save and publish" }).click();
   await meena.getByText(/is published\./).waitFor({ timeout: 20000 });
   await shot(meena, "w06-76-service-list", "The service in the list: no stock column for a service", { maxScreens: 3 });
+  // Emergency service, with hours of its own beside the opening hours (BUG-039).
+  await meena.goto(`${SITE}${branchPath}/hours`);
+  await meena.getByRole("button", { name: "Add emergency hours" }).click();
+  const emergency = meena.getByRole("region", { name: "Emergency hours" });
+  await emergency.getByRole("group", { name: "Monday", exact: true }).getByRole("radio", { name: "Open 24 hours" }).check();
+  await emergency.getByRole("button", { name: "Copy Monday to all days" }).click();
+  await meena.getByRole("button", { name: "Save Emergency hours" }).click();
+  await meena.getByRole("status").filter({ hasText: "Saved" }).first().waitFor();
+  await emergency.scrollIntoViewIfNeeded();
+  await shot(meena, "w06-77-emergency-hours", "Emergency hours of the plumber: every day, 24 hours", { maxScreens: 5 });
 });
 
 /** A shop branch at the owner's own place, with a phone: quiet, as Ravi's in W-04. Returns its address. */

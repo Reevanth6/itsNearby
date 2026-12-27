@@ -4,6 +4,8 @@ import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { SignInSheetHost } from "@/components/signin/SignInSheet";
 import { isLocale, t } from "@/lib/i18n";
+import { shareMetadata } from "@/lib/share-metadata";
+import { siteUrl } from "@/lib/site";
 import "../globals.css";
 
 type LocaleLayoutProps = {
@@ -22,9 +24,12 @@ export async function generateMetadata({
 }: Pick<LocaleLayoutProps, "params">): Promise<Metadata> {
   const { locale } = await params;
   const pageLocale = isLocale(locale) ? locale : "en";
+  const title = t(pageLocale, "app.name");
   return {
-    title: t(pageLocale, "app.name"),
+    metadataBase: siteUrl(),
+    title,
     description: t(pageLocale, "home.tagline"),
+    ...shareMetadata(pageLocale, title),
   };
 }
 

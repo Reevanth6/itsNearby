@@ -271,22 +271,19 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task Groceries_stock_and_class_fees_have_the_08_section_2_freshness_windows()
+    public async Task Stock_is_fresh_for_a_day_and_a_price_for_a_week_in_every_category()
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
 
-        var windows = (await connection.QueryAsync<(string Cluster, string Field, TimeSpan FreshFor, long Categories)>(
-            """
-            SELECT category.cluster, policy.field, policy.fresh_for, count(*)
-            FROM taxonomy.freshness_policies policy
-            JOIN taxonomy.categories category ON category.id = policy.category_id
-            GROUP BY 1, 2, 3 ORDER BY 1
+        var windows = (await connection.QueryAsync<(Guid? CategoryId, string Field, TimeSpan FreshFor,
+            TimeSpan HideClaimAfter)>("""
+            SELECT category_id, field, fresh_for, hide_claim_after FROM taxonomy.freshness_policies
+            WHERE field IN ('STOCK', 'PRICE') ORDER BY field
             """)).ToList();
 
-        // Every product category of 08 §3.4 (not the delivery agents), and every class group of 3.5, whose
-        // sub-categories inherit the window.
-        Assert.Equal([("CLASSES_LEARNING", "PRICE", TimeSpan.FromDays(90), 13L),
-            ("EVERYDAY_RETAIL", "STOCK", TimeSpan.FromDays(2), 16L)], windows);
+        // DEC-072 item 6 (BUG-041): the defaults alone, as no category has a window of its own. Stale after twice it.
+        Assert.Equal([(null, "PRICE", TimeSpan.FromDays(7), TimeSpan.FromDays(14)),
+            (null, "STOCK", TimeSpan.FromDays(1), TimeSpan.FromDays(2))], windows);
     }
 
     private async Task<JsonElement> ProfileOfAsync(int number)

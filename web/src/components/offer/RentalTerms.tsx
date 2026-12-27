@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { t, type Locale } from "@/lib/i18n";
+import { t, type CopyKey, type Locale } from "@/lib/i18n";
 import type { OfferDetail } from "@/lib/offer-detail";
 import { RENTAL_PAPERS, RENTAL_TERMS } from "@/lib/rental";
 import { rentalTimeText } from "@/lib/rental-text";
@@ -45,9 +45,7 @@ export function RentalTerms({ locale, attributes, stay }: TermsProps) {
         {deposit !== undefined && (
           <Term label={t(locale, "offer.rental.deposit")}>
             <bdi>{deposit}</bdi>
-            <span className="muted">
-              {t(locale, stay === null ? "offer.rental.depositNote" : "stay.depositNote")}
-            </span>
+            <span className="muted">{t(locale, depositNoteOf(stay))}</span>
           </Term>
         )}
         {hasBring && (
@@ -67,6 +65,12 @@ export function RentalTerms({ locale, attributes, stay }: TermsProps) {
       </dl>
     </section>
   );
+}
+
+/** Who the deposit goes to: only a PG is asked who can stay, a service apartment isn't. */
+function depositNoteOf(stay: Stay | null): CopyKey {
+  if (stay === null) return "offer.rental.depositNote";
+  return stay.guests === null ? "stay.hostDepositNote" : "stay.depositNote";
 }
 
 function Term({ label, children }: { label: string; children: ReactNode }) {

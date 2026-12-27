@@ -222,7 +222,11 @@ describe("branch profile metadata (02 §4.2, UX-WEB-01)", () => {
         },
       },
       robots: { index: true, follow: true },
-      openGraph: { title: "Sharma Hardware", locale: "en_IN" },
+      openGraph: {
+        title: "Sharma Hardware",
+        locale: "en_IN",
+        images: [{ url: "/brand/share-card.png" }],
+      },
     });
     expect(metadata.metadataBase?.toString()).toBe("https://www.example.com/");
   });

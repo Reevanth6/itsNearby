@@ -16,7 +16,9 @@ public sealed class OfferListTests(PostgresFixture database) : OfferApiTestBase(
     [Fact]
     public async Task The_filter_and_the_answer_agree_at_the_window_s_end_with_each_category_s_window()
     {
-        // Fans read the default 30-day price window; dance classes their cluster's 90 days (0004, 0015).
+        // Fans read the default 7-day price window (0081); dance classes one of their own, as any category may have.
+        await using var ownWindow = await OwnWindow.OfAsync(Database,
+            (await CategoryAsync("dance-classes")).ToString(), "PRICE", TimeSpan.FromDays(60));
         await using var host = Host();
         var branch = await ManagedBranchAsync(host);
         var atTheEnd = await CreatedOfferAsync(host, branch.Owner.Token, await FanAsync(branch.BranchId));
@@ -24,8 +26,8 @@ public sealed class OfferListTests(PostgresFixture database) : OfferApiTestBase(
             await FanAsync(branch.BranchId, name: "Usha fan", brand: "Usha", model: "Striker"));
         var classOfAMonth = await CreatedOfferAsync(host, branch.Owner.Token, await DanceClassAsync(branch.BranchId));
         var now = WholeMicroseconds(host);
-        await ConfirmPriceAtAsync(atTheEnd, now - TimeSpan.FromDays(30));
-        await ConfirmPriceAtAsync(justPast, now - TimeSpan.FromDays(30) - OneMicrosecond);
+        await ConfirmPriceAtAsync(atTheEnd, now - TimeSpan.FromDays(7));
+        await ConfirmPriceAtAsync(justPast, now - TimeSpan.FromDays(7) - OneMicrosecond);
         await ConfirmPriceAtAsync(classOfAMonth, now - TimeSpan.FromDays(31));
 
         var listed = Ids(await ListAsync(host, branch.Owner.Token, branch.BranchId, "STALE_PRICE"));

@@ -13,6 +13,7 @@ Use it to:
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
 The pictures were taken on 27 December 2026 from `main` at `cd2a28bb`, on a stack of its own with a new database.
+Those of the live status and of a plumber's emergency hours are of 28 December (BUG-039, BUG-041).
 
 ## The journeys
 
@@ -26,7 +27,7 @@ Run and read them in this order: each one uses what the one before left behind.
 | [W-03](W-03-staff-verify-claims.md) | Staff verify the claims | Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands. | 25 |
 | [W-04](W-04-owners-after-the-decision.md) | Owners after the decision | Ravi (approved), Meena (asked for more), Imran (refused). | 21 |
 | [W-05](W-05-staff-follow-up.md) | Staff follow up | Kavya (moderator) and Arjun (platform admin, mobile 99999 00032). | 15 |
-| [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 47 |
+| [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 48 |
 | [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 34 |
 | [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 26 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
@@ -130,7 +131,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/provider/b/{id}/branches/{id}/catalog` | w06-20, w06-25, w06-31, w06-32, w06-33, w06-40, w06-41, w06-76, w06-82, w06-96, w06-83, w06-84, w09-03 |
 | `/provider/b/{id}/branches/{id}/catalog/{id}` | w06-42 |
 | `/provider/b/{id}/branches/{id}/catalog/new` | w06-21, w06-22, w06-23, w06-24, w06-30, w06-74, w06-75, w06-80, w06-81, w06-94, w06-95 |
-| `/provider/b/{id}/branches/{id}/hours` | w04-30, w04-31, w04-32 |
+| `/provider/b/{id}/branches/{id}/hours` | w04-30, w04-31, w04-32, w06-77 |
 | `/provider/b/{id}/branches/{id}/standee` | w06-50, w06-51 |
 | `/provider/b/{id}/branches/{id}/status` | w06-12, w06-13, w06-14 |
 | `/provider/b/{id}/branches/new` | w04-10, w04-11, w04-12, w04-13, w04-14, w06-70, w06-90, w06-91 |
@@ -151,6 +152,8 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] "Resend code", "Change number", a code that has run out, five wrong codes
 - [ ] "Sign out of all devices"
 - [ ] Agreeing again after new Terms (BUG-038's fix)
+- [ ] "Ask again" for a data file that takes longer than a minute (BUG-036's fix)
+- [ ] A service apartment or guest house, whose deposit is "Paid to the host" (BUG-042's fix)
 - [ ] The pages when the API is down, and "Search is busy. Try again"
 - [ ] WhatsApp and Directions actually opening their apps (needs a phone)
 
@@ -158,7 +161,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 
 - [ ] Claiming a listing that has no owner yet (needs imported listings, ST-083)
 - [ ] A branch of the kind "Both"; a second branch; archiving a branch for good
-- [ ] Service hours and emergency hours; special hours that aren't "Closed"
+- [ ] Service hours beside opening hours; special hours that aren't "Closed"
 - [ ] A price "per hour" and "Price on enquiry"; pausing and deleting an item; "Still correct"
 - [ ] Marking the business permanently closed (the question is pictured, the answer isn't)
 - [ ] A phone change that staff must check (the change in W-11 wasn't held)
@@ -168,6 +171,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 
 - [ ] Removing a flagged location; keeping the current name; denying an appeal; rejecting a grievance
 - [ ] Suspending one branch only; "We acted: suspended or hidden" on a report
+- [ ] The appeal of a claim that the admin refused themselves: no "Take case", and why (BUG-040's fix)
 - [ ] A case that is due soon or overdue; a staff session that has run out after 30 minutes
 
 ## Keeping it current

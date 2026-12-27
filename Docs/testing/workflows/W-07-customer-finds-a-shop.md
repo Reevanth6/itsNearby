@@ -169,7 +169,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 15
 
 - **Do:** Search for `plumber` and open "Meena Home Plumbing".
-- **See:** "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions.
+- **See:** "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. "Emergency service: Every day: Open 24 hours".
 - **Address:** `/en/b/meena-home-plumbing-{id}` · **As:** asha · **Picture:** `w07-30-service-page`
 - **Known problems:** [UX-24](ux-review.md#ux-24)
 

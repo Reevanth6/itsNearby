@@ -1752,3 +1752,11 @@ developer got wrong, and the check that would have caught it.
 - **What a module remembers about a person is kept with whose it is.** Check: for each module-level variable that a call of a
   signed-in person sets, a test lets a second person sign in and expects nothing of the first. *(architect hook on BUG-038,
   2026-12-27: a read refused to one person made the next one's page start again, and lose what was typed)*
+- **What an owner can enter, a customer can read.** Check: for each kind of value a form saves (a schedule kind, a unit, a state), a
+  test draws the customer's page with it, on each client; what is left out on purpose has its reason in the code.
+  *(BUG-039, 2026-12-27: emergency hours were saved and sent, and neither page drew them)*
+- **A rule that refuses at the end is asked at the start too, by the same function.** Check: for each refusal of a last step
+  (deciding, publishing, paying), the read and each earlier step call the same rule, and a test walks them as the refused person.
+  *(BUG-040, 2026-12-27: who refused a claim could take its appeal and fill in the decision)*
+- **A longer list is looked at on the smallest phone.** Check: when a list of choices grows, a test holds the screen's main buttons
+  within 360 x 640. *(BUG-041, 2026-12-27: six lengths of a live status, one a row, would have pushed "Busy" off the screen)*

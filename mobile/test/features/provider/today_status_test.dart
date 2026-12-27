@@ -34,7 +34,7 @@ void main() {
 
     final request = api.requestsTo(liveStatusPath()).single;
     expect(request.method, 'PUT');
-    expect(request.data, {'status': 'BUSY', 'durationHours': 2});
+    expect(request.data, {'status': 'BUSY', 'durationHours': 4});
     expect(request.headers['Idempotency-Key'], isNotNull);
     expect(
       find.text(

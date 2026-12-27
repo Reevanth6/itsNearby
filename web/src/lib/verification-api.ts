@@ -64,6 +64,8 @@ export type VerificationCase = {
     /** AD-03 Escalate (API-90.4a): staff only, never the claimant (S-5). */
     escalation: { reasonCode: string; at: string } | null;
     linkedAt: string | null;
+    /** Why the caller can't take or decide it (BUG-040); absent on an older replica. */
+    decisionBar?: string | null;
   };
   claim: {
     id: string;
@@ -118,8 +120,7 @@ export type VerificationCase = {
     staffNotes: { note: string | null; authorId: string; at: string }[];
   };
   riskSignals: string[];
-  /** Listings the claim may be linked to (API-90.4b): only on an open case on the claimant's
-   * draft. */
+  /** Where the claim may be linked (API-90.4b): only an open case on the claimant's draft. */
   linkCandidates: LinkCandidate[];
 };
 
@@ -134,8 +135,7 @@ export type LinkCandidate = {
 /** Filters of API-90.1; empty means the API's default. */
 export type CaseFilter = { queue: string; assignee: "" | "me" | "none" | "any" };
 
-/** The decision of API-90.4 (design §6). `note` is shown to the claimant; `internalNote` never
- * is. */
+/** The decision of API-90.4 (design §6). The claimant reads `note`, never `internalNote`. */
 export type Decision = {
   decision: string;
   reasonCode: string;

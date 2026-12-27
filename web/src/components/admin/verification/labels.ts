@@ -3,6 +3,18 @@ import type { Refusal } from "@/lib/verification-api";
 // Console copy for the verification queue (ST-052 slice 3). English-first in R0, as the rest of the
 // console. TODO(R0, ST-053): through t().
 
+/** Why this member of staff can't decide a case that others can (BUG-040, OPS-01.4). */
+const DECISION_BARS: Readonly<Record<string, string>> = {
+  DECIDED_BEFORE: "You decided this claim, so another Platform Admin reviews its appeal.",
+  LINKED: "You linked this claim to its listing, so another reviewer decides it.",
+};
+
+/** The bar in words, also one this page doesn't know; null when they may decide. */
+export function decisionBarText(bar: string | null | undefined): string | null {
+  if (bar === null || bar === undefined) return null;
+  return DECISION_BARS[bar] ?? "Another reviewer decides this case.";
+}
+
 export const QUEUE_LABELS: Readonly<Record<string, string>> = {
   STANDARD: "Standard",
   CONFLICT: "Conflict",

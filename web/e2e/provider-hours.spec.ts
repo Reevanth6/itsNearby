@@ -92,7 +92,7 @@ async function signedInOwner(context: BrowserContext): Promise<ScriptedApi> {
     }))
     .on("GET /v1/provider/live-status-options", () => ({
       status: 200,
-      body: { durationsHours: [1, 2, 4], defaultHours: 2, maxHours: 12 },
+      body: { durationsHours: [1, 2, 4, 8, 12, 24], defaultHours: 4, maxHours: 24 },
     }));
   await api.attach(context);
   return api;
@@ -162,14 +162,14 @@ test("AC-d1, AC-d6: Monday copied to the weekdays and saved, then a holiday adde
   await expectNoPrivateAddress(page, consoleLines);
 });
 
-test("AC-d9, AC-d11: Busy set for 2 hours with the tag read, then cleared", async ({ context }) => {
+test("AC-d9, AC-d11: Busy set for 4 hours with the tag read, then cleared", async ({ context }) => {
   const api = await signedInOwner(context);
   let current = schedule();
   api
     .on(`GET /v1/provider/branches/${BRANCH_ID}/schedule`, () => ({ status: 200, body: current }))
     .on(`PUT /v1/provider/branches/${BRANCH_ID}/live-status`, () => {
       const setAt = new Date().toISOString();
-      const expiresAt = new Date(Date.now() + 2 * 3_600_000).toISOString();
+      const expiresAt = new Date(Date.now() + 4 * 3_600_000).toISOString();
       const liveStatus = { status: "BUSY", setAt, expiresAt, isCurrent: true };
       current = schedule({ liveStatus, liveStatusTag: "tag-2" });
       return { status: 200, body: { status: "BUSY", setAt, expiresAt, tag: "tag-2" } };
@@ -185,14 +185,14 @@ test("AC-d9, AC-d11: Busy set for 2 hours with the tag read, then cleared", asyn
 
   await expect(page.getByText("No live status set. Customers see your hours only.")).toBeVisible();
   await page.getByText("For how long").first().click();
-  await expect(page.getByRole("radio", { name: /^2 hours/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^4 hours/ })).toBeChecked();
   await page.getByRole("button", { name: "Busy" }).click();
   await expect(page.getByRole("button", { name: "Busy" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/^Showing: Busy, until/)).toBeVisible();
   const [set] = api.callsTo("PUT", `/v1/provider/branches/${BRANCH_ID}/live-status`) as Call[];
   expect(set.headers["if-match"]).toBe('"tag-1"');
   expect(set.headers["idempotency-key"]).toMatch(/\S{8,}/);
-  expect(set.body).toEqual({ status: "BUSY", durationHours: 2 });
+  expect(set.body).toEqual({ status: "BUSY", durationHours: 4 });
 
   await page.getByRole("button", { name: "Clear live status" }).click();
   await expect(page.getByText("Live status cleared.")).toBeVisible();

@@ -47,6 +47,18 @@ test("searching from the home keeps the query on the search page", async ({ page
   ).toHaveValue("plumber");
 });
 
+test("the home tells search engines and shared links what it is (BUG-043)", async ({ page }) => {
+  await page.goto("/en");
+
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/en$/);
+  const data = await page.locator('script[type="application/ld+json"]').textContent();
+  expect(JSON.parse(data!)).toMatchObject({ "@type": "WebSite", name: "StepNear" });
+  const picture = await page.locator('meta[property="og:image"]').getAttribute("content");
+  const response = await page.request.get(new URL(picture!).pathname);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/png");
+});
+
 test("unsupported locale returns 404", async ({ page }) => {
   const response = await page.goto("/fr");
 
