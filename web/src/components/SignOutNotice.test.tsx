@@ -110,6 +110,17 @@ describe("a sign-out the server hasn't confirmed", () => {
     expect(screen.getByRole("status")).toHaveTextContent(FAILED);
   });
 
+  it("leaves no timer behind when a sign-in takes the message away", () => {
+    const { rerender } = render(page());
+    fireEvent.click(again());
+    expect(vi.getTimerCount()).toBe(1);
+
+    auth.useSession.mockReturnValue({ status: "signed-in", user });
+    become(null, rerender);
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("is asked again when the connection returns, and no more once finished", () => {
     const { rerender } = render(page());
 

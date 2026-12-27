@@ -144,11 +144,15 @@ describe("a sign-out the API doesn't confirm", () => {
 
   it("never gives the session back: not for a call, nor to a page that loads", async () => {
     await signIn();
-    api([LOGOUT, "unreachable"], [LOGOUT, "unreachable"]);
+    api([LOGOUT, "unreachable"]);
     await auth.signOut();
+    channel.posted.length = 0;
 
     expect(await auth.accessToken()).toBeNull();
-    await settled(); // and the API was asked once more
+    expect(await auth.accessToken()).toBeNull();
+    await settled();
+    expect(calls).toHaveLength(1); // a guest's calls ask nothing, nor wake the other tabs
+    expect(channel.posted).toEqual([]);
 
     await loadPage();
     api([REFRESH, "unreachable"]);

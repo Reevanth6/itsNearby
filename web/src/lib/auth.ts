@@ -30,9 +30,7 @@ export type Session =
   | { status: "guest"; user: null }
   | { status: "signed-in"; user: SessionUser };
 
-/**
- * The access token and who it belongs to: what verify and refresh return, minus the refresh token.
- */
+/** The access token and whose it is: what verify and refresh return, less the refresh token. */
 type Access = { accessToken: string; accessExpiresAt: string; user: SessionUser };
 
 /** They carry what the other tabs need: a tab may read the shared storage a moment late. */
@@ -288,12 +286,14 @@ export function refreshSession(): Promise<string | null> {
         return next.accessToken;
       }
     }
-    forget(true); // signed out, or the cookie is gone or dead: in every tab
+    // Signed out, or the cookie is gone or dead. Told once: a guest's calls ask nothing more.
+    if (session.status !== "guest") {
+      forget(true);
+      void finishSignOut(); // of a tab that was closed, if there is one: after this turn
+    }
     return null;
   }).finally(() => {
     inFlightRefresh = null;
-    // One whose own tab was closed is finished here; there is none after most refreshes.
-    if (pendingSignOut() !== null) void finishSignOut();
   });
   return inFlightRefresh;
 }

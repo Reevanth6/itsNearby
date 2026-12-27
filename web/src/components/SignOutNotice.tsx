@@ -32,6 +32,7 @@ function Notice({ locale }: { locale: Locale }) {
   const text = useRef<HTMLParagraphElement>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const hadFocus = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isPending = note === "this" || note === "all";
   if (note !== null && note !== lastNote) setLastNote(note);
 
@@ -52,10 +53,14 @@ function Notice({ locale }: { locale: Locale }) {
     return () => window.removeEventListener("online", onOnline);
   }, [isPending]);
 
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   async function askAgain(): Promise<void> {
     if (asked === "now") return;
     setAsked("now");
-    const shortest = new Promise((resolve) => setTimeout(resolve, SHORTEST_TRY_MS));
+    const shortest = new Promise((resolve) => {
+      timer.current = setTimeout(resolve, SHORTEST_TRY_MS);
+    });
     await Promise.all([finishSignOut(), shortest]);
     setAsked("before");
   }

@@ -1710,3 +1710,6 @@ developer got wrong, and the check that would have caught it.
 - **What tabs share is tested from the tab that did nothing.** Check: for each shared note, lock or message, a test plays the tab
   that heard late, heard nothing, or was left when the acting one was closed. *(same review: the other tab stayed signed in,
   and an old message's "OK" erased the next sign-out's note)*
+- **What waits is tried again by an event, not by every call that finds it waiting.** Check: in the waiting state, make the call
+  several times and count the requests, and the messages to other tabs. *(architect hook, DEC-097, 2026-12-27: each call of a
+  signed-out page asked the API again and made every open tab ask too)*

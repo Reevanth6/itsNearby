@@ -221,7 +221,7 @@ describe("a browser that keeps nothing", () => {
   ])("as its storage %s, still signs out, and never gives the session back", async (_why, m) => {
     await signIn();
     refuse(...m);
-    api([LOGOUT, "unreachable"], [LOGOUT, "unreachable"]);
+    api([LOGOUT, "unreachable"]);
 
     await auth.signOut();
 
@@ -229,7 +229,6 @@ describe("a browser that keeps nothing", () => {
     expect(status()).toBe("guest");
     expect(told()).toBe("this");
     expect(await auth.accessToken()).toBeNull();
-    await settled();
 
     api([LOGOUT, done()]);
     await auth.finishSignOut();
