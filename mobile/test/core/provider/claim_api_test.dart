@@ -46,6 +46,7 @@ void main() {
     expect(claim.isAppealable, isTrue);
     expect(claim.appealBy, DateTime.utc(2027, 1, 18, 4, 30));
     expect(claim.respondBy, isNull);
+    expect(claim.submitBy, isNull);
     expect([for (final step in claim.history) step.status], ['SUBMITTED', 'REJECTED']);
     final evidence = claim.evidence.single;
     expect(

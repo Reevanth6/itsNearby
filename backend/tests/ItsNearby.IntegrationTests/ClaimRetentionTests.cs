@@ -241,9 +241,14 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
         Assert.Contains(media.BuildServiceProvider().GetServices<IEventConsumer>(),
             consumer => (consumer.ConsumerName, consumer.Queue) == (EvidenceDeletion.Name, Jobs.DefaultQueue));
         Assert.Throws<InvalidOperationException>(() =>
-            ClaimReviewOptions.From(Settings(("RejectedRetentionDays", "30"))));
-        Assert.All(["ApprovedRetentionDays", "ClosedRetentionDays"], setting =>
-            Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(Settings((setting, "0")))));
+            ClaimReviewOptions.From(Settings(("AppealWindowDays", "365"))));
+        // ST-116 S-3: the guard of migration 0079 blanks no note younger than about a year.
+        Assert.All(["RejectedRetentionDays", "ApprovedRetentionDays", "ClosedRetentionDays"], setting =>
+        {
+            Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(Settings((setting, "364"))));
+            Assert.NotNull(ClaimReviewOptions.From(Settings((setting, "365"))));
+        });
+        Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(Settings(("DraftDays", "0"))));
     }
 
     private sealed record ClosedClaim(string AccessToken, Guid ClaimantId, string ClaimId, Guid EvidenceId,
@@ -286,6 +291,7 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
             UPDATE provider.claims SET status = @status, decided_at = now() - @ago WHERE id = @id;
+            UPDATE provider.claims SET closed_at = closed_at - @ago WHERE id = @id;
             INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, occurred_at)
             VALUES (@historyId, @id, 'IN_REVIEW', @status, now() - @ago);
             """, new { id = Guid.Parse(claimId), status, ago, historyId = Guid.CreateVersion7() });

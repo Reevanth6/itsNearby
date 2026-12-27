@@ -64,8 +64,8 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
   web journeys. No phone or emulator was used: this laptop has no Android SDK. Two things were corrected so
   that the screens could be drawn at all, and both are defects of the app as built:
   - the app can't read the status the API sends for an open shop, so **no shop or product screen opens**
-    ([BUG-044](../../delivery/bugs.md)). The pictures were drawn with that one word rewritten on the way in;
-  - the app has no icon font, so **every icon is an empty box** ([BUG-045](../../delivery/bugs.md)). The
+    ([BUG-047](../../delivery/bugs.md)). The pictures were drawn with that one word rewritten on the way in;
+  - the app has no icon font, so **every icon is an empty box** ([BUG-048](../../delivery/bugs.md)). The
     pictures borrow the font from the Flutter SDK.
 
   The app as built is in [`img/android-as-built/`](img/android-as-built): the home screen and the results with

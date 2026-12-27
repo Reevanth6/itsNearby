@@ -56,6 +56,15 @@ describe("legal pages (ST-080, LEG-04)", () => {
       "to our messaging provider and to WhatsApp (Meta), which may process them outside India.",
     );
     expect(screen.queryByText("Your data is stored in India.")).toBeNull();
+    // DEC-099: a claim's messages and our notes go with its evidence; one never submitted, sooner.
+    expect(
+      screen.getByText(/^A claim's evidence and messages, and our notes on it:/),
+    ).toHaveTextContent(
+      "1 year after the claim is rejected, withdrawn or closed without a reply, 3 years after it " +
+        "is approved or the verification is withdrawn, also when you close your account. A claim " +
+        "you never submit is closed after 90 days, and both are deleted. That a claim was made, " +
+        "its dates and its result stay.",
+    );
   });
 
   it("names the officer and the 24 hour and 15 day promises, with no version of its own", async () => {

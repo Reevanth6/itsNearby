@@ -60,7 +60,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Press "Enter your authenticator code".
 - **See:** "Confirm it's you": the 6-digit code, or "Set up an authenticator app" for new staff.
 - **Address:** `/admin/authenticator?returnTo=%2Fadmin%2Fverification` · **As:** kavya · **Picture:** `w03-05-authenticator`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-046](../../delivery/bugs.md), [UX-12](ux-review.md#ux-12)
+- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md), [UX-12](ux-review.md#ux-12)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -71,7 +71,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Press "Set up an authenticator app".
 - **See:** "Your set-up code" and your mobile number.
 - **Address:** `/admin/authenticator?returnTo=%2Fadmin%2Fverification` · **As:** kavya · **Picture:** `w03-06-setup-code`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-046](../../delivery/bugs.md)
+- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -82,7 +82,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Type the set-up code and the mobile number, press "Send WhatsApp code".
 - **See:** "Enter the WhatsApp code".
 - **Address:** `/admin/authenticator?returnTo=%2Fadmin%2Fverification` · **As:** kavya · **Picture:** `w03-07-setup-whatsapp`
-- **Known problems:** [BUG-046](../../delivery/bugs.md)
+- **Known problems:** [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -93,7 +93,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Type the WhatsApp code, press Continue.
 - **See:** A QR code and a key for the authenticator app (blurred in the picture), and a box for the first code from the app.
 - **Address:** `/admin/authenticator?returnTo=%2Fadmin%2Fverification` · **As:** kavya · **Picture:** `w03-08-setup-scan`
-- **Known problems:** [BUG-046](../../delivery/bugs.md)
+- **Known problems:** [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -172,7 +172,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Press "Record decision" without a reason.
 - **See:** "Choose a reason."
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-23-decision-no-reason`
-- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-047](../../delivery/bugs.md)
+- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -252,7 +252,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Open "Green Nest PG" and press Escalate with nothing chosen.
 - **See:** "Choose a reason."
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-50-escalate-empty`
-- **Known problems:** [BUG-047](../../delivery/bugs.md)
+- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -263,7 +263,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 - **Do:** Choose "Policy question" and write why.
 - **See:** The form filled in. The old "Choose a reason." is still on screen.
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-51-escalate-filled`
-- **Known problems:** [BUG-047](../../delivery/bugs.md)
+- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

@@ -152,6 +152,6 @@ The business side of the Android app: Today, the live status, hours and holidays
 - **Do:** Press "Write your appeal".
 - **See:** "Send appeal": why we should look again (20 to 2000 characters), and "Send appeal".
 - **Picture:** `a02-34-appeal-form`
-- **Known problems:** [BUG-057](../../delivery/bugs.md)
+- **Known problems:** [BUG-060](../../delivery/bugs.md)
 
 <img src="img/android/a02-34-appeal-form.webp" width="300" alt="a02-34-appeal-form">

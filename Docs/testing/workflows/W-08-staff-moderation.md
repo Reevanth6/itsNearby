@@ -37,7 +37,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Press "Grievances".
 - **See:** The tickets, with the date each must be acknowledged or resolved by.
 - **Address:** `/admin/grievances` · **As:** arjun · **Picture:** `w08-03-grievances-queue`
-- **Known problems:** [UX-51](ux-review.md#ux-51), [BUG-059](../../delivery/bugs.md)
+- **Known problems:** [UX-51](ux-review.md#ux-51), [BUG-062](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -100,7 +100,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Press "Grievances" and open the ticket.
 - **See:** The complaint, the contact (masked), the two dates, "Take the ticket", Acknowledge, and the decision.
 - **Address:** `/admin/grievances/{id}` · **As:** arjun · **Picture:** `w08-10-grievance-case`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-046](../../delivery/bugs.md), [UX-48](ux-review.md#ux-48)
+- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md), [UX-48](ux-review.md#ux-48)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -121,7 +121,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Choose Resolved, reason "Resolved another way", and write a note to the complainant.
 - **See:** The decision filled in.
 - **Address:** `/admin/grievances/{id}` · **As:** arjun · **Picture:** `w08-12-grievance-decision`
-- **Known problems:** [BUG-046](../../delivery/bugs.md)
+- **Known problems:** [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -154,7 +154,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Choose "Approve the new name", reason "The new name matches the business", press "Save decision".
 - **See:** "Customers will see the new name straight away … Press Confirm to save."
 - **Address:** `/admin/business-renames/{id}` · **As:** arjun · **Picture:** `w08-21-rename-confirm`
-- **Known problems:** [UX-47](ux-review.md#ux-47), [BUG-046](../../delivery/bugs.md)
+- **Known problems:** [UX-47](ux-review.md#ux-47), [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -187,7 +187,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Open it.
 - **See:** State, shown to customers, verification, management; People; Branches; History.
 - **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w08-31-business-page`
-- **Known problems:** [BUG-059](../../delivery/bugs.md)
+- **Known problems:** [BUG-062](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -198,7 +198,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Press "Suspend this business", then Suspend with nothing filled in.
 - **See:** What suspending does, and "Choose a reason."
 - **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w08-32-suspend-empty`
-- **Known problems:** [BUG-047](../../delivery/bugs.md)
+- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -284,7 +284,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Open it.
 - **See:** What customers see, what people said, where it stands, and the decision.
 - **Address:** `/admin/reports/{id}` · **As:** arjun · **Picture:** `w08-51-report-case`
-- **Known problems:** [UX-49](ux-review.md#ux-49), [BUG-052](../../delivery/bugs.md)
+- **Known problems:** [UX-49](ux-review.md#ux-49), [BUG-055](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

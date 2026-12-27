@@ -106,7 +106,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press "Add your business".
 - **See:** Step 2 of 3, "Basics": name, categories (a search box and every category under it), description.
 - **Address:** `/provider/onboarding?step=basics` · **As:** ravi · **Picture:** `w02-12-basics-empty`
-- **Known problems:** [UX-31](ux-review.md#ux-31), [UX-11](ux-review.md#ux-11), [BUG-058](../../delivery/bugs.md)
+- **Known problems:** [UX-31](ux-review.md#ux-31), [UX-11](ux-review.md#ux-11), [BUG-061](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -128,7 +128,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press Continue.
 - **See:** Step 3 of 3, "Your relationship": own it, or run it for the owner; a note for the team.
 - **Address:** `/provider/onboarding?step=relationship` · **As:** ravi · **Picture:** `w02-14-relationship-empty`
-- **Known problems:** [BUG-058](../../delivery/bugs.md)
+- **Known problems:** [BUG-061](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -151,7 +151,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press "Start verification".
 - **See:** The claim page: "Status: Not submitted yet", what is still needed, "Your documents", Submit for review, Withdraw claim, "What happened".
 - **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-20-claim-new`
-- **Known problems:** [UX-32](ux-review.md#ux-32), [BUG-058](../../delivery/bugs.md)
+- **Known problems:** [UX-32](ux-review.md#ux-32), [BUG-061](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -206,7 +206,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press "Your businesses and claims".
 - **See:** "Choose a business": the claim with its status, and the business.
 - **Address:** `/provider` · **As:** ravi · **Picture:** `w02-30-home-with-claim`
-- **Known problems:** [UX-33](ux-review.md#ux-33), [BUG-058](../../delivery/bugs.md)
+- **Known problems:** [UX-33](ux-review.md#ux-33), [BUG-061](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

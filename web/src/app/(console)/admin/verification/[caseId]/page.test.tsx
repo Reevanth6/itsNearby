@@ -350,6 +350,30 @@ describe("VerificationCasePage", () => {
       expect(screen.queryByRole("button", { name: "Escalate" })).toBeNull();
     });
 
+    it("DEC-099: says since when the words are gone, and shows no empty ones", async () => {
+      api.readCase.mockResolvedValue({
+        status: "done",
+        value: aCase((found) => {
+          found.claim.note = null;
+          found.claim.wordsDeletedAt = "2028-01-05T00:10:00Z";
+          found.history.responses = [{ note: null, evidenceCount: 1, at: "2026-12-15T07:00:00Z" }];
+          found.history.appeals = [
+            { reason: null, status: "DENIED", at: "2026-12-15T08:00:00Z", evidenceIds: [] },
+          ];
+          found.history.staffNotes = [
+            { note: null, authorId: "user-1", at: "2026-12-16T06:30:00Z" },
+          ];
+        }),
+      });
+      await renderPage();
+      expect(screen.getByText(/^Deleted on .*2028.*, as their time was over$/)).toBeInTheDocument();
+      expect(screen.queryByText("Claimant's note")).toBeNull();
+      const history = screen.getByRole("region", { name: "History" });
+      expect(within(history).getByText(/Claimant replied .* with 1 file$/)).toBeInTheDocument();
+      expect(within(history).getByText(/^Appeal .* \(denied\)$/)).toBeInTheDocument();
+      expect(history).not.toHaveTextContent("null");
+    });
+
     it("shows an escalation, a link and the internal notes to staff", async () => {
       api.readCase.mockResolvedValue({
         status: "done",
@@ -364,7 +388,8 @@ describe("VerificationCasePage", () => {
       await renderPage();
       expect(screen.getByText(/: Policy question$/)).toBeInTheDocument();
       expect(screen.getByText(/from the claimant's own new business/)).toBeInTheDocument();
-      expect(screen.getByText(/Asked the admins\./)).toBeInTheDocument();
+      expect(screen.getByText(/: Asked the admins\.$/)).toBeInTheDocument();
+      expect(screen.queryByText("Notes and messages")).toBeNull();
     });
   });
 });

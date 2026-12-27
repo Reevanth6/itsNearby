@@ -31,7 +31,7 @@ What is good is at the [end](#what-already-works-well): keep it, and copy it whe
 ## Android
 
 <a id="ux-01"></a>
-### UX-01 · Blocker · No shop or product screen opens · BUG-044
+### UX-01 · Blocker · No shop or product screen opens · BUG-047
 
 `a01-14`, `a01-15`, `a01-31`, `a01-34`; as built: `img/android-as-built/shop-page-fails-as-built.webp`.
 The API says an open shop's status is `ACTIVE`. The app knows only `OPERATIONAL`, so it shows "We couldn't
@@ -41,7 +41,7 @@ expected, not the one the API sends.
 "open, status unknown" so that one new word can never blank the page again.
 
 <a id="ux-02"></a>
-### UX-02 · Major · Every icon is an empty box · BUG-045
+### UX-02 · Major · Every icon is an empty box · BUG-048
 
 `img/android-as-built/home-as-built.webp`, `results-as-built.webp`. The app doesn't include the icon font
 (`uses-material-design: true` is missing from `pubspec.yaml`). The search glass, the back arrow, the account
@@ -49,7 +49,7 @@ and legal buttons, Call, Directions and the bin are boxes. Widget tests draw ico
 they pass. Checked in the test bundle's font list, not on a phone.
 
 <a id="ux-53"></a>
-### UX-53 · Major · The shop's screen is headed by the branch's name · BUG-050
+### UX-53 · Major · The shop's screen is headed by the branch's name · BUG-053
 
 `a01-15`, `a01-25`, `a01-34`. The large title is "Jayanagar" and the business, "Sri Balaji Electricals &
 Lights", is the small line under it. The web has it the other way round (`w07-21`). A customer reads the
@@ -86,9 +86,9 @@ first. The status card is narrower than the screen with empty space at its foot.
 and "2 hours – until 1:04 AM" below read as two end times. A long business name is cut.
 
 <a id="ux-58"></a>
-### UX-58 · Polish · Small things on the owner's Android screens · BUG-057
+### UX-58 · Polish · Small things on the owner's Android screens · BUG-060
 
-`a02-34`: the appeal's hint is cut, "Someone who didn't make this decision will r…" (BUG-057).
+`a02-34`: the appeal's hint is cut, "Someone who didn't make this decision will r…" (BUG-060).
 `a02-22`: "Choose a file" and "Take a photo" touch. `a02-33`: the history's marks look like buttons to
 press, and it is newest first where the web is oldest first. `a02-06`: a "Midnight" chip that nothing
 explains. `a01-28`: a two-line button label that touches the button's edges.
@@ -112,7 +112,7 @@ Choose one of each and use it on both.
 ## The whole web
 
 <a id="ux-03"></a>
-### UX-03 · Major · Seven forms have no layout · BUG-046
+### UX-03 · Major · Seven forms have no layout · BUG-049
 
 The label sits on the same line as its box and touches it, so every box starts where its label happens to end
 and no two line up; rows touch each other.
@@ -127,7 +127,7 @@ and no two line up; rows touch each other.
 for all of them.
 
 <a id="ux-04"></a>
-### UX-04 · Major · Errors are easy to miss, and stay when they are put right · BUG-047
+### UX-04 · Major · Errors are easy to miss, and stay when they are put right · BUG-050
 
 - An error is plain black text, the same as a hint: `w01-14`, `w04-11`, `w04-51`, `w07-52`, `w03-23`.
 - It stays after the field is filled in: "Use 2 to 120 characters." under a full name (`w04-13`, `w04-14`),
@@ -139,7 +139,7 @@ for all of them.
 line at each field, gone when the field is right.
 
 <a id="ux-05"></a>
-### UX-05 · Major · No sign-out, and no name, for owners and staff · BUG-060
+### UX-05 · Major · No sign-out, and no name, for owners and staff · BUG-063
 
 Every picture of W-02 to W-06 and W-08. The owner's header has the logo, the business and "Your role:
 Owner"; the staff console has its menu. Neither has an account menu, a sign-out, the number that is signed
@@ -155,12 +155,12 @@ outlines, while a lesser action is yellow. "Add branch" and "Create or claim you
 (`w04-04`, `w02-06`). **Better:** one yellow button a page: the step the person came to take.
 
 <a id="ux-07"></a>
-### UX-07 · Minor · "Saved", "Sent", "Added" as loose words · BUG-055
+### UX-07 · Minor · "Saved", "Sent", "Added" as loose words · BUG-058
 
 The answer to a press is a small plain word somewhere under the button (`w02-22`, `w02-24`, `w04-21`,
 `w06-60`), or at the foot of a long page ("The decision was saved.", `w03-25`). Two can contradict each
 other: "Saved … as a draft – customers don't see it" stays above "… is published." (`w06-33`), and
-"Hidden. Customers can't find this branch now." stays after it is published again (W-11) (BUG-055).
+"Hidden. Customers can't find this branch now." stays after it is published again (W-11) (BUG-058).
 **Better:** one place at the top of the page for the last result, replaced by the next.
 
 <a id="ux-08"></a>
@@ -172,11 +172,11 @@ characters (`w08-51`), and a watermark with the staff member's id, not a name (`
 the same claim says "Not submitted yet", "Being reviewed" (`w04-02`). **Better:** the owner's words for both.
 
 <a id="ux-09"></a>
-### UX-09 · Polish · The browser's own look shows through · BUG-054, BUG-058
+### UX-09 · Polish · The browser's own look shows through · BUG-057, BUG-061
 
 Bullets beside links and radio buttons (`w01-10`, `w02-12`, `w02-30`, `w04-13`); grey frames round groups
 (`w02-14`, `w04-03`); indented lists of hours (`w06-03`, `w01-16`); and the two questions "Archive branch?"
-and "Permanently closed?" in a square black box (`w06-62`, `w06-97`, BUG-054), while the sign-in sheet
+and "Permanently closed?" in a square black box (`w06-62`, `w06-97`, BUG-057), while the sign-in sheet
 (`w07-40`) shows how a dialog should look.
 
 <a id="ux-10"></a>
@@ -209,7 +209,7 @@ trust it (free, verified shops, prices the shop confirmed). No footer. On a phon
 cut: "Search a product, service or shor". **Better:** a shorter hint; three lines of "how it works"; a footer.
 
 <a id="ux-14"></a>
-### UX-14 · Major · No way from the customer's pages to the legal pages · BUG-049
+### UX-14 · Major · No way from the customer's pages to the legal pages · BUG-052
 
 The Terms and the Privacy Notice are linked from the sign-in ticks only; the Grievance Officer and the
 complaint form only from those pages and from "Report wrong info". Home, results and shop pages have no link
@@ -217,7 +217,7 @@ to any of them, and the legal pages have no header to go back by (`w01-10` to `w
 officer to be published on the website. **Better:** a footer on every customer page with the four links.
 
 <a id="ux-15"></a>
-### UX-15 · Major · "For businesses" leads to one line · BUG-048
+### UX-15 · Major · "For businesses" leads to one line · BUG-051
 
 `w01-18`. A shop owner who presses it sees "Sign in to manage your business" and nothing else. The
 requirements name a "For business" page (SCR-WC-13, `/for-business`): the free listing, that paying never
@@ -296,9 +296,9 @@ there is no live status (`w07-31`). WhatsApp has no picture beside Call and Dire
 On a phone the signed-in bar is two rows, an eighth of the screen (`w07-50`).
 
 <a id="ux-25"></a>
-### UX-25 · Polish · A room's page · BUG-056
+### UX-25 · Polish · A room's page · BUG-059
 
-`w07-33`. "Deposit 10000" beside "₹9,500 / month" (BUG-056). A loose line "Service details: Confirmed now".
+`w07-33`. "Deposit 10000" beside "₹9,500 / month" (BUG-059). A loose line "Service details: Confirmed now".
 
 <a id="ux-26"></a>
 ### UX-26 · Minor · A new room or rental is "not recently confirmed"
@@ -350,7 +350,7 @@ has a search box.
 ## Owners on the web
 
 <a id="ux-31"></a>
-### UX-31 · Major · Choosing categories · BUG-058
+### UX-31 · Major · Choosing categories · BUG-061
 
 `w02-12`, `w02-13`. Every one of about 250 categories is listed under the search before anything is typed:
 a page 25,000 px long. Each takes two rows (the main choice, then "Also" under it) though the heading reads
@@ -363,13 +363,13 @@ category with the two choices side by side.
 `w02-20` to `w02-23`. After an upload the kind stays chosen ("Trade licence") and the permission tick
 clears, so the next file is easily sent under the wrong kind. A file shows no name and no small picture.
 The file box is the browser's tiny one. "Uploads in progress stop if you leave or reload this page." shows
-all the time. On a phone a circle shrinks when its label takes two lines (BUG-058).
+all the time. On a phone a circle shrinks when its label takes two lines (BUG-061).
 
 <a id="ux-33"></a>
 ### UX-33 · Minor · "Choose a business"
 
 `w02-30`. The same business is listed twice, under "Your claims" and "Your businesses", as bare links; on a
-phone the claim's link breaks into two columns (BUG-058). `w02-06`: the page's heading and its only link say
+phone the claim's link breaks into two columns (BUG-061). `w02-06`: the page's heading and its only link say
 the same words. **Better:** one card a business: its name, its claim's state, one button.
 
 <a id="ux-34"></a>
@@ -409,7 +409,7 @@ standard) aren't built: BUG-041, already reported.
 <a id="ux-38"></a>
 ### UX-38 · Minor · The product form
 
-`w06-21` to `w06-24`, `w06-74`, `w06-80`. The buttons to choose a category read "ChooseFans" (BUG-053). The
+`w06-21` to `w06-24`, `w06-74`, `w06-80`. The buttons to choose a category read "ChooseFans" (BUG-056). The
 order of the parts differs by kind: price, stock, name for a product; price, description, name for a service;
 name first for a rental. The name should always come first. Two hints run together without a full stop
 ("…1200 mm No phone numbers, emails or links."). The page is 2,800 to 4,000 px long. Save, Save as draft and
@@ -424,7 +424,7 @@ style. Five filters are stacked full width and push the list 600 px down. For a 
 the words "Service details".
 
 <a id="ux-40"></a>
-### UX-40 · Major · A PG, a plumber and a rental are spoken to as shops · BUG-051
+### UX-40 · Major · A PG, a plumber and a rental are spoken to as shops · BUG-054
 
 - A women's PG that shows only its area: "Type: Service at the customer's place", "We use it only to check
   where you work", "Set the areas you serve" (`w06-92`). The form before it had the right words (`w06-91`).
@@ -494,7 +494,7 @@ A location and a new name need "Save decision" and then "Confirm", with a line s
 complainant the wrong answer. The "Acknowledge" button floats between two cards.
 
 <a id="ux-49"></a>
-### UX-49 · Major · A price report shows no price · BUG-052
+### UX-49 · Major · A price report shows no price · BUG-055
 
 `w08-51`. Staff see the branch, its phone and address, and what the reporter wrote ("2299"), but not the
 price customers see now (₹2,499): the one thing in dispute.
@@ -507,13 +507,13 @@ is right" and no member of staff looks. For a price that may be what is wanted; 
 or a wrong address it may not be. For the product owner to confirm.
 
 <a id="ux-51"></a>
-### UX-51 · Polish · Small things in the console · BUG-059
+### UX-51 · Polish · Small things in the console · BUG-062
 
 On a phone the lists are cut at the right and their rows are tall and empty (`w03-10`, `w03-53`, `w05-01`).
 The four numbers and the table under them say the same (`w03-10`). An empty list says so two or three times
 (`w05-44`, `w08-05`). "Overdue only" has its tick above its label, and "on track" is "On track" elsewhere
 (`w08-03`). Suspend, Lock and their Cancel are in lighter type than every other button and touch the card
-under them (`w08-31`, `w08-41`) (BUG-059).
+under them (`w08-31`, `w08-41`) (BUG-062).
 
 <a id="ux-52"></a>
 ### UX-52 · Minor · After a suspension the branch still says "Published"
@@ -540,7 +540,7 @@ under it says "JP Nagar…: Published" with a Suspend button.
 
 ## A suggested order
 
-1. BUG-044 and BUG-045, then take the Android pictures again without the two corrections.
+1. BUG-047 and BUG-048, then take the Android pictures again without the two corrections.
 2. One field and one way of showing errors for every form (UX-03, UX-04), and an account menu for owners and
    staff (UX-05).
 3. The first week of an owner: a checklist on the overview, the right main buttons, the branch page in tabs

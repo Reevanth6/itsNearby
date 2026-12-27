@@ -37,6 +37,7 @@ export function aClaim(overrides: Partial<Claim> = {}): Claim {
     decisionNote: null,
     infoRequested: null,
     appealable: false,
+    submitBy: null,
     respondBy: null,
     appealBy: null,
     appealClosedReason: null,

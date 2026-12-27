@@ -30,4 +30,4 @@ a02-30-today-claim-refused | Sign in as Farid and switch to business mode. | "Ve
 a02-31-claim-refused | Press "See details". | "Status: Not approved", why, "You can appeal until …", the message from the team. |
 a02-32-claim-refused-lower | Scroll down. | "Write your appeal", "Your documents", "What happened". | UX-58
 a02-33-claim-appeal | Scroll to the foot. | The whole history, newest first. |
-a02-34-appeal-form | Press "Write your appeal". | "Send appeal": why we should look again (20 to 2000 characters), and "Send appeal". | BUG-057
+a02-34-appeal-form | Press "Write your appeal". | "Send appeal": why we should look again (20 to 2000 characters), and "Send appeal". | BUG-060

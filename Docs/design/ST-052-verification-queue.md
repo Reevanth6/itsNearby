@@ -676,7 +676,7 @@ These changes win over §27 where the two differ:
   claim's business's phones, and a link re-checks it.
 - **S-13:** the link notification names only the listing. Its payload is tested, and ux-localization reviews its
   copy.
-- **S-14:** both `CASE_ESCALATED` and `CLAIM_LINKED` carry the note. The audit writer masks phones and emails.
+- **S-14, replaced by DEC-099 (ST-116, 2026-12-27):** both `CASE_ESCALATED` and `CLAIM_LINKED` carried the note. The audit is kept 3 years and never changed, so the note outlived a refused claim's words there. They carry the note's id now (`noteId`).
 
 ## 31. Escalate and Link as built (branch st-052-escalate-link)
 

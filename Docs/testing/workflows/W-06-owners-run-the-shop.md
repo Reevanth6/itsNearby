@@ -116,7 +116,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Add your first product or service".
 - **See:** The category comes first: the business's own categories, or a search.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog/new` · **As:** ravi · **Picture:** `w06-21-offer-category`
-- **Known problems:** [BUG-053](../../delivery/bugs.md)
+- **Known problems:** [BUG-056](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -200,7 +200,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press Publish.
 - **See:** "… is published."
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** ravi · **Picture:** `w06-33-draft-published`
-- **Known problems:** [BUG-055](../../delivery/bugs.md)
+- **Known problems:** [BUG-058](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -289,7 +289,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Choose "Permanently closed" and press "Save business status".
 - **See:** A box asks first: it can't be undone by the owner. Press "Keep it open".
 - **Address:** `/provider/b/{id}/profile` · **As:** ravi · **Picture:** `w06-62-permanently-closed-confirm`
-- **Known problems:** [BUG-054](../../delivery/bugs.md)
+- **Known problems:** [BUG-057](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -300,7 +300,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Open the branch and press "Archive branch".
 - **See:** A box asks why, and says it can't be undone. Press "Keep it as it is".
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w06-97-archive-dialog`
-- **Known problems:** [BUG-054](../../delivery/bugs.md)
+- **Known problems:** [BUG-057](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -343,7 +343,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Publish branch".
 - **See:** Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address.
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** meena · **Picture:** `w06-73-service-published`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-051](../../delivery/bugs.md)
+- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -354,7 +354,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Products and services", add one in "Plumbing".
 - **See:** The form for a service: no stock.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog/new` · **As:** meena · **Picture:** `w06-74-service-form`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-051](../../delivery/bugs.md)
+- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -451,7 +451,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** As Lakshmi, press "Add branch".
 - **See:** For a PG the first question is "What do customers see of your address?": the address with directions, or only the area.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** lakshmi · **Picture:** `w06-90-pg-branch-form`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-051](../../delivery/bugs.md)
+- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -472,7 +472,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Add branch".
 - **See:** The branch's page, with "Where people find you".
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** lakshmi · **Picture:** `w06-92-pg-branch-page`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-051](../../delivery/bugs.md)
+- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -483,7 +483,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Set 5 km, add the phone, press "Publish branch".
 - **See:** Published: the preview shows the area, never the address.
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** lakshmi · **Picture:** `w06-93-pg-published`
-- **Known problems:** [BUG-051](../../delivery/bugs.md)
+- **Known problems:** [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -514,7 +514,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Save and publish".
 - **See:** The room type in the list.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** lakshmi · **Picture:** `w06-96-room-list`
-- **Known problems:** [UX-26](ux-review.md#ux-26), [BUG-051](../../delivery/bugs.md)
+- **Known problems:** [UX-26](ux-review.md#ux-26), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

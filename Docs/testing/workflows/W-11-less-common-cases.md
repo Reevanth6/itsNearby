@@ -106,7 +106,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 - **Do:** As Ravi, open the branch and press "Hide from customers".
 - **See:** "Hide Jayanagar from customers? Customers won't find this branch until you publish it again." and "Why?"
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w11-40-hide-dialog`
-- **Known problems:** [BUG-054](../../delivery/bugs.md)
+- **Known problems:** [BUG-057](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -117,7 +117,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 - **Do:** Choose "Updating its details" and press "Hide branch".
 - **See:** "Now: Hidden from customers", with "Publish branch" to show it again. Afterwards Ravi publishes it again.
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w11-41-branch-hidden`
-- **Known problems:** [BUG-055](../../delivery/bugs.md)
+- **Known problems:** [BUG-058](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

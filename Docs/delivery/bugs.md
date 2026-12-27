@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Summary
 
@@ -12,8 +12,8 @@ Last updated: 2026-12-27
 |---|---|---|---|
 | S1 blocker | 1 | 0 | 0 |
 | S2 major | 1 | 2 | 6 |
-| S3 minor | 20 | 0 | 18 |
-| S4 cosmetic | 8 | 0 | 4 |
+| S3 minor | 21 | 1 | 18 |
+| S4 cosmetic | 9 | 0 | 4 |
 
 ## Lifecycle
 
@@ -37,23 +37,26 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-060 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-059 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-058 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-057 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | NEW | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-056 | A room's deposit reads "10000": no ₹ and no comma, beside "₹9,500 / month" | S4 | NEW | ST-114 | 02 §2 (currency `₹1,299`) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-055 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-054 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-053 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-052 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-051 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-050 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | NEW | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-049 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-048 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-047 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-046 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-045 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | NEW | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-044 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | NEW | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-060 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | NEW | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-059 | A room's deposit reads "10000": no ₹ and no comma, beside "₹9,500 / month" | S4 | NEW | ST-114 | 02 §2 (currency `₹1,299`) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | NEW | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | NEW | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | NEW | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | NEW | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | | | |
+| BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
+| BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | FIXED | ST-093, ST-116 | OD-11, NFR-10, security ST-093 S-1 | 2026-12-27, rule run with promtool (both reviews of ST-116's design) | st-116-claim-words | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | |
 | BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
 | BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | NEW | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | | | |
 | BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
@@ -135,7 +138,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 - **Fix:** branch `fix/bug-037-readiness-one-question`: while a question is open, every probe waits for its answer. Measured again the same way: 1 at once.
 - **Regression test:** `DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one`
 
-### BUG-044: Android: no shop or product screen opens
+### BUG-047: Android: no shop or product screen opens
 
 Severity: S1        Status: NEW        Story: ST-043, ST-066
 
@@ -156,7 +159,7 @@ Severity: S1        Status: NEW        Story: ST-043, ST-066
   reads an answer recorded from the API.
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-045: Android: every icon is an empty box
+### BUG-048: Android: every icon is an empty box
 
 Severity: S2        Status: NEW        Story: ST-005, ST-097
 
@@ -173,7 +176,7 @@ Severity: S2        Status: NEW        Story: ST-005, ST-097
   of A-01 and A-02 borrow the SDK's font (`WALK_ICONS_FROM_SDK`): remove that with the fix.
 - **Found:** 2026-12-27, main cd2a28bb
 
-### BUG-046: Seven forms have no layout
+### BUG-049: Seven forms have no layout
 
 Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-080, ST-091, ST-081
 
@@ -189,7 +192,7 @@ Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-080, ST-091, ST
   `w04-30`, `w08-10`, `w08-21` (phone)
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-047: A form's errors are plain text and stay after the field is put right
+### BUG-050: A form's errors are plain text and stay after the field is put right
 
 Severity: S3        Status: NEW        Story: ST-051, ST-052, ST-080
 
@@ -202,7 +205,7 @@ Severity: S3        Status: NEW        Story: ST-051, ST-052, ST-080
 - **Evidence:** `w04-11`, `w04-13`, `w04-14`, `w03-23`, `w03-51`, `w01-14`, `w07-52`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-048: The "For business" page isn't built
+### BUG-051: The "For business" page isn't built
 
 Severity: S3        Status: NEW        Story: none
 
@@ -215,7 +218,7 @@ Severity: S3        Status: NEW        Story: none
 - **Evidence:** `w01-18`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-049: No customer page links to the legal pages or the complaint form
+### BUG-052: No customer page links to the legal pages or the complaint form
 
 Severity: S3        Status: NEW        Story: ST-080
 
@@ -229,7 +232,7 @@ Severity: S3        Status: NEW        Story: ST-080
 - **Evidence:** `w01-01`, `w07-03`, `w07-21`, `w01-10` to `w01-13`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-050: A shop's screen is headed by the branch on Android and by the business on the web
+### BUG-053: A shop's screen is headed by the branch on Android and by the business on the web
 
 Severity: S3        Status: NEW        Story: ST-043, ST-042
 
@@ -242,7 +245,7 @@ Severity: S3        Status: NEW        Story: ST-043, ST-042
 - **Evidence:** `a01-15`, `a01-34`, `w07-21`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-051: The owner's pages speak of shops and products to a PG, a home-visit service and a rental
+### BUG-054: The owner's pages speak of shops and products to a PG, a home-visit service and a rental
 
 Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST-098
 
@@ -260,7 +263,7 @@ Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST
 - **Expected:** Each kind's own words, as the room form already has ("Add a room type", "Rent for one person").
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own. BUG-042 has two more wrong words on rentals.
 
-### BUG-052: A price report shows staff no price
+### BUG-055: A price report shows staff no price
 
 Severity: S3        Status: NEW        Story: ST-071
 
@@ -273,7 +276,7 @@ Severity: S3        Status: NEW        Story: ST-071
 - **Evidence:** `w08-51`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-053: The buttons that choose a product's category read "ChooseFans"
+### BUG-056: The buttons that choose a product's category read "ChooseFans"
 
 Severity: S4        Status: NEW        Story: ST-060
 
@@ -284,7 +287,7 @@ Severity: S4        Status: NEW        Story: ST-060
 - **Evidence:** `w06-21`, both widths
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-054: The questions before archiving, hiding and permanently closing are the browser's bare box
+### BUG-057: The questions before archiving, hiding and permanently closing are the browser's bare box
 
 Severity: S4        Status: NEW        Story: ST-053, ST-051
 
@@ -295,7 +298,7 @@ Severity: S4        Status: NEW        Story: ST-053, ST-051
 - **Evidence:** `w06-62`, `w06-97`, `w11-40`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-055: A message that is no longer true stays on the page
+### BUG-058: A message that is no longer true stays on the page
 
 Severity: S4        Status: NEW        Story: ST-060, ST-053
 
@@ -307,7 +310,7 @@ Severity: S4        Status: NEW        Story: ST-060, ST-053
 - **Evidence:** `w06-33`; the second by the page's text in the W-11 run
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-056: A room's deposit reads "10000"
+### BUG-059: A room's deposit reads "10000"
 
 Severity: S4        Status: NEW        Story: ST-114
 
@@ -318,7 +321,7 @@ Severity: S4        Status: NEW        Story: ST-114
 - **Evidence:** `w07-33`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-057: Android: the appeal's hint is cut off
+### BUG-060: Android: the appeal's hint is cut off
 
 Severity: S4        Status: NEW        Story: ST-054, ST-093
 
@@ -328,7 +331,7 @@ Severity: S4        Status: NEW        Story: ST-054, ST-093
 - **Evidence:** `a02-34`
 - **Found:** 2026-12-27, main cd2a28bb, drawn by the test engine
 
-### BUG-058: Owner's first pages: four small faults of layout
+### BUG-061: Owner's first pages: four small faults of layout
 
 Severity: S4        Status: NEW        Story: ST-050, ST-053
 
@@ -339,7 +342,7 @@ Severity: S4        Status: NEW        Story: ST-050, ST-053
   phone (`w02-22`, `w02-23`).
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-059: Staff console: three small faults of layout
+### BUG-062: Staff console: three small faults of layout
 
 Severity: S4        Status: NEW        Story: ST-081, ST-052
 
@@ -349,7 +352,7 @@ Severity: S4        Status: NEW        Story: ST-081, ST-052
   Grievances and "On track" in Claims (`w08-03`, `w03-10`).
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
-### BUG-060: An owner and a staff member can't sign out
+### BUG-063: An owner and a staff member can't sign out
 
 Severity: S3        Status: NEW        Story: ST-053, ST-081
 
@@ -362,6 +365,48 @@ Severity: S3        Status: NEW        Story: ST-053, ST-081
   sign-out. An owner on a shop's shared phone must know to open `/en` and use the menu there.
 - **Evidence:** every picture of W-02 to W-06 and W-08
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-046: The last day to reply or to appeal ends in the middle of it
+
+Severity: S3        Status: NEW        Story: ST-050, ST-053
+
+- **IDs violated:** SM-02, PROV-03.2, UX U30, U36
+- **Role / language / client:** claimant / any / API, web, Android
+- **Steps:** 1. Staff ask for more at 10:00 on 4 March, or reject a claim. 2. The page says "Reply by 18 Mar 2027." or "You can appeal until 3 Apr 2027."
+  3. The claimant replies, or appeals, at 18:00 on that day.
+- **Expected:** It is taken: the page named the day.
+- **Actual:** The claim expired within the hour after 10:00 (`ClaimExpiryJob`), or the appeal is refused (`ClaimAppeals.IsAppealableSql`): both count
+  to the second, and the pages show only the date, in India's time.
+- **Found:** 2026-12-27 (security review of ST-116's code, C-1). The last day of a claim never sent in is right since ST-116: once the day is over in
+  India. The same rule would fit both.
+
+### BUG-045: A message with an approval or an upheld appeal is never shown
+
+Severity: S4        Status: NEW        Story: ST-052, ST-115
+
+- **IDs violated:** PROV-03.1, DEC-092 item 1
+- **Role / language / client:** claimant / any / API, web, Android
+- **Steps:** 1. Staff approve a claim, or uphold its appeal, with a note to the claimant. 2. The claimant opens the claim, or downloads their data.
+- **Expected:** The message is shown, or staff can't write one there.
+- **Actual:** `DecisionWrites` stores it in `claims.decision_note` or `claim_appeals.decision_note`; the claim's read gives a note only for
+  REJECTED and INFO_REQUESTED (`ClaimService.ReadAsync`), and the data file takes the page's read. `PersonalDataCoverageTests` says of
+  `claim_appeals.decision_note` that it is said elsewhere, which isn't so here.
+- **Found:** 2026-12-27 (security review of ST-116's design, S-14)
+
+### BUG-044: The alert for late claim papers reads only its first measure
+
+Severity: S3        Status: FIXED        Story: ST-093, ST-116
+
+- **IDs violated:** OD-11, NFR-10, security ST-093 S-1
+- **Steps:** Give the rule `itsnearby-claim-evidence-retention-late` a worker whose `..._oldest_due_seconds` is 0 and whose
+  `..._oldest_undated_seconds` is 259,200 (3 days).
+- **Expected:** The rule's value is 259,200, past its limit of 172,800.
+- **Actual:** 0. PromQL's `or` drops a series on its right whose labels match one on its left, whatever the metric's name, and both
+  measures come from one worker. Run with promtool on 2026-12-27. Nothing is deployed, so no alert was missed.
+- **Found:** 2026-12-27 (architect A-3 and security S-1, reviews of ST-116's design)
+- **Fix:** branch `st-116-claim-words`: the rule reads its measures by `__name__`, now four with the claim's words and late drafts.
+- **Regression test:** `infra/scripts/alert_rule_cases.py`, run by `observability-check.sh`: each measure alone, three days late, must give the
+  rule's value. With the old rule three of the four gave 0.
 
 ### BUG-043: The home page tells search engines nothing about the site
 

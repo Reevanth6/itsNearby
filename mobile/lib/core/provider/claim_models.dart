@@ -20,6 +20,7 @@ class ProviderClaim {
     this.decisionNote,
     this.infoRequested,
     required this.isAppealable,
+    this.submitBy,
     this.respondBy,
     this.appealBy,
     this.appealClosedReason,
@@ -50,6 +51,7 @@ class ProviderClaim {
       decisionNote: json['decisionNote'] as String?,
       infoRequested: json['infoRequested'] as String?,
       isAppealable: json['appealable'] as bool,
+      submitBy: _instantOf(json['submitBy']),
       respondBy: _instantOf(json['respondBy']),
       appealBy: _instantOf(json['appealBy']),
       appealClosedReason: json['appealClosedReason'] as String?,
@@ -88,6 +90,9 @@ class ProviderClaim {
 
   /// Whether the API would take an appeal now (PROV-03.2); it decides again.
   final bool isAppealable;
+
+  /// While a draft: it is closed after this, its files and note deleted (DEC-099).
+  final DateTime? submitBy;
   final DateTime? respondBy;
   final DateTime? appealBy;
 

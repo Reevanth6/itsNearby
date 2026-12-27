@@ -6,7 +6,8 @@ namespace ItsNearby.Modules.Provider;
 /// The claims of a person's file (ID-05.3, DEC-092; ST-115 design §4). What a claim's own page shows, from the page's
 /// own read, so the file can't say more about a decision than the page does (DEC-068; security review ST-115 S-6); and
 /// what the person gave us: their notes, replies, appeals and the reference number. Of a paper its kind and dates.
-/// Never our staff's notes, the risk marks, the queue or who decided (DEC-092 item 2).
+/// Never our staff's notes, the risk marks, the queue or who decided (DEC-092 item 2). A closed claim says until when
+/// its words are kept, and one whose words are gone, since when (DEC-099).
 /// </summary>
 internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor encryptor) : IPersonalDataPart
 {
@@ -15,10 +16,12 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
     public async Task<object> ReadAsync(PersonalDataReader reader, CancellationToken ct)
     {
         var person = new { reader.UserId };
-        var claims = await reader.ListAsync<GivenNote>("claims", """
-            SELECT id AS claimId, note FROM provider.claims
-            WHERE claimant_user_id = @UserId ORDER BY created_at DESC, id DESC
-            """, person, ct);
+        var claims = await reader.ListAsync<GivenNote>("claims", $"""
+            SELECT claim.id AS claimId, claim.note, {ClaimRetention.KeepUntilSql} AS wordsKeptUntil,
+                   claim.words_deleted_at AS wordsDeletedAt
+            FROM provider.claims claim
+            WHERE claim.claimant_user_id = @UserId ORDER BY claim.created_at DESC, claim.id DESC
+            """, ClaimRetention.Parameters(review, person), ct);
         var replies = (await reader.ListAsync<ReplyRow>("claims.replies", """
             SELECT claim_id AS claimId, note, created_at AS sentAt FROM provider.claim_responses
             WHERE responder_user_id = @UserId ORDER BY created_at DESC, id DESC
@@ -44,9 +47,10 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
             var page = (await ClaimService.ReadAsync(reader.Connection, reader.Transaction, reader.UserId,
                 claim.ClaimId, review, ct))!;
             inFile.Add(new ClaimInFile(page.Target.Name, page.Target.BusinessId, page.ClaimType, page.Relationship,
-                page.Status, page.CreatedAt, claim.Note, page.DecisionReasonCode, page.DecisionNote,
-                page.InfoRequested, page.RespondBy, page.AppealBy, page.History, replies[claim.ClaimId].ToList(),
-                appeals[claim.ClaimId].ToList(),
+                page.Status, page.CreatedAt, claim.Note, claim.WordsKeptUntil, claim.WordsDeletedAt,
+                page.DecisionReasonCode, page.DecisionNote,
+                page.InfoRequested, page.SubmitBy, page.RespondBy, page.AppealBy, page.History,
+                replies[claim.ClaimId].ToList(), appeals[claim.ClaimId].ToList(),
                 papers[claim.ClaimId].Select(paper => PaperInFileOf(paper, page.Evidence)).ToList()));
         }
         return inFile;
@@ -64,23 +68,24 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
     }
 
     private sealed record ClaimInFile(string Business, Guid BusinessId, string ClaimType, string Relationship,
-        string Status, DateTimeOffset StartedAt, string? Note, string? DecisionReasonCode, string? DecisionNote,
-        string? InfoRequested, DateTimeOffset? RespondBy, DateTimeOffset? AppealBy,
+        string Status, DateTimeOffset StartedAt, string? Note, DateTime? WordsKeptUntil, DateTime? WordsDeletedAt,
+        string? DecisionReasonCode, string? DecisionNote, string? InfoRequested, DateTimeOffset? SubmitBy,
+        DateTimeOffset? RespondBy, DateTimeOffset? AppealBy,
         IReadOnlyList<ClaimHistoryDto> History, IReadOnlyList<ReplyInFile> Replies,
         IReadOnlyList<AppealInFile> Appeals, IReadOnlyList<PaperInFile> Papers);
 
-    private sealed record ReplyInFile(string Note, DateTime SentAt);
+    private sealed record ReplyInFile(string? Note, DateTime SentAt);
 
-    private sealed record AppealInFile(string Reason, string Status, DateTime SentAt, DateTime? DecidedAt);
+    private sealed record AppealInFile(string? Reason, string Status, DateTime SentAt, DateTime? DecidedAt);
 
     private sealed record PaperInFile(string Type, string Status, DateTimeOffset AddedAt, string? Reference,
         DateTime? KeepUntil, DateTime? DeletedAt);
 
-    private sealed record GivenNote(Guid ClaimId, string? Note);
+    private sealed record GivenNote(Guid ClaimId, string? Note, DateTime? WordsKeptUntil, DateTime? WordsDeletedAt);
 
-    private sealed record ReplyRow(Guid ClaimId, string Note, DateTime SentAt);
+    private sealed record ReplyRow(Guid ClaimId, string? Note, DateTime SentAt);
 
-    private sealed record AppealRow(Guid ClaimId, string Reason, string Status, DateTime SentAt, DateTime? DecidedAt);
+    private sealed record AppealRow(Guid ClaimId, string? Reason, string Status, DateTime SentAt, DateTime? DecidedAt);
 
     private sealed record PaperRow(Guid Id, Guid ClaimId, byte[]? Reference, short? KeyVersion, DateTime? KeepUntil,
         DateTime? DeletedAt);

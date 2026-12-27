@@ -19,7 +19,7 @@ w06-14-live-status-durations | Press "For how long". | 1 hour, 2 hours, 4 hours,
 
 == Products
 w06-20-catalog-empty | Open the branch and press "Products and services". | "No products or services here yet." |
-w06-21-offer-category | Press "Add your first product or service". | The category comes first: the business's own categories, or a search. | BUG-053
+w06-21-offer-category | Press "Add your first product or service". | The category comes first: the business's own categories, or a search. | BUG-056
 w06-22-offer-form | Press "Fans". | The form for a product: price, stock, name, description, brand and model, your own code, valid until. | UX-38, UX-11
 w06-23-offer-form-errors | Press "Save and publish" with nothing filled in. | A red box "This wasn't saved. Fix 3 things:" and a red line at each of the three. |
 w06-24-offer-form-filled | Choose "Fixed price", ₹2499, MRP ₹2890, "In stock"; name, description, brand and model. | "Customers will see: ₹2,499, MRP ₹2,890". |
@@ -27,7 +27,7 @@ w06-25-catalog-one | Press "Save and publish". | The list: the item, its price a
 w06-30-offer-starting-price | Add another in "Cables & wires": "Starting price", ₹18, per `metre`, "Low stock". | "Customers will see: Starting at ₹18 / metre". |
 w06-31-catalog-with-draft | Press "Save as draft". | The new item is "Draft": customers don't see it. |
 w06-32-more-menu | Press "More for …" on the draft's row. | Publish and Delete. | UX-39
-w06-33-draft-published | Press Publish. | "… is published." | BUG-055
+w06-33-draft-published | Press Publish. | "… is published." | BUG-058
 w06-40-stock-changed | On the fan's row choose "Out of stock" and press "Save stock". | "Stock saved for …"; the row says "Out of stock". |
 w06-41-catalog-filters | Press "Filters". | Status, Needs confirming, Category, Stock, and a search by name. | UX-39
 w06-42-offer-edit | Press the fan's name. | Its own page, to change anything but its category and kind. |
@@ -39,15 +39,15 @@ w06-51-standee-a4 | Choose "A4, for the wall". | The same page for A4. | UX-41
 == The business: a new name, closing
 w06-60-rename-waiting | Press "Business profile", change the name to "Sri Balaji Electricals & Lights", press Save. | "Waiting for our team to check the new name … Customers see Sri Balaji Electricals until then." and "Keep the current name". | UX-43
 w06-61-temporarily-closed | Choose "Temporarily closed". | "Why? (required)" and "Reopens on (optional)". Not saved here: W-11 saves it. |
-w06-62-permanently-closed-confirm | Choose "Permanently closed" and press "Save business status". | A box asks first: it can't be undone by the owner. Press "Keep it open". | BUG-054
-w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks why, and says it can't be undone. Press "Keep it as it is". | BUG-054
+w06-62-permanently-closed-confirm | Choose "Permanently closed" and press "Save business status". | A box asks first: it can't be undone by the owner. Press "Keep it open". | BUG-057
+w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks why, and says it can't be undone. Press "Keep it as it is". | BUG-057
 
 == A home-visit service (Meena)
 w06-70-service-branch-form | As Meena, add a branch: "Service at the customer's place", her home address, area, pincode. | "Private – never shown to customers." |
 w06-71-service-branch-page | Press "Add branch". | "Your address" (private), "Areas you serve", Contacts, and what is missing before publishing. |
 w06-72-service-areas-saved | Under "Areas you serve" type `8` and Save; add the phone number and Save. | "About 8 km around Jayanagar 9th Block". |
-w06-73-service-published | Press "Publish branch". | Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address. | UX-40, BUG-051
-w06-74-service-form | Press "Products and services", add one in "Plumbing". | The form for a service: no stock. | UX-40, BUG-051
+w06-73-service-published | Press "Publish branch". | Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address. | UX-40, BUG-054
+w06-74-service-form | Press "Products and services", add one in "Plumbing". | The form for a service: no stock. | UX-40, BUG-054
 w06-75-service-filled | "Starting price" ₹300 per `visit`; a description; the name. | "Customers will see: Starting at ₹300 / visit". |
 w06-76-service-list | Press "Save and publish". | The service in the list. | UX-39
 
@@ -60,10 +60,10 @@ w06-84-rental-available | Press "Available now". | "Confirmed just now. Customer
 w06-85-rental-overview | Press "Overview". | The rental owner's overview. |
 
 == A PG and its rooms (Lakshmi)
-w06-90-pg-branch-form | As Lakshmi, press "Add branch". | For a PG the first question is "What do customers see of your address?": the address with directions, or only the area. | UX-40, BUG-051
+w06-90-pg-branch-form | As Lakshmi, press "Add branch". | For a PG the first question is "What do customers see of your address?": the address with directions, or only the area. | UX-40, BUG-054
 w06-91-pg-branch-area-only | Choose "Only the area. Choose this for a women's PG." and fill in the address. | The address becomes private: "Customers see your area, not this address, and call you for it." |
-w06-92-pg-branch-page | Press "Add branch". | The branch's page, with "Where people find you". | UX-40, BUG-051
-w06-93-pg-published | Set 5 km, add the phone, press "Publish branch". | Published: the preview shows the area, never the address. | BUG-051
+w06-92-pg-branch-page | Press "Add branch". | The branch's page, with "Where people find you". | UX-40, BUG-054
+w06-93-pg-published | Set 5 km, add the phone, press "Publish branch". | Published: the preview shows the area, never the address. | BUG-054
 w06-94-room-form | Press "Products and services" and add one in "PG, hostels & co-living". | "Add a room type": sharing, who can stay, rent for one person, what is included, what to bring. |
 w06-95-room-filled | Double, Women, ₹9500 per Month, shortest stay 3 months, deposit ₹10000, Food and Wi-Fi. | "Customers will see: ₹9,500 / month". |
-w06-96-room-list | Press "Save and publish". | The room type in the list. | UX-26, BUG-051
+w06-96-room-list | Press "Save and publish". | The room type in the list. | UX-26, BUG-054

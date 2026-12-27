@@ -25,7 +25,7 @@ public sealed class DataFileDownload(IDbConnectionFactory database, IClock clock
             return Outcome<string>.Fail(IdentityErrors.SessionInvalid);
         var file = await StoredFileAsync(scope, caller, requestId, ct);
         // Processing runs in one transaction (DeletionRequestProcessor), so PROCESSING is never visible here.
-        if (file is not { IsThere: true })
+        if (file is not { Ciphertext: { } ciphertext })
             return Outcome<string>.Fail(file?.Status == DeletionStatuses.Requested
                 ? IdentityErrors.ExportNotReady
                 : IdentityErrors.ExportNotFound);
@@ -39,7 +39,8 @@ public sealed class DataFileDownload(IDbConnectionFactory database, IClock clock
         await audit.WriteAsync(connection, transaction, new AuditEntry(AuditActions.DataExportDownloaded,
             AuditCategories.Privacy, AuditTargets.DeletionRequest, requestId, actors.CurrentUser(caller.UserId),
             actors.CurrentCorrelationId()), ct);
-        var content = ContentOf(file, requestId);
+        var content = encryptor.Decrypt(new EncryptedValue(ciphertext, file.KeyVersion!.Value),
+            DataFileSeal.AssociatedData(requestId));
         await transaction.CommitAsync(ct);
         return Outcome<string>.Ok(content);
     }
@@ -47,8 +48,7 @@ public sealed class DataFileDownload(IDbConnectionFactory database, IClock clock
     private Task<StoredFile?> StoredFileAsync(DbScope scope, SignedInSession caller, Guid requestId,
         CancellationToken ct) =>
         scope.Connection.QuerySingleOrDefaultAsync<StoredFile>(new CommandDefinition("""
-            SELECT r.status, e.request_id IS NOT NULL AS isThere, e.content::text AS clearContent,
-                   e.content_ciphertext AS ciphertext, e.key_version AS keyVersion,
+            SELECT r.status, e.content_ciphertext AS ciphertext, e.key_version AS keyVersion,
                    coalesce(r.confirmed_at > @freeSince AND r.confirmed_family_id =
                      (SELECT refresh_family_id FROM identity.sessions WHERE id = @sessionId), false) AS isConfirmed
             FROM identity.deletion_requests r
@@ -61,15 +61,6 @@ public sealed class DataFileDownload(IDbConnectionFactory database, IClock clock
             dataExport = DeletionKinds.DataExport
         }, scope.Transaction, cancellationToken: ct));
 
-    /// <summary>
-    /// The file, opened. TODO(R0, ST-115): once no file of the release before migration 0077 is left (they live 7
-    /// days), drop <c>data_exports.content</c> and the clear answer with it.
-    /// </summary>
-    private string ContentOf(StoredFile file, Guid requestId) =>
-        file is { Ciphertext: { } ciphertext, KeyVersion: { } keyVersion }
-            ? encryptor.Decrypt(new EncryptedValue(ciphertext, keyVersion), DataFileSeal.AssociatedData(requestId))
-            : file.ClearContent!;
-
-    private sealed record StoredFile(string Status, bool IsThere, string? ClearContent, byte[]? Ciphertext,
-        short? KeyVersion, bool IsConfirmed);
+    // No ciphertext and no key version: the request has no file, or one that has expired.
+    private sealed record StoredFile(string Status, byte[]? Ciphertext, short? KeyVersion, bool IsConfirmed);
 }

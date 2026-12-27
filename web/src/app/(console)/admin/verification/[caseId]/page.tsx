@@ -294,6 +294,12 @@ function CaseFacts({ found }: { found: VerificationCase }) {
           <dd>{claim.note}</dd>
         </>
       )}
+      {claim.wordsDeletedAt && (
+        <>
+          <dt>Notes and messages</dt>
+          <dd>Deleted on {when(claim.wordsDeletedAt)}, as their time was over</dd>
+        </>
+      )}
       <dt>Claimant</dt>
       <dd>
         {claimant.maskedPhone}, account {plainOf(claimant.accountStatus)} since{" "}
@@ -329,6 +335,9 @@ function Conflicts({ found }: { found: VerificationCase }) {
   );
 }
 
+/** A text after what it belongs to; nothing once it is deleted (DEC-099). */
+const textAfter = (text: string | null) => (text === null ? "" : `: ${text}`);
+
 function History({ found }: { found: VerificationCase }) {
   const { moves, responses, appeals, staffNotes } = found.history;
   return (
@@ -347,12 +356,13 @@ function History({ found }: { found: VerificationCase }) {
       {responses.map((response, index) => (
         <p key={index}>
           Claimant replied {when(response.at)} with{" "}
-          {countOf(response.evidenceCount, "file", "files")}: {response.note}
+          {countOf(response.evidenceCount, "file", "files")}
+          {textAfter(response.note)}
         </p>
       ))}
       {appeals.map((appeal, index) => (
         <p key={index}>
-          Appeal {when(appeal.at)} ({plainOf(appeal.status)}): {appeal.reason}
+          Appeal {when(appeal.at)} ({plainOf(appeal.status)}){textAfter(appeal.reason)}
         </p>
       ))}
       {staffNotes.length > 0 && (
@@ -361,7 +371,8 @@ function History({ found }: { found: VerificationCase }) {
           <ul>
             {staffNotes.map((staffNote, index) => (
               <li key={index}>
-                {when(staffNote.at)}: {staffNote.note}
+                {when(staffNote.at)}
+                {textAfter(staffNote.note)}
               </li>
             ))}
           </ul>

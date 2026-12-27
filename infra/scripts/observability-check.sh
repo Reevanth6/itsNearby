@@ -86,6 +86,13 @@ rules=[r for g in json.load(sys.stdin)["data"]["groups"] for r in g["rules"]]
 print("\n".join(r["name"] + ": " + r.get("lastError","") for r in rules if r.get("health") == "error"))')"
 [ -z "$broken" ] || fail "Rules whose query fails: $broken"
 
+# BUG-044: a rule that reads several measures of one worker must see each of them alone.
+# Relative paths: with MSYS_NO_PATHCONV set, a Windows Python can't read "$root".
+cases() { (cd "$root" && "$python" infra/scripts/alert_rule_cases.py infra/observability/alerting/rules.yaml "$1"); }
+cases rules | docker exec -i "$name" sh -c 'mkdir -p /tmp/cases && cat > /tmp/cases/rules.yml'
+cases tests | docker exec -i "$name" sh -c 'cat > /tmp/cases/tests.yml'
+docker exec "$name" /otel-lgtm/prometheus/promtool test rules /tmp/cases/tests.yml   || fail "A measure of claim-evidence-retention-late doesn't raise the alert alone"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed"
   exit 1

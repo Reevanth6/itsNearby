@@ -76,7 +76,7 @@ flutter test tool/walkthrough/customer_walk_test.dart tool/walkthrough/provider_
 cd ../web && node ../Docs/testing/workflows/tools/android-pictures.mjs
 ```
 
-The two `--dart-define`s are the corrections for BUG-045 and BUG-044. **Remove each when its bug is fixed**,
+The two `--dart-define`s are the corrections for BUG-048 and BUG-047. **Remove each when its bug is fixed**,
 and take the pictures again: a picture must show the app as it is. Without them the run draws the app as
 built (boxes for icons, and it stops at the first shop screen).
 

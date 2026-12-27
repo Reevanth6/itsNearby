@@ -45,24 +45,35 @@ public static class CaseActions
             : null;
     }
 
-    /// <summary>The internal note, kept with the case's other staff notes (append-only, S-5).</summary>
-    internal static Task WriteNoteAsync(CaseActionScope scope, Guid caseId, string note, DateTime now,
-        CancellationToken ct) =>
-        scope.Connection.ExecuteAsync(new CommandDefinition("""
+    /// <summary>
+    /// The internal note, kept with the case's other staff notes (append-only, S-5) until the claim's words go
+    /// (DEC-099).
+    /// </summary>
+    /// <returns>The note's id, for the action's audit row.</returns>
+    internal static async Task<Guid> WriteNoteAsync(CaseActionScope scope, Guid caseId, string note, DateTime now,
+        CancellationToken ct)
+    {
+        var noteId = scope.Dependencies.Ids.NewId();
+        await scope.Connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO provider.verification_case_notes (id, case_id, author_user_id, note, created_at)
-            VALUES (@id, @caseId, @caller, @note, @now)
-            """, new { id = scope.Dependencies.Ids.NewId(), caseId, caller = scope.Caller, note = note.Trim(), now },
-            scope.Transaction, cancellationToken: ct));
+            VALUES (@noteId, @caseId, @caller, @note, @now)
+            """, new { noteId, caseId, caller = scope.Caller, note = note.Trim(), now }, scope.Transaction,
+            cancellationToken: ct));
+        return noteId;
+    }
 
-    /// <summary>OPS-01.1: the action, its reason and the note (masked by the writer) in the same transaction.</summary>
+    /// <summary>
+    /// OPS-01.1: the action, its reason code and the id of its note, in the same transaction. Not the note itself: the
+    /// audit is kept 3 years and never changed, so a copy would outlive the claim's words (DEC-099, which replaces
+    /// security ST-052 S-14).
+    /// </summary>
     internal static Task AuditAsync(CaseActionScope scope, (string Action, Guid ClaimId, Guid BusinessId) target,
-        (string? ReasonCode, string Note, object Diff) detail, CancellationToken ct) =>
+        (string? ReasonCode, object Diff) detail, CancellationToken ct) =>
         scope.Dependencies.Audit.WriteAsync(scope.Connection, scope.Transaction, new AuditEntry(target.Action,
             AuditCategories.Ownership, AuditTargets.Claim, target.ClaimId,
             scope.Dependencies.Actors.CurrentUser(scope.Caller), scope.Dependencies.Actors.CurrentCorrelationId())
         {
-            BusinessId = target.BusinessId, ReasonCode = detail.ReasonCode, ReasonText = detail.Note.Trim(),
-            Diff = detail.Diff
+            BusinessId = target.BusinessId, ReasonCode = detail.ReasonCode, Diff = detail.Diff
         }, ct);
 
     /// <summary>

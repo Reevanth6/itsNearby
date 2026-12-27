@@ -6,7 +6,7 @@ using Npgsql;
 namespace ItsNearby.IntegrationTests;
 
 [Collection(PostgresCollection.Name)]
-public sealed class MigrationTests(PostgresFixture database)
+public sealed partial class MigrationTests(PostgresFixture database)
 {
     [Fact]
     public async Task Every_migration_file_is_applied_once_in_order()

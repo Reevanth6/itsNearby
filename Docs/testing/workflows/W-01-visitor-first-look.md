@@ -120,7 +120,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 - **Do:** Open `/en/legal/privacy` (the "Privacy Notice" link on the sign-in page).
 - **See:** The Privacy Notice, marked "Draft: legal review pending".
 - **Address:** `/en/legal/privacy` · **As:** visitor · **Picture:** `w01-10-privacy`
-- **Known problems:** [UX-14](ux-review.md#ux-14), [BUG-049](../../delivery/bugs.md)
+- **Known problems:** [UX-14](ux-review.md#ux-14), [BUG-052](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -131,7 +131,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 - **Do:** Open `/en/legal/terms`.
 - **See:** The Terms of Use, marked as a draft.
 - **Address:** `/en/legal/terms` · **As:** visitor · **Picture:** `w01-11-terms`
-- **Known problems:** [UX-14](ux-review.md#ux-14), [BUG-049](../../delivery/bugs.md)
+- **Known problems:** [UX-14](ux-review.md#ux-14), [BUG-052](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -155,7 +155,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 - **Do:** Open `/en/grievance` ("raise a grievance online").
 - **See:** Two forms on one page: "Raise a grievance" and "Check a ticket".
 - **Address:** `/en/grievance` · **As:** visitor · **Picture:** `w01-13-grievance-form`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-046](../../delivery/bugs.md)
+- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -166,7 +166,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 - **Do:** Press Send with nothing filled in.
 - **See:** "Choose what your complaint is about." under the first box.
 - **Address:** `/en/grievance` · **As:** visitor · **Picture:** `w01-14-grievance-errors`
-- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-047](../../delivery/bugs.md)
+- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -211,7 +211,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 - **Do:** Press "For businesses" in the header.
 - **See:** One link: "Sign in to manage your business".
 - **Address:** `/provider` · **As:** visitor · **Picture:** `w01-18-for-businesses`
-- **Known problems:** [UX-15](ux-review.md#ux-15), [BUG-048](../../delivery/bugs.md)
+- **Known problems:** [UX-15](ux-review.md#ux-15), [BUG-051](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

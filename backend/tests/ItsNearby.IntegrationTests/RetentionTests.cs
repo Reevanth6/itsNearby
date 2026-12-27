@@ -405,8 +405,8 @@ public sealed class RetentionTests(PostgresFixture database)
         await ExecuteAsync("""
             INSERT INTO identity.deletion_requests (id, user_id, kind, status)
             VALUES (@requestId, @userId, 'DATA_EXPORT', 'COMPLETED');
-            INSERT INTO identity.data_exports (request_id, user_id, content, expires_at)
-            VALUES (@requestId, @userId, '{}'::jsonb, @expiresAt);
+            INSERT INTO identity.data_exports (request_id, user_id, content_ciphertext, key_version, expires_at)
+            VALUES (@requestId, @userId, '\x00'::bytea, 1, @expiresAt);
             """, new { requestId, userId, expiresAt = _clock.UtcNow + expiresIn });
         return requestId;
     }
