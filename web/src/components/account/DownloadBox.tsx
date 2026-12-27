@@ -34,7 +34,7 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
     await askFor("DATA_EXPORT", token, before);
     hasAsked.current = true;
     setFile({ name: "preparing", since: Date.now() });
-    setRound(round + 1);
+    setRound((rounds) => rounds + 1);
   });
 
   useEffect(() => {

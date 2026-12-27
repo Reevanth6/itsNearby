@@ -1148,7 +1148,8 @@ Remove a story's section once its items are done.
   the staff's pages, asks over the page. A new API module needs nothing of its own, but its refusal must not call this code "not
   found", "forbidden" or lost: return `CONSENTS_FIRST` (the same try can be made again), and check `isConsentsFirst` where its words
   would blame the connection. Customer pages don't ask by themselves, as
-  searching needs no consents; `SignInLink` does, for someone who is signed in (`SignedInStep`).
+  searching needs no consents and the API answers such a person as a guest (ADR-12); `SignInLink` does, for someone who is signed
+  in (`SignedInStep`). A customer page whose own calls need the consents would have to put `ConsentsSheetHost` around itself.
 - **After the consents, a page that had a refused read is drawn anew** (a new `key`), so what was typed on it since is gone; after a
   refused save alone it stays as it is.
 - **The code is one field drawn as six boxes** (`.code-boxes`): its letters' width and the drawing go together.

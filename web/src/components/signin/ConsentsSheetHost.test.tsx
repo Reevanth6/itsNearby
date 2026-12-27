@@ -105,6 +105,16 @@ describe("when the API asks for the consents", () => {
     expect(pageRead).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't read again for a read that someone before them was refused", async () => {
+    openPage();
+    await refuse("u0", true);
+    await refuse("u1", false);
+
+    await accept();
+
+    expect(pageRead).toHaveBeenCalledOnce();
+  });
+
   it("asks nothing for another refusal, or for someone else's", async () => {
     openPage();
 

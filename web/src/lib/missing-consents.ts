@@ -36,7 +36,8 @@ export async function notingMissingConsents<T>(
   } catch (error) {
     // Sent before the person's last answer and refused after it: that answer stands.
     if (isConsentRequired(error) && timesAnswered === answeredBefore) {
-      isReadRefused ||= isRead;
+      // A read that someone before them was refused isn't theirs to read again.
+      isReadRefused = isRead || (isReadRefused && missing.userId === userId);
       setMissing({ ...missing, userId });
     }
     throw error;
