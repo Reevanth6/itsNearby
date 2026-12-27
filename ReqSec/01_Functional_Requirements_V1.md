@@ -75,10 +75,10 @@
 | Validity | PROVISIONAL(OD-05) 5 minutes |
 | Max verify attempts per challenge | PROVISIONAL 5; then challenge `LOCKED` |
 | Resend cooldown | PROVISIONAL 30 s; max 3 resends per challenge |
-| Challenges per phone | PROVISIONAL 5 / hour, 10 / 24 h |
+| Challenges per phone | PROVISIONAL 5 / hour, 10 / 24 h, counted in each of three lanes (DEC-096): codes asked from a session; sign-in codes from a device that has signed in for the phone before; every other sign-in code |
 | Challenges per IP | PROVISIONAL 20 / hour |
 | Challenges per device | PROVISIONAL 10 / hour |
-| Phone lockout | after 3 locked challenges in 24 h → 1 h block |
+| Phone lockout | after 3 locked challenges in 24 h → 1 h block, in the lane the challenges were asked in (DEC-096) |
 | Replay | A challenge is single-use: on success state → `CONSUMED`; any subsequent verify fails `OTP_INVALID` |
 | Channel | WhatsApp Business API authentication template (DEC-061). SMS is not used at launch; it is a deferred extension (DEC-061) that would become the fallback when WhatsApp delivery fails. Gateway outage → `503 OTP_UNAVAILABLE` with user-friendly message, guest features unaffected |
 | Bot protection | Device attestation / CAPTCHA challenge after rate threshold (vendor PROVISIONAL OD-05) |

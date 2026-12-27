@@ -88,14 +88,16 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         // T-01 SMS pumping: deleting the account and signing up again must not reset the limits (DB-01.1).
         await using var host = new AuthTestHost(database); // default limits: 5 sends per phone per hour
         var phone = AuthTestHost.NewPhone();
-        var signedIn = await host.SignInAsync(phone); // send 1
-        await RequestAsync(host, phone, signedIn, DeletionKinds.AccountDeletion); // send 2 (step-up)
+        var signedIn = await host.SignInAsync(phone); // sign-in code 1
+        // The code that confirms the deletion is asked from the session, so it is counted in that lane (DEC-096).
+        await RequestAsync(host, phone, signedIn, DeletionKinds.AccountDeletion);
         await RunJobsAsync(host);
 
         var allowed = new List<HttpStatusCode>();
-        for (var send = 3; send <= 5; send++) allowed.Add((await host.RequestChallengeAsync(phone)).StatusCode);
+        for (var send = 2; send <= 5; send++) allowed.Add((await host.RequestChallengeAsync(phone)).StatusCode);
         var sixth = await host.RequestChallengeAsync(phone);
 
+        // The sign-in code sent before the deletion is still the hour's first: four more, not five.
         Assert.All(allowed, status => Assert.Equal(HttpStatusCode.Accepted, status));
         Assert.Equal(HttpStatusCode.TooManyRequests, sixth.StatusCode);
     }

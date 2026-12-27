@@ -3,13 +3,20 @@ using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Identity;
 
-public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceId);
+/// <summary>Who a code is asked for and from where, and what for: the purpose picks the phone's lane.</summary>
+public sealed record LimitSubjects(string Phone, byte[]? IpHash, string? DeviceId, string Purpose);
 
 /// <summary>
 /// Abuse limits for sending codes (01 §1.2, DB-01.1, T-01 SMS pumping), counted from
 /// identity.otp_challenges so they hold across API replicas with no extra store (ARC-01.4):
 /// - sends per phone (hour and day), per IP and per device, where a challenge and each resend is one send;
 /// - phone lockout: after 3 locked challenges in 24 h the phone is blocked for 1 h;
+/// - a phone's sends and locks are counted in three lanes, each with the whole allowance (security scan 2026-12-26,
+///   SR-01): codes asked from a session (step-up and the like), sign-in codes asked from a device that has signed
+///   in for this phone before, and every other sign-in code. Anyone may ask for a sign-in code for any number, so
+///   without lanes a stranger who knew a number could use up its allowance, or lock it, and keep its owner from
+///   signing in or confirming anything. A stranger is only ever in the third lane: the first needs a live session
+///   and the second a device id only the owner's device holds;
 /// - send-failure pause (DEC-005): after 2 failed sends in a row the phone pauses for 15 min (503, not 429).
 /// Send windows are measured from each challenge's creation (its resends come within a few minutes); the block
 /// runs 1 h from the moment the latest challenge locked (locked_at).
@@ -61,26 +68,46 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     private async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, DateTimeOffset now,
         CancellationToken ct)
     {
+        // `known`: the devices that have signed in for this phone, as long as a session row of theirs is kept: a
+        // signed-out one too, until 30 days after its session's end (IdentityRetention). Read through
+        // ux_users_phone_active and ix_sessions_user_device (migration 0078).
         var usage = await scope.Connection.QuerySingleAsync<SendUsage>(new CommandDefinition("""
+            WITH known AS (
+              SELECT session.device_id
+              FROM identity.sessions session JOIN identity.users account ON account.id = session.user_id
+              WHERE account.phone_e164 = @phone AND account.status <> @anonymised
+                AND session.device_id IS NOT NULL)
             SELECT
-              coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo), 0)
+              coalesce(sum(1 + resend_count) FILTER (WHERE is_in_lane AND created_at > @hourAgo), 0)
                 AS phoneHourSends,
-              min(created_at) FILTER (WHERE phone_e164 = @phone AND created_at > @hourAgo) AS phoneHourOldest,
-              coalesce(sum(1 + resend_count) FILTER (WHERE phone_e164 = @phone), 0) AS phoneDaySends,
-              min(created_at) FILTER (WHERE phone_e164 = @phone) AS phoneDayOldest,
+              min(created_at) FILTER (WHERE is_in_lane AND created_at > @hourAgo) AS phoneHourOldest,
+              coalesce(sum(1 + resend_count) FILTER (WHERE is_in_lane), 0) AS phoneDaySends,
+              min(created_at) FILTER (WHERE is_in_lane) AS phoneDayOldest,
               coalesce(sum(1 + resend_count) FILTER (WHERE ip_hash = @ipHash AND created_at > @hourAgo), 0)
                 AS ipHourSends,
               min(created_at) FILTER (WHERE ip_hash = @ipHash AND created_at > @hourAgo) AS ipHourOldest,
               coalesce(sum(1 + resend_count) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo), 0)
                 AS deviceHourSends,
               min(created_at) FILTER (WHERE device_id = @deviceId AND created_at > @hourAgo) AS deviceHourOldest,
-              count(*) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLockedCount,
-              max(locked_at) FILTER (WHERE phone_e164 = @phone AND status = @lockedStatus) AS phoneLatestLockedAt
-            FROM identity.otp_challenges
-            WHERE created_at > @dayAgo
-              AND (phone_e164 = @phone OR ip_hash = @ipHash OR device_id = @deviceId)
+              count(*) FILTER (WHERE is_in_lane AND status = @lockedStatus) AS phoneLockedCount,
+              max(locked_at) FILTER (WHERE is_in_lane AND status = @lockedStatus) AS phoneLatestLockedAt
+            FROM (
+              SELECT challenge.created_at, challenge.resend_count, challenge.status, challenge.locked_at,
+                     challenge.ip_hash, challenge.device_id,
+                     challenge.phone_e164 = @phone AND (challenge.purpose = @login) = @isLogin
+                       AND (NOT @isLogin OR coalesce(challenge.device_id IN (SELECT device_id FROM known), false)
+                                            = coalesce(@deviceId IN (SELECT device_id FROM known), false))
+                       AS is_in_lane
+              FROM identity.otp_challenges challenge
+              WHERE challenge.created_at > @dayAgo
+                AND (challenge.phone_e164 = @phone OR challenge.ip_hash = @ipHash
+                     OR challenge.device_id = @deviceId)
+            ) sends
             """, new
         {
+            login = OtpPurpose.Login,
+            anonymised = UserStatus.Anonymised,
+            isLogin = subjects.Purpose == OtpPurpose.Login,
             phone = subjects.Phone,
             ipHash = subjects.IpHash,
             deviceId = subjects.DeviceId,

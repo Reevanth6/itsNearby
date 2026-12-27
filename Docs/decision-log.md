@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-096 A phone's sign-in codes are counted in three lanes, so a stranger can't use up its owner's   (2026-12-27)
+Status: APPROVED (by owner)
+Question: Anyone may ask for a sign-in code for any number, and a phone's limits (5 sends an hour, 10 a day, a 1 h block
+after 3 locked challenges) counted every request for it, whoever asked. Someone who knew a shop owner's or a staff member's
+number could use up the allowance, or lock it with wrong codes, and keep them from signing in and from confirming an account
+deletion, a data file or a staff enrolment (security scan 2026-12-26, SR-01). How is the owner kept in, without loosening the
+limits against guessing and message flooding?
+Decision:
+1. A phone's sends and locked challenges are counted in three lanes, each with the whole allowance as it is today:
+   a. codes asked from a signed-in session (step-up);
+   b. sign-in codes asked from a device that has signed in for this phone before, for as long as a session of it is kept;
+   c. every other sign-in code.
+2. The numbers don't change (01 §1.2: 5 an hour, 10 in 24 h, 3 locked challenges, a 1 h block). No new setting.
+3. The limits per IP and per device, the pause after failed sends (DEC-005) and the day's cap for all phones (ADR-07) stay
+   as they are, across the lanes.
+Rationale / citations: owner, 2026-12-27: "Go with your recommendation for SR 1". Lane a needs a live session and lane b a
+device id only the owner's device holds, so a stranger is only ever in lane c, where everything is as before. Both clients
+already send the same device id when asking for a code and when signing in. A phone can now be sent up to 30 codes a day
+instead of 10, but 20 of them only by its owner's session or device. 01 §1.2, DB-01.1, T-01.
+Affects: `OtpLimits` (Identity); 01 §1.2 and 03 DB-01.1 (text); `OtpLaneTests`.
+Revisit when: an alert on a phone whose lane c is full day after day is wanted (ST-084's alert rules), and with the open
+question on the day's cap for all phones (security review ST-094 S-2).
+
 ## DEC-095 Android gets the StepNear look first, then a shop's products and services, before the pilot   (2026-12-26)
 Status: APPROVED (by owner)
 Question: DEC-073 item 5 put products and services on Android after the web-only pilot. The owner picked them as the next

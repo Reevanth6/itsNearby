@@ -412,7 +412,7 @@ CREATE TABLE identity.deletion_requests (
 ```
 
 Rules:
-- DB-01.1 OTP code: 6 numeric digits; TTL **Build default (provisional)** 5 min; max 5 verify attempts per challenge; max 3 resends, min 30 s between sends; per phone ≤ 5 challenges/hour and ≤ 10/day; per IP ≤ 20/hour; per device ≤ 10/hour (OD-05, ID-02). Verified/expired codes cannot be reused (replay): verify flips status atomically `UPDATE ... WHERE status='PENDING'`.
+- DB-01.1 OTP code: 6 numeric digits; TTL **Build default (provisional)** 5 min; max 5 verify attempts per challenge; max 3 resends, min 30 s between sends; per phone ≤ 5 challenges/hour and ≤ 10/day, in each of three lanes (DEC-096: asked from a session; a sign-in code from a device that signed in for the phone before; any other sign-in code); per IP ≤ 20/hour; per device ≤ 10/hour (OD-05, ID-02). Verified/expired codes cannot be reused (replay): verify flips status atomically `UPDATE ... WHERE status='PENDING'`.
 - DB-01.2 Access token TTL **Build default (provisional)** 30 min; refresh 60 days sliding; refresh rotation per use; reuse of a rotated refresh token revokes the whole family.
 - DB-01.3 Invitation TTL **Build default (provisional)** 7 days.
 - DB-01.4 Deleting a user anonymises: phone replaced by `anon:<uuid>`-hash marker, display name nulled, status `ANONYMISED`; reviews retained as "Former user" (lawful retention per OD-11); saved locations/history/alerts hard-deleted.
