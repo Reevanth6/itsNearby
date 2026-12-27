@@ -167,6 +167,10 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
             : (int)Math.Ceiling((oldest!.Value + StaffUserLookupOptions.Window - now.UtcDateTime).TotalSeconds);
     }
 
+    // How the admin came to the person, in the audit row's `kind`.
+    private const string ByPhone = "BY_PHONE";
+    private const string ById = "BY_ID";
+
     /// <summary>Never the number: the person found, or nobody.</summary>
     public async Task RecordLookupAsync(DbScope scope, Guid caller, Guid? foundUserId, CancellationToken ct)
     {
@@ -178,16 +182,16 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
         await AuditAsync(scope, new AuditEntry(AuditActions.UserLookedUp, AuditCategories.Privacy, AuditTargets.User,
             foundUserId, ActorOf(caller), recorders.Actors.CurrentCorrelationId())
         {
-            Diff = new { count = foundUserId is null ? 0 : 1 }
+            Diff = new { kind = ByPhone, count = foundUserId is null ? 0 : 1 }
         }, ct);
     }
 
-    /// <summary>A person's page read by id: the same audit row as a look-up that found them, with no count.</summary>
+    /// <summary>A person's page read by id: a look-up's row, told apart by its kind, as no number was tried.</summary>
     public Task RecordViewAsync(DbScope scope, Guid caller, Guid viewedUserId, CancellationToken ct) =>
         AuditAsync(scope, new AuditEntry(AuditActions.UserLookedUp, AuditCategories.Privacy, AuditTargets.User,
             viewedUserId, ActorOf(caller), recorders.Actors.CurrentCorrelationId())
         {
-            Diff = new { count = 1 }
+            Diff = new { kind = ById }
         }, ct);
 
     /// <summary>The sessions first, then the status, so an unlocked account has none left from before.</summary>

@@ -556,11 +556,14 @@ itself, as a crawler does.
   coordinates masked, Postgres's row details left out) and cut to 1,000 characters, in `jobs.last_error`,
   `job_attempts.error` and `dead_letters.error`. A test that reads a stored error reads the masked text.
 - `GET /v1/admin/users/{id}` writes a `USER_LOOKED_UP` audit row for each read, found or not, and commits it before
-  answering. It doesn't count in the hour's look-up limit, which is against trying phone numbers (ST-081 design).
+  answering. It doesn't count in the hour's look-up limit, which is against trying phone numbers (ST-081 design). The
+  row's `kind` says how the admin came to the person: `BY_ID` here, `BY_PHONE` for a look-up (with its `count`, 0 when
+  nobody was found). A row from before 2026-12-27 has no `kind`.
 - The signed-in person who raised a grievance reads its status however many wrong guesses others made at the
   ticket; a look-up by contact still waits out the hour (`GrievanceLookup`).
 - The IP database download unpacks at most `Adapters:IpGeolocator:MaxDatabaseMegabytes` (1024) and its address
-  must be https, or http on this machine.
+  must be https, or http on this machine. It is checked at startup with a month in it, so a `{0}` that doesn't work
+  stops the host, not the first download.
 - Still as it was, known and harmless today: `POST /v1/media/uploads` stores whatever `businessId` it is sent as
   the upload's subject. Nothing derived from the subject is returned to the uploader, and the storefront measure
   reads only a public point. Before anything about the subject is ever shown to the uploader, check the id as a
