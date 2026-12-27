@@ -7,6 +7,7 @@ import '../../../core/browser.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
+import '../../../core/screen_privacy.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/load_failed.dart';
 import '../status/status_panels.dart';
@@ -81,17 +82,20 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final claim = ref.watch(claimProvider(widget.claimId));
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.mpClaimPageTitle)),
-      body: switch (claim.value) {
-        final ProviderClaim value => _view(strings, value, claim.error),
-        null when claim.hasError => LoadFailed(
-          problem: claim.error,
-          onRetry: _reRead,
-          noAccessText: strings.mpClaimNoAccess,
-        ),
-        null => const Center(child: CircularProgressIndicator()),
-      },
+    // The claim's documents are named and chosen here: not for a screenshot or a recording.
+    return PrivateScreen(
+      child: Scaffold(
+        appBar: AppBar(title: Text(strings.mpClaimPageTitle)),
+        body: switch (claim.value) {
+          final ProviderClaim value => _view(strings, value, claim.error),
+          null when claim.hasError => LoadFailed(
+            problem: claim.error,
+            onRetry: _reRead,
+            noAccessText: strings.mpClaimNoAccess,
+          ),
+          null => const Center(child: CircularProgressIndicator()),
+        },
+      ),
     );
   }
 

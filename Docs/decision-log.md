@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-098 The security scan's last three questions: no grace for a reused refresh token, the data file's download goes to ST-115, private screens on Android   (2026-12-27)
+Status: APPROVED (by owner)
+Question: The security scan of 2026-12-26 left three findings that were the owner's to decide. (1) Two refreshes with one
+token at the same moment (two tabs, a phone's retry) end the whole session family and write a "token reused" audit row:
+should a reuse within a few seconds be let through? (2) A finished data file can be downloaded for 7 days by any live session
+of the person, without a fresh code: should the download ask for one? (3) On Android, the sign-in code and a claim's
+documents can be caught in a screenshot, a recording or the recent apps thumbnail: should the app prevent that?
+Decision:
+1. No grace. A refresh token used a second time ends the family, however soon (DEC-038 stands). If the audit's false alarms
+   become a nuisance, a reuse within seconds from the same device is marked as a likely duplicate in the audit row, and the
+   sign-out stays.
+2. It is decided and built with ST-115, which owns the data file's flow: a fresh code for the download, or the download kept
+   to the session that asked.
+3. Yes. On Android the screen with the sign-in code and the claim screen (its documents and the form that adds one) are
+   kept out of screenshots, recordings, casting and the recent apps thumbnail while they are open.
+Rationale / citations: owner, 2026-12-27: "Agree" (1), "YES" (2), "Yes" (3). For 1: a thief who used a stolen token first
+would, with a grace, stay signed in unnoticed whenever the owner's own refresh came within the window; the web's tabs already
+take turns under a lock, and a phone whose answer was lost has to sign in again either way. For 3: a person can no longer
+take a screenshot of those two screens, which is the point. 05 T-02, NFR-08, ID-05.2.
+Affects: `ScreenPrivacy`, `PrivateScreen`, `MainActivity` (Android), `CodeStep`, `ClaimScreen`; ST-115 (the download). iOS has
+no such switch; its app comes later (ADR-01).
+Revisit when: iOS is built (an overlay when the app leaves the foreground); another screen shows a code, a document or a
+whole phone number.
+
 ## DEC-097 A sign-out the server didn't hear is asked for again, and a search reads its first 20 words   (2026-12-27)
 Status: APPROVED (by owner; the 20 and the message's words are provisional)
 Question: two small findings of the 2026-12-10 security reviews were left. What does the web do when a sign-out can't reach the
