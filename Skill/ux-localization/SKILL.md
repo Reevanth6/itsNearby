@@ -13,6 +13,11 @@ Make the product easy and trustworthy for everyone in Bengaluru, in **English an
 
 `ReqSec/02` (design system §1, i18n §2, analytics events §3, navigation §4, screens `SCR-MC-*`, `SCR-MP-*`, `SCR-WC-*`, `SCR-WP-*`, admin, UI state machines §9, accessibility §11), invariants in `ReqSec/02 §0.2`, NFR-04 and NFR-11 in `ReqSec/05`.
 
+Every screen as built is pictured in [Docs/testing/workflows/](../../Docs/testing/workflows/README.md), on a desktop,
+at a phone's width and in the Android app; [ux-review.md](../../Docs/testing/workflows/ux-review.md) there lists what the
+review of 2026-12-27 found, by number (`UX-nn`). Review a changed screen against its picture, and take up or close its
+findings.
+
 ## Screen review checklist
 
 **States:** every screen defines loading (skeleton), empty, error (with retry), offline, permission-denied and expired/stale data (`ReqSec/02 §1.4`).

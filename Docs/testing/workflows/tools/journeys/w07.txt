@@ -1,0 +1,52 @@
+title: W-07 · A customer finds a shop
+file: W-07-customer-finds-a-shop
+who: Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call.
+before: W-06: four businesses are published, with products, a service, a rental and a room.
+script: 07-customer-finds-a-shop.mjs
+about: The customer's whole path: location, search, filters, the pages of a product, a shop, a service, a rental and a PG, signing in to call, reporting a wrong price, her data, and signing out.
+
+== Location and search
+w07-01-home-located | Open the home page, press the area chip, then "Use current location", and allow it. | The chip says "Current location". | UX-16
+w07-02-suggestions | Type `hav` in the search box. | Suggestions: Categories, Products ("Havells"), Places. | UX-17
+w07-03-results | Type `havells fan` and press Search. | One result under "Confirmed by providers": the product, ₹2,499, the shop, area and distance, stock, "Closed now", "Provider confirmed", "Verified business", "Sign in to call", Directions. Above it: "Showing results within 50 km — few matches nearby". | UX-18, UX-19, UX-23
+w07-04-filters-phone | On a phone, press Filters. | Filters open as a sheet from the bottom: distance, sort, show only, price, price type, rating; "Clear all" and "Show results". |
+w07-05-filters-applied | Choose 20 km, "Verified businesses only" and "Fixed price", press "Show results". | The chosen filters as chips with ×; "That is everything within 20 km." and "Widen search to 50 km". | UX-20
+w07-06-results-category-word | Search for `fan`. | The same product; the 20 km filter is still on. | UX-20
+
+== Other kinds of result
+w07-10-results-service | Clear the filters and search for `plumber`. | A service with "Starting at ₹300 / visit", "Serves your area": no address, no distance, no Directions. Under it, the business itself. | UX-19
+w07-11-results-rental | Search for `scooter on rent`. | "₹450 / day", "Available now", "At least 1 day · Bring a driving licence and ID proof". |
+w07-12-results-house | Search for `house for rent`. | "Showing PGs, hostels and service apartments. StepNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address". | UX-26
+w07-13-results-place-in-query | Search for `wire in jayanagar`. | "Near Jayanagar, from your search" with "Use my location instead". |
+w07-14-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" and "Browse categories". | UX-21
+
+== The pages
+w07-20-product-page | Search for `havells fan` and press the product's name. | The product: price and when it was confirmed, MRP, stock, "Sold by", the shop's status, "Sign in to call", Directions, description, "Report wrong info". | UX-22
+w07-21-shop-page | Press the shop's name under "Sold by". | The shop: name, branch, categories, "Verified business", status, address, products, opening hours, holidays. No phone number for a guest. | UX-22, UX-24
+w07-22-shop-hours-open | On a phone, press "Show all days". | The whole week, with today in bold. |
+w07-30-service-page | Search for `plumber` and open "Meena Home Plumbing". | "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. | UX-24
+w07-31-rental-page | Search for `scooter on rent` and open "City Bike Rentals". | The rental shop, with the scooter "Available now". | UX-24
+w07-32-pg-page | Search for `house for rent` and open "Green Nest PG". | "Rooms", "Women only", "In Jayanagar 3rd Block. Call for the address." | UX-24, UX-26
+w07-33-room-page | Press the room's name. | The room: rent for one person, "Staying here" (sharing, included, shortest stay, deposit), "Run by". | UX-25, BUG-059
+
+== Signing in to call
+w07-40-sign-in-to-call | On the results for `havells fan`, press "Sign in to call". | Sign-in opens over the results and names the shop. |
+w07-41-sign-in-under-18 | Type the number, tick only the first box, press "Send code". | "You need to be 18 or older to create an account. You can still search and browse." and "Continue browsing". |
+w07-42-sign-in-code | Tick "I am 18 or older" and press "Send code". | The code step, still over the results. |
+w07-43-signed-in-results | Type the code. | Signed in, on the shop's page: "Call +91 98450 12345", WhatsApp, Directions. On a phone the dialler opens. |
+w07-50-shop-signed-in | Open the shop's page again. | The same, signed in: the header says "Account". |
+
+== Reporting wrong information
+w07-51-report-shop-form | On the shop's page press "Report wrong info". | "What is wrong?": the phone number, the address, the opening hours, it has closed for good, this may be a fraud, something else. |
+w07-52-report-nothing-chosen | Open a product, press "Report wrong info", and press "Send report" with nothing chosen. | "Choose what is wrong." For an item the choices are the price, it isn't sold here, a fraud, something else. | UX-04
+w07-53-report-price | Choose "The price" and type what it should be. | "The shop is told what is wrong, and never who said it." |
+w07-54-report-sent | Press "Send report". | "Thank you. We asked the shop to check the price. If it doesn't answer in 3 days, our team looks at it." |
+
+== The account
+w07-60-account-menu | On the home page press "Account". | "Your data", "Sign out", "Sign out of all devices". |
+w07-61-account-page | Press "Your data". | "Download your data" and "Delete your account". |
+w07-62-data-confirm | Press "Get my data". | "Confirm it's you": a fresh code is sent. |
+w07-63-data-ready | Type the code. | "Your file is ready until …" and Download. |
+w07-70-home-recent-searches | Open the home page. | "Your recent searches" with "Clear recent searches". |
+w07-71-back-to-results | Press a recent search, open the product, press "Back to results". | The same list as before; the card now says "Call". |
+w07-72-signed-out | Press "Account", then "Sign out". | A guest again, on the same page: "Sign in to call". |

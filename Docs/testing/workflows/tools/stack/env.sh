@@ -1,0 +1,9 @@
+export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development
+export ConnectionStrings__Postgres="Host=127.0.0.1;Port=55432;Database=itsnearby;Username=itsnearby;Password=itsnearby;Minimum Pool Size=4"
+export Web__AllowedOrigins__0=http://localhost:3210
+export Adapters__ObjectStorage__Provider=S3 Adapters__ObjectStorage__ServiceUrl=http://localhost:9100 Adapters__ObjectStorage__PublicServiceUrl=http://localhost:9100
+export Adapters__ObjectStorage__Bucket=itsnearby-evidence Adapters__ObjectStorage__AccessKey=itsnearby Adapters__ObjectStorage__SecretKey=itsnearby-dev-secret Adapters__ObjectStorage__CreateBucketIfMissing=true
+# The walkthrough signs in many times from one machine: the abuse limits are raised on this stack only.
+export Identity__Otp__SendsPerIpPerHour=500 Identity__Otp__SendsPerDevicePerHour=200 Identity__Otp__SendsPerPhonePerHour=30 Identity__Otp__SendsPerPhonePerDay=60
+export RateLimiting__Guest__BurstRequests=2000 RateLimiting__Guest__RequestsPerMinute=6000 RateLimiting__SignedIn__BurstRequests=2000 RateLimiting__SignedIn__RequestsPerMinute=6000
+export Security__OtpPepper="local-dev-otp-pepper-not-a-secret-change-in-staging"
