@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Dapper;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -125,6 +126,18 @@ public sealed class OtpLaneTests(PostgresFixture database)
 
         Assert.Equal(HttpStatusCode.Accepted, ownersResend.StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, strangersResend.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_devices_of_an_account_are_read_through_an_index_that_holds_signed_out_sessions_too()
+    {
+        // Migration 0078: every code request reads them, and ix_sessions_user_active has only the live sessions.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+
+        var definition = await connection.ExecuteScalarAsync<string>(
+            "SELECT indexdef FROM pg_indexes WHERE schemaname = 'identity' AND indexname = 'ix_sessions_user_device'");
+
+        Assert.Contains("(user_id, device_id) WHERE (device_id IS NOT NULL)", definition);
     }
 
     /// <summary>

@@ -68,12 +68,15 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
     private async Task<int> SecondsUntilAllowedAsync(DbScope scope, LimitSubjects subjects, DateTimeOffset now,
         CancellationToken ct)
     {
-        // `known`: the devices that have signed in for this phone, as long as a session of theirs is kept.
+        // `known`: the devices that have signed in for this phone, as long as a session row of theirs is kept: a
+        // signed-out one too, until 30 days after its session's end (IdentityRetention). Read through
+        // ux_users_phone_active and ix_sessions_user_device (migration 0078).
         var usage = await scope.Connection.QuerySingleAsync<SendUsage>(new CommandDefinition("""
             WITH known AS (
               SELECT session.device_id
               FROM identity.sessions session JOIN identity.users account ON account.id = session.user_id
-              WHERE account.phone_e164 = @phone AND session.device_id IS NOT NULL)
+              WHERE account.phone_e164 = @phone AND account.status <> @anonymised
+                AND session.device_id IS NOT NULL)
             SELECT
               coalesce(sum(1 + resend_count) FILTER (WHERE is_in_lane AND created_at > @hourAgo), 0)
                 AS phoneHourSends,
@@ -103,6 +106,7 @@ public sealed class OtpLimits(IClock clock, OtpOptions options)
             """, new
         {
             login = OtpPurpose.Login,
+            anonymised = UserStatus.Anonymised,
             isLogin = subjects.Purpose == OtpPurpose.Login,
             phone = subjects.Phone,
             ipHash = subjects.IpHash,

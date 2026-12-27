@@ -513,6 +513,8 @@ itself, as a crawler does.
   codes asked from a session (any purpose but `LOGIN`), `LOGIN` codes from a device that has a session row for that
   phone's account, and every other `LOGIN` code. Each lane has the whole allowance. A stranger who knows a number
   only reaches the last one.
+- A device stays known while any session row of it is kept, a signed-out one too: 30 days after the session's
+  end (`Identity:Retention:SessionDaysAfterExpiry`). Migration 0078's `ix_sessions_user_device` serves that read.
 - "A device that has signed in" is `identity.sessions.device_id`, which comes from the verify request's body; the
   code request's device is its `X-Device-Id` header. A client must send the same id in both (the web and the app
   do), or a returning person is counted with strangers.
