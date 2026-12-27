@@ -1,0 +1,37 @@
+# The build context is the repository root (backend/Dockerfile). Only backend/ and infra/db/migrations are
+# copied, so nothing else is sent to the daemon, and nothing local and secret can reach an image layer
+# (ARC-08.2; security scan 2026-12-26).
+.git
+.github
+.githooks
+.claude
+Docs
+ReqSec
+Skill
+web
+mobile
+perf
+infra/*
+!infra/db
+infra/db/*
+!infra/db/migrations
+
+# Build output and local files inside backend/.
+**/bin
+**/obj
+**/TestResults
+**/artifacts
+**/node_modules
+**/.vs
+**/*.user
+
+# Secrets (the same names as .gitignore).
+**/.env
+**/.env.*
+**/*.local.json
+**/appsettings.Production.json
+**/appsettings.Staging.json
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx

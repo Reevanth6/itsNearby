@@ -15,6 +15,8 @@ namespace ItsNearby.IntegrationTests;
 [Collection(PostgresCollection.Name)]
 public sealed class StaffFactorLockTests(PostgresFixture database)
 {
+    private const string Refused = "STAFF_FACTOR_CODE_REFUSED SECURITY USER";
+
     [Fact]
     public async Task Five_wrong_codes_from_any_sessions_lock_the_factor_and_the_count_survives_each_refusal()
     {
@@ -38,7 +40,9 @@ public sealed class StaffFactorLockTests(PostgresFixture database)
         Assert.Equal(HttpStatusCode.TooManyRequests, locking.StatusCode);
         Assert.Equal("totp_locked", await AuthTestHost.ErrorCodeOf(rightButLocked));
         Assert.Equal(HttpStatusCode.NoContent, afterLock.StatusCode);
-        Assert.Equal(["STAFF_FACTOR_ENROLLED SECURITY USER", "STAFF_FACTOR_LOCKED SECURITY USER"],
+        // Each wrong code short of the lock leaves its own row (security scan 2026-12-26), the fifth the lock's.
+        Assert.Equal(["STAFF_FACTOR_ENROLLED SECURITY USER", .. Enumerable.Repeat(Refused, 4),
+                "STAFF_FACTOR_LOCKED SECURITY USER"],
             await TestAudit.RowsAboutAsync(database.DataSource, (await FactorIdAsync(userId)).ToString()));
     }
 

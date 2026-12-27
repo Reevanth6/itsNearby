@@ -1,6 +1,9 @@
-# Keeps the SHA-pinned actions in .github/workflows current (ST-006).
+# Keeps the SHA-pinned actions in .github/workflows current (ST-006), and proposes updates of the
+# packages each part of the product is built from (security scan 2026-12-26: only the actions were
+# watched). A security update is proposed as soon as GitHub knows of the advisory.
 # cooldown: only versions released at least 14 days ago are proposed (supply-chain rule: let a
-# release age before adopting it). One grouped PR a week, which CI must pass like any other PR.
+# release age before adopting it). One grouped PR a week for each, which CI must pass like any
+# other PR, and which is merged only on the owner's word.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -14,3 +17,44 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: ci
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      backend:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      web:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps
+  - package-ecosystem: pub
+    directory: /mobile
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      mobile:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: deps

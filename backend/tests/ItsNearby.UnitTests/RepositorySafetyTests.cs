@@ -62,6 +62,36 @@ public sealed partial class RepositorySafetyTests
         Assert.Contains("\"Postgres\": \"Host=localhost;", development, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(".git")]
+    [InlineData("web")]
+    [InlineData("mobile")]
+    [InlineData("**/bin")]
+    [InlineData("**/.env")]
+    [InlineData("**/.env.*")]
+    [InlineData("**/*.local.json")]
+    [InlineData("**/appsettings.Production.json")]
+    [InlineData("**/*.pem")]
+    public void An_image_build_is_sent_no_local_secret_and_nothing_it_does_not_copy(string pattern)
+    {
+        // The build context is the repository root: without this file a developer's own secret files and the whole
+        // history reach the daemon, and what backend/ holds locally reaches a layer.
+        var ignored = File.ReadAllLines(Path.Combine(RepositoryRoot(), ".dockerignore")).Select(line => line.Trim());
+
+        Assert.Contains(pattern, ignored);
+    }
+
+    [Fact]
+    public void An_image_build_is_still_sent_the_migrations()
+    {
+        // The API image copies infra/db/migrations: the folder is let back in after infra's other folders go, in
+        // this order, and a broader line (plain "infra") would break the build.
+        var lines = File.ReadAllLines(Path.Combine(RepositoryRoot(), ".dockerignore")).Select(line => line.Trim())
+            .Where(line => line.Contains("infra", StringComparison.Ordinal) && line[0] != '#').ToList();
+
+        Assert.Equal(["infra/*", "!infra/db", "infra/db/*", "!infra/db/migrations"], lines);
+    }
+
     // A port entry of a `ports: [...]` list: "5432:5432" or "127.0.0.1:5432:5432".
     [GeneratedRegex("""(?<=ports:\s*\[[^\]]*)"([0-9.:]+)"(?=[^\]]*\])""")]
     private static partial Regex PublishedPortRegex();
