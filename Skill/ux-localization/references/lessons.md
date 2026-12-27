@@ -4,4 +4,9 @@ Mistakes this role has made on this project, each as a rule and a check. Read th
 go through it against your work before you hand over. Before you add or change an entry, read "Learning from
 mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 
-No lessons yet.
+- **A control is called missing only after the screen was seen with every fold open.** Check: look at its picture, press each
+  closed fold, and search the component for the word. *(review of 2026-12-27: the web's live status was noted as having no
+  choice of length, from the page's outline; the picture showed a closed "For how long" with three lengths behind it)*
+- **What differs from the other client is checked against the requirement before it is called a defect.** Check: read the
+  requirement's line and each client's design. *(the same review: a guest's "Directions", live status while closed and the
+  widened-search note were noted as wrong and are as written; they went into the review as advice, not as bugs)*

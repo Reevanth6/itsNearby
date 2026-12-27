@@ -25,3 +25,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   an address didn't exist)*
 - **A decision that changes a value names the story that builds it.** Check: at each sync, for every decision since the last one, find
   its value in the code. *(DEC-072, 2026-12-23: three of its eight values were in no story, and nobody noticed for four days)*
+- **A picture is compared with its name before it is kept.** Check: open every picture a script took; wait for what the step
+  should show, never for time, and open the fold the step is about. *(the workflow pages, 2026-12-27: three of 285 pictures
+  showed another state: a page still loading, the week's hours still folded, a claim page in place of its appeal form)*

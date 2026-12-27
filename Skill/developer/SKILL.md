@@ -150,6 +150,10 @@ format and gate rules.
 - [ ] EN + KN strings, accessibility labels, 48 dp touch targets.
 - [ ] Feature flag if the work belongs to a later release or V2.
 - [ ] **Tester coverage map updated**: add/modify rows in `Skill/tester/references/coverage-map.md` for every new or changed behaviour. Keep each cell to two sentences: what is built, and the test that proves it.
+- [ ] **Workflow pages updated** (owner, 2026-12-27) when the change adds or alters a workflow, a screen, a state
+      of a screen or the words on it, on the web or in the app. See "Keep the workflow pages current" under the
+      owner's rules below: the script's step, its pictures, its line of text, and
+      `node Docs/testing/workflows/tools/build-pages.mjs --check` passing.
 - [ ] Perf run recorded if search or hot paths changed.
 - [ ] README §11 "what exists" updated if a capability was added.
 - [ ] **Developer notes updated** ([Docs/guides/developer-notes.md](../../Docs/guides/developer-notes.md)): every
@@ -231,3 +235,21 @@ Every commit that touches code is reviewed again (`.githooks/pre-commit`), so ea
   4. **The full backend suite** runs here once, on your change. When main has brought in backend or migration changes
      since, it doesn't run here again: the PR's `backend` check runs it on the combined code, and the PR merges only when
      every check has passed on its last commit (owner, 2026-12-27; until then the full suite was run here again each time).
+- **Keep the workflow pages current (owner, 2026-12-27).** [Docs/testing/workflows/](../../Docs/testing/workflows/README.md)
+  walks through every workflow step by step, with a picture of each screen on a desktop, at a phone's width and in
+  the Android app. Testers follow it by hand, so a screen it doesn't show, or shows as it used to be, is a screen
+  nobody checks. When your change adds or alters a workflow, a screen, a state of a screen (empty, error, a dialog,
+  a fold opened) or its words, then in the same PR:
+  1. add or change the step in the journey's script in `Docs/testing/workflows/tools/`, or in
+     `mobile/tool/walkthrough/` for the app. A new workflow gets a new script and a new file in `tools/journeys/`;
+  2. take the pictures again on the walkthrough's own stack (`tools/README.md`), never on a stack someone else uses;
+  3. add or change the step's line in `tools/journeys/`: what to do, what to see, and the bug it is known by, if any;
+  4. run `node Docs/testing/workflows/tools/build-pages.mjs`: it writes the pages and refuses when a picture has no
+     step or a step no picture;
+  5. open each new picture and compare it with its name. The first review found three of 285 named for a state they
+     didn't show (a page still loading, a fold still closed);
+  6. when you fix a bug a step links to, remove the link from the step's line, and for an Android bug remove the
+     correction the pictures were drawn with (`tools/README.md`).
+  A change that can't be pictured yet (no data reaches it, a device is needed) goes under "Not walked yet" in the
+  folder's README instead, with the reason.
+

@@ -1,0 +1,36 @@
+title: W-01 · A visitor's first look
+file: W-01-visitor-first-look
+who: A visitor, not signed in. No account is needed.
+before: A new, empty database: no business is listed yet.
+script: 01-visitor-first-look.mjs
+about: The first minutes of someone who has never seen the site: the home page, choosing an area, the categories, a search that finds nothing, the legal pages, a complaint, and a wrong address.
+
+== Home and the area
+w01-01-home | Open the site's address (`/`). | The home page: logo, "For businesses", Sign in, the area chip, the search box and eight category tiles. The chip says "Choose your area" or an area guessed from the network. | UX-13
+w01-02-area-picker | Press the area chip. | The area picker opens under the chip: "Use current location" and "Search for an area". | UX-16
+w01-03-area-matches | Type `Jaya` in "Search for an area". | Matching areas are listed under the box. | UX-16
+w01-04-area-chosen | Press "Jayanagar 4th Block". | The picker closes and the chip says "Jayanagar 4th Block". | UX-16
+
+== Categories
+w01-05-cluster | Press the "Home services" tile. | One group's categories, each a link. |
+w01-06-all-categories | Go back and press "All categories". | Every group with its categories, and a box to search them. |
+w01-07-category-empty | Open "Home services", then "Carpentry". | The results page for a category with no business yet: "No matches within 50 km" and "Browse categories". | UX-21
+
+== A search that finds nothing
+w01-08-suggestions | On the home page type `fan` in the search box. | Suggestions open under the box, in groups: Categories, Products, Places. | UX-17
+w01-09-no-results | Change it to `havells fan` and press Search. | "No matches within 50 km", with what to try next. | UX-21
+
+== The legal pages
+w01-10-privacy | Open `/en/legal/privacy` (the "Privacy Notice" link on the sign-in page). | The Privacy Notice, marked "Draft: legal review pending". | UX-14, BUG-052
+w01-11-terms | Open `/en/legal/terms`. | The Terms of Use, marked as a draft. | UX-14, BUG-052
+w01-12-grievance-officer | Open `/en/legal/grievance-officer`. | Who to complain to and by when they answer. The officer's name is still "To be appointed". | UX-14
+
+== A complaint
+w01-13-grievance-form | Open `/en/grievance` ("raise a grievance online"). | Two forms on one page: "Raise a grievance" and "Check a ticket". | UX-03, BUG-049
+w01-14-grievance-errors | Press Send with nothing filled in. | "Choose what your complaint is about." under the first box. | UX-04, BUG-050
+w01-15-grievance-sent | Choose "Something else", write what happened, give an email, press Send. | "We have your complaint", a ticket number such as `GRV-8F8X3YVK`, and the two dates by which it is acknowledged and resolved. | UX-29
+w01-16-grievance-status | Type the ticket number and the same email under "Check a ticket", press Check. | The ticket's status, what it is about, and the date an answer is due. | UX-29
+
+== Wrong addresses
+w01-17-not-found | Open an address that doesn't exist, such as `/en/nothing-here`. | "We can't find this page" with a link to search. |
+w01-18-for-businesses | Press "For businesses" in the header. | One link: "Sign in to manage your business". | UX-15, BUG-051
