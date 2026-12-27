@@ -255,7 +255,16 @@ public sealed class ClaimReviewOptions
     /// <summary>SM-02 PROVISIONAL: an information request unanswered for 14 days expires the claim.</summary>
     public int InfoRequestDays { get; set; } = 14;
 
-    /// <summary>OD-11 PROVISIONAL: evidence is kept 1 year after a rejection.</summary>
+    /// <summary>DEC-099 PROVISIONAL: a claim never sent in is closed 90 days after it was started.</summary>
+    public int DraftDays { get; set; } = 90;
+
+    /// <summary>
+    /// The shortest a claim's papers and words may be kept: the guard of migration 0079 refuses to blank a younger
+    /// note, so a shorter period needs a migration (security review ST-116 S-3).
+    /// </summary>
+    private const int MinimumRetentionDays = 365;
+
+    /// <summary>OD-11, DEC-099 PROVISIONAL: papers and words are kept 1 year after a rejection.</summary>
     public int RejectedRetentionDays { get; set; } = 365;
 
     /// <summary>OD-11 PROVISIONAL: 3 years after an approval (also when it is later revoked).</summary>
@@ -275,10 +284,13 @@ public sealed class ClaimReviewOptions
         var options = new ClaimReviewOptions();
         configuration.GetSection(Section).Bind(options);
         if (options.DecisionBusinessDays <= 0 || options.AppealWindowDays <= 0 || options.InfoRequestDays <= 0
-            || options.ApprovedRetentionDays <= 0 || options.ClosedRetentionDays <= 0
-            || options.EvidenceViewsPerHour <= 0)
+            || options.DraftDays <= 0 || options.EvidenceViewsPerHour <= 0)
             throw new InvalidOperationException($"{Section}:DecisionBusinessDays, AppealWindowDays, InfoRequestDays, "
-                + "ApprovedRetentionDays, ClosedRetentionDays and EvidenceViewsPerHour must be greater than 0.");
+                + "DraftDays and EvidenceViewsPerHour must be greater than 0.");
+        if (options.RejectedRetentionDays < MinimumRetentionDays || options.ApprovedRetentionDays < MinimumRetentionDays
+            || options.ClosedRetentionDays < MinimumRetentionDays)
+            throw new InvalidOperationException($"{Section}:RejectedRetentionDays, ApprovedRetentionDays and "
+                + $"ClosedRetentionDays must be at least {MinimumRetentionDays}.");
         // An appeal reopens a rejected claim: its evidence must outlive the window (PROV-03.2).
         if (options.RejectedRetentionDays <= options.AppealWindowDays)
             throw new InvalidOperationException(

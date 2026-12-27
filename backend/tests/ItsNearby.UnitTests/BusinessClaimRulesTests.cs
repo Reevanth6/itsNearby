@@ -178,12 +178,15 @@ public sealed class BusinessClaimRulesTests
     [InlineData("IN_REVIEW", "APPROVED", ClaimActor.Moderator)]
     [InlineData("APPROVED", "REVOKED", ClaimActor.Moderator)]
     [InlineData("INFO_REQUESTED", "EXPIRED", ClaimActor.System)]
+    [InlineData("DRAFT", "EXPIRED", ClaimActor.System)] // never sent in (DEC-099)
     public void Allowed_claim_moves(string from, string to, ClaimActor actor) =>
         Assert.True(ClaimStateMachine.CanMove(from, to, actor));
 
     [Theory]
     [InlineData("DRAFT", "APPROVED", ClaimActor.Claimant)] // INV-04: a claimant never approves
     [InlineData("SUBMITTED", "APPROVED", ClaimActor.Moderator)] // review comes first
+    [InlineData("DRAFT", "EXPIRED", ClaimActor.Claimant)]
+    [InlineData("SUBMITTED", "EXPIRED", ClaimActor.System)] // what waits on us never runs out
     [InlineData("WITHDRAWN", "WITHDRAWN", ClaimActor.Claimant)]
     [InlineData("APPROVED", "WITHDRAWN", ClaimActor.Claimant)]
     [InlineData("REJECTED", "SUBMITTED", ClaimActor.Claimant)]

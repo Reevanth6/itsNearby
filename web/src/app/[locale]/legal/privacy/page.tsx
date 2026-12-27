@@ -43,8 +43,8 @@ export default async function PrivacyPage({ params }: PageProps) {
           only while you search, only after you ask us to, and never track it in the background.
         </li>
         <li>
-          <strong>A business&apos;s details and claim evidence</strong>, from people who list or
-          claim a business, to check who owns it.
+          <strong>A business&apos;s details, and a claim&apos;s evidence and messages</strong>, from
+          people who list or claim a business, to check who owns it.
         </li>
         <li>
           <strong>A complaint and its contact details</strong>, to answer it.
@@ -61,7 +61,13 @@ export default async function PrivacyPage({ params }: PageProps) {
       <h2>How long we keep it</h2>
       <ul>
         <li>Your account: until you close it; we finish deleting it within 30 days.</li>
-        <li>Claim evidence: 1 year after a claim is rejected, 3 years after it is approved.</li>
+        <li>
+          A claim&apos;s evidence and messages, and our notes on it: 1 year after the claim is
+          rejected, withdrawn or closed without a reply, 3 years after it is approved or the
+          verification is withdrawn, also when you close your account. A claim you never submit is
+          closed after 90 days, and both are deleted. That a claim was made, its dates and its
+          result stay.
+        </li>
         <li>
           A complaint&apos;s text and contact details: 1 year after the decision. The ticket number,
           dates and outcome stay.

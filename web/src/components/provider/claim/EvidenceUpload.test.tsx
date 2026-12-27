@@ -255,8 +255,9 @@ describe("adding a file", () => {
     const notice = screen.getByText(/Only our verification team sees these files/);
     for (const part of [
       "If a photo has a location",
-      "1 year after a claim is turned down, withdrawn or closed without a reply",
+      "a claim's files and messages for 1 year after it is turned down, withdrawn or closed",
       "3 years after it is approved or the verification is withdrawn",
+      "A claim you never submit is closed after 90 days, and its files are deleted",
       "deleted within 30 days",
     ]) {
       expect(notice).toHaveTextContent(part);

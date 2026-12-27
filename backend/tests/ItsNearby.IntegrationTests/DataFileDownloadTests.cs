@@ -26,11 +26,12 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         var later = await DownloadAsync(host, token, fileId);
 
         Assert.Equal(HttpStatusCode.OK, soon.StatusCode);
-        Assert.Equal("{}", await soon.Content.ReadAsStringAsync()); // this file is of the release before 0077
+        Assert.Contains(phone, await soon.Content.ReadAsStringAsync());
         Assert.Equal((HttpStatusCode.Forbidden, "step_up_required"),
             (later.StatusCode, await AuthTestHost.ErrorCodeOf(later)));
         // Audited once: the refused one gave nothing.
-        Assert.Equal(["DATA_EXPORT_REQUESTED PRIVACY USER", "DATA_EXPORT_DOWNLOADED PRIVACY USER"],
+        Assert.Equal(["DATA_EXPORT_REQUESTED PRIVACY USER", "DATA_EXPORT_CREATED PRIVACY SERVICE",
+            "DATA_EXPORT_DOWNLOADED PRIVACY USER"],
             await TestAudit.RowsAboutAsync(database.DataSource, fileId.ToString()));
     }
 
@@ -61,7 +62,7 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         var fileId = await RequestAsync(host, phone, token);
         var other = AuthTestHost.AccessTokenOf(await host.SignInAsync(phone));
         var same = await RequestAsync(host, phone, other);
-        await FinishAsync(host, fileId);
+        await RunWorkerAsync(host, fileId);
 
         var download = await DownloadAsync(host, other, fileId);
 
@@ -80,8 +81,8 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
         var stored = await StoredAsync(fileId);
         var download = await DownloadAsync(host, token, fileId);
 
-        Assert.Equal((null, (short)1), (stored.Content, stored.KeyVersion));
-        Assert.DoesNotContain(phone, Encoding.Latin1.GetString(stored.Ciphertext!));
+        Assert.Equal(1, stored.KeyVersion);
+        Assert.DoesNotContain(phone, Encoding.Latin1.GetString(stored.Ciphertext));
         Assert.Contains(phone, await download.Content.ReadAsStringAsync());
     }
 
@@ -138,7 +139,7 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
     private async Task<Guid> FileAsync(AuthTestHost host, string phone, string token)
     {
         var fileId = await RequestAsync(host, phone, token);
-        await FinishAsync(host, fileId);
+        await RunWorkerAsync(host, fileId);
         return fileId;
     }
 
@@ -170,26 +171,12 @@ public sealed class DataFileDownloadTests(PostgresFixture database)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         return await connection.QuerySingleAsync<StoredFile>("""
-            SELECT content::text AS content, content_ciphertext AS ciphertext, key_version AS keyVersion
+            SELECT content_ciphertext AS ciphertext, key_version AS keyVersion
             FROM identity.data_exports WHERE request_id = @requestId
             """, new { requestId });
     }
 
-    private sealed record StoredFile(string? Content, byte[]? Ciphertext, short? KeyVersion);
-
-    /// <summary>
-    /// The request and its file as the worker of the release before migration 0077 leaves them: in the clear, and still
-    /// downloadable for the days it has left.
-    /// </summary>
-    private async Task FinishAsync(AuthTestHost host, Guid requestId)
-    {
-        await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync("""
-            UPDATE identity.deletion_requests SET status = 'COMPLETED', completed_at = now() WHERE id = @requestId;
-            INSERT INTO identity.data_exports (request_id, user_id, content, created_at, expires_at)
-            SELECT id, user_id, '{}', now(), @expiresAt FROM identity.deletion_requests WHERE id = @requestId;
-            """, new { requestId, expiresAt = host.Clock.UtcNow.AddDays(7) });
-    }
+    private sealed record StoredFile(byte[] Ciphertext, short KeyVersion);
 
     private static Task<HttpResponseMessage> DownloadAsync(AuthTestHost host, string token, Guid fileId,
         string? grant = null) =>

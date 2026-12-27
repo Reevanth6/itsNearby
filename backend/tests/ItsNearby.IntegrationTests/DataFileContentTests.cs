@@ -64,6 +64,10 @@ public sealed class DataFileContentTests(PostgresFixture database) : DataFileTes
         Assert.All(papers, paper => Assert.Equal("2027-12-25T00:00:00Z", Text(paper, "keepUntil")));
         Assert.Contains(papers, paper => Text(paper, "type") == "GST_CERTIFICATE"
                                          && Text(paper, "reference") == VerificationSteps.Gstin);
+        // DEC-099: the words are kept as long as the papers, a year after this rejection of today.
+        Assert.InRange(inFile.GetProperty("wordsKeptUntil").GetDateTime(), DateTime.UtcNow.AddDays(364),
+            DateTime.UtcNow.AddDays(366));
+        Assert.Equal(JsonValueKind.Null, inFile.GetProperty("wordsDeletedAt").ValueKind);
         // DEC-068: nothing says which paper wasn't believed, as on the claim's page.
         Assert.All(papers, paper => Assert.Equal("SUBMITTED", Text(paper, "status")));
         // DEC-092 item 2, S-6: not the staff's note, the risk mark, the queue, the fraud reason or who decided.
@@ -72,6 +76,51 @@ public sealed class DataFileContentTests(PostgresFixture database) : DataFileTes
         // What they uploaded, by kind and date.
         Assert.Equal(claim.EvidenceIds.Count,
             JsonDocument.Parse(text).RootElement.GetProperty("uploads").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_claim_whose_words_are_deleted_says_since_when_and_an_open_one_gives_no_date()
+    {
+        // DEC-099 (ST-116 design §7): the reply and the appeal stay in the list, without their words.
+        await using var host = Host();
+        await WriteAsync(Database.DataSource);
+        string deletedText, openText;
+        try
+        {
+            var steps = new VerificationSteps(host, Database);
+            var deleted = await steps.SubmittedClaimAsync();
+            await ExecuteAsync("""
+                UPDATE provider.claims SET status = 'REJECTED' WHERE id = @ClaimId;
+                UPDATE provider.claims SET words_deleted_at = '2027-12-25T00:00:00Z' WHERE id = @ClaimId;
+                INSERT INTO provider.claim_responses (id, claim_id, responder_user_id)
+                VALUES (gen_random_uuid(), @ClaimId, @ClaimantId);
+                INSERT INTO provider.claim_appeals (id, claim_id, appellant_user_id, status)
+                VALUES (gen_random_uuid(), @ClaimId, @ClaimantId, 'DENIED');
+                """, deleted);
+            var person = await host.SignInAsUserAsync();
+            Assert.Equal(HttpStatusCode.Created,
+                (await host.ClaimAsync(person.Token, ClosedBusiness, "RECLAIM_UNMANAGED")).StatusCode);
+
+            deletedText = await FileTextAsync(host, deleted.ClaimantId);
+            openText = await FileTextAsync(host, person.UserId);
+        }
+        finally
+        {
+            await DeleteAsync(Database.DataSource);
+            await EvidenceFiles.DeleteAllAsync(Database);
+        }
+
+        var inFile = Only(JsonDocument.Parse(deletedText).RootElement.GetProperty("claims"));
+        Assert.Equal("2027-12-25T00:00:00Z", Text(inFile, "wordsDeletedAt"));
+        Assert.All([inFile.GetProperty("note"), Only(inFile.GetProperty("replies")).GetProperty("note"),
+            Only(inFile.GetProperty("appeals")).GetProperty("reason")],
+            words => Assert.Equal(JsonValueKind.Null, words.ValueKind));
+        var openInFile = Only(JsonDocument.Parse(openText).RootElement.GetProperty("claims"));
+        Assert.Equal(JsonValueKind.Null, openInFile.GetProperty("wordsKeptUntil").ValueKind);
+        // C-3: a draft's last day, as its page says it.
+        Assert.Equal(openInFile.GetProperty("startedAt").GetDateTimeOffset().AddDays(90),
+            openInFile.GetProperty("submitBy").GetDateTimeOffset());
+        Assert.Equal(JsonValueKind.Null, inFile.GetProperty("submitBy").ValueKind);
     }
 
     [Fact]

@@ -12,8 +12,8 @@ Last updated: 2026-12-27
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 2 | 6 |
-| S3 minor | 12 | 0 | 18 |
-| S4 cosmetic | 1 | 0 | 4 |
+| S3 minor | 13 | 1 | 18 |
+| S4 cosmetic | 2 | 0 | 4 |
 
 ## Lifecycle
 
@@ -37,6 +37,9 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | NEW | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | | | |
+| BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
+| BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | FIXED | ST-093, ST-116 | OD-11, NFR-10, security ST-093 S-1 | 2026-12-27, rule run with promtool (both reviews of ST-116's design) | st-116-claim-words | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | |
 | BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
 | BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | NEW | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | | | |
 | BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
@@ -117,6 +120,48 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 - **Found:** 2026-12-26 (architect hook, on merging #230 into ST-115)
 - **Fix:** branch `fix/bug-037-readiness-one-question`: while a question is open, every probe waits for its answer. Measured again the same way: 1 at once.
 - **Regression test:** `DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one`
+
+### BUG-046: The last day to reply or to appeal ends in the middle of it
+
+Severity: S3        Status: NEW        Story: ST-050, ST-053
+
+- **IDs violated:** SM-02, PROV-03.2, UX U30, U36
+- **Role / language / client:** claimant / any / API, web, Android
+- **Steps:** 1. Staff ask for more at 10:00 on 4 March, or reject a claim. 2. The page says "Reply by 18 Mar 2027." or "You can appeal until 3 Apr 2027."
+  3. The claimant replies, or appeals, at 18:00 on that day.
+- **Expected:** It is taken: the page named the day.
+- **Actual:** The claim expired within the hour after 10:00 (`ClaimExpiryJob`), or the appeal is refused (`ClaimAppeals.IsAppealableSql`): both count
+  to the second, and the pages show only the date, in India's time.
+- **Found:** 2026-12-27 (security review of ST-116's code, C-1). The last day of a claim never sent in is right since ST-116: once the day is over in
+  India. The same rule would fit both.
+
+### BUG-045: A message with an approval or an upheld appeal is never shown
+
+Severity: S4        Status: NEW        Story: ST-052, ST-115
+
+- **IDs violated:** PROV-03.1, DEC-092 item 1
+- **Role / language / client:** claimant / any / API, web, Android
+- **Steps:** 1. Staff approve a claim, or uphold its appeal, with a note to the claimant. 2. The claimant opens the claim, or downloads their data.
+- **Expected:** The message is shown, or staff can't write one there.
+- **Actual:** `DecisionWrites` stores it in `claims.decision_note` or `claim_appeals.decision_note`; the claim's read gives a note only for
+  REJECTED and INFO_REQUESTED (`ClaimService.ReadAsync`), and the data file takes the page's read. `PersonalDataCoverageTests` says of
+  `claim_appeals.decision_note` that it is said elsewhere, which isn't so here.
+- **Found:** 2026-12-27 (security review of ST-116's design, S-14)
+
+### BUG-044: The alert for late claim papers reads only its first measure
+
+Severity: S3        Status: FIXED        Story: ST-093, ST-116
+
+- **IDs violated:** OD-11, NFR-10, security ST-093 S-1
+- **Steps:** Give the rule `itsnearby-claim-evidence-retention-late` a worker whose `..._oldest_due_seconds` is 0 and whose
+  `..._oldest_undated_seconds` is 259,200 (3 days).
+- **Expected:** The rule's value is 259,200, past its limit of 172,800.
+- **Actual:** 0. PromQL's `or` drops a series on its right whose labels match one on its left, whatever the metric's name, and both
+  measures come from one worker. Run with promtool on 2026-12-27. Nothing is deployed, so no alert was missed.
+- **Found:** 2026-12-27 (architect A-3 and security S-1, reviews of ST-116's design)
+- **Fix:** branch `st-116-claim-words`: the rule reads its measures by `__name__`, now four with the claim's words and late drafts.
+- **Regression test:** `infra/scripts/alert_rule_cases.py`, run by `observability-check.sh`: each measure alone, three days late, must give the
+  rule's value. With the old rule three of the four gave 0.
 
 ### BUG-043: The home page tells search engines nothing about the site
 

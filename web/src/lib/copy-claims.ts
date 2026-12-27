@@ -72,7 +72,7 @@ export const englishClaims = {
   "wp.claim.status.REJECTED": "Not approved",
   "wp.claim.status.APPEALED": "Appeal sent – being reviewed again",
   "wp.claim.status.WITHDRAWN": "Withdrawn by you",
-  "wp.claim.status.EXPIRED": "Closed – no reply within 14 days",
+  "wp.claim.status.EXPIRED": "Closed – we didn't hear from you in time",
   "wp.claim.status.REVOKED": "Verification withdrawn",
   "wp.claim.history": "What happened",
   "wp.claim.reason.INSUFFICIENT_EVIDENCE":
@@ -137,6 +137,8 @@ export const englishClaims = {
   "wp.claim.sent": "Sent",
   "wp.claim.withdrawn": "Claim withdrawn",
   "wp.claim.changed": "This claim has changed. Reload to see the latest.",
+  "wp.claim.submitBy":
+    "Submit it by {date}. After that we close it and delete its files and your note.",
   "wp.claim.replyBy": "Reply by {date}.",
   "wp.claim.reply": "Your reply",
   "wp.claim.replyHint": "Up to 1000 characters. Add any new files above first.",
@@ -179,10 +181,11 @@ export const englishClaims = {
   "wp.upload.gstinInvalid": "Check the GSTIN: 15 letters and digits, as on the certificate.",
   "wp.upload.privacy":
     "Only our verification team sees these files. If a photo has a location, we check it against " +
-    "your shop's location, then remove it from the file. We keep files for 1 year after a claim " +
-    "is turned down, withdrawn or closed without a reply, and for 3 years after it is approved " +
-    "or the verification is withdrawn. A file you remove, or that never reaches a claim, is " +
-    "deleted within 30 days.",
+    "your shop's location, then remove it from the file. We keep a claim's files and messages " +
+    "for 1 year after it is turned down, withdrawn or closed without a reply, and for 3 years " +
+    "after it is approved or the verification is withdrawn. A claim you never submit is closed " +
+    "after 90 days, and its files are deleted. A file you remove, or that never reaches a claim, " +
+    "is deleted within 30 days.",
   "wp.upload.privacyLink": "Privacy notice",
   "wp.upload.attest":
     "I may share these files: they are mine, or the business's and I have its permission.",
@@ -289,7 +292,7 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.status.REJECTED": "ಅನುಮೋದನೆ ಆಗಿಲ್ಲ",
   "wp.claim.status.APPEALED": "ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಲಾಗಿದೆ – ಮತ್ತೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ",
   "wp.claim.status.WITHDRAWN": "ನೀವು ಹಿಂಪಡೆದಿದ್ದೀರಿ",
-  "wp.claim.status.EXPIRED": "ಮುಚ್ಚಲಾಗಿದೆ – 14 ದಿನಗಳಲ್ಲಿ ಉತ್ತರ ಬರಲಿಲ್ಲ",
+  "wp.claim.status.EXPIRED": "ಮುಚ್ಚಲಾಗಿದೆ – ಸಮಯಕ್ಕೆ ನಿಮ್ಮಿಂದ ಏನೂ ಬರಲಿಲ್ಲ",
   "wp.claim.status.REVOKED": "ಪರಿಶೀಲನೆಯನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ",
   "wp.claim.history": "ಏನೇನು ನಡೆಯಿತು",
   "wp.claim.reason.INSUFFICIENT_EVIDENCE":
@@ -356,6 +359,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.sent": "ಕಳುಹಿಸಲಾಗಿದೆ",
   "wp.claim.withdrawn": "ಕ್ಲೇಮ್ ಹಿಂಪಡೆಯಲಾಗಿದೆ",
   "wp.claim.changed": "ಈ ಕ್ಲೇಮ್ ಬದಲಾಗಿದೆ. ಇತ್ತೀಚಿನದನ್ನು ನೋಡಲು ರಿಲೋಡ್ ಮಾಡಿ.",
+  "wp.claim.submitBy":
+    "{date} ರೊಳಗೆ ಸಲ್ಲಿಸಿ. ನಂತರ ಇದನ್ನು ಮುಚ್ಚಿ, ಇದರ ಫೈಲ್‌ಗಳನ್ನು ಮತ್ತು ನಿಮ್ಮ ಟಿಪ್ಪಣಿಯನ್ನು " +
+    "ಅಳಿಸುತ್ತೇವೆ.",
   "wp.claim.replyBy": "{date} ರೊಳಗೆ ಉತ್ತರಿಸಿ.",
   "wp.claim.reply": "ನಿಮ್ಮ ಉತ್ತರ",
   "wp.claim.replyHint": "ಗರಿಷ್ಠ 1000 ಅಕ್ಷರಗಳು. ಹೊಸ ಫೈಲ್‌ಗಳಿದ್ದರೆ ಮೊದಲು ಮೇಲೆ ಸೇರಿಸಿ.",
@@ -402,8 +408,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.upload.privacy":
     "ಈ ಫೈಲ್‌ಗಳನ್ನು ನಮ್ಮ ಪರಿಶೀಲನಾ ತಂಡ ಮಾತ್ರ ನೋಡುತ್ತದೆ. ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ ಮಾಹಿತಿ ಇದ್ದರೆ, ಅದನ್ನು " +
     "ನಿಮ್ಮ ಅಂಗಡಿಯ ಸ್ಥಳದೊಂದಿಗೆ ಹೋಲಿಸಿ, ನಂತರ ಫೈಲ್‌ನಿಂದ ತೆಗೆಯುತ್ತೇವೆ. ಕ್ಲೇಮ್ ಅನುಮೋದನೆ ಆಗದಿದ್ದರೆ, " +
-    "ನೀವು ಹಿಂಪಡೆದರೆ ಅಥವಾ ನಿಮ್ಮ ಉತ್ತರವಿಲ್ಲದೆ ಮುಚ್ಚಿದರೆ ಫೈಲ್‌ಗಳನ್ನು 1 ವರ್ಷ, ಅನುಮೋದನೆಯಾದರೆ ಅಥವಾ " +
-    "ಪರಿಶೀಲನೆ ಹಿಂಪಡೆದರೆ 3 ವರ್ಷ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇವೆ. ನೀವು ತೆಗೆದ ಫೈಲ್, ಅಥವಾ ಯಾವ ಕ್ಲೇಮ್‌ಗೂ ಸೇರದ " +
+    "ನೀವು ಹಿಂಪಡೆದರೆ ಅಥವಾ ನಿಮ್ಮ ಉತ್ತರವಿಲ್ಲದೆ ಮುಚ್ಚಿದರೆ ಅದರ ಫೈಲ್‌ಗಳು ಮತ್ತು ಸಂದೇಶಗಳನ್ನು 1 ವರ್ಷ, " +
+    "ಅನುಮೋದನೆಯಾದರೆ ಅಥವಾ ಪರಿಶೀಲನೆ ಹಿಂಪಡೆದರೆ 3 ವರ್ಷ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇವೆ. ನೀವು ಸಲ್ಲಿಸದ ಕ್ಲೇಮ್ ಅನ್ನು " +
+    "90 ದಿನಗಳ ನಂತರ ಮುಚ್ಚಿ, ಅದರ ಫೈಲ್‌ಗಳನ್ನು ಅಳಿಸುತ್ತೇವೆ. ನೀವು ತೆಗೆದ ಫೈಲ್, ಅಥವಾ ಯಾವ ಕ್ಲೇಮ್‌ಗೂ ಸೇರದ " +
     "ಫೈಲ್ ಅನ್ನು 30 ದಿನಗಳಲ್ಲಿ ಅಳಿಸಲಾಗುತ್ತದೆ.",
   "wp.upload.privacyLink": "ಗೌಪ್ಯತಾ ಸೂಚನೆ",
   "wp.upload.attest":

@@ -61,6 +61,10 @@ List<String> summaryLinesOf(AppLocalizations strings, ProviderClaim claim) {
     null => null,
   };
   return switch (claim.status) {
+    'DRAFT' => [
+      if (claim.submitBy case final DateTime submitBy)
+        strings.mpClaimSubmitBy(claimDateText(strings, submitBy)),
+    ],
     'INFO_REQUESTED' => [
       ?reason,
       if (claim.respondBy case final DateTime respondBy)

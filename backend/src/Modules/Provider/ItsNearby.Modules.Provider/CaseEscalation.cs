@@ -50,9 +50,9 @@ public sealed class CaseEscalation(IDbConnectionFactory database, DecisionDepend
             WHERE id = @CaseId
             """, new { now, caller = scope.Caller, request.ReasonCode, locked.CaseId }, scope.Transaction,
             cancellationToken: ct));
-        await CaseActions.WriteNoteAsync(scope, locked.CaseId, request.Note!, now, ct);
+        var noteId = await CaseActions.WriteNoteAsync(scope, locked.CaseId, request.Note!, now, ct);
         await CaseActions.AuditAsync(scope, (AuditActions.CaseEscalated, locked.ClaimId, locked.BusinessId),
-            (request.ReasonCode, request.Note!,
-                new { caseId = locked.CaseId, from = locked.Queue, to = CaseQueues.HighRisk }), ct);
+            (request.ReasonCode,
+                new { caseId = locked.CaseId, from = locked.Queue, to = CaseQueues.HighRisk, noteId }), ct);
     }
 }

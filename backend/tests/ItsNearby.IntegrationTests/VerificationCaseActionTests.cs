@@ -54,6 +54,7 @@ public sealed class VerificationCaseActionTests(PostgresFixture database) : IAsy
         var (actor, diff) = await steps.AuditAsync("CASE_ESCALATED", claim.ClaimId);
         Assert.Equal(moderator.UserId, actor);
         Assert.Contains("HIGH_RISK", diff);
+        await steps.AssertAuditNamesItsNoteAsync("CASE_ESCALATED", claim, "The GST name differs from the shop board.");
         Assert.Equal(outboxBefore, await OutboxCountAsync(steps, claim));
 
         // A moderator no longer decides it, and the claimant's read shows neither the queue nor the note (S-5).

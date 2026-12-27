@@ -119,6 +119,10 @@ public static class AuditActions
     public const string ClaimExpired = "CLAIM_EXPIRED";
     public const string EvidenceAttached = "EVIDENCE_ATTACHED";
     public const string EvidencePurged = "EVIDENCE_PURGED";
+
+    /// <summary>DEC-099 (ST-116): a claim's notes, replies and appeal reasons went, with its papers.</summary>
+    public const string ClaimWordsDeleted = "CLAIM_WORDS_DELETED";
+
     /// <summary>ST-053 §28.1 A9: the claimant took a file off a claim before review (API-40.19b).</summary>
     public const string EvidenceRemoved = "EVIDENCE_REMOVED";
     public const string BusinessArchived = "BUSINESS_ARCHIVED";
@@ -208,7 +212,7 @@ public static class AuditActions
         AccountDeleted, SessionRevoked, AccountDeletionRequested, DataExportRequested, DataExportCreated,
         DataExportDownloaded,
         ClaimCreated, ClaimSubmitted, ClaimWithdrawn, ClaimResponded, ClaimAppealed, ClaimExpired, EvidenceAttached,
-        EvidencePurged, BusinessArchived, BusinessUnmanaged, StaffFactorEnrolled, StaffFactorLocked,
+        EvidencePurged, ClaimWordsDeleted, BusinessArchived, BusinessUnmanaged, StaffFactorEnrolled, StaffFactorLocked,
         StaffFactorCodeRefused, StaffFactorRevoked,
         StaffEnrolmentCodeIssued, CaseAssigned, RoleGrantSkipped, CaseEscalated, ClaimLinked, GrievanceAssigned,
         GrievanceAcknowledged, GrievanceDecided, GrievanceContactRevealed, BranchPhonesChanged, BranchPublished,

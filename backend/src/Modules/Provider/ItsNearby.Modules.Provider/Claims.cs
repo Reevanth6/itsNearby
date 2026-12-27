@@ -69,7 +69,9 @@ public static class ClaimStateMachine
         (ClaimStatuses.InReview, ClaimStatuses.Rejected, ClaimActor.System),
         (ClaimStatuses.InfoRequested, ClaimStatuses.Rejected, ClaimActor.System),
         // No answer to an information request in 14 days (PROVISIONAL).
-        (ClaimStatuses.InfoRequested, ClaimStatuses.Expired, ClaimActor.System)
+        (ClaimStatuses.InfoRequested, ClaimStatuses.Expired, ClaimActor.System),
+        // Never sent in, 90 days after it was started (DEC-099, PROVISIONAL).
+        (ClaimStatuses.Draft, ClaimStatuses.Expired, ClaimActor.System)
     ];
 
     public static bool CanMove(string from, string to, ClaimActor actor) => Moves.Contains((from, to, actor));
@@ -94,8 +96,9 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 /// rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
 /// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
 /// The deadlines and why an appeal is closed come from the rules the server applies (ST-053 §28.4, UX U30, U36):
-/// <c>respondBy</c> while INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c>
-/// (<see cref="AppealClosedReasons"/>) while REJECTED and not appealable.
+/// <c>submitBy</c> while DRAFT (DEC-099: closed after it, its papers and words deleted), <c>respondBy</c> while
+/// INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c> (<see cref="AppealClosedReasons"/>)
+/// while REJECTED and not appealable.
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -109,6 +112,7 @@ public sealed record ClaimDto(
     string? DecisionNote,
     string? InfoRequested,
     bool Appealable,
+    DateTimeOffset? SubmitBy,
     DateTimeOffset? RespondBy,
     DateTimeOffset? AppealBy,
     string? AppealClosedReason,

@@ -138,8 +138,8 @@ public sealed class AccountRequestListTests(PostgresFixture database) : IAsyncLi
     /// <summary>The worker's part, as it leaves the request and its file.</summary>
     private Task FinishAsync(Guid requestId, Guid userId, DateTimeOffset expiresAt) => ExecuteAsync("""
         UPDATE identity.deletion_requests SET status = 'COMPLETED', completed_at = now() WHERE id = @requestId;
-        INSERT INTO identity.data_exports (request_id, user_id, content, created_at, expires_at)
-        VALUES (@requestId, @userId, '{}', now(), @expiresAt);
+        INSERT INTO identity.data_exports (request_id, user_id, content_ciphertext, key_version, created_at, expires_at)
+        VALUES (@requestId, @userId, '\x00'::bytea, 1, now(), @expiresAt);
         """, new { requestId, userId, expiresAt });
 
     private Task MakeAdminAsync(Guid userId) => ExecuteAsync(
