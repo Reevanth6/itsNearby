@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-25
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 6 | 1 |
-| S3 minor | 8 | 12 | 5 |
+| S3 minor | 8 | 13 | 5 |
 | S4 cosmetic | 0 | 4 | 0 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-037 | When the database hangs, `/health/ready` asks it one more question each second, and each holds a connection | S3 | FIXED | security scan slice 2 (#230) | ARC-09.3, NFR-08 | 2026-12-26, by reading (architect hook on a merge) | branch `fix/bug-037-readiness-one-question` | `UnitTests/DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one` | |
 | BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | FIXED | ST-015 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again` | |
 | BUG-035 | A guest is asked to sign in to call a shop that has no phone number | S3 | FIXED | ST-042 | ADR-12, API-21.0, V2-LIF-02.2 | 2026-12-25, real local stack, fix/bug-032-ownerless-business (developer, checking BUG-032) | PR #224 | web `ContactActions.test.tsx`, `CardActions.test.tsx`; `IntegrationTests/ProfileContactTests`, `SearchCardPrivacyTests` | |
 | BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
@@ -97,6 +98,19 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-037: When the database hangs, the readiness check asks it one more question each second
+
+Severity: S3        Status: FIXED        Story: security scan slice 2 (#230)
+
+- **IDs violated:** ARC-09.3, NFR-08
+- **Role / language / client:** anyone, as the endpoint is open / API
+- **Steps:** 1. On the local stack, hold an exclusive lock on `platform.schema_migrations` for 12 s, as a database that hangs would. 2. Send 10 probes a second to `/health/ready`. 3. Count the open questions in `pg_stat_activity`.
+- **Expected:** One question at a time, however many probes come: that is why they share an answer.
+- **Actual:** One more each second until the first gives up after 5 s: 5 at once, half of the API's 10 connections. Only the time since the last question was looked at, not whether it was still open.
+- **Found:** 2026-12-26 (architect hook, on merging #230 into ST-115)
+- **Fix:** branch `fix/bug-037-readiness-one-question`: while a question is open, every probe waits for its answer. Measured again the same way: 1 at once.
+- **Regression test:** `DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one`
 
 ### BUG-036: A data file or an account deletion that failed for good can't be asked for again
 

@@ -1690,6 +1690,9 @@ developer got wrong, and the check that would have caught it.
   of a list, a page or a file expects, grep the whole repository for what it reads (`src/app`, the list's name), and run what
   you find. *(#231, 2026-12-26: the web's test left the new catch-all page out, the backend's test of the same folder didn't;
   a web-only pull request skips the backend's job, so main failed after the merge)*
+- **"Once a second" doesn't say how many are open at once.** Check: for each cache or limit that goes by time, a test in which the
+  first call takes longer than the time. *(BUG-037, 2026-12-26: the shared readiness answer was asked again each second while the
+  first question still hung, five at once on the real stack)*
 - **A rule that becomes shared is given to every field of its kind.** Check: when a check moves to a shared helper, grep the
   narrower checks it replaces (`IsControl`, a regex of its own), list the fields that still have one, and move each or write down
   why not. *(the review of ST-011 and ST-012 asked for people's names' rule on business names too; offers got `VisibleText` on

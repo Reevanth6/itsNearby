@@ -575,7 +575,8 @@ scan, 2026-12-26)
 - `/health/ready` stays open and unlimited for the load balancer (BUG-003), so `DatabaseReadiness` shares one
   database answer among all probes for 1 second, a failure too. A replica can therefore report `ready` or
   `unavailable` up to a second late. The question belongs to no probe, so it takes no cancellation token: the
-  command timeout ends it.
+  command timeout ends it. While it is open there is no second one (BUG-037), so while the database hangs a probe
+  waits for the question already asked: up to about 7 s, as before.
 - The column encryption key has its own "no local dev secret outside Development" check
   (`FieldEncryptionGuard`): a key is bytes, so `SecretRules` can't read it. It looks at every key version. A new
   dev key must still start with the bytes `local-dev-`.
