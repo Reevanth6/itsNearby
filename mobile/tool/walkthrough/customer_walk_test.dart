@@ -150,7 +150,7 @@ void main() {
     await phone.shot('a01-35-results-none', 'Nothing found');
   });
 
-  testWidgets('the legal screen and the account menu', (tester) async {
+  testWidgets('the legal screen', (tester) async {
     final phone = Phone(tester);
     await phone.start();
     await phone.tap(find.byIcon(Icons.policy_outlined));

@@ -99,7 +99,8 @@ developer got wrong, and the check that would have caught it.
   `RateLimiterOptions.GlobalLimiter`), read whether the holder disposes it, and if not, who does. Enforced by:
   `ApiHostReleaseTests` (ApiTests, IntegrationTests), which fail when a disposed test host stays in memory.
   *(ST-050 slice 1 architect review, 2026-12-13; BUG-018, 2026-12-18: two undisposed rate limiters kept every API
-  test host alive, about 18 GB in a full run)*
+  test host alive, about 18 GB in a full run; architect review of the Android walkthrough, 2026-12-28: a
+  `ProviderContainer` doesn't close the Dio handed to it, and a test helper set `HttpOverrides.global` for good)*
 - **A test that turns off a database safeguard turns it off for one transaction only.** Check: a `SET` that relaxes
   triggers, constraints or roles in test code is `SET LOCAL` inside an explicit transaction, so a failure can't
   return a pooled connection without it. *(ST-050 slice 1 architect review, 2026-12-13)*

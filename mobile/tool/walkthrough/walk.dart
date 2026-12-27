@@ -29,14 +29,14 @@ import '../../test/support/recent_searches.dart';
 import '../../test/support/test_app.dart';
 
 /// Where the walkthrough API listens, and where the pictures go.
-const api = String.fromEnvironment('WALK_API', defaultValue: 'http://localhost:5190');
-const out = String.fromEnvironment(
+const walkthroughApi = String.fromEnvironment('WALK_API', defaultValue: 'http://localhost:5190');
+const picturesFolder = String.fromEnvironment(
   'WALK_OUT',
   defaultValue: '../Docs/testing/workflows/img/android',
 );
 
 /// A Pixel 7's screen in logical pixels, drawn at 1.5 pixels each.
-const phone = Size(412, 915);
+const phoneScreen = Size(412, 915);
 const pixelRatio = 1.5;
 
 final _boundary = GlobalKey();
@@ -64,6 +64,8 @@ class LiveHttpAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) {
+    // `cancelFuture` is left alone on purpose: the walkthrough cancels nothing, and a request the
+    // app gives up on still ends by itself, so it is counted until then.
     final answer = Completer<ResponseBody>();
     inFlight++;
     Zone.root.run(() async {
@@ -110,36 +112,40 @@ class LiveHttpAdapter implements HttpClientAdapter {
 class Phone {
   Phone(this.tester, {double latitude = 12.9299, double longitude = 77.5826}) {
     // flutter_test answers every HttpClient with 400; the walkthrough wants the real one.
+    final overridesBefore = HttpOverrides.current;
     HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overridesBefore);
     geolocator = useFakeGeolocator()..fix = () => positionAt(latitude, longitude, accuracy: 12);
     // The phone's keystore, in memory: the report's device id and whatever else isn't overridden
     // below.
     final kept = <String, String>{};
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
-      (call) async {
-        final arguments = (call.arguments as Map<Object?, Object?>?) ?? const {};
-        final key = arguments['key'] as String?;
-        switch (call.method) {
-          case 'read':
-            return kept[key];
-          case 'write':
-            kept[key!] = arguments['value']! as String;
-          case 'delete':
-            kept.remove(key);
-          case 'containsKey':
-            return kept.containsKey(key);
-          case 'readAll':
-            return kept;
-          case 'deleteAll':
-            kept.clear();
-        }
-        return null;
-      },
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_keystore, (call) async {
+      final arguments = (call.arguments as Map<Object?, Object?>?) ?? const {};
+      final key = arguments['key'] as String?;
+      switch (call.method) {
+        case 'read':
+          return kept[key];
+        case 'write':
+          kept[key!] = arguments['value']! as String;
+        case 'delete':
+          kept.remove(key);
+        case 'containsKey':
+          return kept.containsKey(key);
+        case 'readAll':
+          return kept;
+        case 'deleteAll':
+          kept.clear();
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_keystore, null),
     );
     container = ProviderContainer(
       overrides: [
-        dioProvider.overrideWithValue(Dio(BaseOptions(baseUrl: api))..httpClientAdapter = http),
+        dioProvider.overrideWithValue(
+          Dio(BaseOptions(baseUrl: walkthroughApi))..httpClientAdapter = http,
+        ),
         sessionStoreProvider.overrideWithValue(sessions),
         locationStoreProvider.overrideWithValue(FakeLocationStore()),
         recentSearchStoreProvider.overrideWithValue(FakeRecentSearchStore()),
@@ -150,7 +156,11 @@ class Phone {
       retry: appRetryPolicy,
     );
     addTearDown(container.dispose);
+    // The container doesn't close a Dio it was handed, so its sockets are closed here.
+    addTearDown(() => http.close(force: true));
   }
+
+  static const _keystore = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
 
   final WidgetTester tester;
   final http = LiveHttpAdapter();
@@ -161,8 +171,10 @@ class Phone {
   /// Starts the app on a phone-sized screen.
   Future<void> start() async {
     // The DEBUG ribbon is the test build's, not the app's.
+    final ribbonBefore = WidgetsApp.debugAllowBannerOverride;
     WidgetsApp.debugAllowBannerOverride = false;
-    tester.view.physicalSize = phone * pixelRatio;
+    addTearDown(() => WidgetsApp.debugAllowBannerOverride = ribbonBefore);
+    tester.view.physicalSize = phoneScreen * pixelRatio;
     tester.view.devicePixelRatio = pixelRatio;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -210,7 +222,7 @@ class Phone {
     await tester.runAsync(() async {
       final image = await render.toImage(pixelRatio: pixelRatio);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('$out/$id.png');
+      final file = File('$picturesFolder/$id.png');
       file.parent.createSync(recursive: true);
       file.writeAsBytesSync(bytes!.buffer.asUint8List());
       image.dispose();
@@ -235,10 +247,14 @@ class Phone {
   Future<String> codeFor(String mobile) async {
     late String code;
     await tester.runAsync(() async {
-      final request = await HttpClient().getUrl(Uri.parse('$api/dev/otp-inbox'));
-      final inbox =
-          jsonDecode(await utf8.decodeStream(await request.close())) as Map<String, Object?>;
-      code = inbox['+91$mobile']! as String;
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(Uri.parse('$walkthroughApi/dev/otp-inbox'));
+        final text = await utf8.decodeStream(await request.close());
+        code = (jsonDecode(text) as Map<String, Object?>)['+91$mobile']! as String;
+      } finally {
+        client.close();
+      }
     });
     return code;
   }
@@ -272,7 +288,7 @@ Future<void> loadFonts() async {
 
 /// Writes the manifest of this run next to the pictures.
 void writeManifest(String name) {
-  File('$out/$name.json')
+  File('$picturesFolder/$name.json')
     ..parent.createSync(recursive: true)
     ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(_manifest));
 }

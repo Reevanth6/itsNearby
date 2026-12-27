@@ -1,4 +1,4 @@
-// Journey A-02: an owner on the Android app (run after the web walkthrough's 06, against its API):
+// Journey A-02: an owner on the Android app (run after the web walkthrough's 10, against its API):
 //   flutter test tool/walkthrough/provider_walk_test.dart
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,8 +9,7 @@ void main() {
   setUpAll(loadFonts);
   tearDownAll(() => writeManifest('a02'));
 
-  testWidgets('an owner signs in and opens the business side', (tester) async {
-    const mobile = '9999900021';
+  Future<Phone> signedIn(WidgetTester tester, String mobile) async {
     final phone = Phone(tester);
     await phone.start();
     await phone.tap(find.text('Sign in'));
@@ -21,6 +20,11 @@ void main() {
     await phone.type(find.byType(TextField), await phone.codeFor(mobile));
     await phone.tap(find.textContaining('Verify'));
     await phone.settle();
+    return phone;
+  }
+
+  testWidgets('an owner signs in and opens the business side', (tester) async {
+    final phone = await signedIn(tester, '9999900021');
     await phone.shot('a02-01-home-owner', 'Home for someone who runs a business');
     await phone.tap(find.byTooltip('Account'));
     await phone.shot('a02-02-account-menu', 'The Account menu: business mode, sign out');
@@ -54,20 +58,6 @@ void main() {
     await phone.shot('a02-08-special-form', 'Add a holiday or special hours');
     phone.outline();
   });
-
-  Future<Phone> signedIn(WidgetTester tester, String mobile) async {
-    final phone = Phone(tester);
-    await phone.start();
-    await phone.tap(find.text('Sign in'));
-    await phone.type(find.byType(TextField), mobile);
-    await phone.tap(find.byType(Checkbox).at(0));
-    await phone.tap(find.byType(Checkbox).at(1));
-    await phone.tap(find.text('Send code'));
-    await phone.type(find.byType(TextField), await phone.codeFor(mobile));
-    await phone.tap(find.textContaining('Verify'));
-    await phone.settle();
-    return phone;
-  }
 
   testWidgets('an owner asked for more information answers on the phone', (tester) async {
     final phone = await signedIn(tester, '9999900025');
