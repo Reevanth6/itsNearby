@@ -2,6 +2,29 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-099 The words of a claim go with its papers, and a claim never sent in is closed after 90 days   (2026-12-27)
+Status: APPROVED (by owner)
+Question: ST-116. (1) A claim's papers are deleted 1 year after a refusal, a withdrawal or an expiry and 3 years after an
+approval (OD-11, DEC-035), but its words had no end: the claimant's note, replies and appeal reasons, staff's messages to the
+claimant, and staff's notes on the case. A. as the papers (recommended); B. 90 days after the claim closes; C. 1 year for all.
+(2) A claim that is started and never sent in never closes, so its words and papers stayed as long as the account.
+Recommended: close it after 90 days and delete both then, with the date shown on the claim's page before.
+Decision:
+1. **A.** The words are deleted when the claim's papers are: 1 year after a refusal, a withdrawal or an expiry, 3 years after
+   an approval (or its revocation). Deleting the account doesn't change that, as for the papers (DEC-032 item 3). What
+   stays is that the claim was made, its dates, its result and the reason's code.
+2. **90 days** after it was started, a claim that was never sent in is closed, and its words and papers are deleted. Its page
+   says the date from the start, and the person can start again.
+3. **`identity.data_exports.content`, the clear files of the release before 0077, is dropped in one release** (migration 0080).
+   ARC-08.4 asks for two; nothing is deployed anywhere, so no earlier release can run on this schema. The exception ends with
+   the first deployment (ST-084). Architect review of ST-116, A-7.
+Rationale / citations: owner, 2026-12-27: "Agree". One rule for a claim's papers and words, which explain together why
+someone was given a shop; for a claim nobody ever decided there is nothing to look back on. AC-ID-05.a, OD-11, 05 §4, DPDP
+minimisation, security review BUG-032 S-6.
+Affects: ST-116; 05 §4, 01 PROV-02.3, 03 SM-02; the "Your data" page; the draft Privacy Notice (LEG-04, C5) and L-07 of the
+lawyer's pack.
+Revisit when: a lawyer reads OD-11 otherwise (L-07).
+
 ## DEC-098 The security scan's last three questions: no grace for a reused refresh token, the data file's download goes to ST-115, private screens on Android   (2026-12-27)
 Status: APPROVED (by owner)
 Question: The security scan of 2026-12-26 left three findings that were the owner's to decide. (1) Two refreshes with one
