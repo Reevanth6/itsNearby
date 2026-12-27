@@ -68,6 +68,10 @@ void main() {
       await tester.tap(find.text('Try again'));
       await app.settle();
       expect(find.text(_banner(locationNow)), findsNothing);
+      // On a window tall enough to build them all: in order, none twice.
+      tester.view.physicalSize = const Size(800, 2400) * tester.view.devicePixelRatio;
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
       expect(cardTitles(tester), ['Bulb 1', 'Bulb 2', 'Bulb 3', 'Bulb 4', 'Bulb 5']);
     });
 

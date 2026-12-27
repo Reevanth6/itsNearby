@@ -36,12 +36,12 @@ void main() {
     final reports = container.read(reportApiProvider);
 
     final answer = await reports.send('branch-1', ReportReason.wrongPhone, details: '98450 12345');
-    await reports.send('branch-1', ReportReason.wrongHours);
+    await reports.send('branch-1', ReportReason.wrongPrice, offerId: 'offer-1');
 
     expect(answer, isA<ReportTaken>().having((taken) => taken.isShopAsked, 'isShopAsked', isTrue));
     final [first, second] = api.requestsTo(_path);
     expect(first.data, {'branchId': 'branch-1', 'reason': 'WRONG_PHONE', 'details': '98450 12345'});
-    expect(second.data, {'branchId': 'branch-1', 'reason': 'WRONG_HOURS'});
+    expect(second.data, {'branchId': 'branch-1', 'offerId': 'offer-1', 'reason': 'WRONG_PRICE'});
     expect(first.headers.keys.map((name) => name.toLowerCase()), isNot(contains('authorization')));
     final deviceId = first.headers['X-Device-Id'];
     expect(deviceId, matches(RegExp(r'^[0-9a-f]{32}$')));

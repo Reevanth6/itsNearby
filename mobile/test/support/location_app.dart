@@ -6,6 +6,7 @@ import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/location/saved_places.dart';
 import 'package:itsnearby/core/location/stored_location.dart';
 import 'package:itsnearby/features/customer/location/locality_search.dart';
+import 'package:itsnearby/features/customer/location/location_chip.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -134,8 +135,7 @@ class LocationApp {
       if (request.path == path) request,
   ];
 
-  Finder get chip =>
-      find.ancestor(of: find.byIcon(Icons.place_outlined), matching: find.byType(TextButton));
+  Finder get chip => find.byType(AreaButton);
 
   String get chipText =>
       tester.widget<Text>(find.descendant(of: chip, matching: find.byType(Text))).data!;

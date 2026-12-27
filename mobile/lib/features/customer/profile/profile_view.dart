@@ -1,14 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/brand_colors.dart';
+import '../../../core/look/info_card.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../report/report_screen.dart';
-import 'hours_text.dart';
+import '../offers/profile_offers.dart';
+import '../report/report_link.dart';
+import 'open_state.dart';
+import 'profile_banners.dart';
 import 'profile_hours_section.dart';
 
-/// SCR-MC-07's body (design ST-043 §3): the header, the closed and unmanaged banners, open now and
-/// the live status, the description, where the business is, and its hours. No map (ADR-13), no
-/// distance (the API sends none), and nothing about a plan or payment (D010).
+/// SCR-MC-07's body (design ST-043 §3, ST-066 §5; drawn 2026-12-26): the header, the closed and
+/// unmanaged banners, open now with where the business is, the description, what it sells, and its
+/// hours. No map (ADR-13), no distance (the API sends none), and nothing about a plan or payment
+/// (D010).
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key, required this.branch, required this.now});
 
@@ -26,7 +33,7 @@ class ProfileView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(names.name, style: theme.textTheme.headlineSmall),
+        PageTitle(names.name),
         if (names.businessName != names.name) Text(names.businessName),
         if (branch.categories.isNotEmpty)
           Text(
@@ -34,59 +41,68 @@ class ProfileView extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         if (branch.isVerifiedProvider)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Chip(label: Text(strings.trustVerifiedProvider)),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StateLabel(
+                strings.trustVerifiedProvider,
+                tone: LabelTone.verified,
+                icon: Icons.check,
+              ),
+            ),
           ),
-        _ClosedBanner(status: branch.operationalStatus),
-        if (branch.isUnmanaged) _Notice(text: strings.profileUnmanagedNotice),
-        const SizedBox(height: 8),
-        Semantics(
-          liveRegion: true,
-          child: Text(openNowText(strings, localeName, branch.hours, now)),
+        ProfileBanners(branch: branch),
+        InfoCard(
+          children: [
+            _OpenNow(branch: branch, now: now),
+            _Location(branch: branch),
+          ],
         ),
-        // V2-LIF-03.1: an unmanaged listing shows no live status, whatever the API sends.
-        if (!branch.isUnmanaged && branch.liveStatus != null)
-          Text(_liveText(strings, branch.liveStatus!)),
         if (description != null)
-          Padding(padding: const EdgeInsets.only(top: 12), child: Text(description)),
-        _Location(branch: branch),
+          Padding(padding: const EdgeInsets.only(top: 14), child: Text(description)),
+        // DEC-073 item 3: nothing of a business that closed for good is for sale.
+        if (!isClosedForGood(branch)) ProfileOffers(branch: branch, now: now),
         ProfileHoursSection(hours: branch.hours),
-        const SizedBox(height: 12),
-        _ReportLink(branch: branch),
+        const SizedBox(height: 8),
+        ReportLink(branch: branch),
       ],
     );
   }
-
-  /// PROV-06.1: an expired status is never shown as the status it was.
-  String _liveText(AppLocalizations strings, LiveStatus live) {
-    if (!live.isCurrent || !now.isBefore(live.expiresAt)) return strings.trustNotRecentlyConfirmed;
-    return switch (live.status) {
-      LiveStatusValue.available => strings.liveAvailable,
-      LiveStatusValue.busy => strings.liveBusy,
-      LiveStatusValue.unavailable => strings.liveUnavailable,
-    };
-  }
 }
 
-/// "Report wrong info", quietly at the end of the page (ST-071, DEC-093).
-class _ReportLink extends StatelessWidget {
-  const _ReportLink({required this.branch});
+/// Open or closed, and until when, on its colour; then the live status the provider set (PROV-06).
+class _OpenNow extends StatelessWidget {
+  const _OpenNow({required this.branch, required this.now});
 
   final PublicBranch branch;
+  final DateTime now;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: TextButton.icon(
-      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-      onPressed: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => ReportScreen(branch: branch))),
-      icon: const Icon(Icons.flag_outlined),
-      label: Text(AppLocalizations.of(context).reportLink),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final state = openStateOf(AppLocalizations.of(context), branch, now);
+    final (:words, :ground) = state.openTone.inColors(BrandColors.of(context));
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: ground, borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                state.open,
+                style: TextStyle(color: words, fontWeight: FontWeight.w700),
+              ),
+              if (state.live case final live?) Text(live, style: TextStyle(color: words)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The branch's and the business's names in the app's language (UX-I18N-03): Kannada when given.
@@ -101,54 +117,6 @@ class _ReportLink extends StatelessWidget {
 /// A category's name in the app's language.
 String categoryName(ProfileCategory category, String localeName) =>
     localeName == 'kn' ? category.nameKn ?? category.name : category.name;
-
-/// DEC-034: a closed business says so in words, never by colour alone.
-class _ClosedBanner extends StatelessWidget {
-  const _ClosedBanner({required this.status});
-
-  final OperationalStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return switch (status) {
-      OperationalStatus.operational => const SizedBox.shrink(),
-      OperationalStatus.temporarilyClosed => _Notice(
-        text: strings.profileTemporarilyClosed,
-        isStrong: true,
-      ),
-      OperationalStatus.permanentlyClosed => _Notice(
-        text: strings.profilePermanentlyClosed,
-        body: strings.profilePermanentlyClosedBody,
-        isStrong: true,
-      ),
-    };
-  }
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text, this.body, this.isStrong = false});
-
-  final String text;
-  final String? body;
-  final bool isStrong;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(top: 12),
-    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: isStrong ? const TextStyle(fontWeight: FontWeight.bold) : null),
-          if (body case final body?) Text(body),
-        ],
-      ),
-    ),
-  );
-}
 
 /// Where the business is (LOC-05): a storefront's public address; a service area only the
 /// localities it serves and a whole-km radius; a hybrid both, its area as "Also serves". A PG that
@@ -167,31 +135,34 @@ class _Location extends StatelessWidget {
     final localities = area?.localityNames ?? const <String>[];
     final radiusKm = area?.approxRadiusKm;
     if (branch.isStay && branch.locationType == LocationType.serviceAreaOnly) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          localities.isEmpty ? strings.stayCallForAddress : strings.stayArea(localities.first),
-        ),
-      );
+      // Nobody is asked to call where there is no number (BUG-035).
+      return switch ((localities.firstOrNull, branch.hasPhone)) {
+        (final locality?, true) => Text(strings.stayArea(locality)),
+        (final locality?, false) => Text(locality),
+        (null, true) => Text(strings.stayCallForAddress),
+        (null, false) => const SizedBox.shrink(),
+      };
     }
     if (address == null && localities.isEmpty && radiusKm == null) return const SizedBox.shrink();
     final serves = branch.locationType == LocationType.hybrid
         ? strings.profileAlsoServes
         : strings.profileServes;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (address != null) Text(address),
-          if (localities.isNotEmpty) Text(serves(localities.join(', '))),
-          if (radiusKm != null)
-            Text(
-              strings.profileApproxRadius(radiusKm),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (address != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              const Icon(Icons.place_outlined, size: 22),
+              Expanded(child: Text(address)),
+            ],
+          ),
+        if (localities.isNotEmpty) Text(serves(localities.join(', '))),
+        if (radiusKm != null)
+          Text(strings.profileApproxRadius(radiusKm), style: Theme.of(context).textTheme.bodySmall),
+      ],
     );
   }
 }

@@ -8,15 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api_client.dart';
 import 'core/app_mode.dart';
+import 'core/look/brand_theme.dart';
 import 'core/provider/pick_cache.dart';
 import 'core/session.dart';
 import 'features/customer/customer_home_screen.dart';
 import 'features/provider/status/live_status_changes.dart';
 import 'features/provider/today/today_screen.dart';
 import 'l10n/generated/app_localizations.dart';
-
-/// Brand seed colour for the Material 3 colour scheme.
-const brandSeedColor = Color(0xFF0B6E4F);
 
 /// The languages people are offered: English only at launch (DEC-071, ST-096), whatever the phone's
 /// language is. The Kannada strings stay in the app; adding `Locale('kn')` here brings them back.
@@ -66,8 +64,8 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
       // SRCH-06.1: the screens and the results' place come back after Android ends the app.
       restorationScopeId: 'app',
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-      theme: ThemeData(colorSchemeSeed: brandSeedColor),
-      darkTheme: ThemeData(colorSchemeSeed: brandSeedColor, brightness: Brightness.dark),
+      theme: brandTheme(Brightness.light),
+      darkTheme: brandTheme(Brightness.dark),
       locale: widget.locale,
       supportedLocales: widget.supportedLocales,
       // Material and Cupertino delegates come from the standalone packages (Flutter 3.47+ split).

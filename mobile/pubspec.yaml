@@ -39,3 +39,18 @@ dev_dependencies:
 
 flutter:
   generate: true  # English + Kannada strings from lib/l10n/*.arb (D013)
+  assets:
+    - assets/brand/          # the logo, drawn by Docs/marketing/brand/render-icons.cjs
+    - assets/fonts/OFL.txt   # Inter's licence goes with it
+  fonts:
+    # Latin and the rupee sign, from Google Fonts' Inter; any other letter falls back to the phone's.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800

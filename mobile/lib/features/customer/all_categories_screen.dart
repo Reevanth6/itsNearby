@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/look/brand_bar.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'category_list_screen.dart';
 import 'category_search_field.dart';
@@ -27,11 +28,15 @@ class AllCategoriesScreen extends ConsumerWidget {
     final clusters = ref.watch(clustersProvider(request));
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.allCategories)),
+      appBar: const BrandBar(),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(clustersProvider(request).future),
         child: ListView(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: PageTitle(strings.allCategories),
+            ),
             const CategorySearchField(),
             LoadedTiles(
               items: clusters,

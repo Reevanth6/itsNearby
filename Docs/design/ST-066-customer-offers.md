@@ -282,3 +282,45 @@ Architect, security, UX and product owner: each APPROVE WITH CHANGES, no blocker
     state) and `privacy.spec.ts`.
 11. **Left for later:** an offers sitemap (§4), and API-21.3 in the k6 reads (§8), which needs offers in the perf data
     (ST-060's open dataset v5).
+
+## 13. Slice s3 as built (Android: the section, the list and the offer's page, 2026-12-27)
+
+Built before the pilot after all, in the StepNear look, from screens drawn first and approved (DEC-095). §5 holds, with
+what came after it was written: rentals (ST-110 to ST-112), rooms in a PG (ST-114) and "Report wrong info" (ST-071).
+
+1. **The search card** names the shop, its area and the distance under the title, with the price at the end of the line;
+   a tap opens the offer, or a business's page. Call and Directions are the business's, as buttons with their words.
+2. **The shop's page** has open now with the address in a card, then what it sells (up to 10, "See all" when 10), then
+   the hours: the order of the web since ST-097, not §3's.
+3. **The list** asks for the next 20 as its last five rows are built. A page that fails keeps the rows and waits for "Try
+   again".
+4. **The offer's page** reads the offer as a guest and its business as whoever asks (ADR-12), together; then the category,
+   without which it shows all but the details' labels. In order: what it is; the price, stock or whether a rental can be
+   had; a rental's or a room's terms; who sells it; description; details; batches; "Report wrong info".
+5. **When it can't be shown:** a 404 of the offer, or of its business, says "This isn't listed now" and names the business
+   only if that is public (S-12's rule); an offer of another business than the page was opened from does the same. No
+   connection says so. Nothing is kept from an earlier read, so no old price can stand in for a current one.
+6. **One reader and one set of words** for price and stock (`card_facts.dart`, `fact_text.dart`), on the search card, the
+   list and the page, in the web's words: the app now says "may have changed" and "Last confirmed price ({date})" too.
+7. **"Report wrong info" on an item:** the price, that it isn't sold here (or offered), a fraud, something else. The
+   question stands over its field, as drawn, so large letters don't cut it.
+8. **Share:** the item's name, category and locality, and its page on the web. Hidden when a slug or an id isn't one.
+9. **A shop without a phone** no longer asks a guest to sign in to call it (BUG-035, the app's half).
+10. **Coming back to a page after half an hour, or past the shop's next opening or closing, reads it all again**
+    (`ReadAgainOnReturn`): the API says how sure a price or a stock is when it answers, so a page left open would go on
+    saying "In stock". While it is read, nothing old shows; without a connection it says so.
+11. **Open now and the live status** come from one place (`openStateOf`), on the shop's page and an offer's: green only for
+    open and neither busy nor away, with "Updated 1 hour ago", as drawn and as on the web.
+12. **Reviews:** security (S-17) and UX (S3-U1 to U7), both APPROVE WITH CHANGES; all taken. U1: item 10. U2: the list of a
+    shop that is gone said to try again. U3: item 11, missing on an offer's page. U4, U5: a service's ageing details, and
+    where that line stands. U6: a branch named with its business. U7: offline on the shop's page.
+
+**Different from the drawings:** the list shows the shop's name without its area, which the API doesn't send for a shop;
+a fresh offer's search card also says "Provider confirmed" (02 §1.1), as on the web; WhatsApp, which the drawings left out,
+shares the lower line with Directions, under Call.
+
+**Instead of golden images (§8):** `offers_layout_test.dart` lays out every page at 1.0, 1.5 and 2.0 times the letters on a
+phone 360 dp wide, in the app's own font, with 37-letter words in every field: nothing runs over an edge, every control has
+its 48 dp, and the last line stands clear of the buttons. Images would differ between Windows and GitHub's Linux.
+
+**Left:** seen only in tests and photographs of them, not on a real phone; API-21.3 in the k6 reads (§12).

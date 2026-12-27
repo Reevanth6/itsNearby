@@ -1,5 +1,10 @@
 # Brand
 
+**The brand is StepNear for now (DEC-081, 2026-12-24).** Its masters are the web's files: the pin (`web/public/brand/pin.svg`),
+the app icon (`web/src/app/icon.svg`) and the wordmark (`web/src/components/BrandLogo.tsx`). The app's logo and icons are made
+from them by [render-icons.cjs](render-icons.cjs) (DEC-095), run as under "App icons" below. The rest of this page is about
+the itsNearBy logo before it, kept until the name is final.
+
 The itsNearBy logo, brand rules and the files made from them. The name and tagline are spelled as the logo
 writes them (DEC-028, 2026-12-12).
 

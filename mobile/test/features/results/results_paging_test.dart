@@ -45,7 +45,10 @@ void main() {
       );
       await app.search('bulb');
       expect(app.searches, hasLength(2), reason: 'all 3 are near the end');
-      expect(cardTitles(tester), hasLength(5));
+      tester.view.physicalSize = const Size(800, 2400) * tester.view.devicePixelRatio;
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
+      expect(cardTitles(tester), ['Bulb 1', 'Bulb 2', 'Bulb 3', 'Bulb 4', 'Bulb 5']);
     });
 
     testWidgets('a next page that fails keeps the cards, and Try again asks for it', (

@@ -17,7 +17,7 @@ final class ReportTaken extends ReportAnswer {
   final bool isShopAsked;
 }
 
-/// The shop isn't public any more.
+/// The shop, or its item, isn't public any more.
 final class ReportTargetGone extends ReportAnswer {
   const ReportTargetGone();
 }
@@ -50,12 +50,19 @@ class ReportApi {
   final Dio _api;
   final SecureDeviceId _deviceId;
 
-  Future<ReportAnswer> send(String branchId, ReportReason reason, {String details = ''}) async {
+  /// About a shop, or about its [offerId].
+  Future<ReportAnswer> send(
+    String branchId,
+    ReportReason reason, {
+    String? offerId,
+    String details = '',
+  }) async {
     try {
       final answer = await _api.post<Object?>(
         '/v1/reports',
         data: {
           'branchId': branchId,
+          'offerId': ?offerId,
           'reason': reason.apiName,
           if (details.isNotEmpty) 'details': details,
         },
