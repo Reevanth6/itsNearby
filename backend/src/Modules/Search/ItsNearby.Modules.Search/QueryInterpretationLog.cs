@@ -9,7 +9,8 @@ namespace ItsNearby.Modules.Search;
 /// <summary>
 /// 03 §3.13 <c>search.query_interpretations</c>: a sample (<see cref="SearchOptions.InterpretationSampleRate"/>, at
 /// most 5 %) of first pages, with what the query was understood as and how many results of each kind it found, for
-/// search-relevance's tuning (ST-034). No user, session, device or origin is kept; rows go after 30 days
+/// search-relevance's tuning (ST-034). No user, session, device or origin is kept, nor a search that holds a phone
+/// number, an email address or a UPI ID (<see cref="PersonalDetails"/>); rows go after 30 days
 /// (<see cref="SearchRetentionCleanup"/>). Writing is best effort (<see cref="BestEffortWriter"/>): a sample is for
 /// tuning only.
 /// </summary>
@@ -25,6 +26,8 @@ internal sealed class QueryInterpretationLog(
         int radiusKm, CancellationToken ct)
     {
         if (NextSample() >= options.InterpretationSampleRate) return;
+        // Left out whole, not masked: its keywords and model keys would still hold the number in pieces.
+        if (PersonalDetails.HasAddress(interpretation.Raw) || PersonalDetails.HasLongNumber(interpretation.Raw)) return;
         var sample = new
         {
             id = ids.NewId(),

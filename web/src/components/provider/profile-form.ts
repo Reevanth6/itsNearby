@@ -87,6 +87,9 @@ export function isProfileField(field: string): field is ProfileField {
   return (PROFILE_FIELDS as readonly string[]).includes(field);
 }
 
+/** Of a name or a description, "invalid" means a line break or a character that can't be seen. */
+const TYPED_TEXTS: readonly string[] = ["displayName", "displayNameKn", "legalName", "description"];
+
 /**
  * An API field error in the form's words (§20 U6); a code it doesn't know reads "Check this field".
  */
@@ -104,6 +107,11 @@ export function problemText(problem: FieldProblem, locale: Locale): string {
       return tp(locale, "wp.error.tooShort", { min: MINIMUM_NAME_LENGTH });
     case "https_required":
       return tp(locale, "wp.error.websiteHttps");
+    case "invalid":
+      return tp(
+        locale,
+        TYPED_TEXTS.includes(problem.field) ? "wp.error.hiddenText" : "wp.error.invalid",
+      );
     default:
       return tp(locale, "wp.error.invalid");
   }
