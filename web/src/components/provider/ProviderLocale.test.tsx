@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/auth";
+import { closeDialogs, openDialogs, refuse } from "@/test/consents";
 import { browserLocale, ProviderLocaleProvider, useProviderLocale } from "./ProviderLocale";
 
 // ST-053 slice b (§20 U1, UX-I18N-01): the provider pages' language, and no English before it is
@@ -132,6 +133,18 @@ describe("ProviderLocaleProvider", () => {
     await act(async () => answer(false));
     expect(locale()).toBe("en");
     expect(screen.queryByTestId("unsaved")).toBeNull();
+  });
+
+  it("asks for missing consents over every provider page (BUG-038)", async () => {
+    openDialogs();
+    auth.session = signedIn("user-1", "en");
+    render(tree());
+
+    await refuse("user-1", true);
+
+    expect(screen.getByRole("dialog", { name: "Accept our terms to continue" })).toBeVisible();
+    cleanup();
+    closeDialogs();
   });
 
   it("refuses to be read outside the provider", () => {

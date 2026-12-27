@@ -24,7 +24,7 @@ cached; added to the middleware's matcher (A-14).
 
 **Download your data.** What the file holds and what it leaves out (§4). "Get my data" sends a code to the account's own phone;
 the person never types the number (§3.3). Then "Preparing your file": the page asks again for up to a minute, and after that says
-that it takes longer and to come back. Then "Your file is ready until {date}" with Download. Later, or in another browser,
+that it takes longer, and to come back or to ask again (BUG-036). Then "Your file is ready until {date}" with Download. Later, or in another browser,
 Download asks for a new code (S-2). The page says that the file stays in the computer's Downloads. It is fetched as a blob whose
 address is revoked, and named `stepnear-your-data.json` by the page (A-10, S-9). A file the person didn't ask for is seen here.
 

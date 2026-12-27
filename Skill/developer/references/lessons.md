@@ -1742,3 +1742,12 @@ developer got wrong, and the check that would have caught it.
   deletions, for everybody)*
 - **The text of a state fits every way into it.** Check: when a state gets a new way in, read its text for each of them. *(architect hook, ST-116:
   "not sent in time" fitted the new way and no longer the old one)*
+- **A refusal that any call can get is handled where every call passes.** Check: for a rule that covers all endpoints (consents, a
+  second factor, a limit), grep its error code in each client; a client that handles it page by page, or not at all, isn't
+  finished. *(BUG-038, 2026-12-27: the web's owner pages read `consent_required` as "we can't find this page")*
+- **A page that says "wait" has a way out.** Check: for each state that waits for work of ours, a test in which the work never
+  comes shows what the person can do next. *(BUG-036 reopened, 2026-12-27: the API took the request again, and the page had
+  no button for it)*
+- **What a module remembers about a person is kept with whose it is.** Check: for each module-level variable that a call of a
+  signed-in person sets, a test lets a second person sign in and expects nothing of the first. *(architect hook on BUG-038,
+  2026-12-27: a read refused to one person made the next one's page start again, and lose what was typed)*

@@ -1143,6 +1143,15 @@ Remove a story's section once its items are done.
 - **`SignInLink` opens sign-in over the page** (`components/signin`); use it on customer pages in place of a link to
   `/signin`. The consoles have no sheet, so there it is the plain link. Once signed in, the page **loads again**
   (`loadPage`): contacts, search and the header then start from the session, with the consents recorded.
+- **Consents that are missing while someone is signed in (BUG-038)** are asked for in one place. Every signed-in call goes through
+  `withToken` (`auth.ts`), which notes a 403 `consent_required` in `missing-consents.ts`; `ConsentsSheetHost`, around the owners' and
+  the staff's pages, asks over the page. A new API module needs nothing of its own, but its refusal must not call this code "not
+  found", "forbidden" or lost: return `CONSENTS_FIRST` (the same try can be made again), and check `isConsentsFirst` where its words
+  would blame the connection. Customer pages don't ask by themselves, as
+  searching needs no consents and the API answers such a person as a guest (ADR-12); `SignInLink` does, for someone who is signed
+  in (`SignedInStep`). A customer page whose own calls need the consents would have to put `ConsentsSheetHost` around itself.
+- **After the consents, a page that had a refused read is drawn anew** (a new `key`), so what was typed on it since is gone; after a
+  refused save alone it stays as it is.
 - **The code is one field drawn as six boxes** (`.code-boxes`): its letters' width and the drawing go together.
 - In the browser tests, `ScriptedApi` remembers a good code as the refresh cookie would, until a sign-out.
 - **"Back to results" shows only on the page opened straight from the list** (`web/src/lib/results-return.ts`): the list

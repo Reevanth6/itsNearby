@@ -6,6 +6,7 @@ import { CATEGORY_CLOSED } from "@/lib/category-closed";
 import type { ClaimsRefusal } from "@/lib/claims-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
+import { isConsentsFirst } from "@/lib/missing-consents";
 import { PROVIDER_HOME_PATH } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { SupportLink } from "../ProviderParts";
@@ -32,6 +33,7 @@ export function ClaimsRefusalLine({ refusal, codes = {}, formFields = [], onRelo
   const { locale } = useProviderLocale();
   const pathname = usePathname();
   if (refusal === null) return null;
+  if (isConsentsFirst(refusal)) return <p role="alert">{t(locale, "account.terms.tryAgain")}</p>;
   switch (refusal.status) {
     case "refused": {
       const line = codes[refusal.code];

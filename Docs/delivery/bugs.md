@@ -11,7 +11,7 @@ Last updated: 2026-12-27
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 2 | 0 | 6 |
+| S2 major | 0 | 2 | 6 |
 | S3 minor | 13 | 1 | 18 |
 | S4 cosmetic | 2 | 0 | 4 |
 
@@ -45,8 +45,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
 | BUG-040 | The admin who refused a claim can take its appeal and fill in a decision, and is then told a wrong reason | S3 | NEW | ST-052 | J10, OPS-01.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
 | BUG-039 | Weekly emergency hours an owner enters are shown to no customer | S3 | NEW | ST-042, ST-043 | PROV-05, 01 §4.6, 02 §2 `HoursBlock` | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-038 | After new Terms, a signed-in owner is locked out: "We can't find this page", with no way to accept them | S2 | NEW | ST-013 | ID-02.0, DEC-006, LEG-04 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | REOPENED | ST-015, ST-115 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again` | |
+| BUG-038 | After new Terms, a signed-in owner is locked out: "We can't find this page", with no way to accept them | S2 | FIXED | ST-013 | ID-02.0, DEC-006, LEG-04 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-036-038-terms-and-file` | web `e2e/consents.spec.ts`, `ConsentsSheetHost.test.tsx`, `SignInSheet.signed-in.test.tsx` | |
+| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | FIXED | ST-015, ST-115 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 (API), branch `fix/bug-036-038-terms-and-file` (web) | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again`; web `YourData.test.tsx` (BUG-036) | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -219,7 +219,7 @@ Severity: S3        Status: NEW        Story: ST-042, ST-043
 
 ### BUG-038: After new Terms, a signed-in owner is locked out
 
-Severity: S2        Status: NEW        Story: ST-013
+Severity: S2        Status: FIXED        Story: ST-013
 
 - **IDs violated:** ID-02.0, DEC-006 ("the app shows the consent screen"), LEG-04
 - **Role / language / client:** owner / en / web
@@ -229,10 +229,16 @@ Severity: S2        Status: NEW        Story: ST-013
   shop page shows "Sign in to call" while the header shows "Account". The staff pages and the app handle the code.
 - **Why it matters:** it happens to every signed-in owner on the day the lawyer's Terms replace the drafts.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-036-038-terms-and-file`: the web notes every 403 `consent_required` in one place (`missing-consents.ts`). On the owners' and
+  the staff's pages a sheet then asks for the Terms, the Privacy Notice and 18 or older, over the page: a refused save keeps what was
+  typed, and a page that couldn't be read reads again. On a shop's page the link still says "Sign in to call", as the API answers this
+  person as a guest; it now asks for the terms, not for a phone number and a code, and then calls.
+- **Regression test:** `web/e2e/consents.spec.ts` (all six failed on the build before), `ConsentsSheetHost.test.tsx`,
+  `SignInSheet.signed-in.test.tsx`
 
 ### BUG-036: A data file or an account deletion that failed for good can't be asked for again
 
-Severity: S2        Status: REOPENED        Story: ST-015, ST-115
+Severity: S2        Status: FIXED        Story: ST-015, ST-115
 
 - **IDs violated:** ID-05.1, ID-05.3, AC-ID-05.a, B4
 - **Role / language / client:** anyone signed in / API, as no page offers it yet
@@ -246,6 +252,9 @@ Severity: S2        Status: REOPENED        Story: ST-015, ST-115
   "Get my data"; let its job end DEAD; reload. "Preparing your file…", after a minute "This takes longer than usual. Come back in a
   few minutes", at every visit, and no button (`DownloadBox.tsx` reads REQUESTED as being prepared, and `YourData.test.tsx` pins
   it). An account deletion can be repeated.
+- **Fix of the web's part:** branch `fix/bug-036-038-terms-and-file`: once a file takes longer than a minute, "Ask again" is there, and the API starts the
+  job once more. A request that is already older than that shows it as the page opens, while the page still looks for the file.
+- **Regression test of the web's part:** `web/src/components/account/YourData.test.tsx` (three tests), `account-api.test.ts`
 
 ### BUG-034: A moderator can take an appeal or a high-risk case that only a platform admin may decide
 

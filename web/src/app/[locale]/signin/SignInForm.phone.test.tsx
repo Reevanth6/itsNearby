@@ -21,9 +21,10 @@ const auth = vi.hoisted(() => ({
   startChallenge: vi.fn(),
   resendChallenge: vi.fn(),
   verifyCode: vi.fn(),
-  recordRequiredConsents: vi.fn(),
   signOut: vi.fn(),
 }));
+const consents = vi.hoisted(() => ({ recordRequiredConsents: vi.fn() }));
+vi.mock("@/lib/required-consents", () => consents);
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth")>()),
   ...auth,
@@ -34,7 +35,7 @@ beforeEach(() => {
   auth.startChallenge.mockImplementation(async () => challengeOf("challenge-1"));
   auth.resendChallenge.mockImplementation(async () => ({ resendAvailableAt: inSeconds(30) }));
   auth.verifyCode.mockResolvedValue(undefined);
-  auth.recordRequiredConsents.mockResolvedValue(undefined);
+  consents.recordRequiredConsents.mockResolvedValue(undefined);
   auth.signOut.mockResolvedValue(undefined);
 });
 

@@ -15,6 +15,7 @@ import {
   submitClaim,
   withdrawClaim,
 } from "./claims-api";
+import { CONSENTS_FIRST } from "./missing-consents";
 
 // ST-053 slice f (design §27.1, §28.1 A7, §30 item 3): onboarding's and the claim page's client.
 
@@ -349,6 +350,7 @@ describe("claimsRefusalOf", () => {
     [new ApiError(400, "validation_failed", null, fields), { status: "invalid", fields }],
     [new ApiError(401, "unauthenticated", null), { status: "signed-out" }],
     [new ApiError(403, "forbidden", null), { status: "not-found" }],
+    [new ApiError(403, "consent_required", null), CONSENTS_FIRST], // BUG-038
     [new ApiError(404, "not_found", null), { status: "not-found" }],
     [
       new ApiError(409, "claim_already_open", null),

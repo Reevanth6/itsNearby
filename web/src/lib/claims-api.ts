@@ -6,6 +6,7 @@ import {
   sendWithSession,
 } from "@/lib/auth";
 import { reportUnreadable } from "@/lib/faults/unreadable";
+import { CONSENTS_FIRST, isConsentRequired } from "@/lib/missing-consents";
 
 // The calls of onboarding and the claim page (ST-053 slice f; design §27.1, §28.1 A7, §30 item 3):
 // API-40.2, API-40.3, API-40.18 to API-40.23. Their refusals keep the API's code, and a create's
@@ -235,6 +236,7 @@ export function claimsRefusalOf(error: unknown): ClaimsRefusal {
     case 401:
       return { status: "signed-out" };
     case 403:
+      return isConsentRequired(error) ? CONSENTS_FIRST : { status: "not-found" };
     case 404:
       return { status: "not-found" };
     case 409:

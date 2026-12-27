@@ -66,6 +66,7 @@ describe("what the page reads", () => {
     { items: [null] },
     { items: [{ ...FILE, kind: 1 }] },
     { items: [{ ...FILE, status: null }] },
+    { items: [{ ...FILE, requestedAt: undefined }] },
     { items: [{ ...FILE, fileId: 7 }] },
     { items: [{ ...FILE, readyUntil: 7 }] },
   ])("says when a list of requests can't be read (%j)", async (body) => {
@@ -128,7 +129,18 @@ describe("asking for a file or for the deletion", () => {
     auth.sendWithSession.mockRejectedValue(lost());
     auth.getWithSession.mockImplementation(latest);
 
-    await expect(askFor(kind, "token-1", "old-file")).rejects.toMatchObject({ code: "network" });
+    await expect(askFor(kind, "token-1", { oldFileId: "old-file" })).rejects.toMatchObject({
+      code: "network",
+    });
+  });
+
+  it("can't tell whether a repeat arrived: the request it repeats is in the list", async () => {
+    auth.sendWithSession.mockRejectedValue(lost());
+    auth.getWithSession.mockResolvedValue(json({ items: [requested("DATA_EXPORT")] }));
+
+    await expect(askFor("DATA_EXPORT", "token-1", { isRepeat: true })).rejects.toMatchObject({
+      code: "network",
+    });
   });
 
   it.each([new ApiError(409, "last_platform_admin", null), new Error("a bug")])(

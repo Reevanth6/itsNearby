@@ -113,7 +113,9 @@ describe("download your data", () => {
     await enterCode();
 
     expect(stepUp.grantStepUp).toHaveBeenCalledWith("step-1", "417123", "DATA_EXPORT");
-    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", null);
+    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", {
+      isRepeat: false,
+    });
     expect(sheet()).toBeNull();
     // The button is gone: a keyboard or a screen reader goes on from what took its place.
     expect(screen.getByRole("status")).toHaveFocus();
@@ -155,6 +157,98 @@ describe("download your data", () => {
     await act(async () => answer([making]));
 
     expect(screen.getByRole("status")).toHaveTextContent("This takes longer than usual.");
+  });
+
+  // BUG-036: the job that makes a file can fail for good; asking again starts it once more.
+  it("offers to ask again once a file takes longer, and waits a full minute for it", async () => {
+    api.accountRequests.mockResolvedValue([making]);
+    await open();
+    expect(screen.queryByRole("button", { name: "Ask again" })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(63_000));
+
+    await click("Ask again");
+    await enterCode();
+
+    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", {
+      isRepeat: true,
+    });
+    expect(screen.getByRole("status")).toHaveFocus();
+    // The request keeps its first date, so the list still shows an old one.
+    await act(() => vi.advanceTimersByTimeAsync(57_000));
+    expect(screen.getByRole("status")).toHaveTextContent("Preparing your file…");
+    api.accountRequests.mockResolvedValue([file()]);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(button("Download")).toBeVisible();
+  });
+
+  it("shows a file that an answer brings after the minute, and looks no more", async () => {
+    let answer: (requests: AccountRequest[]) => void = () => undefined;
+    api.accountRequests.mockResolvedValue([making]);
+    await open();
+    await act(() => vi.advanceTimersByTimeAsync(57_000));
+    api.accountRequests.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(button("Ask again")).toBeVisible();
+    expect(vi.getTimerCount()).toBe(0);
+
+    await act(async () => answer([file()]));
+
+    expect(button("Download")).toBeVisible();
+  });
+
+  it("looks for nothing when nothing was asked for", async () => {
+    await open();
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(api.accountRequests).toHaveBeenCalledOnce();
+  });
+
+  it("offers it at once for a file asked for long ago, and still looks for the file", async () => {
+    const asked = { ...making, requestedAt: "2026-12-26T05:58:59Z" }; // 61 s before
+    api.accountRequests.mockResolvedValue([asked]);
+
+    await open();
+
+    expect(screen.getByRole("status")).toHaveTextContent("or ask for it again");
+    expect(button("Ask again")).toBeEnabled();
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(button("Ask again")).toBeEnabled();
+    api.accountRequests.mockResolvedValue([file()]);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(button("Download")).toBeVisible();
+    const reads = api.accountRequests.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(api.accountRequests).toHaveBeenCalledTimes(reads); // it is here: nothing to look for
+  });
+
+  it("downloads the file that came while the code for another was typed", async () => {
+    const asked = { ...making, requestedAt: "2026-12-25T06:00:00Z" };
+    api.accountRequests.mockResolvedValue([asked]);
+    await open();
+    await click("Ask again");
+    api.accountRequests.mockResolvedValue([file()]);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+    await enterCode();
+
+    expect(api.downloadFile).toHaveBeenCalledExactlyOnceWith("file-1", "token-1");
+    expect(api.askFor).not.toHaveBeenCalled();
+  });
+
+  it("starts the minute again when it is asked again while it looks", async () => {
+    const asked = { ...making, requestedAt: "2026-12-25T06:00:00Z" };
+    api.accountRequests.mockResolvedValue([asked]);
+    await open();
+    await act(() => vi.advanceTimersByTimeAsync(57_000));
+
+    await click("Ask again");
+    await enterCode();
+    await act(() => vi.advanceTimersByTimeAsync(57_000));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Preparing your file…");
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(button("Ask again")).toBeEnabled();
   });
 
   it("waits for the newer file while an older one is still in the list", async () => {
@@ -202,7 +296,9 @@ describe("download your data", () => {
     expect(screen.getByRole("status")).toHaveTextContent("This file is no longer here.");
     await click("Get my data");
     await enterCode();
-    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", "file-1");
+    expect(api.askFor).toHaveBeenCalledExactlyOnceWith("DATA_EXPORT", "token-1", {
+      oldFileId: "file-1",
+    });
   });
 
   it.each([

@@ -21,9 +21,10 @@ const auth = vi.hoisted(() => ({
   startChallenge: vi.fn(),
   resendChallenge: vi.fn(),
   verifyCode: vi.fn(),
-  recordRequiredConsents: vi.fn(),
   signOut: vi.fn(),
 }));
+const consents = vi.hoisted(() => ({ recordRequiredConsents: vi.fn() }));
+vi.mock("@/lib/required-consents", () => consents);
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth")>()),
   ...auth,
@@ -35,7 +36,7 @@ beforeEach(() => {
   auth.startChallenge.mockImplementation(async () => challengeOf("challenge-1"));
   auth.resendChallenge.mockImplementation(async () => ({ resendAvailableAt: inSeconds(30) }));
   auth.verifyCode.mockResolvedValue(undefined);
-  auth.recordRequiredConsents.mockResolvedValue(undefined);
+  consents.recordRequiredConsents.mockResolvedValue(undefined);
   auth.signOut.mockResolvedValue(undefined);
 });
 
@@ -50,7 +51,7 @@ describe("step 2: the code", () => {
     await submitCode("123456");
 
     expect(auth.verifyCode).toHaveBeenCalledWith("challenge-1", "123456");
-    expect(auth.recordRequiredConsents).toHaveBeenCalledOnce();
+    expect(consents.recordRequiredConsents).toHaveBeenCalledOnce();
     expect(onSignedIn).toHaveBeenCalledOnce();
   });
 
@@ -189,7 +190,7 @@ describe("step 2: the code", () => {
   });
 
   it("retries only the consents when recording them failed after a good code", async () => {
-    auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
+    consents.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
     await reachCodeStep();
     await submitCode("123456");
     expect(errorAlert()).toHaveTextContent(`We couldn't reach ${BRAND_NAME}.`);
@@ -198,7 +199,7 @@ describe("step 2: the code", () => {
     await click("Verify and sign in");
 
     expect(auth.verifyCode).toHaveBeenCalledOnce(); // the code is spent; it is not sent again
-    expect(auth.recordRequiredConsents).toHaveBeenCalledTimes(2);
+    expect(consents.recordRequiredConsents).toHaveBeenCalledTimes(2);
     expect(onSignedIn).toHaveBeenCalledOnce();
   });
 
@@ -261,7 +262,7 @@ describe("step 2: the code", () => {
 
   it("ends a half-finished sign-in before another number", async () => {
     // The code worked but the consents didn't save: that session must not stay open.
-    auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
+    consents.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
     await reachCodeStep();
     await submitCode("123456");
 
@@ -278,7 +279,7 @@ describe("step 2: the code", () => {
     // A late logout reply would otherwise sign out the next number's session (DEC-009).
     let finishSignOut!: () => void;
     auth.signOut.mockReturnValueOnce(new Promise<void>((resolve) => (finishSignOut = resolve)));
-    auth.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
+    consents.recordRequiredConsents.mockRejectedValueOnce(new ApiError(0, "network", null));
     await reachCodeStep();
     await submitCode("123456");
 

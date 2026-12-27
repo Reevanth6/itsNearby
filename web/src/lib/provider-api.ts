@@ -1,6 +1,7 @@
 import { ApiError, type FieldProblem, getWithSession, sendWithSession } from "@/lib/auth";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 import type { Locale } from "@/lib/i18n";
+import { CONSENTS_FIRST, isConsentRequired } from "@/lib/missing-consents";
 
 // The provider dashboard's reads and writes (ST-053 slice b; design §17.3, §21.4; API-40.1,
 // API-40.4, API-40.6b, API-40.15, API-10.8). The API enforces every role and rule; these calls
@@ -170,6 +171,7 @@ export function providerRefusalOf(error: unknown): ProviderRefusal {
     case 401:
       return { status: "signed-out" };
     case 403:
+      return isConsentRequired(error) ? CONSENTS_FIRST : { status: "not-found" };
     case 404:
       return { status: "not-found" };
     case 412:

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aBranch, aBusiness, aMyBusiness } from "@/components/provider/fixtures";
 import { ApiError } from "@/lib/auth";
+import { CONSENTS_FIRST } from "./missing-consents";
 import {
   providerRefusalOf,
   readBusiness,
@@ -225,6 +226,7 @@ describe("what a refusal means", () => {
     [new ApiError(400, "validation_failed", null, fields), { status: "invalid", fields }],
     [new ApiError(401, "unauthenticated", null), { status: "signed-out" }],
     [new ApiError(403, "forbidden", null), { status: "not-found" }],
+    [new ApiError(403, "consent_required", null), CONSENTS_FIRST], // BUG-038
     [new ApiError(404, "not_found", null), { status: "not-found" }],
     [new ApiError(412, "version_conflict", null), { status: "conflict" }],
     [new ApiError(422, "invalid_state_transition", null), { status: "not-allowed" }],
