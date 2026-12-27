@@ -22,8 +22,7 @@ public static class ClaimAppeals
     public const int MaximumReasonLength = 2000;
 
     // The three parts of the rule, read alone by AppealClosedSql. Each reads the alias claim.
-    private const string WithinWindowSql =
-        "claim.decided_at > now() - make_interval(days => @appealWindowDays)";
+    private const string WithinWindowSql = $"claim.decided_at >= {ClaimLastDay.AppealsOverSinceSql}";
 
     private const string AppealUsedSql = """
         EXISTS (SELECT 1 FROM provider.claim_appeals appeal
@@ -37,12 +36,12 @@ public static class ClaimAppeals
         """;
 
     /// <summary>
-    /// A REJECTED claim may be appealed once per rejection, within the window after its decision, while its business
-    /// is not verified: once another claim has won, taking it over is an ownership transfer (D038), as for a new
-    /// claim. Reads the alias <c>claim</c> and the parameter <c>@appealWindowDays</c>; the window uses the database
-    /// clock. The decision refuses an approval on a verified business too, for an appeal that raced the approval. A
-    /// denial leaves the claim REJECTED with a new decision time, but it ends that rejection's one appeal, so a denied
-    /// appeal closes appeals for good (BUG-019).
+    /// A REJECTED claim may be appealed once per rejection, within the window after its decision, while its business is
+    /// not verified: once another claim has won, taking it over is an ownership transfer (D038), as for a new claim.
+    /// Reads the alias <c>claim</c> and the parameter <c>@appealWindowDays</c>; the window ends with its last day
+    /// (<see cref="ClaimLastDay"/>). The decision refuses an approval on a verified business too, for an appeal that
+    /// raced the approval. A denial leaves the claim REJECTED with a new decision time, but it ends that rejection's one
+    /// appeal, so a denied appeal closes appeals for good (BUG-019).
     /// </summary>
     public const string IsAppealableSql = $"""
         (claim.status = 'REJECTED' AND {WithinWindowSql} AND NOT {AppealUsedSql} AND NOT {BusinessVerifiedSql})
@@ -59,7 +58,9 @@ public static class ClaimAppeals
              ELSE 'WINDOW_PASSED' END
         """;
 
-    /// <summary>The last day to appeal an appealable claim (UX U36), on the database clock as the rule is.</summary>
+    /// <summary>
+    /// A time in the last day to appeal an appealable claim (UX U36): the page shows its date in India.
+    /// </summary>
     public const string AppealBySql = $"""
         CASE WHEN {IsAppealableSql} THEN claim.decided_at + make_interval(days => @appealWindowDays) END
         """;

@@ -265,7 +265,13 @@ export function WithdrawClaim({ claim, onActed, onReload }: Props) {
       <ConfirmSheet
         isOpen={isOpen}
         title={namedLine(locale, "wp.claim.withdrawSheet.title", claim.target.name)}
-        description={tp(locale, "wp.claim.withdrawSheet.body")}
+        // DEC-100: one never submitted loses its files and note, which can't be undone.
+        description={tp(
+          locale,
+          claim.status === "DRAFT"
+            ? "wp.claim.withdrawSheet.draftBody"
+            : "wp.claim.withdrawSheet.body",
+        )}
         keepLabel={tp(locale, "wp.claim.withdrawSheet.keep")}
         confirmLabel={tp(locale, "wp.claim.withdrawSheet.confirm")}
         canConfirm={isOnline}

@@ -237,8 +237,19 @@ describe("a draft (AC-f3)", () => {
     expect(screen.getByText("Status: Submitted – waiting for review")).toBeVisible();
   });
 
-  it("U39: withdraws through the sheet, which says what happens", async () => {
+  it("DEC-100: the sheet of a claim never submitted says that its files and note go", async () => {
     await renderPage(aClaim());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Withdraw claim" })));
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      "We'll delete its files and your note, and this can't be undone. Your business stays as it " +
+        "is, and you can start a new claim later.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Keep my claim" }));
+    expect(api.withdrawClaim).not.toHaveBeenCalled();
+  });
+
+  it("U39: withdraws through the sheet, which says what happens", async () => {
+    await renderPage(aClaim({ status: "SUBMITTED" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Withdraw claim" })));
     const sheet = screen.getByRole("dialog", { name: "Withdraw your claim for Lakshmi Stores?" });
     expect(sheet).toHaveAccessibleDescription(

@@ -167,6 +167,9 @@ export const englishClaims = {
   "wp.claim.withdrawSheet.title": "Withdraw your claim for {business}?",
   "wp.claim.withdrawSheet.body":
     "We'll stop reviewing it. Your business stays as it is, and you can start a new claim later.",
+  "wp.claim.withdrawSheet.draftBody":
+    "We'll delete its files and your note, and this can't be undone. Your business stays as it " +
+    "is, and you can start a new claim later.",
   "wp.claim.withdrawSheet.keep": "Keep my claim",
   "wp.claim.withdrawSheet.confirm": "Withdraw",
   "wp.upload.title": "Add a file",
@@ -183,9 +186,9 @@ export const englishClaims = {
     "Only our verification team sees these files. If a photo has a location, we check it against " +
     "your shop's location, then remove it from the file. We keep a claim's files and messages " +
     "for 1 year after it is turned down, withdrawn or closed without a reply, and for 3 years " +
-    "after it is approved or the verification is withdrawn. A claim you never submit is closed " +
-    "after 90 days, and its files are deleted. A file you remove, or that never reaches a claim, " +
-    "is deleted within 30 days.",
+    "after it is approved or the verification is withdrawn. If you withdraw a claim before you " +
+    "submit it, or don't submit it within 90 days, its files are deleted. A file you remove, or " +
+    "that never reaches a claim, is deleted within 30 days.",
   "wp.upload.privacyLink": "Privacy notice",
   "wp.upload.attest":
     "I may share these files: they are mine, or the business's and I have its permission.",
@@ -393,6 +396,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.withdrawSheet.body":
     "ನಾವು ಇದರ ಪರಿಶೀಲನೆ ನಿಲ್ಲಿಸುತ್ತೇವೆ. ನಿಮ್ಮ ವ್ಯಾಪಾರ ಹಾಗೆಯೇ ಇರುತ್ತದೆ, ಮತ್ತು ನಂತರ ಹೊಸ ಕ್ಲೇಮ್ " +
     "ಆರಂಭಿಸಬಹುದು.",
+  "wp.claim.withdrawSheet.draftBody":
+    "ಇದರ ಫೈಲ್‌ಗಳನ್ನು ಮತ್ತು ನಿಮ್ಮ ಟಿಪ್ಪಣಿಯನ್ನು ಅಳಿಸುತ್ತೇವೆ, ಇದನ್ನು ಹಿಂದಿರುಗಿಸಲು ಆಗದು. ನಿಮ್ಮ " +
+    "ವ್ಯಾಪಾರ ಹಾಗೆಯೇ ಇರುತ್ತದೆ, ಮತ್ತು ನಂತರ ಹೊಸ ಕ್ಲೇಮ್ ಆರಂಭಿಸಬಹುದು.",
   "wp.claim.withdrawSheet.keep": "ನನ್ನ ಕ್ಲೇಮ್ ಇರಲಿ",
   "wp.claim.withdrawSheet.confirm": "ಹಿಂಪಡೆಯಿರಿ",
   "wp.upload.title": "ಫೈಲ್ ಸೇರಿಸಿ",
@@ -409,8 +415,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
     "ಈ ಫೈಲ್‌ಗಳನ್ನು ನಮ್ಮ ಪರಿಶೀಲನಾ ತಂಡ ಮಾತ್ರ ನೋಡುತ್ತದೆ. ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ ಮಾಹಿತಿ ಇದ್ದರೆ, ಅದನ್ನು " +
     "ನಿಮ್ಮ ಅಂಗಡಿಯ ಸ್ಥಳದೊಂದಿಗೆ ಹೋಲಿಸಿ, ನಂತರ ಫೈಲ್‌ನಿಂದ ತೆಗೆಯುತ್ತೇವೆ. ಕ್ಲೇಮ್ ಅನುಮೋದನೆ ಆಗದಿದ್ದರೆ, " +
     "ನೀವು ಹಿಂಪಡೆದರೆ ಅಥವಾ ನಿಮ್ಮ ಉತ್ತರವಿಲ್ಲದೆ ಮುಚ್ಚಿದರೆ ಅದರ ಫೈಲ್‌ಗಳು ಮತ್ತು ಸಂದೇಶಗಳನ್ನು 1 ವರ್ಷ, " +
-    "ಅನುಮೋದನೆಯಾದರೆ ಅಥವಾ ಪರಿಶೀಲನೆ ಹಿಂಪಡೆದರೆ 3 ವರ್ಷ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇವೆ. ನೀವು ಸಲ್ಲಿಸದ ಕ್ಲೇಮ್ ಅನ್ನು " +
-    "90 ದಿನಗಳ ನಂತರ ಮುಚ್ಚಿ, ಅದರ ಫೈಲ್‌ಗಳನ್ನು ಅಳಿಸುತ್ತೇವೆ. ನೀವು ತೆಗೆದ ಫೈಲ್, ಅಥವಾ ಯಾವ ಕ್ಲೇಮ್‌ಗೂ ಸೇರದ " +
+    "ಅನುಮೋದನೆಯಾದರೆ ಅಥವಾ ಪರಿಶೀಲನೆ ಹಿಂಪಡೆದರೆ 3 ವರ್ಷ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇವೆ. " +
+    "ಸಲ್ಲಿಸುವ ಮೊದಲೇ ನೀವು ಕ್ಲೇಮ್ ಹಿಂಪಡೆದರೆ, ಅಥವಾ 90 ದಿನಗಳಲ್ಲಿ ಸಲ್ಲಿಸದಿದ್ದರೆ, ಅದರ ಫೈಲ್‌ಗಳನ್ನು " +
+    "ಅಳಿಸುತ್ತೇವೆ. ನೀವು ತೆಗೆದ ಫೈಲ್, ಅಥವಾ ಯಾವ ಕ್ಲೇಮ್‌ಗೂ ಸೇರದ " +
     "ಫೈಲ್ ಅನ್ನು 30 ದಿನಗಳಲ್ಲಿ ಅಳಿಸಲಾಗುತ್ತದೆ.",
   "wp.upload.privacyLink": "ಗೌಪ್ಯತಾ ಸೂಚನೆ",
   "wp.upload.attest":

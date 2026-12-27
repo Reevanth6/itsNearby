@@ -12,7 +12,7 @@ Last updated: 2026-12-27
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
 | S2 major | 0 | 2 | 6 |
-| S3 minor | 13 | 1 | 18 |
+| S3 minor | 12 | 2 | 18 |
 | S4 cosmetic | 2 | 0 | 4 |
 
 ## Lifecycle
@@ -37,7 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | NEW | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | | | |
+| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | FIXED | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | `fix/claim-last-day` | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | FIXED | ST-093, ST-116 | OD-11, NFR-10, security ST-093 S-1 | 2026-12-27, rule run with promtool (both reviews of ST-116's design) | st-116-claim-words | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | |
 | BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
@@ -123,7 +123,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 
 ### BUG-046: The last day to reply or to appeal ends in the middle of it
 
-Severity: S3        Status: NEW        Story: ST-050, ST-053
+Severity: S3        Status: FIXED        Story: ST-050, ST-053
 
 - **IDs violated:** SM-02, PROV-03.2, UX U30, U36
 - **Role / language / client:** claimant / any / API, web, Android
@@ -134,6 +134,10 @@ Severity: S3        Status: NEW        Story: ST-050, ST-053
   to the second, and the pages show only the date, in India's time.
 - **Found:** 2026-12-27 (security review of ST-116's code, C-1). The last day of a claim never sent in is right since ST-116: once the day is over in
   India. The same rule would fit both.
+- **Fix:** branch `fix/claim-last-day`: one rule, `ClaimLastDay`, for the last day to send a claim in, to reply and to appeal: the window ends
+  with that day in India.
+- **Regression tests:** `ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and
+  `The_last_day_to_appeal_is_the_claimants_to_its_end_in_India` (open on its last day, over the day after).
 
 ### BUG-045: A message with an approval or an upheld appeal is never shown
 

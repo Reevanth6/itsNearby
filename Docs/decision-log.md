@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-100 A claim withdrawn before it was sent in loses its words and papers at once   (2026-12-27)
+Status: APPROVED (by owner)
+Question: DEC-035 keeps the papers of a withdrawn claim for 1 year, and DEC-099 deletes those of a claim never sent in after 90 days.
+So whoever withdraws a claim before sending it in would have its papers kept for a year, and whoever forgets about it, for 90
+days. Should a claim withdrawn before it was sent in lose both within about a day? Recommended: yes, also when it is withdrawn
+because the person deletes their account.
+Decision: **Yes.** Its note goes as it is withdrawn, its papers with the next daily run. A claim withdrawn after it was sent in keeps its
+year (DEC-035). The sheet that asks before the withdrawal says that its files and note are deleted and that it can't be undone.
+Rationale / citations: owner, 2026-12-27: "Go with your recommendation". Nobody of ours can open such a claim's files
+(`EvidenceViewer` needs a case), and nothing was decided on it. Security review of ST-116, S-7; DPDP minimisation.
+Affects: ST-116 (design §3, §4, §9); DEC-035, for claims never sent in; 05 §4, 01 PROV-02.3, the privacy page, the draft notice, L-07.
+Revisit when: a lawyer reads OD-11 or the DPDP Rules' one-year minimum otherwise (L-07).
+
 ## DEC-099 The words of a claim go with its papers, and a claim never sent in is closed after 90 days   (2026-12-27)
 Status: APPROVED (by owner)
 Question: ST-116. (1) A claim's papers are deleted 1 year after a refusal, a withdrawal or an expiry and 3 years after an

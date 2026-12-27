@@ -257,7 +257,7 @@ describe("adding a file", () => {
       "If a photo has a location",
       "a claim's files and messages for 1 year after it is turned down, withdrawn or closed",
       "3 years after it is approved or the verification is withdrawn",
-      "A claim you never submit is closed after 90 days, and its files are deleted",
+      "If you withdraw a claim before you submit it, or don't submit it within 90 days, its files",
       "deleted within 30 days",
     ]) {
       expect(notice).toHaveTextContent(part);
