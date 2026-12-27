@@ -508,6 +508,21 @@ itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
 
+**Small rules from the security scan's low findings** (2026-12-26)
+- A failed job's message is stored as a log record would carry it (`JobRunner.StoredErrorOf`: phones, emails and
+  coordinates masked, Postgres's row details left out) and cut to 1,000 characters, in `jobs.last_error`,
+  `job_attempts.error` and `dead_letters.error`. A test that reads a stored error reads the masked text.
+- `GET /v1/admin/users/{id}` writes a `USER_LOOKED_UP` audit row for each read, found or not, and commits it before
+  answering. It doesn't count in the hour's look-up limit, which is against trying phone numbers (ST-081 design).
+- The signed-in person who raised a grievance reads its status however many wrong guesses others made at the
+  ticket; a look-up by contact still waits out the hour (`GrievanceLookup`).
+- The IP database download unpacks at most `Adapters:IpGeolocator:MaxDatabaseMegabytes` (1024) and its address
+  must be https, or http on this machine.
+- Still as it was, known and harmless today: `POST /v1/media/uploads` stores whatever `businessId` it is sent as
+  the upload's subject. Nothing derived from the subject is returned to the uploader, and the storefront measure
+  reads only a public point. Before anything about the subject is ever shown to the uploader, check the id as a
+  claim does (`ClaimableBusinessSql`) or derive the subject when the file is attached.
+
 **On the web, a visitor's own words are read without a cache, and `?action=` needs a tap** (security scan,
 2026-12-26)
 - A server read whose address carries text the visitor typed uses `guestReadUncached` (`server-api.ts`), never

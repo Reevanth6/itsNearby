@@ -13,7 +13,7 @@ internal sealed record LookupCaller(Guid? UserId, byte[]? IpKey);
 /// ticket needs only its number; everyone else needs the number and a contact given on it. Every miss gives the same
 /// 404 (<see cref="SupportErrors.TicketNotFound"/>) after the same hash work, so neither the body nor the time tells
 /// an unknown ticket from a wrong contact. Misses are recorded and limited an hour per ticket, per IP and per contact;
-/// over a limit the answer is the same 404, even for the right contact.
+/// over a limit the answer is the same 404, even for the right contact (never for the signed-in person who raised it).
 /// </summary>
 internal sealed class GrievanceLookup(
     IDbConnectionFactory database, IIdGenerator ids, IClock clock, GrievanceOptions options, GuestKeys guestKeys)
@@ -38,7 +38,10 @@ internal sealed class GrievanceLookup(
         await LockAsync(scope, typedTicket, caller.IpKey, failureKey, ct);
         var isBlocked = await IsBlockedAsync(scope, typedTicket, caller.IpKey, failureKey, now, ct);
         var ticket = ticketNumber is null ? null : await FindAsync(scope, ticketNumber, ct);
-        if (!isBlocked && ticket is not null && Matches(ticket, caller.UserId, contactKey))
+        // The signed-in person who raised the ticket is no guess, so guesses made at their ticket by others can't
+        // shut them out of its status (security scan 2026-12-26); the limits still hold for a contact.
+        if (ticket is not null && Matches(ticket, caller.UserId, contactKey) is var (isContact, isOwner)
+                               && (isOwner || (isContact && !isBlocked)))
         {
             await transaction.CommitAsync(ct);
             return SupportOutcome<GrievanceStatus>.Ok(ticket.ToStatus());
@@ -60,14 +63,14 @@ internal sealed class GrievanceLookup(
         return GrievanceValidation.NormalisePhone(trimmed) ?? trimmed.ToLowerInvariant();
     }
 
-    private static bool Matches(TicketRow ticket, Guid? userId, byte[] contactKey)
+    private static (bool IsContact, bool IsOwner) Matches(TicketRow ticket, Guid? userId, byte[] contactKey)
     {
         var isEmail = ticket.ContactEmailHash is { } emailHash && CryptographicOperations.FixedTimeEquals(emailHash,
             contactKey);
         var isPhone = ticket.ContactPhoneHash is { } phoneHash && CryptographicOperations.FixedTimeEquals(phoneHash,
             contactKey);
         var isOwner = userId is not null && ticket.UserId.Equals(userId);
-        return isEmail | isPhone | isOwner;
+        return (isEmail | isPhone, isOwner);
     }
 
     /// <summary>

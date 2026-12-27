@@ -27,6 +27,7 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
     private const double BackoffBaseSeconds = 5;
     private const double MaxBackoffSeconds = 1800;
     internal const int MaxJitterSeconds = 5;
+    internal const int MaxStoredErrorLength = 1000;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
     private readonly PollPacer _pacer = new(logger, $"Job run on queue '{queue}'", PollInterval);
@@ -160,6 +161,7 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
         await using var connection = await dataSource.OpenConnectionAsync(CancellationToken.None);
         await using var transaction = await connection.BeginTransactionAsync(CancellationToken.None);
         var isLastAttempt = job.Attempts >= job.MaxAttempts;
+        var error = StoredErrorOf(exception);
         var backoffSeconds = Math.Min(Math.Pow(2, job.Attempts) * BackoffBaseSeconds, MaxBackoffSeconds)
             + Random.Shared.Next(0, MaxJitterSeconds);
         // Both statements only touch a job this worker still leases; the dead letter is written only with DEAD.
@@ -176,13 +178,29 @@ public sealed class JobRunner(string queue, NpgsqlDataSource dataSource, IEnumer
             """, new
         {
             job.Id, workerId = WorkerId, isLastAttempt, retryAt = clock.UtcNow.AddSeconds(backoffSeconds),
-            error = exception.Message, deadLetterId = ids.NewId()
+            error, deadLetterId = ids.NewId()
         }, transaction));
-        await RecordAttemptAsync(connection, transaction, job, startedAt, "FAILED", exception.Message);
+        await RecordAttemptAsync(connection, transaction, job, startedAt, "FAILED", error);
         await transaction.CommitAsync(CancellationToken.None);
         // Counted once committed, so a failed commit can't count a dead letter that isn't there.
         metrics.RecordRun(job.Type, deadLetters == 1 ? JobRunOutcomes.Dead : JobRunOutcomes.Failed);
         if (deadLetters == 1) metrics.RecordDeadLetter();
+    }
+
+    /// <summary>
+    /// What a failure leaves in the jobs, attempts and dead-letter tables: the message as a log record would carry it
+    /// (ARC-09.1; security scan 2026-12-26), since a vendor's or Postgres's message can quote a phone number or a
+    /// row's values, and these rows are kept for days. Cut to a length a table row can't be filled with.
+    /// </summary>
+    internal static string StoredErrorOf(Exception exception)
+    {
+        var text = LogRedactor.Redact(LogRedactor.MessageTextOf(exception));
+        if (text.Length <= MaxStoredErrorLength) return text;
+        // Never half of a character written as two (an emoji): Postgres refuses the lone half.
+        var length = char.IsHighSurrogate(text[MaxStoredErrorLength - 1])
+            ? MaxStoredErrorLength - 1
+            : MaxStoredErrorLength;
+        return text[..length];
     }
 
     private Task RecordAttemptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LeasedJob job,
