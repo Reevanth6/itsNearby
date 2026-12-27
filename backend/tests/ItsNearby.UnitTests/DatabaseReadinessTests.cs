@@ -55,6 +55,32 @@ public sealed class DatabaseReadinessTests
     }
 
     [Fact]
+    public async Task A_question_open_for_longer_than_a_second_stays_the_only_one()
+    {
+        // BUG-037: a database that hangs got one more question a second, each holding a connection of the pool.
+        var time = new SteppedTime();
+        var open = new TaskCompletionSource<int?>();
+        var questions = 0;
+        var readiness = new DatabaseReadiness(
+            () => ++questions == 1 ? open.Task : Task.FromResult<int?>(73), time);
+
+        var probes = new List<Task<int?>>();
+        for (var second = 0; second < 5; second++)
+        {
+            probes.Add(readiness.AppliedMigrationCountAsync());
+            time.Advance(DatabaseReadiness.MaxAge);
+        }
+        var askedWhileOpen = questions;
+        open.SetResult(null);
+        var answers = await Task.WhenAll(probes);
+        var next = await readiness.AppliedMigrationCountAsync();
+
+        Assert.Equal(1, askedWhileOpen);
+        Assert.All(answers, answer => Assert.Null(answer)); // every probe hears "unavailable"
+        Assert.Equal((73, 2), (next, questions)); // and once it is answered, the next probe asks again
+    }
+
+    [Fact]
     public async Task An_unreachable_database_is_shared_for_the_second_too_then_asked_again()
     {
         var time = new SteppedTime();

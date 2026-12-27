@@ -19,7 +19,8 @@ public interface IReadinessCheck
 /// The database part of <c>/health/ready</c>, asked at most once in <see cref="MaxAge"/> however many probes arrive
 /// (security scan 2026-12-26): the endpoint is open and unlimited for the load balancer (BUG-003), so without this
 /// a flood of probes would hold the API's few database connections. Probes inside the interval share one answer,
-/// a failure too.
+/// a failure too. A question that takes longer stays the only one until it is answered (BUG-037): a database that
+/// hangs would else get another each second. It always ends, by the command timeout or the wait for a connection.
 /// </summary>
 public sealed class DatabaseReadiness(Func<Task<int?>> countAppliedMigrations, TimeProvider time)
 {
@@ -35,7 +36,7 @@ public sealed class DatabaseReadiness(Func<Task<int?>> countAppliedMigrations, T
     {
         lock (gate)
         {
-            if (latest is null || time.GetElapsedTime(latestStartedAt) >= MaxAge)
+            if (latest is null || (latest.IsCompleted && time.GetElapsedTime(latestStartedAt) >= MaxAge))
             {
                 latestStartedAt = time.GetTimestamp();
                 latest = countAppliedMigrations();
