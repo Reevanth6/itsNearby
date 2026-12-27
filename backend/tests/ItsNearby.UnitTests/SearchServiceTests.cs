@@ -383,6 +383,21 @@ public sealed class SearchServiceTests
         Assert.Equal(0, connections.OpenCount);
     }
 
+    [Theory]
+    [InlineData("ceiling fan 98450 12345")]
+    [InlineData("ceiling fan ramesh@okaxis")]
+    [InlineData("ceiling fan ramesh@example.com")]
+    public async Task A_search_that_holds_a_persons_number_or_address_is_answered_and_never_sampled(string text)
+    {
+        // 05 §4: the sample keeps the words typed for 30 days, so such a search isn't kept at all.
+        store.Documents = Offers(3);
+
+        var outcome = await SearchAsync(Near() with { Q = text }, sampleEverything: true);
+
+        Assert.NotNull(outcome.Result);
+        Assert.Equal(0, connections.OpenCount);
+    }
+
     [Fact]
     public async Task Searches_outside_the_sample_write_nothing()
     {

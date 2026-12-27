@@ -45,18 +45,6 @@ public sealed class ZeroResultLogTests
         Assert.Equal(DateOnly.Parse(day), ZeroResultLog.IndianDayOf(DateTimeOffset.Parse(instant)));
     }
 
-    [Theory]
-    [InlineData("plumber 9845012345", "plumber #")]
-    [InlineData("98450 12345", "#")]
-    [InlineData("call 080-2345-6789 now", "call # now")]
-    [InlineData("+91 98450.12345", "+#")]
-    [InlineData("2 bhk 123456", "2 bhk 123456")]
-    [InlineData("1.5 ton ac", "1.5 ton ac")]
-    public void Runs_of_seven_or_more_digits_are_masked_so_no_phone_number_is_kept(string query, string kept)
-    {
-        Assert.Equal(kept, ZeroResultLog.Masked(query));
-    }
-
     [Fact]
     public void A_query_longer_than_the_column_is_cut_between_whole_characters()
     {

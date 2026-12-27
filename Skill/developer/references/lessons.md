@@ -1690,3 +1690,9 @@ developer got wrong, and the check that would have caught it.
   of a list, a page or a file expects, grep the whole repository for what it reads (`src/app`, the list's name), and run what
   you find. *(#231, 2026-12-26: the web's test left the new catch-all page out, the backend's test of the same folder didn't;
   a web-only pull request skips the backend's job, so main failed after the merge)*
+- **A rule that becomes shared is given to every field of its kind.** Check: when a check moves to a shared helper, grep the
+  narrower checks it replaces (`IsControl`, a regex of its own), list the fields that still have one, and move each or write down
+  why not. *(the review of ST-011 and ST-012 asked for people's names' rule on business names too; offers got `VisibleText` on
+  2026-12-21, while the names of businesses and branches kept a check for line breaks only until 2026-12-27)*
+- **A rule that counts is tested at the count itself.** Check: "7 or more" has a test with 7 and one with 6; break the number both
+  ways. *(break-check of the small security fixes, 2026-12-27: with only longer numbers tested, "8 or more" passed)*

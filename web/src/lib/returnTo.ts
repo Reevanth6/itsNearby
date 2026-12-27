@@ -18,11 +18,21 @@ export function signInHref(locale: Locale, returnTo: string): string {
 export function safeReturnTo(value: string | string[] | undefined, locale: Locale): string {
   const home = `/${locale}`;
   if (typeof value !== "string" || !value.startsWith("/")) return home;
-  const url = new URL(value, SITE);
+  const url = addressOf(value);
+  if (url === null) return home;
   // Dot segments can collapse into a leading "//" ("/..//evil.example"), which a browser reads as
   // another host.
   if (url.origin !== SITE || url.pathname.startsWith("//")) return home;
   // The sign-in page, with or without a locale (the middleware sends a bare /signin there too).
   if (/^\/((en|kn)\/)?signin(\/|$)/.test(url.pathname)) return home;
   return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** The address a path stands for on this site; null for one that isn't an address, such as `//`. */
+function addressOf(path: string): URL | null {
+  try {
+    return new URL(path, SITE);
+  } catch {
+    return null;
+  }
 }

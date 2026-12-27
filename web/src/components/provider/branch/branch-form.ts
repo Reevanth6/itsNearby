@@ -150,12 +150,16 @@ export function serverProblems(fields: readonly FieldProblem[], locale: Locale):
   const problems: Problems = {};
   for (const problem of fields) {
     const field = SERVER_FIELDS[problem.field] ?? problem.field;
-    problems[field] =
-      problem.code === "contact_details_not_allowed"
-        ? tp(locale, "wp.error.contactDetails")
-        : tp(locale, "wp.error.invalid");
+    problems[field] = tp(locale, serverProblemKey(problem));
   }
   return problems;
+}
+
+function serverProblemKey({ field, code }: FieldProblem): ProviderCopyKey {
+  if (code === "contact_details_not_allowed") return "wp.error.contactDetails";
+  // Of a name or an address: a line break, or a character that can't be seen.
+  if (code === "invalid" && field in SERVER_FIELDS) return "wp.error.hiddenText";
+  return "wp.error.invalid";
 }
 
 // 01 §4.4, §33.3: the location and service-area refusals the API names by code. A missing

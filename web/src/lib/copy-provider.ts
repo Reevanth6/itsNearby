@@ -139,6 +139,8 @@ export const englishProvider = {
   "wp.error.tooShort": "Use at least {min} characters.",
   "wp.error.websiteHttps": "Enter a web address that starts with https://",
   "wp.error.invalid": "Check this field.",
+  "wp.error.hiddenText":
+    "This has hidden characters, which often come with copied text. Please type it again.",
   "wp.error.summary":
     "Your changes weren't saved. Fix {count, plural, one {# field} other {# fields}}:",
 } as const;
@@ -276,6 +278,8 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.error.tooShort": "ಕನಿಷ್ಠ {min} ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ.",
   "wp.error.websiteHttps": "https:// ಇಂದ ಆರಂಭವಾಗುವ ವೆಬ್ ವಿಳಾಸ ನಮೂದಿಸಿ",
   "wp.error.invalid": "ಈ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
+  "wp.error.hiddenText":
+    "ಇದರಲ್ಲಿ ಕಾಣದ ಅಕ್ಷರಗಳಿವೆ; ನಕಲಿಸಿದ ಪಠ್ಯದಲ್ಲಿ ಹೀಗಾಗುತ್ತದೆ. " + "ದಯವಿಟ್ಟು ಮತ್ತೆ ಟೈಪ್ ಮಾಡಿ.",
   "wp.error.summary": "ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲಾಗಿಲ್ಲ. {count} ವಿವರಗಳನ್ನು ಸರಿಪಡಿಸಿ:",
 };
 
