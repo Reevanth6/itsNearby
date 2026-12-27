@@ -1699,3 +1699,14 @@ developer got wrong, and the check that would have caught it.
   2026-12-21, while the names of businesses and branches kept a check for line breaks only until 2026-12-27)*
 - **A rule that counts is tested at the count itself.** Check: "7 or more" has a test with 7 and one with 6; break the number both
   ways. *(break-check of the small security fixes, 2026-12-27: with only longer numbers tested, "8 or more" passed)*
+- **A limit against load is put where the time goes.** Check: before choosing it, time each step of the request (reading the words,
+  the database, the cards) with a small and a large input, and look at the answers' status first. *(DEC-097, 2026-12-27: a review
+  proposed to limit the words sent to the database, which hardly noticed them; reading them took the processor 2 ms each)*
+- **What is kept in two places is tested with each of them failing alone.** Check: for a value in storage with a copy in memory,
+  one test refuses only the write and one refuses everything. *(security review of DEC-097, 2026-12-27: with the storage full,
+  the read still worked and found nothing, so "Sign out" did nothing)*
+- **"Done" is said only of what was confirmed.** Check: for each message of success, name the answer that proves it, and test the
+  neighbour that proves less (a dead session says nothing of the other devices). *(same review)*
+- **What tabs share is tested from the tab that did nothing.** Check: for each shared note, lock or message, a test plays the tab
+  that heard late, heard nothing, or was left when the acting one was closed. *(same review: the other tab stayed signed in,
+  and an old message's "OK" erased the next sign-out's note)*

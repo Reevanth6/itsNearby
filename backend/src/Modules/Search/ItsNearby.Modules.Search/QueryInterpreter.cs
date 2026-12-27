@@ -24,7 +24,7 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
     public static QueryInterpretation Interpret(string raw, QueryVocabulary vocabulary, SearchQueryOptions options,
         QueryPlaceChoice? placeChoice = null)
     {
-        var scan = new QueryScan(QueryText.Tokenize(QueryText.Normalize(raw)), vocabulary, options);
+        var scan = QueryScan.Of(QueryText.Normalize(raw), vocabulary, options);
         var place = TakePlace(scan, placeChoice);
         RemoveFillerPhrases(scan);
         var phrases = KeywordFinder.Find(scan);

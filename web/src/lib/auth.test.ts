@@ -185,7 +185,9 @@ describe("sign-in calls (API-10.1 to 10.3)", () => {
     expect(localStorage.getItem("itsnearby.signedIn")).toBe("1");
     // The tab message carries no refresh token and nothing else from the response.
     expect(channel().name).toBe("itsnearby-auth");
-    expect(channel().posted).toEqual([{ type: "signed-in", access: accessOf(body) }]);
+    expect(channel().posted).toEqual([
+      { type: "signed-in", access: accessOf(body), isNewSession: true },
+    ]);
   });
 
   it("keeps one device id per browser", async () => {
@@ -489,7 +491,7 @@ describe("access token and refresh (API-10.4, DEC-009)", () => {
     const shared = signedInBody("from-other-tab");
 
     const waiting = auth.refreshSession();
-    channel().deliver({ type: "signed-in", access: accessOf(shared) });
+    channel().deliver({ type: "signed-in", access: accessOf(shared), isNewSession: false });
     releaseOtherTab();
 
     expect(await waiting).toBe("from-other-tab");
@@ -542,7 +544,7 @@ describe("other tabs", () => {
     auth.subscribe(() => {});
     const shared = signedInBody("from-other-tab");
 
-    channel().deliver({ type: "signed-in", access: accessOf(shared) });
+    channel().deliver({ type: "signed-in", access: accessOf(shared), isNewSession: false });
     expect(auth.getSession()).toEqual({ status: "signed-in", user: shared.user });
     expect(await auth.accessToken()).toBe("from-other-tab");
 
@@ -592,7 +594,8 @@ describe("restoring the session on page load", () => {
     localStorage.setItem("itsnearby.signedIn", "1");
     auth.subscribe(() => {});
     fetchMock.mockImplementationOnce(async () => {
-      channel().deliver({ type: "signed-in", access: accessOf(signedInBody("from-other-tab")) });
+      const shared = accessOf(signedInBody("from-other-tab"));
+      channel().deliver({ type: "signed-in", access: shared, isNewSession: false });
       throw new TypeError("Failed to fetch");
     });
 
@@ -624,7 +627,10 @@ describe("sign out (API-10.5)", () => {
     // No Content-Type without a body: logout would read an empty JSON body as a 400.
     expect(headersAt(1)).toEqual({ Authorization: "Bearer access-1" });
     expect(auth.getSession().status).toBe("guest");
-    expect(channel().posted.at(-1)).toEqual({ type: "signed-out" });
+    expect(channel().posted.slice(-2)).toEqual([
+      { type: "signed-out" },
+      { type: "sign-out-settled", note: null },
+    ]);
   });
 
   it("with allDevices, ends every session of the account (DEC-060 item 6)", async () => {

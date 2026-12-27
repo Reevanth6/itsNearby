@@ -33,7 +33,7 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
   async function signOutEverywhere() {
     setIsSending(true);
     try {
-      // signOut ends with the local sign-out, so this component then shows "Sign in".
+      // Signed out here at once, so this component shows "Sign in" while the API is asked.
       await signOut({ allDevices: true });
     } finally {
       setIsSending(false);
