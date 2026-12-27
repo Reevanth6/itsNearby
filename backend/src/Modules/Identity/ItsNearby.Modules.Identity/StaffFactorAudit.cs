@@ -18,8 +18,9 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
         factor.LockCount >= options.LocksBeforeReset || factor.LockedUntil > now.UtcDateTime;
 
     /// <summary>
-    /// Counts a wrong code; the last allowed one locks the factor and writes STAFF_FACTOR_LOCKED. True when this
-    /// attempt locked it. Locks are counted again from 1 once the window has passed.
+    /// Counts a wrong code and writes STAFF_FACTOR_CODE_REFUSED; the last allowed one locks the factor and writes
+    /// STAFF_FACTOR_LOCKED instead. True when this attempt locked it. Locks are counted again from 1 once the
+    /// window has passed.
     /// </summary>
     public async Task<bool> RecordFailureAsync(DbScope scope, SignedInSession caller, LiveFactor factor,
         CancellationToken ct)
@@ -31,6 +32,15 @@ public sealed class StaffFactorAudit(IAuditLog audit, IAuditActors actors, Staff
             await scope.Connection.ExecuteAsync(new CommandDefinition(
                 "UPDATE identity.staff_factors SET failed_attempts = @failures WHERE id = @Id",
                 new { failures, factor.Id }, scope.Transaction, cancellationToken: ct));
+            // A right code sets the count back to 0, so without this row up to four guesses after each of the
+            // owner's sign-ins would leave nothing behind (security scan 2026-12-26). The session it came from is
+            // the row's actor session.
+            await WriteAsync(scope, new AuditEntry(AuditActions.StaffFactorCodeRefused, AuditCategories.Security,
+                AuditTargets.StaffFactor, factor.Id, actors.CurrentUser(caller.UserId),
+                actors.CurrentCorrelationId())
+            {
+                Diff = new { count = failures }
+            }, ct);
             return false;
         }
         var isInWindow = factor.LocksCountedFrom > now.UtcDateTime.AddHours(-options.LockWindowHours);

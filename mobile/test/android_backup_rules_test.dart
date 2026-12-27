@@ -24,6 +24,15 @@ void main() {
     expect(manifest, contains('android:fullBackupContent="@xml/backup_rules"'));
   });
 
+  test('the app is in no cloud backup at all (security scan 2026-12-26)', () {
+    // Nothing here is worth restoring, and a store added later under another name would otherwise
+    // be backed up unnoticed. A device-to-device transfer ignores this on Android 12+, so the rules
+    // stay.
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect('android:allowBackup="false"'.allMatches(manifest), hasLength(1));
+    expect(manifest, isNot(contains('android:allowBackup="true"')));
+  });
+
   test('every store uses the default options those rules name', () {
     final stores = Directory('lib')
         .listSync(recursive: true)
