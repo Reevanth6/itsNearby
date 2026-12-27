@@ -29,8 +29,10 @@ class RadiusChips extends StatelessWidget {
       label: strings.resultsRadius,
       container: true,
       child: SingleChildScrollView(
+        // Where it was scrolled to is kept when the header is built anew in another list.
+        key: const PageStorageKey('radius'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsetsDirectional.only(start: 16, top: 4, bottom: 4),
         child: Row(
           children: [
             chip(null, strings.resultsRadiusAuto),

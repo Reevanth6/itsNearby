@@ -4,7 +4,8 @@ import '../search/search_values.dart';
 // "Report wrong info" (ST-071 design §1, §2; DEC-093): what can be wrong with a shop, and who
 // hears of it. The same rules as the web's report.ts.
 
-/// The API's reasons (API-70.7) that a shop's page offers, or that its owner is asked about.
+/// The API's reasons (API-70.7) that a shop's or an item's page offers, or that its owner is asked
+/// about.
 enum ReportReason with ApiNamed {
   wrongPhone('WRONG_PHONE'),
   wrongLocation('WRONG_LOCATION'),
@@ -36,6 +37,14 @@ List<ReportReason> shopReasonsOf(PublicBranch branch) => [
   if (branch.locationType != LocationType.storefront) ReportReason.wrongCoverage,
   ReportReason.wrongHours,
   if (!_isClosedForGood(branch)) ReportReason.permanentlyClosed,
+  ReportReason.suspicious,
+  ReportReason.other,
+];
+
+/// What can be wrong with one of its items (ST-071 design §1).
+const offerReasons = [
+  ReportReason.wrongPrice,
+  ReportReason.wrongStock,
   ReportReason.suspicious,
   ReportReason.other,
 ];

@@ -508,6 +508,21 @@ itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
 
+**Small rules from the security scan's low findings** (2026-12-26)
+- A failed job's message is stored as a log record would carry it (`JobRunner.StoredErrorOf`: phones, emails and
+  coordinates masked, Postgres's row details left out) and cut to 1,000 characters, in `jobs.last_error`,
+  `job_attempts.error` and `dead_letters.error`. A test that reads a stored error reads the masked text.
+- `GET /v1/admin/users/{id}` writes a `USER_LOOKED_UP` audit row for each read, found or not, and commits it before
+  answering. It doesn't count in the hour's look-up limit, which is against trying phone numbers (ST-081 design).
+- The signed-in person who raised a grievance reads its status however many wrong guesses others made at the
+  ticket; a look-up by contact still waits out the hour (`GrievanceLookup`).
+- The IP database download unpacks at most `Adapters:IpGeolocator:MaxDatabaseMegabytes` (1024) and its address
+  must be https, or http on this machine.
+- Still as it was, known and harmless today: `POST /v1/media/uploads` stores whatever `businessId` it is sent as
+  the upload's subject. Nothing derived from the subject is returned to the uploader, and the storefront measure
+  reads only a public point. Before anything about the subject is ever shown to the uploader, check the id as a
+  claim does (`ClaimableBusinessSql`) or derive the subject when the file is attached.
+
 **On the web, a visitor's own words are read without a cache, and `?action=` needs a tap** (security scan,
 2026-12-26)
 - A server read whose address carries text the visitor typed uses `guestReadUncached` (`server-api.ts`), never
@@ -1077,7 +1092,7 @@ Remove a story's section once its items are done.
 
 - **The name on the web is `BRAND_NAME` (`web/src/lib/brand.ts`)**; a test fails if it is typed anywhere else. The drawn
   wordmark in `BrandLogo.tsx` changes with it. Browser tests may import it too: it is a plain constant.
-- **Still itsNearby, until the name is final:** Android; the API's "covers Bengaluru for now"; the WhatsApp message (none is
+- **Still itsNearby, until the name is final:** the API's "covers Bengaluru for now"; the WhatsApp message (none is
   registered yet); and the entry in a staff member's authenticator app (`Totp.Issuer`, `AUTHENTICATOR_ENTRY` on the web),
   where a new name would leave the entries people already have under the old one.
 - **`pin.svg` changes its edge in dark mode by itself.** Seen in Chromium only; look at it on an iPhone.
@@ -1086,6 +1101,26 @@ Remove a story's section once its items are done.
 - **Amber is never a text colour**: 1.8:1 on white. Links and focus rings are ink.
 - **`inter-rupee.woff2` holds one sign.** Inter keeps ₹ in an 85 kB file that every page with a price would load. Another
   sign outside `inter-latin.woff2` falls back to the system's font.
+
+### ST-097 the StepNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
+
+- **The look is in `mobile/lib/core/look/`.** Colours outside the theme come from `BrandColors.of(context)`; a state or a
+  mark of trust is a `StateLabel`, never a `Chip`, which looks like a button now.
+- **A customer's page has a `BrandBar` and a `PageTitle`.** The title is what TalkBack says as the page opens: in a bar, an
+  image's own label stands apart from the title that names the page, so `BrandLogo` gives its name by `Semantics`.
+- **A style given to a control's own theme needs `fontFamily`.** `ThemeData(fontFamily:)` reaches the text theme only: the
+  buttons and chips were in the phone's font, and no test saw it, only a photograph.
+- **`FilledButton.tonal` takes the filled button's theme**, so it is amber too. One main button a page; the others are
+  outlined.
+- **Only the weights 400, 600, 700 and 800 are in the app.** Another one falls to the nearest; a test compares the theme with
+  `pubspec.yaml`. To make the files again: Google Fonts' `Inter[opsz,wght].ttf`, `fonttools` instances at `opsz` 14, then
+  Latin, arrows and the rupee sign.
+- **`hasRoomBeside(context)`** says if the letters are small enough to put things side by side; if not, each gets a line.
+- **The name is `appName` in the strings**; a string that says it takes it as `{appName}`. `brand_name_test.dart` compares the
+  manifest and iOS with it, and refuses the name typed anywhere else.
+- **The tests' font is far wider than Inter.** A test of what fits loads the app's own files (`results_header_test.dart`).
+- **The logo and the icons are made from the web's files** by `Docs/marketing/brand/render-icons.cjs`; run it again when the
+  logo changes.
 
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 
@@ -2083,6 +2118,19 @@ Remove a story's section once its items are done.
 - **A back-to-results e2e chooses an area first** (`chooseKoramangala`): without one, a line added above the list moves
   it by 69 px.
 - **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.
+- **On Android (s3, 2026-12-27), price and stock have one reader and one set of words too:** `card_facts.dart` and
+  `fact_text.dart`. A new screen with a price uses `TitleWithPrice` or `OfferPrice`; none works freshness out from a date.
+- **An offer's page reads its business with the session, and the offer without:** the contacts are who asks's own, and
+  nothing of the business shows while it is read again after a sign-in or sign-out (S-1 of ST-043).
+- **A sliver list builds its first row even when it is far below the screen**, so a list of one row can't say "the end is
+  near". The next page is asked for by the last five rows.
+- **A page reached by `restorablePush` checks its saved arguments** and shows `NotAvailableScreen` for any other shape,
+  without asking the API.
+- **A page with prices or hours mixes in `ReadAgainOnReturn`** and names all its reads in `invalidateReads`; "open now" on any page
+  is `openStateOf`.
+- **A provider's name in a line with other words goes through `isolated()`** (S-84, S-17); a test then finds it with the
+  same function.
+- **`OffersApp` (`test/support/offers_app.dart`)** opens any of these pages; `offers.dart` has the answers.
 
 ### ST-060 offers (slices 1–6 merged in PRs #143, #146, #147, #149, #152, #153; 2026-12-20)
 
@@ -2610,9 +2658,6 @@ Remove a story's section once its items are done.
 
 ### ST-043 Android profile (in progress, 2026-12-15)
 
-- **Open for Android's launch (BUG-035):** the app offers "Sign in to call" for a business without a phone, and tells
-  people to call a PG for its address. Read `hasPhone` in
-  `card_contact.dart` and `public_branch_reader.dart`, as the web does.
 - **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).
   Architect follow-ups, not taken:
   - A restored session now makes one more request at start, `GET /v1/me/consents`, after the refresh. It

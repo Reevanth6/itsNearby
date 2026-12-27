@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api_client.dart';
 
-// Share's text (design ST-043 §5, DEC-044; UX review §10; security review ST-043 S-2, S-4): two
-// lines, "{name} · {category} · {locality}" and the web's profile URL. Built from those narrow
-// values only, never the whole branch, so a later change can't add a phone, an address or a point
-// (ADR-12: the receiver may not be signed in; LOC-05).
+// Share's text (design ST-043 §5, ST-066 §5, DEC-044; UX review §10; security review ST-043 S-2,
+// S-4): two lines, "{name} · {category} · {locality}" and the web's profile URL. Built from those
+// narrow values only, never the whole branch, so a later change can't add a phone, an address or a
+// point (ADR-12: the receiver may not be signed in; LOC-05).
 
 /// A URL slug as the API writes them: lowercase ASCII words joined by single hyphens (the web's
 /// `isSlug`).
@@ -32,24 +32,35 @@ String? shareOriginOf(String webUrl) {
   return uri.replace(path: '').toString();
 }
 
-/// The text to share, or null when the slug or the id is not of its form (Share is then hidden).
-/// [languageCode] is the app's, for the URL's locale (one the web site routes, else English); an
-/// empty or missing part is left out with its separator, and line breaks in a name become spaces,
-/// so the text stays two lines.
+/// The text to share, of a business or of its [item], or null when a slug or an id is not of its
+/// form (Share is then hidden). [languageCode] is the app's, for the URL's locale (one the web site
+/// routes, else English); an empty or missing part is left out with its separator, and line breaks
+/// in a name become spaces, so the text stays two lines.
 String? shareTextOf({
   required String origin,
   required String languageCode,
   required String name,
   required String slug,
   required String id,
+  ({String? slug, String id})? item,
   String? category,
   String? locality,
 }) {
   if (!_slug.hasMatch(slug) || !_uuid.hasMatch(id)) return null;
+  final itemPath = item == null ? '' : _itemPathOf(item);
+  if (itemPath == null) return null;
   final title = [name, category, locality].nonNulls
       .map((part) => part.replaceAll(_whitespace, ' ').trim())
       .where((part) => part.isNotEmpty)
       .join(' · ');
   final siteLanguage = _siteLanguages.contains(languageCode) ? languageCode : _defaultSiteLanguage;
-  return '$title\n$origin/$siteLanguage/b/$slug-$id';
+  return '$title\n$origin/$siteLanguage/b/$slug-$id$itemPath';
+}
+
+/// "/o/{slug}-{id}", or the id alone for an item whose title gives no slug; null when either isn't
+/// of its form.
+String? _itemPathOf(({String? slug, String id}) item) {
+  final slug = item.slug;
+  if (!_uuid.hasMatch(item.id) || (slug != null && !_slug.hasMatch(slug))) return null;
+  return '/o/${[?slug, item.id].join('-')}';
 }

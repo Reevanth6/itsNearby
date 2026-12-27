@@ -205,7 +205,7 @@ void main() {
       await sendCode(tester);
 
       expect(
-        find.text("We couldn't reach itsNearby. Check your connection and try again."),
+        find.text("We couldn't reach StepNear. Check your connection and try again."),
         findsOneWidget,
       );
     });

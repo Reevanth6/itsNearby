@@ -8,13 +8,14 @@ import 'package:material_ui/material_ui.dart';
 
 final _en = lookupAppLocalizations(const Locale('en'));
 final _kn = lookupAppLocalizations(const Locale('kn'));
-final _now = DateTime.utc(2026, 12, 7, 10);
 
 ResultCard _card({
   ResultKind kind = ResultKind.exactOffer,
   num? distanceKm,
   bool isLocationApproximate = false,
   bool coversYourArea = false,
+  bool isStay = false,
+  bool hasPhone = true,
   CardPrice? price,
   CardStock? stock,
   bool isVerifiedProvider = false,
@@ -31,6 +32,8 @@ ResultCard _card({
   distanceKm: distanceKm,
   isLocationApproximate: isLocationApproximate,
   coversYourArea: coversYourArea,
+  isStay: isStay,
+  hasPhone: hasPhone,
   price: price,
   stock: stock,
   rental: rental,
@@ -68,6 +71,14 @@ void main() {
     expect(placeText(_en, _card()), isNull);
   });
 
+  test('a PG that keeps its address asks to call for it, where there is a number (ST-114, '
+      'BUG-035)', () {
+    PlaceText? room({required bool hasPhone}) =>
+        placeText(_en, _card(coversYourArea: true, isStay: true, hasPhone: hasPhone));
+    expect(room(hasPhone: true)?.shown, 'Call for the address');
+    expect(room(hasPhone: false), isNull);
+  });
+
   test('a distance to a point found from an address is "~", in kilometres, said "About" '
       '(01 §4.4, ST-051 UX §12/§19)', () {
     expect(placeText(_en, _card(distanceKm: 2.43, isLocationApproximate: true)), (
@@ -78,59 +89,6 @@ void main() {
     expect(approximateDistanceText(_en, 0.02), (shown: '~0.1 km', spoken: 'About 0.1 km'));
     expect(approximateDistanceText(_en, 12), (shown: '~12 km', spoken: 'About 12 km'));
     expect(approximateDistanceText(_kn, 2.43), (shown: '~2.4 ಕಿ.ಮೀ', spoken: 'ಸುಮಾರು 2.4 ಕಿ.ಮೀ'));
-  });
-
-  test('prices say "from" and "per hour", and a quote has no number (01 §5.2)', () {
-    expect(priceText(_en, _price(PriceType.fixed, amount: 1250000)), '₹12,50,000');
-    expect(priceText(_en, _price(PriceType.startingAt, amount: 499.5)), 'Starting at ₹499.5');
-    expect(priceText(_en, _price(PriceType.hourly, amount: 300)), '₹300/hour');
-    expect(priceText(_en, _price(PriceType.quote)), 'Price on enquiry');
-    // ST-112: "₹400" for a scooter would read as its price, not a day's rent (08 G-1).
-    expect(priceText(_en, _price(PriceType.fixed, amount: 400, unit: 'day')), '₹400 / day');
-    expect(
-      priceText(_en, _price(PriceType.startingAt, amount: 650, unit: 'month')),
-      'Starting at ₹650 / month',
-    );
-    expect(priceText(_kn, _price(PriceType.startingAt, amount: 1000)), '₹1,000 ರಿಂದ ಆರಂಭ');
-  });
-
-  test('stock: each status, stale never as in stock, unknown says nothing (01 §3.3)', () {
-    expect(stockText(_en, _stock(StockStatus.inStock)), 'In stock');
-    expect(stockText(_en, _stock(StockStatus.lowStock)), 'Low stock');
-    expect(stockText(_en, _stock(StockStatus.outOfStock)), 'Out of stock');
-    expect(stockText(_en, _stock(StockStatus.onOrder)), 'More stock on the way');
-    expect(
-      stockText(_en, _stock(StockStatus.inStock, freshness: Freshness.stale)),
-      'Stock not recently confirmed',
-    );
-    expect(stockText(_en, _stock(StockStatus.unknown)), isNull);
-    expect(stockText(_en, _stock(StockStatus.unknown, freshness: Freshness.stale)), isNull);
-  });
-
-  test('when it was confirmed: days, hours, just now; stale says so; unknown says nothing '
-      '(UX-DS-03)', () {
-    String? confirmed(String? at, [Freshness freshness = Freshness.fresh]) =>
-        confirmedText(_en, confirmedAt: at, freshness: freshness, now: _now);
-
-    expect(confirmed('2026-12-05T09:00:00Z'), 'Confirmed 2 days ago');
-    expect(confirmed('2026-12-06T09:00:00Z'), 'Confirmed 1 day ago');
-    expect(confirmed('2026-12-07T07:30:00Z'), 'Confirmed 2 hours ago');
-    expect(confirmed('2026-12-07T08:59:00Z'), 'Confirmed 1 hour ago');
-    expect(confirmed('2026-12-07T09:30:00Z'), 'Confirmed just now');
-    // A clock behind the server's: never "in 2 hours".
-    expect(confirmed('2026-12-07T12:00:00Z'), 'Confirmed just now');
-    expect(confirmed('2026-12-01T00:00:00Z', Freshness.stale), 'Not recently confirmed');
-    expect(confirmed(null), isNull);
-    expect(confirmed('yesterday'), isNull);
-    expect(
-      confirmedText(
-        _kn,
-        confirmedAt: '2026-12-05T09:00:00Z',
-        freshness: Freshness.aging,
-        now: _now,
-      ),
-      '2 ದಿನಗಳ ಹಿಂದೆ ದೃಢೀಕರಿಸಲಾಗಿದೆ',
-    );
   });
 
   test('labels, as text: never colour alone, never a plan (UX-DS-01, SRCH-04.1)', () {
@@ -166,10 +124,5 @@ void main() {
       trustLabels(_en, _card(kind: ResultKind.provider, stock: _stock(StockStatus.inStock))),
       isEmpty,
     );
-  });
-
-  test('rupees group the Indian way', () {
-    expect(rupees(150000), '1,50,000');
-    expect(rupees(99.999), '100');
   });
 }

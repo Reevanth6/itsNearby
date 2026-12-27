@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/clock.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/header_panel.dart';
 import '../../../core/search/results_query.dart';
 import '../../../core/search/results_query_json.dart';
 import '../../../core/search/search_page.dart';
@@ -17,13 +19,15 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../account/sign_in_screen.dart';
 import '../location/location_chip.dart';
 import '../location/location_picker_screen.dart';
+import '../search/search_box_button.dart';
 import 'empty_results.dart';
 import 'filter_bar.dart';
-import 'radius_chips.dart';
 import 'result_skeletons.dart';
 import 'results_controller.dart';
 import 'results_list.dart';
 import 'results_problem.dart';
+
+const _barEndGap = 12.0;
 
 /// SRCH-06.1: a list Android ended the app under comes back with its cards and place this long
 /// after it was last used; an older one starts from the top.
@@ -129,37 +133,77 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
     // An area chosen while the results show is searched from (design §2).
     ref.listen(locationProvider, (_, next) => _followChosenOrigin(next.value));
     final session = ref.watch(sessionProvider);
-    final category = _query.category;
+    final area = watchSearchArea(context, ref);
+    final isAreaInBar = AreaButton.fitsInBar(context, area, endGap: _barEndGap);
+    final panel = HeaderPanel(child: _searchHeader(area, hasAreaButton: !isAreaInBar));
+    // Kept in view over the results; with large letters it would leave them no room, so it scrolls.
+    final isPanelFixed = hasRoomBeside(context);
+    final top = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [if (!isPanelFixed) panel, _title()],
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: Text(category == null ? strings.resultsTitle(_query.text) : category.name),
+      appBar: BrandBar(
+        actions: [
+          if (isAreaInBar)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: _barEndGap),
+              child: AreaButton.inBar(area),
+            ),
+        ],
       ),
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LocationChip()),
-          RadiusChips(
-            radiusKm: _query.radiusKm,
-            onChanged: (radiusKm) => _searchInstead(_query.withRadius(radiusKm)),
-          ),
-          FilterBar(query: _query, onChanged: _searchInstead),
+          if (isPanelFixed) panel,
           Expanded(
             // Until the stored session is known a signed-in search can't be told from a guest's.
             // In a list, as the skeletons are taller than a small screen.
             child: session is UnknownSession
-                ? ListView(children: const [ResultSkeletons()])
-                : _results(session),
+                ? ListView(children: [top, const ResultSkeletons()])
+                : _results(session, top),
           ),
         ],
       ),
     );
   }
 
-  Widget _results(Session session) {
+  /// Under the logo, as the owner drew it: the search box, the area where the bar has no room for
+  /// it, what is said of it, then the radius and the filters.
+  Widget _searchHeader(SearchArea area, {required bool hasAreaButton}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: SearchBoxButton(text: _query.text),
+      ),
+      if (hasAreaButton || area.notes.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [if (hasAreaButton) AreaButton(area), ...area.notes],
+          ),
+        ),
+      FilterBar(query: _query, onChanged: _searchInstead),
+      const SizedBox(height: 4),
+    ],
+  );
+
+  /// "Results for “samsung charger”", or the category's name.
+  Widget _title() {
+    final category = _query.category;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: PageTitle(category?.name ?? AppLocalizations.of(context).resultsTitle(_query.text)),
+    );
+  }
+
+  /// The results under [top], which scrolls away with them.
+  Widget _results(Session session, Widget top) {
     final key = SearchKey(
       query: _query,
       languageCode: Localizations.localeOf(context).languageCode,
@@ -184,6 +228,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
         child: ResultsList(
           // Sign-in keeps the list where it was; another search starts at the top.
           key: ValueKey(_query),
+          top: top,
           state: state,
           actions: actions,
           now: ref.watch(clockProvider)(),
@@ -193,6 +238,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
     }
     return ListView(
       children: [
+        top,
         switch (state.status) {
           ResultsStatus.loading when state.isSlow => Column(
             children: [

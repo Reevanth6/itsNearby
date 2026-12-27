@@ -113,6 +113,7 @@ class _SavePlaceFormState extends ConsumerState<_SavePlaceForm> {
         Text(strings.locationSaveAs(choiceName(strings, widget.savable))),
         const SizedBox(height: 8),
         SegmentedButton<SavedLocationLabel>(
+          showSelectedIcon: false,
           segments: [
             ButtonSegment(value: SavedLocationLabel.home, label: Text(strings.locationHome)),
             ButtonSegment(value: SavedLocationLabel.work, label: Text(strings.locationWork)),
@@ -135,7 +136,7 @@ class _SavePlaceFormState extends ConsumerState<_SavePlaceForm> {
           ),
         ],
         const SizedBox(height: 8),
-        FilledButton(onPressed: _save, child: Text(strings.locationSave)),
+        OutlinedButton(onPressed: _save, child: Text(strings.locationSave)),
         if (message != null) NoticeText(message.text, isError: message.isError),
       ],
     );

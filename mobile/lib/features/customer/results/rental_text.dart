@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../../core/look/state_label.dart';
 import '../../../core/search/card_rental.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../profile/hours_text.dart';
@@ -50,13 +51,14 @@ String? rentalAsksText(AppLocalizations strings, CardRental rental) {
   final included = rental.stay?.included ?? const [];
   final asks = [
     if (included.isNotEmpty) _includedText(strings, included),
-    if (shortest != null) strings.cardRentalAtLeast(_timeText(strings, shortest)),
+    if (shortest != null) strings.cardRentalAtLeast(rentalTimeText(strings, shortest)),
     if (rental.papers.isNotEmpty) strings.cardRentalBring(_papersText(strings, rental.papers)),
   ];
   return asks.isEmpty ? null : asks.join(' · ');
 }
 
-String _timeText(AppLocalizations strings, ({int count, RentalPeriod period}) time) =>
+/// "1 day", "2 weeks".
+String rentalTimeText(AppLocalizations strings, ({int count, RentalPeriod period}) time) =>
     switch (time.period) {
       RentalPeriod.hour => strings.rentalHours(time.count),
       RentalPeriod.day => strings.rentalDays(time.count),
@@ -76,19 +78,32 @@ String _papersText(AppLocalizations strings, List<RentalPaper> papers) => _listT
 
 /// "Food, Wi-Fi and attached bathroom".
 String _includedText(AppLocalizations strings, List<StayInclusion> included) {
-  final text = _listText(strings, [
-    for (final inclusion in included)
-      switch (inclusion) {
-        StayInclusion.food => strings.stayFood,
-        StayInclusion.wifi => strings.stayWifi,
-        StayInclusion.ac => strings.stayAc,
-        StayInclusion.attachedBathroom => strings.stayAttachedBathroom,
-        StayInclusion.laundry => strings.stayLaundry,
-        StayInclusion.housekeeping => strings.stayHousekeeping,
-      },
-  ]);
-  return '${text[0].toUpperCase()}${text.substring(1)}';
+  return _capitalised(
+    _listText(strings, [for (final inclusion in included) _inclusionText(strings, inclusion)]),
+  );
 }
+
+/// "Food", as an item of a list.
+String inclusionText(AppLocalizations strings, StayInclusion inclusion) =>
+    _capitalised(_inclusionText(strings, inclusion));
+
+String _inclusionText(AppLocalizations strings, StayInclusion inclusion) => switch (inclusion) {
+  StayInclusion.food => strings.stayFood,
+  StayInclusion.wifi => strings.stayWifi,
+  StayInclusion.ac => strings.stayAc,
+  StayInclusion.attachedBathroom => strings.stayAttachedBathroom,
+  StayInclusion.laundry => strings.stayLaundry,
+  StayInclusion.housekeeping => strings.stayHousekeeping,
+};
+
+String _capitalised(String text) => '${text[0].toUpperCase()}${text.substring(1)}';
+
+/// The colour of a rental's state; the words always say it too (UX-DS-01).
+LabelTone rentalTone(RentalState state) => switch (state) {
+  RentalState.available => LabelTone.good,
+  RentalState.fromDate => LabelTone.careful,
+  _ => LabelTone.plain,
+};
 
 /// "A", "A and B", "A, B and C".
 String _listText(AppLocalizations strings, List<String> names) {

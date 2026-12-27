@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/account/sign_in_screen.dart';
+import 'package:itsnearby/features/customer/location/location_chip.dart';
 import 'package:itsnearby/features/customer/results/results_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,7 +75,7 @@ void main() {
       final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
       await app.search('bulb');
 
-      await tester.tap(find.text('Koramangala · last used'));
+      await tester.tap(find.byType(AreaButton));
       await tester.pumpAndSettle();
       await chooseInPicker(tester, app, 'Vinayaka Layout');
 
@@ -83,7 +84,7 @@ void main() {
       expect(app.searches.last.queryParameters, containsPair('lon', '77.7'));
 
       // The same area again changes nothing.
-      await tester.tap(find.text('Vinayaka Layout'));
+      await tester.tap(find.byType(AreaButton));
       await tester.pumpAndSettle();
       await chooseInPicker(tester, app, 'Vinayaka Layout');
       expect(app.searches, hasLength(2));
@@ -191,6 +192,8 @@ void main() {
       );
       await app.search('bulb');
       await scrollResultsTo(tester, find.text('Sign in to see more results'), 300);
+      await tester.ensureVisible(find.text('Sign in to see more results'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sign in to see more results'));
       await tester.pumpAndSettle();
 

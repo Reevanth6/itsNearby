@@ -1,3 +1,4 @@
+import '../offers/public_offer.dart';
 import '../search/search_values.dart';
 
 // API-21.1 PublicBranchDto, the part the profile screen shows (SCR-MC-07, design ST-043 §3); read
@@ -147,11 +148,17 @@ class ProfileHours {
 
 /// The last status the provider set; an expired one is still sent, never current (PROV-06.1).
 class LiveStatus {
-  const LiveStatus({required this.status, required this.isCurrent, required this.expiresAt});
+  const LiveStatus({
+    required this.status,
+    required this.isCurrent,
+    required this.expiresAt,
+    this.setAt,
+  });
 
   final LiveStatusValue status;
   final bool isCurrent;
   final DateTime expiresAt;
+  final DateTime? setAt;
 }
 
 class PublicBranch {
@@ -169,6 +176,8 @@ class PublicBranch {
     required this.isVerifiedProvider,
     required this.isUnmanaged,
     required this.operationalStatus,
+    required this.offersPreview,
+    this.hasPhone = true,
     this.nameKn,
     this.businessNameKn,
     this.description,
@@ -198,6 +207,9 @@ class PublicBranch {
   /// Empty unless [isContactAvailable] (ADR-12, API-21.0).
   final List<PublicContact> contacts;
 
+  /// There is a number to call, though a guest isn't told which (BUG-035).
+  final bool hasPhone;
+
   /// `contactAccess` AVAILABLE: the API answered a signed-in user with the consents.
   final bool isContactAvailable;
   final bool isDirectionsAvailable;
@@ -208,4 +220,7 @@ class PublicBranch {
   /// V2-LIF-03.1: no live status, and a notice that details may be out of date.
   final bool isUnmanaged;
   final OperationalStatus operationalStatus;
+
+  /// What it sells, the last confirmed first (ST-066).
+  final OffersPreview offersPreview;
 }

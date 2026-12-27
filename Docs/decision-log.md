@@ -2,6 +2,23 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-095 Android gets the StepNear look first, then a shop's products and services, before the pilot   (2026-12-26)
+Status: APPROVED (by owner)
+Question: DEC-073 item 5 put products and services on Android after the web-only pilot. The owner picked them as the next
+work. The app still had the old name and the green look, so in which look are the new screens built?
+Decision:
+1. The products and services slice of ST-066 on Android is built now. This replaces DEC-073 item 5's order; the pilot stays
+   web only (DEC-071).
+2. The look comes first, for the whole app at once: the colours, Inter, the logo, the launcher icon and the name, as on the
+   web (DEC-081). Redrawing the home, sign-in and the owner's screens stays a later slice of ST-097.
+3. The screens are approved as drawn, with one change: the search page has the logo and the name on top, as every other
+   customer page, with the area beside them, then the search box, the distances and Filters.
+4. A search card names the shop, and a tap on it opens the item (DEC-073 item 1, now on Android too).
+Rationale / citations: owner, 2026-12-26: "C", from three offered pieces of work, and "Agree to all, merge and fix UI issue I
+don't see app name and logo header in search page", to the drawings and three questions.
+Affects: ST-066 (s3), ST-097 (its Android slices), ST-071 ("Report wrong info" on an item in the app).
+Revisit when: the name is final (DEC-081): `appName` in the app's strings, the drawn logo, the manifest's and iOS's label.
+
 ## DEC-094 Every customer page carries a one-time key on its scripts, so none is stored ready-made   (2026-12-26)
 Status: APPROVED (by owner)
 Question: ST-092: customer pages let any script written into them run, as DEC-059 put speed and stored pages first. How is

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/search/search_api.dart';
 import 'package:itsnearby/features/customer/results/results_controller.dart';
 import 'package:itsnearby/features/customer/results/results_screen.dart';
+import 'package:itsnearby/features/customer/search/search_box_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/last_results.dart';
@@ -81,9 +82,11 @@ void main() {
 
       await restart(tester, app, after: restoredListFor);
 
-      expect(find.text('Results for “bulb”'), findsOneWidget);
+      expect(find.widgetWithText(SearchBoxButton, 'bulb'), findsOneWidget);
       expect(_askedAfter(app, asked), ['null/$restoredPageLimit']);
       expect(_listPosition(tester).pixels, offset);
+      // Its title is at the top, above the place it came back at.
+      await scrollResultsTo(tester, find.text('Results for “bulb”'), -600);
     });
 
     testWidgets('80 cards come back in two pages of 50; the offline store keeps 20 of the first; '

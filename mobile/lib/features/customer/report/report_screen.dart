@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/browser.dart';
+import '../../../core/isolated.dart';
+import '../../../core/look/brand_bar.dart';
 import '../../../core/notice_text.dart';
+import '../../../core/offers/public_offer.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../core/report/report.dart';
 import '../../../core/report/report_api.dart';
@@ -15,12 +18,16 @@ import 'report_text.dart';
 
 const _bold = TextStyle(fontWeight: FontWeight.w700);
 
-/// SCR-MC-11, the part R0 needs, for a shop (ST-071 design §1, DEC-093): choose what is wrong, add
-/// words if they help, send. Two taps, so that nobody reports a shop by mistake. No sign-in.
+/// SCR-MC-11, the part R0 needs, for a shop or one of its items (ST-071 design §1, DEC-093): choose
+/// what is wrong, add words if they help, send. Two taps, so that nobody reports a shop by mistake.
+/// No sign-in.
 class ReportScreen extends ConsumerStatefulWidget {
-  const ReportScreen({super.key, required this.branch});
+  const ReportScreen({super.key, required this.branch, this.detail});
 
   final PublicBranch branch;
+
+  /// The item it is about; null for the shop itself.
+  final OfferDetail? detail;
 
   @override
   ConsumerState<ReportScreen> createState() => _ReportScreenState();
@@ -47,7 +54,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
+    appBar: const BrandBar(),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -59,11 +66,18 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     ),
   );
 
+  /// What the report is about: "Samsung charger, Sri Ganesh Mobiles", or the shop alone.
+  String _about(AppLocalizations strings) {
+    final shop = shopLine(widget.branch, strings.localeName);
+    final title = widget.detail?.offer.title;
+    return title == null ? shop : '${isolated(title)}, ${isolated(shop)}';
+  }
+
   List<Widget> _form() {
     final strings = AppLocalizations.of(context);
     return [
-      _Title(strings.reportTitle),
-      Text(shopLine(widget.branch, strings.localeName)),
+      PageTitle(strings.reportTitle),
+      Text(_about(strings)),
       const SizedBox(height: 12),
       _choices(strings),
       if (_problem == _Problem.noChoice) NoticeText(strings.reportChoose),
@@ -96,11 +110,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       }),
       child: Column(
         children: [
-          for (final choice in shopReasonsOf(widget.branch)) ...[
+          for (final choice
+              in widget.detail == null ? shopReasonsOf(widget.branch) : offerReasons) ...[
             RadioListTile<ReportReason>(
               value: choice,
               title: Text(
-                reasonText(strings, choice, widget.branch),
+                reasonText(
+                  strings,
+                  choice,
+                  widget.branch,
+                  isService: widget.detail?.isService ?? false,
+                ),
                 style: choice == _reason ? _bold : null,
               ),
             ),
@@ -127,23 +147,35 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   /// The words that go with a choice, under it. What was written stays when another is chosen.
   Widget _wordsOf(AppLocalizations strings, ReportReason reason) {
     final isPhone = reason == ReportReason.wrongPhone;
+    final label = detailsLabel(strings, reason);
+    final hint = isPhone ? strings.reportDetailsPhoneHint : strings.reportDetailsHint;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: TextField(
-        controller: _words,
-        focusNode: _wordsFocus,
-        minLines: isPhone ? 1 : 3,
-        maxLines: isPhone ? 1 : 6,
-        inputFormatters: const [Utf16LengthLimitingTextInputFormatter(maxReportDetails)],
-        decoration: InputDecoration(
-          labelText: detailsLabel(strings, reason),
-          helperText: isPhone ? strings.reportDetailsPhoneHint : strings.reportDetailsHint,
-          helperMaxLines: 3,
-          errorMaxLines: 3,
-          errorText: _problem == _Problem.tooFewWords
-              ? strings.reportDetailsShort(minReportDetails, maxReportDetails)
-              : null,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Above the field, not in it, where large letters would cut it short; the field is read
+          // by both.
+          ExcludeSemantics(child: Text(label, style: _bold)),
+          ExcludeSemantics(child: Text(hint, style: Theme.of(context).textTheme.bodySmall)),
+          const SizedBox(height: 6),
+          Semantics(
+            label: '$label, $hint',
+            child: TextField(
+              controller: _words,
+              focusNode: _wordsFocus,
+              minLines: isPhone ? 1 : 3,
+              maxLines: isPhone ? 1 : 6,
+              inputFormatters: const [Utf16LengthLimitingTextInputFormatter(maxReportDetails)],
+              decoration: InputDecoration(
+                errorMaxLines: 3,
+                errorText: _problem == _Problem.tooFewWords
+                    ? strings.reportDetailsShort(minReportDetails, maxReportDetails)
+                    : null,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -171,7 +203,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   String? _refusalText(AppLocalizations strings) => switch (_answer) {
     ReportTargetGone() => strings.reportGone,
     ReportLimited() => strings.reportLimited,
-    ReportOffline() => strings.networkError,
+    ReportOffline() => strings.networkError(strings.appName),
     ReportFailed() => strings.genericError,
     ReportTaken() || null => null,
   };
@@ -179,9 +211,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   List<Widget> _thanks(ReportReason reason, bool isShopAsked) {
     final strings = AppLocalizations.of(context);
     final (:what, :next) = thanksText(strings, reason, isShopAsked: isShopAsked);
-    final name = shopLine(widget.branch, strings.localeName);
+    final name = widget.detail?.offer.title ?? shopLine(widget.branch, strings.localeName);
     return [
-      _Title(strings.reportThanks),
+      PageTitle(strings.reportThanks),
       const SizedBox(height: 12),
       Card(
         margin: EdgeInsets.zero,
@@ -225,21 +257,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       _answer = null;
       _isSending = true;
     });
-    final answer = await ref.read(reportApiProvider).send(widget.branch.id, reason, details: words);
+    final answer = await ref
+        .read(reportApiProvider)
+        .send(widget.branch.id, reason, offerId: widget.detail?.offer.id, details: words);
     if (!mounted) return;
     setState(() {
       _answer = answer;
       _isSending = false;
     });
   }
-}
-
-class _Title extends StatelessWidget {
-  const _Title(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.headlineSmall));
 }

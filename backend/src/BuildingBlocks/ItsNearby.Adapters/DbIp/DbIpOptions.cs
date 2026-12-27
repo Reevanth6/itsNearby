@@ -42,6 +42,12 @@ public sealed class DbIpOptions
     public int DownloadTimeoutSeconds { get; set; } = 240;
 
     /// <summary>
+    /// The largest database a download may unpack to (security scan 2026-12-26): the 2026 file is about 130 MB, and
+    /// without a limit a wrong or hostile answer could fill the disk the API also reads from.
+    /// </summary>
+    public int MaxDatabaseMegabytes { get; set; } = 1024;
+
+    /// <summary>
     /// Files kept after a refresh, newest first: the API may still read the previous month's until its next check.
     /// </summary>
     public int KeptFileCount { get; set; } = 2;
@@ -73,9 +79,14 @@ public sealed class DbIpOptions
             throw new InvalidOperationException($"{Section}:{nameof(DatabaseDirectory)} is required.");
         if (!DownloadUrlFormat.Contains("{0}", StringComparison.Ordinal))
             throw new InvalidOperationException($"{Section}:{nameof(DownloadUrlFormat)} needs a {{0}} for the month.");
-        if (ReloadCheckMinutes <= 0 || DownloadTimeoutSeconds <= 0 || KeptFileCount <= 0)
+        // The file decides where every guest is taken to be, so it comes over https (or from this machine, in tests).
+        if (!Uri.TryCreate(DownloadUrlFormat, UriKind.Absolute, out var address)
+            || !(address.Scheme == Uri.UriSchemeHttps || (address.Scheme == Uri.UriSchemeHttp && address.IsLoopback)))
+            throw new InvalidOperationException($"{Section}:{nameof(DownloadUrlFormat)} must be an https address.");
+        if (ReloadCheckMinutes <= 0 || DownloadTimeoutSeconds <= 0 || KeptFileCount <= 0 || MaxDatabaseMegabytes <= 0)
             throw new InvalidOperationException(
-                $"{Section}: ReloadCheckMinutes, DownloadTimeoutSeconds and KeptFileCount must be positive.");
+                $"{Section}: ReloadCheckMinutes, DownloadTimeoutSeconds, KeptFileCount and MaxDatabaseMegabytes "
+                + "must be positive.");
         if (CityAccuracyKm <= 0)
             throw new InvalidOperationException($"{Section}:{nameof(CityAccuracyKm)} must be positive.");
     }

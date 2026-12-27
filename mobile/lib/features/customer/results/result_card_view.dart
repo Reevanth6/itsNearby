@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/isolated.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../offers/fact_text.dart';
+import '../offers/offer_screen.dart';
+import '../offers/price_block.dart';
 import '../profile/branch_profile_screen.dart';
 import 'card_contact_buttons.dart';
 import 'rental_text.dart';
@@ -9,8 +14,8 @@ import 'result_text.dart';
 
 /// One result (UX `ResultCard.ExactOffer`, `.Business`, `.PotentialSeller`), read as one semantic
 /// node (02 §2.1 `a11y.result_card`): what it is, its price, stock, where, and its labels. It
-/// shows what the API sends and nothing about a plan or payment (SRCH-04.1). A tap opens the
-/// branch's profile (SCR-MC-07, design ST-043 §1); Call and Directions sit below it as their own
+/// shows what the API sends and nothing about a plan or payment (SRCH-04.1). A tap opens the offer
+/// (SCR-MC-08), or a business's page (SCR-MC-07); Call and Directions sit below it as their own
 /// targets (design ST-043 §4).
 class ResultCardView extends StatelessWidget {
   const ResultCardView({
@@ -33,32 +38,36 @@ class ResultCardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall;
+    final muted = Theme.of(context).textTheme.bodySmall;
     final price = card.price;
-    final stock = card.stock;
     final priceLine = price == null ? null : priceText(strings, price);
-    final stockLine = stock == null ? null : stockText(strings, stock);
+    final priceDetails = [
+      if (price != null) ...[
+        ?priceConfirmedText(strings, price, now),
+        ...priceNotes(strings, price),
+      ],
+    ];
     final rental = card.rental;
-    final rentalLine = rental == null
-        ? null
-        : rentalStateText(strings, rental, now: now, isKept: isKept);
-    // Only what is current says when it was said, as on the web.
-    final rentalConfirmed = rental?.state == RentalState.available && !isKept
-        ? _confirmed(strings, rental!.confirmedAt, Freshness.fresh)
-        : null;
-    final guests = rental == null ? null : stayGuestsText(strings, rental);
     final rentalAsks = rental == null ? null : rentalAsksText(strings, rental);
     final place = placeText(strings, card);
-    final labels = trustLabels(strings, card);
-    final kind = [card.brand, card.model, ...card.categories.map((category) => category.name)];
+    // What an offer is, its title says; a business is known by its categories.
+    final kind = card.offerId == null
+        ? card.categories.map((category) => category.name).join(' · ')
+        : [card.brand, card.model].nonNulls.join(' · ');
+    final shopName = card.shopName;
+    final where = [?card.localityName, ?place?.shown].join(' · ');
+    final states = _statesOf(strings);
+    final trust = trustLabels(strings, card);
     final rating = card.rating;
     final ratingLine = rating == null
         ? null
-        : strings.cardRating(rating.average.toStringAsFixed(1), rating.count);
+        : strings.cardRating(strings.appName, rating.average.toStringAsFixed(1), rating.count);
 
-    void openProfile() =>
-        Navigator.of(context).restorablePush(BranchProfileScreen.route, arguments: card.branchId);
+    // DEC-073 item 1: an offer's card opens the offer; its buttons stay the business's.
+    void open() => switch (card.offerId) {
+      final offerId? => OfferScreen.open(context, offerId: offerId, branchId: card.branchId),
+      null => BranchProfileScreen.open(context, card.branchId),
+    };
 
     final contact = card.contact;
     return Card(
@@ -73,55 +82,46 @@ class ResultCardView extends StatelessWidget {
             // "~2.4 km" is said "About 2.4 km" (ST-051 UX §19); the visible text isn't read.
             label: [
               card.title,
-              priceLine,
-              stockLine,
-              guests,
-              rentalLine,
-              rentalAsks,
-              place?.spoken,
-              ...labels,
-            ].nonNulls.join(', '),
+              ?priceLine,
+              ...priceDetails,
+              for (final state in states) state.text,
+              ?rentalAsks,
+              ?shopName,
+              ?card.localityName,
+              ?place?.spoken,
+              ...trust,
+            ].join(', '),
             // The card's own semantics are left out below, so its tap is given here for TalkBack.
-            onTap: openProfile,
+            onTap: open,
             child: ExcludeSemantics(
               child: InkWell(
-                onTap: openProfile,
+                onTap: open,
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
                     children: [
-                      Text(card.title, style: theme.textTheme.titleMedium),
-                      if (kind.nonNulls.isNotEmpty) Text(kind.nonNulls.join(' · '), style: muted),
                       // Price and stock each with their own freshness (UX-DS-04, CAT-06).
-                      if (priceLine != null)
-                        _Fact(
-                          text: priceLine,
-                          confirmed: _confirmed(strings, price!.confirmedAt, price.freshness),
+                      TitleWithPrice(
+                        title: card.title,
+                        price: priceLine,
+                        priceDetails: priceDetails,
+                      ),
+                      if (kind.isNotEmpty) Text(kind, style: muted),
+                      if (shopName != null || where.isNotEmpty) _ShopLine(shopName, where),
+                      if (states.isNotEmpty || trust.isNotEmpty)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final state in states) StateLabel(state.text, tone: state.tone),
+                            for (final label in trust) _trustLabel(strings, label),
+                          ],
                         ),
-                      if (stockLine != null)
-                        // Stale stock's own text says so, in place of the status (01 §3.3).
-                        _Fact(
-                          text: stockLine,
-                          confirmed: stock!.freshness == Freshness.stale
-                              ? null
-                              : _confirmed(strings, stock.confirmedAt, stock.freshness),
-                        ),
-                      if (guests != null) _Fact(text: guests, confirmed: null),
-                      if (rentalLine != null) _Fact(text: rentalLine, confirmed: rentalConfirmed),
                       if (rentalAsks != null) Text(rentalAsks, style: muted),
-                      if (place != null) Text(place.shown),
                       if (ratingLine != null) Text(ratingLine),
                       if (card.disclaimer case final disclaimer?) Text(disclaimer, style: muted),
-                      if (labels.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [for (final label in labels) Chip(label: Text(label))],
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -135,27 +135,64 @@ class ResultCardView extends StatelessWidget {
     );
   }
 
-  String? _confirmed(AppLocalizations strings, String? confirmedAt, Freshness freshness) =>
-      confirmedText(strings, confirmedAt: confirmedAt, freshness: freshness, now: now);
+  /// Stock, who can stay, and whether a rental can be had, each on its colour.
+  List<({String text, LabelTone tone})> _statesOf(AppLocalizations strings) {
+    final rental = card.rental;
+    return [
+      if (card.stock case final stock?) ?stockLabel(strings, stock, now),
+      if (rental != null) ...[
+        if (stayGuestsText(strings, rental) case final guests?)
+          (text: guests, tone: LabelTone.guests),
+        _rentalState(strings, rental),
+      ],
+    ];
+  }
+
+  ({String text, LabelTone tone}) _rentalState(AppLocalizations strings, CardRental rental) {
+    final words = rentalStateText(strings, rental, now: now, isKept: isKept);
+    // Only what is current says when it was said, as on the web.
+    final confirmed = rental.state == RentalState.available && !isKept
+        ? confirmedAgoText(strings, rental.confirmedAt, now)
+        : null;
+    return (
+      text: [words, ?confirmed].join(' · '),
+      tone: isKept ? LabelTone.plain : rentalTone(rental.state),
+    );
+  }
+
+  /// What was checked has a tick; the others are warnings (02 §1.1).
+  Widget _trustLabel(AppLocalizations strings, String label) {
+    final isChecked =
+        label == strings.trustVerifiedProvider || label == strings.trustProviderConfirmed;
+    return StateLabel(
+      label,
+      tone: isChecked ? LabelTone.verified : LabelTone.plain,
+      icon: isChecked ? Icons.check : null,
+    );
+  }
 }
 
-/// A price or a stock status, with when the provider last confirmed it.
-class _Fact extends StatelessWidget {
-  const _Fact({required this.text, required this.confirmed});
+/// "Sri Ganesh Mobiles · Indiranagar · 850 m": who sells it, and where.
+class _ShopLine extends StatelessWidget {
+  const _ShopLine(this.shopName, this.where);
 
-  final String text;
-  final String? confirmed;
+  final String? shopName;
+  final String where;
 
   @override
   Widget build(BuildContext context) => Text.rich(
     TextSpan(
       children: [
-        TextSpan(
-          text: text,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        if (confirmed != null)
-          TextSpan(text: ' · $confirmed', style: Theme.of(context).textTheme.bodySmall),
+        if (shopName != null)
+          TextSpan(
+            text: isolated(shopName!),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        if (where.isNotEmpty)
+          TextSpan(
+            text: shopName == null ? where : ' · $where',
+            style: shopName == null ? null : Theme.of(context).textTheme.bodySmall,
+          ),
       ],
     ),
   );

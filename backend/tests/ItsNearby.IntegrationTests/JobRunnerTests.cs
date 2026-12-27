@@ -45,13 +45,13 @@ public sealed class JobRunnerTests(PostgresFixture database) : IDisposable
     public async Task A_failed_job_rolls_back_its_writes_and_is_retried_later_with_backoff()
     {
         // ARC-04.5: min(2^attempts × 5 s, 30 min) plus up to 5 s of jitter.
-        var handler = new TestHandler(writeMarker: true, failWith: "provider down");
+        var handler = new TestHandler(writeMarker: true, failWith: "provider down for +919845012345");
         var jobId = await EnqueueAsync(handler.JobType);
 
         await DrainAsync(handler);
 
         var job = await ReadJobAsync(jobId);
-        Assert.Equal(("QUEUED", 1, "provider down"), (job.Status, job.Attempts, job.LastError));
+        Assert.Equal(("QUEUED", 1, "provider down for +91XXXXXX2345"), (job.Status, job.Attempts, job.LastError));
         var delay = new DateTimeOffset(job.RunAtUtc, TimeSpan.Zero) - _clock.UtcNow;
         Assert.InRange(delay, TimeSpan.FromSeconds(9.99), TimeSpan.FromSeconds(10 + JobRunner.MaxJitterSeconds));
         Assert.False(await HasMarkerAsync(jobId));

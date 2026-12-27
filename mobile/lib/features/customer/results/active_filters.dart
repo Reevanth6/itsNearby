@@ -1,7 +1,7 @@
 import '../../../core/search/results_query.dart';
 import '../../../core/search/search_values.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'result_text.dart';
+import '../offers/fact_text.dart';
 
 /// An active filter, or a sort other than relevance, and the search without it (01 §3.5).
 typedef ActiveFilter = ({String label, ResultsQuery without});

@@ -1,4 +1,5 @@
 import '../error_reporting.dart';
+import '../offers/offer_reader.dart';
 import '../search/search_values.dart';
 import 'public_branch.dart';
 
@@ -53,6 +54,9 @@ PublicBranch publicBranchOf(Map<String, dynamic> json) {
     isVerifiedProvider: _field<bool>(json, 'isVerifiedProvider'),
     isUnmanaged: management == _unmanaged,
     operationalStatus: _named(OperationalStatus.values, json, 'operationalStatus'),
+    // Absent from an older API: it may have one.
+    hasPhone: json['hasPhone'] != false,
+    offersPreview: offersPreviewOf(json['offersPreview']),
   );
 }
 
@@ -115,6 +119,10 @@ LiveStatus? _liveStatusOf(Object? value) {
     status: _named(LiveStatusValue.values, value, 'status'),
     isCurrent: _field<bool>(value, 'isCurrent'),
     expiresAt: _moment(value, 'expiresAt'),
+    setAt: switch (value['setAt']) {
+      final String sent => DateTime.tryParse(sent),
+      _ => null,
+    },
   );
 }
 
