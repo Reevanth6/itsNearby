@@ -40,8 +40,8 @@ public static class ClaimAppeals
     /// not verified: once another claim has won, taking it over is an ownership transfer (D038), as for a new claim.
     /// Reads the alias <c>claim</c> and the parameter <c>@appealWindowDays</c>; the window ends with its last day
     /// (<see cref="ClaimLastDay"/>). The decision refuses an approval on a verified business too, for an appeal that
-    /// raced the approval. A denial leaves the claim REJECTED with a new decision time, but it ends that rejection's one
-    /// appeal, so a denied appeal closes appeals for good (BUG-019).
+    /// raced the approval. A denial leaves the claim REJECTED with a new decision time, but it ends that rejection's
+    /// one appeal, so a denied appeal closes appeals for good (BUG-019).
     /// </summary>
     public const string IsAppealableSql = $"""
         (claim.status = 'REJECTED' AND {WithinWindowSql} AND NOT {AppealUsedSql} AND NOT {BusinessVerifiedSql})
