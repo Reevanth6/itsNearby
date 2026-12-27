@@ -122,7 +122,7 @@ export function dayRunsOf(week: readonly DayHours[]): DayRun[] {
   let isJoined = false;
   for (const { name, intervals } of week) {
     const text = intervals.join(", ");
-    const run = runs[runs.length - 1];
+    const run = runs[runs.length - 1]; // there is one when joined: the day before made or grew it
     if (isJoined && run.intervals === text) {
       run.last = name;
       run.days += 1;

@@ -1760,3 +1760,6 @@ developer got wrong, and the check that would have caught it.
   *(BUG-040, 2026-12-27: who refused a claim could take its appeal and fill in the decision)*
 - **A longer list is looked at on the smallest phone.** Check: when a list of choices grows, a test holds the screen's main buttons
   within 360 x 640. *(BUG-041, 2026-12-27: six lengths of a live status, one a row, would have pushed "Busy" off the screen)*
+- **A changed limit or stored value says what becomes of what is there already.** Check: the notes name who is over a lowered limit, when
+  a running API sees a migrated value (name the setting, `Taxonomy:CacheSeconds`), and which scripts write past the check.
+  *(architect hook on BUG-041, 2026-12-28: a test's comment said "read once" of what is read every 5 minutes)*

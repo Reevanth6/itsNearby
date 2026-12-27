@@ -4,7 +4,7 @@ namespace ItsNearby.IntegrationTests;
 
 /// <summary>
 /// A freshness window of a category's own (01 §5.4), until it is disposed: no category has one since DEC-072, but each
-/// may. Made before the API starts, which reads the windows once.
+/// may. Made before the test's API starts, which then keeps what it read for <c>Taxonomy:CacheSeconds</c> (5 minutes).
 /// </summary>
 internal sealed class OwnWindow(PostgresFixture database, Guid id) : IAsyncDisposable
 {

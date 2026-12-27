@@ -1671,7 +1671,7 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 |---|---|---|---|
 | API-90.1 | `GET /v1/admin/verification/cases?queue&status&cursor` | M/A | queue list with SLA |
 | API-90.2 | `GET /v1/admin/verification/cases/{id}` | M/A | claim, evidence (signed short-lived URLs; audit `EVIDENCE_VIEWED`), conflicts, history (each appeal with the `evidenceIds` it sent, ST-093), risk signals; `case.decisionBar` says why the caller can't take or decide it: `DECIDED_BEFORE` (they made the decision under appeal), `LINKED` (they linked the claim), else null; once the claim's words are deleted (`wordsDeletedAt`, DEC-099) its notes, replies and appeal reasons are null |
-| API-90.3 | `POST /v1/admin/verification/{caseId}/assign` | M/A | `{ assigneeId }`; `403 conflict_of_interest` for an assignee who is part of the case or has a `decisionBar` |
+| API-90.3 | `POST /v1/admin/verification/{caseId}/assign` | M/A | `{ assigneeId }`; `403 conflict_of_interest` for an assignee who is part of the case or has a `decisionBar`, before `409 case_assigned_to_other` for one that someone else holds |
 | API-90.4 | `POST /v1/admin/verification/{caseId}/decision` | M (STANDARD) / A (CONFLICT, HIGH_RISK, APPEAL) ✓Idem | `{ decision: APPROVE|REJECT|REQUEST_INFO|REVOKE, reasonCode, note, evidenceDecisions:[{evidenceId, status}] }` → APPROVE grants OWNER role, sets business VERIFIED, rejects conflicting open claims with `CONFLICT_RESOLVED` reason; all audited. |
 | API-90.5 | `POST /v1/admin/claim-appeals/{id}/decision` | A ✓Idem | `{ decision: UPHELD|DENIED, note }` |
 | API-90.6 | `GET /v1/admin/moderation/cases?queue&status`, `GET …/{id}` | M | |

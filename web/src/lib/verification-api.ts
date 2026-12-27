@@ -64,7 +64,7 @@ export type VerificationCase = {
     /** AD-03 Escalate (API-90.4a): staff only, never the claimant (S-5). */
     escalation: { reasonCode: string; at: string } | null;
     linkedAt: string | null;
-    /** Why the caller can't take or decide it (BUG-040); absent on an older replica. */
+    /** A code for why the caller can't take or decide it (BUG-040), also a new one; or absent. */
     decisionBar?: string | null;
   };
   claim: {

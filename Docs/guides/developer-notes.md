@@ -2212,7 +2212,10 @@ Remove a story's section once its items are done.
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
 - **Stock is fresh for 1 day and a price for 7, in every category** (DEC-072, migration 0081). A category may still have a window of
-  its own; in a test, `OwnWindow` gives it one until it is disposed. The performance data's ages follow the windows (shape version 5).
+  its own, by a new migration; in a test, `OwnWindow` gives it one until it is disposed. A running API reads the change within
+  `Taxonomy:CacheSeconds` (5 minutes), without a restart. The performance data's ages follow the windows (shape version 5).
+- **The 5 free branches (`ShopLocation:MaxBranchesPerBusiness`) are asked about when a branch is added, and never after:** a business
+  that has more keeps them. Rows written by SQL (seeds, the performance data) aren't asked at all.
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
   `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
 - **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).
