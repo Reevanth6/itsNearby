@@ -1,0 +1,33 @@
+title: W-02 · An owner lists a business
+file: W-02-owner-lists-a-business
+who: Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi.
+before: W-01. Nobody has an account yet.
+script: 02-owner-lists-a-business.mjs
+about: An owner signs in for the first time, adds the business in three steps, uploads proof and sends the claim for review.
+
+== Signing in
+w02-01-sign-in | Press "For businesses", then "Sign in to manage your business". | The sign-in page: mobile number, two ticks (Terms and Privacy; 18 or older), Send code. | UX-27
+w02-02-sign-in-empty | Press Send code with nothing filled in. | "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." under the button. | UX-04
+w02-03-sign-in-refused | Type `12345`, tick only the first box, press Send code. | The same message: no code is sent. | UX-04
+w02-04-code | Type the mobile number, tick both boxes, press Send code. | "We sent a code to +91XXXXXX0021", six boxes for the code, "Resend code in 30 s", "Change number". | UX-27
+w02-05-code-wrong | Type `000000` and press "Verify and sign in". | "Incorrect code. 4 attempts left." |
+w02-06-no-business | Type the right code (on a test stack: `GET /dev/otp-inbox`). | Signed in: "You don't run a business on StepNear yet." and "Create or claim your business". | UX-33
+
+== Adding the business, in three steps
+w02-10-find-empty | Press "Create or claim your business". | Step 1 of 3, "Find your business": name and phone, Search. | UX-10
+w02-11-find-none | Type `Sri Balaji Electricals` and `9845012345`, press Search. | "We didn't find your business. You can add it now." and "Add your business". | UX-06
+w02-12-basics-empty | Press "Add your business". | Step 2 of 3, "Basics": name, categories (a search box and every category under it), description. | UX-31, UX-11, BUG-058
+w02-13-basics-filled | Find `fan` and choose "Fans" as the main category; find and tick "Switches, sockets & wiring" and "Cables & wires"; write a description. | "More categories (optional): 2 of 5 chosen". | UX-17
+w02-14-relationship-empty | Press Continue. | Step 3 of 3, "Your relationship": own it, or run it for the owner; a note for the team. | BUG-058
+w02-15-relationship-filled | Choose "I own this business" and write a note. | The form filled in. |
+
+== The claim and its proof
+w02-20-claim-new | Press "Start verification". | The claim page: "Status: Not submitted yet", what is still needed, "Your documents", Submit for review, Withdraw claim, "What happened". | UX-32, BUG-058
+w02-21-claim-too-early | Press "Submit for review" before adding any file. | "Not submitted. Fix 2 items": a document and a photo of the shop front. |
+w02-22-claim-one-file | Choose "Trade licence", choose the file, tick the permission line, press Upload. | "1 of 5 files" and the file in the list with Remove. | UX-32
+w02-23-claim-two-files | Choose "Photo of your shop front", choose the photo, tick the line, press Upload. | "2 of 5 files": nothing is still needed. |
+w02-24-claim-submitted | Press "Submit for review". | "Status: Submitted – waiting for review. We usually review within 3 working days." | UX-07
+
+== Afterwards
+w02-30-home-with-claim | Press "Your businesses and claims". | "Choose a business": the claim with its status, and the business. | UX-33, BUG-058
+w02-31-overview-waiting | Press the business. | Its overview: "Needs your attention (0)", Verification "Being checked". | UX-34

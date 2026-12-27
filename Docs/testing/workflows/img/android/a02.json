@@ -1,0 +1,66 @@
+[
+ {
+  "id": "a02-01-home-owner",
+  "note": "Home for someone who runs a business"
+ },
+ {
+  "id": "a02-02-account-menu",
+  "note": "The Account menu: business mode, sign out"
+ },
+ {
+  "id": "a02-03-today",
+  "note": "Business mode opens on Today: verification, live status, hours, things to answer"
+ },
+ {
+  "id": "a02-04-status-duration",
+  "note": "Change: how long the status lasts"
+ },
+ {
+  "id": "a02-05-status-busy",
+  "note": "Busy pressed"
+ },
+ {
+  "id": "a02-06-hours",
+  "note": "Opening hours"
+ },
+ {
+  "id": "a02-07-special-days",
+  "note": "Holidays and special hours"
+ },
+ {
+  "id": "a02-08-special-form",
+  "note": "Add a holiday or special hours"
+ },
+ {
+  "id": "a02-20-today-claim-open",
+  "note": "Today for an owner whose claim is still open"
+ },
+ {
+  "id": "a02-21-claim-more-info",
+  "note": "The claim: the reviewer asks for more, and where to answer"
+ },
+ {
+  "id": "a02-22-claim-more-info-lower",
+  "note": "The claim, further down: the files and the reply"
+ },
+ {
+  "id": "a02-30-today-claim-refused",
+  "note": "Today for an owner whose claim was refused"
+ },
+ {
+  "id": "a02-31-claim-refused",
+  "note": "The refused claim"
+ },
+ {
+  "id": "a02-32-claim-refused-lower",
+  "note": "The refused claim, further down: the files and the appeal"
+ },
+ {
+  "id": "a02-33-claim-appeal",
+  "note": "The refused claim, at its foot: the button that opens the appeal"
+ },
+ {
+  "id": "a02-34-appeal-form",
+  "note": "Writing the appeal"
+ }
+]

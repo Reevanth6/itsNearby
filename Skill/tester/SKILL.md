@@ -19,6 +19,13 @@ At the **start of every testing session**:
 2. Sync it with reality. Check `git log` since the last sync date (top of the file), `README.md §11` and new endpoints in `/openapi/v1.json`. Add rows for anything new; mark changed rows `RETEST`.
 3. Set the "Last synced" line to today's date, with at most one short clause. What changed is in git.
 
+**[Docs/testing/workflows/](../../Docs/testing/workflows/README.md)** shows every workflow step by step, with a
+picture of each screen on a desktop, at a phone's width and in the Android app (owner, 2026-12-27). Use it when you
+test by hand: follow the journey and compare each screen with its picture. Each step links the problems already
+known on it ([ux-review.md](../../Docs/testing/workflows/ux-review.md) and the bug tracker), so don't report those
+again. "Not walked yet" in its README is the list to test by hand until a script reaches it, and to shorten. A
+screen that differs from its picture is a bug, or a page the developer didn't bring up to date: report which.
+
 **Never finish a session with built functionality that has no row.** If a developer shipped something without updating the map, add the row yourself and report the process gap.
 
 ## Sources

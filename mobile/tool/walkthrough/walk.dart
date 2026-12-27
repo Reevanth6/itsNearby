@@ -1,0 +1,278 @@
+// Helpers for the Android walkthrough (Docs/testing/workflows/README.md): the app itself, drawn by
+// Flutter's test engine at a phone's size, talking to the walkthrough API over real HTTP, with a
+// picture of each step. Not a phone: no status bar, no keyboard, no system dialogs, and the phone's
+// own pickers are stand-ins.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/api_client.dart';
+import 'package:itsnearby/core/location/location_store.dart';
+import 'package:itsnearby/core/provider/live_status_queue.dart';
+import 'package:itsnearby/core/provider/pick_cache.dart';
+import 'package:itsnearby/core/search/last_results.dart';
+import 'package:itsnearby/core/search/recent_searches.dart';
+import 'package:itsnearby/core/session_store.dart';
+import 'package:itsnearby/l10n/generated/app_localizations.dart';
+import 'package:itsnearby/main.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../test/support/last_results.dart';
+import '../../test/support/location.dart';
+import '../../test/support/recent_searches.dart';
+import '../../test/support/test_app.dart';
+
+/// Where the walkthrough API listens, and where the pictures go.
+const api = String.fromEnvironment('WALK_API', defaultValue: 'http://localhost:5190');
+const out = String.fromEnvironment(
+  'WALK_OUT',
+  defaultValue: '../Docs/testing/workflows/img/android',
+);
+
+/// A Pixel 7's screen in logical pixels, drawn at 1.5 pixels each.
+const phone = Size(412, 915);
+const pixelRatio = 1.5;
+
+final _boundary = GlobalKey();
+final _manifest = <Map<String, Object?>>[];
+
+/// The app reads a public branch's `operationalStatus` as OPERATIONAL, and the API says ACTIVE, so
+/// no shop or product screen opens (the bug this walkthrough found).
+/// `--dart-define=WALK_FIX_STATUS=true` rewrites the answer, so the screens behind the bug can be
+/// drawn; without it they show "We couldn't load this page".
+const worksAroundStatusBug = bool.fromEnvironment('WALK_FIX_STATUS');
+const _asTheApiSays = '"operationalStatus":"ACTIVE"';
+const _asTheAppReads = '"operationalStatus":"OPERATIONAL"';
+
+/// Sends the app's requests to the real API. The request runs in the root zone, outside the test's
+/// fake clock, so it moves on whenever [settle] lets real time pass.
+class LiveHttpAdapter implements HttpClientAdapter {
+  // Made on first use: by then the test has put the real HttpClient back.
+  late final _client = HttpClient();
+  var inFlight = 0;
+  final failures = <String>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    final answer = Completer<ResponseBody>();
+    inFlight++;
+    Zone.root.run(() async {
+      try {
+        final body = requestStream == null
+            ? null
+            : await requestStream.expand((part) => part).toList();
+        final request = await _client.openUrl(options.method, options.uri);
+        options.headers.forEach((name, value) {
+          if (value != null) request.headers.set(name, '$value');
+        });
+        if (body != null) request.add(body);
+        final response = await request.close();
+        var bytes = await response.fold<List<int>>([], (all, part) => all..addAll(part));
+        if (worksAroundStatusBug &&
+            options.method == 'GET' &&
+            options.path.startsWith('/v1/branches/')) {
+          bytes = utf8.encode(utf8.decode(bytes).replaceAll(_asTheApiSays, _asTheAppReads));
+        }
+        final headers = <String, List<String>>{};
+        response.headers.forEach((name, values) => headers[name] = values);
+        if (response.statusCode >= 500) {
+          failures.add('${response.statusCode} ${options.method} ${options.path}');
+        }
+        answer.complete(ResponseBody.fromBytes(bytes, response.statusCode, headers: headers));
+      } on Object catch (error) {
+        failures.add('$error ${options.method} ${options.path}');
+        answer.completeError(
+          DioException.connectionError(requestOptions: options, reason: '$error'),
+        );
+      } finally {
+        inFlight--;
+      }
+    });
+    return answer.future;
+  }
+
+  @override
+  void close({bool force = false}) => _client.close(force: force);
+}
+
+/// One person's phone: the app's stores in memory, the location the phone would report, and the
+/// API.
+class Phone {
+  Phone(this.tester, {double latitude = 12.9299, double longitude = 77.5826}) {
+    // flutter_test answers every HttpClient with 400; the walkthrough wants the real one.
+    HttpOverrides.global = null;
+    geolocator = useFakeGeolocator()..fix = () => positionAt(latitude, longitude, accuracy: 12);
+    // The phone's keystore, in memory: the report's device id and whatever else isn't overridden
+    // below.
+    final kept = <String, String>{};
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (call) async {
+        final arguments = (call.arguments as Map<Object?, Object?>?) ?? const {};
+        final key = arguments['key'] as String?;
+        switch (call.method) {
+          case 'read':
+            return kept[key];
+          case 'write':
+            kept[key!] = arguments['value']! as String;
+          case 'delete':
+            kept.remove(key);
+          case 'containsKey':
+            return kept.containsKey(key);
+          case 'readAll':
+            return kept;
+          case 'deleteAll':
+            kept.clear();
+        }
+        return null;
+      },
+    );
+    container = ProviderContainer(
+      overrides: [
+        dioProvider.overrideWithValue(Dio(BaseOptions(baseUrl: api))..httpClientAdapter = http),
+        sessionStoreProvider.overrideWithValue(sessions),
+        locationStoreProvider.overrideWithValue(FakeLocationStore()),
+        recentSearchStoreProvider.overrideWithValue(FakeRecentSearchStore()),
+        lastResultsStoreProvider.overrideWithValue(FakeLastResultsStore()),
+        liveStatusQueueStorageProvider.overrideWithValue(FakeLiveStatusQueueStorage()),
+        pickCacheProvider.overrideWithValue(FakePickCache()),
+      ],
+      retry: appRetryPolicy,
+    );
+    addTearDown(container.dispose);
+  }
+
+  final WidgetTester tester;
+  final http = LiveHttpAdapter();
+  final sessions = FakeSessionStore();
+  late final FakeGeolocator geolocator;
+  late final ProviderContainer container;
+
+  /// Starts the app on a phone-sized screen.
+  Future<void> start() async {
+    // The DEBUG ribbon is the test build's, not the app's.
+    WidgetsApp.debugAllowBannerOverride = false;
+    tester.view.physicalSize = phone * pixelRatio;
+    tester.view.devicePixelRatio = pixelRatio;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _boundary,
+        child: UncontrolledProviderScope(
+          container: container,
+          child: const ItsNearbyApp(
+            locale: Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      ),
+    );
+    await settle();
+  }
+
+  /// Lets the API answer and the screen come to rest: real time for the requests, frames for the
+  /// app.
+  Future<void> settle({int rounds = 60}) async {
+    var quiet = 0;
+    for (var round = 0; round < rounds && quiet < 3; round++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 120));
+      quiet = http.inFlight == 0 && !tester.binding.hasScheduledFrame ? quiet + 1 : 0;
+    }
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder.first);
+    await tester.pump();
+    await tester.tap(finder.first, warnIfMissed: false);
+    await settle();
+  }
+
+  Future<void> type(Finder field, String text) async {
+    await tester.enterText(field.first, text);
+    await settle(rounds: 12);
+  }
+
+  /// A picture of the screen as it is now, and a line in the manifest.
+  Future<void> shot(String id, String note) async {
+    await tester.pump();
+    final render = _boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await render.toImage(pixelRatio: pixelRatio);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('$out/$id.png');
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(bytes!.buffer.asUint8List());
+      image.dispose();
+    });
+    _manifest.add({'id': id, 'note': note});
+    // ignore: avoid_print
+    print('  shot $id');
+  }
+
+  /// Every text on the screen, for whoever writes the next step.
+  void outline() {
+    final texts = find
+        .byType(Text)
+        .evaluate()
+        .map((element) => (element.widget as Text).data)
+        .whereType<String>();
+    // ignore: avoid_print
+    print('--- ${texts.join(' | ')}');
+  }
+
+  /// The newest sign-in code sent to the phone number, from the Development-only inbox.
+  Future<String> codeFor(String mobile) async {
+    late String code;
+    await tester.runAsync(() async {
+      final request = await HttpClient().getUrl(Uri.parse('$api/dev/otp-inbox'));
+      final inbox =
+          jsonDecode(await utf8.decodeStream(await request.close())) as Map<String, Object?>;
+      code = inbox['+91$mobile']! as String;
+    });
+    return code;
+  }
+}
+
+/// Whether to draw Material's icons from the Flutter SDK when the app's bundle has no icon font.
+const iconsFromSdk = bool.fromEnvironment('WALK_ICONS_FROM_SDK');
+
+/// Loads the fonts the app bundles, so the pictures have real letters instead of the test font's
+/// boxes. The app bundles no Material icon font (the bug this walkthrough found): its icons are
+/// drawn as the boxes a phone would show, unless `--dart-define=WALK_ICONS_FROM_SDK=true` borrows
+/// the SDK's font.
+Future<void> loadFonts() async {
+  final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<Object?>;
+  var hasIcons = false;
+  for (final entry in manifest.cast<Map<String, Object?>>()) {
+    final family = entry['family']! as String;
+    hasIcons = hasIcons || family == 'MaterialIcons';
+    final loader = FontLoader(family);
+    for (final font in (entry['fonts']! as List<Object?>).cast<Map<String, Object?>>()) {
+      loader.addFont(rootBundle.load(font['asset']! as String));
+    }
+    await loader.load();
+  }
+  if (hasIcons || !iconsFromSdk) return;
+  final sdk = Platform.environment['FLUTTER_ROOT']!;
+  final bytes = File('$sdk/bin/cache/artifacts/material_fonts/materialicons-regular.otf')
+      .readAsBytesSync();
+  await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+}
+
+/// Writes the manifest of this run next to the pictures.
+void writeManifest(String name) {
+  File('$out/$name.json')
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(_manifest));
+}

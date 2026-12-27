@@ -1,0 +1,29 @@
+title: W-05 · Staff follow up
+file: W-05-staff-follow-up
+who: Kavya (moderator) and Arjun (platform admin, mobile 99999 00032).
+before: W-04: a shop location waits for a check, Meena replied, Imran appealed, and Green Nest PG is escalated.
+script: 05-staff-follow-up.mjs
+about: The second round for staff: a shop's location, the reply to a request for more, an appeal a moderator may not decide, and the two cases only a platform admin can take.
+
+== A shop location
+w05-01-branches-queue | As Kavya, press "Branches". | "Branches to check": shop locations and phone changes. One location waits. | UX-51
+w05-02-location-case | Open "Jayanagar". | The current and the proposed location side by side, the source ("Owner's phone GPS (±12 m)"), a map link, and the decision. |
+w05-03-location-confirm | Choose "Accept the location", reason "The location is right", press "Save decision". | A line says what will happen, and the button becomes "Confirm". | UX-47
+w05-04-location-accepted | Press Confirm. | "Decision saved. The owner can now publish the branch." |
+
+== The reply
+w05-10-case-with-reply | Press "Claims" and open "Meena Home Plumbing". | The new GST certificate under Evidence, and "Claimant replied … with 1 file: …" at the foot of History. | UX-46
+w05-11-case-reply-approved | Choose Approve, "Documents verified", press "Record decision". | Status "Decided". |
+
+== What a moderator may not decide
+w05-20-queue-appeal | Press "Back to the queue". | Two cases: Green Nest PG (High risk) and City Bike Rentals (Appeal). |
+w05-21-appeal-own-decision | Open "City Bike Rentals". | The appeal's reason, and "Only a Platform Admin takes and decides cases in this queue (Appeal)." No "Take case". |
+
+== The platform admin
+w05-30-escalated-case | As Arjun, set up the authenticator as in W-03, open Claims, then "Green Nest PG". | "Escalated: … Policy question" and the moderator's internal note. |
+w05-31-escalated-approved | Take the case, choose Approve, "Documents verified", write an internal note, press "Record decision". | Status "Decided". |
+w05-40-appeal-case | Open "City Bike Rentals" and take it. | The decision is now "Uphold the appeal (review again)" or "Deny the appeal". |
+w05-41-appeal-uphold | Choose "Uphold the appeal", reason "The decision was wrong", and write a note to the claimant. | The form filled in. |
+w05-42-appeal-upheld | Press "Record decision". | "The decision was saved." and the usual form again: Approve, Reject, Ask for more information. | UX-45
+w05-43-appeal-approved | Choose Approve, "Documents verified", press "Record decision". | Status "Decided"; the listing is "verified". |
+w05-44-queue-empty | Press "Back to the queue". | "No open cases." |

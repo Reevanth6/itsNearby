@@ -10,10 +10,10 @@ Last updated: 2026-12-27
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
-| S1 blocker | 0 | 0 | 0 |
-| S2 major | 0 | 2 | 6 |
-| S3 minor | 12 | 0 | 18 |
-| S4 cosmetic | 1 | 0 | 4 |
+| S1 blocker | 1 | 0 | 0 |
+| S2 major | 1 | 2 | 6 |
+| S3 minor | 20 | 0 | 18 |
+| S4 cosmetic | 8 | 0 | 4 |
 
 ## Lifecycle
 
@@ -37,6 +37,23 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-060 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-059 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-058 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-057 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | NEW | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-056 | A room's deposit reads "10000": no ₹ and no comma, beside "₹9,500 / month" | S4 | NEW | ST-114 | 02 §2 (currency `₹1,299`) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-055 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-054 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-053 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-052 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-051 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-050 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | NEW | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-049 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-048 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-047 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-046 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-045 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | NEW | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-044 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | NEW | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
 | BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | NEW | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | | | |
 | BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
@@ -117,6 +134,234 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 - **Found:** 2026-12-26 (architect hook, on merging #230 into ST-115)
 - **Fix:** branch `fix/bug-037-readiness-one-question`: while a question is open, every probe waits for its answer. Measured again the same way: 1 at once.
 - **Regression test:** `DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one`
+
+### BUG-044: Android: no shop or product screen opens
+
+Severity: S1        Status: NEW        Story: ST-043, ST-066
+
+- **IDs violated:** J01 (find a product, open the shop, call); 03 §3.2 (`operational_status` is `ACTIVE`,
+  `TEMPORARILY_CLOSED` or `PERMANENTLY_CLOSED`)
+- **Role / language / client:** anyone / en / the Android app, drawn by Flutter's test engine against the real API.
+  Not seen on a phone: this laptop has no Android SDK.
+- **Steps:** 1. Search for "havells fan". 2. Press the result, or the shop's name.
+- **Expected:** The product's or the shop's screen.
+- **Actual:** "We couldn't load this page. Try again shortly." for every shop and product. `GET /v1/branches/{id}`
+  answers `"operationalStatus":"ACTIVE"`. `mobile/lib/core/profile/public_branch.dart` knows `OPERATIONAL`,
+  `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED`, and refuses any other word.
+- **Why it was missed:** the app's test data (`mobile/test/support/branch_profile.dart`) says `OPERATIONAL`: the word
+  the app expects, not one the API has ever sent. Every test of the screen passes.
+- **Evidence:** `Docs/testing/workflows/img/android-as-built/shop-page-fails-as-built.webp`. The pictures of A-01 from
+  step 11 on were drawn with the word rewritten on the way in (`WALK_FIX_STATUS`): remove that with the fix.
+- **With the fix:** a lesson for the developer and the tester (test data copied from a real answer), and a test that
+  reads an answer recorded from the API.
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-045: Android: every icon is an empty box
+
+Severity: S2        Status: NEW        Story: ST-005, ST-097
+
+- **IDs violated:** 02 §1 (design system); NFR-11 (a button that is only an icon must be recognisable)
+- **Role / language / client:** anyone / en / the Android app
+- **Steps:** Open the app.
+- **Expected:** The search glass, the back arrow, the account and legal buttons, Call, Directions, the bin.
+- **Actual:** A box for each. `mobile/pubspec.yaml` has no `uses-material-design: true`, so the app carries no icon
+  font: the bundle's `FontManifest.json` lists Inter only, and lists `MaterialIcons` once the line is added.
+- **Why it was missed:** widget tests draw icons from the SDK's own font.
+- **Limits:** checked in the test bundle's font list and by drawing the screens without the SDK's font, not in a
+  release build on a phone.
+- **Evidence:** `Docs/testing/workflows/img/android-as-built/home-as-built.webp`, `results-as-built.webp`. The pictures
+  of A-01 and A-02 borrow the SDK's font (`WALK_ICONS_FROM_SDK`): remove that with the fix.
+- **Found:** 2026-12-27, main cd2a28bb
+
+### BUG-046: Seven forms have no layout
+
+Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-080, ST-091, ST-081
+
+- **IDs violated:** 02 §1 (design system), NFR-11
+- **Role / client:** visitor, owner, staff / web at 1280 px and at 412 px
+- **Where:** the complaint form (`/en/grievance`); the staff's authenticator forms (`/admin/authenticator`); Business
+  profile; Add branch and the branch page's Location and Contacts; the holiday's From and To; the grievance ticket's
+  decision; the new name's reason.
+- **Expected:** As the product form is (`w06-22`): the label above its box, a hint below, one width.
+- **Actual:** The label is on the box's line and touches it, so each box starts where its label ends and none line up;
+  rows touch. At 412 px the complaint form's first box and the new name's reason are wider than the screen.
+- **Evidence:** `Docs/testing/workflows`: `w01-13`, `w01-14`, `w03-05` to `w03-08`, `w04-03`, `w04-10`, `w04-15`,
+  `w04-30`, `w08-10`, `w08-21` (phone)
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-047: A form's errors are plain text and stay after the field is put right
+
+Severity: S3        Status: NEW        Story: ST-051, ST-052, ST-080
+
+- **IDs violated:** NFR-11 (errors tied to their fields), 02 §11
+- **Steps:** 1. As an owner press "Add branch" on the empty form. 2. Fill in the name, the address and the pincode.
+- **Expected:** Each message in the error colour at its field, gone when the field is right.
+- **Actual:** "Use 2 to 120 characters.", "Enter this." and "Enter a Bengaluru pincode…" are plain black text and stay
+  under the filled-in boxes until the next press of the button. The same on the staff's Escalate ("Choose a reason."
+  beside a chosen reason), the claim's decision, the complaint form and the report form.
+- **Evidence:** `w04-11`, `w04-13`, `w04-14`, `w03-23`, `w03-51`, `w01-14`, `w07-52`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-048: The "For business" page isn't built
+
+Severity: S3        Status: NEW        Story: none
+
+- **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
+  plans never affect search ranking (D010), and links to sign-in → onboarding"
+- **Steps:** As a visitor press "For businesses" in the header.
+- **Expected:** The page that says what a listing is, that it is free, and how to start.
+- **Actual:** `/provider`, with one line: "Sign in to manage your business". `/en/for-business` answers "We can't find
+  this page". No story in the backlog names the page.
+- **Evidence:** `w01-18`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-049: No customer page links to the legal pages or the complaint form
+
+Severity: S3        Status: NEW        Story: ST-080
+
+- **IDs violated:** LEG-01 (the Grievance Officer "is published … on the website", and a web "Raise a grievance"
+  form), LEG-04
+- **Steps:** Open the home page, a results page and a shop's page, and look for the Terms, the Privacy Notice, the
+  Grievance Officer and the complaint form.
+- **Expected:** A link to each from every customer page, as a footer.
+- **Actual:** None. The Terms and the Privacy Notice are linked from the sign-in ticks; the officer and the form only
+  from those pages and from "Report wrong info". The four legal pages have no header, so no way back to the site.
+- **Evidence:** `w01-01`, `w07-03`, `w07-21`, `w01-10` to `w01-13`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-050: A shop's screen is headed by the branch on Android and by the business on the web
+
+Severity: S3        Status: NEW        Story: ST-043, ST-042
+
+- **IDs violated:** 02, the branch profile's header (one screen, two clients)
+- **Steps:** Open Sri Balaji Electricals' branch "Jayanagar" in the app and on the web.
+- **Expected:** The same name first on both: the business's.
+- **Actual:** The app's large title is "Jayanagar", with the business under it in small type (as ST-043's design
+  lists them: "name, business name"); the web's is the business, with the branch under it. A PG reads "Jayanagar 3rd
+  Block" as its name.
+- **Evidence:** `a01-15`, `a01-34`, `w07-21`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-051: The owner's pages speak of shops and products to a PG, a home-visit service and a rental
+
+Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST-098
+
+- **IDs violated:** DEC-077 (a PG is a business listing of its own kind), UX copy
+- **Actual, each seen on the web:**
+  1. A PG that shows only its area: "Type: Service at the customer's place", "We use it only to check where you work.
+     Customers see the areas you serve", "Set the areas you serve" (`w06-92`). The form before it says it rightly.
+  2. A PG that shows its address: "Shop number, building and street", "I'm at my shop now" (`w06-90`).
+  3. Rooms: the page is "Products and services", its button "Add a product or service", a room is tagged "Service",
+     and "Tell customers whether they can rent it now" (`w06-96`).
+  4. A service's and a rental's form: "What makes it this service: the name, brand, model and these details decide
+     which product it is", "SKU", and the example "Usha ceiling fan 1200 mm" (`w06-74`, `w06-80`).
+  5. A home-visit branch: "Add opening hours so customers know when to come", and a QR page "for your counter or
+     wall" (`w06-73`).
+- **Expected:** Each kind's own words, as the room form already has ("Add a room type", "Rent for one person").
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own. BUG-042 has two more wrong words on rentals.
+
+### BUG-052: A price report shows staff no price
+
+Severity: S3        Status: NEW        Story: ST-071
+
+- **IDs violated:** DEC-071 (the report queue R0 needs), OPS-01
+- **Role / client:** platform admin / web
+- **Steps:** 1. A customer reports "The price" on an item and writes what it should be. 2. Open the report as staff.
+- **Expected:** The price customers see now, and when the shop confirmed it.
+- **Actual:** "What customers see" has the branch, its phone and its address. The price in dispute isn't on the page:
+  staff must open the shop's own page to judge.
+- **Evidence:** `w08-51`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-053: The buttons that choose a product's category read "ChooseFans"
+
+Severity: S4        Status: NEW        Story: ST-060
+
+- **Steps:** As an owner, "Add a product or service".
+- **Expected:** "Choose Fans", or the category's name alone with "Choose" for a screen reader.
+- **Actual:** "ChooseFans", "ChooseSwitches, sockets & wiring", "ChooseCables & wires". The text is "Choose
+  {category}" (`wp.offer.category.choose`); the space is lost where the two parts are drawn (`LeafPicker.tsx`).
+- **Evidence:** `w06-21`, both widths
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-054: The questions before archiving, hiding and permanently closing are the browser's bare box
+
+Severity: S4        Status: NEW        Story: ST-053, ST-051
+
+- **Steps:** As an owner press "Archive branch", "Hide from customers", or save "Permanently closed".
+- **Expected:** A dialog like the sign-in sheet's (`w07-40`): rounded, padded, its buttons in a row.
+- **Actual:** A square box in a thick black frame; on a desktop the archive box touches the window's foot; on a phone
+  the second button is indented under the first.
+- **Evidence:** `w06-62`, `w06-97`, `w11-40`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-055: A message that is no longer true stays on the page
+
+Severity: S4        Status: NEW        Story: ST-060, ST-053
+
+- **Steps:** 1. Save an item as a draft, then publish it from its row's "More". 2. Hide a branch, then publish it again.
+- **Expected:** The last result only.
+- **Actual:** 1. "Saved Finolex copper wire 1.5 sq mm as a draft – customers don't see it until it's published." stays
+  above "Finolex copper wire 1.5 sq mm is published." 2. "Hidden. Customers can't find this branch now." stays under
+  "Published. Customers can find this branch now."
+- **Evidence:** `w06-33`; the second by the page's text in the W-11 run
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-056: A room's deposit reads "10000"
+
+Severity: S4        Status: NEW        Story: ST-114
+
+- **IDs violated:** 02 §2 (money as `₹1,299`, Indian grouping)
+- **Steps:** Open a room that has a deposit.
+- **Expected:** "₹10,000".
+- **Actual:** "Deposit 10000", under a rent of "₹9,500 / month".
+- **Evidence:** `w07-33`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-057: Android: the appeal's hint is cut off
+
+Severity: S4        Status: NEW        Story: ST-054, ST-093
+
+- **Steps:** As a refused owner in the app: "See details", "Write your appeal".
+- **Expected:** "20 to 2000 characters. Someone who didn't make this decision will review it."
+- **Actual:** "… Someone who didn't make this decision will r…": the sentence that reassures is the one cut.
+- **Evidence:** `a02-34`
+- **Found:** 2026-12-27, main cd2a28bb, drawn by the test engine
+
+### BUG-058: Owner's first pages: four small faults of layout
+
+Severity: S4        Status: NEW        Story: ST-050, ST-053
+
+- **Actual:** 1. A bullet beside every category's circle, and each category on two rows under a heading that reads as
+  two columns (`w02-12`). 2. On a phone the claim's link on "Choose a business" breaks into two columns: "Sri Balaji /
+  Electricals" and ": Submitted – waiting for / review" (`w02-30`). 3. On a phone a circle or a tick shrinks when its
+  label takes two lines (`w02-14`, `w02-20`). 4. "Remove" touches the file's line on a desktop and breaks into it on a
+  phone (`w02-22`, `w02-23`).
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-059: Staff console: three small faults of layout
+
+Severity: S4        Status: NEW        Story: ST-081, ST-052
+
+- **Actual:** 1. "Suspend this business", "Suspend", "Lock this account", "Lift the suspension", "Unlock" and their
+  "Cancel" are in lighter type than every other button, and the first of each touches the card under it (`w08-31`,
+  `w08-33`, `w08-41`). 2. "Overdue only" has its tick above its label (`w08-03`). 3. The same state is "on track" in
+  Grievances and "On track" in Claims (`w08-03`, `w03-10`).
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-060: An owner and a staff member can't sign out
+
+Severity: S3        Status: NEW        Story: ST-053, ST-081
+
+- **IDs violated:** ID-01 (a session can be ended by its owner), 02 §4 (navigation)
+- **Role / client:** owner, moderator, platform admin / web
+- **Steps:** Sign in and open `/provider` or `/admin`. Look for a way to sign out, for who is signed in, and for a way
+  back to the customer's site.
+- **Expected:** An account menu, as the customer's site has ("Account": Your data, Sign out, Sign out of all devices).
+- **Actual:** None of the three, on any page of either. No file under `app/(console)` or its components has a
+  sign-out. An owner on a shop's shared phone must know to open `/en` and use the menu there.
+- **Evidence:** every picture of W-02 to W-06 and W-08
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
 ### BUG-043: The home page tells search engines nothing about the site
 

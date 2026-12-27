@@ -250,6 +250,17 @@ A lower number means the API didn't apply the newest files; check that it found 
 
 ## 3. Testing and coverage
 
+**The workflow pages have pictures to keep true** (owner, 2026-12-27)
+- `Docs/testing/workflows/` shows every workflow step by step with a picture of each screen. A change to a workflow, a
+  screen or its words changes a script's step, its pictures and its line of text there, in the same PR (Definition of
+  Done). `Docs/testing/workflows/tools/README.md` says how; `build-pages.mjs --check` fails when they disagree.
+- The scripts create accounts, suspend a business and delete an account. Run them only on their own stack
+  (`tools/stack/compose.yml`: database on 55432, storage on 9100, API on 5190, web on 3210), never on the shared one.
+- The Android pictures are drawn with two corrections, `WALK_FIX_STATUS` (BUG-044) and `WALK_ICONS_FROM_SDK`
+  (BUG-045). Whoever fixes either bug removes its flag from `tools/README.md` and takes the app's pictures again.
+- A guest's page is kept for 5 minutes (DEC-041): a script that changes a shop and then pictures it as a guest waits,
+  or signs in. Staff codes: one use a code, one code every 30 seconds, and the staff session ends after 30 idle minutes.
+
 **Both sides of a branch must be hit in one test project** (ST-040, 2026-12-13). `coverage.ps1` merges each
 project's Cobertura with ReportGenerator, and coverlet's Cobertura says only what share of a line's branches ran, not
 which: the merge keeps the best share, so a `?? throw` whose null side a unit test hits and whose other side an

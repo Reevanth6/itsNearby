@@ -1,0 +1,44 @@
+title: W-08 · Staff keep the listings right
+file: W-08-staff-moderation
+who: Arjun, a platform admin.
+before: W-07: a grievance from W-01, a new name from W-06 and a price report wait.
+script: 08-staff-moderation.mjs
+about: Every list of the staff console, then four pieces of work: a grievance, a new business name, suspending a business, and locking an account.
+
+== The lists
+w08-01-console-home | Open `/admin`. | A tile for each list. |
+w08-02-reports-queue | Press "Reports". | Three tabs: "Needs you", "With the shop", "Closed". |
+w08-03-grievances-queue | Press "Grievances". | The tickets, with the date each must be acknowledged or resolved by. | UX-51, BUG-059
+w08-04-names-queue | Press "Names". | New names of verified businesses waiting for a check. |
+w08-05-branches-queue | Press "Branches". | Nothing to check now. |
+w08-06-businesses | Press "Businesses". | "Find a business" by name or id. |
+w08-07-people | Press "People". | "Find a person" by the whole mobile number: "Every search is recorded with your name on it." |
+w08-08-searches | Press "Searches". | "Searches that found nothing", counted without who searched. |
+
+== A grievance
+w08-10-grievance-case | Press "Grievances" and open the ticket. | The complaint, the contact (masked), the two dates, "Take the ticket", Acknowledge, and the decision. | UX-03, BUG-046, UX-48
+w08-11-grievance-acknowledged | Press Acknowledge. | Status "Acknowledged". |
+w08-12-grievance-decision | Choose Resolved, reason "Resolved another way", and write a note to the complainant. | The decision filled in. | BUG-046
+w08-13-grievance-resolved | Press "Save the decision". | Status "Resolved", with the decision and its note. |
+
+== A new name
+w08-20-rename-case | Press "Names" and open the new name. | What customers see now, what the owner asked for, and the decision. |
+w08-21-rename-confirm | Choose "Approve the new name", reason "The new name matches the business", press "Save decision". | "Customers will see the new name straight away … Press Confirm to save." | UX-47, BUG-046
+w08-22-rename-approved | Press Confirm. | "Decision saved. The new name is now shown." |
+
+== Suspending a business
+w08-30-business-found | Press "Businesses", type `City Bike`, press Search. | One business found. |
+w08-31-business-page | Open it. | State, shown to customers, verification, management; People; Branches; History. | BUG-059
+w08-32-suspend-empty | Press "Suspend this business", then Suspend with nothing filled in. | What suspending does, and "Choose a reason." | BUG-047
+w08-33-suspend-filled | Choose a reason, write a note for other staff, and type a new code from the authenticator app. | The form filled in. |
+w08-34-suspended | Press Suspend. | "The business is suspended. Search and its pages follow within a few minutes." | UX-52
+
+== Locking an account
+w08-40-person-found | Press "People", type the whole number, press Search. | "Account found". |
+w08-41-person-page | Open it. | The account, when it joined, its businesses, "Lock this account". |
+w08-42-lock-filled | For another account (one that made false claims), press "Lock this account": reason "Fraud", a note, a new code. | The form filled in. |
+w08-43-locked | Press Lock. | "The account is locked, and the person is signed out everywhere." |
+
+== A report the shop was asked about
+w08-50-reports-with-shop | Press "Reports", then "With the shop". | The price report, with the date the shop has until. |
+w08-51-report-case | Open it. | What customers see, what people said, where it stands, and the decision. | UX-49, BUG-052

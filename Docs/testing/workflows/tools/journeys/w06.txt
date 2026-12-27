@@ -1,0 +1,69 @@
+title: W-06 · Owners run the shop
+file: W-06-owners-run-the-shop
+who: Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women).
+before: W-05: all four businesses are verified, and Ravi's location is accepted.
+script: 06-owners-run-the-shop.mjs
+about: The owner's daily work. Publishing a branch, the live status, products with price and stock, the QR standee, a new name, closing; then the three other kinds of business: a home-visit service, a rental and a PG with its rooms.
+
+== Publishing the branch
+w06-01-branches-draft | As Ravi, press "Branches". | One branch: "Draft – not published", "Ready to publish". |
+w06-02-ready-to-publish | Open the branch. | "Before you publish": "Everything customers need is here." | UX-06
+w06-03-published | Press "Publish branch". | "Now: Published. Customers can find this branch now." The QR standee can now be made. | UX-35
+
+== Live status
+w06-10-overview-today | Press "Overview". | Live status with Available, Busy, Unavailable; "Needs your attention"; "Products and services". |
+w06-11-live-status-set | Press Busy. | "Showing: Busy, until …" and "Customers now see “Busy” until …"; "Clear live status". | UX-37
+w06-12-live-status-page | Open the branch and press "Live status". | The same control on its own page. |
+w06-13-live-status-available | Press Available. | "Showing: Available, until …". | UX-22
+w06-14-live-status-durations | Press "For how long". | 1 hour, 2 hours, 4 hours, and "Until closing" (not offered while the shop is closed). | UX-37, BUG-041
+
+== Products
+w06-20-catalog-empty | Open the branch and press "Products and services". | "No products or services here yet." |
+w06-21-offer-category | Press "Add your first product or service". | The category comes first: the business's own categories, or a search. | BUG-053
+w06-22-offer-form | Press "Fans". | The form for a product: price, stock, name, description, brand and model, your own code, valid until. | UX-38, UX-11
+w06-23-offer-form-errors | Press "Save and publish" with nothing filled in. | A red box "This wasn't saved. Fix 3 things:" and a red line at each of the three. |
+w06-24-offer-form-filled | Choose "Fixed price", ₹2499, MRP ₹2890, "In stock"; name, description, brand and model. | "Customers will see: ₹2,499, MRP ₹2,890". |
+w06-25-catalog-one | Press "Save and publish". | The list: the item, its price and stock each "Confirmed just now", "Published". | UX-39
+w06-30-offer-starting-price | Add another in "Cables & wires": "Starting price", ₹18, per `metre`, "Low stock". | "Customers will see: Starting at ₹18 / metre". |
+w06-31-catalog-with-draft | Press "Save as draft". | The new item is "Draft": customers don't see it. |
+w06-32-more-menu | Press "More for …" on the draft's row. | Publish and Delete. | UX-39
+w06-33-draft-published | Press Publish. | "… is published." | BUG-055
+w06-40-stock-changed | On the fan's row choose "Out of stock" and press "Save stock". | "Stock saved for …"; the row says "Out of stock". |
+w06-41-catalog-filters | Press "Filters". | Status, Needs confirming, Category, Stock, and a search by name. | UX-39
+w06-42-offer-edit | Press the fan's name. | Its own page, to change anything but its category and kind. |
+
+== The QR standee
+w06-50-standee-a5 | Open the branch and press "Make a QR standee". | The page to print: the shop's name, "Verified business", the code, "Scan for prices and hours". A5 for the counter. | UX-41
+w06-51-standee-a4 | Choose "A4, for the wall". | The same page for A4. | UX-41
+
+== The business: a new name, closing
+w06-60-rename-waiting | Press "Business profile", change the name to "Sri Balaji Electricals & Lights", press Save. | "Waiting for our team to check the new name … Customers see Sri Balaji Electricals until then." and "Keep the current name". | UX-43
+w06-61-temporarily-closed | Choose "Temporarily closed". | "Why? (required)" and "Reopens on (optional)". Not saved here: W-11 saves it. |
+w06-62-permanently-closed-confirm | Choose "Permanently closed" and press "Save business status". | A box asks first: it can't be undone by the owner. Press "Keep it open". | BUG-054
+w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks why, and says it can't be undone. Press "Keep it as it is". | BUG-054
+
+== A home-visit service (Meena)
+w06-70-service-branch-form | As Meena, add a branch: "Service at the customer's place", her home address, area, pincode. | "Private – never shown to customers." |
+w06-71-service-branch-page | Press "Add branch". | "Your address" (private), "Areas you serve", Contacts, and what is missing before publishing. |
+w06-72-service-areas-saved | Under "Areas you serve" type `8` and Save; add the phone number and Save. | "About 8 km around Jayanagar 9th Block". |
+w06-73-service-published | Press "Publish branch". | Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address. | UX-40, BUG-051
+w06-74-service-form | Press "Products and services", add one in "Plumbing". | The form for a service: no stock. | UX-40, BUG-051
+w06-75-service-filled | "Starting price" ₹300 per `visit`; a description; the name. | "Customers will see: Starting at ₹300 / visit". |
+w06-76-service-list | Press "Save and publish". | The service in the list. | UX-39
+
+== Something on rent (Imran)
+w06-80-rental-form | As Imran, add a shop branch and publish it once staff accept its location; then add an item in "Self-drive rentals". | The form for a rental: rent per hour, day, week or month; shortest rental; deposit; what the customer must bring. |
+w06-81-rental-filled | Name it, ₹450 per Day, shortest rental 1 day, deposit ₹2000, tick driving licence and ID proof. | "Customers will see: ₹450 / day". |
+w06-82-rental-list | Press "Save and publish". | The rental in the list, with "Available now", "From a date", "Not available". | UX-26
+w06-83-rental-from-date | Press "From a date". | A date to choose, and "Save the date". |
+w06-84-rental-available | Press "Available now". | "Confirmed just now. Customers see it until …" |
+w06-85-rental-overview | Press "Overview". | The rental owner's overview. |
+
+== A PG and its rooms (Lakshmi)
+w06-90-pg-branch-form | As Lakshmi, press "Add branch". | For a PG the first question is "What do customers see of your address?": the address with directions, or only the area. | UX-40, BUG-051
+w06-91-pg-branch-area-only | Choose "Only the area. Choose this for a women's PG." and fill in the address. | The address becomes private: "Customers see your area, not this address, and call you for it." |
+w06-92-pg-branch-page | Press "Add branch". | The branch's page, with "Where people find you". | UX-40, BUG-051
+w06-93-pg-published | Set 5 km, add the phone, press "Publish branch". | Published: the preview shows the area, never the address. | BUG-051
+w06-94-room-form | Press "Products and services" and add one in "PG, hostels & co-living". | "Add a room type": sharing, who can stay, rent for one person, what is included, what to bring. |
+w06-95-room-filled | Double, Women, ₹9500 per Month, shortest stay 3 months, deposit ₹10000, Food and Wi-Fi. | "Customers will see: ₹9,500 / month". |
+w06-96-room-list | Press "Save and publish". | The room type in the list. | UX-26, BUG-051

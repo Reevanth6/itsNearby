@@ -1,0 +1,34 @@
+title: W-11 · Less common cases
+file: W-11-less-common-cases
+who: A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun.
+before: W-10 and the Android journeys: this journey withdraws the claim the app's A-02 needs, so it runs last.
+script: 11-less-common-cases.mjs
+about: What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
+
+== Pages a search engine lands on
+w11-01-category-page | Open `/en/c/plumbing`. | "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. | UX-60
+w11-02-category-area-page | Open `/en/c/plumbing/jayanagar-9th-block`. | "Plumbing near Jayanagar 9th Block, Bengaluru": "No places listed here yet" and "Search all of Bengaluru". | UX-60
+w11-03-shop-all-items | Open a shop's address followed by `/offers`. | Everything the shop sells, on one page. |
+
+== A business that already has an owner
+w11-10-find-found | As Divya, press "For businesses", "Create or claim your business", type `Sri Balaji Electricals`, press Search. | "Is it one of these?" The business is listed with "This business already has a verified owner. If it's yours, contact support." and "None of these – create new". |
+
+== Withdrawing a claim
+w11-20-withdraw-confirm | As Nisha, open the claim and press "Withdraw claim". | "Withdraw your claim for Nisha Tailors? We'll stop reviewing it. Your business stays as it is, and you can start a new claim later." |
+w11-21-withdrawn | Press Withdraw. | "Status: Withdrawn by you". |
+
+== Closed for a while, and hidden
+w11-30-temporarily-closed-saved | As Ravi, press "Business profile", choose "Temporarily closed", reason "Holiday", press "Save business status". | Saved: the button goes pale. |
+w11-31-temporarily-closed-customer | As a signed-in customer, open the shop's page. | "Temporarily closed" above the shop's status. Afterwards Ravi chooses "Open for business" again. | UX-61
+w11-40-hide-dialog | As Ravi, open the branch and press "Hide from customers". | "Hide Jayanagar from customers? Customers won't find this branch until you publish it again." and "Why?" | BUG-054
+w11-41-branch-hidden | Choose "Updating its details" and press "Hide branch". | "Now: Hidden from customers", with "Publish branch" to show it again. Afterwards Ravi publishes it again. | BUG-055
+
+== A changed phone number
+w11-50-phone-changed | As Ravi, under Contacts change "Phone number 1" and press Save. | "Saved". The number chosen for WhatsApp follows it. Staff were not asked to check this change. |
+
+== A possible fraud
+w11-60-report-fraud | As Divya, open City Bike Rentals, press "Report wrong info", choose "This may be a fraud" and write what happened. | "Only our team reads this. The shop isn't told." |
+w11-61-report-fraud-sent | Press "Send report". | "Thank you. Our team looks at it. The shop isn't told." |
+w11-62-reports-needs-you | As Arjun, press "Reports". | "Needs you (1)": the report came straight to staff. |
+w11-63-fraud-case | Open it. | "Only you see it: the shop isn't told", and the date to look at it by. |
+w11-64-fraud-case-closed | Choose "Nothing is wrong", write a note for staff, press "Close the report". | The report closed, with how it ended. |
