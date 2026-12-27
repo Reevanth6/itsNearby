@@ -58,6 +58,16 @@ beforeEach(() => {
 afterEach(tearDownPage);
 
 describe("delete your account", () => {
+  it("DEC-099: says how long a claim's papers and messages stay, and that it does", async () => {
+    await open();
+
+    const stays = screen.getByText("What stays, and for how long").closest("details");
+    expect(stays).toHaveTextContent("Papers and messages of a claim: 1 to 3 years");
+    expect(stays).toHaveTextContent(
+      "That you claimed a business, when, and the result, without your name or number",
+    );
+  });
+
   it("says of each shop what happens to it", async () => {
     api.closingBusinesses.mockResolvedValue([
       shop("Kaveri Fans"),

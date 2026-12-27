@@ -75,6 +75,9 @@ export type VerificationCase = {
     decidedAt: string | null;
     decisionReasonCode: string | null;
     decisionNote: string | null;
+    /** When the claim's words were deleted (DEC-099): its notes and reasons are null then.
+     * Absent on an older replica. */
+    wordsDeletedAt?: string | null;
     version: number;
   };
   claimant: {
@@ -103,11 +106,16 @@ export type VerificationCase = {
       isByStaff: boolean;
       at: string;
     }[];
-    responses: { note: string; evidenceCount: number; at: string }[];
+    responses: { note: string | null; evidenceCount: number; at: string }[];
     /** `evidenceIds`: the files the appeal sent (ST-093, API-90.2); absent on an older replica. */
-    appeals: { reason: string; status: string; at: string; evidenceIds?: readonly string[] }[];
+    appeals: {
+      reason: string | null;
+      status: string;
+      at: string;
+      evidenceIds?: readonly string[];
+    }[];
     /** Internal notes: a decision's, an escalation's or a link's. Staff only (S-5). */
-    staffNotes: { note: string; authorId: string; at: string }[];
+    staffNotes: { note: string | null; authorId: string; at: string }[];
   };
   riskSignals: string[];
   /** Listings the claim may be linked to (API-90.4b): only on an open case on the claimant's

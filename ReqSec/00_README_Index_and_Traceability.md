@@ -196,7 +196,7 @@ None of the values below is confirmed. Each one must be configurable and revisit
 | OD-08 / A-09 | Ranking rubric, fallback, sponsored policy | Weights per 01 §3.6; MIN_COUNT 10, MIN_EXACT 3, MIN_REL 0.5. Sponsored slot disabled (`billing.sponsored` OFF) | 01 §3.4–3.6; 04 §3.2 |
 | OD-09 / A-02 | Verification evidence, SLAs, staffing | Evidence rule per 01 §4.3; 3-business-day review SLA | 01 §4.3 |
 | OD-10 / A-07 | AI vendor and quotas | 100 AI operations per business per month (free tier); AI is optional and the provider must accept suggestions | 01 §6 |
-| OD-11 / A-10 | Retention, privacy | Account deletion within 30 days; claim evidence kept 1 year after a rejected decision or 3 years after an approved one; audit 3 years; V2 financial records 8 years | 01 §16; 05 §4; 04 V2-OI-08 |
+| OD-11 / A-10 | Retention, privacy | Account deletion within 30 days; a claim's evidence and words kept 1 year after a rejected decision or 3 years after an approved one (DEC-099); audit 3 years; V2 financial records 8 years | 01 §16; 05 §4; 04 V2-OI-08 |
 | OD-12 / A-12 | Tier entitlement matrix | Free-tier limits per 01 §12; tier never affects ranking | 01 §12; 03 §3.10 |
 | OD-13 | Stack ratification, offline, push opt-in | Stack as in 03 §1.1; offline cache of the last 20 profiles plus saved items; push permission requested in context; Western Arabic numerals | 02 §2, §5 |
 | OD-14 | NFR measurement windows, launch gates | Per 05 §1 and §11 | 05 |

@@ -54,6 +54,8 @@ export type Claim = {
   decisionNote: string | null;
   infoRequested: string | null;
   appealable: boolean;
+  /** While a DRAFT: closed after it, files and note deleted (DEC-099). An older API has none. */
+  submitBy?: string | null;
   respondBy: string | null;
   appealBy: string | null;
   appealClosedReason: string | null;
@@ -396,6 +398,7 @@ function isClaimDetail(value: Record<string, unknown>): boolean {
     isListOf(value.evidence, isEvidence) &&
     isListOf(value.history, isHistoryItem) &&
     OPTIONAL_CLAIM_TEXTS.every((key) => isTextOrNull(value[key])) &&
+    (value.submitBy === undefined || isTextOrNull(value.submitBy)) &&
     typeof value.appealable === "boolean"
   );
 }

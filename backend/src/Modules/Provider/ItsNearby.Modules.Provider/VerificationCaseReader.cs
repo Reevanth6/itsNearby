@@ -25,9 +25,12 @@ public sealed record CaseEscalationDto(string ReasonCode, DateTimeOffset At);
 public sealed record LinkCandidateDto(Guid BusinessId, string Name, string? LocalityName, string MatchScore,
     bool Claimable);
 
+/// <summary>
+/// <c>WordsDeletedAt</c>: when the claim's words went (DEC-099); its notes, and those of the history, are null then.
+/// </summary>
 public sealed record CaseClaimDto(Guid Id, string ClaimType, string Relationship, string Status, string? Note,
     DateTimeOffset? SubmittedAt, DateTimeOffset? DecidedAt, string? DecisionReasonCode, string? DecisionNote,
-    int Version);
+    DateTimeOffset? WordsDeletedAt, int Version);
 
 /// <summary>The claimant, masked (UX-AD-05), with every other claim of theirs (S-6).</summary>
 public sealed record CaseClaimantDto(Guid Id, string MaskedPhone, string AccountStatus,
@@ -51,17 +54,17 @@ public sealed record CaseHistoryDto(IReadOnlyList<CaseMoveDto> Moves, IReadOnlyL
     IReadOnlyList<CaseAppealDto> Appeals, IReadOnlyList<StaffNoteDto> StaffNotes);
 
 /// <summary>A decision's, an escalation's or a link's internal note: staff read it, the claimant never (S-5).</summary>
-public sealed record StaffNoteDto(string Note, Guid AuthorId, DateTimeOffset At);
+public sealed record StaffNoteDto(string? Note, Guid AuthorId, DateTimeOffset At);
 
 public sealed record CaseMoveDto(string? From, string To, string? ReasonCode, bool IsByStaff, DateTimeOffset At);
 
-public sealed record CaseResponseDto(string Note, int EvidenceCount, DateTimeOffset At);
+public sealed record CaseResponseDto(string? Note, int EvidenceCount, DateTimeOffset At);
 
 /// <summary>
 /// An appeal and the files it sent with its reason (ST-093, AD-08 "new evidence"), ids of the case's evidence; empty
 /// for an appeal with none. Several appeals per claim are possible (upheld, rejected again, appealed again).
 /// </summary>
-public sealed record CaseAppealDto(string Reason, string Status, DateTimeOffset At, IReadOnlyList<Guid> EvidenceIds);
+public sealed record CaseAppealDto(string? Reason, string Status, DateTimeOffset At, IReadOnlyList<Guid> EvidenceIds);
 
 /// <summary>Risk signals (design §4): codes for staff, computed at read, never shown to the claimant (S-5).</summary>
 public static class RiskSignals
@@ -147,7 +150,8 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
 /// <summary>A case's rows. A case is made at submit, so its claim always has <c>submitted_at</c>.</summary>
 internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, DateTime SlaDueAt, Guid? AssignedTo,
     Guid ClaimId, string ClaimType, string Relationship, string ClaimStatus, string? Note, DateTime SubmittedAt,
-    DateTime? DecidedAt, string? DecisionReasonCode, string? DecisionNote, int Version, Guid ClaimantId,
+    DateTime? DecidedAt, string? DecisionReasonCode, string? DecisionNote, DateTime? WordsDeletedAt, int Version,
+    Guid ClaimantId,
     Guid? ConflictGroupId, Guid BusinessId, string BusinessName, string VerificationStatus,
     string PublicationStatus, string ManagementStatus, Guid? BusinessCreatedBy, DateTime BusinessCreatedAt,
     DateTime? DuplicateAcknowledgedAt, string? EscalationReason, DateTime? EscalatedAt, DateTime? LinkedAt)
@@ -166,7 +170,7 @@ internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, Da
     }
 
     public CaseClaimDto Claim() => new(ClaimId, ClaimType, Relationship, ClaimStatus, Note, Utc(SubmittedAt),
-        Utc(DecidedAt), DecisionReasonCode, DecisionNote, Version);
+        Utc(DecidedAt), DecisionReasonCode, DecisionNote, Utc(WordsDeletedAt), Version);
 
     public CaseBusinessDto Business() => new(BusinessId, BusinessName, VerificationStatus, PublicationStatus,
         ManagementStatus, IsClaimantsDraft, Utc(DuplicateAcknowledgedAt));
@@ -191,7 +195,8 @@ internal static class CaseCoreReads
                    review.assigned_to AS assignedTo, claim.id AS claimId, claim.claim_type AS claimType,
                    claim.relationship, claim.status AS claimStatus, claim.note, claim.submitted_at AS submittedAt,
                    claim.decided_at AS decidedAt, claim.decision_reason_code AS decisionReasonCode,
-                   claim.decision_note AS decisionNote, claim.version, claim.claimant_user_id AS claimantId,
+                   claim.decision_note AS decisionNote, claim.words_deleted_at AS wordsDeletedAt, claim.version,
+                   claim.claimant_user_id AS claimantId,
                    claim.conflict_group_id AS conflictGroupId,
                    business.id AS businessId, business.display_name AS businessName,
                    business.verification_status AS verificationStatus,
@@ -261,11 +266,11 @@ internal static class CaseCoreReads
         var moves = (await reader.ReadAsync<(string? From, string To, string? Reason, Guid? Actor, DateTime At)>())
             .Select(row => new CaseMoveDto(row.From, row.To, row.Reason,
                 row.Actor is { } actor && actor != core.ClaimantId, CaseCore.Utc(row.At))).ToList();
-        var responses = (await reader.ReadAsync<(string Note, int EvidenceCount, DateTime At)>())
+        var responses = (await reader.ReadAsync<(string? Note, int EvidenceCount, DateTime At)>())
             .Select(row => new CaseResponseDto(row.Note, row.EvidenceCount, CaseCore.Utc(row.At))).ToList();
-        var appeals = (await reader.ReadAsync<(string Reason, string Status, DateTime At, Guid[] EvidenceIds)>())
+        var appeals = (await reader.ReadAsync<(string? Reason, string Status, DateTime At, Guid[] EvidenceIds)>())
             .Select(row => new CaseAppealDto(row.Reason, row.Status, CaseCore.Utc(row.At), row.EvidenceIds)).ToList();
-        var staffNotes = (await reader.ReadAsync<(string Note, Guid Author, DateTime At)>())
+        var staffNotes = (await reader.ReadAsync<(string? Note, Guid Author, DateTime At)>())
             .Select(row => new StaffNoteDto(row.Note, row.Author, CaseCore.Utc(row.At))).ToList();
         return new CaseHistoryDto(moves, responses, appeals, staffNotes);
     }

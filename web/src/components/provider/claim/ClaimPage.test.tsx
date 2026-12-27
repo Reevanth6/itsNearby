@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClaimStatusPage from "@/app/(console)/provider/claims/[claimId]/page";
 import type { Session } from "@/lib/auth";
@@ -163,6 +163,24 @@ describe("a draft (AC-f3)", () => {
     expect(summary).toHaveTextContent("Add a photo of your shop front.");
     expect(summary).toHaveFocus();
     expect(api.submitClaim).not.toHaveBeenCalled();
+  });
+
+  it("DEC-099: says until when it can be submitted, and what goes then", async () => {
+    const line =
+      "Submit it by 18 Mar 2027. After that we close it and delete its files and your note.";
+    const submitBy = "2027-03-18T05:00:00Z";
+    await renderPage(aClaim({ evidence: [bill], submitBy }));
+    expect(screen.getByText(line)).toBeVisible();
+    expect(screen.getByText(/Still needed/)).toBeVisible();
+    cleanup();
+    await renderPage(aClaim({ evidence: [bill, photo], submitBy }));
+    expect(screen.getByText(line)).toBeVisible();
+    expect(screen.queryByText(/Still needed/)).toBeNull();
+  });
+
+  it.each([null, undefined])("says no date when the API gives none (%s)", async (submitBy) => {
+    await renderPage(aClaim({ submitBy }));
+    expect(screen.queryByText(/Submit it by/)).toBeNull();
   });
 
   it("submits with its key, then says Sent with focus on the summary", async () => {
@@ -523,7 +541,7 @@ describe("decided and closed", () => {
   });
 
   it.each([
-    ["EXPIRED", "Closed – no reply within 14 days", false],
+    ["EXPIRED", "Closed – not sent in time", false],
     ["REVOKED", "Verification withdrawn", true],
   ])("%s says so and offers a new claim", async (status, line, hasSupport) => {
     await renderPage(aClaim({ status }));

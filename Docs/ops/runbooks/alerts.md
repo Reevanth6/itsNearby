@@ -201,22 +201,33 @@ digest carries the count only; who it was is in the log (security dashboard, beh
 
 ## claim-evidence-retention-late
 
-**Claim evidence retention late (P3).** The daily retention job (`provider.claim-evidence-retention`, OD-11: a year
-after a rejection, 3 after an approval) has fallen 2 days behind (BUG-022, ST-093, security ST-093 S-1), one of:
-`provider_claim_evidence_oldest_due_seconds`, a file past its retention date not purged (the job leaves a claimant
-whose claim is being changed at that moment for the next run, and purges 100 rows a run);
+**Claim evidence retention late (P3).** A claim's papers or words are kept more than 2 days too long (OD-11, DEC-099: a
+year after a rejection, 3 after an approval, 90 days for a claim never sent in; BUG-022, BUG-044), one of:
+`provider_claim_evidence_oldest_due_seconds`, a file past its retention date not purged (the daily job
+`provider.claim-evidence-retention` leaves a claimant whose claim is being changed at that moment for the next run);
 `provider_claim_evidence_oldest_undated_seconds`, a closed claim's file with no retention date, counted from
 the later of the claim's closing and the file's upload (the stamp leaves a row another transaction holds for the next
-run). The log counts both, with no ids.
+run); `provider_claim_words_oldest_due_seconds`, a closed claim's notes, replies or appeal reasons past their time (the same
+job); `provider_claim_draft_oldest_late_seconds`, a claim never sent in and not closed after its 90 days (the hourly job
+`provider.claim-expiry`). The log counts what was left, with no ids.
 1. The worker's log for the job: failed runs, and "left N busy claimants" or "left N held rows" day after day.
 2. Which claim, as the database owner (no ids leave the database):
    `SELECT claim.id, claim.claimant_user_id, evidence.retention_until FROM provider.claim_evidence evidence JOIN
    provider.claims claim ON claim.id = evidence.claim_id WHERE evidence.purged_at IS NULL AND
-   (evidence.retention_until < now() OR (evidence.retention_until IS NULL AND claim.status IN ('APPROVED',
-   'REJECTED', 'WITHDRAWN', 'REVOKED', 'EXPIRED'))) ORDER BY evidence.retention_until NULLS FIRST LIMIT 10`.
-   More than a day's batch of due rows means the batch can't keep up (loop over batches, ST-093 design §9 item 4).
+   (evidence.retention_until < now() OR (evidence.retention_until IS NULL AND claim.closed_at IS NOT NULL))
+   ORDER BY evidence.retention_until NULLS FIRST LIMIT 10`; for words (with the periods set, if they aren't these), `SELECT id,
+   claimant_user_id, status, closed_at FROM provider.claims WHERE closed_at < now() - CASE WHEN status IN ('APPROVED', 'REVOKED')
+   THEN interval '1095 days' ELSE interval '365 days' END AND (words_deleted_at IS NULL OR words_deleted_at < closed_at) ORDER BY
+   closed_at LIMIT 10`; for claims never sent in, `SELECT id, claimant_user_id, created_at FROM provider.claims WHERE status =
+   'DRAFT' AND created_at < now() - interval '91 days' ORDER BY created_at LIMIT 10`. A run starts no new round of 100 claimants
+   after 2 minutes: more than that due every day means the job must run more often.
 3. The same claimant or row every day points to a transaction holding their claim lock or the row: look for it in
    `pg_stat_activity` (`state = 'idle in transaction'`, `pg_blocking_pids`).
+
+**Keeping one claim back** (a court order, a police request, a dispute; security ST-116 S-12): there is no hold for a single claim yet.
+Before its time is over, raise the period of its status for all claims (`Provider:Claims:RejectedRetentionDays`,
+`ApprovedRetentionDays`, `ClosedRetentionDays` or `DraftDays` on the worker, and on the API, which tells people the date), with the
+owner's approval and a note of when it goes back. What is deleted can't be brought back.
 
 ## database-gauges-stale
 

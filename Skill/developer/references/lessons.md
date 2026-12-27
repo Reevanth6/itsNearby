@@ -1713,3 +1713,27 @@ developer got wrong, and the check that would have caught it.
 - **What waits is tried again by an event, not by every call that finds it waiting.** Check: in the waiting state, make the call
   several times and count the requests, and the messages to other tabs. *(architect hook, DEC-097, 2026-12-27: each call of a
   signed-out page asked the API again and made every open tab ask too)*
+- **An alert over several measures is fired with each measure alone.** Check: for a rule with more than one metric, `alert_rule_cases.py`
+  has a case where one is late and the others are 0. *(BUG-044, 2026-12-27: `max(a or b)` read `a` alone, as `or` drops a series with the
+  same labels; the second measure had been added to close a security finding)*
+- **When something happened is recorded when it happens, not worked out later by a job.** Check: for each date a job stamps, ask what shows a
+  row it never stamped, and whether the job's own write moves what it reads (`updated_at`). *(ST-116 design, architect A-1, security S-2 and S-9)*
+- **Two jobs that need the same lock at the same time are one job.** Check: list the recurring jobs with the same period and the locks they try;
+  the loser waits a whole period. *(ST-116 design, architect A-2: the words would have gone a day after the papers)*
+- **A batch is filled by account, not by row, and repeats until nothing is due.** Check: a test gives one account more than a batch, all due
+  first, and another account still gets its turn. *(ST-116 design, architect A-4, security S-5: create and withdraw in a loop would have
+  filled each day's batch)*
+- **A guard in the database rests on something the app can't set.** Check: for each exception in an append-only guard, write the two
+  statements with which the app's own credential would misuse it. *(ST-116 design, security S-3: a marker column on another table opened it)*
+- **A change of how long something is kept starts with every text that promises it.** Check: grep web, mobile, the legal pages and Docs for the
+  thing and for its number ("1 year", "30 days"), and list them in the design. *(ST-116 design, security S-6: the upload form, the
+  public privacy page and "Your data" were missing)*
+- **Before undoing a behaviour, find who asked for it.** Check: grep the reviews, designs and decisions for it, and name what the change replaces
+  there. *(ST-116 design, architect A-9, security S-4 and S-7: an audit copy came from ST-052 S-14, a year's retention from DEC-035)*
+- **A day a page names is the person's to its end.** Check: for each deadline shown as a date, a test on both sides of midnight in India, and the
+  rule in the same words as the page. *(security review of ST-116's code, C-1, 2026-12-27: "Submit it by 18 Mar" closed at the hour it was
+  started on)*
+- **A condition with three parts has a test for each part alone.** Check: take each part out in turn; a test must fail. *(same review, C-8: the
+  break-checks had tried two of the three)*
+- **A job in one transaction stops before its lease does.** Check: for each job that loops, name what ends it in time, as a run past the lease is
+  rolled back and starts again with the same load. *(same review, C-6)*

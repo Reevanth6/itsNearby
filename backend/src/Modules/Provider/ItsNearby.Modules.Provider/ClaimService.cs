@@ -227,6 +227,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
                    {ClaimAppeals.IsAppealableSql} AS appealable,
                    {ClaimAppeals.AppealBySql} AS appealBy,
                    {ClaimAppeals.AppealClosedSql} AS appealClosedReason,
+                   CASE WHEN claim.status = 'DRAFT' THEN
+                     claim.created_at + make_interval(days => @draftDays) END AS submitBy,
                    CASE WHEN claim.status = 'INFO_REQUESTED' THEN
                      (SELECT max(history.occurred_at) FROM provider.claim_status_history history
                       WHERE history.claim_id = claim.id AND history.to_status = 'INFO_REQUESTED')
@@ -249,7 +251,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             ORDER BY evidence.created_at, evidence.id;
             """, new
         {
-            claimId, caller, appealWindowDays = review.AppealWindowDays, infoRequestDays = review.InfoRequestDays
+            claimId, caller, appealWindowDays = review.AppealWindowDays, infoRequestDays = review.InfoRequestDays,
+            draftDays = review.DraftDays
         }, transaction, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
@@ -262,8 +265,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
             new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
             claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable,
-            UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealBy), claim.AppealClosedReason, history,
-            Utc(claim.CreatedAt));
+            UtcOrNull(claim.SubmitBy), UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealBy),
+            claim.AppealClosedReason, history, Utc(claim.CreatedAt));
     }
 
     private sealed record ClaimableBusiness(Guid Id, string Name, string VerificationStatus, string ManagementStatus,
@@ -271,7 +274,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
 
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
         string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? DecisionNote,
-        string? InfoRequested, bool Appealable, DateTime? AppealBy, string? AppealClosedReason, DateTime? RespondBy);
+        string? InfoRequested, bool Appealable, DateTime? AppealBy, string? AppealClosedReason, DateTime? SubmitBy,
+        DateTime? RespondBy);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt, bool Appealable);

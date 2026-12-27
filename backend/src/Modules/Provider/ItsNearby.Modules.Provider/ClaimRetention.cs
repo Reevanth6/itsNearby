@@ -1,0 +1,42 @@
+namespace ItsNearby.Modules.Provider;
+
+/// <summary>
+/// How long a claim's papers and words are kept (OD-11, DEC-035, DEC-099; ST-116 design §3): one rule, written once in
+/// SQL for the daily job, its gauge and the person's data file. Each part reads the alias <c>claim</c>.
+/// </summary>
+internal static class ClaimRetention
+{
+    /// <summary>
+    /// The time a claim's papers and words are kept until, NULL while it is open. A claim closed because it was never
+    /// sent in is kept no longer: nobody of ours saw it. That takes its status, no <c>submitted_at</c> and no case, so
+    /// a row put in by hand can't lose its papers at once (security review ST-116 S-8). Reads <c>@rejectedDays</c>,
+    /// <c>@approvedDays</c> and <c>@closedDays</c> (<see cref="Days"/>).
+    /// </summary>
+    public const string KeepUntilSql = """
+        CASE WHEN claim.status = 'EXPIRED' AND claim.submitted_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM provider.verification_cases review WHERE review.claim_id = claim.id)
+             THEN claim.closed_at
+             ELSE claim.closed_at + make_interval(days => CASE claim.status
+               WHEN 'REJECTED' THEN @rejectedDays
+               WHEN 'APPROVED' THEN @approvedDays
+               WHEN 'REVOKED' THEN @approvedDays
+               ELSE @closedDays END)
+        END
+        """;
+
+    /// <summary>
+    /// A closed claim whose words are still there: never deleted, or deleted before it closed again with new ones. The
+    /// predicate of <c>ix_claims_words_due</c> (migration 0079).
+    /// </summary>
+    public const string HasWordsSql = """
+        (claim.closed_at IS NOT NULL
+         AND (claim.words_deleted_at IS NULL OR claim.words_deleted_at < claim.closed_at))
+        """;
+
+    /// <summary>The periods <see cref="KeepUntilSql"/> reads, for a query that takes nothing else.</summary>
+    public static object Days(ClaimReviewOptions review) => new
+    {
+        rejectedDays = review.RejectedRetentionDays, approvedDays = review.ApprovedRetentionDays,
+        closedDays = review.ClosedRetentionDays
+    };
+}

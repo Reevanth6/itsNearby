@@ -19,6 +19,7 @@ internal static class ClaimSteps
             UPDATE provider.claims
             SET status = @status, decision_note = @note, decided_at = now() - @ago, updated_at = now() - @ago
             WHERE id = @id;
+            UPDATE provider.claims SET closed_at = closed_at - @ago WHERE id = @id;
             UPDATE provider.verification_cases SET status = @caseStatus WHERE claim_id = @id;
             INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, occurred_at)
             VALUES (@historyId, @id, 'IN_REVIEW', @status, now() - @ago);

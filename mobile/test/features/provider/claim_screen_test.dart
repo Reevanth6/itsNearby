@@ -152,9 +152,27 @@ void main() {
     await openClaimScreen(tester, claim: claimDetailJson(status: 'DRAFT'));
 
     expect(find.text('Status: Not submitted yet'), findsOneWidget);
+    expect(find.textContaining('Submit it by'), findsNothing); // an older API gives no date
     expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsOneWidget);
     await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Finish on web'));
     expect(opened, ['$webBaseUrl/provider/claims/claim-1']);
+  });
+
+  testWidgets('DRAFT: until when it can be submitted, and what goes then (DEC-099)', (
+    tester,
+  ) async {
+    await openClaimScreen(
+      tester,
+      // 18:31 UTC on 17 March is 18 March in Bengaluru.
+      claim: claimDetailJson(status: 'DRAFT', submitBy: '2027-03-17T18:31:00Z'),
+    );
+
+    expect(
+      find.text(
+        'Submit it by Mar 18, 2027. After that we close it and delete its files and your note.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('APPEALED: being looked at again, and no withdrawal during an appeal', (
@@ -169,7 +187,7 @@ void main() {
 
   for (final (status, text) in [
     ('WITHDRAWN', 'Status: Withdrawn by you'),
-    ('EXPIRED', 'Status: Closed – no reply within 14 days'),
+    ('EXPIRED', 'Status: Closed – not sent in time'),
     ('REVOKED', 'Status: Verification withdrawn'),
   ]) {
     testWidgets('$status: start a new claim on the web', (tester) async {

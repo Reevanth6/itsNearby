@@ -18,6 +18,10 @@ Decision:
 3. **`identity.data_exports.content`, the clear files of the release before 0077, is dropped in one release** (migration 0080).
    ARC-08.4 asks for two; nothing is deployed anywhere, so no earlier release can run on this schema. The exception ends with
    the first deployment (ST-084). Architect review of ST-116, A-7.
+4. What follows from 1 and 2 for the audit, which is kept 3 years: the row of an escalation or a link names the case's note by its
+   id and no longer holds a copy (in place of the note of OPS-01.1 and the free text of ARC-05.3, for these two), and the note of a
+   claim never sent in goes with the `CLAIM_EXPIRED` row, reason `NOT_SENT`, and no row of its own. Security review of ST-116,
+   S-4 and C-11.
 Rationale / citations: owner, 2026-12-27: "Agree". One rule for a claim's papers and words, which explain together why
 someone was given a shop; for a claim nobody ever decided there is nothing to look back on. AC-ID-05.a, OD-11, 05 §4, DPDP
 minimisation, security review BUG-032 S-6.

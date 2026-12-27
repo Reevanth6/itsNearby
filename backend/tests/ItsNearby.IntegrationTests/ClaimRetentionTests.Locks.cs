@@ -168,7 +168,7 @@ public sealed partial class ClaimRetentionTests
     /// <summary>Each reading of the gauge source by name; the source names itself and each of its gauges.</summary>
     private async Task<Dictionary<string, double>> ReadGaugeAsync()
     {
-        var gauge = new ClaimEvidenceRetentionGauge();
+        var gauge = new ClaimEvidenceRetentionGauge(new ClaimReviewOptions());
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         var readings = await gauge.ReadAsync(connection, transaction, DateTimeOffset.UtcNow, CancellationToken.None);

@@ -233,6 +233,22 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
             """, new { action, targetId });
     }
 
+    /// <summary>
+    /// DEC-099 (ST-116): the action's audit row names the case's note by id and holds none of its words, which would
+    /// stay there for 3 years.
+    /// </summary>
+    public async Task AssertAuditNamesItsNoteAsync(string action, SubmittedClaim claim, string note)
+    {
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        var (noteInCase, reasonText) = await connection.QuerySingleAsync<(string?, string?)>("""
+            SELECT staffs.note, audit.reason_text FROM admin.audit_events audit
+            LEFT JOIN provider.verification_case_notes staffs
+              ON staffs.id = (audit.diff->>'noteId')::uuid AND staffs.case_id = @CaseId
+            WHERE audit.action = @action AND audit.target_id = @ClaimId
+            """, new { action, claim.ClaimId, claim.CaseId });
+        Assert.Equal((note, null), (noteInCase, reasonText));
+    }
+
     public async Task<int> AuditCountAsync(string action, Guid targetId)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();

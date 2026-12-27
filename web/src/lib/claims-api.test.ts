@@ -176,6 +176,15 @@ describe("the claim's reads", () => {
     expect(await readClaim("c")).toEqual({ status: "found", value: aClaim() });
   });
 
+  it("DEC-099: keeps a draft's last day, and reads a claim of the API before it", async () => {
+    const draft = aClaim({ submitBy: "2027-03-18T05:00:00Z" });
+    const previous = aClaim();
+    Reflect.deleteProperty(previous, "submitBy");
+    auth.getWithSession.mockResolvedValueOnce(json(draft)).mockResolvedValueOnce(json(previous));
+    expect(await readClaim("c")).toEqual({ status: "found", value: draft });
+    expect(await readClaim("c")).toEqual({ status: "found", value: previous });
+  });
+
   it.each([
     ["a list without items", () => listClaims(), { nextCursor: null }],
     [
@@ -186,6 +195,7 @@ describe("the claim's reads", () => {
     ["a claim without a relationship", () => readClaim("c"), { ...aClaim(), relationship: null }],
     ["a claim with an unreadable note", () => readClaim("c"), { ...aClaim(), decisionNote: 3 }],
     ["a claim without appealable", () => readClaim("c"), { ...aClaim(), appealable: "no" }],
+    ["a claim with an unreadable last day", () => readClaim("c"), { ...aClaim(), submitBy: 90 }],
     [
       "a summary's appealable of another shape",
       () => listClaims(),

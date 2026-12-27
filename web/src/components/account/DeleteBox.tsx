@@ -70,6 +70,7 @@ export function DeleteBox({ locale, businesses, onDeleted }: Props) {
         <ul>
           {ownerless.length > 0 && <li>{text("account.delete.stays.shop")}</li>}
           <li>{text("account.delete.stays.papers")}</li>
+          <li>{text("account.delete.stays.claim")}</li>
           <li>{text("account.delete.stays.agreed")}</li>
           <li>{text("account.delete.stays.log")}</li>
           <li>{text("account.delete.stays.codes")}</li>

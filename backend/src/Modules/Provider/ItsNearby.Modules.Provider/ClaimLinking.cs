@@ -127,11 +127,11 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
             : routedQueue;
         await MoveCaseAsync(queue, conflictGroupId, now, ct);
         await ArchiveDraftAsync(now, ct);
-        await CaseActions.WriteNoteAsync(scope, locked.CaseId, note, now, ct);
+        var noteId = await CaseActions.WriteNoteAsync(scope, locked.CaseId, note, now, ct);
         await CaseActions.AuditAsync(scope, (AuditActions.ClaimLinked, locked.ClaimId, target),
-            (CaseActions.LinkedToExisting, note,
+            (CaseActions.LinkedToExisting,
                 // The audit's diff keys are a reviewed list: from and to are the businesses here.
-                new { caseId = locked.CaseId, from = locked.BusinessId, to = target, queue }), ct);
+                new { caseId = locked.CaseId, from = locked.BusinessId, to = target, queue, noteId }), ct);
         await scope.Dependencies.Outbox.WriteAsync(scope.Connection, scope.Transaction, ProviderEvents.ClaimLinked,
             "Claim", locked.ClaimId,
             new ClaimLinkedPayload(locked.ClaimId, locked.BusinessId, target, locked.ClaimantId),

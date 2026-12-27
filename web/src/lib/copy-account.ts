@@ -42,7 +42,9 @@ export const englishAccount = {
   "account.delete.REMOVED": "It was never published. It is removed.",
   "account.delete.stays": "What stays, and for how long",
   "account.delete.stays.shop": "Your shop's public page, with its name, texts and photos",
-  "account.delete.stays.papers": "Papers of a claim: 1 to 3 years",
+  "account.delete.stays.papers": "Papers and messages of a claim: 1 to 3 years",
+  "account.delete.stays.claim":
+    "That you claimed a business, when, and the result, without your name or number",
   "account.delete.stays.agreed":
     "That you agreed to our terms and deleted your account, without your name or number",
   "account.delete.stays.log": "A security record without your name: 3 years",

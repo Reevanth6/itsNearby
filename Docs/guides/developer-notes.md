@@ -1292,10 +1292,8 @@ Remove a story's section once its items are done.
   and answers 201 with the files dropped (design §7).
 - **The retention job never waits while it holds rows** (BUG-022): the stamp skips a row someone holds
   (`SKIP LOCKED`) and the purge only tries each claimant's lock, leaving busy ones for the next daily run. A test
-  that needs the job to purge must not hold that claimant's lock. Two gauges, `provider_claim_evidence_oldest_due_seconds`
-  (due, not purged) and `…_oldest_undated_seconds` (a closed claim's file not yet dated, counted from the later of
-  the closing and the file's upload, security S-1), feed the P3 alert
-  `claim-evidence-retention-late`; the job logs counts of busy claimants and held rows, never ids.
+  that needs the job to purge must not hold that claimant's lock. Its gauges feed the P3 alert
+  `claim-evidence-retention-late` (ST-116 below); the job logs counts of busy claimants and held rows, never ids.
 - **The attach limit's `detail` text changed** ("One submission holds at most 5 evidence items…"). The web and
   Android show their own copy for the `conflict` code, never `detail`.
 - **Accepted for R0:** security S-3, attach and remove in a loop, two audit rows a cycle (DEC-067).
@@ -2167,8 +2165,26 @@ Remove a story's section once its items are done.
   `OwnerDataScrub` or of `ClosureOutcomes` changes its line too; an outcome the page doesn't know is shown as a page that can't be
   read, never guessed.
 - **A new page goes into both lists of pages**, `web/src/lib/faults/pages.ts` and the API's `ClientErrorRules.Pages`.
-- **To do, after one release (ST-116):** a migration that drops `identity.data_exports.content`, and `ClearContent` in `DataFileDownload` with
-  it. Until then a file of the release before is still served in the clear for its 7 days.
+- **Data files are sealed only:** `identity.data_exports.content`, the clear column of the release before 0077, went with
+  migration 0080 (ST-116), in one release, as nothing is deployed yet (DEC-099 item 3). From the first deployment on, a dropped
+  column takes two releases again (ARC-08.4).
+
+### ST-116 how long a claim's papers and words are kept (2026-12-27; design `ST-116-claim-words.md`, DEC-099)
+
+- **One rule, `ClaimRetention.KeepUntilSql`**, for the daily job, its gauges and the person's data file: from `claims.closed_at`, 1 year (REJECTED,
+  WITHDRAWN, EXPIRED) or 3 (APPROVED, REVOKED); at once for a claim that expired without ever being sent in.
+- **`claims.closed_at` is set by a trigger** whenever the status changes; no code writes it. A test that dates a decision back sets it after the
+  status, in a statement of its own (`ClaimSteps.DecideAsync`, `ClaimRetentionTests.MoveAsync`).
+- **A claim's words** are `claims.note` and `decision_note`, `claim_responses.note`, `claim_appeals.reason` and `decision_note`, and
+  `verification_case_notes.note`. All can be NULL now: deleted (`claims.words_deleted_at`). **A new place for such words goes into
+  `ClaimWordsPurge`**, and `No_copy_of_a_claims_words_is_left_anywhere…` fails for a copy anywhere in the database once a step of its journey
+  writes one: add the step.
+- **The audit never holds a claim's note**, only its id (`noteId`): the audit is kept 3 years.
+- **The two append-only note tables** let a note go only when it is over 360 days old and its claim's words are marked deleted. So the periods
+  can't be set below 365 days (checked at start-up): a shorter one needs a migration of `provider.guard_claim_words_mutation`.
+- **An alert over several measures of one worker reads them by `__name__`, never with `or`** (BUG-044): `or` drops a series whose labels match one
+  before it. `infra/scripts/alert_rule_cases.py` fires the rule with each measure alone, in `observability-check.sh`.
+- **Not covered:** a hold for one claim (runbook, L-07); a message with an approval or an upheld appeal that nobody is shown (BUG-045).
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 

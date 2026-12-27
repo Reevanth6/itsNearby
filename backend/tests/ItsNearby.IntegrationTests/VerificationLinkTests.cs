@@ -63,6 +63,7 @@ public sealed class VerificationLinkTests(PostgresFixture database) : IAsyncLife
         var (actor, diff) = await steps.AuditAsync("CLAIM_LINKED", claim.ClaimId);
         Assert.Equal(moderator.UserId, actor);
         Assert.Contains(draftId.ToString(), diff);
+        await steps.AssertAuditNamesItsNoteAsync("CLAIM_LINKED", claim, "Same shop as the listed Closed Plumbing.");
         var payload = await steps.ScalarAsync<string>("""
             SELECT payload::text FROM platform.outbox_events WHERE type = 'ClaimLinked' AND payload->>'claimId' = @id
             """, new { id = claim.ClaimId.ToString() });

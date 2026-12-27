@@ -49,9 +49,15 @@ function SummaryLine({ claim, locale }: { claim: Claim; locale: Locale }) {
   switch (claim.status) {
     case "DRAFT": {
       const missing = missingEvidence(claim);
-      if (missing.length === 0) return null;
       const items = missing.map((key) => tp(locale, key)).join(" ");
-      return <p>{tp(locale, "wp.claim.evidence.stillNeeded", { items })}</p>;
+      return (
+        <>
+          {missing.length > 0 && <p>{tp(locale, "wp.claim.evidence.stillNeeded", { items })}</p>}
+          {claim.submitBy && (
+            <p>{tp(locale, "wp.claim.submitBy", { date: dateText(claim.submitBy, locale) })}</p>
+          )}
+        </>
+      );
     }
     case "INFO_REQUESTED":
       // U50: what the team asks for (VerificationDecisions' request-info codes), then by when.
