@@ -539,6 +539,16 @@ itself, as a crawler does.
   description, so text pasted from a table is refused. The two joiners Kannada spelling needs are allowed.
 - The web's `safeReturnTo` answers the home page for a `returnTo` that isn't an address, such as `//`.
 
+**A screen that shows a code or a document is wrapped in `PrivateScreen`** (Android, DEC-098 item 3, 2026-12-27)
+- `PrivateScreen` (`mobile/lib/core/screen_privacy.dart`) keeps the window out of screenshots, recordings, casting and
+  the recent apps thumbnail while it is in the tree: `MainActivity` sets the window's `FLAG_SECURE` on the channel
+  `app.itsnearby/screen_privacy`. The sign-in code step and the claim screen are wrapped. A new screen that shows a
+  code, a document or a whole phone number is wrapped too.
+- A screen pushed on top of a private one stays private (the one beneath is still there). The window is one, so a
+  dialog or a sheet over it is private as well.
+- A person can't screenshot those screens to send to support: the claim's own page on the web still can be.
+- iOS has no such flag; nothing is asked of it (`defaultTargetPlatform`), and a test without a handler is ignored.
+
 **Small rules from the security scan's low findings** (2026-12-26)
 - A wrong staff authenticator code short of a lock writes a `STAFF_FACTOR_CODE_REFUSED` security audit row with the
   count so far; the fifth writes `STAFF_FACTOR_LOCKED` instead. A test that lists a factor's audit rows sees them.
@@ -2114,6 +2124,9 @@ Remove a story's section once its items are done.
 
 ### ST-115 your data (`st-115-your-data`, 2026-12-26; design `Docs/design/ST-115-account-and-data.md`)
 
+- **Open, from the security scan (DEC-098 item 2):** `GET` of a finished data file answers any live session of the person for
+  its 7 days, without a fresh code. Whoever holds a stolen session can fetch a file the person asked for. To build with this
+  story: a `DATA_EXPORT` step-up for the download, or the download kept to the session that asked.
 - **A STEP_UP code is asked for with the one action it unlocks** (`stepUpPurpose`, 0076), and `POST /v1/auth/step-up` with another
   action answers like a wrong code. A new action goes into `StepUpPurposes.All`, and its client sends it both times.
 - **A page never asks for the full phone number of the signed-in person:** leave `phone` out of a STEP_UP challenge and the code goes

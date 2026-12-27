@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/screen_privacy.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,11 @@ void main() {
 
   testWidgets('another account signed in while the file is sent: the send stops', (tester) async {
     final opened = await openEvidence(tester);
+    // The claim's documents are named and chosen on this screen: kept out of screenshots.
+    expect(
+      find.ancestor(of: find.byType(Scaffold), matching: find.byType(PrivateScreen)),
+      findsOneWidget,
+    );
     opened.store.hold = Completer<void>();
     await fillForm(tester);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Choose a file'));

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/screen_privacy.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/customer/customer_home_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,8 +22,11 @@ void main() {
       final home = tester.element(find.byType(CustomerHomeScreen));
       await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
       await tester.pumpAndSettle();
+      // The number's step has nothing to hide; the code's is kept out of screenshots.
+      expect(find.byType(PrivateScreen), findsNothing);
 
       await toCodeStep(tester);
+      expect(find.byType(PrivateScreen), findsOneWidget);
       expect(find.text('We sent a code to +91XXXXXX0001.'), findsOneWidget);
       final codeField = tester.widget<TextField>(find.byType(TextField));
       expect(codeField.autofillHints, [AutofillHints.oneTimeCode]);

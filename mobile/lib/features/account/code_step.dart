@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/notice_text.dart';
+import '../../core/screen_privacy.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_notice.dart';
@@ -33,38 +34,42 @@ class _CodeStepState extends State<CodeStep> {
     final flow = widget.flow;
     final strings = AppLocalizations.of(context);
     final codeError = flow.noticeFor(InvalidField.code, strings);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(strings.codeSentTo(flow.challenge!.maskedPhone)),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _code,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          // Android and iOS offer a code they saw above the keyboard (SCR-MC-18 autofill).
-          autofillHints: const [AutofillHints.oneTimeCode],
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(_codeLength),
-          ],
-          decoration: InputDecoration(
-            labelText: strings.codeLabel,
-            error: codeError == null ? null : NoticeText(codeError),
-            border: const OutlineInputBorder(),
+    // The code is on screen, typed or offered above the keyboard: not for a screenshot or a
+    // recording.
+    return PrivateScreen(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(strings.codeSentTo(flow.challenge!.maskedPhone)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _code,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            // Android and iOS offer a code they saw above the keyboard (SCR-MC-18 autofill).
+            autofillHints: const [AutofillHints.oneTimeCode],
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(_codeLength),
+            ],
+            decoration: InputDecoration(
+              labelText: strings.codeLabel,
+              error: codeError == null ? null : NoticeText(codeError),
+              border: const OutlineInputBorder(),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: flow.canVerify ? () => flow.verify(_code.text) : null,
-          child: Text(strings.verifyAndSignIn),
-        ),
-        _ResendButton(flow: flow),
-        TextButton(
-          onPressed: flow.isBusy ? null : flow.changeNumber,
-          child: Text(strings.changeNumber),
-        ),
-      ],
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: flow.canVerify ? () => flow.verify(_code.text) : null,
+            child: Text(strings.verifyAndSignIn),
+          ),
+          _ResendButton(flow: flow),
+          TextButton(
+            onPressed: flow.isBusy ? null : flow.changeNumber,
+            child: Text(strings.changeNumber),
+          ),
+        ],
+      ),
     );
   }
 }
