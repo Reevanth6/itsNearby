@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-097 A sign-out the server didn't hear is asked for again, and a search reads its first 20 words   (2026-12-27)
+Status: APPROVED (by owner; the 20 and the message's words are provisional)
+Question: two small findings of the 2026-12-10 security reviews were left. What does the web do when a sign-out can't reach the
+API, whose cookie page script can't remove? And how many words may one search have?
+Decision:
+1. The web notes a sign-out, signs every tab out at once, and then asks the API. It keeps the note until the API confirms it:
+   while it is there no page takes the session up again, and the API is asked by any open tab, at the next page load before
+   anything else, before a new sign-in, when the connection returns, and on "Try again".
+2. The person is told under the header that the server hasn't confirmed it: on a shared device, or for the other devices. "Sign
+   out of all devices" counts as done only when the API confirmed it for all; when this browser's session is over but the
+   others can't be confirmed, that is told until someone presses OK or signs out again. Its words hold for whoever reads
+   them on a shared device, and name nobody.
+3. A search reads its first 20 words (`Search:Query:MaxWords`), and so do the suggestions. Nothing is said of the words left
+   out: the text stays in the box as typed.
+4. Android stays as accepted: its token goes from the phone, so only the server's copy is left.
+Rationale / citations: owner, 2026-12-27: "Then proceed with other 2 fix". DEC-009, DB-01.2, API-10.5, DEC-060 item 6; NFR-01,
+DEC-025. The review proposed 12 keywords for the database. Measured on 2026-12-27 on a busy laptop, the database hardly
+noticed the words (40,000 documents: 154 ms with 12 title words, 177 ms with 25), while understanding them took the
+processor about 2 ms each (100 words: 219 to 229 ms), which no time limit ends. With 20 words read it is 11 to 24 ms. The
+longest query of the relevance corpus has 8 words.
+Affects: ST-013 (web sign-in), ST-032 (search).
+Revisit when: search-relevance sees real searches of more than 20 words in the interpretation sample (it keeps the text as
+typed).
+
 ## DEC-096 A phone's sign-in codes are counted in three lanes, so a stranger can't use up its owner's   (2026-12-27)
 Status: APPROVED (by owner)
 Question: Anyone may ask for a sign-in code for any number, and a phone's limits (5 sends an hour, 10 a day, a 1 h block

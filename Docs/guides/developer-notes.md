@@ -900,6 +900,20 @@ scan, 2026-12-26)
 - The API matches on `category_aliases.alias`, normalised when the snapshot loads. `normalized_alias` is only
   `lower(alias)` here, and `weight` and `locale` are unused (the search-relevance review of `TextMatch`, ST-020).
 
+**A web sign-out is finished by the API, not by the page** (DEC-097, 2026-12-27)
+- The refresh cookie can only be removed by the API, so `signOut()` first notes the sign-out (`lib/sign-out-note.ts`,
+  `itsnearby.signOut` in `localStorage`), signs every tab out, and asks the API. The note is `this` or `all` while it waits,
+  and `refreshSession()` then answers null; `others` once this browser's session is over but nobody could say whether the
+  other devices' are, which stops nothing and is told until the person presses OK.
+- `finishSignOut()` asks again, with the token still held or a new one. Called by: every tab that hears "signed-out", so a
+  closed tab's sign-out is taken over; `restoreSession()` first at a page load; `verifyCode()` before a new sign-in; a refresh
+  that finds the note; `SignOutNotice` when the connection returns or on its button.
+- Whatever uses the cookie (refresh, sign-out, verify) runs in `oneTabAtATime` (`lib/one-tab.ts`): the browser's lock across
+  tabs, or turns within the tab where there is none (iOS before 15.4) or it is refused (storage denied). It can't be nested:
+  a call inside waits for itself.
+- With storage full or blocked the note lives in the page only: after a reload the browser is a guest, but the cookie stays.
+- The consoles don't show the notice, but their page load finishes the sign-out as any other.
+
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
 - It is fixed into the build, on the server too. `WEB_SERVER_API_BASE_URL`, read when `next start` runs and never sent
@@ -4074,6 +4088,8 @@ Remove a story's section once its items are done.
   same sound key 0.9, similar keys similarity × 0.85; a place × 0.8 with no marker ("near", "in", "at", "around",
   "alli", "hatra", "ಹತ್ತಿರ", a Kannada locative suffix), × 0.5 when its words also name a category, × 0.9 when
   several localities share the name. So a misspelt place with no marker is at most offered, never applied.
+  `MaxWords` (20, DEC-097): the words after it aren't read at all, also a place. Understanding costs about 2 ms of
+  processor time a word (400 runs of words against the whole vocabulary for 100 words), outside `Search:ReadTimeoutMs`.
   search-relevance tunes these against the corpus (ST-034).
 - The query normaliser (`QueryText.Normalize`) does more than `search.normalize_search_text` (0017): it drops
   punctuation (keeping `- . /` inside words with a digit: "hs-1200", "1.5"; "self-drive" is "self drive"), accents,
@@ -4267,7 +4283,7 @@ Remove a story's section once its items are done.
   does; the emulator job in CI has no API.
 - security-privacy, with the DEC-009 sign-off:
   - Sign-out with the API unreachable only forgets the session on the phone; the refresh token stays valid on the
-    server until it expires (same as the web).
+    server until it expires. Accepted (DEC-097 item 4): the token is gone from the phone.
   - iOS keeps Keychain items after an uninstall, so a reinstall restores the previous session. When iOS ships
     (R1), clear the session on the first start after an install.
   - Android auto-backup copies the plugin's encrypted preferences but never the Keystore key, so a restored backup
@@ -4280,8 +4296,7 @@ Remove a story's section once its items are done.
   - The same happens when the Keystore refuses to store the rotated token: the old one stays stored and the next
     start replays it. That fails safe (the user signs in again), but list it.
   - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
-    with both the API and the Keystore failing, the session stays live until the user tries again. Accept that
-    leftover risk with the web's offline sign-out (ST-013).
+    with both the API and the Keystore failing, the session stays live until the user tries again.
 - Crash reporting is ST-088 (owner approved 2026-12-07); until it ships `reportError` reaches only the device log
   (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
   an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route

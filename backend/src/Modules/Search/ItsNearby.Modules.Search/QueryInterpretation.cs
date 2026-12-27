@@ -158,6 +158,15 @@ public sealed class SearchQueryOptions
     /// </summary>
     public int MaxModelKeys { get; set; } = 3;
 
+    /// <summary>The most <see cref="MaxWords"/> may be: 200 characters can hold 100 words.</summary>
+    public const int WordsCeiling = 50;
+
+    /// <summary>
+    /// DEC-097: only a query's first words are read. Each costs about 2 ms of processor time to understand, which no
+    /// time limit ends, and then a condition on the documents.
+    /// </summary>
+    public int MaxWords { get; set; } = 20;
+
     /// <summary>The confidence of a match before any place factor.</summary>
     public double MatchScore(TermMatchStrength strength, double similarity) => strength switch
     {
@@ -177,6 +186,8 @@ public sealed class SearchQueryOptions
         if (MaxModelKeys is < 1 or > ModelKeysCeiling)
             throw new InvalidOperationException(
                 $"{Section}:{nameof(MaxModelKeys)} must be from 1 to {ModelKeysCeiling}.");
+        if (MaxWords is < 1 or > WordsCeiling)
+            throw new InvalidOperationException($"{Section}:{nameof(MaxWords)} must be from 1 to {WordsCeiling}.");
         if (MinSuggestionConfidence > MinConfidence)
             throw new InvalidOperationException(
                 $"{Section}:{nameof(MinSuggestionConfidence)} must be at most {nameof(MinConfidence)}.");

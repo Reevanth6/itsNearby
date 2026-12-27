@@ -21,6 +21,10 @@ internal sealed class QueryScan(
     /// <summary>A misspelling is only guessed for a sound key of at least this many characters.</summary>
     public const int MinSimilarKeyLength = 4;
 
+    /// <summary>The first <see cref="SearchQueryOptions.MaxWords"/> words of a normalised query (DEC-097).</summary>
+    public static QueryScan Of(string normalizedQuery, QueryVocabulary vocabulary, SearchQueryOptions options) =>
+        new(QueryText.Tokenize(normalizedQuery).Take(options.MaxWords).ToList(), vocabulary, options);
+
     private readonly bool[] isTaken = new bool[tokens.Count];
     private readonly HashSet<string> matchedLocales = new(StringComparer.Ordinal);
 

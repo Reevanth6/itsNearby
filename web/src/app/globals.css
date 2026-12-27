@@ -1366,6 +1366,9 @@ main > button.secondary {
 .notice p {
   margin: 0 0 8px;
 }
+.notice button + p:not(:empty) {
+  margin-top: 8px;
+}
 .notice summary {
   display: list-item;
   min-height: 48px;

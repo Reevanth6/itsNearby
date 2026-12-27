@@ -1,10 +1,18 @@
 import { useSyncExternalStore } from "react";
-import { apiBaseUrl } from "@/lib/api";
-import { ApiError, problemOf } from "@/lib/api-problem";
-import { apiFetch } from "@/lib/faults/steps";
-import type { Locale } from "@/lib/i18n";
-import { randomId } from "@/lib/random-id";
-import { firstSignal, timeoutSignal } from "@/lib/timeout";
+import { call, type CallOptions } from "@/lib/api-call";
+import { ApiError } from "@/lib/api-problem";
+import { deviceId, rememberSignedIn, signedInBefore } from "@/lib/auth-storage";
+import { oneTabAtATime } from "@/lib/one-tab";
+import {
+  dropUnstoredNote,
+  noteSignOut,
+  pendingSignOut,
+  settleSignOut,
+  showSignOutNote,
+  type SignOutNote,
+  type SignOutScope,
+} from "@/lib/sign-out-note";
+import { tellStateRefusal } from "@/lib/state-refusal";
 
 // Web sign-in (ST-013, ID-02, DEC-009). The API keeps the refresh token in an HttpOnly cookie that
 // page script never sees; the access token lives only in this module's memory. Every call sends
@@ -22,38 +30,37 @@ export type Session =
   | { status: "guest"; user: null }
   | { status: "signed-in"; user: SessionUser };
 
-/** API-10.1: `resendAvailableAt` is the API's resend wait (OD-05 config); never copied here. */
-export type Challenge = { challengeId: string; maskedPhone: string; resendAvailableAt: string };
-
-/**
- * The access token and who it belongs to: what verify and refresh return, minus the refresh token.
- */
+/** The access token and whose it is: what verify and refresh return, less the refresh token. */
 type Access = { accessToken: string; accessExpiresAt: string; user: SessionUser };
 
-type TabMessage = { type: "signed-in"; access: Access } | { type: "signed-out" };
+/** They carry what the other tabs need: a tab may read the shared storage a moment late. */
+type TabMessage =
+  | { type: "signed-in"; access: Access; isNewSession: boolean }
+  | { type: "signed-out" }
+  | { type: "sign-out-settled"; note: SignOutNote | null };
+type HeldToken = { token: string; expiresAt: number };
 
 export { ApiError, type FieldProblem } from "@/lib/api-problem";
+export { deviceHeader } from "@/lib/auth-storage";
+export { resendChallenge, startChallenge, type Challenge } from "@/lib/sign-in-codes";
+export { onStateRefusal } from "@/lib/state-refusal";
 
 /** The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in form collects them. */
 const REQUIRED_CONSENTS = ["TERMS", "PRIVACY", "AGE_18_PLUS"] as const;
 
-const DEVICE_KEY = "itsnearby.deviceId";
-const HINT_KEY = "itsnearby.signedIn";
-const REFRESH_LOCK = "itsnearby-refresh";
 const CHANNEL_NAME = "itsnearby-auth";
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
 const EARLY_REFRESH_MS = 30_000;
-// A stalled request on a slow network must not hold the cross-tab refresh lock or the form.
-const API_TIMEOUT_MS = 15_000;
 
 const UNKNOWN: Session = { status: "unknown", user: null };
 const GUEST: Session = { status: "guest", user: null };
 
 let session: Session = UNKNOWN;
-let access: { token: string; expiresAt: number } | null = null;
+let access: HeldToken | null = null;
+/** The token of the session being signed out: for the API to end it, and nothing else. */
+let ending: HeldToken | null = null;
 let inFlightRefresh: Promise<string | null> | null = null;
 let restoring: Promise<void> | null = null;
-let memoryDeviceId: string | null = null;
 let channel: BroadcastChannel | null | undefined;
 const listeners = new Set<() => void>();
 
@@ -79,107 +86,64 @@ function setSession(next: Session): void {
   listeners.forEach((listener) => listener());
 }
 
-function adopt(next: Access, announce: boolean): void {
-  access = { token: next.accessToken, expiresAt: Date.parse(next.accessExpiresAt) };
+function adopt(next: Access): void {
+  access = heldFrom(next);
+  ending = null;
   rememberSignedIn(true);
   setSession({ status: "signed-in", user: next.user });
-  if (announce) tabChannel()?.postMessage({ type: "signed-in", access: next } satisfies TabMessage);
 }
 
+function adoptEverywhere(next: Access, isNewSession: boolean): void {
+  adopt(next);
+  tell({ type: "signed-in", access: next, isNewSession });
+}
+
+const tell = (message: TabMessage) => tabChannel()?.postMessage(message);
+
 function forget(announce: boolean): void {
+  ending = access ?? ending;
   access = null;
   rememberSignedIn(false);
   setSession(GUEST);
-  if (announce) tabChannel()?.postMessage({ type: "signed-out" } satisfies TabMessage);
+  if (announce) tell({ type: "signed-out" });
 }
+
+const heldFrom = (next: Access): HeldToken => ({
+  token: next.accessToken,
+  expiresAt: Date.parse(next.accessExpiresAt),
+});
 
 // DEC-009: tabs share the new access token (and sign-outs), so one refresh serves every tab.
 function tabChannel(): BroadcastChannel | null {
   if (channel === undefined) {
     channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL_NAME);
     channel?.addEventListener("message", (event: MessageEvent<TabMessage>) => {
-      if (event.data.type === "signed-in") adopt(event.data.access, false);
-      else forget(false);
+      onTabMessage(event.data);
     });
   }
   return channel;
 }
 
-// --- browser storage: conveniences only, never the session itself -----------------------------
-
-/** Names this browser to the per-device limits (DB-01.1). */
-export const deviceHeader = () => ({ "X-Device-Id": deviceId() });
-
-/** A random id per browser for the per-device OTP limits (DB-01.1); in memory if storage fails. */
-function deviceId(): string {
-  try {
-    const stored = localStorage.getItem(DEVICE_KEY);
-    if (stored) return stored;
-    const created = randomId();
-    localStorage.setItem(DEVICE_KEY, created);
-    return created;
-  } catch {
-    memoryDeviceId ??= randomId();
-    return memoryDeviceId;
-  }
-}
-
-// "This browser signed in": guests skip the refresh on page load. Not a secret: the cookie is.
-function rememberSignedIn(isSignedIn: boolean): void {
-  try {
-    if (isSignedIn) localStorage.setItem(HINT_KEY, "1");
-    else localStorage.removeItem(HINT_KEY);
-  } catch {
-    // Storage blocked (private mode): the session works in this page; a reload asks again.
-  }
-}
-
-function signedInBefore(): boolean {
-  try {
-    return localStorage.getItem(HINT_KEY) === "1";
-  } catch {
-    return false;
-  }
+function onTabMessage(message: TabMessage): void {
+  if (message.type === "signed-in") {
+    dropUnstoredNote();
+    if (message.isNewSession || pendingSignOut() === null) adopt(message.access);
+    // Renewed before a sign-out that is noted by now: it is the session to end.
+    else ending = heldFrom(message.access);
+  } else if (message.type === "signed-out") {
+    forget(false);
+    // The tab that signs out may be closed before the API answers: then this one goes on.
+    void finishSignOut();
+  } else showSignOutNote(message.note);
 }
 
 // --- API calls ---------------------------------------------------------------------------------
-
-type CallOptions = {
-  method?: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-  signal?: AbortSignal;
-  /** Longer than `API_TIMEOUT_MS`, for a big answer. */
-  timeoutMs?: number;
-};
 
 /**
  * A call made for one person's task (ST-053 design §30.1 item 3): nothing is sent once `signal`
  * aborts, nor when someone else is signed in by the time the token is read (401).
  */
 export type CallGuard = { signal: AbortSignal; userId: string };
-
-async function call(path: string, options: CallOptions = {}): Promise<Response> {
-  const headers: Record<string, string> = { ...options.headers };
-  // Only with a body: logout reads an optional JSON body; an empty one with this header is 400.
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  const timeout = timeoutSignal(options.timeoutMs ?? API_TIMEOUT_MS);
-  let response: Response;
-  try {
-    response = await apiFetch(`${apiBaseUrl()}${path}`, {
-      method: options.method ?? "POST",
-      credentials: "include",
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: options.signal === undefined ? timeout : firstSignal([options.signal, timeout]),
-    });
-  } catch {
-    // Unreachable, or timed out: either way the user should check the connection and retry.
-    throw new ApiError(0, "network", null);
-  }
-  if (!response.ok) throw await problemOf(response);
-  return response;
-}
 
 async function withToken(
   path: string,
@@ -236,57 +200,31 @@ export function sendWithSession(
   guard?: CallGuard,
 ): Promise<Response> {
   return withToken(path, { method, body, headers }, guard).catch((error: unknown) => {
-    if (error instanceof ApiError && error.code === INVALID_STATE)
-      for (const listener of stateRefusalListeners) listener(path);
+    if (error instanceof ApiError && error.code === INVALID_STATE) tellStateRefusal(path);
     throw error;
   });
 }
 
 const INVALID_STATE = "invalid_state_transition";
-const stateRefusalListeners = new Set<(path: string) => void>();
-
-/**
- * Told, with its path, when a signed-in change is refused for the state of what it is about, which
- * someone changed since the page was read: staff suspended a business (ST-081 security review).
- */
-export function onStateRefusal(listener: (path: string) => void): () => void {
-  stateRefusalListeners.add(listener);
-  return () => stateRefusalListeners.delete(listener);
-}
-
-/** API-10.1: send a sign-in code to +91 and the 10 digits. */
-export async function startChallenge(mobile: string, locale: Locale): Promise<Challenge> {
-  const response = await call("/v1/auth/otp/challenges", {
-    body: { phone: `+91${mobile}`, purpose: "LOGIN", locale },
-    headers: { "X-Device-Id": deviceId() },
-  });
-  return (await response.json()) as Challenge;
-}
-
-/**
- * API-10.2: send the same challenge's code again (the API picks the message language from
- * Accept-Language).
- */
-export async function resendChallenge(
-  challengeId: string,
-  locale: Locale,
-): Promise<{ resendAvailableAt: string }> {
-  const response = await call(`/v1/auth/otp/challenges/${encodeURIComponent(challengeId)}/resend`, {
-    headers: { "Accept-Language": locale },
-  });
-  return (await response.json()) as { resendAvailableAt: string };
-}
 
 /**
  * API-10.3 as a WEB client: the refresh token arrives as the cookie, the access token stays here.
+ * A sign-out still waiting is finished first: its late answer would remove the new cookie. If it
+ * can't be, the new cookie takes the old one's place, so in this browser that session is over.
  */
 export async function verifyCode(challengeId: string, code: string): Promise<void> {
+  await finishSignOut();
   const id = deviceId();
-  const response = await call("/v1/auth/otp/verify", {
-    body: { challengeId, code, deviceId: id, clientType: "WEB" },
-    headers: { "X-Device-Id": id },
+  await oneTabAtATime(async () => {
+    const response = await call("/v1/auth/otp/verify", {
+      body: { challengeId, code, deviceId: id, clientType: "WEB" },
+      headers: { "X-Device-Id": id },
+    });
+    const next = accessOf(await response.json());
+    settleSignOut("this");
+    adoptEverywhere(next, true);
+    showSignOutNote();
   });
-  adopt(accessOf(await response.json()), true);
 }
 
 /**
@@ -331,67 +269,128 @@ export function currentAccessToken(): string | null {
 /**
  * API-10.4 with the cookie. One refresh at a time in this tab (a shared promise) and across tabs (a
  * Web Lock), because two overlapping refreshes would present the same cookie twice and reuse
- * detection would sign the user out everywhere (DEC-009, DB-01.2). Null when the session is gone.
+ * detection would sign the user out everywhere (DEC-009, DB-01.2). Null when the session is gone,
+ * and while a sign-out waits for the API: what the person ended is never taken up again.
  */
 export function refreshSession(): Promise<string | null> {
   if (inFlightRefresh) return inFlightRefresh;
   const tokenBeforeLock = access?.token;
   inFlightRefresh = oneTabAtATime(async () => {
-    // While this tab waited for the lock, another may have refreshed and shared its token.
-    if (access && access.token !== tokenBeforeLock) return access.token;
-    try {
-      const response = await call("/v1/auth/token/refresh", { body: {} });
-      const next = accessOf(await response.json());
-      adopt(next, true);
-      return next.accessToken;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        forget(true); // the cookie is gone or dead, in every tab
-        return null;
+    if (pendingSignOut() === null) {
+      // While this tab waited for the lock, another may have refreshed and shared its token.
+      if (access && access.token !== tokenBeforeLock) return access.token;
+      const next = await renewed();
+      // Read again: the person may have signed out while the API answered.
+      if (next !== null && pendingSignOut() === null) {
+        adoptEverywhere(next, false);
+        return next.accessToken;
       }
-      throw error;
     }
+    // Signed out, or the cookie is gone or dead. Told once: a guest's calls ask nothing more.
+    if (session.status !== "guest") {
+      forget(true);
+      void finishSignOut(); // of a tab that was closed, if there is one: after this turn
+    }
+    return null;
   }).finally(() => {
     inFlightRefresh = null;
   });
   return inFlightRefresh;
 }
 
-/** On page load: a browser that signed in before gets its session back from the cookie. */
+/** A new access token for the cookie; null when the cookie is gone or opens no session. */
+async function renewed(): Promise<Access | null> {
+  try {
+    const response = await call("/v1/auth/token/refresh", { body: {} });
+    return accessOf(await response.json());
+  } catch (error) {
+    if (isUnauthenticated(error)) return null;
+    throw error;
+  }
+}
+
+const isUnauthenticated = (error: unknown) => error instanceof ApiError && error.status === 401;
+
+/**
+ * On page load: a browser that signed in before gets its session back from the cookie; one whose
+ * sign-out still waits for the API is a guest at once, and asks it again.
+ */
 export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
     if (session.status !== "unknown") return;
+    if (pendingSignOut() !== null) {
+      forget(false);
+      return finishSignOut();
+    }
+    showSignOutNote();
     if (!signedInBefore()) return setSession(GUEST);
     try {
       await refreshSession();
     } catch {
-      // API unreachable or refusing: show the guest view; the next page load tries again.
-      if (session.status === "unknown") setSession(GUEST);
+      // API unreachable or refusing: the next page load tries again.
     }
+    if (session.status === "unknown") setSession(GUEST);
   })();
   return restoring;
 }
 
 /**
- * API-10.5. Page script can't remove the HttpOnly cookie, so the API must: with an expired access
- * token this refreshes first (DEC-009). This tab and the others are signed out even if the API
- * can't be reached. `allDevices` ends every session of the account, this one too (DEC-060 item 6).
+ * API-10.5. Page script can't remove the HttpOnly cookie, so the API must. This tab and the others
+ * are signed out at once, whatever the API says; until it confirms, the sign-out stays noted and
+ * is asked for again (`finishSignOut`). `allDevices` ends every session of the account, this one
+ * too (DEC-060 item 6).
  */
 export async function signOut(options: { allDevices?: boolean } = {}): Promise<void> {
-  try {
-    await withToken("/v1/auth/logout", options.allDevices ? { body: { allDevices: true } } : {});
-  } catch {
-    // Already signed out on the server, or unreachable: the local sign-out below still happens.
-  } finally {
-    forget(true);
-  }
+  noteSignOut(options.allDevices ? "all" : "this");
+  forget(true);
+  await finishSignOut();
 }
 
-async function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
-  // Only ever called from the browser (effects and event handlers). Web Locks need a secure context
-  // (https, or localhost in development); without them, only this tab is serialised.
-  const locks = navigator.locks as LockManager | undefined;
-  return locks ? await locks.request(REFRESH_LOCK, work) : work();
+/**
+ * Asks the API to end the session of a sign-out that still waits, if there is one, under the lock
+ * of the refreshes, so the two never use the cookie at once. Never throws: what the API doesn't
+ * confirm stays noted, and `useSignOutNote` says so.
+ */
+export async function finishSignOut(): Promise<void> {
+  if (pendingSignOut() !== null)
+    await oneTabAtATime(async () => {
+      const scope = pendingSignOut();
+      // Another tab finished it while this one waited; someone may have signed in since.
+      if (scope === null) return;
+      try {
+        const note = settleSignOut(await endSession(scope));
+        ending = null;
+        tell({ type: "sign-out-settled", note });
+      } catch {
+        // Unreachable, or refusing for now (429, 5xx).
+      }
+    });
+  showSignOutNote();
+}
+
+/** Ends it with the token held, else with a new one; returns what the API said is over. */
+async function endSession(scope: SignOutScope): Promise<SignOutScope> {
+  if (ending !== null && ending.expiresAt > Date.now() && (await isEndedWith(ending.token, scope)))
+    return scope;
+  const next = await renewed();
+  // No session behind the cookie: this one is over. Of the other devices that says nothing.
+  if (next === null) return "this";
+  ending = heldFrom(next);
+  if (!(await isEndedWith(ending.token, scope))) throw new Error("A new token was refused");
+  return scope;
+}
+
+async function isEndedWith(token: string, scope: SignOutScope): Promise<boolean> {
+  try {
+    await call("/v1/auth/logout", {
+      body: scope === "all" ? { allDevices: true } : undefined,
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return true;
+  } catch (error) {
+    if (isUnauthenticated(error)) return false;
+    throw error;
+  }
 }
 
 function accessOf(body: unknown): Access {
