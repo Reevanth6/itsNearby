@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/browser.dart';
+import '../../../core/look/brand_bar.dart';
 import '../../../core/notice_text.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../core/report/report.dart';
@@ -47,7 +48,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(),
+    appBar: const BrandBar(),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -62,7 +63,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   List<Widget> _form() {
     final strings = AppLocalizations.of(context);
     return [
-      _Title(strings.reportTitle),
+      PageTitle(strings.reportTitle),
       Text(shopLine(widget.branch, strings.localeName)),
       const SizedBox(height: 12),
       _choices(strings),
@@ -171,7 +172,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   String? _refusalText(AppLocalizations strings) => switch (_answer) {
     ReportTargetGone() => strings.reportGone,
     ReportLimited() => strings.reportLimited,
-    ReportOffline() => strings.networkError,
+    ReportOffline() => strings.networkError(strings.appName),
     ReportFailed() => strings.genericError,
     ReportTaken() || null => null,
   };
@@ -181,7 +182,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final (:what, :next) = thanksText(strings, reason, isShopAsked: isShopAsked);
     final name = shopLine(widget.branch, strings.localeName);
     return [
-      _Title(strings.reportThanks),
+      PageTitle(strings.reportThanks),
       const SizedBox(height: 12),
       Card(
         margin: EdgeInsets.zero,
@@ -232,14 +233,4 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       _isSending = false;
     });
   }
-}
-
-class _Title extends StatelessWidget {
-  const _Title(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.headlineSmall));
 }

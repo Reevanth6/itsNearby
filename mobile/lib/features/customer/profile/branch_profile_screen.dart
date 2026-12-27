@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/clock.dart';
+import '../../../core/look/brand_bar.dart';
 import '../../../core/notice_text.dart';
 import '../../../core/profile/branch_profile.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -99,7 +100,7 @@ class _ProfileScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(actions: actions),
+    appBar: BrandBar(actions: actions),
     body: SafeArea(bottom: bottomBar == null, child: child),
     bottomNavigationBar: bottomBar,
   );

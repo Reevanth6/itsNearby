@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
 import 'package:itsnearby/features/customer/category_list_screen.dart';
 import 'package:itsnearby/features/customer/customer_home_screen.dart';
@@ -49,7 +50,7 @@ Future<void> _back(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder _titled(String title) => find.widgetWithText(AppBar, title);
+Finder _titled(String title) => find.widgetWithText(PageTitle, title);
 
 void main() {
   testWidgets('a typed search comes back over the search screen and the home', (tester) async {

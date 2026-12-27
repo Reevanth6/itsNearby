@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/look/brand_bar.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../account/account_button.dart';
 import '../account/legal_button.dart';
@@ -9,7 +10,7 @@ import 'all_categories_screen.dart';
 import 'category_list_screen.dart';
 import 'location/location_chip.dart';
 import 'search/recent_searches_section.dart';
-import 'search/search_screen.dart';
+import 'search/search_box_button.dart';
 
 /// SCR-MC-03 unified home (D009): search first, with the recent searches under the location chip
 /// (ENG-02), then the cluster shortcuts with "All categories" last (DEC-011).
@@ -23,36 +24,15 @@ class CustomerHomeScreen extends ConsumerWidget {
     final request = (languageCode: Localizations.localeOf(context).languageCode, shortcuts: true);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.appName),
-        actions: [
-          // The mode switch is in the account menu (SCR-MC-15, AC-m1.1, AC-m1.2).
-          const LegalButton(),
-          const AccountButton(),
-        ],
-      ),
+      // The mode switch is in the account menu (SCR-MC-15, AC-m1.1, AC-m1.2).
+      appBar: const BrandBar(actions: [LegalButton(), AccountButton()]),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(clustersProvider(request).future),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Opens the search screen, where suggestions show as the user types (SCR-MC-04).
-            // Nothing is typed here, so a screen reader hears a button (WCAG 4.1.2).
-            Semantics(
-              button: true,
-              label: strings.searchHint,
-              onTap: () => _openSearch(context),
-              excludeSemantics: true,
-              child: TextField(
-                readOnly: true,
-                onTap: () => _openSearch(context),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: strings.searchHint,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ),
+            const SearchBoxButton(),
+            const SizedBox(height: 8),
             // SCR-MC-03: the location chip with the search bar (ST-024).
             const LocationChip(),
             const RecentSearchesSection(),
@@ -65,9 +45,6 @@ class CustomerHomeScreen extends ConsumerWidget {
       ),
     );
   }
-
-  static void _openSearch(BuildContext context) =>
-      Navigator.restorablePush(context, SearchScreen.route);
 }
 
 /// The cluster shortcuts with "All categories" last. "All categories" stays reachable while the
@@ -117,8 +94,8 @@ class _Shortcuts extends ConsumerWidget {
 
 typedef _Shortcut = ({String label, VoidCallback onPressed});
 
-/// Two buttons a row, each named by its cluster and growing with its text, so long Kannada names
-/// and large font sizes wrap instead of clipping (NFR-11.1: 48 dp targets).
+/// Two buttons a row, or one for large letters, each named by its cluster and growing with its
+/// text, so long names wrap instead of clipping (NFR-11.1: 48 dp targets).
 class _ShortcutGrid extends StatelessWidget {
   const _ShortcutGrid({required this.tiles});
 
@@ -130,7 +107,9 @@ class _ShortcutGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth - _gap) / 2;
+        final width = hasRoomBeside(context)
+            ? (constraints.maxWidth - _gap) / 2
+            : constraints.maxWidth;
         return Wrap(
           spacing: _gap,
           runSpacing: _gap,
@@ -138,8 +117,8 @@ class _ShortcutGrid extends StatelessWidget {
             for (final tile in tiles)
               SizedBox(
                 width: width,
-                child: FilledButton.tonal(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
                   onPressed: tile.onPressed,
                   child: Text(tile.label, textAlign: TextAlign.center),
                 ),

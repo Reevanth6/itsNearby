@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 8 and later: the launcher crops the saffron background to its own shape; the steps stay
-     inside the safe zone (Docs/marketing/brand/icon-android-foreground.svg, DEC-029). -->
+<!-- Android 8 and later: the launcher crops the white background to its own shape; the pin stays
+     inside the safe zone (Docs/marketing/brand/render-icons.cjs, DEC-081). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background"/>
     <foreground android:drawable="@mipmap/ic_launcher_foreground"/>

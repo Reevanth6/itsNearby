@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/features/customer/results/filter_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -243,7 +244,7 @@ void main() {
     expect(_asked(app).containsKey('q'), isFalse);
     expect(_asked(app).containsKey('verifiedOnly'), isFalse);
     expect(_asked(app)['lat'], app.searches.first.queryParameters['lat']);
-    expect(find.widgetWithText(AppBar, 'Plumbing'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Plumbing'), findsOneWidget);
     expect(find.byType(InputChip), findsNothing);
   });
 

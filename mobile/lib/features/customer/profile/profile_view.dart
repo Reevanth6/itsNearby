@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../report/report_screen.dart';
@@ -26,7 +28,7 @@ class ProfileView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(names.name, style: theme.textTheme.headlineSmall),
+        PageTitle(names.name),
         if (names.businessName != names.name) Text(names.businessName),
         if (branch.categories.isNotEmpty)
           Text(
@@ -34,12 +36,19 @@ class ProfileView extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         if (branch.isVerifiedProvider)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Chip(label: Text(strings.trustVerifiedProvider)),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StateLabel(
+                strings.trustVerifiedProvider,
+                tone: LabelTone.verified,
+                icon: Icons.check,
+              ),
+            ),
           ),
         _ClosedBanner(status: branch.operationalStatus),
-        if (branch.isUnmanaged) _Notice(text: strings.profileUnmanagedNotice),
+        if (branch.isUnmanaged) _Notice(text: strings.profileUnmanagedNotice(strings.appName)),
         const SizedBox(height: 8),
         Semantics(
           liveRegion: true,

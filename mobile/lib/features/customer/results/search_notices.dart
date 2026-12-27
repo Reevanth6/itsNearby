@@ -51,7 +51,7 @@ class SearchNotices extends StatelessWidget {
       if (isExpanded && hasCards)
         NoticeText(strings.resultsExpanded('${summary.radiusKm}'), isError: false),
       if (notices.contains(SearchNotice.outsideCoverage))
-        NoticeText(strings.locationOutside, isError: false),
+        NoticeText(strings.locationOutside(strings.appName), isError: false),
       // UX-ST-10.
       if (notices.contains(SearchNotice.thirdPartyUnavailable))
         NoticeText(strings.resultsThirdParty, isError: false),

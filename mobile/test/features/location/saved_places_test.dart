@@ -35,7 +35,7 @@ Future<void> _save(LocationApp app, String label, [String name = '']) async {
     ),
   );
   if (label == 'Other') await app.tester.enterText(_nameField, name);
-  await app.tap(find.widgetWithText(FilledButton, 'Save place'));
+  await app.tap(find.widgetWithText(OutlinedButton, 'Save place'));
 }
 
 List<SavedPlace> _others(int count) => [
@@ -92,7 +92,7 @@ void main() {
     expect(app.store.writes, isEmpty);
 
     await app.tester.enterText(_nameField, '  Gym ');
-    await app.tap(find.widgetWithText(FilledButton, 'Save place'));
+    await app.tap(find.widgetWithText(OutlinedButton, 'Save place'));
 
     expect(app.kept.savedPlaces.single.name.customName, 'Gym');
     expect(find.text('Saved “Gym”.'), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
     );
     await app.openPicker();
 
-    await app.tap(find.widgetWithText(FilledButton, app.strings.locationSave));
+    await app.tap(find.widgetWithText(OutlinedButton, app.strings.locationSave));
 
     expect(find.text(app.strings.locationSavedPlace(app.strings.locationHome)), findsOneWidget);
   });

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/state_label.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../profile/branch_profile_screen.dart';
@@ -55,7 +56,7 @@ class ResultCardView extends StatelessWidget {
     final rating = card.rating;
     final ratingLine = rating == null
         ? null
-        : strings.cardRating(rating.average.toStringAsFixed(1), rating.count);
+        : strings.cardRating(strings.appName, rating.average.toStringAsFixed(1), rating.count);
 
     void openProfile() =>
         Navigator.of(context).restorablePush(BranchProfileScreen.route, arguments: card.branchId);
@@ -119,7 +120,9 @@ class ResultCardView extends StatelessWidget {
                           child: Wrap(
                             spacing: 6,
                             runSpacing: 6,
-                            children: [for (final label in labels) Chip(label: Text(label))],
+                            children: [
+                              for (final label in labels) StateLabel(label, tone: LabelTone.plain),
+                            ],
                           ),
                         ),
                     ],

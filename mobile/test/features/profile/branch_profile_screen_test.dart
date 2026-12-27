@@ -243,9 +243,7 @@ void main() {
       await openWith(tester, {...live('AVAILABLE'), 'managementStatus': 'UNMANAGED'});
 
       expect(
-        find.text(
-          "This business isn't currently managed on itsNearby. Details may be out of date.",
-        ),
+        find.text("This business isn't currently managed on StepNear. Details may be out of date."),
         findsOneWidget,
       );
       expect(find.text('Available now'), findsNothing);

@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
 import 'package:itsnearby/features/customer/category_list_screen.dart';
+import 'package:itsnearby/features/customer/search/search_box_button.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,8 +27,9 @@ void _recover(FakeHttpAdapter adapter) {
 
 /// The home's tiles, in the order shown.
 List<String> _tiles(WidgetTester tester) => [
-  for (final button in tester.widgetList<FilledButton>(find.byType(FilledButton)))
-    (button.child! as Text).data!,
+  for (final button in tester.widgetList<OutlinedButton>(find.byType(OutlinedButton)))
+    // The area button, above them, has an arrow beside its text.
+    if (button.child case Text(:final data?)) data,
 ];
 
 /// The home's shortcut requests; the location chip asks the API too (LOC-01.7).
@@ -48,14 +51,42 @@ void main() {
 
     await pumpApp(tester, container);
 
-    expect(find.widgetWithText(TextField, 'Search a product, service or shop'), findsOneWidget);
+    expect(
+      find.widgetWithText(SearchBoxButton, 'Search a product, service or shop'),
+      findsOneWidget,
+    );
     expect(find.text('Browse categories'), findsOneWidget);
     expect(_tiles(tester), ['Home services', 'Appliance repair', 'All categories']);
     expect(_shortcutRequests(adapter).single.queryParameters, {'lang': 'en', 'shortcuts': 'true'});
     // NFR-11.1: every tile is at least 48 dp tall.
-    for (final tile in tester.widgetList<FilledButton>(find.byType(FilledButton))) {
+    for (final tile in tester.widgetList<OutlinedButton>(find.byType(OutlinedButton))) {
       expect(tester.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
     }
+  });
+
+  testWidgets('with letters twice the size each tile has the whole row (WCAG 1.4.4)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final adapter = FakeHttpAdapter(
+      body: {
+        'items': [_homeServices, _applianceRepair],
+      },
+    );
+    final container = testContainer(adapter);
+    addTearDown(container.dispose);
+    Rect tile(String name) => tester.getRect(find.widgetWithText(OutlinedButton, name));
+
+    await pumpApp(tester, container);
+    expect(tile('Home services').top, tile('Appliance repair').top);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    expect(tile('Home services').width, 360 - 2 * 16);
+    expect(tile('Appliance repair').top, greaterThan(tile('Home services').bottom));
   });
 
   testWidgets('a shortcut opens its cluster\'s categories', (tester) async {
@@ -68,11 +99,11 @@ void main() {
     addTearDown(container.dispose);
     await pumpApp(tester, container);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Home services'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Home services'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CategoryListScreen), findsOneWidget);
-    expect(find.widgetWithText(AppBar, 'Home services'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Home services'), findsOneWidget);
     expect(adapter.requests.last.queryParameters, {'lang': 'en', 'cluster': 'HOME_SERVICES'});
   });
 
@@ -81,7 +112,7 @@ void main() {
     addTearDown(container.dispose);
     await pumpApp(tester, container);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'All categories'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'All categories'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AllCategoriesScreen), findsOneWidget);

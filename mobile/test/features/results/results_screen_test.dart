@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/core/search/search_api.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
 import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
@@ -85,7 +86,7 @@ void main() {
     expect(find.text('Philips · Lighting'), findsOneWidget);
     expect(find.text('₹1,50,000 · Confirmed 2 days ago', findRichText: true), findsOneWidget);
     expect(find.text('In stock · Confirmed 3 hours ago', findRichText: true), findsOneWidget);
-    expect(find.text('4.3 out of 5, itsNearby reviews: 12'), findsOneWidget);
+    expect(find.text('4.3 out of 5, StepNear reviews: 12'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -192,7 +193,7 @@ void main() {
     for (final notice in [
       'Near Jayanagar, from your search',
       'Showing results within 20 km — few matches nearby',
-      'itsNearby currently covers Bengaluru.',
+      'StepNear currently covers Bengaluru.',
       'Some nearby businesses may be missing.',
       'Did you mean Plumbing?',
     ]) {
@@ -319,7 +320,7 @@ void main() {
     await tester.tap(find.text('Plumbing'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, 'Plumbing'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Plumbing'), findsOneWidget);
     expect(app.searches.single.queryParameters, containsPair('categoryId', 'cat-7'));
     expect(app.searches.single.queryParameters.containsKey('q'), isFalse);
   });

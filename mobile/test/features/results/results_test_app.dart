@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/location/location.dart';
 import 'package:itsnearby/core/search/last_results.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/core/session_store.dart';
 import 'package:itsnearby/features/customer/location/locality_search.dart';
 import 'package:itsnearby/features/customer/results/result_card_view.dart';
+import 'package:itsnearby/features/customer/search/search_box_button.dart';
+import 'package:itsnearby/features/customer/search/search_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
@@ -78,12 +81,13 @@ class ResultsApp {
   final FakeIdentityApi identity;
   final ProviderContainer container;
 
-  /// The home, with [lastUsed] as the area (Koramangala unless null), signed in when
+  /// The home, with [area] as the last used (Koramangala unless given), signed in when
   /// [signedInAs] names a refresh token, and searches answered by [answer].
   static Future<ResultsApp> open(
     WidgetTester tester, {
     required FutureOr<Object?> Function(RequestOptions request) answer,
     bool hasArea = true,
+    Choice? area,
     String? signedInAs,
     SessionStore? sessionStore,
     FutureOr<Object?> approximate = const {'locality': null, 'attribution': null},
@@ -104,7 +108,9 @@ class ResultsApp {
     final container = testContainer(
       adapter,
       store: sessionStore ?? FakeSessionStore(refreshToken: signedInAs),
-      locationStore: FakeLocationStore(kept: hasArea ? keptLocation(lastUsed: koramangala) : null),
+      locationStore: FakeLocationStore(
+        kept: hasArea ? keptLocation(lastUsed: area ?? koramangala) : null,
+      ),
       lastResultsStore: lastResultsStore,
       clock: now,
     );
@@ -113,10 +119,13 @@ class ResultsApp {
     return ResultsApp._(tester, adapter, identity, container);
   }
 
-  /// Types [text] in the search screen and searches it.
+  /// Types [text] in the search screen, opened from the page's search box unless it is there
+  /// already, and searches it.
   Future<void> search(String text) async {
-    await tester.tap(find.byType(TextField));
-    await tester.pumpAndSettle();
+    if (find.byType(SearchScreen).evaluate().isEmpty) {
+      await tester.tap(find.byType(SearchBoxButton));
+      await tester.pumpAndSettle();
+    }
     await tester.enterText(find.byType(TextField), text);
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await settle();

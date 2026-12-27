@@ -64,7 +64,20 @@ data, and leave out what the pages already do (states, errors, focus, consent ve
 5. The owner's Today screen, opening hours and the claim steps (ST-097a).
 6. The staff console takes the foundation; its layout changes only where the owner's screens show it.
 
-Android follows before its own launch (the pilot is web only, DEC-071).
+Android follows before its own launch (the pilot is web only, DEC-071). It has its own slices (DEC-095):
+
+- **A1, foundation:** the tokens and Inter (`mobile/lib/core/look/`), the logo on every customer page, the launcher icon, the
+  name from one string, and the search page's header: Back, the logo, the area; the search box; the distances and Filters.
+- **With ST-066's products and services:** the search card, the shop's page and the item's page, as drawn for that story.
+- **Later:** the home, sign-in, and the owner's screens.
+
+What the app does differently from the web, and why:
+
+| On Android | Why |
+|---|---|
+| "last used" stands under the area's name, beside the logo; a longer text goes under the bar | LOC-01.8 wants it said, and both don't fit in a line on a phone 360 dp wide |
+| "Filters" stays in view at the end of the distances, which scroll | Drawn after "20 km", it would be off the screen on a small phone |
+| With letters over 1.3 times the usual size, the search page's header scrolls away with the results, and what stands side by side gets a line each | At twice the size the header would take half of the screen |
 
 ## 5. Open
 

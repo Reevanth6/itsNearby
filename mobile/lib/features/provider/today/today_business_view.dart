@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
 import '../../../core/browser.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/shop_report.dart';
 import '../../../core/provider/web_pages.dart';
@@ -205,9 +206,10 @@ class _RoleChip extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Chip(
-        avatar: const Icon(Icons.badge_outlined),
-        label: Text(strings.mpShellRole(roleLabel(strings, role))),
+      child: StateLabel(
+        strings.mpShellRole(roleLabel(strings, role)),
+        tone: LabelTone.plain,
+        icon: Icons.badge_outlined,
       ),
     );
   }

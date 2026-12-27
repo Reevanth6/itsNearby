@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/header_panel.dart';
 import '../../../core/search/search_suggestions.dart';
 import '../../../core/utf16_length_limiting_formatter.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -14,24 +16,28 @@ import 'suggestion_list.dart';
 // The engine finds the static route builder through its class, so both are marked.
 @pragma('vm:entry-point')
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.initialText = ''});
+
+  /// What was searched for on the page it is opened from, to change; empty on the home.
+  final String initialText;
 
   /// Pushed with `Navigator.restorablePush`, so Android can bring it back after ending the app
-  /// (SRCH-06.1, ST-036 design §13).
+  /// (SRCH-06.1, ST-036 design §13). [arguments] is the text to start with, if any.
   @pragma('vm:entry-point')
-  static Route<void> route(BuildContext context, Object? arguments) =>
-      MaterialPageRoute(builder: (_) => const SearchScreen());
+  static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    builder: (_) => SearchScreen(initialText: arguments is String ? arguments : ''),
+  );
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends ConsumerState<SearchScreen> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialText);
   Timer? _delay;
 
   /// The text suggestions were asked for, once typing paused.
-  var _asked = '';
+  late var _asked = widget.initialText;
 
   @override
   void dispose() {
@@ -69,27 +75,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final strings = AppLocalizations.of(context);
     final typed = _controller.text.trim();
     return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: _controller,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          // The API counts UTF-16 code units, not characters (API-20.1).
-          inputFormatters: const [Utf16LengthLimitingTextInputFormatter(maxSearchQueryLength)],
-          decoration: InputDecoration(hintText: strings.searchHint, border: InputBorder.none),
-          onChanged: _onChanged,
-          onSubmitted: _search,
-        ),
-        actions: [
-          if (typed.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              tooltip: strings.searchClearText,
-              onPressed: _clearText,
+      appBar: const BrandBar(),
+      body: Column(
+        children: [
+          HeaderPanel(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: TextField(
+                controller: _controller,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                // The API counts UTF-16 code units, not characters (API-20.1).
+                inputFormatters: const [
+                  Utf16LengthLimitingTextInputFormatter(maxSearchQueryLength),
+                ],
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: strings.searchHint,
+                  suffixIcon: typed.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          tooltip: strings.searchClearText,
+                          onPressed: _clearText,
+                        ),
+                ),
+                onChanged: _onChanged,
+                onSubmitted: _search,
+              ),
             ),
+          ),
+          Expanded(
+            child: SuggestionList(typed: typed, asked: _asked, onChoose: _search),
+          ),
         ],
       ),
-      body: SuggestionList(typed: typed, asked: _asked, onChoose: _search),
     );
   }
 }
