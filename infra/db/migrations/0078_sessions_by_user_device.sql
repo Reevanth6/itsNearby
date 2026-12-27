@@ -7,4 +7,5 @@
 -- holds real sessions before launch. An environment that already has many builds it in a quiet hour, or by hand
 -- with CREATE INDEX CONCURRENTLY under the same name before this file runs (it is then skipped as existing: the
 -- statement below is IF NOT EXISTS).
-CREATE INDEX IF NOT EXISTS ix_sessions_user_device ON identity.sessions (user_id, device_id) WHERE device_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_sessions_user_device ON identity.sessions (user_id, device_id)
+  WHERE device_id IS NOT NULL;
