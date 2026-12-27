@@ -296,55 +296,6 @@ describe("API problems (03 §4.2)", () => {
   });
 });
 
-describe("required consents (ID-02.0, API-10.9)", () => {
-  it("records only the required types the account is missing, for the current versions", async () => {
-    await signIn("access-1");
-    fetchMock
-      .mockResolvedValueOnce(
-        json(200, {
-          consents: [],
-          missing: ["TERMS", "AGE_18_PLUS", "MARKETING"],
-          currentVersions: { TERMS: "2026-11", PRIVACY: "2026-10", AGE_18_PLUS: "2026-11" },
-        }),
-      )
-      .mockResolvedValueOnce(json(200, {}));
-
-    await auth.recordRequiredConsents();
-
-    expect(requestAt(1).url).toBe(`${API}/v1/me/consents`);
-    expect(requestAt(1).init.method).toBe("GET");
-    expect(headersAt(1)).toEqual({ Authorization: "Bearer access-1" });
-    expect(requestAt(2).init.method).toBe("PUT");
-    expect(headersAt(2)).toEqual({
-      Authorization: "Bearer access-1",
-      "Content-Type": "application/json",
-    });
-    expect(bodyAt(2)).toEqual({
-      consents: [
-        { type: "TERMS", granted: true, policyVersion: "2026-11" },
-        { type: "AGE_18_PLUS", granted: true, policyVersion: "2026-11" },
-      ],
-    });
-  });
-
-  it("adds nothing for a returning user who already accepted the current versions", async () => {
-    await signIn();
-    fetchMock.mockResolvedValueOnce(json(200, { consents: [], missing: [], currentVersions: {} }));
-
-    await auth.recordRequiredConsents();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("refuses when there is no session", async () => {
-    fetchMock.mockResolvedValueOnce(problem(401, "unauthenticated"));
-
-    await expect(auth.recordRequiredConsents()).rejects.toEqual(
-      expect.objectContaining({ status: 401, code: "unauthenticated" }),
-    );
-  });
-});
-
 describe("signed-in calls (API-30.7, ST-033)", () => {
   it("sends a GET and a DELETE with the access token and no body", async () => {
     await signIn("access-1");
@@ -394,6 +345,28 @@ describe("signed-in calls (API-30.7, ST-033)", () => {
     fetchMock.mockResolvedValueOnce(problem(422, "invalid_state_transition"));
     await expect(auth.sendWithSession("/v1/x", "PUT", {})).rejects.toThrow();
     expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it("notes whom the API refused for missing consents, whatever the call (BUG-038)", async () => {
+    await signIn();
+    // The module this session's calls tell: each test has its own (resetModules).
+    const { consentsGiven, useMissingConsents } = await import("./missing-consents");
+    const { result } = renderHook(() => useMissingConsents());
+    const refused = async (code: string, send: () => Promise<unknown>) => {
+      fetchMock.mockResolvedValueOnce(problem(403, code));
+      await act(() => expect(send()).rejects.toMatchObject({ status: 403, code }));
+      return result.current.userId;
+    };
+
+    expect(await refused("forbidden", () => auth.getWithSession("/v1/x"))).toBeUndefined();
+    for (const [send, timesToReadAgain] of [
+      [() => auth.sendWithSession("/v1/x", "PUT", {}), 0],
+      [() => auth.getWithSession("/v1/x"), 1],
+    ] as const) {
+      expect(await refused("consent_required", send)).toBe(user.id);
+      act(consentsGiven);
+      expect(result.current).toEqual({ userId: undefined, timesToReadAgain });
+    }
   });
 
   it("refuses with 401 unauthenticated when there is no session", async () => {

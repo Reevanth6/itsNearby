@@ -180,6 +180,7 @@ describe("grievanceRefusalOf", () => {
     [403, FACTOR_REQUIRED, "factor-required"],
     [403, "conflict_of_interest", "conflict-of-interest"],
     [403, "forbidden", "forbidden"],
+    [403, "consent_required", "unavailable"], // BUG-038
     [404, "not_found", "not-found"],
     [409, "grievance_assigned_to_other", "held-by-other"],
     [409, "grievance_not_held", "take-first"],

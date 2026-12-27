@@ -54,6 +54,13 @@ export class ScriptedApi {
   private hasCookie = false;
   readonly calls: Call[] = [];
   private readonly overrides = new Map<string, (call: Call) => Reply>();
+  private gated: string | null = null;
+
+  /** DEC-006: calls to these paths are refused until the consents are put. */
+  needingConsents(pathPrefix: string): this {
+    this.gated = pathPrefix;
+    return this;
+  }
 
   on(endpoint: string, reply: (call: Call) => Reply): this {
     this.overrides.set(endpoint, reply);
@@ -70,7 +77,7 @@ export class ScriptedApi {
       if (request.method() === "OPTIONS")
         return route.fulfill({ status: 204, headers: corsHeaders });
       const call = await this.record(request);
-      const reply = (this.overrides.get(`${call.method} ${call.path}`) ?? this.reply)(call);
+      const reply = this.answerTo(call);
       if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
       if (reply.isLost) return route.abort("failed");
       await route.fulfill({
@@ -79,6 +86,13 @@ export class ScriptedApi {
         body: reply.body === undefined ? "" : JSON.stringify(reply.body),
       });
     });
+  }
+
+  private answerTo(call: Call): Reply {
+    if (`${call.method} ${call.path}` === "PUT /v1/me/consents") this.gated = null;
+    if (this.gated !== null && call.path.startsWith(this.gated))
+      return { status: 403, body: { status: 403, code: "consent_required" } };
+    return (this.overrides.get(`${call.method} ${call.path}`) ?? this.reply)(call);
   }
 
   /** The default answers, with the refresh cookie a good code sets and a sign-out takes away. */

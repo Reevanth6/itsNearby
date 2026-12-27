@@ -5,6 +5,7 @@ import { NOT_ALLOWED_CODE } from "@/lib/branch-hours-api";
 import type { BranchRefusal } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
+import { isConsentsFirst } from "@/lib/missing-consents";
 import { useProviderLocale } from "../ProviderLocale";
 import { SignInLink } from "../ProviderRefusalNotice";
 import { locationRefusalLine } from "./branch-form";
@@ -22,6 +23,7 @@ export function BranchRefusalLine({
   const { locale } = useProviderLocale();
   const pathname = usePathname();
   if (refusal === null) return null;
+  if (isConsentsFirst(refusal)) return <p role="alert">{t(locale, "account.terms.tryAgain")}</p>;
   const line = locationRefusalLine(refusal, locale);
   if (line !== null) return <p role="alert">{line}</p>;
   switch (refusal.status) {

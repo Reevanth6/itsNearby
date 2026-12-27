@@ -6,6 +6,7 @@ import {
   sendWithSession,
 } from "@/lib/auth";
 import { reportUnreadable } from "@/lib/faults/unreadable";
+import { CONSENTS_FIRST, isConsentRequired } from "@/lib/missing-consents";
 import { isNumber, isObject, isText, isTextOrNull } from "@/lib/shape";
 
 // A branch's reads and writes for the provider pages (ST-053 slice c1; design §33.2, §33.10;
@@ -212,6 +213,7 @@ export function branchRefusalOf(error: unknown): BranchRefusal {
     case 401:
       return { status: "signed-out" };
     case 403:
+      return isConsentRequired(error) ? CONSENTS_FIRST : { status: "not-found" };
     case 404:
       return { status: "not-found" };
     case 409:

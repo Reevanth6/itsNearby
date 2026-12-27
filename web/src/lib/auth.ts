@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { call, type CallOptions } from "@/lib/api-call";
 import { ApiError } from "@/lib/api-problem";
 import { deviceId, rememberSignedIn, signedInBefore } from "@/lib/auth-storage";
+import { notingMissingConsents } from "@/lib/missing-consents";
 import { oneTabAtATime } from "@/lib/one-tab";
 import {
   dropUnstoredNote,
@@ -44,9 +45,6 @@ export { ApiError, type FieldProblem } from "@/lib/api-problem";
 export { deviceHeader } from "@/lib/auth-storage";
 export { resendChallenge, startChallenge, type Challenge } from "@/lib/sign-in-codes";
 export { onStateRefusal } from "@/lib/state-refusal";
-
-/** The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in form collects them. */
-const REQUIRED_CONSENTS = ["TERMS", "PRIVACY", "AGE_18_PLUS"] as const;
 
 const CHANNEL_NAME = "itsnearby-auth";
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
@@ -155,11 +153,13 @@ async function withToken(
   if (guard !== undefined && session.user?.id !== guard.userId) {
     throw new ApiError(401, "unauthenticated", null);
   }
-  return call(path, {
-    signal: guard?.signal,
-    ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
-  });
+  const send = () =>
+    call(path, {
+      signal: guard?.signal,
+      ...options,
+      headers: { ...options.headers, Authorization: `Bearer ${token}` },
+    });
+  return notingMissingConsents(session.user?.id, options.method === "GET", send);
 }
 
 /** A signed-in GET; an ApiError as for every call, 401 `unauthenticated` when signed out. */
@@ -224,30 +224,6 @@ export async function verifyCode(challengeId: string, code: string): Promise<voi
     settleSignOut("this");
     adoptEverywhere(next, true);
     showSignOutNote();
-  });
-}
-
-/**
- * API-10.9: record the consents the user just ticked, for the policy versions in force, but only
- * those the account is missing (a returning user on the current versions adds no rows).
- */
-export async function recordRequiredConsents(): Promise<void> {
-  const response = await withToken("/v1/me/consents", { method: "GET" });
-  const current = (await response.json()) as {
-    missing: string[];
-    currentVersions: Record<string, string>;
-  };
-  const missing = REQUIRED_CONSENTS.filter((type) => current.missing.includes(type));
-  if (missing.length === 0) return;
-  await withToken("/v1/me/consents", {
-    method: "PUT",
-    body: {
-      consents: missing.map((type) => ({
-        type,
-        granted: true,
-        policyVersion: current.currentVersions[type],
-      })),
-    },
   });
 }
 

@@ -1713,3 +1713,9 @@ developer got wrong, and the check that would have caught it.
 - **What waits is tried again by an event, not by every call that finds it waiting.** Check: in the waiting state, make the call
   several times and count the requests, and the messages to other tabs. *(architect hook, DEC-097, 2026-12-27: each call of a
   signed-out page asked the API again and made every open tab ask too)*
+- **A refusal that any call can get is handled where every call passes.** Check: for a rule that covers all endpoints (consents, a
+  second factor, a limit), grep its error code in each client; a client that handles it page by page, or not at all, isn't
+  finished. *(BUG-038, 2026-12-27: the web's owner pages read `consent_required` as "we can't find this page")*
+- **A page that says "wait" has a way out.** Check: for each state that waits for work of ours, a test in which the work never
+  comes shows what the person can do next. *(BUG-036 reopened, 2026-12-27: the API took the request again, and the page had
+  no button for it)*

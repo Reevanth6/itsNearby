@@ -12,6 +12,7 @@ export type RequestKind = "DATA_EXPORT" | "ACCOUNT_DELETION";
 export type AccountRequest = {
   kind: string;
   status: string;
+  requestedAt: string;
   fileId: string | null;
   readyUntil: string | null;
 };
@@ -51,15 +52,18 @@ export async function closingBusinesses(): Promise<ClosingBusiness[]> {
   return itemsOf(await response.json(), "businesses", isClosingBusiness);
 }
 
+/** What the list may show from before: an old file, or the request that this one repeats. */
+type AskedBefore = { oldFileId?: string; isRepeat?: boolean };
+
 /**
  * POST /v1/me/deletion-requests with a code's token. When the answer is lost on the way, the list
- * says whether the request arrived; for a deletion, so does an account that is no longer there.
- * `oldFileId` is a file that was here before, which the list may still show.
+ * says whether the request arrived; for a deletion, so does an account that is no longer there. Of
+ * a repeat the list says nothing: the request was in it already.
  */
 export async function askFor(
   kind: RequestKind,
   stepUpToken: string,
-  oldFileId: string | null = null,
+  { oldFileId, isRepeat = false }: AskedBefore = {},
 ): Promise<void> {
   try {
     await sendWithSession(
@@ -69,7 +73,7 @@ export async function askFor(
       { "Idempotency-Key": randomId(), "X-Step-Up-Token": stepUpToken },
     );
   } catch (error) {
-    if (!isLost(error) || !(await hasArrived(kind, oldFileId))) throw error;
+    if (!isLost(error) || isRepeat || !(await hasArrived(kind, oldFileId))) throw error;
   }
 }
 
@@ -91,7 +95,7 @@ export async function downloadFile(fileId: string, stepUpToken?: string): Promis
   setTimeout(() => URL.revokeObjectURL(address), ADDRESS_KEPT_MS);
 }
 
-async function hasArrived(kind: RequestKind, oldFileId: string | null): Promise<boolean> {
+async function hasArrived(kind: RequestKind, oldFileId?: string): Promise<boolean> {
   try {
     const requests = await accountRequests();
     return requests.some(
@@ -119,6 +123,7 @@ function isAccountRequest(value: unknown): value is AccountRequest {
     isObject(value) &&
     isText(value.kind) &&
     isText(value.status) &&
+    isText(value.requestedAt) &&
     isTextOrNull(value.fileId) &&
     isTextOrNull(value.readyUntil)
   );

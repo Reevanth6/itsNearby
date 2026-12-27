@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { tp } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
+import { isConsentsFirst } from "@/lib/missing-consents";
 import type { ProviderRefusal } from "@/lib/provider-api";
 import { useProviderLocale } from "./ProviderLocale";
 import { SignInLink } from "./ProviderRefusalNotice";
@@ -25,6 +26,7 @@ export function SaveRefusal({
   const { locale } = useProviderLocale();
   const pathname = usePathname();
   if (refusal === null) return null;
+  if (isConsentsFirst(refusal)) return <p role="alert">{t(locale, "account.terms.tryAgain")}</p>;
   switch (refusal.status) {
     case "invalid":
       // A 400 without errors[] names no field, so it is said here rather than dropped.
