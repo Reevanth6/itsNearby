@@ -508,6 +508,19 @@ itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
 
+**A phone's sign-in codes are counted in three lanes** (`OtpLimits`, DEC-096, security scan SR-01, 2026-12-27)
+- The per-phone limits (5 sends an hour, 10 a day, the 1 h block after 3 locked challenges) are counted apart for:
+  codes asked from a session (any purpose but `LOGIN`), `LOGIN` codes from a device that has a session row for that
+  phone's account, and every other `LOGIN` code. Each lane has the whole allowance. A stranger who knows a number
+  only reaches the last one.
+- "A device that has signed in" is `identity.sessions.device_id`, which comes from the verify request's body; the
+  code request's device is its `X-Device-Id` header. A client must send the same id in both (the web and the app
+  do), or a returning person is counted with strangers.
+- In a test, `AuthTestHost.VerifyAsync` signs every person in as `device-1`, and a device's own sends are limited
+  to 10 an hour whatever the number: a test about the owner's device signs in with a device id of its own
+  (`OtpLaneTests.SignInOnOwnersDeviceAsync`).
+- The limits per IP and per device, the DEC-005 pause and the day's cap are not split by lane.
+
 **Small rules from the security scan's low findings** (2026-12-26)
 - A wrong staff authenticator code short of a lock writes a `STAFF_FACTOR_CODE_REFUSED` security audit row with the
   count so far; the fifth writes `STAFF_FACTOR_LOCKED` instead. A test that lists a factor's audit rows sees them.

@@ -42,7 +42,8 @@ public sealed class OtpChallengeService(
             challenge = new NewChallenge(ids.NewId(), phone.Value, valid.Purpose, valid.StepUpPurpose,
                 SecretHasher.NewOtpCode(), valid.Channel, LimitedIpHashOf(origin), origin.DeviceId, now,
                 now.AddSeconds(options.CodeTtlSeconds));
-            var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId);
+            var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId,
+                challenge.Purpose);
             await OtpLimits.LockAsync(scope, subjects, ct);
             var refusal = await limits.RefusalAsync<ChallengeCreated>(scope, subjects, ct);
             if (refusal is not null) return refusal;
@@ -121,7 +122,7 @@ public sealed class OtpChallengeService(
         var nextSendAt = challenge.LastSentAt.AddSeconds(options.ResendIntervalSeconds);
         if (nextSendAt > now) return Outcome<ChallengeResent>.RateLimited(SecondsUntil(nextSendAt, now));
 
-        var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId);
+        var subjects = new LimitSubjects(challenge.Phone, challenge.IpHash, challenge.DeviceId, challenge.Purpose);
         await OtpLimits.LockAsync(scope, subjects, ct);
         return await limits.RefusalAsync<ChallengeResent>(scope, subjects, ct);
     }
@@ -150,7 +151,7 @@ public sealed class OtpChallengeService(
     private static Task<ResendableChallenge?> FindForResendAsync(DbScope scope, Guid challengeId,
         CancellationToken ct) =>
         scope.Connection.QuerySingleOrDefaultAsync<ResendableChallenge>(new CommandDefinition("""
-            SELECT id, phone_e164 AS phone, channel, status, resend_count AS resendCount, ip_hash AS ipHash,
+            SELECT id, phone_e164 AS phone, purpose, channel, status, resend_count AS resendCount, ip_hash AS ipHash,
                    device_id AS deviceId, expires_at AS expiresAtUtc, last_sent_at AS lastSentAtUtc
             FROM identity.otp_challenges WHERE id = @challengeId FOR UPDATE
             """, new { challengeId }, scope.Transaction, cancellationToken: ct));
@@ -210,8 +211,8 @@ public sealed class OtpChallengeService(
         string Channel, byte[]? IpHash, string? DeviceId, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
 
     // Npgsql reads timestamptz as UTC DateTime; Dapper's constructor mapping needs the exact type.
-    private sealed record ResendableChallenge(Guid Id, string Phone, string Channel, string Status, short ResendCount,
-        byte[]? IpHash, string? DeviceId, DateTime ExpiresAtUtc, DateTime LastSentAtUtc)
+    private sealed record ResendableChallenge(Guid Id, string Phone, string Purpose, string Channel, string Status,
+        short ResendCount, byte[]? IpHash, string? DeviceId, DateTime ExpiresAtUtc, DateTime LastSentAtUtc)
     {
         public DateTimeOffset ExpiresAt => new(ExpiresAtUtc, TimeSpan.Zero);
         public DateTimeOffset LastSentAt => new(LastSentAtUtc, TimeSpan.Zero);
