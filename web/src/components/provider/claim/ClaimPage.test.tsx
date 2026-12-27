@@ -541,7 +541,7 @@ describe("decided and closed", () => {
   });
 
   it.each([
-    ["EXPIRED", "Closed – not sent in time", false],
+    ["EXPIRED", "Closed – we didn't hear from you in time", false],
     ["REVOKED", "Verification withdrawn", true],
   ])("%s says so and offers a new claim", async (status, line, hasSupport) => {
     await renderPage(aClaim({ status }));

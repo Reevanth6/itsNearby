@@ -136,7 +136,7 @@ describe("the verification of a new owner's business", () => {
   });
 
   it.each([
-    ["EXPIRED", "Closed – not sent in time"],
+    ["EXPIRED", "Closed – we didn't hear from you in time"],
     ["WITHDRAWN", "Not submitted for verification yet."],
     ["LATER_STATE", "Not submitted for verification yet."],
   ])("after a claim that is %s, says %s and offers to start", async (status, says) => {

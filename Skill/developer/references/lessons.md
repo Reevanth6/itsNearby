@@ -1737,3 +1737,8 @@ developer got wrong, and the check that would have caught it.
   break-checks had tried two of the three)*
 - **A job in one transaction stops before its lease does.** Check: for each job that loops, name what ends it in time, as a run past the lease is
   rolled back and starts again with the same load. *(same review, C-6)*
+- **A job that serves many people in one transaction gives each a savepoint.** Check: a test with one row that the database refuses, first in the
+  order, and another person's work that is still done. *(architect hook, ST-116, 2026-12-27: one refused note would have undone every day's
+  deletions, for everybody)*
+- **The text of a state fits every way into it.** Check: when a state gets a new way in, read its text for each of them. *(architect hook, ST-116:
+  "not sent in time" fitted the new way and no longer the old one)*

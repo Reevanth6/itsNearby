@@ -68,7 +68,8 @@ gauges and the data file:
    keep-until worked out on the locked row (the date of step 1 only finds who is due). A claimant who is busy is left for the
    next day (BUG-022).
 3. Rounds repeat until nothing is due, so one account with thousands of claims takes its turn and can't hold up the others. None
-   starts later than 2 minutes into the run: one that outlived its 5-minute lease would be rolled back whole.
+   starts later than 2 minutes into the run: one that outlived its 5-minute lease would be rolled back whole. Each turn stands
+   alone (a savepoint): a note that the guard refuses undoes that claimant's turn and is told in the log, not everybody's.
 
 The words' part is its own class, `ClaimWordsPurge`. Its order matters to the guard of §6: first `words_deleted_at` and the
 claim's two notes on the locked claims, then, in statements of their own, the appeals, the replies and the case's notes. One

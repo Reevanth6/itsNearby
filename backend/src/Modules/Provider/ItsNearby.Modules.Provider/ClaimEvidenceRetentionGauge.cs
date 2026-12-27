@@ -61,8 +61,7 @@ public sealed class ClaimEvidenceRetentionGauge(ClaimReviewOptions review) : IDa
                  AND claim.closed_at IS NOT NULL) AS undated,
               (SELECT coalesce(greatest(extract(epoch FROM
                         @now - min(oldest.closed_at + make_interval(days => period.days))), 0), 0)::float8
-               FROM (VALUES ('REJECTED', @rejectedDays), ('APPROVED', @approvedDays), ('REVOKED', @approvedDays),
-                            ('WITHDRAWN', @closedDays), ('EXPIRED', @closedDays)) AS period(status, days)
+               FROM {ClaimRetention.PeriodsSql}
                CROSS JOIN LATERAL (
                  SELECT claim.closed_at FROM provider.claims claim
                  WHERE claim.status = period.status AND {ClaimRetention.HasWordsSql}
@@ -71,11 +70,8 @@ public sealed class ClaimEvidenceRetentionGauge(ClaimReviewOptions review) : IDa
                         @now - (date_trunc('day', min(claim.created_at) AT TIME ZONE 'Asia/Kolkata')
                                 + make_interval(days => @draftDays + 1)) AT TIME ZONE 'Asia/Kolkata'), 0), 0)::float8
                FROM provider.claims claim WHERE claim.status = 'DRAFT') AS lateDraft
-            """, new
-        {
-            now, rejectedDays = review.RejectedRetentionDays, approvedDays = review.ApprovedRetentionDays,
-            closedDays = review.ClosedRetentionDays, draftDays = review.DraftDays
-        }, transaction, cancellationToken: ct));
+            """, ClaimRetention.Parameters(review, new { now, draftDays = review.DraftDays }), transaction,
+            cancellationToken: ct));
         return
         [
             GaugeReading.Of(OldestDueSeconds, ages.Due), GaugeReading.Of(OldestUndatedSeconds, ages.Undated),

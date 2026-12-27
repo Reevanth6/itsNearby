@@ -1,5 +1,11 @@
+using System.Data.Common;
 using Dapper;
+using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Admin.Contracts;
 using ItsNearby.Modules.Provider;
+using ItsNearby.SharedKernel;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
 namespace ItsNearby.IntegrationTests;
@@ -33,6 +39,7 @@ public sealed partial class ClaimRetentionTests
         Assert.Null(await ScalarAsync<DateTime?>(WordsDeletedAtSql, tomorrow));
         Assert.Equal(["CLAIM_WORDS_DELETED PRIVACY SYSTEM"], await AuditAboutAsync(yesterday));
         Assert.Empty(await AuditAboutAsync(tomorrow));
+        Assert.Empty(_retentionLog.Entries); // whoever has nothing due gets no turn, so nobody is told as busy
         // The record stays: the claim's result, the reply, the appeal (one per rejection) and that staff wrote a note.
         Assert.Equal(4, await ScalarAsync<int>("""
             SELECT (SELECT count(*) FROM provider.claims WHERE id = @id AND decision_reason_code IS NOT NULL)
@@ -182,6 +189,46 @@ public sealed partial class ClaimRetentionTests
         // One round, as no other starts once the run's time is up (C-6): a turn each, the hoarder's oldest first.
         Assert.Equal([0, WordsOfAClaim, WordsOfAClaim, 0], afterOneRound);
         Assert.Equal([0, 0, 0, 0], await WordsLeftAsync(claims));
+    }
+
+    [Fact]
+    public async Task A_note_the_database_refuses_to_blank_stops_its_own_claimants_turn_only()
+    {
+        // Architect review of ST-116: the run is one transaction, so one such note would undo every day's deletions.
+        var refused = await SeedClosedClaimAsync("REJECTED", TimeSpan.FromDays(400)); // the longest due: goes first
+        await ExecuteAsync("""
+            INSERT INTO provider.claim_responses (id, claim_id, responder_user_id, note)
+            SELECT gen_random_uuid(), id, claimant_user_id, 'Written after the claim closed'
+            FROM provider.claims WHERE id = @id
+            """, refused);
+        var another = await SeedClosedClaimAsync("REJECTED", TimeSpan.FromDays(366));
+
+        await RunRetentionAsync();
+
+        Assert.Equal((WordsOfAClaim + 1, 0), (await WordsLeftAsync(refused), await WordsLeftAsync(another)));
+        Assert.Empty(await AuditAboutAsync(refused)); // nothing says that they are gone
+        Assert.Single(_retentionLog.Entries, entry => entry.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task Any_other_database_error_fails_the_run()
+    {
+        var claim = await SeedClosedClaimAsync("REJECTED", TimeSpan.FromDays(366));
+        var job = new ClaimEvidenceRetentionJob(new OutboxWriter(new UuidV7Generator()), new ClaimReviewOptions(),
+            new FullAudit(), _retentionLog.For<ClaimEvidenceRetentionJob>());
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(job, new { }));
+
+        Assert.Equal(PostgresErrorCodes.DiskFull, error.SqlState);
+        Assert.Equal(WordsOfAClaim, await WordsLeftAsync(claim));
+    }
+
+    /// <summary>An audit log whose disk is full.</summary>
+    private sealed class FullAudit : IAuditLog
+    {
+        public Task WriteAsync(DbConnection connection, DbTransaction transaction, AuditEntry entry,
+            CancellationToken ct) =>
+            throw new PostgresException("No space left on device", "ERROR", "ERROR", PostgresErrorCodes.DiskFull);
     }
 
     [Fact]

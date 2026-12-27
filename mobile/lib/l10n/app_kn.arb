@@ -452,7 +452,7 @@
   "mpClaimStatusRejected": "ಅನುಮೋದನೆ ಆಗಿಲ್ಲ",
   "mpClaimStatusAppealed": "ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಲಾಗಿದೆ – ಮತ್ತೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ",
   "mpClaimStatusWithdrawn": "ನೀವು ಹಿಂಪಡೆದಿದ್ದೀರಿ",
-  "mpClaimStatusExpired": "ಮುಚ್ಚಲಾಗಿದೆ – ಸಮಯಕ್ಕೆ ಕಳುಹಿಸಲಿಲ್ಲ",
+  "mpClaimStatusExpired": "ಮುಚ್ಚಲಾಗಿದೆ – ಸಮಯಕ್ಕೆ ನಿಮ್ಮಿಂದ ಏನೂ ಬರಲಿಲ್ಲ",
   "mpClaimStatusRevoked": "ಪರಿಶೀಲನೆಯನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ",
   "mpClaimReasonInsufficientEvidence": "ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ತೋರಿಸಲು ನಿಮ್ಮ ದಾಖಲೆಗಳು ಸಾಕಾಗಲಿಲ್ಲ.",
   "mpClaimReasonMismatch": "ನಿಮ್ಮ ದಾಖಲೆಗಳಲ್ಲಿನ ವಿವರಗಳು ಈ ವ್ಯಾಪಾರಕ್ಕೆ ಹೊಂದುತ್ತಿಲ್ಲ.",

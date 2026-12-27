@@ -21,11 +21,7 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
                    claim.words_deleted_at AS wordsDeletedAt
             FROM provider.claims claim
             WHERE claim.claimant_user_id = @UserId ORDER BY claim.created_at DESC, claim.id DESC
-            """, new
-        {
-            reader.UserId, rejectedDays = review.RejectedRetentionDays, approvedDays = review.ApprovedRetentionDays,
-            closedDays = review.ClosedRetentionDays
-        }, ct);
+            """, ClaimRetention.Parameters(review, person), ct);
         var replies = (await reader.ListAsync<ReplyRow>("claims.replies", """
             SELECT claim_id AS claimId, note, created_at AS sentAt FROM provider.claim_responses
             WHERE responder_user_id = @UserId ORDER BY created_at DESC, id DESC

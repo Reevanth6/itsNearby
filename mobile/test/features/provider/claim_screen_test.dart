@@ -187,7 +187,7 @@ void main() {
 
   for (final (status, text) in [
     ('WITHDRAWN', 'Status: Withdrawn by you'),
-    ('EXPIRED', 'Status: Closed – not sent in time'),
+    ('EXPIRED', "Status: Closed – we didn't hear from you in time"),
     ('REVOKED', 'Status: Verification withdrawn'),
   ]) {
     testWidgets('$status: start a new claim on the web', (tester) async {

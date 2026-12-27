@@ -86,18 +86,17 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
                   JOIN provider.claims claim ON claim.id = evidence.claim_id
                   WHERE evidence.purged_at IS NULL AND evidence.retention_until < now() AND claim.closed_at IS NOT NULL
                   UNION ALL
-                  SELECT claim.claimant_user_id, {ClaimRetention.KeepUntilSql}
-                  FROM provider.claims claim
-                  WHERE {ClaimRetention.HasWordsSql} AND {ClaimRetention.KeepUntilSql} < now()) due
+                  SELECT claim.claimant_user_id, claim.closed_at + make_interval(days => period.days)
+                  FROM {ClaimRetention.PeriodsSql}
+                  JOIN provider.claims claim ON claim.status = period.status
+                    AND claim.closed_at < now() - make_interval(days => period.days)
+                  WHERE {ClaimRetention.HasWordsSql}) due
             WHERE due.claimant_user_id <> ALL(@skipped)
             GROUP BY due.claimant_user_id
             ORDER BY min(due.due_since), due.claimant_user_id
             LIMIT @ClaimantsPerRound
-            """, new
-        {
-            skipped, ClaimantsPerRound, rejectedDays = review.RejectedRetentionDays,
-            approvedDays = review.ApprovedRetentionDays, closedDays = review.ClosedRetentionDays
-        }, job.Transaction, cancellationToken: ct))).ToList();
+            """, ClaimRetention.Parameters(review, new { skipped, ClaimantsPerRound }), job.Transaction,
+            cancellationToken: ct))).ToList();
 
     /// <summary>
     /// Dates every closed claim's unpurged evidence, and undates a claim an appeal reopened. A row whose date is
@@ -130,18 +129,36 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
               RETURNING evidence.id)
             SELECT (SELECT count(*) FROM due WHERE due.current_until IS DISTINCT FROM due.retention_until)
                    - (SELECT count(*) FROM updated)
-            """, ClaimRetention.Days(review), job.Transaction, cancellationToken: ct));
+            """, ClaimRetention.Parameters(review), job.Transaction, cancellationToken: ct));
 
     /// <summary>
     /// One claimant's turn: false when their lock is busy or another transaction holds all that is due (left for the
     /// next run, BUG-022). The claimant lock first (the order of attach), then the rows, their time worked out again
     /// under it: a claim reopened since the stamp keeps its papers and its words (security review ST-116 C-5).
     /// </summary>
+    /// <remarks>
+    /// A turn stands alone in the run's transaction: a note that the guard of migration 0079 refuses to blank (one with
+    /// a date that can't be) would else undo everybody's deletions, each day again. That turn is undone and told in the
+    /// log, and the gauges show what stays.
+    /// </remarks>
     private async Task<bool> TakeTurnAsync(JobExecution job, Guid claimant, CancellationToken ct)
     {
+        const string turn = "claimant_turn";
         if (!await ProviderLocks.TryLockClaimantAsync(job.Connection, job.Transaction, claimant, ct)) return false;
-        var papers = await PurgeAsync(job, claimant, ct);
-        return await words.DeleteAsync(job, claimant, RowsPerTurn, ct) + papers > 0;
+        await job.Transaction.SaveAsync(turn, ct);
+        try
+        {
+            var papers = await PurgeAsync(job, claimant, ct);
+            var claims = await words.DeleteAsync(job, claimant, RowsPerTurn, ct);
+            await job.Transaction.ReleaseAsync(turn, ct);
+            return papers + claims > 0;
+        }
+        catch (PostgresException refusal) when (refusal.SqlState == PostgresErrorCodes.RaiseException)
+        {
+            await job.Transaction.RollbackAsync(turn, ct);
+            logger.LogError(refusal, "Claim evidence retention could not delete what one claimant has due");
+            return false;
+        }
     }
 
     /// <returns>How many of the claimant's papers were purged.</returns>
@@ -171,11 +188,8 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
                                      AND kept.id <> ALL(SELECT id FROM purged)) AS isReleased
             FROM purged
             ORDER BY purged.id
-            """, new
-        {
-            claimant, RowsPerTurn, rejectedDays = review.RejectedRetentionDays,
-            approvedDays = review.ApprovedRetentionDays, closedDays = review.ClosedRetentionDays
-        }, job.Transaction, cancellationToken: ct))).ToList();
+            """, ClaimRetention.Parameters(review, new { claimant, RowsPerTurn }), job.Transaction,
+            cancellationToken: ct))).ToList();
         foreach (var evidence in purged) await AuditPurgedAsync(job, evidence, ct);
         // A fixed order, so a retried run publishes the same payload (the uuid text order, as Postgres sorts it).
         var released = purged.Where(evidence => evidence.IsReleased).Select(evidence => evidence.MediaAssetId!.Value)

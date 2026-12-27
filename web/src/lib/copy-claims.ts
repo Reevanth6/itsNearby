@@ -72,7 +72,7 @@ export const englishClaims = {
   "wp.claim.status.REJECTED": "Not approved",
   "wp.claim.status.APPEALED": "Appeal sent – being reviewed again",
   "wp.claim.status.WITHDRAWN": "Withdrawn by you",
-  "wp.claim.status.EXPIRED": "Closed – not sent in time",
+  "wp.claim.status.EXPIRED": "Closed – we didn't hear from you in time",
   "wp.claim.status.REVOKED": "Verification withdrawn",
   "wp.claim.history": "What happened",
   "wp.claim.reason.INSUFFICIENT_EVIDENCE":
@@ -292,7 +292,7 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.status.REJECTED": "ಅನುಮೋದನೆ ಆಗಿಲ್ಲ",
   "wp.claim.status.APPEALED": "ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಲಾಗಿದೆ – ಮತ್ತೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ",
   "wp.claim.status.WITHDRAWN": "ನೀವು ಹಿಂಪಡೆದಿದ್ದೀರಿ",
-  "wp.claim.status.EXPIRED": "ಮುಚ್ಚಲಾಗಿದೆ – ಸಮಯಕ್ಕೆ ಕಳುಹಿಸಲಿಲ್ಲ",
+  "wp.claim.status.EXPIRED": "ಮುಚ್ಚಲಾಗಿದೆ – ಸಮಯಕ್ಕೆ ನಿಮ್ಮಿಂದ ಏನೂ ಬರಲಿಲ್ಲ",
   "wp.claim.status.REVOKED": "ಪರಿಶೀಲನೆಯನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ",
   "wp.claim.history": "ಏನೇನು ನಡೆಯಿತು",
   "wp.claim.reason.INSUFFICIENT_EVIDENCE":

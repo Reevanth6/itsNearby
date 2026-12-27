@@ -34,11 +34,8 @@ internal sealed class ClaimWordsPurge(ClaimReviewOptions review, IAuditLog audit
             FROM due
             WHERE claim.id = due.id
             RETURNING claim.id, claim.business_id
-            """, new
-        {
-            claimant, maximumClaims, rejectedDays = review.RejectedRetentionDays,
-            approvedDays = review.ApprovedRetentionDays, closedDays = review.ClosedRetentionDays
-        }, job.Transaction, cancellationToken: ct))).ToList();
+            """, ClaimRetention.Parameters(review, new { claimant, maximumClaims }), job.Transaction,
+            cancellationToken: ct))).ToList();
         if (claims.Count == 0) return 0;
 
         await job.Connection.ExecuteAsync(new CommandDefinition("""

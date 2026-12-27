@@ -1023,7 +1023,7 @@
   "@mpClaimStatusAppealed": {"description":"SCR-MP-03 (= wp.claim.status.APPEALED)."},
   "mpClaimStatusWithdrawn": "Withdrawn by you",
   "@mpClaimStatusWithdrawn": {"description":"SCR-MP-03 (= wp.claim.status.WITHDRAWN)."},
-  "mpClaimStatusExpired": "Closed – not sent in time",
+  "mpClaimStatusExpired": "Closed – we didn't hear from you in time",
   "@mpClaimStatusExpired": {"description":"SCR-MP-03 (= wp.claim.status.EXPIRED)."},
   "mpClaimStatusRevoked": "Verification withdrawn",
   "@mpClaimStatusRevoked": {"description":"SCR-MP-03 (= wp.claim.status.REVOKED)."},
