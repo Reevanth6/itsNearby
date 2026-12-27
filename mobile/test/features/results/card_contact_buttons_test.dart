@@ -49,14 +49,24 @@ void main() {
       app.identity.requestsTo(_clicks).single.data as Map<Object?, Object?>;
 
   group('a guest', () {
-    testWidgets('sees "Sign in to call" and a Directions icon, on first-party cards only', (
-      tester,
-    ) async {
+    testWidgets('sees "Sign in to call" and Directions, on first-party cards only', (tester) async {
       await openResults(tester, card: const {'contactAccess': 'SIGN_IN_REQUIRED'});
 
       expect(find.text('Sign in to call'), findsOneWidget);
-      expect(find.byTooltip('Sign in for directions'), findsOneWidget);
+      // It asks to sign in first, which TalkBack says (ADR-12).
+      expect(find.text('Directions'), findsOneWidget);
+      expect(find.bySemanticsLabel('Sign in for directions'), findsOneWidget);
       expect(find.text('Call'), findsNothing);
+    });
+
+    testWidgets('is not asked to sign in to call a shop without a phone (BUG-035)', (tester) async {
+      await openResults(
+        tester,
+        card: const {'contactAccess': 'SIGN_IN_REQUIRED', 'hasPhone': false},
+      );
+
+      expect(find.text('Sign in to call'), findsNothing);
+      expect(find.text('Directions'), findsOneWidget);
     });
 
     testWidgets('signs in from a card, and the dialer opens without the profile', (tester) async {
@@ -146,7 +156,7 @@ void main() {
     testWidgets("gets directions from the profile's point, without opening it", (tester) async {
       final app = await openResults(tester, card: available, signedInAs: 'stored');
 
-      await tester.tap(find.byTooltip('Directions'));
+      await tester.tap(find.text('Directions'));
       await app.settle();
 
       expect(opened, ['geo:12.935,77.624?q=12.935,77.624']);
@@ -170,11 +180,12 @@ void main() {
     testWidgets('the buttons are 48 dp, and the card still opens the profile', (tester) async {
       await openResults(tester, card: available, signedInAs: 'stored');
 
-      expect(tester.getSize(find.byTooltip('Directions')).height, greaterThanOrEqualTo(48));
-      expect(
-        tester.getSize(find.widgetWithText(TextButton, 'Call')).height,
-        greaterThanOrEqualTo(48),
-      );
+      for (final button in [
+        find.widgetWithText(FilledButton, 'Call'),
+        find.widgetWithText(OutlinedButton, 'Directions'),
+      ]) {
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
       await tester.tap(find.text('Shop 2'));
       await tester.pumpAndSettle();
       expect(find.byType(BranchProfileScreen), findsOneWidget);

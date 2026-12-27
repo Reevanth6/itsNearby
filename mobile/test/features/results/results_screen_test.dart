@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/isolated.dart';
 import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/core/search/search_api.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
@@ -61,6 +62,8 @@ void main() {
               'confirmedAt': '2026-12-07T07:00:00Z',
               'freshness': 'FRESH',
             },
+            'name': 'Sri Ganesh Electricals',
+            'localityName': 'Koramangala',
             'distanceKm': 0.84,
             'isVerifiedProvider': true,
             'brand': 'Philips',
@@ -79,15 +82,49 @@ void main() {
 
     expect(
       find.bySemanticsLabel(
-        'Bulb 1, ₹1,50,000, In stock, 840 m, Provider confirmed, Verified business',
+        'Bulb 1, ₹1,50,000, Confirmed 2 days ago, In stock · Confirmed 3 hours ago, '
+        'Sri Ganesh Electricals, Koramangala, 840 m, Provider confirmed, Verified business',
       ),
       findsOneWidget,
     );
-    expect(find.text('Philips · Lighting'), findsOneWidget);
-    expect(find.text('₹1,50,000 · Confirmed 2 days ago', findRichText: true), findsOneWidget);
-    expect(find.text('In stock · Confirmed 3 hours ago', findRichText: true), findsOneWidget);
+    // An offer's title says what it is; its shop has a line of its own (DEC-095).
+    expect(find.text('Philips'), findsOneWidget);
+    expect(
+      find.text('${isolated('Sri Ganesh Electricals')} · Koramangala · 840 m', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('₹1,50,000'), findsOneWidget);
+    expect(find.text('Confirmed 2 days ago'), findsOneWidget);
+    expect(find.text('In stock · Confirmed 3 hours ago'), findsOneWidget);
     expect(find.text('4.3 out of 5, StepNear reviews: 12'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('a business’s card says what it is by its categories, and names itself once', (
+    tester,
+  ) async {
+    final app = await ResultsApp.open(
+      tester,
+      answer: (_) => resultsPage([
+        resultCard(
+          1,
+          kind: 'PROVIDER',
+          changes: {
+            'localityName': 'Koramangala',
+            'categories': [
+              {'id': 'cat-1', 'name': 'Electricians'},
+              {'id': 'cat-2', 'name': 'Electrical shops'},
+            ],
+          },
+        ),
+      ]),
+    );
+
+    await app.search('electrician');
+
+    expect(find.text('Shop 1'), findsOneWidget);
+    expect(find.text('Electricians · Electrical shops'), findsOneWidget);
+    expect(find.text('Koramangala · 1.5 km', findRichText: true), findsOneWidget);
   });
 
   testWidgets('a distance to a point found from an address shows "~" and TalkBack hears "About" '
@@ -126,10 +163,8 @@ void main() {
     await app.search('bulb');
 
     expect(find.text('Stock not recently confirmed', findRichText: true), findsOneWidget);
-    expect(
-      find.text('Starting at ₹99.5 · Not recently confirmed', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('Starting at ₹99.5'), findsOneWidget);
+    expect(find.text('Not recently confirmed'), findsOneWidget);
     expect(find.text('Not managed by owner'), findsOneWidget);
     expect(find.text('Provider confirmed'), findsNothing);
   });

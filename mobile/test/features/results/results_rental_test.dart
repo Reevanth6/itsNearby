@@ -98,7 +98,9 @@ void main() {
       expect(find.text(asks), findsOneWidget);
       expect(find.text('Provider confirmed'), findsNothing);
       expect(
-        find.bySemanticsLabel('Bulb 1, ₹400 / day, Available now, $asks, 1.5 km'),
+        find.bySemanticsLabel(
+          'Bulb 1, ₹400 / day, Available now · Confirmed 1 day ago, $asks, 1.5 km',
+        ),
         findsOneWidget,
       );
       semantics.dispose();

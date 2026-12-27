@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/info_card.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'hours_text.dart';
@@ -18,58 +19,29 @@ class ProfileHoursSection extends StatelessWidget {
     final theme = Theme.of(context);
     final rows = decidingRows(hours.regular);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return InfoCard(
+      title: strings.hoursTitle,
+      children: [
+        if (rows.isEmpty)
+          Text(strings.hoursNotProvided, style: theme.textTheme.bodySmall)
+        else
+          for (final day in weekOf(localeName, rows, strings.hoursAllDay))
+            FactLine(
+              label: day.name,
+              value: day.intervals.isEmpty ? strings.hoursClosedDay : day.intervals.join(', '),
+            ),
+        if (hours.special.isNotEmpty) ...[
           Semantics(
             header: true,
-            child: Text(strings.hoursTitle, style: theme.textTheme.titleMedium),
+            child: Text(strings.hoursSpecial, style: theme.textTheme.titleSmall),
           ),
-          if (rows.isEmpty)
-            Text(strings.hoursNotProvided, style: theme.textTheme.bodySmall)
-          else
-            for (final day in weekOf(localeName, rows, strings.hoursAllDay))
-              _Line(
-                label: day.name,
-                value: day.intervals.isEmpty ? strings.hoursClosedDay : day.intervals.join(', '),
-              ),
-          if (hours.special.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              header: true,
-              child: Text(strings.hoursSpecial, style: theme.textTheme.titleSmall),
+          for (final row in hours.special)
+            FactLine(
+              label: specialDatesText(localeName, row),
+              value: [specialText(strings, localeName, row), row.note].nonNulls.join(' · '),
             ),
-            for (final row in hours.special)
-              _Line(
-                label: specialDatesText(localeName, row),
-                value: [specialText(strings, localeName, row), row.note].nonNulls.join(' · '),
-              ),
-          ],
         ],
-      ),
+      ],
     );
   }
-}
-
-class _Line extends StatelessWidget {
-  const _Line({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(flex: 2, child: Text(label)),
-          Expanded(flex: 3, child: Text(value)),
-        ],
-      ),
-    ),
-  );
 }

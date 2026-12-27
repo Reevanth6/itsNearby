@@ -98,7 +98,7 @@ void main() {
       await openProfile(tester);
 
       expect(find.text('Sign in to call'), findsOneWidget);
-      expect(find.text('Sign in for directions'), findsOneWidget);
+      expect(find.bySemanticsLabel('Sign in for directions'), findsOneWidget);
       expect(find.text('WhatsApp'), findsNothing);
       expect(find.textContaining('+91'), findsNothing);
     });
@@ -109,7 +109,7 @@ void main() {
       await openProfile(tester, guest: serviceAreaChanges);
 
       expect(find.text('Sign in to call'), findsOneWidget);
-      expect(find.text('Sign in for directions'), findsNothing);
+      expect(find.bySemanticsLabel('Sign in for directions'), findsNothing);
     });
 
     testWidgets('signs in, and the dialer opens with the number read after it', (tester) async {
@@ -133,7 +133,7 @@ void main() {
     testWidgets('signs in for directions, and their maps app opens (ADR-13.3)', (tester) async {
       await openProfile(tester);
 
-      await tester.tap(find.text('Sign in for directions'));
+      await tester.tap(find.bySemanticsLabel('Sign in for directions'));
       await tester.pumpAndSettle();
       await signInFromSignInScreen(tester);
       await tester.pumpAndSettle();
@@ -205,7 +205,7 @@ void main() {
           signedIn: () => branchAnswer(changes: {...signedInChanges, ...changes}),
         );
 
-        await tester.tap(find.text(tap));
+        await tester.tap(find.bySemanticsLabel(tap));
         await tester.pumpAndSettle();
         await signInFromSignInScreen(tester);
         await tester.pumpAndSettle();

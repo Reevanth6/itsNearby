@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:intl/intl.dart';
-
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -10,11 +8,6 @@ import '../../../l10n/generated/app_localizations.dart';
 
 const _metresPerKm = 1000;
 const _minApproximateKm = 0.1;
-
-// "1,50,000" in both languages, as the web: Indian grouping, at most two decimals.
-final _rupees = NumberFormat('#,##,##0.##', 'en_IN');
-
-String rupees(num amountInr) => _rupees.format(amountInr);
 
 /// UX-DS-16: "850 m" under a kilometre (to 10 m), else "1.2 km".
 String distanceText(AppLocalizations strings, num distanceKm) {
@@ -43,56 +36,12 @@ PlaceText? placeText(AppLocalizations strings, ResultCard card) {
     return _sayAsShown(distanceText(strings, distanceKm));
   }
   if (!card.coversYourArea) return null;
-  return _sayAsShown(card.isStay ? strings.stayCallForAddress : strings.cardServesYourArea);
+  if (!card.isStay) return _sayAsShown(strings.cardServesYourArea);
+  // Nobody is asked to call where there is no number (BUG-035).
+  return card.hasPhone ? _sayAsShown(strings.stayCallForAddress) : null;
 }
 
 PlaceText _sayAsShown(String text) => (shown: text, spoken: text);
-
-/// 01 §5.2: "from", "per hour" and the unit ("₹400 / day", 08 G-1) are said, and a quote never
-/// shows a number.
-String priceText(AppLocalizations strings, CardPrice price) => switch (price.type) {
-  PriceType.quote => strings.cardPriceQuote,
-  PriceType.fixed => _perUnit(strings, strings.cardPrice(rupees(price.amountInr!)), price.unit),
-  PriceType.startingAt => _perUnit(
-    strings,
-    strings.cardPriceStartingAt(rupees(price.amountInr!)),
-    price.unit,
-  ),
-  PriceType.hourly => strings.cardPriceHourly(rupees(price.amountInr!)),
-};
-
-String _perUnit(AppLocalizations strings, String price, String? unit) =>
-    unit == null ? price : strings.cardPricePerUnit(price, unit);
-
-/// 01 §3.3: stale stock is never shown as in stock; an unknown status says nothing.
-String? stockText(AppLocalizations strings, CardStock stock) {
-  return switch (stock.status) {
-    StockStatus.unknown => null,
-    _ when stock.freshness == Freshness.stale => strings.cardStockStale,
-    StockStatus.inStock => strings.cardStockInStock,
-    StockStatus.lowStock => strings.cardStockLowStock,
-    StockStatus.outOfStock => strings.cardStockOutOfStock,
-    StockStatus.onOrder => strings.cardStockOnOrder,
-  };
-}
-
-/// "Confirmed 2 days ago", or "Not recently confirmed" once the API says it is stale (UX-DS-03:
-/// the app never works freshness out itself); null when there is nothing to say. Whole days from
-/// one day on, else whole hours; a time in the future is "just now".
-String? confirmedText(
-  AppLocalizations strings, {
-  required String? confirmedAt,
-  required Freshness freshness,
-  required DateTime now,
-}) {
-  if (freshness == Freshness.stale) return strings.trustNotRecentlyConfirmed;
-  final at = confirmedAt == null ? null : DateTime.tryParse(confirmedAt);
-  if (at == null) return null;
-  final age = now.difference(at);
-  if (age.inDays >= 1) return strings.cardConfirmedDaysAgo(age.inDays);
-  if (age.inHours >= 1) return strings.cardConfirmedHoursAgo(age.inHours);
-  return strings.cardConfirmedNow;
-}
 
 /// 02 §1.1's labels, as text: colour is never the only sign (UX-DS-01). Nothing here depends on
 /// a plan or payment (SRCH-04.1).

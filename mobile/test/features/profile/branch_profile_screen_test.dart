@@ -212,9 +212,9 @@ void main() {
     };
 
     for (final (status, text) in [
-      ('AVAILABLE', 'Available now'),
-      ('BUSY', 'Busy right now'),
-      ('UNAVAILABLE', 'Not available right now'),
+      ('AVAILABLE', 'Available now · Updated 1 hour ago'),
+      ('BUSY', 'Busy right now · Updated 1 hour ago'),
+      ('UNAVAILABLE', 'Not available right now · Updated 1 hour ago'),
     ]) {
       testWidgets('$status while current: "$text"', (tester) async {
         await openWith(tester, live(status));
@@ -357,22 +357,29 @@ void main() {
       expect(api.requestsTo(_path), hasLength(2));
     });
 
-    testWidgets('before the next change it reads nothing', (tester) async {
-      await openProfile(tester);
-      now = DateTime.utc(2026, 12, 15, 12, 29);
+    testWidgets('within half an hour, before the next change or with none, it reads nothing', (
+      tester,
+    ) async {
+      for (final nextChangeAt in ['2026-12-15T12:30:00Z', null]) {
+        await tester.pumpWidget(const SizedBox());
+        await openWith(tester, {'hours': weekdayHours(nextChangeAt: nextChangeAt)});
+        now = DateTime.utc(2026, 12, 15, 10, 29);
 
-      await leaveAndComeBack(tester);
+        await leaveAndComeBack(tester);
 
-      expect(api.requestsTo(_path), hasLength(1));
+        expect(api.requestsTo(_path), hasLength(1));
+      }
     });
 
-    testWidgets('with no next change it reads nothing', (tester) async {
+    testWidgets('after half an hour it reads again, as it shows prices and stock (INV-06)', (
+      tester,
+    ) async {
       await openWith(tester, {'hours': weekdayHours(nextChangeAt: null)});
-      now = DateTime.utc(2026, 12, 20);
+      now = DateTime.utc(2026, 12, 15, 10, 30);
 
       await leaveAndComeBack(tester);
 
-      expect(api.requestsTo(_path), hasLength(1));
+      expect(api.requestsTo(_path), hasLength(2));
     });
   });
 

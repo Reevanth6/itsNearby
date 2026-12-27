@@ -2102,6 +2102,19 @@ Remove a story's section once its items are done.
 - **A back-to-results e2e chooses an area first** (`chooseKoramangala`): without one, a line added above the list moves
   it by 69 px.
 - **The e2e's stub API has shops in each state** (`shops` in `stub-api.mjs`), in no search, list or sitemap.
+- **On Android (s3, 2026-12-27), price and stock have one reader and one set of words too:** `card_facts.dart` and
+  `fact_text.dart`. A new screen with a price uses `TitleWithPrice` or `OfferPrice`; none works freshness out from a date.
+- **An offer's page reads its business with the session, and the offer without:** the contacts are who asks's own, and
+  nothing of the business shows while it is read again after a sign-in or sign-out (S-1 of ST-043).
+- **A sliver list builds its first row even when it is far below the screen**, so a list of one row can't say "the end is
+  near". The next page is asked for by the last five rows.
+- **A page reached by `restorablePush` checks its saved arguments** and shows `NotAvailableScreen` for any other shape,
+  without asking the API.
+- **A page with prices or hours mixes in `ReadAgainOnReturn`** and names all its reads in `invalidateReads`; "open now" on any page
+  is `openStateOf`.
+- **A provider's name in a line with other words goes through `isolated()`** (S-84, S-17); a test then finds it with the
+  same function.
+- **`OffersApp` (`test/support/offers_app.dart`)** opens any of these pages; `offers.dart` has the answers.
 
 ### ST-060 offers (slices 1–6 merged in PRs #143, #146, #147, #149, #152, #153; 2026-12-20)
 
@@ -2629,9 +2642,6 @@ Remove a story's section once its items are done.
 
 ### ST-043 Android profile (in progress, 2026-12-15)
 
-- **Open for Android's launch (BUG-035):** the app offers "Sign in to call" for a business without a phone, and tells
-  people to call a PG for its address. Read `hasPhone` in
-  `card_contact.dart` and `public_branch_reader.dart`, as the web does.
 - **Slice 1 (c6a4b18): the session fixes.** The consent gap and clock skew are fixed ("The mobile session" above).
   Architect follow-ups, not taken:
   - A restored session now makes one more request at start, `GET /v1/me/consents`, after the refresh. It
