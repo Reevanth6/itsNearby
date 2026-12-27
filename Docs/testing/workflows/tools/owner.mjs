@@ -67,6 +67,14 @@ export async function submitClaim(page, take = quiet) {
   await take("claim-one-file", "One document added", { maxScreens: 3 });
   await addProof(page, /Photo of your shop front/, files.photo, 2);
   await take("claim-two-files", "The shop photo added: nothing is missing now", { maxScreens: 3 });
+  // DEC-100: before it is submitted, withdrawing deletes the files and the note, so the sheet says so.
+  await page.getByRole("button", { name: "Withdraw claim" }).click();
+  await page.getByText(/We'll delete its files and your note/).waitFor();
+  await take("claim-withdraw-asks", "Withdraw before submitting: what is deleted, and that it can't be undone", {
+    viewportOnly: true,
+  });
+  await page.getByRole("button", { name: "Keep my claim" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached" }).catch(() => {});
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.getByText("Status: Submitted – waiting for review").waitFor({ timeout: 20000 });
   await take("claim-submitted", "Submitted: waiting for review, usually within 3 working days", { maxScreens: 3 });

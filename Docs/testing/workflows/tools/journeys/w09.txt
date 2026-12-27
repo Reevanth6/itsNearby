@@ -29,7 +29,7 @@ w09-44-unlock-form | Open the locked person and press "Unlock this account". | R
 w09-45-unlocked | Press Unlock. | "The account is unlocked. The person can sign in again." |
 
 == Deleting an account
-w09-50-delete-what-stays | As Asha, open "Account", "Your data", and press "What stays, and for how long". | What is deleted, and the four things kept for a time. |
+w09-50-delete-what-stays | As Asha, open "Account", "Your data", and press "What stays, and for how long". | What is deleted, and what is kept and for how long: a claim's papers and messages, that a claim was made, your agreement, the security record, the sign-in code's record. |
 w09-51-delete-confirm | Press "Delete my account". | "Delete your account? This can't be undone." with "Keep my account" and "Send me a code to delete it". |
 w09-52-delete-code | Press "Send me a code to delete it". | "Confirm it's you": the code deletes the account and does nothing else. |
 w09-53-deleted | Type the code and press "Delete my account". | "Your account is being deleted. It takes a few minutes." |

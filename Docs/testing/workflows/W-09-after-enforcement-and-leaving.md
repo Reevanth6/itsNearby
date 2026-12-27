@@ -183,7 +183,7 @@ What the people on the other side of a staff decision see; the owner's answer to
 ### Step 16
 
 - **Do:** As Asha, open "Account", "Your data", and press "What stays, and for how long".
-- **See:** What is deleted, and the four things kept for a time.
+- **See:** What is deleted, and what is kept and for how long: a claim's papers and messages, that a claim was made, your agreement, the security record, the sign-in code's record.
 - **Address:** `/en/account` · **As:** asha · **Picture:** `w09-50-delete-what-stays`
 
 | Desktop, 1280 px wide | Phone width, 412 px |

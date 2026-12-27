@@ -22,7 +22,7 @@ Run and read them in this order: each one uses what the one before left behind.
 | Journey | What it covers | Who | Steps |
 |---|---|---|---|
 | [W-01](W-01-visitor-first-look.md) | A visitor's first look | A visitor, not signed in. No account is needed. | 18 |
-| [W-02](W-02-owner-lists-a-business.md) | An owner lists a business | Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi. | 19 |
+| [W-02](W-02-owner-lists-a-business.md) | An owner lists a business | Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi. | 20 |
 | [W-03](W-03-staff-verify-claims.md) | Staff verify the claims | Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands. | 25 |
 | [W-04](W-04-owners-after-the-decision.md) | Owners after the decision | Ravi (approved), Meena (asked for more), Imran (refused). | 21 |
 | [W-05](W-05-staff-follow-up.md) | Staff follow up | Kavya (moderator) and Arjun (platform admin, mobile 99999 00032). | 15 |
@@ -135,7 +135,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/provider/b/{id}/branches/{id}/status` | w06-12, w06-13, w06-14 |
 | `/provider/b/{id}/branches/new` | w04-10, w04-11, w04-12, w04-13, w04-14, w06-70, w06-90, w06-91 |
 | `/provider/b/{id}/profile` | w04-03, w06-60, w06-61, w06-62, w11-30 |
-| `/provider/claims/{id}` | w02-20, w02-21, w02-22, w02-23, w02-24, w04-02, w04-40, w04-41, w04-42, w04-50, w04-51, w04-52, w11-20, w11-21 |
+| `/provider/claims/{id}` | w02-20, w02-21, w02-22, w02-23, w02-24, w02-25, w04-02, w04-40, w04-41, w04-42, w04-50, w04-51, w04-52, w11-20, w11-21 |
 | `/provider/onboarding` | w02-10, w02-11, w02-12, w02-13, w02-14, w02-15, w11-10 |
 <!-- screens:end -->
 
@@ -157,6 +157,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 **Owner**
 
 - [ ] Claiming a listing that has no owner yet (needs imported listings, ST-083)
+- [ ] A claim closed by time: never submitted for 90 days, or no reply for 14 ("Closed – we didn't hear from you in time")
 - [ ] A branch of the kind "Both"; a second branch; archiving a branch for good
 - [ ] Service hours and emergency hours; special hours that aren't "Closed"
 - [ ] A price "per hour" and "Price on enquiry"; pausing and deleting an item; "Still correct"
@@ -168,6 +169,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 
 - [ ] Removing a flagged location; keeping the current name; denying an appeal; rejecting a grievance
 - [ ] Suspending one branch only; "We acted: suspended or hidden" on a report
+- [ ] A case whose notes and messages were deleted, 1 or 3 years after it closed ("Notes and messages: Deleted on …")
 - [ ] A case that is due soon or overdue; a staff session that has run out after 30 minutes
 
 ## Keeping it current

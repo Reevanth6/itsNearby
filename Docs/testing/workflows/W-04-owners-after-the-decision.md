@@ -185,7 +185,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 16
 
 - **Do:** As Meena, open the claim.
-- **See:** "Status: We need more from you", "Reply by 10 Jan 2027", the message from the team, where to add files, "Your reply".
+- **See:** "Status: We need more from you", "Reply by …" (14 days from the request), the message from the team, where to add files, "Your reply".
 - **Address:** `/provider/claims/{id}` · **As:** meena · **Picture:** `w04-40-claim-more-info`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
@@ -218,7 +218,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 19
 
 - **Do:** As Imran, open the claim.
-- **See:** "Status: Not approved", why, "You can appeal until 26 Jan 2027", the message from the team, "Send appeal".
+- **See:** "Status: Not approved", why, "You can appeal until …" (30 days from the decision), the message from the team, "Send appeal".
 - **Address:** `/provider/claims/{id}` · **As:** imran · **Picture:** `w04-50-claim-refused`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
