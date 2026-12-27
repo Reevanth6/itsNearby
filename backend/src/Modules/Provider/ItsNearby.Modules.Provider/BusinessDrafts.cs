@@ -103,14 +103,13 @@ public static class BusinessFieldRules
         if (length > MaximumNameLength)
             return Invalid("displayName", ProviderFieldCodes.TooLong,
                 $"displayName must be at most {MaximumNameLength} characters.");
-        // Names are one line: a line break would let text hide past what a reviewer reads (developer lessons).
         (string Field, string? Text)[] names =
         [
             ("displayName", fields.DisplayName), ("displayNameKn", fields.DisplayNameKn),
             ("legalName", fields.LegalName)
         ];
-        return names.FirstOrDefault(name => HasLineBreak(name.Text)) is { Field: { } field }
-            ? Invalid(field, ProviderFieldCodes.Invalid, "Names must be on one line.")
+        return names.FirstOrDefault(name => !BranchFieldRules.IsOneVisibleLine(name.Text)) is { Field: { } field }
+            ? Invalid(field, ProviderFieldCodes.Invalid, "Names must be on one line, without hidden characters.")
             : null;
     }
 
@@ -126,6 +125,8 @@ public static class BusinessFieldRules
         if (tooLong.Field is { } longField)
             return Invalid(longField, ProviderFieldCodes.TooLong,
                 $"{longField} must be at most {tooLong.Maximum} characters.");
+        if (fields.Description is { } description && !VisibleText.IsAllowed(description, allowsLineBreaks: true))
+            return Invalid("description", ProviderFieldCodes.Invalid, "description must hold no hidden characters.");
 
         (string Field, string? Text)[] publicTexts =
         [
@@ -161,8 +162,6 @@ public static class BusinessFieldRules
 
     private static Error Invalid(string field, string code, string message) =>
         ProviderErrors.FieldValidation(field, code, message);
-
-    private static bool HasLineBreak(string? text) => text is not null && text.Any(char.IsControl);
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

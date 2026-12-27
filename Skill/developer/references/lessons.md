@@ -1693,3 +1693,9 @@ developer got wrong, and the check that would have caught it.
 - **"Once a second" doesn't say how many are open at once.** Check: for each cache or limit that goes by time, a test in which the
   first call takes longer than the time. *(BUG-037, 2026-12-26: the shared readiness answer was asked again each second while the
   first question still hung, five at once on the real stack)*
+- **A rule that becomes shared is given to every field of its kind.** Check: when a check moves to a shared helper, grep the
+  narrower checks it replaces (`IsControl`, a regex of its own), list the fields that still have one, and move each or write down
+  why not. *(the review of ST-011 and ST-012 asked for people's names' rule on business names too; offers got `VisibleText` on
+  2026-12-21, while the names of businesses and branches kept a check for line breaks only until 2026-12-27)*
+- **A rule that counts is tested at the count itself.** Check: "7 or more" has a test with 7 and one with 6; break the number both
+  ways. *(break-check of the small security fixes, 2026-12-27: with only longer numbers tested, "8 or more" passed)*

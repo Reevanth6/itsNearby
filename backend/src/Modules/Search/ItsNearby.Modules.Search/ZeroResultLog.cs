@@ -1,6 +1,5 @@
 using System.Data;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Dapper;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
@@ -15,10 +14,11 @@ namespace ItsNearby.Modules.Search;
 /// narrowed it (<see cref="FiltersOf"/>; DEC-020 item 7), so admins can see what people look for and don't find, such
 /// as verified plumbers or something cheaper in a locality. Anonymous by design: no user, session, device,
 /// coordinates, raw text or filter values, and runs of 7 or more digits (phone numbers) are masked. A search holding
-/// an email address is not counted. Counting is best effort (<see cref="BestEffortWriter"/>). Two replicas counting the
-/// same row meet on its unique key and both counts are kept.
+/// an email address or a UPI ID is not counted (<see cref="PersonalDetails"/>). Counting is best effort
+/// (<see cref="BestEffortWriter"/>). Two replicas counting the same row meet on its unique key and both counts are
+/// kept.
 /// </summary>
-internal sealed partial class ZeroResultLog(
+internal sealed class ZeroResultLog(
     BestEffortWriter writer, IIdGenerator ids, IClock clock, QueryVocabularyCache vocabularies,
     SearchOptions options, ILogger<ZeroResultLog> logger)
 {
@@ -39,8 +39,6 @@ internal sealed partial class ZeroResultLog(
           SET search_count = zero_result_searches.search_count + 1,
               last_searched_at = greatest(zero_result_searches.last_searched_at, EXCLUDED.last_searched_at)
         """;
-
-    private const string MaskedNumber = "#";
 
     /// <summary>
     /// Every way a search can be narrowed, named as 0024's CHECK lists them, in the order they are stored, so one set
@@ -75,10 +73,10 @@ internal sealed partial class ZeroResultLog(
         // A page whose cards were all dropped (their branches stopped being public, ST-040 S-6) still found something
         // when another page follows; with none to follow, no public provider answers it, which is a gap to count.
         if (result.Results.Count > 0 || result.NextCursor is not null) return;
-        // An email address names someone, and normalising has already taken its "@" apart, so a search holding one
-        // is not counted at all (05 §4 data minimisation; ST-033 security review).
-        if (EmailAddress().IsMatch(query.Q)) return;
-        var normalizedQuery = CutToStoredLength(Masked(result.Query.Normalized));
+        // An address names someone, and normalising has already taken its "@" apart, so a search holding one is not
+        // counted at all (05 §4 data minimisation; ST-033 security review).
+        if (PersonalDetails.HasAddress(query.Q)) return;
+        var normalizedQuery = CutToStoredLength(PersonalDetails.WithoutLongNumbers(result.Query.Normalized).Trim());
         if (normalizedQuery.Length == 0) return;
         var row = RowOf(normalizedQuery, LocalityOf(query, result, vocabularies.Latest), FiltersOf(query));
         await writer.WriteAsync(BestEffortWork.ZeroResultCount, NotCounted, logger, (connection, limit) =>
@@ -99,10 +97,6 @@ internal sealed partial class ZeroResultLog(
     /// </summary>
     internal static DateOnly IndianDayOf(DateTimeOffset instant) =>
         DateOnly.FromDateTime(instant.ToOffset(IndiaStandardTime).DateTime);
-
-    /// <summary>Phone numbers and other long numbers become "#", so the log can't hold someone's number.</summary>
-    internal static string Masked(string normalizedQuery) =>
-        LongNumber().Replace(normalizedQuery, MaskedNumber).Trim();
 
     /// <summary>
     /// At most <see cref="MaxStoredQueryLength"/> UTF-16 units, cut between whole characters. Normalising can lengthen
@@ -156,12 +150,4 @@ internal sealed partial class ZeroResultLog(
         row.Add("day", IndianDayOf(searchedAt), DbType.Date);
         return row;
     }
-
-    /// <summary>7 or more digits, single spaces or <c>- . /</c> allowed between them ("98450 12345").</summary>
-    [GeneratedRegex(@"\d(?:[ \-./]?\d){6,}", RegexOptions.CultureInvariant)]
-    private static partial Regex LongNumber();
-
-    /// <summary>An email address: text, "@", then a domain with a dot.</summary>
-    [GeneratedRegex(@"[^\s@]+@[^\s@]+\.[^\s@]+", RegexOptions.CultureInvariant)]
-    private static partial Regex EmailAddress();
 }

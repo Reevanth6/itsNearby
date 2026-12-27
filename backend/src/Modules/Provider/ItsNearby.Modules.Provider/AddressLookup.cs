@@ -31,8 +31,8 @@ public static class AddressLookupRules
         var landmark = BranchFieldRules.Blank(request.Landmark);
         if (line1 is null || line1.Length > maximum) return Fail($"line1 must be 1 to {maximum} characters.");
         if (landmark?.Length > maximum) return Fail($"landmark must be at most {maximum} characters.");
-        if (BranchFieldRules.HasLineBreak(line1) || BranchFieldRules.HasLineBreak(landmark))
-            return Fail("line1 and landmark must each be on one line.");
+        if (!BranchFieldRules.IsOneVisibleLine(line1) || !BranchFieldRules.IsOneVisibleLine(landmark))
+            return Fail("line1 and landmark must each be on one line, without hidden characters.");
         var pincode = request.Pincode?.Trim();
         if (!BranchFieldRules.IsBengaluruPincode(pincode))
             return Fail("pincode must be a Bengaluru pincode (560xxx or 562xxx).");
