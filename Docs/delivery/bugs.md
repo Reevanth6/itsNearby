@@ -11,9 +11,9 @@ Last updated: 2026-12-27
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 0 |
-| S2 major | 0 | 6 | 1 |
-| S3 minor | 8 | 13 | 5 |
-| S4 cosmetic | 0 | 4 | 0 |
+| S2 major | 2 | 0 | 6 |
+| S3 minor | 12 | 0 | 18 |
+| S4 cosmetic | 1 | 0 | 4 |
 
 ## Lifecycle
 
@@ -37,27 +37,14 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-037 | When the database hangs, `/health/ready` asks it one more question each second, and each holds a connection | S3 | FIXED | security scan slice 2 (#230) | ARC-09.3, NFR-08 | 2026-12-26, by reading (architect hook on a merge) | branch `fix/bug-037-readiness-one-question` | `UnitTests/DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one` | |
-| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | FIXED | ST-015 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again` | |
-| BUG-035 | A guest is asked to sign in to call a shop that has no phone number | S3 | FIXED | ST-042 | ADR-12, API-21.0, V2-LIF-02.2 | 2026-12-25, real local stack, fix/bug-032-ownerless-business (developer, checking BUG-032) | PR #224 | web `ContactActions.test.tsx`, `CardActions.test.tsx`; `IntegrationTests/ProfileContactTests`, `SearchCardPrivacyTests` | |
-| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | FIXED | ST-052 | J10, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | |
-| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | FIXED | ST-053 | J03, PROV-03.2, SCR-WP | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | |
-| BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | FIXED | ST-050 | ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #220 | `IntegrationTests/OwnerlessBusinessTests`, `OwnerDataScrubTests`, `OwnerlessReclaimTests` | |
-| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | FIXED | ST-052 | J03, J10, PROV-03.2, API-90.4 | 2026-12-25, real local stack, main a8dba927 (tester session, `pilot-journeys-2026-12-25.md`) | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031) | |
-| BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | FIXED | ST-001 | 03 §4.3, 05 T-06, SCR-WP | 2026-12-25, real local stack, fix/bug-024-029-owner-pilot (tester session) | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | |
-| BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | FIXED | ST-088 | ARC-08.1 (test harness) | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `src/test/no-network.test.ts` | |
-| BUG-028 | A new branch's location notice speaks of a previous location | S4 | FIXED | ST-053 | UX copy | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | |
-| BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | FIXED | ST-053 | J04, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `ProviderShell.refresh.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | |
-| BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | FIXED | ST-053 | J03, SCR-WP | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.verification.test.tsx` (BUG-026) | |
-| BUG-025 | "Localities you serve" refuses every locality, and doesn't say which | S2 | FIXED | ST-051 | PROV-04, J06, SQ-8, DEC-014 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `BranchPage.area.test.tsx` (BUG-025), `branch-settings-form.test.ts` | |
-| BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | FIXED | ST-053 | J03, J04, PROV-03 | 2026-12-24, real local stack, main 1ca20995 (tester session, `pilot-journeys-2026-12-24.md`) | PR #211 | web `Overview.verification.test.tsx` (BUG-024) | |
-| BUG-023 | A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time | S3 | FIXED | ST-042 (found in ST-066) | DEC-041, INV-06 | 2026-12-23, web main 5b950e20 (architect and security design review of ST-066) | branch fix/bug-023-guest-read-age | `web/src/lib/server-api.test.ts::is read again, once, before the first visitor sees it`, `::says not found at once for what was removed meanwhile`, `::is unavailable, never old, when the API doesn't answer` | |
-| BUG-022 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | FIXED | ST-093 (code of ST-050/ST-053) | CS-45 | 2026-12-22, main 9cc4bb0a (architect design review of ST-093) | | | |
-| BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | FIXED | ST-053 | ST-060 S-13, S-14 (`OfferAccess.cs:67`) | 2026-12-22, web main a03ae976 (architect review of the e2 plan, D-E2-1) | branch st-053-slice-e2 | `catalog-rules.test.ts::lets a draft's creator write, never publish, on its unverified business`, `::offers a draft's creator the confirms and the stock save (BUG-021)`, `CatalogPage.actions.test.tsx::offers a draft's creator the confirms and says its offers stay drafts` | |
-| BUG-020 | A branch manager or catalog editor reads "Only the business owner can publish", but the API lets them publish | S3 | FIXED | ST-053 | ST-060 S-2 (`PublishChecks.cs:40`) | 2026-12-22, web main a03ae976 (security review of the e2 plan) | branch st-053-slice-e2 | `catalog-rules.test.ts::reads a branch manager's rights from API-40.4's roles` (and a catalog editor's), `CatalogPage.actions.test.tsx::offers a catalog editor the stock, the price and Publish (S-77, BUG-020)` | |
-| BUG-019 | A claim whose appeal was denied can be appealed again, within 30 days of the denial | S3 | FIXED | ST-053 (code of ST-050/ST-052) | PROV-03.2 | 2026-12-20, main 852729fb (UX review of the ST-053 slice f plan, design §28.3 U30) | st-053-slice-f0, PR #156 | `VerificationDecisionTests.A_denied_appeal_is_final` | |
+| BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
+| BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | NEW | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | | | |
+| BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
+| BUG-040 | The admin who refused a claim can take its appeal and fill in a decision, and is then told a wrong reason | S3 | NEW | ST-052 | J10, OPS-01.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
+| BUG-039 | Weekly emergency hours an owner enters are shown to no customer | S3 | NEW | ST-042, ST-043 | PROV-05, 01 §4.6, 02 §2 `HoursBlock` | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
+| BUG-038 | After new Terms, a signed-in owner is locked out: "We can't find this page", with no way to accept them | S2 | NEW | ST-013 | ID-02.0, DEC-006, LEG-04 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
+| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | REOPENED | ST-015, ST-115 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again` | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
-| BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | FIXED | ST-022 | ARC-08.1 (test harness) | 2026-12-12, web main e92dc27 (tester session) | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -65,14 +52,33 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | FIXED | ST-002 | ARC-09 (an error log should mean something is wrong) | 2026-12-01, local compose (tester session) | PR #77 (62627ec) | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | |
-| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | FIXED | ST-001 | ARC-09.1, 05 §4 (application logs 30 d hot / 90 d archive; log volume and cost) | 2026-12-01, local compose (tester session) | PR #76 (f397a80) | `IntegrationTests/ShippedLogLevelTests` | |
-| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | FIXED | ST-002 | ARC-08.1 (test harness) | 2026-11-29, local (tester session) | PR #78 (36404a4) | `perf/test/api-port-owner-sh.test.mjs` | |
 
 ## Closed bugs
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-037 | When the database hangs, `/health/ready` asks it one more question each second, and each holds a connection | S3 | security scan slice 2 (#230) | branch `fix/bug-037-readiness-one-question` | `UnitTests/DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one` | 2026-12-27 (tester, main ca82848f on a stack of its own: the database locked for 12 s under 90 probes: one question open, 503, then 200) |
+| BUG-035 | A guest is asked to sign in to call a shop that has no phone number | S3 | ST-042 | PR #224 | web `ContactActions.test.tsx`, `CardActions.test.tsx`; `IntegrationTests/ProfileContactTests`, `SearchCardPrivacyTests` | 2026-12-27 (tester, main ca82848f on a stack of its own: a shop without a phone asks no guest to sign in to call) |
+| BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | ST-052 | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | 2026-12-27 (tester, main ca82848f on a stack of its own: a moderator gets no "Take case" on an appeal) |
+| BUG-033 | After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal | S3 | ST-053 | PR #219 | web `Overview.verification.test.tsx`, `ProviderHome.test.tsx` (BUG-033) | 2026-12-27 (tester, main ca82848f on a stack of its own: after a rejection the overview says why and how to appeal) |
+| BUG-032 | A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over | S2 | ST-050 | PR #220 | `IntegrationTests/OwnerlessBusinessTests`, `OwnerDataScrubTests`, `OwnerlessReclaimTests` | 2026-12-27 (tester, main ca82848f on a stack of its own: the owner deleted the account: the shop is unmanaged, unverified, without a phone, and another person claimed it) |
+| BUG-031 | A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny | S2 | ST-052 | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-031) | 2026-12-27 (tester, main ca82848f on a stack of its own: after an upheld appeal the admin approved the claim on the page) |
+| BUG-030 | A signed-in owner is refused "Too many requests" after half a minute of ordinary use; everyone behind one connection shares the limit | S2 | ST-001 | PR #214 | `UnitTests/RequestLimitTests`, `ApiTests/RequestLimitTests` | 2026-12-27 (tester, main ca82848f on a stack of its own: 3 minutes of an owner's pages: 324 calls, none refused) |
+| BUG-029 | The web's unit tests send fault reports to whatever API runs on port 5080 | S4 | ST-088 | PR #211 | web `src/test/no-network.test.ts` | 2026-12-27 (tester, main ca82848f on a stack of its own: `states.test` with an API answering on 5080: no call reached it) |
+| BUG-028 | A new branch's location notice speaks of a previous location | S4 | ST-053 | PR #211 | web `BranchPage.location.test.tsx`, `BranchPage.preview.test.tsx` (BUG-028) | 2026-12-27 (tester, main ca82848f on a stack of its own: a new branch's notice speaks of its own location only) |
+| BUG-027 | Right after a branch is published, its products page says customers can't see it | S3 | ST-053 | PR #211 | web `ProviderShell.refresh.test.tsx`, `BranchPage.publish.test.tsx` (BUG-027) | 2026-12-27 (tester, main ca82848f on a stack of its own: the products page right after publishing says nothing of customers not seeing it) |
+| BUG-026 | The overview says "Not submitted for verification yet" after the claim was submitted | S3 | ST-053 | PR #211 | web `Overview.verification.test.tsx` (BUG-026) | 2026-12-27 (tester, main ca82848f on a stack of its own: after submitting, the owner's pages say "Submitted – waiting for review") |
+| BUG-025 | "Localities you serve" refuses every locality, and doesn't say which | S2 | ST-051 | PR #211 | web `BranchPage.area.test.tsx` (BUG-025), `branch-settings-form.test.ts` | 2026-12-27 (tester, main ca82848f on a stack of its own: a home-visit branch saved the distance it serves and was published) |
+| BUG-024 | A new owner whose only business isn't verified yet is offered no way to verify it | S2 | ST-053 | PR #211 | web `Overview.verification.test.tsx` (BUG-024) | 2026-12-27 (tester, main ca82848f on a stack of its own: the home, the list and the overview of an unverified business offer the verification) |
+| BUG-023 | A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time | S3 | ST-042 (found in ST-066) | branch fix/bug-023-guest-read-age | `web/src/lib/server-api.test.ts::is read again, once, before the first visitor sees it`, `::says not found at once for what was removed meanwhile`, `::is unavailable, never old, when the API doesn't answer` | 2026-12-27 (tester, main ca82848f on a stack of its own: a price changed, nobody on the page for 6 minutes: the first visitor read the new one) |
+| BUG-022 | The evidence retention job can deadlock with a claimant's file removal or with an appeal decision | S3 | ST-093 (code of ST-050/ST-053) | st-093 (merged) | `IntegrationTests/ClaimRetentionTests.Locks.cs::A_removal_waiting_on_a_held_row_and_the_job_both_finish` | 2026-12-27 (tester: a deadlock has no steps to repeat by hand; the regression test was read, and it forces the lock) |
+| BUG-021 | A draft's creator is offered no "Price still correct" and no stock save, which the API allows them | S3 | ST-053 | branch st-053-slice-e2 | `catalog-access.test.ts::lets a draft's creator write, never publish, on its unverified business`, `::offers a draft's creator the confirms and the stock save (BUG-021)`, `CatalogPage.actions.test.tsx::offers a draft's creator the confirms and says its offers stay drafts` | 2026-12-27 (tester, main ca82848f on a stack of its own: a draft's creator saved the stock of a draft) |
+| BUG-020 | A branch manager or catalog editor reads "Only the business owner can publish", but the API lets them publish | S3 | ST-053 | branch st-053-slice-e2 | `catalog-access.test.ts::reads a branch manager's rights from API-40.4's roles` (and a catalog editor's), `CatalogPage.actions.test.tsx::offers a catalog editor the stock, the price and Publish (S-77, BUG-020)` | 2026-12-27 (tester, main ca82848f on a stack of its own: a branch manager saved a draft and published it) |
+| BUG-019 | A claim whose appeal was denied can be appealed again, within 30 days of the denial | S3 | ST-053 (code of ST-050/ST-052) | st-053-slice-f0, PR #156 | `VerificationDecisionTests.A_denied_appeal_is_final` | 2026-12-27 (tester, main ca82848f on a stack of its own: a denied appeal: no form, and the API answers 422 `appeal_not_allowed`) |
+| BUG-017 | The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080 | S4 | ST-022 | PR #73 (72f1e74) | web `lib/api.test.ts`, `e2e/categories.spec.ts` | 2026-12-27 (tester, main ca82848f on a stack of its own: `categories.spec.ts` and `home.spec.ts` with an API answering on 5080: 14 passed) |
+| BUG-006 | On a fresh database the worker logs two errors at start-up: it polls before the API has applied the migrations | S4 | ST-002 | PR #77 (62627ec) | `infra/scripts/local-stack-smoke.sh` ("the worker started without an error") | 2026-12-27 (tester, main ca82848f on a stack of its own: an empty volume: the worker started without an error) |
+| BUG-005 | API and worker log every SQL statement at Information level (`Npgsql.Command`), about 2.5 lines a second while idle | S3 | ST-001 | PR #76 (f397a80) | `IntegrationTests/ShippedLogLevelTests` | 2026-12-27 (tester, main ca82848f on a stack of its own: 200 lines of the API's log and none is an SQL statement) |
+| BUG-004 | Local smoke and perf scripts can silently test a non-compose process on `localhost:5080` | S3 | ST-002 | PR #78 (36404a4) | `perf/test/api-port-owner-sh.test.mjs` | 2026-12-27 (tester, main ca82848f on a stack of its own: another program on the port: named, exit 1; the Docker API on it: exit 0) |
 | BUG-016 | During a database outage each worker logs about 6 errors a second, each with a stack trace | S3 | ST-015 | PR #44 (3ea4fd7) | `IntegrationTests/WorkerOutageTests`, `PollPacerTests` | 2026-12-10 (tester: the report's steps with a worker from before the fix and two with it, in the same 55 s outage: 362 errors and 7,865 lines for the old one, 39 errors and at most 279 lines for each fixed one; 9 of the 14 tests fail with the fix taken out) |
 | BUG-015 | A phone number ending in a line break counts as a second phone, so one phone can get twice its codes | S3 | ST-010 | PR #37 (198662c) | `IntegrationTests/AuthChallengeTests::Invalid_challenge_requests_are_rejected`, `::The_database_refuses_a_second_spelling_of_a_phone`, `UnitTests/IdentityTests::Only_Indian_mobile_numbers_can_sign_in` | 2026-12-10 (tester: the report's steps on the API built from main c0409fa, fresh database: the line-break spelling is 400 `validation_failed` and no code is stored or sent, where the API built from f8f95ea answered 202 five more times and then 500 on sign-in; the three tests fail with the fix taken out) |
 | BUG-014 | A session in regular use never reaches its 90-day limit: the purge deletes the row the limit is counted from | S2 | ST-017 | PR #37 (198662c) | `IntegrationTests/RetentionTests::Purging_a_long_sessions_first_row_does_not_move_its_90_day_limit` | 2026-12-10 (tester: API and worker built from main c0409fa, fresh database, time moved by shifting the session rows' timestamps, the worker's purge before each refresh: 200 up to day 89 with an expiry never past day 90, then 401 on days 91 and 100, where the builds from f8f95ea answered 200 up to day 380; the test fails with the fix taken out, 200 on day 90) |
@@ -101,7 +107,7 @@ Verification: <date, client, result>
 
 ### BUG-037: When the database hangs, the readiness check asks it one more question each second
 
-Severity: S3        Status: FIXED        Story: security scan slice 2 (#230)
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: security scan slice 2 (#230)
 
 - **IDs violated:** ARC-09.3, NFR-08
 - **Role / language / client:** anyone, as the endpoint is open / API
@@ -112,9 +118,76 @@ Severity: S3        Status: FIXED        Story: security scan slice 2 (#230)
 - **Fix:** branch `fix/bug-037-readiness-one-question`: while a question is open, every probe waits for its answer. Measured again the same way: 1 at once.
 - **Regression test:** `DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one`
 
+### BUG-043: The home page tells search engines nothing about the site
+
+Severity: S3        Status: NEW        Story: ST-042
+
+- **IDs violated:** 02 §4.2, the Home row: `WebSite` and `SearchAction` data
+- **Steps:** Open `/en` and read its source.
+- **Expected:** `WebSite` data with a `SearchAction`, and a canonical address, as the shop's page has its own.
+- **Actual:** Neither. No page names an `og:image` either, so a shared link has no picture.
+- **Found:** 2026-12-27, main ca82848f on a stack of its own
+
+### BUG-042: Two wrong words on rentals
+
+Severity: S4        Status: NEW        Story: ST-114, ST-110
+
+- **IDs violated:** UX copy
+- **Steps:** 1. A service apartment with a deposit: the customer reads "Paid to the PG, not through StepNear." (`RentalTerms.tsx`, `offer_sections.dart`: the PG's words for every stay; found by reading). 2. Save a rental without a rent: "Enter the price." (seen on the web).
+- **Expected:** "Paid to the host", or the shop's words; "Enter the rent."
+- **Found:** 2026-12-27
+
+### BUG-041: Three values of DEC-072 aren't in the product
+
+Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-023, ST-060
+
+- **IDs violated:** DEC-072 (owner, 2026-12-23) items 1, 2 and 6
+- **Steps:** Open a branch's live status; read `Provider:MaxBranchesPerBusiness`; read the categories' freshness in migration 0015.
+- **Expected:** 1, 2, 4, 8, 12 or 24 hours with 4 as the standard; 5 free branches; stock fresh for 1 day and prices for 7, in every group.
+- **Actual:** 2 hours is the standard, the longest is 12; 50 branches; stock 2 days for groceries and 72 hours otherwise, prices 30 days or more.
+  Item 7 (3 reports a day a device, 10 a network) is built, and items 3, 4, 5 and 8 changed nothing here.
+- **Why it was missed:** the decision named the documents it affects and no story; ST-086 is for the documents, after the launch.
+- **Found:** 2026-12-27, main ca82848f on a stack of its own
+
+### BUG-040: Who refused a claim can take its appeal
+
+Severity: S3        Status: NEW        Story: ST-052
+
+- **IDs violated:** J10 ("appeal to another reviewer"), OPS-01.4
+- **Role / client:** platform admin / web
+- **Steps:** 1. As an admin, refuse a high-risk claim. 2. The claimant appeals. 3. As the same admin, open the case and take it.
+- **Expected:** No "Take case", with the reason, as a moderator gets (BUG-034).
+- **Actual:** The case is taken and the Uphold and Deny form shows. Saving is refused, rightly (403), with "You are part of this claim or hold a role on the
+  business, so you can't review it.", which isn't so. Another admin can take over, so nothing is stuck.
+- **Found:** 2026-12-27, main ca82848f on a stack of its own
+
+### BUG-039: Weekly emergency hours are shown to no customer
+
+Severity: S3        Status: NEW        Story: ST-042, ST-043
+
+- **IDs violated:** PROV-05, 01 §4.6 ("shown as 'Emergency service' with separate hours"), 02 `HoursBlock` ("Shows emergency hours separately")
+- **Role / language / client:** guest / en / web at phone width; Android by reading
+- **Steps:** 1. As an owner, "Add emergency hours", "Open 24 hours", all days, save. 2. Open the shop's page and "Show all days".
+- **Expected:** Emergency service with its hours.
+- **Actual:** Only the opening hours, there and in the owner's preview. `GET /v1/branches/{id}` sends the EMERGENCY rows; neither page draws them.
+- **Found:** 2026-12-27, main ca82848f on a stack of its own
+
+### BUG-038: After new Terms, a signed-in owner is locked out
+
+Severity: S2        Status: NEW        Story: ST-013
+
+- **IDs violated:** ID-02.0, DEC-006 ("the app shows the consent screen"), LEG-04
+- **Role / language / client:** owner / en / web
+- **Steps:** 1. Sign in as an owner. 2. Raise `Identity:Privacy:TermsVersion` and restart the API. 3. Open `/provider`.
+- **Expected:** The owner is asked to accept the new Terms and goes on.
+- **Actual:** "We can't find this page, or you don't have access to it." (403 `consent_required` on every provider call). Signing out and in again helps, and nothing says so. A customer's
+  shop page shows "Sign in to call" while the header shows "Account". The staff pages and the app handle the code.
+- **Why it matters:** it happens to every signed-in owner on the day the lawyer's Terms replace the drafts.
+- **Found:** 2026-12-27, main ca82848f on a stack of its own
+
 ### BUG-036: A data file or an account deletion that failed for good can't be asked for again
 
-Severity: S2        Status: FIXED        Story: ST-015
+Severity: S2        Status: REOPENED        Story: ST-015, ST-115
 
 - **IDs violated:** ID-05.1, ID-05.3, AC-ID-05.a, B4
 - **Role / language / client:** anyone signed in / API, as no page offers it yet
@@ -124,10 +197,14 @@ Severity: S2        Status: FIXED        Story: ST-015
 - **Found:** 2026-12-25 (architect review of ST-115's design, A-2)
 - **Fix:** PR #224: asking again enqueues the request's job once more; the job's dedup key keeps at most one active, so a repeat does something only when the first failed for good.
 - **Regression test:** `AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again` (both kinds)
+- **Reopened 2026-12-27** (tester, main ca82848f on a stack of its own): the API's part works; on the web a data file still can't be asked for again. Steps: ask for
+  "Get my data"; let its job end DEAD; reload. "Preparing your file…", after a minute "This takes longer than usual. Come back in a
+  few minutes", at every visit, and no button (`DownloadBox.tsx` reads REQUESTED as being prepared, and `YourData.test.tsx` pins
+  it). An account deletion can be repeated.
 
 ### BUG-034: A moderator can take an appeal or a high-risk case that only a platform admin may decide
 
-Severity: S3        Status: FIXED        Story: ST-052
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-052
 
 - **IDs violated:** J10, API-90.4
 - **Role / language / client:** moderator / en / web
@@ -140,7 +217,7 @@ Severity: S3        Status: FIXED        Story: ST-052
 
 ### BUG-033: After a rejection the overview says "Not submitted for verification yet", and nothing of the appeal
 
-Severity: S3        Status: FIXED        Story: ST-053
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-053
 
 - **IDs violated:** J03, PROV-03.2, SCR-WP
 - **Role / language / client:** owner with one business / en / web
@@ -153,7 +230,7 @@ Severity: S3        Status: FIXED        Story: ST-053
 
 ### BUG-035: A guest is asked to sign in to call a shop that has no phone number
 
-Severity: S3        Status: FIXED        Story: ST-042
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-042
 
 - **IDs violated:** ADR-12, API-21.0, V2-LIF-02.2
 - **Role / language / client:** guest / en / web (the app draws the same buttons)
@@ -166,7 +243,7 @@ Severity: S3        Status: FIXED        Story: ST-042
 
 ### BUG-032: A deleted owner's shop stays verified and managed, with their phone number, and nobody can take it over
 
-Severity: S2        Status: FIXED        Story: ST-050
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-050
 
 - **IDs violated:** ID-05.2, ID-04.4, D036, AC-ID-05.a, V2-LIF-03.1
 - **Role / language / client:** owner / API, as no page offers it
@@ -180,7 +257,7 @@ Severity: S2        Status: FIXED        Story: ST-050
 
 ### BUG-031: A claim whose appeal was upheld can't be approved: the page offers only Uphold and Deny
 
-Severity: S2        Status: FIXED        Story: ST-052
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-052
 
 - **IDs violated:** J03, J10, PROV-03.2, API-90.4
 - **Role / language / client:** platform admin / en / web
@@ -193,7 +270,7 @@ Severity: S2        Status: FIXED        Story: ST-052
 
 ### BUG-030: A signed-in owner is refused "Too many requests" after half a minute of ordinary use
 
-Severity: S2        Status: FIXED        Story: ST-001
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-001
 
 - **IDs violated:** 03 §4.3 (the 60 a minute are for guests), 05 T-06
 - **Role / language / client:** owner / en / web, desktop
@@ -207,7 +284,7 @@ Severity: S2        Status: FIXED        Story: ST-001
 
 ### BUG-029: The web's unit tests send fault reports to whatever API runs on port 5080
 
-Severity: S4        Status: FIXED        Story: ST-088
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-088
 
 - **IDs violated:** ARC-08.1 (test harness)
 - **Role / language / client:** none / vitest
@@ -220,7 +297,7 @@ Severity: S4        Status: FIXED        Story: ST-088
 
 ### BUG-028: A new branch's location notice speaks of a previous location
 
-Severity: S4        Status: FIXED        Story: ST-053
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-053
 
 - **IDs violated:** UX copy
 - **Role / language / client:** owner / en / web
@@ -233,7 +310,7 @@ Severity: S4        Status: FIXED        Story: ST-053
 
 ### BUG-027: Right after a branch is published, its products page says customers can't see it
 
-Severity: S3        Status: FIXED        Story: ST-053
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-053
 
 - **IDs violated:** J04, SCR-WP
 - **Role / language / client:** owner / en / web
@@ -246,7 +323,7 @@ Severity: S3        Status: FIXED        Story: ST-053
 
 ### BUG-026: The overview says "Not submitted for verification yet" after the claim was submitted
 
-Severity: S3        Status: FIXED        Story: ST-053
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-053
 
 - **IDs violated:** J03, SCR-WP
 - **Role / language / client:** owner / en / web
@@ -259,7 +336,7 @@ Severity: S3        Status: FIXED        Story: ST-053
 
 ### BUG-025: "Localities you serve" refuses every locality, and doesn't say which
 
-Severity: S2        Status: FIXED        Story: ST-051
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-051
 
 - **IDs violated:** PROV-04, J06, SQ-8, DEC-014
 - **Role / language / client:** owner / en / a branch "Service at the customer's place"
@@ -272,7 +349,7 @@ Severity: S2        Status: FIXED        Story: ST-051
 
 ### BUG-024: A new owner whose only business isn't verified yet is offered no way to verify it
 
-Severity: S2        Status: FIXED        Story: ST-053
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-053
 
 - **IDs violated:** J03, J04, PROV-03
 - **Role / language / client:** owner / en / web, desktop
@@ -284,7 +361,7 @@ Severity: S2        Status: FIXED        Story: ST-053
 - **Regression test:** web `Overview.verification.test.tsx` (BUG-024)
 
 ### BUG-023: A server-rendered page can be of any age, not 5 minutes, for its first visitor after a quiet time
-Severity: S3        Status: FIXED (branch fix/bug-023-guest-read-age)        Story: ST-042 (found in ST-066)
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27 (branch fix/bug-023-guest-read-age)        Story: ST-042 (found in ST-066)
 IDs violated: DEC-041 (a page is up to 5 minutes old), INV-06 (nothing old shown as current)
 Client / version: web on main 5b950e20
 Role / language / location: guest, any
@@ -301,7 +378,7 @@ Fix: `guestRead` keeps when an answer was read, and reads an expired one again b
 Verification: pending tester.
 
 ### BUG-022: The evidence retention job can deadlock with a claimant's file removal or with an appeal decision
-Severity: S3        Status: FIXED (branch st-093-appeal-files)        Story: ST-093 (fixed in its backend slice; code of ST-050 and ST-053)
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27 (branch st-093-appeal-files)        Story: ST-093 (fixed in its backend slice; code of ST-050 and ST-053)
 Numbered BUG-020 in commits 00ba2112 and 3126b965 (main took that number for ST-053 while ST-093 was open).
 IDs violated: CS-45 (no lock cycle between paths)
 Client / version: API main 9cc4bb0a
@@ -321,7 +398,7 @@ Fix: the purge only tries each claimant's lock and leaves a busy claimant for th
 Verification:
 
 ### BUG-019: A claim whose appeal was denied can be appealed again, within 30 days of the denial
-Severity: S3        Status: FIXED (PR #156, 2026-12-20)        Story: ST-053 (the code is ST-050's and ST-052's)
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27 (PR #156, 2026-12-20)        Story: ST-053 (the code is ST-050's and ST-052's)
 IDs violated: PROV-03.2 ("Appeal allowed once per rejection"), design ST-053 AC-f4
 Client / version: API on main 852729fb (read in the code; to be shown by a failing test first)
 Role / language / location: provider (claimant), platform admin (the appeal decision)
@@ -367,7 +444,7 @@ Regression test: `ApiTests/ApiHostReleaseTests::A_disposed_api_host_is_released`
 Verification:
 
 ### BUG-017: The e2e journey "the home offers All categories last" fails whenever a local API answers on port 5080
-Severity: S4        Status: FIXED        Story: ST-022
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-022
 IDs violated: ARC-08.1 (test harness: a local run should give the same answer as CI)
 Client / version: web main e92dc27, production build, Playwright desktop and Pixel 7 projects
 Role / language / location: guest / en / none
@@ -616,7 +693,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up
-Severity: S4        Status: FIXED        Story: ST-002
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-002
 IDs violated: ARC-09 (an error-level log should mean something needs attention)
 Client / version: local compose stack, main @ 4e6f03a (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -638,7 +715,7 @@ Regression test: `infra/scripts/local-stack-smoke.sh` fails on any `fail:` line 
   (CI job `local-stack`).
 
 ### BUG-005: API and worker log every SQL statement at Information level
-Severity: S3        Status: FIXED        Story: ST-001
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-001
 IDs violated: ARC-09.1 (structured, redacted logs), 05 §4 application logs (30 d hot, 90 d archive): volume and cost
 Client / version: API and worker containers, main @ 4e6f03a
 Role / language / location: n/a
@@ -660,7 +737,7 @@ Fix: `"Npgsql": "Warning"` in both hosts' `Logging:LogLevel`; the `compose.perf.
 Regression test: `IntegrationTests/ShippedLogLevelTests` (both hosts' shipped settings; failed for both before the fix).
 
 ### BUG-004: Local smoke and perf scripts can silently test a non-compose process on `localhost:5080`
-Severity: S3        Status: FIXED        Story: ST-002
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-002
 IDs violated: ARC-08.1 (the local stack check must check the stack)
 Client / version: local harness, main @ 23cbd54 (Windows, Docker Desktop)
 Role / language / location: n/a
@@ -729,7 +806,7 @@ Regression test: `web/src/app/[locale]/layout.test.tsx::sets the page language t
 Verification: pending tester.
 
 ### BUG-021: A draft's creator is offered no "Price still correct" and no stock save
-Severity: S3        Status: FIXED (branch st-053-slice-e2)        Story: ST-053 (slice e1)
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27 (branch st-053-slice-e2)        Story: ST-053 (slice e1)
 IDs violated: ST-060 S-13 and S-14 as built: `OfferAccess.cs:67` lets a draft creator confirm on an unmanaged business
 Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
 Role / language / location: provider (DRAFT_CREATOR of an unverified business), en
@@ -743,7 +820,7 @@ Fix: `catalogRightsOf` gains `canWrite` (managed, or a draft's creator), which t
 Verification:
 
 ### BUG-020: A branch manager or catalog editor reads "Only the business owner can publish"
-Severity: S3        Status: FIXED (branch st-053-slice-e2)        Story: ST-053 (slice e1)
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-27 (branch st-053-slice-e2)        Story: ST-053 (slice e1)
 IDs violated: ST-060 S-2 (only a draft's creator can't publish; `PublishChecks.cs:40`)
 Client / version: web on main a03ae976 (read in the code; to be shown by a failing test first)
 Role / language / location: provider (BRANCH_MANAGER or CATALOG_EDITOR of a verified, managed business), en

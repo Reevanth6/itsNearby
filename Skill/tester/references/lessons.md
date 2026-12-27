@@ -16,3 +16,12 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A journey is tested on the real system, by someone who stops halfway.** Check: before a release, run each journey with the
   real API, worker and storage, and at every step leave, come back by the front page, and ask what the page offers now.
   *(BUG-024, BUG-026 and BUG-027, 2026-12-24: every part had passed alone, against a scripted API)*
+
+- **A setting's name isn't what the code does with it.** Check: before writing what a limit hides or refuses, read the statement that
+  uses it. *(the review of ST-032 and ST-033, published on 2026-12-27: `ReportMinimumCount` was said to hide rare searches from
+  staff, while it hides only their area)*
+- **A check that fails is first the check's own suspect.** Check: before calling a failure a bug, look at the page or the row
+  itself. *(sign-off of 2026-12-27: of 13 failed checks 6 were mine: "7c" matched random ids, "50 km" belonged to the line below,
+  an address didn't exist)*
+- **A decision that changes a value names the story that builds it.** Check: at each sync, for every decision since the last one, find
+  its value in the code. *(DEC-072, 2026-12-23: three of its eight values were in no story, and nobody noticed for four days)*

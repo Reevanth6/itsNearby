@@ -224,6 +224,10 @@ Every commit that touches code is reviewed again (`.githooks/pre-commit`), so ea
   fail in its PR, against what main has gained since. Before each `git push` of a story branch:
   1. `git fetch origin main` and `git merge --no-edit origin/main`. Merge, never rebase: the branch may already be
      pushed, and pushed history is never rewritten.
-  2. If there are conflicts, resolve them and run the tests the merged files touch. A merge that brings in backend or
-     migration changes means running the full backend suite again before you push.
-  3. Then push. If main moved while you were testing, merge again first.
+  2. Read the merge's whole output: no file unmerged, no conflict marker left. If there are conflicts, resolve them.
+     Then run the tests that the merged files touch, your own change's, and the quick suites (unit, architecture, API).
+  3. Then push, as a step of its own, never chained behind the merge. If main moved while you were testing, merge again
+     first.
+  4. **The full backend suite** runs here once, on your change. When main has brought in backend or migration changes
+     since, it doesn't run here again: the PR's `backend` check runs it on the combined code, and the PR merges only when
+     every check has passed on its last commit (owner, 2026-12-27; until then the full suite was run here again each time).

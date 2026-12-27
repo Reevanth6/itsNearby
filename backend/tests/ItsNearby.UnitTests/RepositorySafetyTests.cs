@@ -87,7 +87,7 @@ public sealed partial class RepositorySafetyTests
         // The API image copies infra/db/migrations: the folder is let back in after infra's other folders go, in
         // this order, and a broader line (plain "infra") would break the build.
         var lines = File.ReadAllLines(Path.Combine(RepositoryRoot(), ".dockerignore")).Select(line => line.Trim())
-            .Where(line => line.Contains("infra", StringComparison.Ordinal) && line[0] != '#').ToList();
+            .Where(line => line.Contains("infra", StringComparison.Ordinal) && !line.StartsWith('#')).ToList();
 
         Assert.Equal(["infra/*", "!infra/db", "infra/db/*", "!infra/db/migrations"], lines);
     }

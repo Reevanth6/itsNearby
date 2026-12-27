@@ -44,6 +44,10 @@ public sealed class IpDatabaseDownloadTests : IDisposable
     [InlineData("DownloadUrlFormat", "http://download.db-ip.com/free/dbip-city-lite-{0}.mmdb.gz")]
     [InlineData("DownloadUrlFormat", "ftp://download.db-ip.com/free/dbip-city-lite-{0}.mmdb.gz")]
     [InlineData("DownloadUrlFormat", "free/dbip-city-lite-{0}.mmdb.gz")]
+    // No month gets into these: the first always asks for the same file, the others fail at each download.
+    [InlineData("DownloadUrlFormat", "https://download.db-ip.com/free/dbip-city-lite-{{0}}.mmdb.gz")]
+    [InlineData("DownloadUrlFormat", "https://download.db-ip.com/free/{0}/dbip-city-lite-{1}.mmdb.gz")]
+    [InlineData("DownloadUrlFormat", "https://download.db-ip.com/free/dbip-city-lite-{0}}.mmdb.gz")]
     [InlineData("MaxDatabaseMegabytes", "0")]
     public void An_address_that_is_not_https_or_a_limit_of_nothing_fails_at_startup(string setting, string value)
     {

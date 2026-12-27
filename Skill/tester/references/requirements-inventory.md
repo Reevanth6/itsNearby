@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**627 requirements; 245 tracked in the coverage map; 211 passing.**
+**627 requirements; 254 tracked in the coverage map; 232 passing.**
 
 
 ## ReqSec/00
@@ -43,11 +43,11 @@ at the start of every session (tester SKILL.md, project rules).
 | ID | Section | Requirement | Build | Test |
 |---|---|---|---|---|
 | INV-01 | 0.1 Non-negotiable invariants (apply to  | No booking, appointment, checkout, payment gateway, transaction processing, delivery or in-app customer–provid… | - | NOT TRACKED |
-| INV-02 | 0.1 Non-negotiable invariants (apply to  | Subscription / entitlement / payment state MUST NOT be an input to organic ranking. Future sponsored content i… | - | NOT TRACKED |
+| INV-02 | 0.1 Non-negotiable invariants (apply to  | Subscription / entitlement / payment state MUST NOT be an input to organic ranking. Future sponsored content i… | BUILT | AUTO_PASS |
 | INV-03 | 0.1 Non-negotiable invariants (apply to  | Private service-area address/coordinates MUST NOT appear in any public API payload, search result, map pin, pu… | - | NOT TRACKED |
 | INV-04 | 0.1 Non-negotiable invariants (apply to  | Pending/unverified claimants cannot publish changes to a public listing. | PARTIAL | AUTO_PASS |
 | INV-05 | 0.1 Non-negotiable invariants (apply to  | Third-party data (ratings, places) is stored separately with provenance and never merged into first-party revi… | - | NOT TRACKED |
-| INV-06 | 0.1 Non-negotiable invariants (apply to  | Stale data (status, stock, price) is never presented as current. | PARTIAL | AUTO_PASS |
+| INV-06 | 0.1 Non-negotiable invariants (apply to  | Stale data (status, stock, price) is never presented as current. | BUILT | AUTO_PASS |
 | INV-07 | 0.1 Non-negotiable invariants (apply to  | OTP review ≠ verified purchase; contact click ≠ call/sale/lead. | - | NOT TRACKED |
 | INV-08 | 0.1 Non-negotiable invariants (apply to  | Ownership transfer (normal path) requires recorded approval by the existing verified owner after re-authentica… | - | NOT TRACKED |
 | INV-09 | 0.1 Non-negotiable invariants (apply to  | Authorization is enforced server-side per request against tenant (business), branch and operation; UI state is… | - | NOT TRACKED |
@@ -71,10 +71,10 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-04.1 | 1.1 Requirements | Invitations: owner (or branch manager with `staff.manage` on that branch) invites by phone; invitation token v… | - | NOT TRACKED |
 | ID-04.2 | 1.1 Requirements | A user cannot grant permissions they do not hold, nor grant Owner via invitation (privilege escalation guard). | - | NOT TRACKED |
 | ID-04.3 | 1.1 Requirements | Ownership transfer follows D038 revised (Section 4.9): existing verified owner must approve after step-up re-a… | - | NOT TRACKED |
-| ID-04.4 | 1.1 Requirements | Owner cannot remove the last Owner of a verified business except via transfer or account closure (closure → Un… | - | NOT TRACKED |
+| ID-04.4 | 1.1 Requirements | Owner cannot remove the last Owner of a verified business except via transfer or account closure (closure → Un… | BUILT | AUTO_PASS |
 | ID-05 | 1.1 Requirements | Account/privacy controls: profile (display name, preferred language), saved locations, notification preference… | PARTIAL | AUTO_PASS |
 | ID-05.1 | 1.1 Requirements | Deletion request: user confirms with fresh OTP; state `Requested → Processing → Completed`. Within PROVISIONAL… | BUILT | AUTO_PASS |
-| ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | NOT_BUILT | FAIL |
+| ID-05.2 | 1.1 Requirements | If the user is sole Owner of a verified business, deletion is allowed (D036): roles revoked, business becomes … | BUILT | AUTO_PASS |
 | ID-05.3 | 1.1 Requirements | Data export of own data (P1). | PARTIAL | AUTO_PASS |
 | AC-ID-02.a | 1.2 OTP rules | Given a challenge, when the correct code is submitted after 5 min, then `OTP_EXPIRED` and no session. | BUILT | AUTO_PASS |
 | AC-ID-02.b | 1.2 OTP rules | Given a consumed challenge, when the same code is resubmitted, then `OTP_INVALID`. | BUILT | AUTO_PASS |
@@ -100,7 +100,7 @@ at the start of every session (tester SKILL.md, project rules).
 | LOC-02.2 | 2. Location (LOC) | Saved locations stored encrypted at rest (column-level) or under restrictive access; never exposed to provider… | - | NOT TRACKED |
 | LOC-03 | 2. Location (LOC) | Adaptive radius 5 → 10 → 20 → 50 km with user override (see 3.4). | - | NOT TRACKED |
 | LOC-04 | 2. Location (LOC) | Citywide Bengaluru discovery independent of verified-provider coverage; third-party potential sellers allowed … | - | NOT TRACKED |
-| LOC-05 | 2. Location (LOC) | Service-area providers match on coverage; private address/coordinates never exposed (INV-03). | NOT_BUILT | NONE |
+| LOC-05 | 2. Location (LOC) | Service-area providers match on coverage; private address/coordinates never exposed (INV-03). | PARTIAL | AUTO_PASS |
 | LOC-05.1 | 2. Location (LOC) | Public projection for SERVICE_AREA_ONLY branch: no `point`, no address lines; exposes `coverage` as locality n… | BUILT | AUTO_PASS |
 | LOC-05.2 | 2. Location (LOC) | Distance computations for service-area branches MUST NOT allow trilateration: API never returns numeric distan… | PARTIAL | AUTO_PASS |
 | LOC-05.3 | 2. Location (LOC) | Automated privacy regression tests assert absence of private fields in all public DTOs, map pins, notification… | PARTIAL | AUTO_PASS |
@@ -134,12 +134,12 @@ at the start of every session (tester SKILL.md, project rules).
 | PROV-03.3 | 4.3 Claim / verification state machine ( | Conflicting claims (≥ 2 open on same business) → CONFLICT_REVIEW; no claim auto-approved; already VERIFIED own… | PARTIAL | AUTO_PASS |
 | PROV-03.4 | 4.3 Claim / verification state machine ( | Re-verification: admin can trigger (e.g. suspicious activity); business keeps public listing, provider editing… | - | NOT TRACKED |
 | PROV-03.5 | 4.3 Claim / verification state machine ( | SLA target PROVISIONAL(OD-09): first decision within 3 business days; displayed to claimant as expected timeli… | PARTIAL | AUTO_PASS |
-| CAT-01 | 5.1 Model | Branch-specific offers; updating one branch never changes another (copy-to-branches is explicit action creatin… | NOT_BUILT | NONE |
-| CAT-02 | 5.1 Model | Price types (table below), INR only. | NOT_BUILT | NONE |
-| CAT-03 | 5.1 Model | Manual entry and templates; templates never assert price or stock. | NOT_BUILT | NONE |
+| CAT-01 | 5.1 Model | Branch-specific offers; updating one branch never changes another (copy-to-branches is explicit action creatin… | PARTIAL | AUTO_PASS |
+| CAT-02 | 5.1 Model | Price types (table below), INR only. | PARTIAL | AUTO_PASS |
+| CAT-03 | 5.1 Model | Manual entry and templates; templates never assert price or stock. | - | NOT TRACKED |
 | CAT-04 | 5.1 Model | CSV/XLSX import with validation, mapping, duplicate detection, preview. | NOT_BUILT | NONE |
 | CAT-05 | 5.1 Model | Async, idempotent, permission-scoped, recoverable imports. | NOT_BUILT | NONE |
-| CAT-06 | 5.1 Model | Independent confirmation timestamps for price, stock, service details, live status. | NOT_BUILT | NONE |
+| CAT-06 | 5.1 Model | Independent confirmation timestamps for price, stock, service details, live status. | PARTIAL | AUTO_PASS |
 | CAT-07 | 5.1 Model | Category freshness rules, reminders, one-tap reconfirm, offer expiry. | NOT_BUILT | NONE |
 | IMG-01 | 6. Media & AI (IMG) | Provider originals and licensed template images with provenance (`source PROVIDER | NOT_BUILT | NONE |
 | IMG-01.1 | 6. Media & AI (IMG) | Provider uploads require rights attestation checkbox ("I own or have rights to this image"). | - | NOT TRACKED |
@@ -160,14 +160,14 @@ at the start of every session (tester SKILL.md, project rules).
 | REV-02.2 | 7. Reviews (REV) | Abuse signals: burst of reviews on one branch, shared device/IP clusters, new accounts → hold + review (review… | - | NOT TRACKED |
 | REV-03 | 7. Reviews (REV) | Never "verified purchase/service"; label "Reviewed by itsNearby users". Third-party ratings (e.g. Google) disp… | - | NOT TRACKED |
 | REV-X1 | 7. Reviews (REV) | Platform rating = Bayesian average PROVISIONAL (prior 3.5, weight 5) for ranking; display shows simple average… | - | NOT TRACKED |
-| RPT-01 | 8. Reports & moderation (RPT) | Structured reports: `WRONG_PRICE`, `WRONG_STOCK`, `WRONG_PHONE`, `CLOSED_PERMANENTLY`, `WRONG_LOCATION`, `WRON… | - | NOT TRACKED |
-| RPT-01.1 | 8. Reports & moderation (RPT) | Guest reports: rate limit PROVISIONAL 3/day/device and 10/day/IP; CAPTCHA after threshold; duplicate reports o… | - | NOT TRACKED |
-| RPT-01.2 | 8. Reports & moderation (RPT) | Reporter identity never exposed to provider. | - | NOT TRACKED |
-| RPT-02 | 8. Reports & moderation (RPT) | Workflow: `OPEN → TRIAGED → (PROVIDER_NOTIFIED → PROVIDER_RESPONDED) → RESOLVED_ACTION_TAKEN | - | NOT TRACKED |
-| RPT-02.1 | 8. Reports & moderation (RPT) | Priority scoring: SUSPICIOUS/FRAUD high; N independent reports on same field auto-raise priority (PROVISIONAL … | - | NOT TRACKED |
-| RPT-02.2 | 8. Reports & moderation (RPT) | Approved correction updates public data (e.g. phone) via audited admin edit and case history. | - | NOT TRACKED |
+| RPT-01 | 8. Reports & moderation (RPT) | Structured reports: `WRONG_PRICE`, `WRONG_STOCK`, `WRONG_PHONE`, `CLOSED_PERMANENTLY`, `WRONG_LOCATION`, `WRON… | BUILT | AUTO_PASS |
+| RPT-01.1 | 8. Reports & moderation (RPT) | Guest reports: rate limit PROVISIONAL 3/day/device and 10/day/IP; CAPTCHA after threshold; duplicate reports o… | BUILT | AUTO_PASS |
+| RPT-01.2 | 8. Reports & moderation (RPT) | Reporter identity never exposed to provider. | BUILT | AUTO_PASS |
+| RPT-02 | 8. Reports & moderation (RPT) | Workflow: `OPEN → TRIAGED → (PROVIDER_NOTIFIED → PROVIDER_RESPONDED) → RESOLVED_ACTION_TAKEN | BUILT | AUTO_PASS |
+| RPT-02.1 | 8. Reports & moderation (RPT) | Priority scoring: SUSPICIOUS/FRAUD high; N independent reports on same field auto-raise priority (PROVISIONAL … | BUILT | AUTO_PASS |
+| RPT-02.2 | 8. Reports & moderation (RPT) | Approved correction updates public data (e.g. phone) via audited admin edit and case history. *(DEC-093:)* com… | - | NOT TRACKED |
 | RPT-02.3 | 8. Reports & moderation (RPT) | Moderation actions: hide content, edit factual field, mark stale, suspend offer, suspend branch/business, warn… | - | NOT TRACKED |
-| RPT-02.4 | 8. Reports & moderation (RPT) | Moderation queue SLA PROVISIONAL(OD-09): high 24 h, normal 72 h. | - | NOT TRACKED |
+| RPT-02.4 | 8. Reports & moderation (RPT) | Moderation queue SLA PROVISIONAL(OD-09): high 24 h, normal 72 h. | BUILT | AUTO_PASS |
 | ENG-01 | 9. Customer engagement (ENG) | Home: search, categories, recent searches, nearby discovery; works for guests. | PARTIAL | NONE |
 | ENG-02 | 9. Customer engagement (ENG) | Saved businesses (branch-level) and recent searches: guest local storage; signed-in synced. Max PROVISIONAL 50… | PARTIAL | NONE |
 | ENG-02.1 | 9. Customer engagement (ENG) | Guest→account merge: on first login with local items, show "Sync N saved businesses and M recent searches to y… | - | NOT TRACKED |
@@ -184,7 +184,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ENT-02.3 | 12. Entitlements (ENT) | Expiry/downgrade: features above free degrade gracefully (read-only extra data retained, no deletion); listing… | - | NOT TRACKED |
 | ENT-02.4 | 12. Entitlements (ENT) | Sponsored placement: model + label `SPONSORED` exists but feature flag OFF in V1. | - | NOT TRACKED |
 | ENT-02.5 | 12. Entitlements (ENT) | V2 (approved 2026-11-28):** monetisation is a **hybrid**: an optional monthly plan (D039, 04 §18) plus usage c… | - | NOT TRACKED |
-| OPS-01.1 | 13. Admin & Audit (OPS) | Every privileged change records `AuditEvent{id, actor_id, actor_role, action, target_type, target_id, before?,… | PARTIAL | AUTO_PASS |
+| OPS-01.1 | 13. Admin & Audit (OPS) | Every privileged change records `AuditEvent{id, actor_id, actor_role, action, target_type, target_id, before?,… | BUILT | AUTO_PASS |
 | OPS-01.2 | 13. Admin & Audit (OPS) | Evidence/private-address access by moderators is logged as `SENSITIVE_DATA_VIEWED`. | BUILT | AUTO_PASS |
 | OPS-01.3 | 13. Admin & Audit (OPS) | Admin decisions require reason codes; destructive actions (suspend business, ban user) require confirmation st… | BUILT | AUTO_PASS |
 | OPS-01.4 | 13. Admin & Audit (OPS) | Four-eyes PROVISIONAL for: support-exception transfer, revoking verified owner, bulk taxonomy deletion. | - | NOT TRACKED |
@@ -200,7 +200,7 @@ at the start of every session (tester SKILL.md, project rules).
 | UX-INV-02 | 0.2 Non-negotiable UX invariants | An exact provider-confirmed offer always looks different from a potential seller. A potential seller card neve… | - | NOT TRACKED |
 | UX-INV-03 | 0.2 Non-negotiable UX invariants | Subscription tier, premium entitlement or credit balance never changes organic order and never adds a visual e… | - | NOT TRACKED |
 | UX-INV-04 | 0.2 Non-negotiable UX invariants | A service-area-only branch never shows a pin, an address, a precise distance computed from a private point, or… | - | NOT TRACKED |
-| UX-INV-05 | 0.2 Non-negotiable UX invariants | Guests can search and view profiles with no sign-in wall. **Call and Directions require sign-in**: a guest tap… | PARTIAL | NONE |
+| UX-INV-05 | 0.2 Non-negotiable UX invariants | Guests can search and view profiles with no sign-in wall. **Call and Directions require sign-in**: a guest tap… | BUILT | AUTO_PASS |
 | UX-INV-06 | 0.2 Non-negotiable UX invariants | Contact clicks are labelled "clicks". The UI never says "calls", "leads", "conversions" or "sales". | - | NOT TRACKED |
 | UX-INV-07 | 0.2 Non-negotiable UX invariants | Platform reviews are never labelled "verified purchase" or "verified service". Third-party ratings are shown s… | - | NOT TRACKED |
 | UX-INV-08 | 0.2 Non-negotiable UX invariants | Stale or expired live status, stock or price is never shown as current. It must carry the "Not recently confir… | - | NOT TRACKED |
@@ -299,7 +299,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-05.3 | 1.6 Audit | Audit fields: actor (user/service id, role used), action code, target type/id, business/branch scope, reason c… | - | NOT TRACKED |
 | ARC-06.1 | 1.7 External adapters and local fakes | Every adapter call MUST be wrapped with timeout (**Build default (provisional)**: Places 1.5 s, OTP 5 s, AI 30… | PARTIAL | AUTO_PASS |
 | ARC-06.2 | 1.7 External adapters and local fakes | Degradation (Arch §16): Places failure → return first-party results with `meta.thirdPartyStatus="UNAVAILABLE"`… | - | NOT TRACKED |
-| ARC-06.3 | 1.7 External adapters and local fakes | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). Outside Development a fake starts only where the host sets `Adapters:AllowFakes=true` (tightened 2026-12-26, security scan: an environment is not safe for being named something other than Production). | BUILT | AUTO_PASS |
+| ARC-06.3 | 1.7 External adapters and local fakes | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). Outside Development a f… | BUILT | AUTO_PASS |
 | ARC-06.4 | 1.7 External adapters and local fakes | OTP values MUST NOT be logged by real or fake adapters except into the Development-only dev inbox. | - | NOT TRACKED |
 | ARC-06.5 | 1.7 External adapters and local fakes | Third-party data from `IPlacesProvider` is stored only in `platform.third_party_places` with `allowed_cache_un… | - | NOT TRACKED |
 | ARC-07.1 | 1.8 Web and mobile client architecture | web-customer | PARTIAL | AUTO_PASS |
@@ -325,7 +325,7 @@ at the start of every session (tester SKILL.md, project rules).
 | DB-00.6 | 2. Data architecture conventions (apply  | Enumerations are stored as `text` with `CHECK (col IN (...))` (easier additive migration than PG enums). | - | NOT TRACKED |
 | DB-00.7 | 2. Data architecture conventions (apply  | Money: `numeric(12,2)` + `currency char(3) default 'INR' check (currency='INR')` in V1. V2 credits: `numeric(1… | - | NOT TRACKED |
 | DB-00.8 | 2. Data architecture conventions (apply  | Phone numbers stored E.164 `text` with `CHECK (phone ~ '^\+[1-9][0-9]{7,14}$')`; V1 public business phones mus… | - | NOT TRACKED |
-| DB-00.9 | 2. Data architecture conventions (apply  | Sensitive columns (private addresses, evidence references, payment identifiers) encrypted at application layer… | PARTIAL | AUTO_PASS |
+| DB-00.9 | 2. Data architecture conventions (apply  | Sensitive columns (private addresses, evidence references, payment identifiers) encrypted at application layer… | BUILT | AUTO_PASS |
 | DB-00.10 | 2. Data architecture conventions (apply  | Tenant scope columns `business_id` / `branch_id` present on all provider-owned rows to allow scoped authorizat… | - | NOT TRACKED |
 | DB-00.11 | 2. Data architecture conventions (apply  | Naming: snake_case, plural tables, FK `<entity>_id`, indexes `ix_<table>_<cols>`, unique `ux_...`, check `ck_.… | - | NOT TRACKED |
 | DB-00.12 | 2. Data architecture conventions (apply  | Extensions required: `postgis`, `pg_trgm`, `unaccent`, `citext`, `pgcrypto`, `btree_gist`. | - | NOT TRACKED |
@@ -397,7 +397,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-40.4 | 4.10 Provider — businesses, branches, cl | `GET/PATCH /v1/provider/businesses/{id}` | PARTIAL | AUTO_PASS |
 | API-40.5 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/businesses/{id}/taxonomy-proposals` | - | NOT TRACKED |
 | API-40.6 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/branches` | PARTIAL | AUTO_PASS |
-| API-40.6a | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/geo/geocode-address` | NOT_BUILT | NONE |
+| API-40.6a | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/geo/geocode-address` | BUILT | AUTO_PASS |
 | API-40.7 | 4.10 Provider — businesses, branches, cl | `GET/PATCH /v1/provider/branches/{id}` | PARTIAL | AUTO_PASS |
 | API-40.8 | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/branches/{id}/service-areas` | PARTIAL | AUTO_PASS |
 | API-40.9 | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/branches/{id}/contacts` | PARTIAL | AUTO_PASS |
@@ -490,7 +490,7 @@ at the start of every session (tester SKILL.md, project rules).
 | V2-WAL-02.1 | 4.16 V2 endpoints (flag-gated) | Promotional expiry job never touches PURCHASED lots (DB CHECK ensures they have no expiry). Reserved credits o… | - | NOT TRACKED |
 | V2-REF-02.1 | 4.16 V2 endpoints (flag-gated) | Given refund RESERVED on lot C, When a premium op attempts to use lot C credits, Then those credits are unavai… | - | NOT TRACKED |
 | V2-BIL-03.1 | 4.16 V2 endpoints (flag-gated) | Given overdue invoice, Then `restriction_status=PREMIUM_RESTRICTED_OVERDUE` blocks only premium ops; branch re… | - | NOT TRACKED |
-| V2-LIF-01.1 | 4.16 V2 endpoints (flag-gated) | Given last OWNER closes account, Then business `management_status=UNMANAGED`, `operational_status` unchanged, … | - | NOT TRACKED |
+| V2-LIF-01.1 | 4.16 V2 endpoints (flag-gated) | Given last OWNER closes account, Then business `management_status=UNMANAGED`, `operational_status` unchanged, … | BUILT | AUTO_PASS |
 | V2-LIF-03.1 | 4.16 V2 endpoints (flag-gated) | Given UNMANAGED business, Then search `price.freshness=STALE` label "Historical price", stock and live status … | BUILT | AUTO_PASS |
 | V2-LIF-04.1 | 4.16 V2 endpoints (flag-gated) | Given reclaim approved, Then stock/live claims stay suppressed until new manager confirms them (confirmations … | - | NOT TRACKED |
 | V2-OWN-02.1 | 4.16 V2 endpoints (flag-gated) | Given transfer EXPIRED or REJECTED, Then role_assignments identical to before (snapshot test). | - | NOT TRACKED |
@@ -580,14 +580,14 @@ at the start of every session (tester SKILL.md, project rules).
 | V2-REF-02.2 | 8.2 Requirements | Payout retries idempotent; gateway double-callback cannot double-debit. | - | NOT TRACKED |
 | V2-REF-03.1 | 8.2 Requirements | `refund_request` links: original payment, lots, ledger entries, decision, refund_transaction, gateway outcome. | - | NOT TRACKED |
 | V2-REF-03.2 | 8.2 Requirements | Daily reconciliation includes refunds; mismatch alerts. | - | NOT TRACKED |
-| V2-LIF-01.2 | 9.2 Account closure workflow (V2-J5) | Sole owner of a business is warned the business will become Unmanaged and offered (a) invite/approve another o… | - | NOT TRACKED |
+| V2-LIF-01.2 | 9.2 Account closure workflow (V2-J5) | Sole owner of a business is warned the business will become Unmanaged and offered (a) invite/approve another o… | BUILT | AUTO_PASS |
 | V2-LIF-01.3 | 9.2 Account closure workflow (V2-J5) | Unpaid postpaid invoices do **not** block personal account closure (Build default); the billing account (busin… | - | NOT TRACKED |
 | V2-LIF-01.4 | 9.2 Account closure workflow (V2-J5) | Wallet credits belong to the business billing account, not the user. Closure offers refund request (reason ACC… | - | NOT TRACKED |
 | V2-LIF-01.5 | 9.2 Account closure workflow (V2-J5) | Cooling-off: Build default 7 days in ClosureRequested; user may cancel. | - | NOT TRACKED |
 | V2-LIF-01.6 | 9.2 Account closure workflow (V2-J5) | On Closed: revoke all sessions/role_assignments, cancel pending invitations/transfers initiated by the user, a… | - | NOT TRACKED |
 | V2-LIF-01.7 | 9.2 Account closure workflow (V2-J5) | Business closure (`PermanentlyClosed`/`TemporarilyClosed`) by owner or moderator (with evidence from report RP… | - | NOT TRACKED |
 | V2-LIF-02.1 | 10. Unmanaged listings and stale treatme | Unmanaged listing stays discoverable: profile, categories, hours (marked "not recently confirmed" after freshn… | - | NOT TRACKED |
-| V2-LIF-02.2 | 10. Unmanaged listings and stale treatme | Contact details retained only if independently valid (verified public business phone, not a former owner's per… | - | NOT TRACKED |
+| V2-LIF-02.2 | 10. Unmanaged listings and stale treatme | Contact details retained only if independently valid (verified public business phone, not a former owner's per… | BUILT | AUTO_PASS |
 | V2-LIF-02.3 | 10. Unmanaged listings and stale treatme | Badge "Not currently managed by the business" (en/kn); verified-provider badge replaced by "Previously verifie… | - | NOT TRACKED |
 | V2-LIF-02.4 | 10. Unmanaged listings and stale treatme | Subject to moderation/legal restrictions; reports still processed. | - | NOT TRACKED |
 | V2-LIF-02.5 | 10. Unmanaged listings and stale treatme | Organic ranking may use freshness/trust signals (lower freshness naturally) but never billing state. | - | NOT TRACKED |
@@ -659,12 +659,12 @@ at the start of every session (tester SKILL.md, project rules).
 | SQ-1 | 1. Scope decisions | What does "search for a person with a role" mean? | BUILT | AUTO_PASS |
 | SQ-2 | 1. Scope decisions | Which distance decides "within 5–10 km" and ranking? | BUILT | AUTO_PASS |
 | SQ-3 | 1. Scope decisions | Automatic radius | BUILT | AUTO_PASS |
-| SQ-4 | 1. Scope decisions | How service pros define coverage | NOT_BUILT | NONE |
+| SQ-4 | 1. Scope decisions | How service pros define coverage | BUILT | AUTO_PASS |
 | SQ-5 | 1. Scope decisions | Doc conflict on ranking weights and stop rule (01 §3.4/§3.6 vs 03 §4.7) | BUILT | AUTO_PASS |
-| SQ-6 | 1. Scope decisions | Cache search results? | NOT_BUILT | NONE |
+| SQ-6 | 1. Scope decisions | Cache search results? | - | NOT TRACKED |
 | SQ-7 | 1. Scope decisions | Grid system for cells | BUILT | AUTO_PASS |
-| SQ-8 | 1. Scope decisions | Can a pro pick a locality that has no mapped boundary? | NOT_BUILT | NONE |
-| SQ-9 | 1. Scope decisions | Should a pro with a small, specific coverage rank above a city-wide one? | NOT_BUILT | NONE |
+| SQ-8 | 1. Scope decisions | Can a pro pick a locality that has no mapped boundary? | BUILT | AUTO_PASS |
+| SQ-9 | 1. Scope decisions | Should a pro with a small, specific coverage rank above a city-wide one? | BUILT | AUTO_PASS |
 | SD-5 | 7. Traceability | D013, D028, SRCH-02, 01 §3.2 | PARTIAL | AUTO_PASS |
 | SD-6 | 7. Traceability | D017, CAT-06 | PARTIAL | AUTO_PASS |
 | SR-5 | 7. Traceability | SRCH-06.1, SRCH-X3, SRCH-X4 | BUILT | AUTO_PASS |
