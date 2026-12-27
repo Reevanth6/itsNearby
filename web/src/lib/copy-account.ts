@@ -20,7 +20,8 @@ export const englishAccount = {
   "account.file.get": "Get my data",
   "account.file.preparing": "Preparing your file…",
   "account.file.slow":
-    "This takes longer than usual. Come back in a few minutes and your file will be here.",
+    "This takes longer than usual. Come back in a few minutes, or ask for it again.",
+  "account.file.again": "Ask again",
   "account.file.ready": "Your file is ready until {date}",
   "account.file.download": "Download",
   "account.file.stays":
@@ -63,6 +64,12 @@ export const englishAccount = {
   "account.code.DATA_EXPORT.confirm": "Get my file",
   "account.code.ACCOUNT_DELETION.confirm": "Delete my account",
   "account.code.close": "Close",
+  "account.terms.title": "Accept our terms to continue",
+  "account.terms.body":
+    "To go on using your account, read and accept our current Terms of Use and Privacy Notice.",
+  "account.terms.continue": "Continue",
+  "account.terms.close": "Close",
+  "account.terms.tryAgain": "This didn't go through yet. Try again.",
   "account.deleted.title": "Your account is being deleted",
   "account.deleted.body":
     "It takes a few minutes. You are signed out on every device, and your phone number is removed.",

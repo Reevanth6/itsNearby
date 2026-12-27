@@ -7,27 +7,34 @@ import { ApiError } from "@/lib/auth";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import { useCodeSheet } from "./use-code-sheet";
 
-/** The worker makes a file within seconds; after a minute the page stops asking (design §2). */
+/** The worker makes a file within seconds; after a minute the page stops looking (design §2). */
 const POLL_MS = 3_000;
 const POLLS = 20;
+const USUAL_MS = POLL_MS * POLLS;
 
 type FileState =
-  | { name: "none" | "preparing" | "slow" }
+  | { name: "none" | "slow" }
+  | { name: "preparing"; since: number }
   | { name: "gone"; id: string }
   | { name: "ready"; id: string; until: string };
 
 /** ID-05.3 (ST-115): asks for the person's file, waits for it and downloads it for its 7 days. */
 export function DownloadBox({ locale, requests }: { locale: Locale; requests: AccountRequest[] }) {
-  const [file, setFile] = useState(() => fileIn(requests));
+  const [file, setFile] = useState(() => firstStateOf(requests));
+  // One for each minute of looking for the file; none while there is nothing to look for.
+  const [round, setRound] = useState(() => (isBeingMade(file) ? 1 : 0));
   const [isSaving, setIsSaving] = useState(false);
   const [problem, setProblem] = useState<CopyKey | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const hasAsked = useRef(false);
   const code = useCodeSheet(locale, "DATA_EXPORT", async (token) => {
     if (file.name === "ready") return save(file.id, token);
-    await askFor("DATA_EXPORT", token, file.name === "gone" ? file.id : null);
+    // BUG-036: asked again, the API starts the work once more if it had failed for good.
+    const before = file.name === "gone" ? { oldFileId: file.id } : { isRepeat: isBeingMade(file) };
+    await askFor("DATA_EXPORT", token, before);
     hasAsked.current = true;
-    setFile({ name: "preparing" });
+    setFile({ name: "preparing", since: Date.now() });
+    setRound((rounds) => rounds + 1);
   });
 
   useEffect(() => {
@@ -38,25 +45,29 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
     status.current?.focus();
   }, [code.isOpen]);
 
-  const isPreparing = file.name === "preparing";
   useEffect(() => {
-    if (!isPreparing) return;
+    if (round === 0) return;
     let polls = 0;
-    let isWaiting = true;
-    const timer = setInterval(() => {
-      polls += 1;
-      if (polls > POLLS) return setFile({ name: "slow" });
-      accountRequests().then(
-        // An answer after the last poll would start the minute again.
-        (latest) => isWaiting && setFile(fileIn(latest)),
-        () => undefined, // the next one may get through
-      );
-    }, POLL_MS);
-    return () => {
-      isWaiting = false;
+    let isLooking = true;
+    const stop = () => {
+      isLooking = false;
       clearInterval(timer);
     };
-  }, [isPreparing]);
+    const look = (latest: AccountRequest[]) => {
+      const found = fileIn(latest);
+      // Still being made: what is shown stays, also that it takes long.
+      if (!isLooking || isBeingMade(found)) return;
+      stop();
+      setFile(found);
+    };
+    const timer = setInterval(() => {
+      polls += 1;
+      if (polls <= POLLS) return void accountRequests().then(look, () => undefined); // the next may
+      clearInterval(timer); // but an answer still on its way may bring the file
+      setFile({ name: "slow" });
+    }, POLL_MS);
+    return stop;
+  }, [round]);
 
   /** The browser that asked with a code needs no other for a while; later it does (S-2). */
   async function save(id: string, token?: string): Promise<void> {
@@ -109,9 +120,9 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
           <p className="account-small">{text("account.file.notYou")}</p>
         </>
       )}
-      {(file.name === "none" || file.name === "gone") && (
+      {(file.name === "none" || file.name === "gone" || file.name === "slow") && (
         <button type="button" disabled={code.isSending} onClick={() => void code.ask()}>
-          {text("account.file.get")}
+          {text(file.name === "slow" ? "account.file.again" : "account.file.get")}
         </button>
       )}
       {problem !== null && (
@@ -133,13 +144,22 @@ function statusText(file: FileState, locale: Locale): string {
 
 /** The newest file that is there or being made; `requests` are newest first. */
 function fileIn(requests: AccountRequest[]): FileState {
-  for (const { kind, status, fileId, readyUntil } of requests) {
+  for (const { kind, status, requestedAt, fileId, readyUntil } of requests) {
     if (kind !== "DATA_EXPORT") continue;
     if (fileId !== null && readyUntil !== null)
       return { name: "ready", id: fileId, until: readyUntil };
-    if (status === "REQUESTED") return { name: "preparing" };
+    if (status === "REQUESTED") return { name: "preparing", since: Date.parse(requestedAt) };
   }
   return { name: "none" };
+}
+
+const isBeingMade = ({ name }: FileState) => name === "preparing" || name === "slow";
+
+/** As the page opens: a file asked for longer ago than one takes can be asked for again. */
+function firstStateOf(requests: AccountRequest[]): FileState {
+  const file = fileIn(requests);
+  const isLate = file.name === "preparing" && Date.now() - file.since > USUAL_MS;
+  return isLate ? { name: "slow" } : file;
 }
 
 function lastDay(until: string, locale: Locale): string {

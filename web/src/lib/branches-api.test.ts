@@ -9,6 +9,7 @@ import {
   updateBranch,
   type NewBranch,
 } from "./branches-api";
+import { CONSENTS_FIRST } from "./missing-consents";
 
 // ST-053 slice c1 (design §33.2, §33.10): the branch pages' client.
 
@@ -248,6 +249,7 @@ describe("what a refusal means", () => {
     [problem(400, "validation_failed"), { status: "invalid", fields: [] }],
     [problem(401, "unauthenticated"), { status: "signed-out" }],
     [problem(403, "forbidden"), { status: "not-found" }],
+    [problem(403, "consent_required"), CONSENTS_FIRST], // BUG-038
     [problem(404, "not_found"), { status: "not-found" }],
     [problem(409, "conflict"), { status: "refused", code: "conflict" }],
     [problem(412, "version_conflict"), { status: "conflict" }],

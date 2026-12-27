@@ -1,16 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import {
-  recordRequiredConsents,
-  signOut,
-  startChallenge,
-  verifyCode,
-  type Challenge,
-} from "@/lib/auth";
+import { signOut, startChallenge, verifyCode, type Challenge } from "@/lib/auth";
 import { format, t, type Locale } from "@/lib/i18n";
+import { recordRequiredConsents } from "@/lib/required-consents";
 import { CodeStep } from "./CodeStep";
-import { PhoneStep, type PhoneConsents } from "./PhoneStep";
+import { NO_CONSENTS } from "./ConsentBoxes";
+import { PhoneStep } from "./PhoneStep";
 import { fieldError } from "./sign-in-errors";
 import { CodeNotice, useOneTimeCode } from "./use-one-time-code";
 
@@ -30,7 +26,7 @@ type SignInFormProps = {
 
 export function SignInForm({ locale, onSignedIn, onBrowse }: SignInFormProps) {
   const [mobile, setMobile] = useState("");
-  const [consents, setConsents] = useState<PhoneConsents>({ acceptsLegal: false, isAdult: false });
+  const [consents, setConsents] = useState(NO_CONSENTS);
   const [isUnderAgeNoticeShown, setIsUnderAgeNoticeShown] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
   const entry = useOneTimeCode(locale, () => startChallenge(mobile, locale));

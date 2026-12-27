@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ConsentsSheetHost } from "@/components/signin/ConsentsSheetHost";
 import { restoreSession, useSession, type Session } from "@/lib/auth";
 import type { Locale } from "@/lib/i18n";
 import { isOfferedLocale } from "@/lib/offered-locales";
@@ -111,7 +112,9 @@ export function ProviderLocaleProvider({ children }: { children: ReactNode }) {
     <ProviderLocaleContext.Provider value={{ locale, session, isUnsaved, choose }}>
       {/* Another person, even straight from the last one: the pages start again, so nothing read or
           typed for the last person is painted for a frame (security S-11, S-28). */}
-      <Fragment key={userId ?? "guest"}>{children}</Fragment>
+      <Fragment key={userId ?? "guest"}>
+        <ConsentsSheetHost locale={locale}>{children}</ConsentsSheetHost>
+      </Fragment>
     </ProviderLocaleContext.Provider>
   );
 }

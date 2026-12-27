@@ -1,5 +1,6 @@
 import { ApiError, getWithSession, sendWithSession } from "@/lib/auth";
 import { reportUnreadable } from "@/lib/faults/unreadable";
+import { isConsentRequired } from "@/lib/missing-consents";
 import { randomId } from "@/lib/random-id";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
@@ -236,6 +237,8 @@ export function grievanceRefusalOf(error: unknown): GrievanceRefusal {
       return "signed-out";
     case 403:
       if (error.code === FACTOR_REQUIRED) return "factor-required";
+      // The sheet asks for the consents (ConsentsSheetHost); after it, trying again works.
+      if (isConsentRequired(error)) return "unavailable";
       return error.code === "conflict_of_interest" ? "conflict-of-interest" : "forbidden";
     case 404:
       return "not-found";
