@@ -8,7 +8,7 @@ WORKDIR /src
 COPY backend/ .
 RUN dotnet publish "src/${PROJECT}" -c Release -o /out /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /out .
 COPY infra/db/migrations ./migrations
