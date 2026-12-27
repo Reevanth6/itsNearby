@@ -57,6 +57,38 @@ public sealed class BranchFieldRulesTests
         Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);
     }
 
+    /// <summary>
+    /// A right-to-left override turns round the words shown beside a name, and an invisible character makes two names
+    /// look the same (VisibleText; security review ST-066 S-17).
+    /// </summary>
+    [Theory]
+    [InlineData("name", "Meera\u202E Tailoring")]
+    [InlineData("name", "Meera\u200BTailoring")]
+    [InlineData("nameKn", "ಮೀರಾ\u2066 ಟೈಲರಿಂಗ್")]
+    [InlineData("publicLocation.addressText", "12, 80 Feet Road\u2028Near the bus stop")]
+    [InlineData("publicLocation.addressText", "12, 80 Feet Road\u3164")]
+    public void A_hidden_character_in_a_public_text_is_refused_and_its_field_named(string field, string text)
+    {
+        var result = BranchFieldRules.Check(field switch
+        {
+            "name" => Valid with { Name = text },
+            "nameKn" => Valid with { NameKn = text },
+            _ => Valid with { AddressText = text }
+        });
+
+        var error = Assert.Single(result.Error!.Errors!);
+        Assert.Equal((field, "invalid"), (error.Field, error.Code));
+        Assert.DoesNotContain(text, result.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_joiners_that_Kannada_spelling_needs_and_emoji_are_kept()
+    {
+        var texts = BranchFieldRules.Check(Valid with { Name = "Meera ✂️ Tailoring", NameKn = "ರ\u200D್ಯಾ ಟೈಲರ್ಸ್" });
+
+        Assert.Equal(("Meera ✂️ Tailoring", "ರ\u200D್ಯಾ ಟೈಲರ್ಸ್"), (texts.Value!.Name, texts.Value!.NameKn));
+    }
+
     [Theory]
     [InlineData("name")]
     [InlineData("nameKn")]

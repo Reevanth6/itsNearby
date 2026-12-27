@@ -230,6 +230,22 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
     }
 
     [Fact]
+    public async Task A_search_that_holds_a_phone_number_or_an_address_is_never_sampled()
+    {
+        // 05 §4, data minimisation: the sample keeps the words as typed (security review ST-032-ST-033).
+        await ExecuteAsync("DELETE FROM search.query_interpretations");
+        await using var api = Api(("Search:InterpretationSampleRate", "1"));
+        var client = api.CreateClient();
+
+        await SearchAsync(client, Near("ceiling fan 98450 12345"));
+        await SearchAsync(client, Near("ceiling fan ramesh@okaxis"));
+        await SearchAsync(client, Near("ceiling fan 1200 mm"));
+
+        Assert.Equal(["ceiling fan 1200 mm"],
+            await QueryAsync<string>("SELECT raw_query FROM search.query_interpretations"));
+    }
+
+    [Fact]
     public async Task A_sample_keeps_every_component_understood_with_its_exact_confidence()
     {
         // SRCH-03.3: applied and offered places and categories and the brand, unrounded, for tuning (ST-034).

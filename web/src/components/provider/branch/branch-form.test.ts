@@ -172,11 +172,14 @@ describe("the branch forms' checks", () => {
   it("puts the API's field errors under the form's fields", () => {
     const fields = [
       { field: "name", code: "contact_details_not_allowed" },
+      { field: "nameKn", code: "invalid" },
       { field: "publicLocation.addressText", code: "too_long" },
-      { field: "other", code: "x" },
+      { field: "other", code: "invalid" },
     ];
     expect(serverProblems(fields, "en")).toEqual({
       name: "Remove phone numbers, emails and chat links – add them as contacts instead.",
+      nameKn:
+        "This has hidden characters, which often come with copied text. Please type it again.",
       line1: "Check this field.",
       other: "Check this field.",
     });

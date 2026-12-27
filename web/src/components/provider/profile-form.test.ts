@@ -88,7 +88,10 @@ describe("problemText", () => {
     [{ field: "categoryIds", code: "too_long" }, "Check this field."],
     [{ field: "displayName", code: "too_short" }, "Use at least 2 characters."],
     [{ field: "website", code: "https_required" }, "starts with https://"],
-    [{ field: "displayName", code: "invalid" }, "Check this field."],
+    [{ field: "displayName", code: "invalid" }, "This has hidden characters"],
+    [{ field: "description", code: "invalid" }, "This has hidden characters"],
+    [{ field: "categoryIds", code: "invalid" }, "Check this field."],
+    [{ field: "displayName", code: "of a newer API" }, "Check this field."],
   ])("AC-b7: says %j in the form's words", (problem, says) => {
     expect(problemText(problem, "en")).toContain(says);
   });

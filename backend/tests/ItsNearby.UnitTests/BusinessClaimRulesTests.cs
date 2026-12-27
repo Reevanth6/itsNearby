@@ -118,8 +118,21 @@ public sealed class BusinessClaimRulesTests
     [Theory]
     [InlineData("M", "too_short")]
     [InlineData("Meera\nTailors", "invalid")]
+    [InlineData("Meera\u202E Tailors", "invalid")]
+    [InlineData("Meera\u200BTailors", "invalid")]
     public void A_bad_name_is_refused_under_its_field(string name, string code) =>
         AssertRefused(Fields(name), "displayName", code);
+
+    [Fact]
+    public void A_description_may_have_lines_but_no_hidden_character()
+    {
+        var lines = Fields("Meera Tailors") with { Description = "Blouses\r\nAlterations\nRepairs" };
+        Assert.True(BusinessFieldRules.Check(lines, Vocabulary).IsSuccess);
+
+        AssertRefused(lines with { Description = "Blouses\u202E and repairs" }, "description", "invalid");
+        AssertRefused(lines with { DisplayNameKn = "ಮೀರಾ\u2066 ಟೈಲರ್ಸ್" }, "displayNameKn", "invalid");
+        AssertRefused(lines with { LegalName = "Meera\u00AD Devi" }, "legalName", "invalid");
+    }
 
     [Fact]
     public void Each_field_has_its_limit_and_is_named_in_the_error()

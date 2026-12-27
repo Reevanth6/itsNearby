@@ -320,6 +320,12 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   read limit of 100 ms to refuse the search before a count held for 300 ms ends, but got the 50 km ring. On a busy
   runner the fallback read can apparently finish inside the limit. It passed in the same PR's earlier run and
   locally. If it fails again, look at what the test assumes about timing before re-running (BUG candidate; ST-034).
+- **Seen flaky locally (2026-12-27, once, in a full unit run on a busy laptop):**
+  `CandidateFinderTests.Wider_rings_are_counted_together_and_one_of_them_is_read(5, 30, 50)`. It passed three times
+  alone and in the next full run; the cause isn't known.
+- **The web's whole suite can time out on a busy laptop (2026-12-27).** With another session's tests running, 3 and then
+  2 of 4,904 tests failed, not the same ones; the second run's log says "Test timed out in 5000ms" for both
+  (`CatalogPage.rental.test.tsx` was in each run). All pass alone. Read the reason in the log before looking for a bug.
 - **Seen flaky locally (2026-12-17, ST-051 slice 4a's coverage run, passed alone and in the next full run):**
   `AuthSessionTests.A_refresh_by_the_previous_release_does_not_move_the_cap` (BUG-014). The failure message was
   lost: `coverage.ps1` stops at the first line a test writes to stderr when its output is redirected with `*>`, so
@@ -507,6 +513,16 @@ leaves them there: CI's trace of `profile-offers.spec.ts` shows the profile's `i
 itself, as a crawler does.
 
 ## 4. Runtime behaviour that surprises people
+
+**Small rules from the older security reviews** (2026-12-27)
+- What in a search names or reaches a person is one rule, `PersonalDetails` in the Search module: an email address,
+  a UPI ID, or 7 or more digits however they are spaced. The zero-result count leaves out the first two and writes
+  "#" for the digits; the interpretation sample leaves out the whole search. A new log of typed words asks it too.
+- A business's names and description, a branch's names and public address, and a special day's note hold no hidden
+  characters (`VisibleText`, as offers, reports and people's names do): the answer is `invalid` on that field. In a
+  note a line break is still `contact_details_not_allowed` (DEC-054 item 5). A tab counts as hidden, also in a
+  description, so text pasted from a table is refused. The two joiners Kannada spelling needs are allowed.
+- The web's `safeReturnTo` answers the home page for a `returnTo` that isn't an address, such as `//`.
 
 **Small rules from the security scan's low findings** (2026-12-26)
 - A wrong staff authenticator code short of a lock writes a `STAFF_FACTOR_CODE_REFUSED` security audit row with the
@@ -3989,8 +4005,8 @@ Remove a story's section once its items are done.
   So 5 % of first pages pay one more insert. The worker's hourly `search.retention-cleanup` deletes rows older than
   `Search:Retention:QueryInterpretationDays` (30) in one statement (about 54,000 rows an hour at 300 QPS); batch it
   when volume grows, as the platform purge does.
-- **Security-privacy sign-off (ST-085):** `raw_query` is kept 30 days and free text can hold a name or a phone
-  number; `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
+- **Security-privacy sign-off (ST-085):** `raw_query` is kept 30 days and free text can hold a name (a search with
+  a phone number, an email address or a UPI ID is not sampled, `PersonalDetails`); `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
   shareable links and analytics); "signed in" is any authenticated identity, so confirm a revoked session fails
   token validation; signed-in deep paging has only the per-IP limiter, no per-user limit yet (SRCH-X4, 05 T-06).
 - **Which request limit counts a call is `RequestLimits`' to say** (BUG-030, DEC-087): the person on `/v1/provider`, `/v1/admin`,

@@ -191,14 +191,14 @@ public static partial class BranchFieldRules
             return Fail($"nameKn must be at most {MaximumNameLength} characters.");
         if (texts.AddressText?.Trim().Length > MaximumAddressLength)
             return Fail($"publicLocation.addressText must be at most {MaximumAddressLength} characters.");
-        // One line each: a line break would hide text past what a reviewer reads (developer lessons).
-        if (new[] { texts.Name, texts.NameKn, texts.AddressText }.Any(HasLineBreak))
-            return Fail("Names and the address must be on one line.");
+        (string Field, string? Text)[] publicTexts =
+            [("name", texts.Name), ("nameKn", texts.NameKn), ("publicLocation.addressText", texts.AddressText)];
+        if (publicTexts.FirstOrDefault(text => !IsOneVisibleLine(text.Text)) is { Field: { } hidden })
+            return Result<BranchTexts>.Fail(ProviderErrors.FieldValidation(hidden, ProviderFieldCodes.Invalid,
+                "Names and the address must be on one line, without hidden characters."));
         if (texts.Pincode is not null && !IsBengaluruPincode(texts.Pincode.Trim()))
             return Fail("pincode must be a Bengaluru pincode (560xxx or 562xxx).");
 
-        (string Field, string? Text)[] publicTexts =
-            [("name", texts.Name), ("nameKn", texts.NameKn), ("publicLocation.addressText", texts.AddressText)];
         if (publicTexts.FirstOrDefault(text => ContactText.HasContactDetails(text.Text)) is { Field: { } field })
             return Result<BranchTexts>.Fail(ProviderErrors.ContactDetails(field));
         return Result<BranchTexts>.Ok(new BranchTexts(name, Blank(texts.NameKn), Blank(texts.AddressText),
@@ -228,7 +228,11 @@ public static partial class BranchFieldRules
     public static bool IsInRange(double? lat, double? lon) => lat is null or (>= -90 and <= 90)
         && lon is null or (>= -180 and <= 180);
 
-    internal static bool HasLineBreak(string? text) => text is not null && text.Any(char.IsControl);
+    /// <summary>
+    /// One line, as a line break would hide text past what a reviewer reads, and no character that changes how the
+    /// text or the words beside it read without showing itself (<see cref="VisibleText"/>).
+    /// </summary>
+    internal static bool IsOneVisibleLine(string? text) => text is null || VisibleText.IsAllowed(text);
 
     internal static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

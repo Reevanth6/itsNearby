@@ -80,6 +80,12 @@ public sealed class SpecialHoursRulesTests
         Assert.Equal((ProviderErrors.ContactDetailsNotAllowed, "note"), FailureOf(Check(Closed(note: note))));
     }
 
+    [Theory]
+    [InlineData("Closed\u202E for Diwali")]
+    [InlineData("Closed for\u200B Diwali")]
+    public void A_note_with_a_hidden_character_is_refused_under_its_field(string note) =>
+        Assert.Equal((ErrorCodes.ValidationFailed, "note"), FailureOf(Check(Closed(note: note))));
+
     [Fact]
     public void A_note_is_at_most_200_characters_after_trimming()
     {

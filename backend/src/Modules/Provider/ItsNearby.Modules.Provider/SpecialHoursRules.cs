@@ -74,6 +74,8 @@ public static class SpecialHoursRules
         if (note is null) return Result<NoteText>.Ok(new NoteText(null));
         // Before trimming, which would drop a trailing line break the provider typed.
         if (note.Any(char.IsControl)) return Result<NoteText>.Fail(ProviderErrors.ContactDetails("note"));
+        if (!VisibleText.IsAllowed(note))
+            return Result<NoteText>.Fail(Invalid("note", "note must hold no hidden characters."));
         var trimmed = note.Trim();
         if (trimmed.Length == 0) return Result<NoteText>.Ok(new NoteText(null));
         // The length before the patterns, so that they only ever read a short text (security scan 2026-12-26).
