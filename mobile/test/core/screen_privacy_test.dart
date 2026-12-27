@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/screen_privacy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 // documents is kept out of screenshots, recordings and the recent apps thumbnail while it is open.
 void main() {
   final asked = <Object?>[];
+
+  // The count of open screens is the process's: a test that failed with one open mustn't leave it.
+  setUp(ScreenPrivacy.debugReset);
 
   void answer(WidgetTester tester) {
     asked.clear();
@@ -37,7 +39,6 @@ void main() {
   testWidgets('the window is private while the screen is shown, and no longer after', (
     tester,
   ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     answer(tester);
 
     await tester.pumpWidget(app(isShown: true));
@@ -46,13 +47,11 @@ void main() {
 
     await tester.pumpWidget(app(isShown: false));
     expect(asked, [true, false]);
-    debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('it stays private until the last such screen is gone, asked once each way', (
     tester,
   ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     answer(tester);
 
     await tester.pumpWidget(app(isShown: true));
@@ -62,31 +61,26 @@ void main() {
 
     await tester.pumpWidget(app(isShown: false));
     expect(asked, [true, false]);
-    debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('nothing is asked of a platform that has no such switch', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     answer(tester);
 
     await tester.pumpWidget(app(isShown: true));
     await tester.pumpWidget(app(isShown: false));
 
     expect(asked, isEmpty);
-    debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('a window that does not answer breaks nothing', (tester) async {
     // An engine without its activity (nothing registered on the channel) answers with nothing,
     // which the channel reports as a missing plugin. Asked directly, so that a failure is this
     // test's and not lost with a future nobody waits for.
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMessageHandler(ScreenPrivacy.channel.name, (_) async => null);
     addTearDown(() => messenger.setMockMessageHandler(ScreenPrivacy.channel.name, null));
 
     await expectLater(ScreenPrivacy.hold(), completes);
     await expectLater(ScreenPrivacy.release(), completes);
-    debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

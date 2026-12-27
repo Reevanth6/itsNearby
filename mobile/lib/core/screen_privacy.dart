@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,10 @@ abstract final class ScreenPrivacy {
 
   /// The screens open now that ask for privacy: the window is private while there is one.
   static int _holders = 0;
+
+  /// Starts a test from no screen open, whatever the test before it left behind.
+  @visibleForTesting
+  static void debugReset() => _holders = 0;
 
   /// A private screen opened.
   static Future<void> hold() async {
@@ -51,12 +57,13 @@ class _PrivateScreenState extends State<PrivateScreen> {
   @override
   void initState() {
     super.initState();
-    ScreenPrivacy.hold();
+    // Nobody waits: the screen is drawn whether or not the window has answered yet.
+    unawaited(ScreenPrivacy.hold());
   }
 
   @override
   void dispose() {
-    ScreenPrivacy.release();
+    unawaited(ScreenPrivacy.release());
     super.dispose();
   }
 
