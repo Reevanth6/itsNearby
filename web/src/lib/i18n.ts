@@ -163,6 +163,21 @@ const english = {
   "nav.otherLanguage": "ಕನ್ನಡ",
   "nav.signIn": "Sign in",
   "nav.signOut": "Sign out",
+  "nav.signOut.unfinished":
+    "You're signed out on this page, but our server hasn't confirmed it yet. If other people use " +
+    "this device, try again before you leave it.",
+  "nav.signOut.unfinishedAll":
+    "You're signed out on this page, but our server hasn't confirmed it yet. Your other phones " +
+    "and browsers may still be signed in.",
+  "nav.signOut.retry": "Try again",
+  "nav.signOut.retrying": "Trying again…",
+  "nav.signOut.retryFailed": "That didn't work. Check your connection, or try again in a minute.",
+  "nav.signOut.finished": "Done. You're signed out.",
+  "nav.signOut.finishedAll": "Done. You're signed out on all your devices.",
+  "nav.signOut.others":
+    "“Sign out of all devices” was chosen here, but we couldn't confirm it for the other phones " +
+    "and browsers. If that was you, choose it again while you're signed in.",
+  "nav.signOut.ok": "OK",
   "nav.signOutEverywhere": "Sign out of all devices",
   "nav.signOutEverywhere.title": "Sign out of all devices?",
   "nav.signOutEverywhere.body":
@@ -366,6 +381,15 @@ const kannada: Record<CopyKey, string> = {
   "nav.signIn": "ಸೈನ್ ಇನ್",
   "nav.signOut": "ಸೈನ್ ಔಟ್",
   // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "nav.signOut.unfinished": english["nav.signOut.unfinished"],
+  "nav.signOut.unfinishedAll": english["nav.signOut.unfinishedAll"],
+  "nav.signOut.retry": english["nav.signOut.retry"],
+  "nav.signOut.retrying": english["nav.signOut.retrying"],
+  "nav.signOut.retryFailed": english["nav.signOut.retryFailed"],
+  "nav.signOut.finished": english["nav.signOut.finished"],
+  "nav.signOut.finishedAll": english["nav.signOut.finishedAll"],
+  "nav.signOut.others": english["nav.signOut.others"],
+  "nav.signOut.ok": english["nav.signOut.ok"],
   "nav.signOutEverywhere": english["nav.signOutEverywhere"],
   "nav.signOutEverywhere.title": english["nav.signOutEverywhere.title"],
   "nav.signOutEverywhere.body": english["nav.signOutEverywhere.body"],

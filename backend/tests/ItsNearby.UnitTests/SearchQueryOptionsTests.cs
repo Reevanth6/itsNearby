@@ -59,6 +59,21 @@ public sealed class SearchQueryOptionsTests
         new SearchQueryOptions { MaxModelKeys = SearchQueryOptions.ModelKeysCeiling }.EnsureValid();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(SearchQueryOptions.WordsCeiling + 1)]
+    public void Too_few_or_too_many_words_stop_startup(int maxWords)
+    {
+        // DEC-097: without a limit, one search could hold a hundred words.
+        var options = new SearchQueryOptions { MaxWords = maxWords };
+
+        var error = Assert.Throws<InvalidOperationException>(options.EnsureValid);
+
+        Assert.Equal("Search:Query:MaxWords must be from 1 to 50.", error.Message);
+        new SearchQueryOptions { MaxWords = 1 }.EnsureValid();
+        new SearchQueryOptions { MaxWords = SearchQueryOptions.WordsCeiling }.EnsureValid();
+    }
+
     [Fact]
     public void A_suggestion_threshold_above_the_apply_threshold_stops_startup()
     {

@@ -50,6 +50,22 @@ public sealed class QueryInterpreterTests
     }
 
     [Fact]
+    public void Only_the_first_twenty_words_of_a_query_are_read()
+    {
+        // DEC-097: understanding a word costs about 2 ms, and 200 characters can hold 100 words.
+        const string eighteen = "aa bb cc dd ee ff gg hh ii jj kk ll mm nn oo pp qq rr";
+
+        var atTheLimit = Interpret($"{eighteen} in whitefield");
+        var overIt = Interpret($"{eighteen} ss in whitefield");
+
+        Assert.Equal(eighteen.Split(' '), atTheLimit.Keywords.Select(keyword => keyword.Text));
+        Assert.Equal(Interpret("plumber in whitefield").Location!.LocalityId, atTheLimit.Location!.LocalityId);
+        Assert.Null(overIt.Location);
+        Assert.Equal($"{eighteen} ss in", overIt.Normalized);
+        Assert.Equal($"{eighteen} ss in whitefield", overIt.Raw);
+    }
+
+    [Fact]
     public void A_spelling_variant_matches_by_sound_with_less_confidence()
     {
         var interpretation = Interpret("nali repair");
