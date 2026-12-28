@@ -20,21 +20,22 @@ type Props = {
 
 export function AuditNote({ ids, ref, isRequired, note, problem, onChange }: Props) {
   return (
-    <>
-      <label>
+    <div className="field">
+      <label htmlFor={`${ids}-note`}>
         {FORM_COPY.note} {isRequired ? "(required)" : "(optional)"}
-        <textarea
-          ref={ref}
-          value={note}
-          maxLength={MAX_NOTE}
-          onChange={(event) => onChange(event.target.value)}
-          {...invalidOn(ids, problem, "note", `${ids}-note-hint`)}
-        />
       </label>
+      <textarea
+        id={`${ids}-note`}
+        ref={ref}
+        value={note}
+        maxLength={MAX_NOTE}
+        onChange={(event) => onChange(event.target.value)}
+        {...invalidOn(ids, problem, "note", `${ids}-note-hint`)}
+      />
       <p id={`${ids}-note-hint`} className="muted">
         {FORM_COPY.noteHint}
       </p>
-    </>
+    </div>
   );
 }
 

@@ -1185,9 +1185,17 @@ Remove a story's section once its items are done.
 - **A new staff page goes in `components/admin/staff-pages.ts`**, once for the menu and the console's home; a test fails
   for one without a page. Its cards come from its shape, as an owner's page does: a `section`, `form` or `dl` directly in
   `main`. The menu shows to everyone, guests too: the API decides who may do what.
-- **An owner's page gets its cards from its shape:** each `section` or `form` directly in `main.provider` is a card, a
-  field is a `<p>` with a `label[for]`, a hint `span` and the box, and the one main button has the class `primary` (a
-  submit button is amber by itself). No class is needed for the rest.
+- **An owner's page gets its cards from its shape:** each `section` or `form` directly in `main.provider` is a card, and
+  the one main button has the class `primary` (a submit button is amber by itself).
+- **A field of a new form is a `div.field`** (BUG-049, 2026-12-28): the label, the box, then a hint (`p.muted`) and the
+  problem, one under the other, every box as wide as the others and never wider than a phone. The older shapes (a `<p>`
+  with a `label[for]`, a label around its box) have rules of their own; there the hint still stands between the name and the
+  box: Find your business, the claim's texts and files, the product form, the report. A bare `<label>` beside an `<input>`
+  has no rule: the label sits on the box's line. `web/e2e/form-layout.spec.ts` measures ten forms at both widths and at
+  320 px, their buttons too; add a new form there. The boxes fill the grid by themselves: a `width: 100%` on them hides
+  that the column must be `minmax(0, 1fr)`, or a select's longest option widens the page.
+- **A `fieldset` without a class is a group's box** in an owner's, a staff's and the complaint form. One with a class gets
+  nothing from that rule and brings its whole look (`.hours-day`, `.availability`, `.offer-group`).
 - **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
   page, and its first five products. A catalog editor gets no status, as they may not read a schedule (S-77).
 - **A shared link's picture is `web/public/brand/share-card.png`**, 1200 x 630, drawn from the wordmark in `BrandLogo.tsx`, `pin.svg` and

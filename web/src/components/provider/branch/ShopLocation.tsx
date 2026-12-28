@@ -47,7 +47,7 @@ export function ShopLocation(props: Props) {
   const isGpsRefused =
     state.problem === "wp.branch.gpsBlocked" || state.problem === "wp.branch.gpsFailed";
   return (
-    <div>
+    <div className="shop-location">
       <p>{tp(locale, "wp.branch.gpsHint")}</p>
       <button type="button" disabled={isBusy} onClick={() => void state.locate()}>
         {tp(locale, "wp.branch.gps")}

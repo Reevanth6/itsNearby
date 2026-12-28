@@ -185,7 +185,7 @@ function TextField({ field, form, problems, counterMaximum }: FieldProps) {
     lang: field === "displayNameKn" ? "kn" : undefined,
   };
   return (
-    <div>
+    <div className="field">
       <label htmlFor={id}>{tp(locale, LABELS[field])}</label>
       {isMultiline ? (
         <textarea {...shared} onChange={(event) => form.change(field, event.target.value)} />
@@ -215,7 +215,9 @@ function Counter({ id, max, count }: { id: string; max: number; count: number })
   const isNearLimit = count >= max * ANNOUNCE_FROM_SHARE;
   return (
     <>
-      <p id={id}>{text}</p>
+      <p id={id} className="muted">
+        {text}
+      </p>
       <p className="visually-hidden" aria-live="polite">
         {isNearLimit ? text : ""}
       </p>

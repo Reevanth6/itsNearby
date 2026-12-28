@@ -136,48 +136,54 @@ export function GrievanceForm() {
   }
 
   const contactError = errors.contact !== undefined && "grievance-contact-error";
+  const written = `${description.length} of ${MAX_DESCRIPTION_LENGTH} characters.`;
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="raise-title">
+    <form className="complaint-form" onSubmit={submit} noValidate aria-labelledby="raise-title">
       <h2 id="raise-title">Raise a grievance</h2>
-      <label htmlFor="grievance-category">What is it about?</label>
-      <select
-        id="grievance-category"
-        value={category}
-        onChange={(event) => setCategory(event.target.value as GrievanceCategory | "")}
-        aria-invalid={errors.category !== undefined}
-        aria-describedby={describedBy(errors.category !== undefined && "grievance-category-error")}
-      >
-        <option value="">Choose one</option>
-        {GRIEVANCE_CATEGORIES.map((value) => (
-          <option key={value} value={value}>
-            {CATEGORY_LABELS[value]}
-          </option>
-        ))}
-      </select>
-      {errors.category === undefined ? null : (
-        <p id="grievance-category-error">{errors.category}</p>
-      )}
-
-      <label htmlFor="grievance-description">What happened?</label>
-      <textarea
-        id="grievance-description"
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-        maxLength={MAX_DESCRIPTION_LENGTH}
-        rows={6}
-        aria-invalid={errors.description !== undefined}
-        aria-describedby={describedBy(
-          "grievance-description-hint",
-          errors.description !== undefined && "grievance-description-error",
+      <div className="field">
+        <label htmlFor="grievance-category">What is it about?</label>
+        <select
+          id="grievance-category"
+          value={category}
+          onChange={(event) => setCategory(event.target.value as GrievanceCategory | "")}
+          aria-invalid={errors.category !== undefined}
+          aria-describedby={describedBy(
+            errors.category !== undefined && "grievance-category-error",
+          )}
+        >
+          <option value="">Choose one</option>
+          {GRIEVANCE_CATEGORIES.map((value) => (
+            <option key={value} value={value}>
+              {CATEGORY_LABELS[value]}
+            </option>
+          ))}
+        </select>
+        {errors.category === undefined ? null : (
+          <p id="grievance-category-error">{errors.category}</p>
         )}
-      />
-      <p id="grievance-description-hint">
-        Name the listing or page if there is one. {description.length} of {MAX_DESCRIPTION_LENGTH}{" "}
-        characters.
-      </p>
-      {errors.description === undefined ? null : (
-        <p id="grievance-description-error">{errors.description}</p>
-      )}
+      </div>
+
+      <div className="field">
+        <label htmlFor="grievance-description">What happened?</label>
+        <textarea
+          id="grievance-description"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          maxLength={MAX_DESCRIPTION_LENGTH}
+          rows={6}
+          aria-invalid={errors.description !== undefined}
+          aria-describedby={describedBy(
+            "grievance-description-hint",
+            errors.description !== undefined && "grievance-description-error",
+          )}
+        />
+        <p id="grievance-description-hint" className="muted">
+          Name the listing or page if there is one. {written}
+        </p>
+        {errors.description === undefined ? null : (
+          <p id="grievance-description-error">{errors.description}</p>
+        )}
+      </div>
 
       <fieldset aria-describedby="grievance-contact-hint">
         <legend>How can we reply?</legend>
@@ -186,27 +192,31 @@ export function GrievanceForm() {
             ? "We can reply through your account. You may also give an email or a mobile number."
             : "Give an email, a mobile number or both."}
         </p>
-        <label htmlFor="grievance-email">Email</label>
-        <input
-          id="grievance-email"
-          type="email"
-          autoComplete="email"
-          value={contactEmail}
-          onChange={(event) => setContactEmail(event.target.value)}
-          aria-invalid={errors.contact !== undefined}
-          aria-describedby={describedBy(contactError)}
-        />
-        <label htmlFor="grievance-phone">Mobile number</label>
-        <input
-          id="grievance-phone"
-          type="tel"
-          autoComplete="tel-national"
-          inputMode="tel"
-          value={contactPhone}
-          onChange={(event) => setContactPhone(event.target.value)}
-          aria-invalid={errors.contact !== undefined}
-          aria-describedby={describedBy(contactError)}
-        />
+        <div className="field">
+          <label htmlFor="grievance-email">Email</label>
+          <input
+            id="grievance-email"
+            type="email"
+            autoComplete="email"
+            value={contactEmail}
+            onChange={(event) => setContactEmail(event.target.value)}
+            aria-invalid={errors.contact !== undefined}
+            aria-describedby={describedBy(contactError)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="grievance-phone">Mobile number</label>
+          <input
+            id="grievance-phone"
+            type="tel"
+            autoComplete="tel-national"
+            inputMode="tel"
+            value={contactPhone}
+            onChange={(event) => setContactPhone(event.target.value)}
+            aria-invalid={errors.contact !== undefined}
+            aria-describedby={describedBy(contactError)}
+          />
+        </div>
         {errors.contact === undefined ? null : <p id="grievance-contact-error">{errors.contact}</p>}
       </fieldset>
 
