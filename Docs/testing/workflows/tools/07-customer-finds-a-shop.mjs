@@ -30,6 +30,18 @@ async function search(text) {
 }
 let busyTaken = false;
 
+// A shop's page is kept for five minutes (DEC-041). Script 06 opened Ravi's before the products were there, so the
+// kept page can still say that there are none: load it again until it has them.
+async function untilProductsAreListed() {
+  const none = asha.getByText("No products or services listed yet.");
+  for (let attempt = 0; attempt < 40 && (await none.count()) > 0; attempt++) {
+    await asha.waitForTimeout(10_000);
+    await asha.reload();
+    await asha.getByRole("heading", { level: 1 }).waitFor();
+  }
+  if ((await none.count()) > 0) throw new Error("The shop's page still lists no products after six minutes.");
+}
+
 await part(1, asha, async () => {
   // Location from the phone, then a search.
   await asha.goto(`${SITE}/en`);
@@ -97,6 +109,7 @@ await part(4, asha, async () => {
   await take("20-product-page", "A product's page: price, stock, who sells it, Sign in to call", { maxScreens: 2.6 });
   await asha.getByRole("link", { name: /Sri Balaji Electricals/ }).first().click();
   await asha.getByRole("heading", { name: SHOPS.ravi.name }).waitFor();
+  await untilProductsAreListed();
   await take("21-shop-page", "A shop's page as a guest: status, contact, address, products, hours", { maxScreens: 3 });
   await note(asha, "w07-shop");
   // Only a narrow window folds the week away behind "Show all days".

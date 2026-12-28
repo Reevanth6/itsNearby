@@ -12,11 +12,9 @@ Use it to:
   twice. The whole list is in [ux-review.md](ux-review.md); the defects are also in
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
-The pictures were taken on 27 December 2026 from `main` at `cd2a28bb`, on a stack of its own with a new database.
-Those of the Android app, of every page of an owner and of staff, of the Account menu, of a plumber's emergency hours,
-of the results after a sign-out, of a published branch's page and of the Privacy Notice are of 28 December (BUG-047 and
-BUG-048, BUG-063, BUG-041, BUG-039, DEC-101, ST-053, BUG-065).
-Most show the product's earlier name, StepNear: PeekNear came on that day (DEC-103).
+The pictures were taken on 28 December 2026, on a stack of its own with a new database: the web's with BUG-049's fix, the
+Android app's with those of BUG-047 and BUG-048. The app's show the product's earlier name, StepNear: PeekNear came later
+that day (DEC-103).
 
 ## The journeys
 
@@ -71,7 +69,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
   capture browser has no PDF viewer: check on a real browser that the document shows (W-03 step 13).
 - A customer's page for a guest is kept for up to 5 minutes (DEC-041), so a picture taken right after a change
   can still show the page from before (W-09 step 5).
-- Times and "today" are those of the run: a Sunday night for the web, when the shops in the story are closed, and a
+- Times and "today" are those of the run: a Monday night for the web, when the shops in the story are closed, and a
   Monday morning for Android.
 - Not covered at all: iOS (not built), a real phone, Kannada (deferred: English only at launch), a screen
   reader, large text, and a slow or missing network.

@@ -4,14 +4,15 @@ import { useId } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { useProviderLocale } from "../ProviderLocale";
 
-// A branch form's text field (ST-053 slices c1, c2; design §12): its label, a hint, and its problem
-// under it, read with the field (`aria-describedby`) and marked for focus on a refused send (U51).
+// A branch form's text field (ST-053 slices c1, c2; design §12): its label, and under the box a
+// hint and its problem, read with the field (`aria-describedby`); marked for focus on a refused
+// send (U51).
 
 export function TextInput(props: {
   label: ProviderCopyKey;
   /** The label's placeholders ("Phone number {number}"). */
   labelValues?: Record<string, string | number>;
-  /** A line under the label, read with the field. */
+  /** A line under the box, read with the field. */
   hint?: string;
   value: string;
   problem: string | undefined;
@@ -34,9 +35,8 @@ export function TextInput(props: {
     props.problem === undefined ? null : errorId,
   ].filter((part) => part !== null);
   return (
-    <div>
+    <div className="field">
       <label htmlFor={id}>{tp(locale, props.label, props.labelValues)}</label>
-      {props.hint !== undefined && <p id={hintId}>{props.hint}</p>}
       <input
         id={id}
         type={props.type ?? "text"}
@@ -51,6 +51,11 @@ export function TextInput(props: {
         aria-describedby={described.length === 0 ? undefined : described.join(" ")}
         onChange={(event) => props.onChange(event.target.value)}
       />
+      {props.hint !== undefined && (
+        <p id={hintId} className="muted">
+          {props.hint}
+        </p>
+      )}
       {props.problem !== undefined && <p id={errorId}>{props.problem}</p>}
     </div>
   );

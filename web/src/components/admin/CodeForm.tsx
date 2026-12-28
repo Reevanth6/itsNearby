@@ -40,18 +40,20 @@ export function CodeForm({ label, submitLabel, autoComplete, onSubmit }: CodeFor
 
   return (
     <form onSubmit={(event) => void submit(event)}>
-      <label htmlFor={fieldId}>{label}</label>
-      <input
-        id={fieldId}
-        value={code}
-        onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-        inputMode="numeric"
-        autoComplete={autoComplete}
-        pattern="[0-9]{6}"
-        required
-        aria-invalid={message !== null}
-        aria-describedby={message === null ? undefined : messageId}
-      />
+      <div className="field">
+        <label htmlFor={fieldId}>{label}</label>
+        <input
+          id={fieldId}
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+          inputMode="numeric"
+          autoComplete={autoComplete}
+          pattern="[0-9]{6}"
+          required
+          aria-invalid={message !== null}
+          aria-describedby={message === null ? undefined : messageId}
+        />
+      </div>
       <button type="submit" disabled={isSending || code.length !== 6}>
         {submitLabel}
       </button>
