@@ -9,7 +9,7 @@ and the rule on reports (§2.3) on 2026-12-28. Each slice is one PR.
 |---|---|---|---|
 | s1 | A plain keyword search when reading the words fails; how complete a listing is, in the ranking | ST-032 | relevance check |
 | s2 | Open serious reports, in the ranking | ST-032, ST-071 | speed run; security review |
-| s3 | Finding a double by its address | ST-050 | security review (S-3 of ST-050) |
+| s3 | Finding a double by its address and phones, for staff | ST-050, ST-052 | security review (S-3 of ST-050) |
 | s4 | "Nearby" on the home; removing one recent search; the place shown while typing | ST-033 | drawings 1 to 3; speed run |
 | s5 | The nearest area for a place outside Bengaluru; "Confirm your shop location" | ST-024, ST-051 | drawings 4 and 6 |
 | s6 | A category page's further shops, and its questions | ST-042 | drawing 5 |
@@ -78,12 +78,25 @@ How it is built (slice 2):
 
 ### 2.4 A double by its address (PROV-01.1)
 
-`DuplicateFinder` matches a public phone, or a name at least 0.6 alike within 200 m. Add: the same locality and an
-address whose words are mostly the same, with a name at least 0.4 alike.
+A person types the address after the business is made, so the check at that moment, `POST /v1/provider/businesses/
+duplicate-check`, has none to compare. The match belongs where a draft is complete and somebody decides: the listings that
+staff may link a claimant's draft to (ST-052 design §26.2). That list was promised by "name, phones and locality" and was
+found by the name alone.
 
-- Address alone never matches: two shops share a building.
-- Compared by words (lower case, no punctuation, "no", "road"/"rd", "cross", "main" kept as words), not by letters.
-- The answer stays as it is: never an address, and never which signal matched (ST-050 security S-3).
+- **By phone:** the numbers the draft's own page shows. A number its owner keeps private is compared with nothing.
+- **By address:** a branch in the same locality, with a public address whose words are mostly the same, and a name at least
+  0.4 alike. The address alone never matches: two businesses share a building.
+- **The words** (`AddressWords`): whole words in lower case, "5th" as "5" and "rd" as "road", without the locality's name,
+  the city, the pincode, "no" and "shop". At least 3 shared, and 60 % of all the words. Two addresses that each have a number
+  the other hasn't are two doors of one street. A locality's number says nothing only beside the word it has in the name: in
+  Koramangala 5th Block, "5th Block" is the area and "5th Cross" is the street.
+- The names in a locality are read by the trigram index, the 200 most alike at most, and compared in memory.
+- **The measures stay in code** (0.4 of the name, 60 % and 3 of the words, 200 names), as ST-050's do: staff alone see the
+  result and decide, and `AddressWordsTests` holds pairs on both sides of the word measures, so another value comes with
+  other cases, not as a setting.
+- An address or a phone match is "HIGH", and stands before names that are only alike.
+- **The claimant is told nothing** (security S-3 of ST-050): an answer to them would say which address is listed. A
+  provider who comes to the customer has no public address, so nobody's home is compared (LOC-05).
 
 ## 3. With a drawing
 

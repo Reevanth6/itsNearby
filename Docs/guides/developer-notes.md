@@ -714,6 +714,13 @@ scan, 2026-12-26)
   look for `search_interpretation_failures_total` or "Reading a search's words failed" in the API log. The log holds the
   exception's type and stack, not its message, which may repeat what the person typed.
 
+**A draft's phones and address are compared for staff only** (ST-119 slice 3, PROV-01.1, 2026-12-28)
+- `DuplicateQuery.DraftId` makes `DuplicateFinder` compare a draft's own public phones and addresses too. Only
+  `LinkCandidates` sets it, for the staff case page. Never set it for an answer to the claimant: it would tell them which
+  address is listed (security S-3 of ST-050).
+- pg_trgm's threshold is set for the whole transaction. `AddressMatches` lowers it to 0.4, so `DuplicateFinder` sets its
+  own 0.6 after calling it. A new query that uses `%` in the same transaction must set the one it needs.
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites

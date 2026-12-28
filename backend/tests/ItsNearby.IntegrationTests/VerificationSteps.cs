@@ -101,10 +101,10 @@ internal sealed class VerificationSteps(ProviderApiTestHost host, PostgresFixtur
     }
 
     /// <summary>The claimant's own draft, named like an existing listing: its creator dismissed a duplicate.</summary>
-    public async Task<SubmittedClaim> SubmittedDraftClaimAsync()
+    public async Task<SubmittedClaim> SubmittedDraftClaimAsync(string name = "Closed Plumbing")
     {
         var claimant = await SignInAsync();
-        var businessId = await host.CreateDraftAsync(claimant.Token, "Closed Plumbing");
+        var businessId = await host.CreateDraftAsync(claimant.Token, name);
         return await SubmitAsync(claimant, businessId, "NEW_BUSINESS_VERIFICATION");
     }
 

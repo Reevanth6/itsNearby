@@ -524,7 +524,8 @@ listed. The moderator moves the claim onto that listing, so the shop has one pag
 
 `POST /v1/admin/verification/{caseId}/link` with `Idempotency-Key` and `If-Match`: `{ businessId, note }`.
 - **The target** must be one of the case's **link candidates** (Q8): the duplicates the claimant dismissed, and the
-  duplicate check run again at the case read on the draft's name, phones and locality. The case read gains
+  duplicate check run again at the case read on the draft's name, phones and locality (until ST-119 slice 3 by the
+  name alone; how phones and addresses are compared: ST-119 design §2.4). The case read gains
   `linkCandidates: [{ businessId, name, locality, verificationStatus, matchedOn }]`. Any other id answers 422
   `not_a_link_candidate`, so a moderator can't move a claim to an arbitrary business.
 - **The target** must be claimable, as at claim creation (ST-050 §2):
