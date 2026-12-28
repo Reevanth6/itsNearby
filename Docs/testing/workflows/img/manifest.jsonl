@@ -177,7 +177,7 @@
 {"id": "w07-63-data-ready", "person": "asha", "note": "After the code: the file", "url": "/en/account", "at": "2026-12-27T16:49:37.574Z"}
 {"id": "w07-70-home-recent-searches", "person": "asha", "note": "Home signed in: recent searches", "url": "/en", "at": "2026-12-27T16:49:40.730Z"}
 {"id": "w07-71-back-to-results", "person": "asha", "note": "\"Back to results\" returns to the same list", "url": "/en/search?q=fan", "at": "2026-12-27T16:49:44.091Z"}
-{"id": "w07-72-signed-out", "person": "asha", "note": "Signed out: a guest again, on the same page", "url": "/en/search?q=fan", "at": "2026-12-27T16:49:46.460Z"}
+{"id":"w07-72-signed-out","person":"asha","note":"Signed out: a guest again, on the same page","url":"/en/search?q=fan","at":"2026-12-28T00:33:31.128Z"}
 {"id": "w08-01-console-home", "person": "arjun", "note": "The staff console's home", "url": "/admin", "at": "2026-12-27T16:50:18.280Z"}
 {"id": "w08-02-reports-queue", "person": "arjun", "note": "Reports of wrong information and possible fraud", "url": "/admin/reports", "at": "2026-12-27T16:50:22.372Z"}
 {"id": "w08-03-grievances-queue", "person": "arjun", "note": "Grievances", "url": "/admin/grievances", "at": "2026-12-27T16:50:26.071Z"}

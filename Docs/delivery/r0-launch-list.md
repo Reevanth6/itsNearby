@@ -60,6 +60,7 @@ tester, and A1 needs them verified.
 | ST-070 Reviews | No ratings. They also need moderators from the first day | Yes: P0 |
 | ST-072 Saved shops, synced | Saved places stay on the device | Yes: P0 |
 | ST-086 Requirement wording clean-up | Nothing | No |
+| ST-118 What the first stories left: filters by live status, emergency and rating; a "don't remember my searches" switch; "Clear location data"; branches in a claim | They search and claim without them | No (DEC-101) |
 
 ## 4. Only the owner can start these
 

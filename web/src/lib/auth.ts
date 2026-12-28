@@ -2,8 +2,10 @@ import { useSyncExternalStore } from "react";
 import { call, type CallOptions } from "@/lib/api-call";
 import { ApiError } from "@/lib/api-problem";
 import { deviceId, rememberSignedIn, signedInBefore } from "@/lib/auth-storage";
+import { forgetArea } from "@/lib/location";
 import { notingMissingConsents } from "@/lib/missing-consents";
 import { oneTabAtATime } from "@/lib/one-tab";
+import { forgetKeptPoints } from "@/lib/search-arrival";
 import {
   dropUnstoredNote,
   noteSignOut,
@@ -98,12 +100,20 @@ function adoptEverywhere(next: Access, isNewSession: boolean): void {
 
 const tell = (message: TabMessage) => tabChannel()?.postMessage(message);
 
+/** A session is over: the next person here doesn't start from its area (LOC-01.8, DEC-101). */
 function forget(announce: boolean): void {
+  // First, as the pages search again as a guest the moment they hear of it.
+  forgetArea();
+  forgetKeptPoints();
+  becomeGuest();
+  if (announce) tell({ type: "signed-out" });
+}
+
+function becomeGuest(): void {
   ending = access ?? ending;
   access = null;
   rememberSignedIn(false);
   setSession(GUEST);
-  if (announce) tell({ type: "signed-out" });
 }
 
 const heldFrom = (next: Access): HeldToken => ({
@@ -295,7 +305,8 @@ export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
     if (session.status !== "unknown") return;
     if (pendingSignOut() !== null) {
-      forget(false);
+      // The area went with the sign-out: one that is here now is of who came after.
+      becomeGuest();
       return finishSignOut();
     }
     showSignOutNote();
