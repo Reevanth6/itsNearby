@@ -15,7 +15,13 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 
 - **A journey is tested on the real system, by someone who stops halfway.** Check: before a release, run each journey with the
   real API, worker and storage, and at every step leave, come back by the front page, and ask what the page offers now.
-  *(BUG-024, BUG-026 and BUG-027, 2026-12-24: every part had passed alone, against a scripted API)*
+  *(BUG-024, BUG-026 and BUG-027, 2026-12-24: every part had passed alone, against a scripted API; BUG-047, 2026-12-27: the
+  Android shop's page had only read our own test answers, and opened no real shop)* Enforced by: `RecordedBranchAnswerTests` for a
+  shop's answer, and the Android walkthrough (`Docs/testing/workflows/tools/README.md`) on the real API.
+
+- **Each effect named in a bug is tried again, on the client it was seen on.** Check: before a bug is marked fixed, repeat every
+  step under "Actual", and give each effect its own cause and test. *(BUG-047, 2026-12-28: its third effect was put down to
+  the first cause by reading; on the emulator the fixed app still didn't open the dialler)*
 
 - **A setting's name isn't what the code does with it.** Check: before writing what a limit hides or refuses, read the statement that
   uses it. *(the review of ST-032 and ST-033, published on 2026-12-27: `ReportMinimumCount` was said to hide rare searches from

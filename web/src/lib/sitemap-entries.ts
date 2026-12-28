@@ -76,7 +76,7 @@ async function readBranches(): Promise<SitemapBranch[]> {
 
 function statusOf(branch: SitemapBranch) {
   return {
-    operationalStatus: branch.isPermanentlyClosed ? "PERMANENTLY_CLOSED" : "OPERATIONAL",
+    operationalStatus: branch.isPermanentlyClosed ? "PERMANENTLY_CLOSED" : "ACTIVE",
     lastUpdatedAt: branch.lastUpdatedAt,
   } as const;
 }

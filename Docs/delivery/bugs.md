@@ -10,9 +10,9 @@ Last updated: 2026-12-28
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
-| S1 blocker | 1 | 0 | 0 |
-| S2 major | 1 | 0 | 8 |
-| S3 minor | 18 | 1 | 23 |
+| S1 blocker | 0 | 1 | 0 |
+| S2 major | 0 | 1 | 8 |
+| S3 minor | 18 | 2 | 23 |
 | S4 cosmetic | 10 | 0 | 5 |
 
 ## Lifecycle
@@ -39,6 +39,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
 | BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
+| BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | NEW | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | | | |
 | BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | NEW | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | | | |
 | BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -56,8 +57,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | NEW | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | NEW | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | FIXED | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-047-048-android-screens` | mobile `icon_font_test.dart` | |
+| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | FIXED | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-047-048-android-screens` | mobile `recorded_branch_test.dart`, `public_branch_reader_test.dart`, `card_contact_buttons_test.dart` (BUG-047); `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | FIXED | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | `fix/claim-last-day` | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
@@ -150,6 +151,20 @@ Severity: S4        Status: NEW        Story: ST-014
 - **Expected:** The error goes when the number is right.
 - **Actual:** "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." stays, in red, until "Send code" is pressed.
 - **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
+### BUG-066: The web says "Closed now" of an open shop on a page read before it opened
+
+Severity: S3        Status: FIXED        Story: ST-042, ST-066
+
+- **IDs violated:** 01 §4.6, DEC-041 (a page up to 5 minutes old never shows a wrong state); 03 §3.2
+- **Role / language / client:** anyone / en, kn / web: a shop's page, a product's page and the owner's preview
+- **Steps:** 1. Open a shop's page before it opens (or get the page kept from then, up to 5 minutes old). 2. Look again after it has opened.
+- **Expected:** "Open now · Closes 9:00 pm".
+- **Actual:** "Closed now", without a next time, until the page is read again. Up to the answer's next change the page shows
+  the API's own state, which was right; after it the browser works the state out, and `isBusinessClosed` took every
+  status but `OPERATIONAL` for a closed business. The API sends `ACTIVE`: the same wrong word as BUG-047.
+- **Why it was missed:** the web's test data said `OPERATIONAL` too, and the browser tests read a scripted API.
+- **Fix:** only `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED` close a business, as in the API's `ProfileBuilder.IsClosed`.
+- **Found:** 2026-12-28, while fixing BUG-047
 
 ### BUG-065: A shop's earlier phone numbers are kept with no end date
 
@@ -190,28 +205,34 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 
 ### BUG-047: Android: no shop or product screen opens
 
-Severity: S1        Status: NEW        Story: ST-043, ST-066
+Severity: S1        Status: FIXED        Story: ST-043, ST-066
 
 - **IDs violated:** J01 (find a product, open the shop, call); 03 §3.2 (`operational_status` is `ACTIVE`,
   `TEMPORARILY_CLOSED` or `PERMANENTLY_CLOSED`)
 - **Role / language / client:** anyone / en / the Android app, drawn by Flutter's test engine against the real API.
-  Not seen on a phone: this laptop has no Android SDK.
+  Seen on an Android 17 emulator too, on 2026-12-28.
 - **Steps:** 1. Search for "havells fan". 2. Press the result, or the shop's name.
 - **Expected:** The product's or the shop's screen.
 - **Actual:** "We couldn't load this page. Try again shortly." for every shop and product. `GET /v1/branches/{id}`
   answers `"operationalStatus":"ACTIVE"`. `mobile/lib/core/profile/public_branch.dart` knows `OPERATIONAL`,
   `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED`, and refuses any other word.
+  "Sign in to call" on a result card failed too, seen on the emulator on 2026-12-28: the sign-in succeeded and nothing
+  opened. A failing test showed the same of "Directions" there. That had a second cause of its own: signing in reads the
+  list again, which took the card away, and the action that waited in it, before the shop's answer came.
 - **Why it was missed:** the app's test data (`mobile/test/support/branch_profile.dart`) says `OPERATIONAL`: the word
   the app expects, not one the API has ever sent. Every test of the screen passes.
-- **Evidence:** `Docs/testing/workflows/img/android-as-built/shop-page-fails-as-built.webp`. The pictures of A-01 from
-  step 11 on were drawn with the word rewritten on the way in (`WALK_FIX_STATUS`): remove that with the fix.
-- **With the fix:** a lesson for the developer and the tester (test data copied from a real answer), and a test that
-  reads an answer recorded from the API.
+- **Evidence:** `Docs/testing/workflows/img/android-as-built/shop-page-fails-as-built.webp`.
+- **Fix:** the app reads `ACTIVE`, and `NEVER_MANAGED` beside the other two words of `management_status`. A status word it doesn't
+  know, from an API newer than the app on the phone, is reported and the page still shows. The app and the web are now tested with
+  answers recorded from the API (`backend/tests/fixtures/public-branch-answers.json`), and a backend test fails when the API
+  answers anything else. Every other list of words the app reads was compared with the API's and the database's: no other differs.
+  A card's action is now held by the search on screen (`card_contact_runner.dart`), not by the card. The app's test of it had
+  passed because the shop's answer came at once there; the new ones hold it back.
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
 ### BUG-048: Android: every icon is an empty box
 
-Severity: S2        Status: NEW        Story: ST-005, ST-097
+Severity: S2        Status: FIXED        Story: ST-005, ST-097
 
 - **IDs violated:** 02 §1 (design system); NFR-11 (a button that is only an icon must be recognisable)
 - **Role / language / client:** anyone / en / the Android app
@@ -221,9 +242,10 @@ Severity: S2        Status: NEW        Story: ST-005, ST-097
   font: the bundle's `FontManifest.json` lists Inter only, and lists `MaterialIcons` once the line is added.
 - **Why it was missed:** widget tests draw icons from the SDK's own font.
 - **Limits:** checked in the test bundle's font list and by drawing the screens without the SDK's font, not in a
-  release build on a phone.
-- **Evidence:** `Docs/testing/workflows/img/android-as-built/home-as-built.webp`, `results-as-built.webp`. The pictures
-  of A-01 and A-02 borrow the SDK's font (`WALK_ICONS_FROM_SDK`): remove that with the fix.
+  release build on a phone. Seen again on 2026-12-28 on an Android emulator (API 37, a debug build of ee9dc59a): crossed
+  boxes on the home screen.
+- **Evidence:** `Docs/testing/workflows/img/android-as-built/home-as-built.webp`, `results-as-built.webp`.
+- **Fix:** `uses-material-design: true`. A test reads the bundle's own font list.
 - **Found:** 2026-12-27, main cd2a28bb
 
 ### BUG-049: Seven forms have no layout

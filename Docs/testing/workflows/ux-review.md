@@ -14,7 +14,7 @@ be better. The step names (`w04-10`) are the pictures in the [journey pages](REA
 ## The short version
 
 1. **The Android app can't open a shop or a product, and shows boxes where its icons should be** (UX-01,
-   UX-02). Nothing else matters for the app until these two are fixed. Both passed the app's tests.
+   UX-02). Both passed the app's tests. **Fixed on 28 December 2026.**
 2. **Seven web forms have no layout** (UX-03): labels touch their boxes, edges don't line up, and two run off
    a phone's screen. The public complaint form is one of them. The product form shows how they should look.
 3. **An owner or a staff member can't sign out**, and nothing says who is signed in (UX-05).
@@ -31,7 +31,7 @@ What is good is at the [end](#what-already-works-well): keep it, and copy it whe
 ## Android
 
 <a id="ux-01"></a>
-### UX-01 · Blocker · No shop or product screen opens · BUG-047
+### UX-01 · Blocker · No shop or product screen opens · BUG-047 · fixed on 28 December 2026
 
 `a01-14`, `a01-15`, `a01-31`, `a01-34`; as built: `img/android-as-built/shop-page-fails-as-built.webp`.
 The API says an open shop's status is `ACTIVE`. The app knows only `OPERATIONAL`, so it shows "We couldn't
@@ -41,7 +41,7 @@ expected, not the one the API sends.
 "open, status unknown" so that one new word can never blank the page again.
 
 <a id="ux-02"></a>
-### UX-02 · Major · Every icon is an empty box · BUG-048
+### UX-02 · Major · Every icon is an empty box · BUG-048 · fixed on 28 December 2026
 
 `img/android-as-built/home-as-built.webp`, `results-as-built.webp`. The app doesn't include the icon font
 (`uses-material-design: true` is missing from `pubspec.yaml`). The search glass, the back arrow, the account
@@ -274,10 +274,10 @@ yellow button (`w09-10`). An empty category says "Check the spelling" though not
 <a id="ux-22"></a>
 ### UX-22 · Major · "Closed now" and "Available now" in one box
 
-`w07-20`, `w07-21`, `a01-14`. The owner can set Available or Busy while the shop is closed, and the customer
+`w07-20`, `w07-21`; Android does the same outside the hours. The owner can set Available or Busy while the shop is closed, and the customer
 reads "Closed now · Opens Monday 9:30 am" with "Available now · Updated now" under it, both in red. The
 requirements keep hours and live status apart on purpose, and the control does know the shop is closed
-(`w06-14`, `a02-04`). **Better:** while closed, show the live status as the owner's words ("The owner says:
+(`w06-14`). **Better:** while closed, show the live status as the owner's words ("The owner says:
 available now") or not at all; warn the owner when setting Available outside the hours.
 
 <a id="ux-23"></a>
@@ -540,7 +540,8 @@ under it says "JP Nagar…: Published" with a Suspend button.
 
 ## A suggested order
 
-1. BUG-047 and BUG-048, then take the Android pictures again without the two corrections.
+1. BUG-047 and BUG-048, then take the Android pictures again without the two corrections. **Done on 28 December
+   2026.**
 2. One field and one way of showing errors for every form (UX-03, UX-04), and an account menu for owners and
    staff (UX-05).
 3. The first week of an owner: a checklist on the overview, the right main buttons, the branch page in tabs

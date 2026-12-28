@@ -6,11 +6,14 @@ import 'public_branch.dart';
 // API-21.1's answer read field by field, as the web's PublicBranch (CS-17): an answer of another
 // shape is a FormatException naming the field, never its value. LOC-05 and ADR-12 hold here
 // whatever the API sends: a service area has no point, and a guest's answer no contact.
+// A status word this version doesn't know, from an API newer than the phone's app, is reported and
+// never takes the page away (BUG-047).
 
 const _contactAvailable = 'AVAILABLE';
 const _contactSignInRequired = 'SIGN_IN_REQUIRED';
+const _managed = 'MANAGED';
 const _unmanaged = 'UNMANAGED';
-const _managementStatuses = {'MANAGED', _unmanaged};
+const _managementStatuses = {_managed, _unmanaged, 'NEVER_MANAGED'};
 const _isoWeekdays = 7;
 
 /// "HH:mm" in Asia/Kolkata; "24:00" ends the day.
@@ -28,9 +31,7 @@ PublicBranch publicBranchOf(Map<String, dynamic> json) {
   }
   final isContactAvailable = contactAccess == _contactAvailable;
   final management = _field<String>(json, 'managementStatus');
-  if (!_managementStatuses.contains(management)) {
-    throw const FormatException('PublicBranch.managementStatus');
-  }
+  if (!_managementStatuses.contains(management)) _reportUnknown('managementStatus');
   return PublicBranch(
     id: _text(json, 'id'),
     slug: _text(json, 'slug'),
@@ -52,8 +53,11 @@ PublicBranch publicBranchOf(Map<String, dynamic> json) {
     hours: _hoursOf(_field<Map<String, dynamic>>(json, 'hours')),
     liveStatus: _liveStatusOf(json['liveStatus']),
     isVerifiedProvider: _field<bool>(json, 'isVerifiedProvider'),
+    isManaged: management == _managed,
     isUnmanaged: management == _unmanaged,
-    operationalStatus: _named(OperationalStatus.values, json, 'operationalStatus'),
+    // Whether it is open now is the API's own word, in hours.
+    operationalStatus:
+        _knownWord(OperationalStatus.values, json, 'operationalStatus') ?? OperationalStatus.active,
     // Absent from an older API: it may have one.
     hasPhone: json['hasPhone'] != false,
     offersPreview: offersPreviewOf(json['offersPreview']),
@@ -115,8 +119,10 @@ ProfileHours _hoursOf(Map<String, dynamic> json) {
 LiveStatus? _liveStatusOf(Object? value) {
   if (value == null) return null;
   if (value is! Map<String, dynamic>) throw const FormatException('PublicBranch.liveStatus');
+  final status = _knownWord(LiveStatusValue.values, value, 'status');
+  if (status == null) return null;
   return LiveStatus(
-    status: _named(LiveStatusValue.values, value, 'status'),
+    status: status,
     isCurrent: _field<bool>(value, 'isCurrent'),
     expiresAt: _moment(value, 'expiresAt'),
     setAt: switch (value['setAt']) {
@@ -190,6 +196,13 @@ List<T> _list<T extends Object>(
 T _named<T extends ApiNamed>(List<T> values, Map<String, dynamic> json, String key) =>
     byApiName(values, json[key]) ?? (throw FormatException('PublicBranch.$key'));
 
+/// The value a word names; null, and reported, for a word this version doesn't know.
+T? _knownWord<T extends ApiNamed>(List<T> values, Map<String, dynamic> json, String key) {
+  final value = byApiName(values, _field<String>(json, key));
+  if (value == null) _reportUnknown(key);
+  return value;
+}
+
 T _field<T>(Map<String, dynamic> json, String key) {
   final value = json[key];
   if (value is T) return value;
@@ -216,6 +229,8 @@ bool _isClockTime(String value) => _clockTime.hasMatch(value);
 
 bool _isOptionalClockTime(Object? value) =>
     value == null || (value is String && _isClockTime(value));
+
+void _reportUnknown(String key) => _report('PublicBranch.$key: a word this version does not know');
 
 void _report(String what) =>
     reportError(FormatException(what), StackTrace.current, 'while reading a branch profile');

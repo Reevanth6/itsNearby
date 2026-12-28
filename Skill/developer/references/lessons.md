@@ -1622,7 +1622,22 @@ developer got wrong, and the check that would have caught it.
 - **A client's test uses an answer the API can send, and both clients are tested with the same one.** Check: take the fixture's
   fields from the API's own test, and for each edge case of a shared answer compare what the web and Android say. *(architect
   hook, ST-114, 2026-12-26: a PG with no locality said "Call for the address" on Android and nothing on the web, and the
-  Android test gave it a radius that the API leaves out; without one it said nothing there too)*
+  Android test gave it a radius that the API leaves out; without one it said nothing there too; BUG-047 and BUG-066,
+  2026-12-28: both clients' test shops said `OPERATIONAL`, the API `ACTIVE`, and no shop's page opened on Android)*
+  Enforced by: `RecordedBranchAnswerTests`, `recorded_branch_test.dart`, `recorded-branch.test.ts` (a shop's answer; record the
+  answer of the next screen you build the same way).
+- **A word let in is followed to every place that asks about it.** Check: when a reader takes a new value of a status, list each use
+  of what is read from it (`isUnmanaged`), say what that use does with the new value, and compare it with the other client.
+  *(architect hook on BUG-047, 2026-12-28: Android read `NEVER_MANAGED` as "not unmanaged", so such a shop could "answer" a
+  report; the web asks for `MANAGED`)*
+- **A lookup up the tree says what is missing.** Check: an `of(context)` that finds nothing fails an `assert` that names the widget
+  to put there, with a test. *(same review: the card's runner was a bare `!`)*
+- **What goes on after a sign-in is held by what the sign-in leaves on screen.** Check: for each action that waits for an answer
+  with a widget's `context` or `ref`, name what can take that widget away meanwhile (a list read again, a new key), and a test
+  holds that answer back until it has: a fake that answers at once finishes before the screen is drawn again. *(BUG-047,
+  2026-12-28: "Sign in to call" on a result card signed in and opened nothing on the emulator, with its test green)*
+- **What the package brings is read from the package.** Check: for each font, sound or data file the app needs, a test reads the
+  bundle's own list, as the test engine doesn't miss what isn't there. *(BUG-048, 2026-12-27: every icon was a box on a phone)*
 - **Every `??`, `?.` and `is null` you add names the test that takes it.** So do a comparison with a nullable value and an
   `is { … }` on something that is never null: each hides a null branch. Check: before the long coverage run, run the change's
   tests with coverage, then `python Skill/developer/scripts/uncovered-branches.py`, which lists every branch of the changed
@@ -1766,3 +1781,8 @@ developer got wrong, and the check that would have caught it.
 - **A browser test waits for a call that the page doesn't wait for.** Check: where a page shows its result before the API answers (a
   sign-out, a counted tap), the test reads the call with `expect.poll`, and passes when the call is held back by a third of a second.
   *(main's CI after #259, 2026-12-28: the sign-out's call was looked for once, right after the other tab had changed)*
+- **What a test checks after a step isn't true before it.** Check: after a step that loads the page again, wait first for what only the
+  new page does (its own call), never for an address or a button the old page has too, nor for "load", which a dialer's link stops.
+  To judge a test that failed once, run it many times under the load it failed under, before and after the fix, with a trace.
+  *(BUG-047's full run, 2026-12-28: "a guest's Call signs in" passed its checks on the page under the sheet; 15 of 60 failed under
+  load, and 13 with my first fix, which waited for "load")*

@@ -43,9 +43,8 @@ The business side of the Android app: Today, the live status, hours and holidays
 ### Step 4
 
 - **Do:** Press "Change" under the status.
-- **See:** "For how long?": 1, 2, 4, 8, 12 or 24 hours; beside it, the length chosen and the time it ends. "Until closing" isn't offered while the branch is closed.
+- **See:** "For how long?": 1, 2, 4, 8, 12 or 24 hours; beside it, the length chosen and the time it ends. "Until closing (9:00 PM)" is offered while the branch is open.
 - **Picture:** `a02-04-status-duration`
-- **Known problems:** [BUG-041](../../delivery/bugs.md)
 
 <img src="img/android/a02-04-status-duration.webp" width="300" alt="a02-04-status-duration">
 

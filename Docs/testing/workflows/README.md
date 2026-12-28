@@ -13,8 +13,8 @@ Use it to:
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
 The pictures were taken on 27 December 2026 from `main` at `cd2a28bb`, on a stack of its own with a new database.
-Those of the live status, of a plumber's emergency hours and of the results after a sign-out are of 28 December (BUG-039, BUG-041,
-DEC-101).
+Those of the Android app, of the live status, of a plumber's emergency hours and of the results after a sign-out
+are of 28 December (BUG-047 and BUG-048, BUG-041, BUG-039, DEC-101).
 
 ## The journeys
 
@@ -63,20 +63,14 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 - **Phone width:** the same page in the same browser at 412 × 915. It shows the layout a phone gets. It is not
   a phone: no touch keyboard, no mobile browser's bars, no slow network.
 - **Android:** the app's own code drawn by Flutter's test engine at 412 × 915, talking to the same API as the
-  web journeys. No phone or emulator was used: this laptop has no Android SDK. Two things were corrected so
-  that the screens could be drawn at all, and both are defects of the app as built:
-  - the app can't read the status the API sends for an open shop, so **no shop or product screen opens**
-    ([BUG-047](../../delivery/bugs.md)). The pictures were drawn with that one word rewritten on the way in;
-  - the app has no icon font, so **every icon is an empty box** ([BUG-048](../../delivery/bugs.md)). The
-    pictures borrow the font from the Flutter SDK.
-
-  The app as built is in [`img/android-as-built/`](img/android-as-built): the home screen and the results with
-  boxes for icons, and the shop screen that fails.
+  web journeys. No phone or emulator was used for them. Nothing is added or corrected: the fonts are
+  the app's own.
 - A staff member's QR code and key are blurred. A PDF opened by staff shows as an empty frame, because the
   capture browser has no PDF viewer: check on a real browser that the document shows (W-03 step 13).
 - A customer's page for a guest is kept for up to 5 minutes (DEC-041), so a picture taken right after a change
   can still show the page from before (W-09 step 5).
-- Times and "today" are those of the run: it was a Sunday night, when the shops in the story are closed.
+- Times and "today" are those of the run: a Sunday night for the web, when the shops in the story are closed, and a
+  Monday morning for Android.
 - Not covered at all: iOS (not built), a real phone, Kannada (deferred: English only at launch), a screen
   reader, large text, and a slow or missing network.
 

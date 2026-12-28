@@ -21,7 +21,7 @@ class ProfileBanners extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...switch (branch.operationalStatus) {
-          OperationalStatus.operational => const [],
+          OperationalStatus.active => const [],
           OperationalStatus.temporarilyClosed => [
             _Notice(text: strings.profileTemporarilyClosed, isStrong: true),
           ],
