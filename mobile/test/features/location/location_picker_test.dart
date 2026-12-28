@@ -64,7 +64,7 @@ void main() {
       await app.useCurrentLocation();
 
       expect(app.chipText, 'Current location');
-      expect(find.text('StepNear currently covers Bengaluru.'), findsOneWidget);
+      expect(find.text('PeekNear currently covers Bengaluru.'), findsOneWidget);
     });
 
     testWidgets('uses a fix whose region could not be checked, with no notice', (tester) async {
@@ -75,7 +75,7 @@ void main() {
       await app.useCurrentLocation();
 
       expect(app.chipText, 'Current location');
-      expect(find.text('StepNear currently covers Bengaluru.'), findsNothing);
+      expect(find.text('PeekNear currently covers Bengaluru.'), findsNothing);
       expect((app.kept.lastUsed! as CurrentChoice).isInServiceRegion, isNull);
     });
 

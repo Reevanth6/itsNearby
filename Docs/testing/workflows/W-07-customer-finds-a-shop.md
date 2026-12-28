@@ -103,7 +103,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 9
 
 - **Do:** Search for `house for rent`.
-- **See:** "Showing PGs, hostels and service apartments. StepNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address".
+- **See:** "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address".
 - **Address:** `/en/search?q=house+for+rent` · **As:** asha · **Picture:** `w07-12-results-house`
 - **Known problems:** [UX-26](ux-review.md#ux-26)
 

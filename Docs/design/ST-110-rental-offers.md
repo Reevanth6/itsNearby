@@ -32,7 +32,7 @@ unit here, as the other periods are.
 - **Form:** in a rental category the price becomes "Rent" (period, amount, "This is the lowest rent"), with the shortest
   rental and the deposit; then "What the customer must bring". Editing keeps each part under the stamp that confirms it, so
   there the shortest rental and the deposit sit with the service details.
-- **Page:** "Renting this" after the price, then "Rented by". "Paid to the shop, not through StepNear" follows a deposit
+- **Page:** "Renting this" after the price, then "Rented by". "Paid to the shop, not through PeekNear" follows a deposit
   (INV-01). A closed business shows no terms, as it shows no price.
 - **Standee:** "Scan for rental prices" when every category is a rental.
 

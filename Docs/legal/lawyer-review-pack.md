@@ -12,7 +12,7 @@ This pack is not legal advice. It lists the questions our product decisions depe
 
 **L-01. Legal entity, name and address (C7). URGENT.**
 - Question: which legal entity runs the service, under which name, and what is its registered office?
-- Product today: placeholders. The brand is "StepNear" for now (DEC-081), not confirmed.
+- Product today: placeholders. The brand is "PeekNear" for now (DEC-103), not confirmed.
 - Options: (a) a company or partnership, as the entity; (b) a sole proprietor's name, which would be public; (c) another structure.
 - Source: DEC-079 Q2, OD-01, launch item C7.
 

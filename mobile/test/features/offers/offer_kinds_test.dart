@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Renting this'), findsOneWidget);
     expect(find.text('Shortest rental'), findsOneWidget);
     expect(find.text('1 day'), findsOneWidget);
-    expect(find.text('Paid to the shop, not through StepNear.'), findsOneWidget);
+    expect(find.text('Paid to the shop, not through PeekNear.'), findsOneWidget);
     expect(find.text('Driving licence'), findsOneWidget);
     expect(find.text('ID proof (such as Aadhaar or passport)'), findsOneWidget);
     expect(find.text('Rented by'), findsOneWidget);
@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Two people share it'), findsOneWidget);
     expect(find.text('Food'), findsOneWidget);
     expect(find.text('Shortest stay'), findsOneWidget);
-    expect(find.text('Paid to the PG, not through StepNear.'), findsOneWidget);
+    expect(find.text('Paid to the PG, not through PeekNear.'), findsOneWidget);
     expect(find.text('Run by'), findsOneWidget);
     expect(find.text('In Koramangala. Call for the address.'), findsOneWidget);
     expect(find.text('Directions'), findsNothing);
@@ -102,7 +102,7 @@ void main() {
       },
     );
 
-    expect(find.text('Paid to the host, not through StepNear.'), findsOneWidget);
+    expect(find.text('Paid to the host, not through PeekNear.'), findsOneWidget);
     expect(find.textContaining('PG'), findsNothing);
   });
 

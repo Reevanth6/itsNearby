@@ -35,7 +35,7 @@ export type ClosingBusiness = {
 };
 
 const REQUESTS = "/v1/me/deletion-requests";
-const FILE_NAME = "stepnear-your-data.json";
+const FILE_NAME = "peeknear-your-data.json";
 /** A slow phone may take a while over a big file; other calls give up after 15 s. */
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 /** How long the browser may take to start on the file before its address is taken back (S-9). */
