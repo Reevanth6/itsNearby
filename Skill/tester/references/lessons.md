@@ -28,3 +28,9 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A picture is compared with its name before it is kept.** Check: open every picture a script took; wait for what the step
   should show, never for time, and open the fold the step is about. *(the workflow pages, 2026-12-27: three of 285 pictures
   showed another state: a page still loading, the week's hours still folded, a claim page in place of its appeal form)*
+- **A check that passes says what it saw.** Check: before a check that something is gone or refused, the script proves that it was there,
+  or prints the words it read. *(sign-off of 2026-12-28: "the area is gone after the sign-out" passed though no area had been chosen,
+  and "refused, in words" passed without the words)*
+- **A review's "before launch" is a story or a bug the same day.** Check: at each sync, grep the reviews and developer notes for "before
+  launch" and "still to build", and name the story or bug of each. *(BUG-065, 2026-12-28: a clean-up that security asked for on
+  2026-12-17 stood in the developer notes only)*
