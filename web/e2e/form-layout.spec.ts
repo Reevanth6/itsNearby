@@ -155,7 +155,11 @@ function misplaced(page: Page, within: string): Promise<{ boxes: number; faults:
       let rowAbove = -Infinity;
       const edges = new Map<Element, Set<string>>();
       for (const box of boxes) {
-        const label = box.labels![0]!;
+        const label = box.labels?.[0];
+        if (label === undefined) {
+          faults.push(`a box has no name: ${box.outerHTML.slice(0, 80)}`);
+          continue;
+        }
         // The name alone: a label that holds its box is as tall as both.
         const range = document.createRange();
         range.selectNodeContents(label);
@@ -166,7 +170,9 @@ function misplaced(page: Page, within: string): Promise<{ boxes: number; faults:
         if (name.bottom > at.top) faults.push(`"${called}" is beside its box`);
         if (name.top - rowAbove < 8) faults.push(`"${called}" touches the box above`);
         const notes = (box.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
-        const lowest = notes.map((id) => document.getElementById(id)!.getBoundingClientRect());
+        const lines = notes.map((id) => document.getElementById(id));
+        if (lines.includes(null)) faults.push(`"${called}" is described by what isn't there`);
+        const lowest = lines.flatMap((line) => (line ? [line.getBoundingClientRect()] : []));
         // The first box of a group can be described by a line over the group.
         if (lowest.some((note) => note.top < at.bottom && note.bottom > name.top))
           faults.push(`the hint of "${called}" isn't under its box`);
