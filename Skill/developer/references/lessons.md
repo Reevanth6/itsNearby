@@ -1851,3 +1851,8 @@ developer got wrong, and the check that would have caught it.
   2026-12-29: "Nearby" never widens its radius, but left `AutoExpand` at the search's default)*
 - **State set for one call and reset on the next line says why the call has read it by then.** Check: at each set, call, reset, a
   comment names what makes the call synchronous. *(same review: "Use my location instead" and `requestSubmit`)*
+- **A test of "asks again" holds the second answer and looks at the screen meanwhile.** Check: the script's second answer is a
+  `Completer` (or a held promise), and the test says what shows before it is completed. *(architect hook on ST-119 s4b, 2026-12-29:
+  nothing said whether the shops stay while the home is pulled down; they do)*
+- **A limit set on one call differs from the client's own, or isn't set.** Check: at a timeout or a retry of one request, read the
+  client's defaults first. *(same review: "Nearby" set the 10 seconds that `dioProvider` already has)*

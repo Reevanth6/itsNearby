@@ -10,9 +10,6 @@ import 'search_page.dart';
 
 const _homePath = '/v1/discovery/home';
 
-/// A stalled answer must not leave the home waiting for it.
-const _nearbyTimeout = Duration(seconds: 10);
-
 /// Where to look, and the app's language for the names. A record, so equal queries share one
 /// request.
 typedef NearbyQuery = ({GeoPoint point, String languageCode});
@@ -40,7 +37,6 @@ final nearbyProvider = FutureProvider.autoDispose.family<List<ResultCard>?, Near
             'lon': '${point.lon}',
             'lang': query.languageCode,
           },
-          options: Options(receiveTimeout: _nearbyTimeout),
           cancelToken: cancelToken,
         );
     body = response.data;

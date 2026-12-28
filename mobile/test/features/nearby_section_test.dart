@@ -216,20 +216,31 @@ void main() {
     }
   });
 
-  testWidgets('pulling the home down asks again', (tester) async {
-    var answers = 0;
+  testWidgets('pulling the home down asks again, with the shops there until the answer', (
+    tester,
+  ) async {
+    final second = Completer<Object?>();
+    var asks = 0;
     await _home(
       tester,
       lastUsed: koramangala,
-      answer: (_) => {
-        'nearby': [_shop(++answers)],
-      },
+      answer: (_) => ++asks == 1
+          ? {
+              'nearby': [_shop(1)],
+            }
+          : second.future,
     );
     expect(_shown(tester), contains('Shop 1'));
 
     await tester.fling(find.text('Browse categories'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
+    expect(asks, 2);
+    expect(_shown(tester), contains('Shop 1'));
 
+    second.complete({
+      'nearby': [_shop(2)],
+    });
+    await tester.pumpAndSettle();
     expect(_shown(tester), contains('Shop 2'));
   });
 }
