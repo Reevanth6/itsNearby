@@ -1792,3 +1792,6 @@ developer got wrong, and the check that would have caught it.
 - **What a review asks for "before launch" becomes a bug or a story the same day.** Check: each finding left open names
   its BUG or ST number; a line in the developer notes is no owner. *(BUG-065, 2026-12-28: S-19 stood in the notes for ten
   days, in no story)*
+- **"Is it filled in" is asked of the text without its spaces, also when it is joined from parts.** Check: a test joins two
+  empty values, which leaves one space, and expects "not filled in". *(architect hook on ST-119 s1, 2026-12-28: attributes
+  without a value counted as an item's detail)*

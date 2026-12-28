@@ -66,12 +66,34 @@ public sealed class OfferDocumentSourceTests(PostgresFixture database) : OfferIn
         Assert.Equal(1f, await QualityScoreOfAsync(host, branch.Owner.Token, described));
     }
 
+    [Fact]
+    public async Task Attributes_without_a_value_are_no_detail()
+    {
+        // Two empty values are joined with a space between them, and a space tells nobody anything.
+        await using var host = Host();
+        var branch = await PublicBranchAsync(host);
+        var offerId = await PublishedAsync(host, branch.Owner.Token, await DanceClassAsync(branch.BranchId));
+
+        await ExecuteAsync(
+            "UPDATE catalog.offers SET attributes = '{\"age_group\": \"\", \"mode\": \"\"}' WHERE id = @offerId",
+            new { offerId });
+
+        Assert.Equal(1 / 3f, await IndexedQualityScoreAsync(offerId));
+    }
+
     /// <summary>The score of this item's document, once it is published and indexed.</summary>
     private async Task<float> QualityScoreOfAsync(ProviderApiTestHost host, string token,
-        Dictionary<string, object?> body)
+        Dictionary<string, object?> body) =>
+        await IndexedQualityScoreAsync(await PublishedAsync(host, token, body));
+
+    private async Task<Guid> PublishedAsync(ProviderApiTestHost host, string token, Dictionary<string, object?> body)
     {
         body["publish"] = true;
-        var offerId = OfferId(await CreatedOfferAsync(host, token, body));
+        return OfferId(await CreatedOfferAsync(host, token, body));
+    }
+
+    private async Task<float> IndexedQualityScoreAsync(Guid offerId)
+    {
         await DeliverOfferEventAsync(offerId);
         await using var connection = await Database.DataSource.OpenConnectionAsync();
         return await connection.ExecuteScalarAsync<float>(

@@ -209,7 +209,7 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
         ManagementStatus = place.ManagementStatus,
         OperationalStatus = place.OperationalStatus,
         QualityScore = ListingCompleteness.OfOffer(hasDescription: !string.IsNullOrWhiteSpace(offer.Description),
-            hasDetails: string.Concat(offer.Brand, offer.Model, offer.AttributesText).Length > 0,
+            hasDetails: !string.IsNullOrWhiteSpace(string.Concat(offer.Brand, offer.Model, offer.AttributesText)),
             hasPrice: offer.PriceType != SearchDocumentValues.QuotePrice),
         IsPublished = true,
         SourceVersion = offer.SourceVersion
