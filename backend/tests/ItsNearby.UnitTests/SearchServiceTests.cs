@@ -425,6 +425,33 @@ public sealed class SearchServiceTests
         Assert.Equal("CATEGORY_BROWSE", outcome.Result.Query.Intent);
     }
 
+    [Fact]
+    public async Task A_search_whose_words_cannot_be_read_is_answered_with_a_plain_keyword_search()
+    {
+        // 07 SR-7: the same words, no category, place or offer of another search, from the origin sent.
+        store.Documents = Offers(1);
+        interpret = (_, _, _, _) => throw new InvalidOperationException("the parser broke");
+
+        var outcome = await SearchAsync(Near());
+
+        Assert.Null(outcome.Error);
+        Assert.Single(outcome.Result!.Results);
+        Assert.Equal(["ceiling", "fan"], store.LastPlan!.TypedKeywords);
+        Assert.Empty(store.LastPlan.Categories);
+        Assert.Equal("MIXED", outcome.Result.Query.Intent);
+        Assert.Equal("DEVICE", outcome.Result.Location.OriginSource);
+    }
+
+    [Fact]
+    public async Task Words_that_cannot_be_read_name_no_place_so_a_search_without_an_origin_asks_for_one()
+    {
+        interpret = (_, _, _, _) => throw new InvalidOperationException("the parser broke");
+
+        var outcome = await SearchAsync(new SearchQuery { Q = "plumber in whitefield" });
+
+        Assert.Equal(400, ErrorOf(outcome).Status);
+    }
+
     private static SearchQuery Near() => new() { Q = "ceiling fan", Lat = Origin.Lat, Lon = Origin.Lon };
 
     private static SearchOptions CappedOptions() => Options(change => change.Paging = new SearchPaging
@@ -461,9 +488,17 @@ public sealed class SearchServiceTests
         };
         var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
             new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards, offerPrices, rentals);
-        return new SearchService(Vocabularies, new SearchQueryOptions(),
+        var reader = new QueryReader(new SearchQueryOptions(), metrics, NullLogger<QueryReader>.Instance)
+        {
+            Interpret = interpret
+        };
+        return new SearchService(Vocabularies, reader,
             new CandidateFinder(store, options, metrics, NullLogger<CandidateFinder>.Instance), collaborators);
     }
+
+    /// <summary>What reads the words; a test replaces it to make the reading fail.</summary>
+    private Func<string, QueryVocabulary, SearchQueryOptions, QueryPlaceChoice?, QueryInterpretation> interpret =
+        QueryInterpreter.Interpret;
 
     private static readonly QueryVocabularyCache Vocabularies =
         new(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance);

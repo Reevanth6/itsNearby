@@ -709,6 +709,11 @@ scan, 2026-12-26)
   `RecordingTimeProvider` (no real waiting) and its log with `RecordingLogger`, as `WorkerOutageTests` does. The older
   `ErrorCountingLogger` copies in three worker suites can move to `RecordingLogger` when those tests next change (CS-15).
 
+**A search never fails because its words can't be read** (ST-119, 07 SR-7, 2026-12-28)
+- `QueryReader` answers an exception of `QueryInterpreter` with the plain words, so a bug there no longer shows as a 500:
+  look for `search_interpretation_failures_total` or "Reading a search's words failed" in the API log. The log holds the
+  exception's type and stack, not its message, which may repeat what the person typed.
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
@@ -2654,9 +2659,10 @@ Remove a story's section once its items are done.
   - **A business suspended, hidden or archived leaves search only on its branches' next event or a rebuild.** The
     source leaves out what `v_public_branches` no longer lists, but nothing sends an event for a business-level
     change yet. ST-081 must send one the source hears (its backlog row says so).
-  - **Every real branch's quality is 0** (`BranchDocumentSource.NoQualitySignal`, 01 §3.6 f_quality): there is no
-    completeness or photo signal yet, and no story in the backlog brings one. The same value for every document
-    reorders none. When a story brings a signal, search-relevance runs the corpus with it (design §18).
+  - **A document's quality score is how much of the listing is filled in** (`ListingCompleteness`, 01 §3.6 f_quality;
+    ST-119, 2026-12-28). A database filled before migration 0083 keeps 0 on every document until it is indexed again:
+    run the rebuild above for BRANCH and for OFFER, or equal listings rank as if none were complete. When photos come,
+    add their share there and run the relevance corpus.
   - **Coverage is simplified at 500 m in UTM 43N, then clipped to `BLR`** (§17.3). Douglas–Peucker inscribes, so a
     document covers a little less than the declared area. Measured in §18: a 2 km circle keeps 11.3 of 12.5 km²,
     its nearest edge at 1.85 km; a 25 km circle's nearest edge is at 24.52 km. The relevance seed's circles aren't
