@@ -191,7 +191,7 @@ void main() {
   });
 
   testWidgets(
-    'says StepNear covers Bengaluru for a fix outside, still searching from it (LOC-01.6)',
+    'says PeekNear covers Bengaluru for a fix outside, still searching from it (LOC-01.6)',
     (tester) async {
       final app = await LocationApp.open(
         tester,
@@ -199,7 +199,7 @@ void main() {
       );
 
       expect(app.chipText, 'Current location · last used');
-      expect(find.text('StepNear currently covers Bengaluru.'), findsOneWidget);
+      expect(find.text('PeekNear currently covers Bengaluru.'), findsOneWidget);
     },
   );
 
@@ -209,7 +209,7 @@ void main() {
       kept: keptLocation(lastUsed: fixHoursAgo(1, isInServiceRegion: null)),
     );
 
-    expect(find.text('StepNear currently covers Bengaluru.'), findsNothing);
+    expect(find.text('PeekNear currently covers Bengaluru.'), findsNothing);
   });
 
   testWidgets('a Keystore that refuses the read is reported, and the app starts afresh', (

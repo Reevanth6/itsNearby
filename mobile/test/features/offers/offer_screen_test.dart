@@ -170,7 +170,7 @@ void main() {
       },
     );
 
-    expect(find.textContaining("isn't currently managed on StepNear"), findsOneWidget);
+    expect(find.textContaining("isn't currently managed on PeekNear"), findsOneWidget);
     expect(find.text('Last confirmed price (1 Sep 2026)'), findsOneWidget);
     expect(find.textContaining('stock', findRichText: true), findsNothing);
   });

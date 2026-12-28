@@ -65,7 +65,7 @@ await part(3, kavya, async () => {
   await kavya.getByRole("button", { name: "Record decision" }).click();
   await kavya.waitForTimeout(600);
   await take("23-decision-no-reason", "Record decision without a reason", { maxScreens: 3.4 });
-  await decide(kavya, "Approve", "Documents verified", { toClaimant: "Welcome to StepNear." });
+  await decide(kavya, "Approve", "Documents verified", { toClaimant: "Welcome to PeekNear." });
   await kavya.getByRole("combobox", { name: "Trade licence" }).selectOption({ label: "Accepted" });
   await take("24-decision-approve", "Approve, with a reason, a note to the claimant and the evidence marked", { maxScreens: 3.4 });
   await record();

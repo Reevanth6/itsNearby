@@ -3,7 +3,7 @@
 > **Status:** DRAFT prepared by the product team. It is not legal advice and must not be published until the lawyer has reviewed it (launch items C5 and C9). Items in [square brackets] are placeholders. Every point marked **[LAWYER]** is listed in `lawyer-review-pack.md`.
 > **Language:** English. Kannada is deferred (DEC-071); the lawyer decides whether a Kannada version is needed before launch (see the pack, L-19).
 
-**[BRAND NAME]** (working name StepNear, to be confirmed) is run by **[LEGAL ENTITY NAME]**, registered office at **[REGISTERED OFFICE ADDRESS]**. Customer care: **[CUSTOMER CARE PHONE]**, **[SUPPORT EMAIL]**. Grievance Officer: **[GRIEVANCE OFFICER NAME]**, **[GRIEVANCE EMAIL]**, **[GRIEVANCE POSTAL ADDRESS]**.
+**[BRAND NAME]** (working name PeekNear, to be confirmed) is run by **[LEGAL ENTITY NAME]**, registered office at **[REGISTERED OFFICE ADDRESS]**. Customer care: **[CUSTOMER CARE PHONE]**, **[SUPPORT EMAIL]**. Grievance Officer: **[GRIEVANCE OFFICER NAME]**, **[GRIEVANCE EMAIL]**, **[GRIEVANCE POSTAL ADDRESS]**.
 
 **Version:** [VERSION] · **Effective date:** [EFFECTIVE DATE]
 

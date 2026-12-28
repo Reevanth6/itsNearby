@@ -68,7 +68,7 @@ test("a person gets their file with one code", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download" }).click();
 
-  expect((await download).suggestedFilename()).toBe("stepnear-your-data.json");
+  expect((await download).suggestedFilename()).toBe("peeknear-your-data.json");
   // No number is asked for or sent: the code goes to the account's own phone.
   expect(api.callsTo("POST", "/v1/auth/otp/challenges").map(bodyOf)).toEqual([
     { purpose: "STEP_UP", stepUpPurpose: "DATA_EXPORT", locale: "en" },
@@ -91,7 +91,7 @@ test("a person closes their account and this browser forgets them", async ({ pag
   await page.getByRole("button", { name: "Delete my account" }).click();
   const question = page.getByRole("dialog", { name: "Delete your account?" });
   await expect(question).toContainText(
-    "Kaveri Fans and Meera Tailoring will have no owner on StepNear.",
+    "Kaveri Fans and Meera Tailoring will have no owner on PeekNear.",
   );
   await question.getByRole("button", { name: "Send me a code to delete it" }).click();
   await expect(sheet(page)).toContainText("It deletes your account and does nothing else.");

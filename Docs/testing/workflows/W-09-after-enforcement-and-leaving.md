@@ -15,7 +15,7 @@ What the people on the other side of a staff decision see; the owner's answer to
 ### Step 1
 
 - **Do:** As Imran, open "For businesses".
-- **See:** "StepNear has suspended this business. Customers can't see it. Contact support."
+- **See:** "PeekNear has suspended this business. Customers can't see it. Contact support."
 - **Address:** `/provider/b/{id}` · **As:** imran · **Picture:** `w09-01-suspended-overview`
 - **Known problems:** [UX-42](ux-review.md#ux-42)
 
