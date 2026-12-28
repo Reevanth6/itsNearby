@@ -146,6 +146,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] Sort by distance and by price; the 5 km and 10 km choices; "Widen search" pressed
 - [ ] "Did you mean …" for a place the search isn't sure of
 - [ ] More than one page of results; the 200-result limit for a guest
+- [ ] A category with more than 20 shops: "Next", "Page 2", "Previous" (the walkthrough has fewer shops)
 - [ ] "Resend code", "Change number", a code that has run out, five wrong codes
 - [ ] Codes paused after two failed sends to a number: "We can't send codes right now. Try again in …" (BUG-064's fix; needs a sender that fails)
 - [ ] "Sign out of all devices"

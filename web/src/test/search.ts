@@ -55,6 +55,16 @@ export function providerCard(overrides: Fields = {}): Fields {
   };
 }
 
+/** `count` provider cards, each of its own branch, named by its place in the list from `from`. */
+export function providerCards(count: number, from = 1): Fields[] {
+  return Array.from({ length: count }, (_, index) =>
+    providerCard({
+      branchId: `0193d000-0000-7000-8000-${String(from + index).padStart(12, "0")}`,
+      name: `Place ${from + index}`,
+    }),
+  );
+}
+
 /** A shop that may sell the product: never a price, stock or model (SRCH-05.1). */
 export function potentialSellerCard(overrides: Fields = {}): Fields {
   return {

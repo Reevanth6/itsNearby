@@ -1,0 +1,27 @@
+import { t, type Locale } from "@/lib/i18n";
+
+/** The first two answers are open: what the badge means, and that nobody pays to come first. */
+const QUESTIONS = [
+  { question: "category.verifiedQuestion", answer: "category.verifiedAnswer", isOpen: true },
+  { question: "category.paidQuestion", answer: "category.paidAnswer", isOpen: true },
+  { question: "category.chargeQuestion", answer: "category.chargeAnswer", isOpen: false },
+  { question: "category.pricesQuestion", answer: "category.pricesAnswer", isOpen: false },
+] as const;
+
+/**
+ * "Good to know": what people ask before they call a business from a category page (02 §7,
+ * ST-119 slice 6). Plain text only: Google shows no result made of questions since May 2026.
+ */
+export function CategoryQuestions({ locale }: { locale: Locale }) {
+  return (
+    <section className="category-questions" aria-labelledby="category-questions-heading">
+      <h2 id="category-questions-heading">{t(locale, "category.goodToKnow")}</h2>
+      {QUESTIONS.map(({ question, answer, isOpen }) => (
+        <details key={question} open={isOpen}>
+          <summary>{t(locale, question)}</summary>
+          <p>{t(locale, answer)}</p>
+        </details>
+      ))}
+    </section>
+  );
+}

@@ -1,11 +1,12 @@
 import type { BrowserContext, Page, Request } from "@playwright/test";
+import { SITE } from "./addresses";
 
 // The API as the browser sees it, for journeys that sign in (ST-013, ST-042): the browser calls the
 // API origin directly with credentials, as in production, and these routes answer in its place
 // (CORS included).
 
 const API = "http://localhost:5080";
-export const SITE = "http://localhost:3100";
+export { SITE };
 export const GOOD_CODE = "123456";
 
 export type Call = { method: string; path: string; body: unknown; headers: Record<string, string> };

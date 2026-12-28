@@ -95,6 +95,10 @@ developer got wrong, and the check that would have caught it.
 - **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
   checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
   *(BUG-004, 2026-12-12)*
+- **Browser tests run against the build of their own folder.** Check: when anything else on the computer may run them,
+  set `E2E_PORT` and `E2E_STUB_API_PORT`; a failure on a page the change didn't touch, or a refused connection halfway,
+  means asking whose server answered before reading the code. *(ST-119 slice 6, 2026-12-28: the run took another
+  folder's server on port 3100, and lost it when that run ended)*
 - **A holder may not dispose what it holds: a wrapper its parts, a framework what you give it.** Check: for each
   limiter, timer or client built from parts or handed to another object (a chained limiter, a decorator,
   `RateLimiterOptions.GlobalLimiter`), read whether the holder disposes it, and if not, who does. Enforced by:
@@ -1390,6 +1394,12 @@ developer got wrong, and the check that would have caught it.
 - **"None" is said only when the answer says none.** Check: where a parser leaves out items it can't read, "empty" and
   "see all" are decided from what was sent, and a test sends only unreadable items. *(UX and security reviews of ST-066
   s1, 2026-12-23, W1-U5 and S-8: an unreadable answer read as "No products or services listed yet")*
+- **A cache key holds every argument that changes the answer.** Check: for each argument of a function that reads through
+  a cache, ask whether another value gives another answer; it is in the key, or a test reads with both and counts two
+  entries. *(architect hook on ST-119 s6, 2026-12-28: how many pages to read wasn't in the key)*
+- **What each page of a list says about the whole list is worked out one way.** Check: when a page reads more than another
+  (a count, "more than", the newest date), compare the sentence on page 1 and on page 2 in a test. *(same review: "50+
+  places" on page 1, "200+ places" on page 2)*
 - **A cache never keeps an answer that a made-up address can ask for.** Check: for each cache keyed by an id from the
   URL, a test asks for an unknown id and finds the cache empty. *(security review of ST-066 s1, S-7)*
 - **Something fixed over the page leaves room for scrolling, for its real height and for the keyboard.** Check: an e2e at

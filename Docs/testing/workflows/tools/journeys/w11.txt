@@ -6,7 +6,7 @@ script: 11-less-common-cases.mjs
 about: What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
 
 == Pages a search engine lands on
-w11-01-category-page | Open `/en/c/plumbing`. | "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. | UX-60
+w11-01-category-page | Open `/en/c/plumbing`. | "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. Under them "Good to know": four questions, the first two answered, the others open with a tap. | UX-60
 w11-02-category-area-page | Open `/en/c/plumbing/jayanagar-9th-block`. | "Plumbing near Jayanagar 9th Block, Bengaluru": "No places listed here yet" and "Search all of Bengaluru". | UX-60
 w11-03-shop-all-items | Open a shop's address followed by `/offers`. | Everything the shop sells, on one page. |
 
