@@ -1839,3 +1839,10 @@ developer got wrong, and the check that would have caught it.
 - **A measure marked "provisional" is a setting, or the design says why it isn't.** Check: grep the diff for "provisional";
   each hit is bound from configuration, or names the design section that keeps it in code. *(architect hook on ST-119 s3,
   2026-12-28: how alike two addresses are)*
+- **An answer scripted for a browser test has the fields the API sends, and the test is run before it is called written.** Check:
+  the script's object is copied from an answer of the API (or typed as the page's own test data), and the new spec has passed
+  once on this branch. *(ST-119 s4a, 2026-12-28: scripted shops had a `title` and no `categories`, so the page rightly showed
+  none, and eight browser tests failed)*
+- **When a component is given what it used to read itself, the reading's tests move to its new owner.** Check: for each hook
+  or call a diff moves up, a test renders the component that now makes it, on the server too. *(ST-119 s4a, 2026-12-28: the
+  chip's server render no longer read the place kept on the device, and the home that now does had no test)*

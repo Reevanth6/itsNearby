@@ -51,6 +51,7 @@ public sealed class SearchModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         SearchEndpoints.Map(app);
+        HomeEndpoints.Map(app);
         SearchAdminEndpoints.Map(app);
         SitemapPairEndpoints.Map(app);
     }

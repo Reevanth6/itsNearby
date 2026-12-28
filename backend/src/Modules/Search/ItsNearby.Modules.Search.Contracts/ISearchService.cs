@@ -212,6 +212,14 @@ public sealed record SearchQuery
     /// </summary>
     [JsonIgnore]
     public bool IsCanary { get; init; }
+
+    /// <summary>
+    /// The home's "Nearby" (API-20.5, ENG-01): everything around the origin that the filters pass, so neither words
+    /// nor a category are needed. The home's endpoint sets it; <c>GET /v1/search</c> has no parameter for it. Not part
+    /// of the request's fingerprint: the home has one page.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsNearby { get; init; }
 }
 
 /// <summary>

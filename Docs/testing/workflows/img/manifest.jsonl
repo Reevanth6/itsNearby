@@ -1,11 +1,11 @@
-{"id":"w01-01-home","person":"visitor","note":"Home on the first visit: the area is guessed from the network","url":"/en","at":"2026-12-27T16:37:40.535Z"}
-{"id":"w01-02-area-picker","person":"visitor","note":"The area picker opens under the chip","url":"/en","at":"2026-12-27T16:37:42.160Z"}
-{"id":"w01-03-area-matches","person":"visitor","note":"Typing lists the matching areas","url":"/en","at":"2026-12-27T16:37:44.549Z"}
-{"id":"w01-04-area-chosen","person":"visitor","note":"The chosen area is on the chip","url":"/en","at":"2026-12-27T16:37:46.377Z"}
+{"id":"w01-01-home","person":"visitor","note":"Home on the first visit: the area is guessed from the network","url":"/en","at":"2026-12-28T18:59:07.525Z"}
+{"id":"w01-02-area-picker","person":"visitor","note":"The area picker opens under the chip","url":"/en","at":"2026-12-28T18:59:08.959Z"}
+{"id":"w01-03-area-matches","person":"visitor","note":"Typing lists the matching areas","url":"/en","at":"2026-12-28T18:59:10.992Z"}
+{"id":"w01-04-area-chosen","person":"visitor","note":"The chosen area is on the chip","url":"/en","at":"2026-12-28T18:59:12.507Z"}
 {"id":"w01-05-cluster","person":"visitor","note":"One group of categories","url":"/en/categories?cluster=HOME_SERVICES","at":"2026-12-27T16:37:48.902Z"}
 {"id":"w01-06-all-categories","person":"visitor","note":"All categories","url":"/en/categories","at":"2026-12-27T16:37:51.776Z"}
 {"id":"w01-07-category-empty","person":"visitor","note":"A category with no shops yet","url":"/en/search?lat=12.927&lon=77.584&categoryId=0193b000-0000-7000-8000-000000001003","at":"2026-12-27T17:55:02.122Z"}
-{"id":"w01-08-suggestions","person":"visitor","note":"Suggestions while typing","url":"/en","at":"2026-12-27T16:37:58.204Z"}
+{"id":"w01-08-suggestions","person":"visitor","note":"Suggestions while typing","url":"/en","at":"2026-12-28T18:59:14.808Z"}
 {"id":"w01-09-no-results","person":"visitor","note":"A search that finds nothing","url":"/en/search?q=havells+fan&lat=12.927&lon=77.584","at":"2026-12-27T16:38:01.227Z"}
 {"id":"w01-10-privacy","person":"visitor","note":"The Privacy Notice","url":"/en/legal/privacy","at":"2026-12-28T08:27:47.049Z"}
 {"id":"w01-11-terms","person":"visitor","note":"The Terms of Use","url":"/en/legal/terms","at":"2026-12-27T16:38:07.857Z"}
@@ -146,12 +146,13 @@
 {"id":"w06-84-rental-available","person":"imran","note":"Available now: confirmed, and until when customers see it","url":"/provider/b/01a2bca2-4d7a-7f36-a4a3-a9301e09f90c/branches/01a2bca9-9190-7fcc-84b6-5da6b2c296d1/catalog","at":"2026-12-28T12:40:19.846Z"}
 {"id":"w06-85-rental-overview","person":"imran","note":"The rental owner's overview","url":"/provider/b/01a2bca2-4d7a-7f36-a4a3-a9301e09f90c","at":"2026-12-28T12:40:22.964Z"}
 {"id":"w06-97-archive-dialog","person":"ravi","note":"Archive branch: a reason, and it can't be undone","url":"/provider/b/01a2bca1-8fa6-7731-94ed-16b15fefa19d/branches/01a2bca4-db41-7455-a582-2bd6ae5870c8","at":"2026-12-28T12:40:26.134Z"}
-{"id":"w07-01-home-located","person":"asha","note":"Home after \"Use current location\"","url":"/en","at":"2026-12-27T16:48:01.387Z"}
-{"id":"w07-02-suggestions","person":"asha","note":"Suggestions: categories, products and places","url":"/en","at":"2026-12-27T16:48:03.299Z"}
+{"id":"w07-01-home-located","person":"asha","note":"Home after \"Use current location\"","url":"/en","at":"2026-12-28T19:02:46.248Z"}
+{"id":"w07-02-suggestions","person":"asha","note":"Suggestions: categories, products and places","url":"/en","at":"2026-12-28T19:02:47.781Z"}
 {"id":"w07-03-results","person":"asha","note":"Results: a product a shop confirmed, with price, stock, distance and badges","url":"/en/search?q=havells+fan","at":"2026-12-27T16:48:06.502Z"}
 {"id":"w07-04-filters-phone","person":"asha","note":"On a phone, Filters opens as a sheet","only":"phone","url":"/en/search?q=havells+fan","at":"2026-12-27T16:48:08.306Z"}
 {"id":"w07-05-filters-applied","person":"asha","note":"Filters applied: 20 km, verified only, fixed price","url":"/en/search?q=havells+fan&r=20&priceType=FIXED&verifiedOnly=true","at":"2026-12-27T16:48:12.892Z"}
 {"id":"w07-06-results-category-word","person":"asha","note":"A general word: \"fan\"","url":"/en/search?q=fan&r=20","at":"2026-12-27T16:48:15.435Z"}
+{"id":"w07-07-typed-place","person":"asha","note":"While typing: the place the search would start from","url":"/en","at":"2026-12-28T19:02:50.097Z"}
 {"id":"w07-10-results-service","person":"asha","note":"A home-visit service: \"Serves your area\", no address and no distance","url":"/en/search?q=plumber","at":"2026-12-27T16:48:19.107Z"}
 {"id":"w07-11-results-rental","person":"asha","note":"Something on rent: rent per day, available now, what to bring","url":"/en/search?q=scooter+on+rent","at":"2026-12-27T16:48:21.823Z"}
 {"id":"w07-12-results-house","person":"asha","note":"A house search: PGs are shown, and a line says single houses aren't listed","url":"/en/search?q=house+for+rent","at":"2026-12-27T16:48:24.394Z"}
@@ -173,11 +174,11 @@
 {"id":"w07-52-report-nothing-chosen","person":"asha","note":"Send report with nothing chosen","url":"/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af/o/havells-pacer-ceiling-fan-1200-mm-01a2b864-5847-7328-b845-8dd9a0864aca/report","at":"2026-12-27T16:49:15.223Z"}
 {"id":"w07-53-report-price","person":"asha","note":"A report about an item: the price, and what it should be","url":"/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af/o/havells-pacer-ceiling-fan-1200-mm-01a2b864-5847-7328-b845-8dd9a0864aca/report","at":"2026-12-27T16:49:16.911Z"}
 {"id":"w07-54-report-sent","person":"asha","note":"After sending: the shop is asked first, and staff after 3 days","url":"/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af/o/havells-pacer-ceiling-fan-1200-mm-01a2b864-5847-7328-b845-8dd9a0864aca/report","at":"2026-12-27T16:49:19.342Z"}
-{"id":"w07-60-account-menu","person":"asha","note":"The Account menu","url":"/en","at":"2026-12-28T12:41:56.493Z"}
+{"id":"w07-60-account-menu","person":"asha","note":"The Account menu","url":"/en","at":"2026-12-28T19:02:56.514Z"}
 {"id":"w07-61-account-page","person":"asha","note":"The account page","url":"/en/account","at":"2026-12-27T16:49:25.523Z"}
 {"id":"w07-62-data-confirm","person":"asha","note":"\"Get my data\" asks for a fresh code first","url":"/en/account","at":"2026-12-27T16:49:28.542Z"}
 {"id":"w07-63-data-ready","person":"asha","note":"After the code: the file","url":"/en/account","at":"2026-12-27T16:49:37.574Z"}
-{"id":"w07-70-home-recent-searches","person":"asha","note":"Home signed in: recent searches","url":"/en","at":"2026-12-27T16:49:40.730Z"}
+{"id":"w07-70-home-recent-searches","person":"asha","note":"Home signed in: recent searches","url":"/en","at":"2026-12-28T19:03:01.181Z"}
 {"id":"w07-71-back-to-results","person":"asha","note":"\"Back to results\" returns to the same list","url":"/en/search?q=fan","at":"2026-12-27T16:49:44.091Z"}
 {"id":"w07-72-signed-out","person":"asha","note":"Signed out: a guest again, on the same page","url":"/en/search?q=fan","at":"2026-12-28T00:33:31.128Z"}
 {"id":"w08-01-console-home","person":"arjun","note":"The staff console's home","url":"/admin","at":"2026-12-28T12:42:30.279Z"}

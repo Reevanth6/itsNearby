@@ -6,12 +6,13 @@ script: 07-customer-finds-a-shop.mjs
 about: The customer's whole path: location, search, filters, the pages of a product, a shop, a service, a rental and a PG, signing in to call, reporting a wrong price, her data, and signing out.
 
 == Location and search
-w07-01-home-located | Open the home page, press the area chip, then "Use current location", and allow it. | The chip says "Current location". | UX-16
+w07-01-home-located | Open the home page, press the area chip, then "Use current location", and allow it. | The chip says "Current location". "Nearby" shows the verified businesses within 10 km, in a row that scrolls sideways: the area, the distance (none for one that comes to you) and whether it is open. | UX-16
 w07-02-suggestions | Type `hav` in the search box. | Suggestions: Categories, Products ("Havells"), Places. | UX-17
 w07-03-results | Type `havells fan` and press Search. | One result under "Confirmed by providers": the product, ₹2,499, the shop, area and distance, stock, "Closed now", "Provider confirmed", "Verified business", "Sign in to call", Directions. Above it: "Showing results within 50 km — few matches nearby". | UX-18, UX-19, UX-23
 w07-04-filters-phone | On a phone, press Filters. | Filters open as a sheet from the bottom: distance, sort, show only, price, price type, rating; "Clear all" and "Show results". |
 w07-05-filters-applied | Choose 20 km, "Verified businesses only" and "Fixed price", press "Show results". | The chosen filters as chips with ×; "That is everything within 20 km." and "Widen search to 50 km". | UX-20
 w07-06-results-category-word | Search for `fan`. | The same product; the 20 km filter is still on. | UX-20
+w07-07-typed-place | On the home page type `wire in jayanagar`, without searching yet. | Under the box: "In Jayanagar · Use my location instead". The search would start from Jayanagar; the button searches from your own place. |
 
 == Other kinds of result
 w07-10-results-service | Clear the filters and search for `plumber`. | A service with "Starting at ₹300 / visit", "Serves your area": no address, no distance, no Directions. Under it, the business itself. | UX-19
@@ -47,6 +48,6 @@ w07-60-account-menu | On the home page press "Account". | "Signed in as" and her
 w07-61-account-page | Press "Your data". | "Download your data" and "Delete your account". |
 w07-62-data-confirm | Press "Get my data". | "Confirm it's you": a fresh code is sent. |
 w07-63-data-ready | Type the code. | "Your file is ready until …" and Download. |
-w07-70-home-recent-searches | Open the home page. | "Your recent searches" with "Clear recent searches". |
+w07-70-home-recent-searches | Open the home page. | "Your recent searches", each with an × that removes that one alone, and "Clear recent searches" for all. |
 w07-71-back-to-results | Press a recent search, open the product, press "Back to results". | The same list as before; the card now says "Call". |
 w07-72-signed-out | Press "Account", then "Sign out". | A guest again, on the same page. The area chosen before is forgotten, as others may use this computer: the chip says "Choose your area", or the approximate one. |

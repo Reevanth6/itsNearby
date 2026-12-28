@@ -55,10 +55,12 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
     /// </summary>
     public const string QueryPlaceOff = "OFF";
 
+    private const string ProviderKind = "PROVIDER";
+
     private static readonly Dictionary<string, ResultKind> ResultKindsByName = new()
     {
         ["EXACT_OFFER"] = ResultKind.ExactOffer,
-        ["PROVIDER"] = ResultKind.Provider,
+        [ProviderKind] = ResultKind.Provider,
         ["POTENTIAL_SELLER"] = ResultKind.PotentialSeller
     };
 
@@ -98,6 +100,31 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
             Limit = parameters.Limit ?? options.Paging.DefaultLimit,
             IsSignedIn = isSignedIn
         });
+    }
+
+    /// <summary>
+    /// The home's "Nearby" (API-20.5) as a search: verified businesses around the origin, checked as any other. Never
+    /// signed in: its cards show no phone number, so every caller gets the same answer.
+    /// </summary>
+    public Result<SearchQuery> ReadNearby(HomeParameters parameters)
+    {
+        var request = Read(new SearchParameters
+        {
+            Lat = parameters.Lat,
+            Lon = parameters.Lon,
+            LocalityId = parameters.LocalityId,
+            Lang = parameters.Lang,
+            ResultKinds = [ProviderKind],
+            VerifiedOnly = true
+        }, isSignedIn: false);
+        return request.IsSuccess
+            ? Result<SearchQuery>.Ok(request.Value with
+            {
+                IsNearby = true,
+                Limit = options.Nearby.MaxItems,
+                RadiusKm = options.Nearby.RadiusKm
+            })
+            : request;
     }
 
     /// <summary>The <c>searchStateId</c> for a page answered for this request (SRCH-06.1).</summary>

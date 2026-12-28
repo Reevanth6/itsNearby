@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { originText } from "@/components/location/origin-text";
-import { useOrigin, type VisitorOrigin } from "@/components/location/use-origin";
+import type { VisitorOrigin } from "@/components/location/use-origin";
 import { t, type Locale } from "@/lib/i18n";
 import {
   chooseOrigin,
@@ -19,6 +19,7 @@ const DB_IP_URL = "https://db-ip.com";
 
 type ChipProps = {
   locale: Locale;
+  visitor: VisitorOrigin;
   /** The search form the origin goes with, as hidden `lat` and `lon` fields (SCR-WC-02 URL). */
   formId: string;
 };
@@ -28,8 +29,7 @@ type ChipProps = {
  * start from and opens the picker (SCR-MC-02). Nothing is asked of the browser until the visitor
  * taps "Use current location" (LOC-01.1).
  */
-export function LocationChip({ locale, formId }: ChipProps) {
-  const visitor = useOrigin(locale);
+export function LocationChip({ locale, visitor, formId }: ChipProps) {
   return (
     <OriginChip locale={locale} visitor={visitor}>
       {visitor.origin !== null && <OriginFields formId={formId} origin={visitor.origin} />}

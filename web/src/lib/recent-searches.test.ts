@@ -7,6 +7,7 @@ import {
   MAX_GUEST_RECENT_SEARCHES,
   recentSearches,
   rememberGuestSearch,
+  removeRecentSearch,
   singleSpaced,
 } from "./recent-searches";
 
@@ -48,6 +49,43 @@ function blockStorage(method: "getItem" | "setItem" | "removeItem"): void {
 beforeEach(() => {
   localStorage.clear();
   auth.session = { status: "guest", user: null };
+});
+
+describe("removing one (SCR-MC-03, ST-119)", () => {
+  const searchedAt = "2026-12-08T09:00:00Z";
+
+  it("takes a guest's off this device, and leaves the others as they were", async () => {
+    keep({
+      version: 1,
+      items: ["fan", "tap repair", "pipes"].map((text) => ({ text, searchedAt })),
+    });
+
+    await removeRecentSearch({ text: "Tap Repair", searchedAt });
+
+    expect(guestRecentSearches().map((recent) => recent.text)).toEqual(["fan", "pipes"]);
+    expect(auth.sendWithSession).not.toHaveBeenCalled();
+  });
+
+  it("asks the API to remove an account's entry", async () => {
+    auth.sendWithSession.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await removeRecentSearch({ id: "h-1", text: "fan", searchedAt });
+
+    expect(auth.sendWithSession).toHaveBeenCalledWith("/v1/me/search-history/h-1", "DELETE");
+  });
+
+  it.each([
+    ["one the account no longer has is gone, as was asked", 404, "resolves"],
+    ["any other refusal is a failure", 503, "rejects"],
+  ] as const)("%s", async (_, status, outcome) => {
+    auth.sendWithSession.mockRejectedValueOnce(new ApiError(status, "code", null));
+
+    const removal = removeRecentSearch({ id: "h-1", text: "fan", searchedAt });
+
+    await (outcome === "resolves"
+      ? expect(removal).resolves.toBeUndefined()
+      : expect(removal).rejects.toThrow());
+  });
 });
 
 describe("a guest's recent searches on this device (ARC-07.2)", () => {
@@ -152,7 +190,7 @@ describe("the recent searches to show (SCR-MC-03/04)", () => {
     );
 
     expect(await recentSearches()).toEqual([
-      { text: "plumber", searchedAt: "2026-12-08T09:00:00Z" },
+      { id: "h-1", text: "plumber", searchedAt: "2026-12-08T09:00:00Z" },
     ]);
     expect(auth.getWithSession).toHaveBeenCalledWith("/v1/me/search-history");
   });
@@ -176,8 +214,12 @@ describe("the recent searches to show (SCR-MC-03/04)", () => {
     ["no items", {}],
     ["items that aren't a list", { items: "plumber" }],
     ["a null item", { items: [null] }],
-    ["a text that isn't one", { items: [{ queryText: 7, searchedAt: "2026-12-08T09:00:00Z" }] }],
-    ["no time", { items: [{ queryText: "plumber" }] }],
+    [
+      "a text that isn't one",
+      { items: [{ id: "h-1", queryText: 7, searchedAt: "2026-12-08T09:00:00Z" }] },
+    ],
+    ["no time", { items: [{ id: "h-1", queryText: "plumber" }] }],
+    ["no id", { items: [{ queryText: "plumber", searchedAt: "2026-12-08T09:00:00Z" }] }],
   ])("are none for an answer with %s, which is warned about (CS-17)", async (_case, body) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     auth.session = signedIn;

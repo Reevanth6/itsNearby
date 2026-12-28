@@ -1,7 +1,7 @@
 // What GET /v1/search is asked in the perf mixes (API-20.1, ST-032), over the synthetic documents
 // perf/data/search-documents.sql loads across Bengaluru (40 000 for smoke, 5 lakh for baseline): the
 // queries, where the searcher stands, and the URL. Shared by search-mix.js (search, search-signed-in)
-// and search-filters.js. Imports nothing of k6's, so Node can test it (perf/test/search-queries.test.mjs).
+// and search-filters.js; discovery-home.js takes its origins from here. Imports nothing of k6's, so Node can test it (perf/test/search-queries.test.mjs).
 // Keep it stable: the gate compares runs of one scenario, so a changed mix needs new scenario names or
 // a new dataset version (the shape-version line of that SQL), as the zero kind (ST-034, version 2) and
 // the place queries with filters below had (version 3).
@@ -14,7 +14,7 @@ export const cityOrigins = [
   { lat: 13.0031, lon: 77.5643 }, // Malleshwaram
   { lat: 12.9698, lon: 77.75 }, // Whitefield
 ];
-const edgeOrigin = { lat: 13.22, lon: 77.7 }; // near the airport, outside the synthetic area
+export const edgeOrigin = { lat: 13.22, lon: 77.7 }; // near the airport, outside the synthetic area
 
 export const queries = [
   { kind: "en", q: "plumber" },

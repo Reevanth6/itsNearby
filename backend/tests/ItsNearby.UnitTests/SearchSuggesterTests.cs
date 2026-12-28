@@ -22,6 +22,7 @@ public sealed class SearchSuggesterTests : IDisposable
     private readonly MessageLogger<RecentSearchSuggestions> logger = new();
     private readonly ConsentedCallers callers = new();
     private readonly MetricCapture metrics = new();
+    private readonly SearchQueryOptions queryOptions = new();
 
     public void Dispose()
     {
@@ -243,6 +244,24 @@ public sealed class SearchSuggesterTests : IDisposable
         Assert.Null((await SuggestAsync("tap repar rent")).DidYouMean); // so does this, by its letters
     }
 
+    [Theory] // ST-119, DEC-104 item 4: the box says where the search will start, in the page's language
+    [InlineData("plumber in whitefield", "en", "Whitefield", "en")]
+    [InlineData("plumber in whitefield", "kn", "ವೈಟ್\u200Cಫೀಲ್ಡ್", "kn")]
+    [InlineData("ವೈಟ್ಫೀಲ್ಡ್ ನಲ್ಲಿ ರಿಪೇರಿ", "en", "Whitefield", "en")]
+    public async Task The_place_a_search_of_the_text_would_start_from_is_named_beside_the_suggestions(string text,
+        string lang, string expected, string expectedLocale)
+    {
+        var response = await SuggestAsync(text, lang);
+
+        Assert.Equal(new Suggestion(expected, SuggestionKinds.Locality, Whitefield, expectedLocale), response.Place);
+    }
+
+    [Theory]
+    [InlineData("plumber")]
+    [InlineData("havells koramangla 12")] // resembles Koramangala: a search offers the place, and starts elsewhere
+    public async Task A_text_that_names_no_place_surely_enough_has_none(string text) =>
+        Assert.Null((await SuggestAsync(text)).Place);
+
     [Fact]
     public void Each_suggestions_locale_follows_its_text()
     {
@@ -319,10 +338,11 @@ public sealed class SearchSuggesterTests : IDisposable
     private SearchSuggester Suggester(Action<SearchOptions>? configure = null)
     {
         var options = SearchTestKit.Options(configure);
+        var searchMetrics = new SearchMetrics(metrics.Factory);
         return new SearchSuggester(
             new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
-            new RecentSearchSuggestions(history, options, new SearchMetrics(metrics.Factory), logger), options,
-            new SearchQueryOptions());
+            new RecentSearchSuggestions(history, options, searchMetrics, logger),
+            new QueryReader(queryOptions, searchMetrics, NullLogger<QueryReader>.Instance), options);
     }
 
     private static RecentSearch Recent(string text) =>
