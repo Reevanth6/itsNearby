@@ -661,7 +661,7 @@ developer got wrong, and the check that would have caught it.
 - **A condition the design gives a slice is a test in that slice.** Check: before review, list each numbered
   condition the design sets for the slice (§23.7's Q6 conditions here) and name the test that holds each, even when
   today's code meets it without trying. *(search-relevance review of ST-060 slice 3, 2026-12-19: no test held Q6's
-  first condition)*
+  first condition; BUG-043, 2026-12-27: two items of ST-042's design, the home's data and the shared picture, were never built)*
 - **What an event hides comes back without waiting for the next event.** Check: for each state a delivery sets that
   takes something out of view until a job finishes (hidden, paused, locked), the design or runbook names how it
   comes back when the job dies: a sweep, or an alert with the operator's query and fix. *(architect review of ST-060
@@ -1763,3 +1763,6 @@ developer got wrong, and the check that would have caught it.
 - **A changed limit or stored value says what becomes of what is there already.** Check: the notes name who is over a lowered limit, when
   a running API sees a migrated value (name the setting, `Taxonomy:CacheSeconds`), and which scripts write past the check.
   *(architect hook on BUG-041, 2026-12-28: a test's comment said "read once" of what is read every 5 minutes)*
+- **A browser test waits for a call that the page doesn't wait for.** Check: where a page shows its result before the API answers (a
+  sign-out, a counted tap), the test reads the call with `expect.poll`, and passes when the call is held back by a third of a second.
+  *(main's CI after #259, 2026-12-28: the sign-out's call was looked for once, right after the other tab had changed)*

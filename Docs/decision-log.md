@@ -21,6 +21,7 @@ Rationale / citations: owner, 2026-12-27: "Merge and agree to 2 & 3", to "I sugg
 when someone signs out […]. The rest can wait until after the launch, or come with the hosting." The button of LOC-01.8 wasn't named in
 the question, so it waits with the rest. 05 §4 (last-used location: until sign-out on the web), NFR-08.
 Affects: ST-021, ST-024, ST-030, ST-032 to ST-035, ST-050, ST-084, ST-118; `forgetArea`, `forgetKeptPoints` (web).
+Confirmed 2026-12-28 (owner, "yes" to "should 'Home' and 'Work' also be cleared at sign-out? I suggest keeping them"): saved places stay.
 Revisit when: the launch is done (ST-118), or people ask why their saved places are still there after a sign-out.
 
 ## DEC-100 A claim withdrawn before it was sent in loses its words and papers at once   (2026-12-27)
