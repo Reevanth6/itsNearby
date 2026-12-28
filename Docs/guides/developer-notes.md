@@ -879,7 +879,8 @@ scan, 2026-12-26)
   router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
   to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
-  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
+  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. It asks the browser whether
+  the entry was left, as `usePathname` in a late part of a page can still say the page before (BUG-072). Keep `HistoryWatch` in
   the layout, as a sign-out must forget that entry (`cameBackTo`) too (LOC-01.8). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
   without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can

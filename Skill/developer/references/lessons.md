@@ -1499,6 +1499,11 @@ developer got wrong, and the check that would have caught it.
   *(same review, W-4)*
 - **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
   and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*
+- **What a page says of its own address can be older than the browser's.** Check: an effect that acts on `usePathname`
+  or `useSearchParams` by forgetting or writing something compares with `window.location` first, and has a test in which
+  the hook still gives the page before; a browser test that presses Back after a reload waits for something the server's
+  page doesn't have. *(BUG-072, 2026-12-28: a boundary that went live late told the address Back had just left, and the
+  place in the list was forgotten; CI's second try hid it)*
 - **State a module keeps is shared, all of it, when the framework loads the module twice.** Check: a test that imports a second
   copy (`vi.resetModules`) and expects one line, one timer. *(architect hook on ST-088 b, d808e610: the queue was shared, the
   once-a-minute rule wasn't)*

@@ -81,11 +81,13 @@ function isSameEntry(one: HistoryEntry, other: HistoryEntry): boolean {
 }
 
 /**
- * The URL Next.js shows (`HistoryWatch`, on every page). Once it is another than the entry Back
- * came to, that entry is forgotten: a later entry with its URL, from a Next.js link, is another.
+ * The site shows another URL (`HistoryWatch`, on every page). Once the browser has left the entry
+ * Back came to, that entry is forgotten: a later one with its URL, from a Next.js link, is another.
+ * The browser is asked and not the page: after a reload, the page that Back leaves can still say
+ * its own URL, as a part of it goes live after the rest (BUG-072).
  */
-export function urlShown(path: string, query: string): void {
-  if (cameBackTo?.path !== path || cameBackTo.query !== query) cameBackTo = null;
+export function urlShown(): void {
+  cameBackTo = entryCameBackTo(currentEntry());
 }
 
 /** Calls `listener` on back and forward and after each of the page's own history writes. */
