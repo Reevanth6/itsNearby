@@ -9,14 +9,15 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// EVT-04 (ID-05.1; security review ST-050 S-7, DEC-032): when a user asks for their account to be deleted, their
-/// open claims are withdrawn (reason ACCOUNT_DELETED) and their cases closed, and the drafts they created that no
-/// one verified are archived. Evidence is kept by the claim retention of OD-11, not the account's 30 days: a decided
-/// claim records why ownership was given. It runs again on AccountClosed, published once the user's sessions are
-/// deleted, to catch a claim made in between (security review ST-050 S-10). Both events carry userId and requestId
-/// (03 §5), read here alike. Under the claimant lock, so no claim is created or attached meanwhile; claim rows are
-/// locked in id order (CS-45). The user's address look-up counts (ST-051) are deleted too: they hold the user's id
-/// and nothing else needs them. A redelivery finds nothing open and changes nothing.
+/// EVT-04 (ID-05.1; security review ST-050 S-7, DEC-032): when a user asks for their account to be deleted, their open
+/// claims are withdrawn (reason ACCOUNT_DELETED) and their cases closed, one never sent in losing its note at once and
+/// its papers with the next daily run (DEC-100), and the drafts they created that no one verified are archived.
+/// Evidence is kept by the claim retention of OD-11, not the account's 30 days: a decided claim records why ownership
+/// was given. It runs again on AccountClosed, published once the user's sessions are deleted, to catch a claim made in
+/// between (security review ST-050 S-10). Both events carry userId and requestId (03 §5), read here alike. Under the
+/// claimant lock, so no claim is created or attached meanwhile; claim rows are locked in id order (CS-45). The user's
+/// address look-up counts (ST-051) are deleted too: they hold the user's id and nothing else needs them. A redelivery
+/// finds nothing open and changes nothing.
 /// </summary>
 public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEventConsumer
 {
@@ -50,8 +51,8 @@ public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEvent
         var deletion = new DeletionAudit(delivery, userId);
         foreach (var claim in open)
         {
-            await connection.ExecuteAsync(new CommandDefinition("""
-                UPDATE provider.claims SET status = 'WITHDRAWN' WHERE id = @claimId;
+            await connection.ExecuteAsync(new CommandDefinition($"""
+                UPDATE provider.claims SET status = 'WITHDRAWN', {ClaimRetention.ForgetUnsentSql} WHERE id = @claimId;
                 INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, reason_code)
                 VALUES (@historyId, @claimId, @from, 'WITHDRAWN', @reason);
                 UPDATE provider.verification_cases SET status = 'CLOSED', updated_at = now(), version = version + 1

@@ -7,7 +7,7 @@
 {"id": "w01-07-category-empty", "person": "visitor", "note": "A category with no shops yet", "url": "/en/search?lat=12.927&lon=77.584&categoryId=0193b000-0000-7000-8000-000000001003", "at": "2026-12-27T17:55:02.122Z"}
 {"id": "w01-08-suggestions", "person": "visitor", "note": "Suggestions while typing", "url": "/en", "at": "2026-12-27T16:37:58.204Z"}
 {"id": "w01-09-no-results", "person": "visitor", "note": "A search that finds nothing", "url": "/en/search?q=havells+fan&lat=12.927&lon=77.584", "at": "2026-12-27T16:38:01.227Z"}
-{"id": "w01-10-privacy", "person": "visitor", "note": "The Privacy Notice", "url": "/en/legal/privacy", "at": "2026-12-27T16:38:04.564Z"}
+{"id":"w01-10-privacy","person":"visitor","note":"The Privacy Notice","url":"/en/legal/privacy","at":"2026-12-27T21:10:35.982Z"}
 {"id": "w01-11-terms", "person": "visitor", "note": "The Terms of Use", "url": "/en/legal/terms", "at": "2026-12-27T16:38:07.857Z"}
 {"id": "w01-12-grievance-officer", "person": "visitor", "note": "The Grievance Officer's page", "url": "/en/legal/grievance-officer", "at": "2026-12-27T16:38:10.241Z"}
 {"id": "w01-13-grievance-form", "person": "visitor", "note": "The grievance form", "url": "/en/grievance", "at": "2026-12-27T16:38:12.889Z"}
@@ -28,11 +28,12 @@
 {"id": "w02-13-basics-filled", "person": "ravi", "note": "Step 2 filled in: a main category, two more and a description", "url": "/provider/onboarding?step=basics", "at": "2026-12-27T16:38:52.480Z"}
 {"id": "w02-14-relationship-empty", "person": "ravi", "note": "Step 3 of 3: the relationship to the business", "url": "/provider/onboarding?step=relationship", "at": "2026-12-27T16:38:54.287Z"}
 {"id": "w02-15-relationship-filled", "person": "ravi", "note": "Step 3 filled in", "url": "/provider/onboarding?step=relationship", "at": "2026-12-27T16:38:55.830Z"}
-{"id": "w02-20-claim-new", "person": "ravi", "note": "The claim page: what is still needed, the documents, Submit and Withdraw", "url": "/provider/claims/01a2b85e-9519-77b0-bb94-5d25c06268aa", "at": "2026-12-27T16:38:59.689Z"}
-{"id": "w02-21-claim-too-early", "person": "ravi", "note": "Submit before the documents are there: the two missing items", "url": "/provider/claims/01a2b85e-9519-77b0-bb94-5d25c06268aa", "at": "2026-12-27T16:39:02.737Z"}
-{"id": "w02-22-claim-one-file", "person": "ravi", "note": "One document added", "url": "/provider/claims/01a2b85e-9519-77b0-bb94-5d25c06268aa", "at": "2026-12-27T16:39:16.634Z"}
-{"id": "w02-23-claim-two-files", "person": "ravi", "note": "The shop photo added: nothing is missing now", "url": "/provider/claims/01a2b85e-9519-77b0-bb94-5d25c06268aa", "at": "2026-12-27T16:39:21.395Z"}
-{"id": "w02-24-claim-submitted", "person": "ravi", "note": "Submitted: waiting for review, usually within 3 working days", "url": "/provider/claims/01a2b85e-9519-77b0-bb94-5d25c06268aa", "at": "2026-12-27T16:39:23.022Z"}
+{"id":"w02-20-claim-new","person":"ravi","note":"The claim page: what is still needed, the documents, Submit and Withdraw","url":"/provider/claims/01a2b958-05aa-7d00-a425-85f91b782206","at":"2026-12-27T21:11:26.370Z"}
+{"id":"w02-21-claim-too-early","person":"ravi","note":"Submit before the documents are there: the two missing items","url":"/provider/claims/01a2b958-05aa-7d00-a425-85f91b782206","at":"2026-12-27T21:11:29.167Z"}
+{"id":"w02-22-claim-one-file","person":"ravi","note":"One document added","url":"/provider/claims/01a2b958-05aa-7d00-a425-85f91b782206","at":"2026-12-27T21:11:44.674Z"}
+{"id":"w02-23-claim-two-files","person":"ravi","note":"The shop photo added: nothing is missing now","url":"/provider/claims/01a2b958-05aa-7d00-a425-85f91b782206","at":"2026-12-27T21:11:50.106Z"}
+{"id":"w02-24-claim-withdraw-asks","person":"ravi","note":"Withdraw before submitting: what is deleted, and that it can't be undone","url":"/provider/claims/01a2b958-05aa-7d00-a425-85f91b782206","at":"2026-12-27T21:11:51.994Z"}
+{"id":"w02-25-claim-submitted","person":"ravi","note":"Submitted: waiting for review, usually within 3 working days","url":"/provider/claims/01a2b958-05aa-7d00-a425-85f91b782206","at":"2026-12-27T21:11:54.063Z"}
 {"id": "w02-30-home-with-claim", "person": "ravi", "note": "The owner's home: the claim and the draft business", "url": "/provider", "at": "2026-12-27T16:39:25.455Z"}
 {"id": "w02-31-overview-waiting", "person": "ravi", "note": "The business's overview while the claim waits", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b", "at": "2026-12-27T16:39:27.182Z"}
 {"id": "w03-01-console-visitor", "person": "kavya", "note": "The staff console as a visitor: the menu shows, nothing says to sign in", "url": "/admin", "at": "2026-12-27T16:40:01.595Z"}
@@ -75,11 +76,11 @@
 {"id": "w04-30-hours-empty", "person": "ravi", "note": "Hours and holidays: every day starts as Closed", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/hours", "at": "2026-12-27T16:42:36.576Z"}
 {"id": "w04-31-hours-filled", "person": "ravi", "note": "Monday's times copied to all days, Sunday closed", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/hours", "at": "2026-12-27T16:42:40.233Z"}
 {"id": "w04-32-hours-saved", "person": "ravi", "note": "Hours saved, and a holiday added", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/hours", "at": "2026-12-27T16:42:46.442Z"}
-{"id": "w04-40-claim-more-info", "person": "meena", "note": "More information asked: the reviewer's note and where to answer", "url": "/provider/claims/01a2b85f-1f4f-73bd-af6e-9c0a8cf5d670", "at": "2026-12-27T16:42:51.589Z"}
-{"id": "w04-41-claim-reply", "person": "meena", "note": "A new file added and the reply written", "url": "/provider/claims/01a2b85f-1f4f-73bd-af6e-9c0a8cf5d670", "at": "2026-12-27T16:43:00.315Z"}
+{"id":"w04-40-claim-more-info","person":"meena","note":"More information asked: the reviewer's note and where to answer","url":"/provider/claims/01a2b958-9fc5-7124-b011-a703e9eb6616","at":"2026-12-27T21:14:53.390Z"}
+{"id":"w04-41-claim-reply","person":"meena","note":"A new file added and the reply written","url":"/provider/claims/01a2b958-9fc5-7124-b011-a703e9eb6616","at":"2026-12-27T21:15:01.515Z"}
 {"id": "w04-42-claim-replied", "person": "meena", "note": "The reply sent: the claim waits for review again", "url": "/provider/claims/01a2b85f-1f4f-73bd-af6e-9c0a8cf5d670", "at": "2026-12-27T16:43:02.338Z"}
-{"id": "w04-50-claim-refused", "person": "imran", "note": "Refused: the reason, the note and the appeal", "url": "/provider/claims/01a2b85f-40c9-70fe-9992-bb9a8419abcf", "at": "2026-12-27T16:43:07.682Z"}
-{"id": "w04-51-appeal-too-short", "person": "imran", "note": "An appeal under 20 characters", "url": "/provider/claims/01a2b85f-40c9-70fe-9992-bb9a8419abcf", "at": "2026-12-27T16:43:11.560Z"}
+{"id":"w04-50-claim-refused","person":"imran","note":"Refused: the reason, the note and the appeal","url":"/provider/claims/01a2b958-c712-736e-bdcb-77c72df792ec","at":"2026-12-27T21:15:07.200Z"}
+{"id":"w04-51-appeal-too-short","person":"imran","note":"An appeal under 20 characters","url":"/provider/claims/01a2b958-c712-736e-bdcb-77c72df792ec","at":"2026-12-27T21:15:10.402Z"}
 {"id": "w04-52-appeal-sent", "person": "imran", "note": "The appeal sent", "url": "/provider/claims/01a2b85f-40c9-70fe-9992-bb9a8419abcf", "at": "2026-12-27T16:43:13.101Z"}
 {"id": "w05-01-branches-queue", "person": "kavya", "note": "Branches to check: shop locations and phone changes", "url": "/admin/branches", "at": "2026-12-27T16:43:22.874Z"}
 {"id": "w05-02-location-case", "person": "kavya", "note": "A location to check: current and proposed, the source, a map link, the decision", "url": "/admin/branches/locations/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:43:25.579Z"}
@@ -219,7 +220,7 @@
 {"id": "w09-43-suspension-lifted", "person": "arjun", "note": "The suspension lifted: the business is as it was", "url": "/admin/businesses/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8", "at": "2026-12-27T16:53:31.448Z"}
 {"id": "w09-44-unlock-form", "person": "arjun", "note": "Unlock this account: reason, note and code", "url": "/admin/users/01a2b86a-7e7c-7b6c-b7b9-37b8a292cbe5", "at": "2026-12-27T16:53:36.390Z"}
 {"id": "w09-45-unlocked", "person": "arjun", "note": "The account unlocked", "url": "/admin/users/01a2b86a-7e7c-7b6c-b7b9-37b8a292cbe5", "at": "2026-12-27T16:53:40.009Z"}
-{"id": "w09-50-delete-what-stays", "person": "asha", "note": "Delete your account: what goes, and what stays for how long", "url": "/en/account", "at": "2026-12-27T16:53:46.879Z"}
+{"id":"w09-50-delete-what-stays","person":"asha","note":"Delete your account: what goes, and what stays for how long","url":"/en/account","at":"2026-12-27T21:22:40.248Z"}
 {"id": "w09-51-delete-confirm", "person": "asha", "note": "Delete my account asks to confirm", "url": "/en/account", "at": "2026-12-27T16:53:50.101Z"}
 {"id": "w09-52-delete-code", "person": "asha", "note": "A fresh code deletes the account", "url": "/en/account", "at": "2026-12-27T16:53:52.021Z"}
 {"id": "w09-53-deleted", "person": "asha", "note": "The account is deleted", "url": "/en/account/deleted", "at": "2026-12-27T16:53:56.182Z"}

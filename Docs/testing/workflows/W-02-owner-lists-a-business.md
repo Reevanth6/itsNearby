@@ -149,7 +149,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 ### Step 13
 
 - **Do:** Press "Start verification".
-- **See:** The claim page: "Status: Not submitted yet", what is still needed, "Your documents", Submit for review, Withdraw claim, "What happened".
+- **See:** The claim page: "Status: Not submitted yet", what is still needed, "Submit it by …" (90 days from now) and what is deleted after it, "Your documents", Submit for review, Withdraw claim, "What happened".
 - **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-20-claim-new`
 - **Known problems:** [UX-32](ux-review.md#ux-32), [BUG-061](../../delivery/bugs.md)
 
@@ -190,18 +190,28 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 ### Step 17
 
+- **Do:** Press "Withdraw claim", read the question, then press "Keep my claim".
+- **See:** "Withdraw your claim for Sri Balaji Electricals? We'll delete its files and your note, and this can't be undone."
+- **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-24-claim-withdraw-asks`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w02-24-claim-withdraw-asks.webp" width="620" alt="w02-24-claim-withdraw-asks, desktop"> | <img src="img/phone/w02-24-claim-withdraw-asks.webp" width="230" alt="w02-24-claim-withdraw-asks, phone width"> |
+
+### Step 18
+
 - **Do:** Press "Submit for review".
 - **See:** "Status: Submitted – waiting for review. We usually review within 3 working days."
-- **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-24-claim-submitted`
+- **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-25-claim-submitted`
 - **Known problems:** [UX-07](ux-review.md#ux-07)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
-| <img src="img/desktop/w02-24-claim-submitted.webp" width="620" alt="w02-24-claim-submitted, desktop"> | <img src="img/phone/w02-24-claim-submitted.webp" width="230" alt="w02-24-claim-submitted, phone width"> |
+| <img src="img/desktop/w02-25-claim-submitted.webp" width="620" alt="w02-25-claim-submitted, desktop"> | <img src="img/phone/w02-25-claim-submitted.webp" width="230" alt="w02-25-claim-submitted, phone width"> |
 
 ## Afterwards
 
-### Step 18
+### Step 19
 
 - **Do:** Press "Your businesses and claims".
 - **See:** "Choose a business": the claim with its status, and the business.
@@ -212,7 +222,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 |---|---|
 | <img src="img/desktop/w02-30-home-with-claim.webp" width="620" alt="w02-30-home-with-claim, desktop"> | <img src="img/phone/w02-30-home-with-claim.webp" width="230" alt="w02-30-home-with-claim, phone width"> |
 
-### Step 19
+### Step 20
 
 - **Do:** Press the business.
 - **See:** Its overview: "Needs your attention (0)", Verification "Being checked".

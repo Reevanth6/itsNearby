@@ -157,7 +157,7 @@ outlines, while a lesser action is yellow. "Add branch" and "Create or claim you
 <a id="ux-07"></a>
 ### UX-07 · Minor · "Saved", "Sent", "Added" as loose words · BUG-058
 
-The answer to a press is a small plain word somewhere under the button (`w02-22`, `w02-24`, `w04-21`,
+The answer to a press is a small plain word somewhere under the button (`w02-22`, `w02-25`, `w04-21`,
 `w06-60`), or at the foot of a long page ("The decision was saved.", `w03-25`). Two can contradict each
 other: "Saved … as a draft – customers don't see it" stays above "… is published." (`w06-33`), and
 "Hidden. Customers can't find this branch now." stays after it is published again (W-11) (BUG-058).

@@ -29,11 +29,11 @@ w04-31-hours-filled | For Monday choose "Set times", 09:30 to 21:00; press "Copy
 w04-32-hours-saved | Press "Save Opening hours". Then add a holiday: 14 to 15 January, Closed, "Closed for Sankranti". | "Saved", and the holiday in the list with a Delete button. | UX-36
 
 == Asked for more: the reply
-w04-40-claim-more-info | As Meena, open the claim. | "Status: We need more from you", "Reply by 10 Jan 2027", the message from the team, where to add files, "Your reply". |
+w04-40-claim-more-info | As Meena, open the claim. | "Status: We need more from you", "Reply by …" (14 days from the request), the message from the team, where to add files, "Your reply". |
 w04-41-claim-reply | Add a GST certificate and write the reply. | "1 of 5 new files" and the reply written. |
 w04-42-claim-replied | Press Send. | "Status: Being reviewed". | UX-07
 
 == Refused: the appeal
-w04-50-claim-refused | As Imran, open the claim. | "Status: Not approved", why, "You can appeal until 26 Jan 2027", the message from the team, "Send appeal". |
+w04-50-claim-refused | As Imran, open the claim. | "Status: Not approved", why, "You can appeal until …" (30 days from the decision), the message from the team, "Send appeal". |
 w04-51-appeal-too-short | Write `Please check.` and press "Send appeal". | "Write at least 20 characters." | UX-04
 w04-52-appeal-sent | Write the reason in full and press "Send appeal". | "Status: Appeal sent – being reviewed again". |

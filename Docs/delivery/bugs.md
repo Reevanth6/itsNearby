@@ -12,7 +12,7 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 1 | 0 | 0 |
 | S2 major | 1 | 0 | 8 |
-| S3 minor | 19 | 0 | 23 |
+| S3 minor | 18 | 1 | 23 |
 | S4 cosmetic | 8 | 0 | 5 |
 
 ## Lifecycle
@@ -56,7 +56,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | NEW | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | NEW | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | NEW | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | | | |
+| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | FIXED | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | `fix/claim-last-day` | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
@@ -394,7 +394,7 @@ Severity: S3        Status: NEW        Story: ST-053, ST-081
 
 ### BUG-046: The last day to reply or to appeal ends in the middle of it
 
-Severity: S3        Status: NEW        Story: ST-050, ST-053
+Severity: S3        Status: FIXED        Story: ST-050, ST-053
 
 - **IDs violated:** SM-02, PROV-03.2, UX U30, U36
 - **Role / language / client:** claimant / any / API, web, Android
@@ -405,6 +405,10 @@ Severity: S3        Status: NEW        Story: ST-050, ST-053
   to the second, and the pages show only the date, in India's time.
 - **Found:** 2026-12-27 (security review of ST-116's code, C-1). The last day of a claim never sent in is right since ST-116: once the day is over in
   India. The same rule would fit both.
+- **Fix:** branch `fix/claim-last-day`: one rule, `ClaimLastDay`, for the last day to send a claim in, to reply and to appeal: the window ends
+  with that day in India.
+- **Regression tests:** `ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and
+  `The_last_day_to_appeal_is_the_claimants_to_its_end_in_India` (open on its last day, over the day after).
 
 ### BUG-045: A message with an approval or an upheld appeal is never shown
 

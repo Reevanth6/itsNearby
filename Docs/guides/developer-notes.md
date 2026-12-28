@@ -2198,7 +2198,11 @@ Remove a story's section once its items are done.
 ### ST-116 how long a claim's papers and words are kept (2026-12-27; design `ST-116-claim-words.md`, DEC-099)
 
 - **One rule, `ClaimRetention.KeepUntilSql`**, for the daily job, its gauges and the person's data file: from `claims.closed_at`, 1 year (REJECTED,
-  WITHDRAWN, EXPIRED) or 3 (APPROVED, REVOKED); at once for a claim that expired without ever being sent in.
+  WITHDRAWN, EXPIRED) or 3 (APPROVED, REVOKED); at once for a claim that expired or was withdrawn without ever being sent in (DEC-100). Every UPDATE
+  that can close a DRAFT takes `ClaimRetention.ForgetUnsentSql`, which clears its note.
+- **The last day to send in, to reply or to appeal ends with the day in India** (`ClaimLastDay`, BUG-046): `submitBy`, `respondBy` and `appealBy` are times in
+  that day, for the page to show its date, not the moment it ends. A new deadline shown as a day uses the same rule. A test that needs one
+  open or over takes `ClaimSteps.WindowBegan`.
 - **`claims.closed_at` is set by a trigger** whenever the status changes; no code writes it. A test that dates a decision back sets it after the
   status, in a statement of its own (`ClaimSteps.DecideAsync`, `ClaimRetentionTests.MoveAsync`).
 - **A claim's words** are `claims.note` and `decision_note`, `claim_responses.note`, `claim_appeals.reason` and `decision_note`, and

@@ -151,9 +151,10 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         if (!ClaimStateMachine.CanMove(status, move.To, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
 
-        // A withdrawn claim leaves the moderators' queue: its case, if it was submitted, closes with it.
-        await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE provider.claims SET status = @to WHERE id = @claimId;
+        // A withdrawn claim leaves the moderators' queue: its case, if it was submitted, closes with it. One that
+        // wasn't loses its note now, and its papers with the next daily run (DEC-100).
+        await connection.ExecuteAsync(new CommandDefinition($"""
+            UPDATE provider.claims SET status = @to, {ClaimRetention.ForgetUnsentSql} WHERE id = @claimId;
             UPDATE provider.verification_cases SET status = 'CLOSED', updated_at = now(), version = version + 1
             WHERE claim_id = @claimId AND status <> 'CLOSED';
             """, new { to = move.To, claimId = move.ClaimId }, transaction, cancellationToken: ct));

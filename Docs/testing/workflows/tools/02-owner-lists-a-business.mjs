@@ -72,5 +72,5 @@ function wizardOrder(id) {
 }
 
 function claimOrder(id) {
-  return ["claim-new", "claim-too-early", "claim-one-file", "claim-two-files", "claim-submitted"].indexOf(id);
+  return ["claim-new", "claim-too-early", "claim-one-file", "claim-two-files", "claim-withdraw-asks", "claim-submitted"].indexOf(id);
 }
