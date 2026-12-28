@@ -154,9 +154,10 @@ test("signing out ends the session on the API and in every tab", async ({ contex
 
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(other.getByRole("link", { name: "Sign in" })).toBeVisible();
-  const logout = api.callsTo("POST", "/v1/auth/logout");
-  expect(logout).toHaveLength(1);
-  expect(logout[0].headers.authorization).toBe("Bearer access-1");
+  // The tabs hear of a sign-out before the API is asked for it (auth.ts, `signOut`).
+  const logout = () => api.callsTo("POST", "/v1/auth/logout");
+  await expect.poll(logout).toHaveLength(1);
+  expect(logout()[0].headers.authorization).toBe("Bearer access-1");
 });
 
 test.describe("the sheet (ST-097d)", () => {

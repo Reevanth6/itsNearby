@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**627 requirements; 254 tracked in the coverage map; 232 passing.**
+**627 requirements; 255 tracked in the coverage map; 230 passing.**
 
 
 ## ReqSec/00
@@ -57,7 +57,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID-01.2 | 1.1 Requirements | Guest public endpoints are protected by anonymous rate limits (per IP + per anonymous device ID). PROVISIONAL(… | PARTIAL | AUTO_PASS |
 | ID-01.3 | 1.1 Requirements | Guest device receives an opaque anonymous `installationId` (mobile) / first-party cookie `anon_id` (web) used … | - | NOT TRACKED |
 | ID-02 | 1.1 Requirements | Mobile-OTP authentication is required only for gated features: reviews, synced saves/locations, alerts, claims… | BUILT | AUTO_PASS |
-| ID-02.0 | 1.1 Requirements | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (ve… | BUILT | AUTO_PASS |
+| ID-02.0 | 1.1 Requirements | Account creation requires confirming "I am 18 or older" and accepting the current Terms and Privacy Notice (ve… | BUILT | RETEST |
 | ID-02.1 | 1.1 Requirements | Phone numbers are normalized to E.164. V1 accepts Indian mobile numbers only (`+91` followed by 10 digits star… | BUILT | AUTO_PASS |
 | ID-02.2 | 1.1 Requirements | OTP challenge rules (see 1.2). | BUILT | AUTO_PASS |
 | ID-02.3 | 1.1 Requirements | First successful verification of a new phone creates `User(status=ACTIVE)` and emits `UserRegistered`. Existin… | BUILT | AUTO_PASS |
@@ -177,7 +177,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ENG-03.3 | 9. Customer engagement (ENG) | Consent checked at send time; unsubscribed/paused alert → no send. | - | NOT TRACKED |
 | ENG-03.4 | 9. Customer engagement (ENG) | Alert states: `ACTIVE → (TRIGGERED → ACTIVE) | - | NOT TRACKED |
 | ENG-04 | 9. Customer engagement (ENG) | Call and Directions buttons public; click events recorded as `CALL_CLICK`, `DIRECTIONS_CLICK`, `WHATSAPP_LINK_… | PARTIAL | NONE |
-| ENT-01 | 12. Entitlements (ENT) | Permanent free tier includes: verified listing, branches (≤ 5, DEC-062), basic catalog (PROVISIONAL ≤ 1,000 of… | PARTIAL | AUTO_PASS |
+| ENT-01 | 12. Entitlements (ENT) | Permanent free tier includes: verified listing, branches (≤ 5, DEC-072), basic catalog (PROVISIONAL ≤ 1,000 of… | PARTIAL | AUTO_PASS |
 | ENT-02 | 12. Entitlements (ENT) | Configurable premium entitlements (feature keys + limits) modeled; no V1 billing, no payment UI; no organic ra… | - | NOT TRACKED |
 | ENT-02.1 | 12. Entitlements (ENT) | Entitlement evaluation service `HasFeature(businessId, featureKey) / GetLimit(...)` with plan defaults and per… | - | NOT TRACKED |
 | ENT-02.2 | 12. Entitlements (ENT) | Candidate premium features (PROVISIONAL OD-12): extended analytics history, higher AI/import quotas, extra pho… | - | NOT TRACKED |
@@ -459,7 +459,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-80.3 | 4.14 Provider analytics & notifications | `GET/PUT /v1/provider/businesses/{id}/notification-preferences` | - | NOT TRACKED |
 | API-80.4 | 4.14 Provider analytics & notifications | `GET /v1/provider/entitlements?businessId` | - | NOT TRACKED |
 | API-90.1 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases?queue&status&cursor` | BUILT | AUTO_PASS |
-| API-90.2 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases/{id}` | PARTIAL | AUTO_PASS |
+| API-90.2 | 4.15 Admin / moderation — `/v1/admin` | `GET /v1/admin/verification/cases/{id}` | BUILT | AUTO_PASS |
 | API-90.3 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/assign` | BUILT | AUTO_PASS |
 | API-90.4 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/verification/{caseId}/decision` | BUILT | AUTO_PASS |
 | API-90.5 | 4.15 Admin / moderation — `/v1/admin` | `POST /v1/admin/claim-appeals/{id}/decision` | - | NOT TRACKED |
@@ -642,15 +642,15 @@ at the start of every session (tester SKILL.md, project rules).
 | NFR-07 | 1. Non-functional requirements (expanded | RPO ≤ 1 h, RTO ≤ 4 h | - | NOT TRACKED |
 | NFR-08 | 1. Non-functional requirements (expanded | TLS, secrets, encryption, least privilege, OTP limits, scanning | PARTIAL | AUTO_PASS |
 | NFR-09 | 1. Non-functional requirements (expanded | logs, traces, metrics, cost | BUILT | AUTO_PASS |
-| NFR-10 | 1. Non-functional requirements (expanded | CI/CD, tests, reversible migrations, flags | - | NOT TRACKED |
+| NFR-10 | 1. Non-functional requirements (expanded | CI/CD, tests, reversible migrations, flags | BUILT | AUTO_PASS |
 | NFR-11 | 1. Non-functional requirements (expanded | WCAG-aligned, Kannada | PARTIAL | AUTO_PASS |
 | NFR-12 | 1. Non-functional requirements (expanded | budgets & quotas | - | NOT TRACKED |
 | NFR-13 | 1. Non-functional requirements (expanded | load test vs assumptions | - | NOT TRACKED |
 | NFR-14 | 1. Non-functional requirements (expanded | DPDP, retention, consent | - | NOT TRACKED |
 | LEG-01 | 4.1 Legal-compliance requirements (appro | A **Grievance Officer** (name, email, postal address) is published in the app (Settings → Legal), on the websi… | BUILT | AUTO_PASS |
-| LEG-02 | 4.1 Legal-compliance requirements (appro | Sign-up (SCR-MC-18) requires confirming **"I am 18 or older"** (recorded as consent `AGE_18_PLUS` with policy … | BUILT | AUTO_PASS |
+| LEG-02 | 4.1 Legal-compliance requirements (appro | Sign-up (SCR-MC-18) requires confirming **"I am 18 or older"** (recorded as consent `AGE_18_PLUS` with policy … | BUILT | RETEST |
 | LEG-03 | 4.1 Legal-compliance requirements (appro | Runbook `Docs/ops/runbooks/data-breach.md`: detect → contain → assess (which data, which users) → notify the *… | PARTIAL | NONE |
-| LEG-04 | 4.1 Legal-compliance requirements (appro | Legal drafts the **Privacy Notice** and **Terms of Use** in EN + KN before launch. They are shown at sign-up w… | BUILT | AUTO_PASS |
+| LEG-04 | 4.1 Legal-compliance requirements (appro | Legal drafts the **Privacy Notice** and **Terms of Use** in EN + KN before launch. They are shown at sign-up w… | BUILT | RETEST |
 
 ## ReqSec/07
 
