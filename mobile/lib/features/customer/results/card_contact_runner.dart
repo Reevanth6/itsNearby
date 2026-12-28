@@ -17,8 +17,11 @@ class CardContactRunner extends ConsumerStatefulWidget {
   final Widget child;
 
   /// The one over [context], a card's.
-  static CardContactRunnerState of(BuildContext context) =>
-      context.findAncestorStateOfType<CardContactRunnerState>()!;
+  static CardContactRunnerState of(BuildContext context) {
+    final runner = context.findAncestorStateOfType<CardContactRunnerState>();
+    assert(runner != null, 'A result card needs a CardContactRunner over it');
+    return runner!;
+  }
 
   @override
   ConsumerState<CardContactRunner> createState() => CardContactRunnerState();

@@ -56,6 +56,7 @@ describe("the reasons", () => {
     const shop = { managementStatus: "MANAGED", operationalStatus: "TEMPORARILY_CLOSED" } as const;
     expect(canShopAnswer(shop)).toBe(true);
     expect(canShopAnswer({ ...shop, managementStatus: "UNMANAGED" })).toBe(false);
+    expect(canShopAnswer({ ...shop, managementStatus: "NEVER_MANAGED" })).toBe(false);
     expect(canShopAnswer({ ...shop, operationalStatus: "PERMANENTLY_CLOSED" })).toBe(false);
   });
 });

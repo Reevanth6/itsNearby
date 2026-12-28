@@ -4,7 +4,7 @@ import 'dart:io';
 // API-21.1's answer for the profile tests (ST-043), as the API sends it for a guest.
 
 /// What the API answered a guest, recorded by its own tests (BUG-047): "storefront", "serviceArea"
-/// or "temporarilyClosed".
+/// or "temporarilyClosed". `flutter test` runs in `mobile/`, which the path starts from.
 Map<String, dynamic> recordedBranch(String name) {
   final recording = File('../backend/tests/fixtures/public-branch-answers.json').readAsStringSync();
   final {'answers': Map<String, dynamic> answers} = jsonDecode(recording) as Map<String, dynamic>;

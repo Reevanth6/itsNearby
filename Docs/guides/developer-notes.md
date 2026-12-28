@@ -265,7 +265,9 @@ A lower number means the API didn't apply the newest files; check that it found 
 **The clients are tested with answers the API really gives** (BUG-047, BUG-066, 2026-12-28)
 - `backend/tests/fixtures/public-branch-answers.json` holds what `GET /v1/branches/{id}` answers a guest for three seeded
   shops. `RecordedBranchAnswerTests` compares it with the API; the app's `recorded_branch_test.dart` and the web's
-  `recorded-branch.test.ts` read it. Never edit it by hand: when the answer changes, the backend test prints the new one.
+  `recorded-branch.test.ts` read it. Never write it by hand: when the answer changes, the backend test prints the new one, which
+  takes the old one's place in the file. Its times don't move, as the test's clock stands still (`ProfileSeed.Now`). It records
+  the seed's made-up shops, as a guest reads them, and never a real one.
 - The same two client tests hold the clients' own made-up shop (`branchAnswer`, `storefront`) to the recording's fields and words.
 - A phone keeps an old version of the app for months, so a status word the app doesn't know is reported and never takes the page
   away (`_knownWord` in `public_branch_reader.dart`). `locationType` stays strict: what may be shown of an address rests on it (LOC-05).

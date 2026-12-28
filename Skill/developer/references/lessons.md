@@ -1626,6 +1626,12 @@ developer got wrong, and the check that would have caught it.
   2026-12-28: both clients' test shops said `OPERATIONAL`, the API `ACTIVE`, and no shop's page opened on Android)*
   Enforced by: `RecordedBranchAnswerTests`, `recorded_branch_test.dart`, `recorded-branch.test.ts` (a shop's answer; record the
   answer of the next screen you build the same way).
+- **A word let in is followed to every place that asks about it.** Check: when a reader takes a new value of a status, list each use
+  of what is read from it (`isUnmanaged`), say what that use does with the new value, and compare it with the other client.
+  *(architect hook on BUG-047, 2026-12-28: Android read `NEVER_MANAGED` as "not unmanaged", so such a shop could "answer" a
+  report; the web asks for `MANAGED`)*
+- **A lookup up the tree says what is missing.** Check: an `of(context)` that finds nothing fails an `assert` that names the widget
+  to put there, with a test. *(same review: the card's runner was a bare `!`)*
 - **What goes on after a sign-in is held by what the sign-in leaves on screen.** Check: for each action that waits for an answer
   with a widget's `context` or `ref`, name what can take that widget away meanwhile (a list read again, a new key), and a test
   holds that answer back until it has: a fake that answers at once finishes before the screen is drawn again. *(BUG-047,

@@ -11,8 +11,9 @@ import 'public_branch.dart';
 
 const _contactAvailable = 'AVAILABLE';
 const _contactSignInRequired = 'SIGN_IN_REQUIRED';
+const _managed = 'MANAGED';
 const _unmanaged = 'UNMANAGED';
-const _managementStatuses = {'MANAGED', _unmanaged, 'NEVER_MANAGED'};
+const _managementStatuses = {_managed, _unmanaged, 'NEVER_MANAGED'};
 const _isoWeekdays = 7;
 
 /// "HH:mm" in Asia/Kolkata; "24:00" ends the day.
@@ -52,6 +53,7 @@ PublicBranch publicBranchOf(Map<String, dynamic> json) {
     hours: _hoursOf(_field<Map<String, dynamic>>(json, 'hours')),
     liveStatus: _liveStatusOf(json['liveStatus']),
     isVerifiedProvider: _field<bool>(json, 'isVerifiedProvider'),
+    isManaged: management == _managed,
     isUnmanaged: management == _unmanaged,
     // Whether it is open now is the API's own word, in hours.
     operationalStatus:

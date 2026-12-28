@@ -66,7 +66,7 @@ void main() {
     expect(branch.isDirectionsAvailable, isFalse);
   });
 
-  test('reads a listing nobody has managed yet (03 §3.2)', () {
+  test('a listing nobody has managed yet has no notice: only an UNMANAGED one has (03 §4.7)', () {
     expect(read(const {'managementStatus': 'NEVER_MANAGED'}).isUnmanaged, isFalse);
   });
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/account/sign_in_screen.dart';
 import 'package:itsnearby/features/customer/profile/branch_profile_screen.dart';
+import 'package:itsnearby/features/customer/results/card_contact_runner.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/branch_profile.dart';
@@ -250,5 +251,28 @@ void main() {
 
     expect(find.text('Sign in to call'), findsNothing);
     expect(find.byIcon(Icons.directions), findsNothing);
+  });
+
+  testWidgets('a card drawn with no runner over it says what is missing', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      Builder(
+        builder: (built) {
+          context = built;
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+
+    expect(
+      () => CardContactRunner.of(context),
+      throwsA(
+        isA<AssertionError>().having(
+          (error) => error.message,
+          'message',
+          'A result card needs a CardContactRunner over it',
+        ),
+      ),
+    );
   });
 }

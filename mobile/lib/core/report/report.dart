@@ -50,7 +50,7 @@ const offerReasons = [
 ];
 
 /// Someone at the shop can put it right: it is managed, and not closed for good (§2).
-bool canShopAnswer(PublicBranch branch) => !branch.isUnmanaged && !_isClosedForGood(branch);
+bool canShopAnswer(PublicBranch branch) => branch.isManaged && !_isClosedForGood(branch);
 
 bool _isClosedForGood(PublicBranch branch) =>
     branch.operationalStatus == OperationalStatus.permanentlyClosed;

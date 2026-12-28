@@ -177,6 +177,7 @@ class PublicBranch {
     required this.isDirectionsAvailable,
     required this.hours,
     required this.isVerifiedProvider,
+    required this.isManaged,
     required this.isUnmanaged,
     required this.operationalStatus,
     required this.offersPreview,
@@ -219,6 +220,9 @@ class PublicBranch {
   final ProfileHours hours;
   final LiveStatus? liveStatus;
   final bool isVerifiedProvider;
+
+  /// Someone runs it now: false for an unmanaged listing, and for one nobody has managed yet.
+  final bool isManaged;
 
   /// V2-LIF-03.1: no live status, and a notice that details may be out of date.
   final bool isUnmanaged;

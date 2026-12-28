@@ -35,10 +35,11 @@ void main() {
     expect(reasonsOf(closed), isNot(contains('PERMANENTLY_CLOSED')));
     expect(canShopAnswer(publicBranchOf(branchAnswer(changes: closed))), isFalse);
     expect(canShopAnswer(publicBranchOf(branchAnswer())), isTrue);
-    expect(
-      canShopAnswer(publicBranchOf(branchAnswer(changes: const {'managementStatus': 'UNMANAGED'}))),
-      isFalse,
-    );
+    // Nobody runs it now, or nobody has yet.
+    for (final status in ['UNMANAGED', 'NEVER_MANAGED']) {
+      final branch = publicBranchOf(branchAnswer(changes: {'managementStatus': status}));
+      expect(canShopAnswer(branch), isFalse, reason: status);
+    }
   });
 
   test('only staff read of a possible fraud, and of something else', () {
