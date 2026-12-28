@@ -42,14 +42,6 @@ const pixelRatio = 1.5;
 final _boundary = GlobalKey();
 final _manifest = <Map<String, Object?>>[];
 
-/// The app reads a public branch's `operationalStatus` as OPERATIONAL, and the API says ACTIVE, so
-/// no shop or product screen opens (the bug this walkthrough found).
-/// `--dart-define=WALK_FIX_STATUS=true` rewrites the answer, so the screens behind the bug can be
-/// drawn; without it they show "We couldn't load this page".
-const worksAroundStatusBug = bool.fromEnvironment('WALK_FIX_STATUS');
-const _asTheApiSays = '"operationalStatus":"ACTIVE"';
-const _asTheAppReads = '"operationalStatus":"OPERATIONAL"';
-
 /// Sends the app's requests to the real API. The request runs in the root zone, outside the test's
 /// fake clock, so it moves on whenever [settle] lets real time pass.
 class LiveHttpAdapter implements HttpClientAdapter {
@@ -79,12 +71,7 @@ class LiveHttpAdapter implements HttpClientAdapter {
         });
         if (body != null) request.add(body);
         final response = await request.close();
-        var bytes = await response.fold<List<int>>([], (all, part) => all..addAll(part));
-        if (worksAroundStatusBug &&
-            options.method == 'GET' &&
-            options.path.startsWith('/v1/branches/')) {
-          bytes = utf8.encode(utf8.decode(bytes).replaceAll(_asTheApiSays, _asTheAppReads));
-        }
+        final bytes = await response.fold<List<int>>([], (all, part) => all..addAll(part));
         final headers = <String, List<String>>{};
         response.headers.forEach((name, values) => headers[name] = values);
         if (response.statusCode >= 500) {
@@ -260,30 +247,19 @@ class Phone {
   }
 }
 
-/// Whether to draw Material's icons from the Flutter SDK when the app's bundle has no icon font.
-const iconsFromSdk = bool.fromEnvironment('WALK_ICONS_FROM_SDK');
-
-/// Loads the fonts the app bundles, so the pictures have real letters instead of the test font's
-/// boxes. The app bundles no Material icon font (the bug this walkthrough found): its icons are
-/// drawn as the boxes a phone would show, unless `--dart-define=WALK_ICONS_FROM_SDK=true` borrows
-/// the SDK's font.
+/// Loads the fonts the app bundles, and no other: the pictures have real letters instead of the
+/// test font's boxes, and an icon whose font the app doesn't bring is the box a phone would show
+/// (BUG-048).
 Future<void> loadFonts() async {
   final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<Object?>;
-  var hasIcons = false;
   for (final entry in manifest.cast<Map<String, Object?>>()) {
     final family = entry['family']! as String;
-    hasIcons = hasIcons || family == 'MaterialIcons';
     final loader = FontLoader(family);
     for (final font in (entry['fonts']! as List<Object?>).cast<Map<String, Object?>>()) {
       loader.addFont(rootBundle.load(font['asset']! as String));
     }
     await loader.load();
   }
-  if (hasIcons || !iconsFromSdk) return;
-  final sdk = Platform.environment['FLUTTER_ROOT']!;
-  final bytes = File('$sdk/bin/cache/artifacts/material_fonts/materialicons-regular.otf')
-      .readAsBytesSync();
-  await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(bytes)))).load();
 }
 
 /// Writes the manifest of this run next to the pictures.

@@ -216,7 +216,7 @@ const serviceAreaPreview = {
   isVerifiedProvider: true,
   verifiedAt: null,
   managementStatus: "MANAGED",
-  operationalStatus: "OPERATIONAL",
+  operationalStatus: "ACTIVE",
   ratingSummary: { avg: null, count: 0, histogram: [] },
   media: [],
   offersPreview: [],

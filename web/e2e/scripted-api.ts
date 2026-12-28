@@ -169,6 +169,19 @@ export async function enterCode(page: Page, code: string, labels = english) {
   await page.getByRole("button", { name: labels.verify }).click();
 }
 
+/**
+ * Signs in or accepts the terms with `act`, and waits until the call asked for before is counted,
+ * which only the page loaded after it does. The page under the sheet has the same address and shows
+ * the number too, so a check alone passes on that one. The dialer's link can stop "load".
+ */
+export async function untilCallCounted(page: Page, act: () => Promise<void>) {
+  const counted = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/v1/events/contact-click"),
+  );
+  await act();
+  await counted;
+}
+
 export const english = {
   mobile: "Mobile number",
   legal: /Terms of Use/,

@@ -48,7 +48,7 @@ function branch(overrides) {
     hours: { regular: everyDay, special: [], openNow: null, nextChange: null },
     isVerifiedProvider: true,
     managementStatus: "MANAGED",
-    operationalStatus: "OPERATIONAL",
+    operationalStatus: "ACTIVE",
     lastUpdatedAt: "2026-12-10T08:00:00Z",
     ...overrides,
   };
@@ -298,7 +298,7 @@ function providerCard(found, distanceKm) {
     isVerifiedProvider: true,
     managementStatus: "MANAGED",
     contactAccess: "SIGN_IN_REQUIRED",
-    operationalStatus: "OPERATIONAL",
+    operationalStatus: "ACTIVE",
   };
 }
 

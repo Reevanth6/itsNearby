@@ -71,14 +71,13 @@ withdraws a claim the Android journey needs.
 No phone is needed. From `mobile/`:
 
 ```bash
-flutter test tool/walkthrough/customer_walk_test.dart tool/walkthrough/provider_walk_test.dart \
-  --dart-define=WALK_ICONS_FROM_SDK=true --dart-define=WALK_FIX_STATUS=true
+flutter test tool/walkthrough/customer_walk_test.dart tool/walkthrough/provider_walk_test.dart
 cd ../web && node ../Docs/testing/workflows/tools/android-pictures.mjs
 ```
 
-The two `--dart-define`s are the corrections for BUG-048 and BUG-047. **Remove each when its bug is fixed**,
-and take the pictures again: a picture must show the app as it is. Without them the run draws the app as
-built (boxes for icons, and it stops at the first shop screen).
+A picture must show the app as it is: the run loads only the fonts the app brings, and changes nothing the API
+answers. If a fault stops the run, correct it with a `--dart-define` that is named beside the pictures, and take it
+out with the fix.
 
 ## Adding or changing a step
 

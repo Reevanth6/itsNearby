@@ -27,7 +27,7 @@ beforeEach(() => {
 describe("the reasons", () => {
   it("are about where a shop is, or where it goes, by its kind", () => {
     const reasonsOf = (locationType: "STOREFRONT" | "SERVICE_AREA_ONLY" | "HYBRID") =>
-      shopReasonsOf({ locationType, operationalStatus: "OPERATIONAL" });
+      shopReasonsOf({ locationType, operationalStatus: "ACTIVE" });
 
     expect(reasonsOf("STOREFRONT")).toEqual([
       "WRONG_PHONE",

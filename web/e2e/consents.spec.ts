@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { BRANCH_ID, BUSINESS_ID, pastTheWidth, signedInAs } from "./catalog-kit";
-import { ScriptedApi, signedIn } from "./scripted-api";
+import { ScriptedApi, signedIn, untilCallCounted } from "./scripted-api";
 import { expect, test, type Page } from "./watched";
 import { summaryItem } from "../src/components/admin/verification/fixtures";
 
@@ -118,7 +118,7 @@ test("a customer who is signed in accepts them to call, with no new code", async
   await expect.poll(() => api.callsTo("GET", `/v1/branches/${shopId}`).length).toBe(1);
 
   await page.getByRole("link", { name: "Sign in to call Sharma Hardware" }).click();
-  await accept(page);
+  await untilCallCounted(page, () => accept(page));
 
   const call = page.getByRole("link", { name: "Call Sharma Hardware" });
   await expect(call).toHaveAttribute("href", `tel:${PHONE}`);

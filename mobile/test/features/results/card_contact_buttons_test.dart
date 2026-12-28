@@ -84,6 +84,56 @@ void main() {
       expect(onlyClick(app), containsPair('resultKind', 'PROVIDER'));
     });
 
+    // Signing in reads the list again, which takes the card away before a real connection has
+    // answered for the branch (BUG-047).
+    for (final (label, uri) in [
+      ('Sign in to call', 'tel:+919845012345'),
+      ('Directions', 'geo:12.935,77.624?q=12.935,77.624'),
+    ]) {
+      testWidgets('signs in with "$label", and it opens though the list was read again meanwhile', (
+        tester,
+      ) async {
+        final app = await openResults(tester, card: const {'contactAccess': 'SIGN_IN_REQUIRED'});
+        final held = Completer<Object?>();
+        app.identity.answers['/v1/branches/$branchId'] = (_) => held.future;
+
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await app.signInFromSignInScreen();
+        await app.settle();
+        expect(app.searches, hasLength(2));
+        expect(opened, isEmpty);
+        held.complete(branchAnswer(changes: signedInChanges));
+        await app.settle();
+
+        expect(opened, [uri]);
+        expect(onlyClick(app), containsPair('rankPosition', 2));
+        expect(find.byType(BranchProfileScreen), findsNothing);
+      });
+    }
+
+    testWidgets('who searches again while the branch is read gets nothing opened (§9)', (
+      tester,
+    ) async {
+      final app = await openResults(tester, card: const {'contactAccess': 'SIGN_IN_REQUIRED'});
+      final held = Completer<Object?>();
+      app.identity.answers['/v1/branches/$branchId'] = (_) => held.future;
+
+      await tester.tap(find.text('Sign in to call'));
+      await tester.pumpAndSettle();
+      await app.signInFromSignInScreen();
+      await app.settle();
+      expect(app.identity.requestsTo('/v1/branches/$branchId'), hasLength(1));
+      await tester.tap(find.text('10 km'));
+      await app.settle();
+      held.complete(branchAnswer(changes: signedInChanges));
+      await app.settle();
+
+      expect(opened, isEmpty);
+      expect(app.identity.requestsTo(_clicks), isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
     testWidgets('who leaves the results while the branch is read gets nothing opened (§9)', (
       tester,
     ) async {

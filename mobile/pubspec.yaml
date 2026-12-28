@@ -38,6 +38,7 @@ dev_dependencies:
   image_picker_platform_interface: ^2.11.2
 
 flutter:
+  uses-material-design: true  # the icons' font (BUG-048)
   generate: true  # English + Kannada strings from lib/l10n/*.arb (D013)
   assets:
     - assets/brand/          # the logo, drawn by Docs/marketing/brand/render-icons.cjs

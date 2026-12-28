@@ -256,10 +256,20 @@ A lower number means the API didn't apply the newest files; check that it found 
   Done). `Docs/testing/workflows/tools/README.md` says how; `build-pages.mjs --check` fails when they disagree.
 - The scripts create accounts, suspend a business and delete an account. Run them only on their own stack
   (`tools/stack/compose.yml`: database on 55432, storage on 9100, API on 5190, web on 3210), never on the shared one.
-- The Android pictures are drawn with two corrections, `WALK_FIX_STATUS` (BUG-047) and `WALK_ICONS_FROM_SDK`
-  (BUG-048). Whoever fixes either bug removes its flag from `tools/README.md` and takes the app's pictures again.
+- When another session's walkthrough holds the ports, run a second one beside it: copies of `stack/compose.yml`, `env.sh` and
+  `cors.xml` with another project name and other ports, `WALK_SITE` and `WALK_API` for the scripts, and
+  `--dart-define=WALK_API=…` for the app (2026-12-28).
 - A guest's page is kept for 5 minutes (DEC-041): a script that changes a shop and then pictures it as a guest waits,
   or signs in. Staff codes: one use a code, one code every 30 seconds, and the staff session ends after 30 idle minutes.
+
+**The clients are tested with answers the API really gives** (BUG-047, BUG-066, 2026-12-28)
+- `backend/tests/fixtures/public-branch-answers.json` holds what `GET /v1/branches/{id}` answers a guest for three seeded
+  shops. `RecordedBranchAnswerTests` compares it with the API; the app's `recorded_branch_test.dart` and the web's
+  `recorded-branch.test.ts` read it. Never edit it by hand: when the answer changes, the backend test prints the new one.
+- The same two client tests hold the clients' own made-up shop (`branchAnswer`, `storefront`) to the recording's fields and words.
+- A phone keeps an old version of the app for months, so a status word the app doesn't know is reported and never takes the page
+  away (`_knownWord` in `public_branch_reader.dart`). `locationType` stays strict: what may be shown of an address rests on it (LOC-05).
+- A widget test draws no icon and misses none: `icon_font_test.dart` reads the bundle's `FontManifest.json` (BUG-048).
 
 **Both sides of a branch must be hit in one test project** (ST-040, 2026-12-13). `coverage.ps1` merges each
 project's Cobertura with ReportGenerator, and coverlet's Cobertura says only what share of a line's branches ran, not
@@ -967,6 +977,8 @@ scan, 2026-12-26)
 - `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-043's Call
   and Directions await it and go on only when it is true. For a `ConsentsMissingSession` it opens the consent step
   alone (`SignInScreen(isConsentsOnly: true)`); leaving it unfinished signs that session out, as in sign-in.
+  What goes on after it needs a `context` and `ref` that outlive the sign-in: the results read their list again then, so
+  a card's action runs in `CardContactRunner`, over the list (BUG-047, 2026-12-28).
 - Since ST-043 a signed-in user is `SignedInSession` or `ConsentsMissingSession` (ID-02.0, DEC-006): the second is a
   session whose required consents the API says are missing, found at start (`GET /v1/me/consents` after the
   refresh) or from any signed-in call's 403 `consent_required`. It shows the guest view (Sign in, no account

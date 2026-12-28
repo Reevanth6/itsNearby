@@ -19,7 +19,7 @@ const card = {
   managementStatus: "MANAGED",
   contactAccess: "SIGN_IN_REQUIRED",
   hasPhone: true,
-  operationalStatus: "OPERATIONAL",
+  operationalStatus: "ACTIVE",
 };
 
 /** Signed in before on this browser, with a saved Home that they searched from last. */

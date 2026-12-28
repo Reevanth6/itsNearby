@@ -34,7 +34,7 @@ export function storefront(overrides: Partial<PublicBranch> = {}): PublicBranch 
     },
     isVerifiedProvider: true,
     managementStatus: "MANAGED",
-    operationalStatus: "OPERATIONAL",
+    operationalStatus: "ACTIVE",
     lastUpdatedAt: "2026-12-10T08:00:00Z",
     offersPreview: [],
     ...overrides,

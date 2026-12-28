@@ -8,7 +8,7 @@ import { guestRead } from "@/lib/server-api";
 // (ContactActions).
 
 export type LocationType = "STOREFRONT" | "SERVICE_AREA_ONLY" | "HYBRID";
-export type OperationalStatus = "OPERATIONAL" | "TEMPORARILY_CLOSED" | "PERMANENTLY_CLOSED";
+export type OperationalStatus = "ACTIVE" | "TEMPORARILY_CLOSED" | "PERMANENTLY_CLOSED";
 export type LiveStatusValue = "AVAILABLE" | "BUSY" | "UNAVAILABLE";
 
 export type PublicContact = {
@@ -45,7 +45,7 @@ export type PublicBranch = {
   };
   liveStatus?: { status: LiveStatusValue; isCurrent: boolean; setAt: string; expiresAt: string };
   isVerifiedProvider: boolean;
-  managementStatus: "MANAGED" | "UNMANAGED";
+  managementStatus: "MANAGED" | "UNMANAGED" | "NEVER_MANAGED";
   operationalStatus: OperationalStatus;
   lastUpdatedAt: string;
   /** Up to 10 offer cards, checked by `publicOffersOf` before they are drawn (ST-066). */

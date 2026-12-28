@@ -15,9 +15,9 @@ enum LocationType with ApiNamed {
   final String apiName;
 }
 
-/// 01 §4.6, DEC-034: a closed business keeps its page.
+/// 01 §4.6, DEC-034: a closed business keeps its page. The API never shows a suspended one.
 enum OperationalStatus with ApiNamed {
-  operational('OPERATIONAL'),
+  active('ACTIVE'),
   temporarilyClosed('TEMPORARILY_CLOSED'),
   permanentlyClosed('PERMANENTLY_CLOSED');
 

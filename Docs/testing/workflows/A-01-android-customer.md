@@ -2,7 +2,7 @@
 
 # A-01 · Android: a customer
 
-The customer's path in the Android app. The pictures are drawn by the app's own code in Flutter's test engine at a phone's size, against the same API as the web journeys, with two labelled corrections for BUG-047 and BUG-048 (see the README). As built, the screens after the results don't open.
+The customer's path in the Android app. The pictures are drawn by the app's own code in Flutter's test engine at a phone's size, against the same API as the web journeys.
 
 - **Who:** A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call.
 - **Before:** W-01 to W-10 on the same data.
@@ -17,7 +17,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** Open the app.
 - **See:** Search box, the area chip ("Approximate area: … · Change" from the network), eight category tiles, "Sign in".
 - **Picture:** `a01-01-home`
-- **Known problems:** [UX-54](ux-review.md#ux-54), [BUG-048](../../delivery/bugs.md)
+- **Known problems:** [UX-54](ux-review.md#ux-54)
 
 <img src="img/android/a01-01-home.webp" width="300" alt="a01-01-home">
 
@@ -106,9 +106,8 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 11
 
 - **Do:** Press the product.
-- **See:** The product: price, stock, "Sold by", the shop's status, description. As built this screen says "We couldn't load this page."
+- **See:** The product: price, stock, "Sold by", the shop's status, description.
 - **Picture:** `a01-14-product`
-- **Known problems:** [BUG-047](../../delivery/bugs.md), [UX-22](ux-review.md#ux-22)
 
 <img src="img/android/a01-14-product.webp" width="300" alt="a01-14-product">
 
@@ -117,7 +116,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** Press the shop's name.
 - **See:** The shop: its status and address, products. The large title is the branch's name.
 - **Picture:** `a01-15-shop`
-- **Known problems:** [BUG-047](../../delivery/bugs.md), [BUG-053](../../delivery/bugs.md)
+- **Known problems:** [BUG-053](../../delivery/bugs.md)
 
 <img src="img/android/a01-15-shop.webp" width="300" alt="a01-15-shop">
 
@@ -176,7 +175,6 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** Open the shop.
 - **See:** "Call +91 98450 12345", WhatsApp, Directions.
 - **Picture:** `a01-25-shop-signed-in`
-- **Known problems:** [BUG-047](../../delivery/bugs.md)
 
 <img src="img/android/a01-25-shop-signed-in.webp" width="300" alt="a01-25-shop-signed-in">
 
@@ -221,7 +219,6 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** Press it.
 - **See:** "Provided by", with the area and no address.
 - **Picture:** `a01-31-service`
-- **Known problems:** [BUG-047](../../delivery/bugs.md)
 
 <img src="img/android/a01-31-service.webp" width="300" alt="a01-31-service">
 
@@ -247,7 +244,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** Press the PG.
 - **See:** "Rooms", "In Jayanagar 3rd Block. Call for the address."
 - **Picture:** `a01-34-pg-shop`
-- **Known problems:** [BUG-047](../../delivery/bugs.md), [BUG-053](../../delivery/bugs.md)
+- **Known problems:** [BUG-053](../../delivery/bugs.md)
 
 <img src="img/android/a01-34-pg-shop.webp" width="300" alt="a01-34-pg-shop">
 

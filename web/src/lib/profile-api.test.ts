@@ -50,7 +50,7 @@ describe("names in the page language", () => {
 
 describe("a closed business (01 §4.6)", () => {
   it.each([
-    ["OPERATIONAL", false],
+    ["ACTIVE", false],
     ["TEMPORARILY_CLOSED", true],
     ["PERMANENTLY_CLOSED", true],
   ] as const)("%s is closed: %s", (operationalStatus, expected) => {
