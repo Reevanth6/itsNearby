@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
-import '../../../core/look/hint_lines.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -99,7 +98,6 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
             decoration: InputDecoration(
               labelText: strings.mpSpecialNote,
               helperText: strings.mpSpecialNoteHint,
-              helperMaxLines: hintMaxLines,
               errorText: problemOf(SpecialField.note),
               errorMaxLines: 3,
             ),

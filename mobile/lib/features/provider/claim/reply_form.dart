@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
-import '../../../core/look/hint_lines.dart';
 import '../../../core/provider/evidence_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/utf16_length_limiting_formatter.dart';
@@ -80,7 +79,6 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
           decoration: InputDecoration(
             labelText: strings.mpClaimReply,
             helperText: strings.mpClaimReplyHint,
-            helperMaxLines: hintMaxLines,
             errorText: _hasTried && _isEmpty ? strings.mpClaimReplyRequired : null,
           ),
           // On a line of its own below: beside the hint it leaves no room for it in large
