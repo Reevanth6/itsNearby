@@ -56,7 +56,10 @@ export function PhoneChanges({ item }: { item: ContactItem }) {
               <tr key={index}>
                 <th scope="row">{when(change.occurredAt)}</th>
                 <td>
-                  {change.previousPhones.length === 0 ? NONE : change.previousPhones.join(", ")}
+                  {/* A change is recorded only when there was a number: none means blanked. */}
+                  {change.previousPhones.length === 0
+                    ? "No longer kept"
+                    : change.previousPhones.join(", ")}
                 </td>
                 <td>{labelOf(ACTOR_ROLE_LABELS, change.actorRole)}</td>
               </tr>

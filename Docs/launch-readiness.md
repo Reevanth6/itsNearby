@@ -1,4 +1,4 @@
-# Launch readiness tracker: R0 (public launch; no fixed date, DEC-071)
+# Launch readiness tracker: R0 (launch: 15 January 2027, DEC-102)
 
 **Rule (product owner, 2026-11-27):** itsNearby launches **only when every item below is `DONE` with evidence**, including legal/privacy sign-off. No item may be skipped or waived without a written decision by the product owner in `Docs/decision-log.md`.
 **Closed pilot first (DEC-071):** it may run in production before READY, on the conditions and the dates of

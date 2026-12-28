@@ -5,9 +5,9 @@ import { tp } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
 import { isConsentsFirst } from "@/lib/missing-consents";
 import type { ProviderRefusal } from "@/lib/provider-api";
+import { waitText } from "@/lib/wait-text";
 import { useProviderLocale } from "./ProviderLocale";
 import { SignInLink } from "./ProviderRefusalNotice";
-import { waitText } from "./wait-text";
 
 // Why a provider save did nothing (ST-053 slice b; design §12 common states): the profile and the
 // operational status say it the same way. Typed values stay in the form (M5).

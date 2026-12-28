@@ -12,8 +12,8 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 18 | 2 | 23 |
-| S4 cosmetic | 10 | 0 | 5 |
+| S3 minor | 16 | 4 | 23 |
+| S4 cosmetic | 10 | 1 | 5 |
 
 ## Lifecycle
 
@@ -39,9 +39,10 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
 | BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
+| BUG-067 | "Your data": a refused download reads "Try again in {seconds} s.", the braces shown | S4 | FIXED | ST-115 | UX copy, 02 §1.4 | 2026-12-28, by reading (developer, while fixing BUG-064) | `fix/bug-064-065-public-link` | `web/src/components/account/YourData.test.tsx` ("why a file can't be fetched") | |
 | BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
-| BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | NEW | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | | | |
-| BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | NEW | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | | | |
+| BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | FIXED | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | `fix/bug-064-065-public-link` | `IntegrationTests/ContactHistoryRetentionTests` | |
+| BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | FIXED | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | `fix/bug-064-065-public-link` | `SignInForm.phone.test.tsx`, `YourData.code.test.tsx`; `mobile/test/features/account/phone_step_test.dart` | |
 | BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -166,9 +167,22 @@ Severity: S3        Status: FIXED        Story: ST-042, ST-066
 - **Fix:** only `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED` close a business, as in the API's `ProfileBuilder.IsClosed`.
 - **Found:** 2026-12-28, while fixing BUG-047
 
+### BUG-067: A refused download shows the braces of its message
+
+Severity: S4        Status: FIXED        Story: ST-115
+
+- **IDs violated:** UX copy, 02 §1.4 (errors)
+- **Role / language / client:** a signed-in person / en / web
+- **Steps:** 1. Ask for your data file. 2. Press "Download" until the API refuses with 429.
+- **Expected:** "Too many attempts. Try again in 42 s."
+- **Actual:** "Too many attempts. Try again in {seconds} s.": the page took the sign-in's message and didn't fill it in.
+- **Found:** 2026-12-28, by reading, while fixing BUG-064
+- **Fix:** branch `fix/bug-064-065-public-link`: the download's box shows the notice with its values, as the sheet that asks for a code does.
+- **Regression test:** `web/src/components/account/YourData.test.tsx`, the rows of "why a file can't be fetched"
+
 ### BUG-065: A shop's earlier phone numbers are kept with no end date
 
-Severity: S3        Status: NEW        Story: ST-051
+Severity: S3        Status: FIXED        Story: ST-051
 
 - **IDs violated:** 05 §4 (each kind of personal data has an end date); security review ST-051 S-19: 90 days, "before launch"
 - **Steps:** Change a branch's phone number. Read `provider.branch_contact_changes.previous_phones` 90 days later.
@@ -176,10 +190,13 @@ Severity: S3        Status: NEW        Story: ST-051
 - **Actual:** Only an account's deletion or an archived branch empties them (`OwnerDataScrub.cs`); no job does it by age. The review asked for it
   before the launch, and it stood in the developer notes only: no story has it.
 - **Found:** 2026-12-28, by reading (the evidence of ST-051)
+- **Fix:** branch `fix/bug-064-065-public-link`: migration 0082 and the worker's daily `ContactHistoryRetentionJob` (90 days, DEC-102), not while staff
+  have the branch's phone changes to check. The change's row stays: the phone rule counts it.
+- **Regression test:** `IntegrationTests/ContactHistoryRetentionTests`
 
 ### BUG-064: When sending codes is paused, the web says "Try again shortly"
 
-Severity: S3        Status: NEW        Story: ST-013, ST-014
+Severity: S3        Status: FIXED        Story: ST-013, ST-014
 
 - **IDs violated:** DEC-005 (owner: "The client shows 'SMS isn't working right now, try again later'"; a 503 with `Retry-After` means paused)
 - **Role / language / client:** guest / en / web; Android by reading
@@ -189,6 +206,10 @@ Severity: S3        Status: NEW        Story: ST-013, ST-014
   the person tries again and again for a quarter of an hour. `explain` in `sign-in-errors.ts` drops the wait. The words need the owner's yes:
   codes now go by WhatsApp, not by SMS.
 - **Found:** 2026-12-28, main c0fe1688 on a stack of its own
+- **Fix:** branch `fix/bug-064-065-public-link`, web and Android: "We can't send codes right now. Try again in 15 minutes." (DEC-102), with the button
+  held until then, at most a day. Typing another number ends the wait. The same where "Your data" asks for a code.
+- **Regression tests:** web `SignInForm.phone.test.tsx` and `YourData.code.test.tsx`; app `phone_step_test.dart` and
+  `sign_in_notice_test.dart`
 
 ### BUG-037: When the database hangs, the readiness check asks it one more question each second
 

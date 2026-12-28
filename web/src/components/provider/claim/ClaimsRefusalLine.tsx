@@ -7,11 +7,11 @@ import type { ClaimsRefusal } from "@/lib/claims-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { t } from "@/lib/i18n";
 import { isConsentsFirst } from "@/lib/missing-consents";
+import { waitText } from "@/lib/wait-text";
 import { PROVIDER_HOME_PATH } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { SupportLink } from "../ProviderParts";
 import { SignInLink } from "../ProviderRefusalNotice";
-import { waitText } from "../wait-text";
 
 // Why a claim action or an onboarding step did nothing (ST-053 slice f; design §12, UX U44):
 // each refusal code has its line. What was typed stays in the form (M5).
