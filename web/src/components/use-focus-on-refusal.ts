@@ -33,7 +33,10 @@ function readOut(form: HTMLElement, field: Element): () => void {
     .map((message) => message.textContent)
     .join(" ");
   form.append(line);
-  const remove = () => line.remove();
-  field.addEventListener("input", remove, { once: true });
+  const remove = () => {
+    line.remove();
+    field.removeEventListener("input", remove);
+  };
+  field.addEventListener("input", remove);
   return remove;
 }

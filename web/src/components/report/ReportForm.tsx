@@ -69,6 +69,10 @@ export function ReportForm(props: ReportFormProps) {
     else setRefusal(refusalText(locale, answer));
   }
 
+  const wrong = {
+    "aria-invalid": problems.reason !== undefined,
+    "aria-describedby": problems.reason && "report-problem",
+  };
   return (
     <form ref={form} onSubmit={submit} noValidate className="report-form">
       <h1 id="report-title">{t(locale, "report.title")}</h1>
@@ -85,8 +89,7 @@ export function ReportForm(props: ReportFormProps) {
                 value={choice.reason}
                 checked={reason === choice.reason}
                 onChange={() => setReason(choice.reason)}
-                aria-describedby={problems.reason && "report-problem"}
-                {...{ "aria-invalid": problems.reason !== undefined }}
+                {...wrong}
               />
               {choice.label}
             </label>

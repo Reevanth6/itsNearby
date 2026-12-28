@@ -63,8 +63,9 @@ type Attempt = { row: NewSpecialHours; report: AddReport };
 export function SpecialAddForm(props: Props) {
   const { locale } = useProviderLocale();
   const [values, setValues] = useState<SpecialValues>(emptySpecial(CLOSED));
-  const { form, problems, check, refuseSent } = useFieldProblems(values, (typed): SpecialProblems =>
-    specialProblems(typed, props.today),
+  const { form, problems, check, refuseUnseen } = useFieldProblems(
+    values,
+    (typed): SpecialProblems => specialProblems(typed, props.today),
   );
   const [isForOthers, setIsForOthers] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
@@ -89,7 +90,7 @@ export function SpecialAddForm(props: Props) {
     const { report, first } = outcome.value;
     setAttempt({ row, report });
     if (first?.status === "invalid" && targets[0]?.id === props.current.id) {
-      refuseSent(fieldProblemsOf(first.fields));
+      refuseUnseen(fieldProblemsOf(first.fields));
     } else if (report.every((entry) => entry.result === "added")) {
       setValues(emptySpecial(values.kind));
     }

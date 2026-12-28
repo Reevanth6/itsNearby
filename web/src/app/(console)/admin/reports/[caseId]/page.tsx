@@ -249,6 +249,10 @@ function Actions({ report, pagePath, onDone, onReload }: CaseProps) {
     void send(() => decideReport(report.summary, { outcome, note }), "The report is closed.");
   }
 
+  const wrong = {
+    "aria-invalid": problems.outcome !== undefined,
+    "aria-describedby": problems.outcome && "decision-problem",
+  };
   return (
     <form ref={form} onSubmit={submit} noValidate aria-labelledby="decision-title">
       <h2 id="decision-title">Your decision</h2>
@@ -262,8 +266,7 @@ function Actions({ report, pagePath, onDone, onReload }: CaseProps) {
               value={option}
               checked={outcome === option}
               onChange={() => setOutcome(option)}
-              aria-describedby={problems.outcome && "decision-problem"}
-              {...{ "aria-invalid": problems.outcome !== undefined }}
+              {...wrong}
             />
             {OUTCOME_LABELS[option]}
           </label>

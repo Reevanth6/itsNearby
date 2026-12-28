@@ -115,7 +115,7 @@ export function BasicsStep({ form, onChange, onBack, onCreated, onClaim }: Props
     if (outcome.status === "found")
       onCreated({ businessId: outcome.value.id, name: outcome.value.displayName });
     else {
-      if (outcome.status === "invalid") fields.refuseSent(codesOf(outcome.fields));
+      if (outcome.status === "invalid") fields.refuseUnseen(codesOf(outcome.fields));
       setAnswer(outcome);
     }
   };

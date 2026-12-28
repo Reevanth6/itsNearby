@@ -60,7 +60,7 @@ export function useProfileForm(): ProfileForm {
       if (outcome.status !== "found") {
         setRefusal(outcome);
         if (outcome.status === "invalid")
-          setRefused({ isFromApi: true, problems: codesOf(outcome.fields), values });
+          setRefused({ canRecheck: false, problems: codesOf(outcome.fields), values });
         return;
       }
       // A sent field takes the stored value; an edit that wasn't sent (a withdrawal sends only the

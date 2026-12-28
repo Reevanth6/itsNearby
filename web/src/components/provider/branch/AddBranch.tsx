@@ -96,7 +96,7 @@ function NewBranchForm({ businessId, primaryCategoryId }: NewBranchProps) {
   const kind = hasPublicPoint(locationType) ? "shop" : "private";
   const address = addresses[kind];
   const setAddress = (next: AddressValues) => setAddresses((all) => ({ ...all, [kind]: next }));
-  const { form, problems, check, refuseSent } = useFieldProblems(
+  const { form, problems, check, refuseUnseen } = useFieldProblems(
     { ...names, ...address },
     (typed) => ({ ...nameProblems(typed, locale), ...addressProblems(typed, kind, locale) }),
   );
@@ -124,7 +124,7 @@ function NewBranchForm({ businessId, primaryCategoryId }: NewBranchProps) {
     if (outcome.status === "found") {
       router.push(branchPath(businessId, outcome.value.id));
     } else if (outcome.status === "invalid" && outcome.fields.length > 0) {
-      refuseSent(serverProblems(outcome.fields, locale));
+      refuseUnseen(serverProblems(outcome.fields, locale));
     } else if (!hasPublicPoint(locationType)) {
       // A shop's refusal is said by its location part, beside its button.
       setRefusal(outcome);

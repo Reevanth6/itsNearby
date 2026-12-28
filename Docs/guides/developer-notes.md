@@ -1216,9 +1216,10 @@ Remove a story's section once its items are done.
   that the column must be `minmax(0, 1fr)`, or a select's longest option widens the page.
 - **A form's messages are `useFieldProblems`, `FormField` and `FieldError`** (`web/src/components`; BUG-050, 2026-12-29).
   The form gives its values and one pure function from them to `{field: message}`; `check()` on a press answers whether
-  to send, and `refuseSent()` takes what the API said. After a refused press a message shows only for the fields that
-  press refused: it says what is wrong now and goes when the field is right. A field that turns wrong later stays quiet
-  until the next press. What only the API can tell (a phone number in a name) goes when the field is edited.
+  to send, and `refuseUnseen()` takes what that function can't see in the values: what the API said (a phone number in a
+  name), or a half-typed date, whose value is empty. After a refused press a message shows only for the fields that
+  press refused: it says what is wrong now and goes when the field is right, an unseen one when the field is edited. A
+  field that turns wrong later stays quiet until the next press.
   - The focus goes to the first `aria-invalid` field, so a message needs no `role="alert"`; when the focus was there
     already (Enter in the box) `useFocusOnRefusal` reads the message out. `isAlert` is for a message that comes
     without the focus: the API's answer about a code or a number, the filters' price.

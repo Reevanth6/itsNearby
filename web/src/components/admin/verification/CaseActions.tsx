@@ -106,7 +106,10 @@ export function LinkForm({ draftName, candidates, isSending, onLink }: LinkProps
     onLink({ businessId, note });
   }
 
-  const isListingMissing = problems.listing !== undefined;
+  const wrong = {
+    "aria-invalid": problems.listing !== undefined,
+    "aria-describedby": problems.listing && `${ids}-listing-error`,
+  };
   return (
     <form ref={form} onSubmit={submit} aria-labelledby={`${ids}-heading`}>
       <h2 id={`${ids}-heading`}>Link to an existing listing</h2>
@@ -120,8 +123,7 @@ export function LinkForm({ draftName, candidates, isSending, onLink }: LinkProps
               value={candidate.businessId}
               checked={businessId === candidate.businessId}
               disabled={!candidate.claimable}
-              aria-describedby={isListingMissing ? `${ids}-listing-error` : undefined}
-              {...{ "aria-invalid": isListingMissing }}
+              {...wrong}
               onChange={() => {
                 setBusinessId(candidate.businessId);
                 setIsConfirming(false);

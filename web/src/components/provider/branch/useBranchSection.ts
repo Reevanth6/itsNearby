@@ -10,9 +10,8 @@ import type { BranchWrites } from "./useBranchWrites";
 
 // One section of a branch's details (ST-053 c1, c2; design §33.3, §33.10 item 4): what was typed
 // over the saved values, its problems as they stand (BUG-050), why its save did nothing, and
-// whether it was saved. A
-// reload after someone else's change replaces a section nobody is editing and flags one that is
-// (architect m8), which keeps what was typed (§14).
+// whether it was saved. A reload after someone else's change replaces a section nobody is editing
+// and flags one that is (architect m8), which keeps what was typed (§14).
 
 type Options<V, A> = {
   section: string;
@@ -43,7 +42,7 @@ export function useBranchSection<V extends object, A = ProviderBranch>(options: 
     if (draft !== null) setIsStale(true);
   }
   const values = draft ?? options.saved;
-  const { form, problems, check, refuseSent } = useFieldProblems(values, options.problemsOf);
+  const { form, problems, check, refuseUnseen } = useFieldProblems(values, options.problemsOf);
 
   const change = (next: V) => {
     setIsSaved(false);
@@ -63,7 +62,7 @@ export function useBranchSection<V extends object, A = ProviderBranch>(options: 
       setIsStale(false);
       setIsSaved(true);
     } else if (outcome.status === "invalid" && outcome.fields.length > 0) {
-      refuseSent(serverProblems(outcome.fields, locale));
+      refuseUnseen(serverProblems(outcome.fields, locale));
     } else {
       setRefusal(outcome);
     }

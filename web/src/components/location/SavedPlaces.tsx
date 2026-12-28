@@ -86,7 +86,7 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
     typed.label === "OTHER" && typed.name.trim() === ""
       ? { name: t(locale, "location.nameRequired") }
       : {};
-  const { form, problems, check, refuseSent } = useFieldProblems({ label, name }, problemsOf);
+  const { form, problems, check, refuseUnseen } = useFieldProblems({ label, name }, problemsOf);
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -109,7 +109,7 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
     // A name is there: `check` asked for it.
     if (problem !== null) {
       const text = format(t(locale, "location.nameTaken"), { name: name.trim() });
-      return refuseSent({ name: text });
+      return refuseUnseen({ name: text });
     }
     const text = format(t(locale, "location.savedPlace"), { name: placeName(locale, naming) });
     setMessage({ text, isProblem: false });

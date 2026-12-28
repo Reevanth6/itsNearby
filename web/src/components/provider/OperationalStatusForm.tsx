@@ -130,7 +130,7 @@ function StatusChoice({ business, current, onSaving, onSaved }: ChoiceProps) {
   const [reopensOn, setReopensOn] = useState(business.reopensOn ?? "");
   const dateInput = useRef<HTMLInputElement>(null);
   const fields = useFieldProblems({ status: choice, reopensOn }, problemsOf);
-  const refuseDate = () => fields.refuseSent(DATE_PROBLEM);
+  const refuseDate = () => fields.refuseUnseen(DATE_PROBLEM);
   const state = useStatusSave(business, { onSaving, onSaved, onDateRefused: refuseDate });
   const [isConfirming, setIsConfirming] = useState(false);
   const pick = (next: Choice) => {

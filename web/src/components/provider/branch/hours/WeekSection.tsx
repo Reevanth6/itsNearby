@@ -91,8 +91,8 @@ export function WeekSection(props: Props) {
     setCopied({ label, before: week });
     change(copyDay(week, MONDAY, to));
   };
-  const refuse = (found: WeekProblems, isFromApi: boolean, otherwise: boolean) => {
-    setRefused({ isFromApi, problems: found, values: week });
+  const refuse = (found: WeekProblems, canRecheck: boolean, otherwise: boolean) => {
+    setRefused({ canRecheck, problems: found, values: week });
     setIsOtherwise(otherwise);
     setRefusals((count) => count + 1);
   };
@@ -100,7 +100,7 @@ export function WeekSection(props: Props) {
     setIsSaved(false);
     setRefusal(null);
     const found = weekProblems(week);
-    if (Object.keys(found).length > 0) return refuse(found, false, false);
+    if (Object.keys(found).length > 0) return refuse(found, true, false);
     setRefused(null);
     setIsOtherwise(false);
     const body = hoursBody(week, kind, props.saved);
@@ -124,7 +124,7 @@ export function WeekSection(props: Props) {
       setIsSaved(true);
     } else if (outcome.status === "invalid" && outcome.fields.length > 0) {
       const mapped = apiProblems(outcome.fields, body.origins);
-      refuse(mapped.ranges, true, mapped.isOtherwise);
+      refuse(mapped.ranges, false, mapped.isOtherwise);
     } else {
       setRefusal(outcome);
     }

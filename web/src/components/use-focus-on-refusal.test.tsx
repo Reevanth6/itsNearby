@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FieldError } from "./FieldError";
 import { useFocusOnRefusal } from "./use-focus-on-refusal";
 
@@ -56,6 +56,22 @@ describe("useFocusOnRefusal", () => {
 
     fireEvent.input(town(), { target: { value: "M" } });
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves nothing listening on the field, however often the press is refused (CS-41)", () => {
+    const { unmount } = render(<PlaceForm />);
+    act(() => town().focus());
+    const listening = new Set<unknown>();
+    const field = town();
+    vi.spyOn(field, "addEventListener").mockImplementation((_, heard) => listening.add(heard));
+    vi.spyOn(field, "removeEventListener").mockImplementation((_, heard) => {
+      listening.delete(heard);
+    });
+    send();
+    send();
+    expect(listening.size).toBe(1);
+    unmount();
+    expect(listening.size).toBe(0);
   });
 
   it("reads a group's message out for its first choice", () => {

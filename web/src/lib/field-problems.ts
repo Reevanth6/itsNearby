@@ -14,9 +14,12 @@ export function codesOf(fields: readonly FieldProblem[]): FieldProblems {
   return codes;
 }
 
-/** A refused press: what was wrong, what the form held, and whether the API said it. */
+/**
+ * A refused press: what was wrong, what the form held, and whether the form's own check finds
+ * these problems in the values again. It can't find what the API said, or a half-typed date.
+ */
 export type Refusal<V extends object, P = string> = {
-  isFromApi: boolean;
+  canRecheck: boolean;
   problems: FieldProblems<P>;
   values: V;
 };
@@ -39,7 +42,7 @@ export function problemsNow<V extends object, P = string>(
   const now = problemsOf(values);
   for (const [field, said] of Object.entries(refusal.problems)) {
     const isUntouched = read(values, field) === read(refusal.values, field);
-    const problem = now[field] ?? (refusal.isFromApi && isUntouched ? said : undefined);
+    const problem = now[field] ?? (!refusal.canRecheck && isUntouched ? said : undefined);
     if (problem !== undefined) still[field] = problem;
   }
   return still;

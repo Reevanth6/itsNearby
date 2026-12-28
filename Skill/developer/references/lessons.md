@@ -843,10 +843,11 @@ developer got wrong, and the check that would have caught it.
   signed-in person between the click and the send and sees nothing sent. *(security review of ST-053 slice f,
   S-48, 2026-12-20: only the upload chain had the guard, so a create during a token refresh could land in another
   person's account)*
-- **A fallback path frees what it adds, like the main path.** Check: for each `addEventListener` in a polyfill or
-  fallback branch, a test spies `removeEventListener` on a long-lived target and sees it called once the result
-  settles. *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20: `firstSignal`'s fallback left one
-  listener per call on the page's signal)*
+- **Every path frees what it adds, a fallback and an effect's cleanup too.** Check: `git diff | grep addEventListener`;
+  for each hit a test spies `addEventListener` and `removeEventListener` on the target and finds nothing left once the
+  result settles or the component goes. `{ once: true }` frees it only if the event comes. *(architect hook review of
+  ST-053 slice f 5d777f1f, 2026-12-20: `firstSignal`'s fallback left one listener per call on the page's signal; again,
+  architect hook on BUG-050 fbd47c9f, 2026-12-29: `readOut`'s cleanup took its line away and left the listener)*
 - **A dialog closes on success, not on any ending.** Check: for each `.then(() => close())` after an action, a
   test makes the action refuse and sees the dialog still open, with the refusal inside it. *(architect hook
   review of ST-053 slice f 5d777f1f, 2026-12-20: the withdraw sheet closed on a refusal, leaving the line behind
@@ -1857,6 +1858,9 @@ developer got wrong, and the check that would have caught it.
   person's own) needs the message under each. *(same review, F-7 and F-8: "ಸಂಖ್ಯೆ" alone reads as a phone number, and
   "Choose the locality" stood under "Search for an area"; the fix then asked a home for its shop number, found by looking
   at picture w04-12)*
+- **A flag is named for what the code does with it, not for who sets it first.** Check: read each caller's value against the
+  flag's name; a caller for whom the name is untrue means the name is wrong. *(architect hook on BUG-050 fbd47c9f,
+  2026-12-29: a half-typed date, found by the page, was sent as `isFromApi: true`; it is `canRecheck: false` now)*
 - **A test that measures a page names what is wrong, also when a part it measures from is missing.** Check: take one label and one
   hint out of the page and read what the test says; a `TypeError` from inside `page.evaluate` names no field. *(architect hook on
   BUG-049, 2026-12-29: `labels![0]!` and `getElementById(id)!` in the layout test)*
