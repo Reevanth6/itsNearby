@@ -189,6 +189,20 @@ public sealed class SearchRankingTests
     }
 
     [Fact]
+    public void A_complete_listing_comes_before_an_empty_equal_but_never_before_a_clearly_better_match()
+    {
+        // ST-119: at the launch weights completeness moves a listing by at most 0.05 of the score.
+        var complete = Offer(Guid.CreateVersion7(), matchScore: 0.8) with { QualityScore = 1 };
+        var empty = Offer(Guid.CreateVersion7(), matchScore: 0.8) with { QualityScore = 0 };
+        var betterMatch = Offer(Guid.CreateVersion7(), matchScore: 1) with { QualityScore = 0 };
+
+        var ranked = ranker.Rank([empty, complete, betterMatch], Context());
+
+        Assert.Equal([betterMatch.Id, complete.Id, empty.Id], ranked.Select(result => result.Candidate.Id));
+        Assert.Equal(0.05, ranked[1].Score - ranked[2].Score, 9);
+    }
+
+    [Fact]
     public void Without_a_prior_an_unrated_document_takes_the_prior_mean()
     {
         var noPrior = new SearchRanker(Options(change => change.Signals.RatingPriorCount = 0));

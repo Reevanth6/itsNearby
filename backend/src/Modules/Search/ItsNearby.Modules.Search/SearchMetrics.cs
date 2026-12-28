@@ -11,6 +11,8 @@ namespace ItsNearby.Modules.Search;
 /// count, a searched name, an interpretation sample, the recents of suggestions);</item>
 /// <item><c>search_probe_fallbacks_total</c>: the radius probe ran out of time (07 SR-7);</item>
 /// <item><c>search_refused_total</c>: a search answered 503 as too busy (DEC-025 item 2);</item>
+/// <item><c>search_interpretation_failures_total</c>: a search whose words could not be read, answered with a plain
+/// keyword search (07 SR-7);</item>
 /// <item><c>search_exact_model_total{outcome, keys}</c>: a search that looked up its brand and model (07 SR-4, ST-060
 /// design §23.14 item 8), <c>hit</c> when its answer holds one of those offers, by how many keys it looked up.</item>
 /// </list>
@@ -22,6 +24,7 @@ public sealed class SearchMetrics : IStartsAtZero
     public const string BestEffortSkipped = "search_best_effort_skipped_total";
     public const string ProbeFallbacks = "search_probe_fallbacks_total";
     public const string Refused = "search_refused_total";
+    public const string InterpretationFailures = "search_interpretation_failures_total";
     public const string ExactModels = "search_exact_model_total";
     public const string WorkTag = "work";
     public const string OutcomeTag = "outcome";
@@ -37,6 +40,7 @@ public sealed class SearchMetrics : IStartsAtZero
     private readonly Counter<long> _skipped;
     private readonly Counter<long> _probeFallbacks;
     private readonly Counter<long> _refused;
+    private readonly Counter<long> _interpretationFailures;
     private readonly Counter<long> _exactModels;
 
     public SearchMetrics(IMeterFactory meters)
@@ -48,6 +52,8 @@ public sealed class SearchMetrics : IStartsAtZero
             "Searches whose radius probe ran out of time and fell back to a fixed radius (07 SR-7).");
         _refused = meter.CreateCounter<long>(Refused, "{search}",
             "Searches refused as too busy (DEC-025).");
+        _interpretationFailures = meter.CreateCounter<long>(InterpretationFailures, "{search}",
+            "Searches whose words could not be read, answered with a plain keyword search (07 SR-7).");
         _exactModels = meter.CreateCounter<long>(ExactModels, "{search}",
             "Searches that looked up a brand and model, by whether their answer holds one (07 SR-4).");
     }
@@ -57,6 +63,7 @@ public sealed class SearchMetrics : IStartsAtZero
         foreach (var work in BestEffortWork.All) _skipped.Add(0, MetricTags.Of(WorkTag, work));
         _probeFallbacks.Add(0);
         _refused.Add(0);
+        _interpretationFailures.Add(0);
         foreach (var outcome in new[] { Hit, Miss })
         {
             foreach (var keys in KeyCounts)
@@ -69,6 +76,8 @@ public sealed class SearchMetrics : IStartsAtZero
     public void RecordProbeFallback() => _probeFallbacks.Add(1);
 
     public void RecordRefused() => _refused.Add(1);
+
+    public void RecordUnreadQuery() => _interpretationFailures.Add(1);
 
     /// <summary>
     /// A search that ran the exact-model path, with at least one key (no key means the path didn't run).

@@ -26,7 +26,8 @@ public sealed class PublicOfferViewTests(PostgresFixture database) : OfferApiTes
             "management_status", "management_changed_at", "rental_status", "rental_available_from",
             "rental_confirmed_at"
         ], columns);
-        Assert.Equal("management_changed_at", (await ColumnsAsync("provider", "v_public_branches"))[^1]);
+        // The branch view's own allowlist is ProviderSchemaTests'.
+        Assert.Contains("management_changed_at", await ColumnsAsync("provider", "v_public_branches"));
     }
 
     [Fact]

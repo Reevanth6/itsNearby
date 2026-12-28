@@ -365,6 +365,7 @@ is queried as `dead_letter_count_total`. Labels never hold an id.
 | `otp_sends_total{result,channel}`, `otp_verifies_total{result,channel}` | counter | API | verify result is `verified` or the error code |
 | `search_best_effort_skipped_total{work}` | counter | API | ST-033 |
 | `search_probe_fallbacks_total`, `search_refused_total` | counter | API | ST-084 |
+| `search_interpretation_failures_total` | counter | API | ST-119 |
 | `taxonomy_snapshot_age_seconds` | gauge | API | per process |
 | `grievance_contact_reveals_refused_total` | counter | API | staff id stays in the log |
 | `readiness_checks_pending` | gauge | API | above 0 for long means readiness is stuck at `starting` |

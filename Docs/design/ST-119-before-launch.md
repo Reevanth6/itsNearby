@@ -1,0 +1,92 @@
+# ST-119: what the tested stories still miss, before the launch
+
+Design, 2026-12-28. Scope: DEC-102, DEC-104. Launch: 15 January 2027. The owner approved the drawings (§3)
+and the rule on reports (§2.3) on 2026-12-28. Each slice is one PR.
+
+## 1. Slices
+
+| Slice | What | From | Needs |
+|---|---|---|---|
+| s1 | A plain keyword search when reading the words fails; how complete a listing is, in the ranking | ST-032 | relevance check |
+| s2 | Open serious reports, in the ranking | ST-032, ST-071 | speed run; security review |
+| s3 | Finding a double by its address | ST-050 | security review (S-3 of ST-050) |
+| s4 | "Nearby" on the home; removing one recent search; the place shown while typing | ST-033 | drawings 1 to 3; speed run |
+| s5 | The nearest area for a place outside Bengaluru; "Confirm your shop location" | ST-024, ST-051 | drawings 4 and 6 |
+| s6 | A category page's further shops, and its questions | ST-042 | drawing 5 |
+| s7 | A claimant's private draft of an existing listing | ST-050 | a look at what is built; a drawing if a screen is new |
+
+## 2. Without a drawing
+
+### 2.1 When reading the words fails (07 SR-7)
+
+`SearchService.SearchAsync` calls `QueryInterpreter.Interpret` and an exception there is a 500 today.
+
+- `QueryReader` calls the interpreter; a test replaces it to make it fail. The reading is pure and in memory, so no
+  cancellation passes through it.
+- On an exception: count it (`search_interpretation_failures_total`, with an alert), log its type and stack but not its
+  message, which may repeat the person's words (ARC-09.1), and search the text as plain keywords: no category, place,
+  brand or rental, and nothing offered.
+- The plain words use none of the interpreter's parts, which may be what failed, except the list of place markers: a
+  required "near" would make every document miss.
+- With no origin but the place in the words, the answer is the usual `400` "choose an area".
+- Suggestions already hide on a failure (SCR-MC-04).
+
+### 2.2 How complete a listing is (01 §3.6, f_quality)
+
+`quality_score` exists and is 0 on every real document. Weight 0.10, half of it the rating (`RatingShare` 0.5), so a
+complete listing gains at most 0.05 over an empty one: it decides between near equals, never against a better match.
+
+Only what an owner may leave out counts. Publishing already needs a phone and a place, so those tell no two listings
+apart; photos don't exist yet.
+
+| Document | One share each |
+|---|---|
+| Branch | a description; weekly hours; an exact place (GPS at the shop, or a service area; not a place found from the typed address) |
+| Item | a description; a brand, model or other detail; a price (not "on quote") |
+
+- One pure function (`ListingCompleteness`), from what the document sources read. `v_public_branches` gains `has_hours` at
+  its end (migration 0083, additive).
+- An item's score holds nothing of its shop: else every change of the shop's hours would rewrite all its items.
+- A change of hours, place or profile already sends `BranchUpdated`, and a change of an item `OfferingChanged`, so a score
+  follows its facts.
+- A document keeps 0 until it is indexed again. Nothing is deployed yet, so only a local database needs a rebuild.
+- No plan, payment or entitlement is read (D010, `SearchContractTests`).
+
+### 2.3 Open serious reports (01 §3.6, f_trust; RPT-02.1; DEC-104)
+
+A report is a claim, not a fact, and a rival can send one. So:
+
+- Only "suspicious or fraud" counts, only from **3 different people** (RPT-02.1's N), and only while the case is open.
+- It lowers f_trust from "verified" to "managed" (1.0 to 0.5: at most 0.075 of the score). It never hides a listing.
+- It ends when staff decide, or when the time staff have to decide has passed (`staff_due_at`: 24 hours after the first
+  report of a possible fraud), whichever is first: staff being late must not punish a shop.
+- Staff who are sure already have a stronger tool, suspending the business (ST-081).
+- Nobody outside is told: no field of an answer says that a listing is under report, and the owner isn't told by it.
+
+### 2.4 A double by its address (PROV-01.1)
+
+`DuplicateFinder` matches a public phone, or a name at least 0.6 alike within 200 m. Add: the same locality and an
+address whose words are mostly the same, with a name at least 0.4 alike.
+
+- Address alone never matches: two shops share a building.
+- Compared by words (lower case, no punctuation, "no", "road"/"rd", "cross", "main" kept as words), not by letters.
+- The answer stays as it is: never an address, and never which signal matched (ST-050 security S-3).
+
+## 3. With a drawing
+
+Pictures: outside the repository, on real pages of the product. The owner approved them on 2026-12-28 (DEC-104).
+
+1. **Home, "Nearby"** (ENG-01, SCR-MC-03): up to 10 verified shops near the chosen place in a row that scrolls sideways,
+   between the recent searches and the categories. Ordered as the search orders them, never by plan. With none:
+   "We're still adding verified businesses near {locality}. Search to see more listings." Nothing before a place is
+   chosen, or when the answer fails.
+2. **One recent search** (SCR-MC-03): an × on each, 48 px to touch; the focus goes to the next one.
+3. **While typing** (SRCH-03.1): "In {place} · Use my location instead" under the box, outside the list, so that a
+   screen reader's list holds suggestions only.
+4. **Outside Bengaluru** (LOC-01.6): "The nearest area we serve is {area}, about {km} km away" and "Search near {area}".
+   Only a town or a suburb is named: measured from Hosur, the nearest place of any kind is a hamlet (Billapura, 11.5 km),
+   and the nearest town is Sarjapura (13.9 km). Only within 50 km, the widest search: Mysuru's nearest is 109 km away.
+5. **Category pages** (02 §7): "Previous", "Page 2", "Next" as links with `?page=`, each page canonical to itself; four
+   questions with answers that are true today, the same text as the page's structured data.
+6. **"Confirm your shop location"** (ADR-13 safeguard 3): a row in the owner's list for each published branch whose place
+   came from its typed address, opening that branch's location part.

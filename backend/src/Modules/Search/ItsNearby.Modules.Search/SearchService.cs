@@ -15,7 +15,7 @@ internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource
 /// (DEC-025).
 /// </summary>
 internal sealed class SearchService(
-    QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, CandidateFinder candidates,
+    QueryVocabularyCache vocabularies, QueryReader reader, CandidateFinder candidates,
     SearchCollaborators collaborators) : ISearchService
 {
     public async Task<SearchOutcome> SearchAsync(SearchQuery query, Task<Guid?> contactViewer, CancellationToken ct)
@@ -25,7 +25,7 @@ internal sealed class SearchService(
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
         var interpretation = query.Q.Length > 0
-            ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions, query.QueryPlace)
+            ? reader.Read(query.Q, vocabulary, query.QueryPlace)
             : null;
         if (OriginOf(query, interpretation, vocabulary) is not { } originAndSource)
             return SearchOutcome.Refused(SearchErrors.OriginRequired);

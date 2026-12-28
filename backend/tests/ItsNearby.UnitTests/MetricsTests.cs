@@ -31,6 +31,7 @@ public sealed class MetricsTests : IDisposable
         search.RecordSkipped(BestEffortWork.ZeroResultCount);
         search.RecordProbeFallback();
         search.RecordRefused();
+        search.RecordUnreadQuery();
 
         Assert.Equal(BestEffortWork.All, metrics.All(SearchMetrics.BestEffortSkipped)
             .Where(measurement => measurement.Value == 0).Select(measurement => measurement.Tags["work"]));
@@ -38,6 +39,8 @@ public sealed class MetricsTests : IDisposable
             (SearchMetrics.WorkTag, BestEffortWork.ZeroResultCount)));
         Assert.Equal((1, 1), (metrics.Sum(SearchMetrics.ProbeFallbacks), metrics.Sum(SearchMetrics.Refused)));
         Assert.Equal([0d, 1d], metrics.All(SearchMetrics.Refused).Select(measurement => measurement.Value));
+        Assert.Equal([0d, 1d],
+            metrics.All(SearchMetrics.InterpretationFailures).Select(measurement => measurement.Value));
     }
 
     [Fact]

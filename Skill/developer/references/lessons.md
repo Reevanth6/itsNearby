@@ -1822,3 +1822,10 @@ developer got wrong, and the check that would have caught it.
   first match is on each page it runs on. *(same review: the first "Sign in" is the header's on one site and the page's in the other)*
 - **A text left in English says until when.** Check: a new key that falls back to English stands under a comment with its decision, or
   a reader takes it for forgotten. *(same review: `nav.customerSite`)*
+- **"Is it filled in" is asked of the text without its spaces, also when it is joined from parts.** Check: a test joins two
+  empty values, which leaves one space, and expects "not filled in". *(architect hook on ST-119 s1, 2026-12-28: attributes
+  without a value counted as an item's detail)*
+- **A column added to a public view is added to that view's allowlist test in the same commit.** Check: for each
+  `CREATE OR REPLACE VIEW` in a migration, `git grep` the view's name in `backend/tests/ItsNearby.IntegrationTests` and run the
+  classes that read `information_schema.columns`, not only the tests of what the column is for. The list says why the column is
+  safe to show. *(PR #267's CI, 2026-12-28: `has_hours` was in the view and in neither list)*
