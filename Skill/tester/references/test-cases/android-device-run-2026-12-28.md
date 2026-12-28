@@ -34,3 +34,29 @@
 - **Google's "Location Accuracy" box.** With location allowed, the emulator still showed it. "No thanks" ends in "Couldn't get
   location. Choose an area instead.", so that person can't use their location. How often phones show it isn't known.
 - The camera, TalkBack, start-up time in a release build, and Call, WhatsApp, Directions and Share.
+
+## Second run, the same day, after BUG-047 and BUG-048 were fixed (#263)
+
+**App and API:** `main` at c01652c4, the same emulator, a new stack with W-01 to W-06 and W-10. TC-D-010 passes now.
+TC-D-010's failure had a second cause beside BUG-047, found by its fixer: signing in read the results again, and the card
+that waited to call went away with the old list.
+
+| Case | Covers | Result |
+|---|---|---|
+| TC-D-020 A product, then its shop, as a guest: price, stock, status, address, hours, holidays; no phone number shown | ST-043, ST-066 | PASS: BUG-047 and BUG-048 closed. BUG-053 seen: the branch's name stands first |
+| TC-D-010 "Sign in to call" on a card: the dialler opens after the code | ADR-12 | PASS |
+| TC-D-021 The shop's page signed in: Call opens the dialler, Directions opens Google Maps | ST-041 | PASS. WhatsApp's link opens the browser: the emulator has no WhatsApp |
+| TC-D-022 A home-visit service: the areas served and emergency hours; no address and no Directions | ST-043, LOC-05 | PASS |
+| TC-D-023 A rental: rent, availability, shortest rental, what to bring | ST-110, ST-111, ST-112 | PASS; the deposit reads "2000" (BUG-059) |
+| TC-D-024 A PG and its room: who can stay, what is included, "Call for the address" | ST-114 | PASS; the deposit reads "10000" (BUG-059) |
+| TC-D-025 "house for rent" says that single houses aren't listed | ST-113 | PASS |
+| TC-D-026 All categories, a group, a category's results | ST-022 | PASS |
+| TC-D-027 A wrong price reported | ST-071 | PASS |
+| TC-D-028 An appeal with a new photo; no copy left in the app's cache | ST-093 | PASS |
+
+**Still not covered:** Share (hidden unless the build names an https web site, as designed), "See all" of a shop with more than
+10 items, and the list of a real phone's checks above. ST-051 has no screen of its own in the app; ST-096 was only seen in
+passing: every screen was in English.
+
+**"StepNear isn't responding"** came twice, when the script pressed a key before the app had a window. Google's own apps did
+the same on this loaded laptop, so it isn't filed as a bug; watch the start on a real phone.
