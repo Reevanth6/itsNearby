@@ -29,7 +29,7 @@ void main() {
         'attributes': {
           'rental_min': 1,
           'rental_min_period': 'DAY',
-          'rental_deposit': '₹2,000',
+          'rental_deposit': '2000',
           'rental_driving_licence': true,
           'rental_id_proof': true,
         },
@@ -42,6 +42,7 @@ void main() {
     expect(find.text('Renting this'), findsOneWidget);
     expect(find.text('Shortest rental'), findsOneWidget);
     expect(find.text('1 day'), findsOneWidget);
+    expect(find.text('₹2,000'), findsOneWidget);
     expect(find.text('Paid to the shop, not through StepNear.'), findsOneWidget);
     expect(find.text('Driving licence'), findsOneWidget);
     expect(find.text('ID proof (such as Aadhaar or passport)'), findsOneWidget);

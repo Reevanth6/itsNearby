@@ -8,6 +8,7 @@ import {
   type RentalAvailability,
   type RentalState,
 } from "@/lib/rental-availability";
+import { rupees } from "@/lib/result-text";
 import { includedText } from "@/lib/stay";
 
 // A rental in the customer's words (ST-110 to ST-112), the same on its page, a search card and its
@@ -26,6 +27,18 @@ export function rentalStateText(
 ): string {
   const date = availableFrom === null ? "" : dayText(locale, availableFrom, now);
   return format(t(locale, `offer.availability.${state}`), { date });
+}
+
+/** Only an amount, typed any way: "10000", "10,000" or "₹ 10000". */
+const BARE_AMOUNT = /^₹?\s*(\d[\d,]{0,11})$/;
+
+/**
+ * A deposit is the provider's own text ("One month's rent"). One that is only an amount is written
+ * as every other price is, "₹10,000" (BUG-059), as in the app.
+ */
+export function depositText(deposit: string): string {
+  const amount = BARE_AMOUNT.exec(deposit.trim())?.[1];
+  return amount === undefined ? deposit : `₹${rupees(Number(amount.replaceAll(",", "")))}`;
 }
 
 /** "1 day", "2 weeks"; null without a whole number and a period we know. */

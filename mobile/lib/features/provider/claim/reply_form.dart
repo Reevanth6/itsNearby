@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
+import '../../../core/look/hint_lines.dart';
 import '../../../core/provider/evidence_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/utf16_length_limiting_formatter.dart';
@@ -79,16 +80,18 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
           decoration: InputDecoration(
             labelText: strings.mpClaimReply,
             helperText: strings.mpClaimReplyHint,
-            helperMaxLines: 3,
+            helperMaxLines: hintMaxLines,
             errorText: _hasTried && _isEmpty ? strings.mpClaimReplyRequired : null,
           ),
-          buildCounter: (
-            context, {
-            required currentLength,
-            required isFocused,
-            required maxLength,
-          }) => Text(strings.mpClaimCharacters(currentLength, maxLength!)),
+          // On a line of its own below: beside the hint it leaves no room for it in large
+          // text (BUG-060).
+          buildCounter: (_, {required currentLength, required isFocused, required maxLength}) =>
+              null,
           onChanged: (_) => setState(() => _result = ''),
+        ),
+        Text(
+          strings.mpClaimCharacters(_note.text.characters.length, replyMaxLength),
+          textAlign: TextAlign.end,
         ),
         Semantics(container: true, liveRegion: true, child: Text(_result)),
         FilledButton(

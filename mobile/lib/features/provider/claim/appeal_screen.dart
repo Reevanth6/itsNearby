@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
+import '../../../core/look/hint_lines.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/utf16_length_limiting_formatter.dart';
@@ -97,19 +98,21 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
             decoration: InputDecoration(
               labelText: strings.mpClaimAppealReason,
               helperText: strings.mpClaimAppealHint,
-              helperMaxLines: 3,
+              helperMaxLines: hintMaxLines,
               errorText: _hasTried && _isShort ? strings.mpClaimAppealTooShort : null,
             ),
-            buildCounter: (
-              context, {
-              required currentLength,
-              required isFocused,
-              required maxLength,
-            }) => Text(strings.mpClaimCharacters(currentLength, maxLength!)),
+            // On a line of its own below: beside the hint it leaves no room for it in large
+            // text (BUG-060).
+            buildCounter: (_, {required currentLength, required isFocused, required maxLength}) =>
+                null,
             onChanged: (reason) {
               widget.onReasonChanged(reason);
               setState(() => _result = '');
             },
+          ),
+          Text(
+            strings.mpClaimCharacters(_reason.text.characters.length, appealMaxLength),
+            textAlign: TextAlign.end,
           ),
           const SizedBox(height: 8),
           Text(strings.mpClaimAppealFiles(files.length)),

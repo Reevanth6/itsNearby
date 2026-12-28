@@ -15,6 +15,16 @@ final _rupees = NumberFormat('#,##,##0.##', 'en_IN');
 
 String rupees(num amountInr) => _rupees.format(amountInr);
 
+/// Only an amount, typed any way: "10000", "10,000" or "₹ 10000".
+final _bareAmount = RegExp(r'^₹?\s*(\d[\d,]{0,11})$');
+
+/// A deposit is the provider's own text ("One month's rent"). One that is only an amount is written
+/// as every other price is, "₹10,000" (BUG-059), as on the web.
+String depositText(String deposit) {
+  final amount = _bareAmount.firstMatch(deposit.trim())?.group(1);
+  return amount == null ? deposit : '₹${rupees(int.parse(amount.replaceAll(',', '')))}';
+}
+
 /// 01 §5.2: "from", "per hour" and the unit ("₹400 / day", 08 G-1) are said, and a quote never
 /// shows a number.
 String priceText(AppLocalizations strings, CardPrice price) {

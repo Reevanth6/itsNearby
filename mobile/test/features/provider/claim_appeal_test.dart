@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart' show DioException, RequestOptions;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/provider/claim/appeal_screen.dart';
@@ -54,6 +55,26 @@ List<Object?> reasonsSent(TodayApp app) => [
 ];
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the hint is read to its end on a phone at ${scale}x text (BUG-060)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openAppeal(tester);
+
+      final hint = find.textContaining("Someone who didn't make this decision will review it.");
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: hint, matching: find.byType(RichText)),
+      );
+      expect(paragraph.size.width, greaterThan(250));
+      expect(paragraph.didExceedMaxLines, isFalse);
+    });
+  }
+
   testWidgets('the form: why, who reviews it, and a count of 2000', (tester) async {
     await openAppeal(tester);
 

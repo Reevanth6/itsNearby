@@ -12,8 +12,8 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 16 | 4 | 23 |
-| S4 cosmetic | 10 | 1 | 5 |
+| S3 minor | 15 | 5 | 23 |
+| S4 cosmetic | 6 | 5 | 5 |
 
 ## Lifecycle
 
@@ -37,8 +37,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
-| BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
+| BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | FIXED | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | `fix/bug-053-059-060-068-069` | mobile `phone_step_test.dart` (BUG-069) | |
+| BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | FIXED | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | `fix/bug-053-059-060-068-069` | mobile `phone_step_test.dart` (BUG-068) | |
 | BUG-067 | "Your data": a refused download reads "Try again in {seconds} s.", the braces shown | S4 | FIXED | ST-115 | UX copy, 02 §1.4 | 2026-12-28, by reading (developer, while fixing BUG-064) | `fix/bug-064-065-public-link` | `web/src/components/account/YourData.test.tsx` ("why a file can't be fetched") | |
 | BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | FIXED | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | `fix/bug-064-065-public-link` | `IntegrationTests/ContactHistoryRetentionTests` | |
@@ -46,14 +46,14 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-060 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | NEW | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-059 | A room's deposit reads "10000": no ₹ and no comma, beside "₹9,500 / month" | S4 | NEW | ST-114 | 02 §2 (currency `₹1,299`) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-060 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | FIXED | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | mobile `claim_appeal_test.dart` (BUG-060), at 1x and 2x text | |
+| BUG-059 | A room's deposit reads "10000": no ₹ and no comma, beside "₹9,500 / month" | S4 | FIXED | ST-114 | 02 §2 (currency `₹1,299`) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | web `rental-text.test.ts`, `page.rental.test.tsx`; mobile `offer_text_test.dart`, `offer_kinds_test.dart` (BUG-059) | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | NEW | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | FIXED | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | mobile `shop_title_test.dart`, `branch_profile_screen_test.dart` (BUG-053) | |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -133,7 +133,7 @@ Verification: <date, client, result>
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
 
-Severity: S4        Status: NEW        Story: ST-014
+Severity: S4        Status: FIXED        Story: ST-014
 
 - **IDs violated:** NFR-11
 - **Steps:** Open Sign in and read Android's accessibility tree (`uiautomator dump`).
@@ -142,16 +142,19 @@ Severity: S4        Status: NEW        Story: ST-014
   6-digit code to your WhatsApp." The code box is the same. A press in its middle hits a tick instead.
 - **Not checked:** what TalkBack does with it.
 - **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
+- **Fix:** the number and the code boxes are each a node of their own.
 
 ### BUG-068: Android sign-in: the red error stays after the number is put right
 
-Severity: S4        Status: NEW        Story: ST-014
+Severity: S4        Status: FIXED        Story: ST-014
 
 - **IDs violated:** NFR-11. The web's forms do the same: BUG-050.
 - **Steps:** 1. Press "Send code" with no number. 2. Type a correct number.
 - **Expected:** The error goes when the number is right.
 - **Actual:** "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." stays, in red, until "Send code" is pressed.
 - **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
+- **Fix:** the error at the number goes when the number is right, and the one at the Terms when they are accepted.
+
 ### BUG-066: The web says "Closed now" of an open shop on a page read before it opened
 
 Severity: S3        Status: FIXED        Story: ST-042, ST-066
@@ -327,7 +330,7 @@ Severity: S3        Status: NEW        Story: ST-080
 
 ### BUG-053: A shop's screen is headed by the branch on Android and by the business on the web
 
-Severity: S3        Status: NEW        Story: ST-043, ST-042
+Severity: S3        Status: FIXED        Story: ST-043, ST-042
 
 - **IDs violated:** 02, the branch profile's header (one screen, two clients)
 - **Steps:** Open Sri Balaji Electricals' branch "Jayanagar" in the app and on the web.
@@ -337,6 +340,7 @@ Severity: S3        Status: NEW        Story: ST-043, ST-042
   Block" as its name.
 - **Evidence:** `a01-15`, `a01-34`, `w07-21`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** the app follows the web's and the API's rule (DEC-084): the business is the title, its branch the line under it, and one name alone when it holds the other. The contact bar, Share and the report name the shop the same way.
 
 ### BUG-054: The owner's pages speak of shops and products to a PG, a home-visit service and a rental
 
@@ -405,7 +409,7 @@ Severity: S4        Status: NEW        Story: ST-060, ST-053
 
 ### BUG-059: A room's deposit reads "10000"
 
-Severity: S4        Status: NEW        Story: ST-114
+Severity: S4        Status: FIXED        Story: ST-114
 
 - **IDs violated:** 02 §2 (money as `₹1,299`, Indian grouping)
 - **Steps:** Open a room that has a deposit.
@@ -414,16 +418,18 @@ Severity: S4        Status: NEW        Story: ST-114
 - **Also:** on Android, 2026-12-28 (main c01652c4): the same room, and a rental's "Deposit 2000". One fix for both clients and both kinds.
 - **Evidence:** `w07-33`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** on both clients a deposit that is only an amount is written as money, "₹10,000"; any other text ("One month's rent") stays as typed.
 
 ### BUG-060: Android: the appeal's hint is cut off
 
-Severity: S4        Status: NEW        Story: ST-054, ST-093
+Severity: S4        Status: FIXED        Story: ST-054, ST-093
 
 - **Steps:** As a refused owner in the app: "See details", "Write your appeal".
 - **Expected:** "20 to 2000 characters. Someone who didn't make this decision will review it."
 - **Actual:** "… Someone who didn't make this decision will r…": the sentence that reassures is the one cut.
 - **Evidence:** `a02-34`
 - **Found:** 2026-12-27, main cd2a28bb, drawn by the test engine
+- **Fix:** the character count has a line of its own under the appeal and the reply: beside the hint it left it little room, and none in large text. A hint may take 10 lines.
 
 ### BUG-061: Owner's first pages: four small faults of layout
 

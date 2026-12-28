@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:itsnearby/core/offers/offer_reader.dart';
 import 'package:itsnearby/core/offers/public_offer.dart';
+import 'package:itsnearby/features/customer/offers/fact_text.dart';
 import 'package:itsnearby/features/customer/offers/offer_text.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,20 @@ OfferDetail _detail(Map<String, Object?> changes) =>
 const _service = {'confirmedAt': '2026-12-13T07:00:00Z', 'freshness': 'FRESH'};
 
 void main() {
+  test('a deposit that is only an amount reads as money, any other as typed (BUG-059)', () {
+    const written = {
+      '10000': '₹10,000',
+      '150000': '₹1,50,000',
+      '10,000': '₹10,000',
+      ' ₹ 2000 ': '₹2,000',
+      '₹2,000, returned the same day': '₹2,000, returned the same day',
+      'One month’s rent': 'One month’s rent',
+      '2 months': '2 months',
+      'None': 'None',
+    };
+    expect({for (final typed in written.keys) typed: depositText(typed)}, written);
+  });
+
   setUpAll(initializeDateFormatting);
 
   test(

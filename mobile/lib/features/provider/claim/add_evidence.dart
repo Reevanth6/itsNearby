@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_reach.dart';
+import '../../../core/look/hint_lines.dart';
 import '../../../core/provider/evidence_api.dart';
 import '../../../core/provider/evidence_chain.dart';
 import '../../../core/provider/evidence_store.dart';
@@ -187,6 +188,7 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
         decoration: InputDecoration(
           labelText: strings.mpClaimGstin,
           helperText: strings.mpClaimGstinHint,
+          helperMaxLines: hintMaxLines,
           errorText: _hasTried && _isGstinWrong ? strings.mpClaimGstinInvalid : null,
         ),
         onChanged: (_) => setState(() {}),
