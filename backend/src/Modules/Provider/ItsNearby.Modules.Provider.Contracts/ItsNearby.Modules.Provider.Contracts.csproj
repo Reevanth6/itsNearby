@@ -2,4 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\ItsNearby.Contracts\ItsNearby.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The module compares addresses by the words BranchNames finds; no other module does (ST-119 slice 3). -->
+    <InternalsVisibleTo Include="ItsNearby.Modules.Provider" />
+  </ItemGroup>
 </Project>

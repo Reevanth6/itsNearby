@@ -1793,3 +1793,9 @@ developer got wrong, and the check that would have caught it.
   `CREATE OR REPLACE VIEW` in a migration, `git grep` the view's name in `backend/tests/ItsNearby.IntegrationTests` and run the
   classes that read `information_schema.columns`, not only the tests of what the column is for. The list says why the column is
   safe to show. *(PR #267's CI, 2026-12-28: `has_hours` was in the view and in neither list)*
+- **A `*.Contracts` type grows only by what another module calls.** Check: each member the diff makes `public` in a
+  `*.Contracts` project has a caller in another module; what only its own module needs is `internal` there, with
+  `InternalsVisibleTo` for that module. *(architect hook on ST-119 s3, 2026-12-28: `BranchNames.WordsOf`)*
+- **A measure marked "provisional" is a setting, or the design says why it isn't.** Check: grep the diff for "provisional";
+  each hit is bound from configuration, or names the design section that keeps it in code. *(architect hook on ST-119 s3,
+  2026-12-28: how alike two addresses are)*

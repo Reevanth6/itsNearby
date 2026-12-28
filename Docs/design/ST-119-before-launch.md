@@ -91,6 +91,9 @@ found by the name alone.
   the other hasn't are two doors of one street. A locality's number says nothing only beside the word it has in the name: in
   Koramangala 5th Block, "5th Block" is the area and "5th Cross" is the street.
 - The names in a locality are read by the trigram index, the 200 most alike at most, and compared in memory.
+- **The measures stay in code** (0.4 of the name, 60 % and 3 of the words, 200 names), as ST-050's do: staff alone see the
+  result and decide, and `AddressWordsTests` holds pairs on both sides of the word measures, so another value comes with
+  other cases, not as a setting.
 - An address or a phone match is "HIGH", and stands before names that are only alike.
 - **The claimant is told nothing** (security S-3 of ST-050): an answer to them would say which address is listed. A
   provider who comes to the customer has no public address, so nobody's home is compared (LOC-05).

@@ -11,7 +11,7 @@ namespace ItsNearby.Modules.Provider;
 /// </summary>
 internal static partial class AddressWords
 {
-    /// <summary>The words both have, over all the words they have (provisional).</summary>
+    /// <summary>The words both have, over all the words they have (provisional; design §2.4).</summary>
     public const double AlikeShare = 0.6;
 
     /// <summary>Fewer say too little: every "Main Road" would be one place.</summary>

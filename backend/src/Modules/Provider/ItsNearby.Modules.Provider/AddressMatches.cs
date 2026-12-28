@@ -11,7 +11,7 @@ namespace ItsNearby.Modules.Provider;
 /// </summary>
 internal static class AddressMatches
 {
-    /// <summary>With the address, less of the name is enough than alone (provisional).</summary>
+    /// <summary>With the address, less of the name is enough than alone (provisional; design §2.4).</summary>
     public const double NameSimilarityThreshold = 0.4;
 
     /// <summary>The most alike by name that are compared: one common name can fill a locality.</summary>
@@ -36,16 +36,20 @@ internal static class AddressMatches
         (Guid DraftId, string Name) draft, SearchVocabulary vocabulary, CancellationToken ct)
     {
         await DuplicateFinder.SetNameThresholdAsync(connection, transaction, NameSimilarityThreshold, ct);
-        var pairs = await connection.QueryAsync<AddressPair>(new CommandDefinition(SameLocalitySql,
+        var pairs = (await connection.QueryAsync<AddressPair>(new CommandDefinition(SameLocalitySql,
             new { draftId = draft.DraftId, name = draft.Name, limit = MostCompared }, transaction,
-            cancellationToken: ct));
-        return pairs.Where(pair => AddressWords.AreAlike(pair.ListedAddress, pair.DraftAddress,
-            NamesOf(pair.LocalityId, vocabulary))).Select(pair => pair.BusinessId).Distinct().ToArray();
+            cancellationToken: ct))).AsList();
+        var namesOf = pairs.Select(pair => pair.LocalityId).Distinct()
+            .ToDictionary(localityId => localityId, localityId => NamesOf(localityId, vocabulary));
+        return pairs
+            .Where(pair => AddressWords.AreAlike(pair.ListedAddress, pair.DraftAddress, namesOf[pair.LocalityId]))
+            .Select(pair => pair.BusinessId).Distinct().ToArray();
     }
 
-    private static IEnumerable<string> NamesOf(Guid localityId, SearchVocabulary vocabulary) =>
+    private static string[] NamesOf(Guid localityId, SearchVocabulary vocabulary) =>
         vocabulary.Localities.Where(locality => locality.Id == localityId)
-            .SelectMany(locality => locality.Aliases.Append(locality.NameEn).Append(locality.NameKn ?? ""));
+            .SelectMany(locality => locality.Aliases.Append(locality.NameEn).Append(locality.NameKn ?? ""))
+            .ToArray();
 
     private sealed record AddressPair(Guid BusinessId, string ListedAddress, string DraftAddress, Guid LocalityId);
 }
