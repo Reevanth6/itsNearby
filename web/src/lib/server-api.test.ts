@@ -319,7 +319,7 @@ describe("a list's pages", () => {
     expect(second).toEqual(first);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect([...cacheEntries.keys()]).toEqual([
-      "guest-read-pages|/v1/search?categoryId=c-1&limit=50",
+      "guest-read-pages|4|/v1/search?categoryId=c-1&limit=50",
     ]);
     expect(cacheOptions[0]).toEqual({ revalidate: 300, tags: ["category-listing"] });
   });
@@ -331,6 +331,9 @@ describe("a list's pages", () => {
     expect(cacheEntries.size).toBe(1);
     await readPages(1);
     expect(cacheEntries.size).toBe(2);
+    // And one page of the list apart from all four.
+    await readPages(4);
+    expect(cacheEntries.size).toBe(3);
   });
 
   it("gives all the pages the time of one read", async () => {

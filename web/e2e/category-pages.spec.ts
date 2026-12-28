@@ -76,7 +76,7 @@ test("a category of 60 shops has three pages, each its own address (ST-119)", as
 
   await expect(page).toHaveURL("/en/c/electricians?page=3");
   await expect(shops.last()).toContainText("Electric Works 60");
-  await expect(page.getByText("60 places")).toBeVisible();
+  await expect(page.getByText("50+ places")).toBeVisible();
   await expect(pager.getByRole("link", { name: "Next" })).toHaveCount(0);
   await pager.getByRole("link", { name: "Previous" }).click();
   await expect(shops.first()).toContainText("Electric Works 21");

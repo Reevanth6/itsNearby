@@ -15,6 +15,7 @@ import {
   type CategoryListing,
   type ListingOrigin,
   type PageLocality,
+  type PlacesRead,
 } from "@/lib/category-page-api";
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { relativeTime } from "@/lib/result-text";
@@ -43,9 +44,12 @@ export type CategoryPage =
       locale: Locale;
       category: CategoryDetail;
       locality: PageLocality | null;
-      /** This page's places, and those of every page read (`listing`). */
+      /** This page's places. */
       places: ResultCard[];
-      listing: CategoryListing;
+      /** Whether another page follows. */
+      hasNext: boolean;
+      /** What every page's count speaks of. */
+      counted: PlacesRead;
       /** From 1; a further page is `?page=2` (02 §7). */
       pageNumber: number;
       /** The city page's counted areas, linking to their pages (DEC-043); none on a pair page. */
@@ -58,7 +62,8 @@ export type CategoryPage =
     }
   | { status: "unavailable"; locale: Locale; path: string };
 
-const NOTHING_LISTED: CategoryListing = { places: [], hasMore: false };
+const NOTHING_READ: PlacesRead = { places: [], hasMore: false };
+const NOTHING_LISTED: CategoryListing = { ...NOTHING_READ, counted: NOTHING_READ };
 
 /** The path of a page of the list: the first has no `?page=`, so each page has one address. */
 export function pagePath(firstPath: string, pageNumber: number): string {
@@ -113,19 +118,19 @@ async function readCategoryPage(
       ? await listCity(category.value, locale, pageNumber)
       : await listPair(category.value, locality.value, locale, pageNumber);
   if (listed === null) return unavailable;
-  const places = listed.listing.places.slice(
-    (pageNumber - 1) * CATEGORY_PAGE_LIMIT,
-    pageNumber * CATEGORY_PAGE_LIMIT,
-  );
+  const { listing, ...around } = listed;
+  const end = pageNumber * CATEGORY_PAGE_LIMIT;
+  const places = listing.places.slice(end - CATEGORY_PAGE_LIMIT, end);
   if (pageNumber > 1 && places.length === 0) notFound();
   const address = { locale, category: category.value, pageNumber, firstPath, path };
-  return { status: "found", ...address, ...listed, places };
+  const shown = { places, hasNext: listing.places.length > end, counted: listing.counted };
+  return { status: "found", ...address, ...around, ...shown };
 }
 
 /** What a category lists around one origin. */
-type Listed = Pick<
+type Listed = { listing: CategoryListing } & Pick<
   Extract<CategoryPage, { status: "found" }>,
-  "locality" | "listing" | "areas" | "isIndexable"
+  "locality" | "areas" | "isIndexable"
 >;
 
 /** The whole city's places and its counted areas; null when the search can't answer. */
@@ -201,16 +206,18 @@ export function categoryPageMetadata(page: CategoryPage): Metadata {
 
 /**
  * "12 places · updated 2 days ago", from the newest price or stock confirmation among the places
- * read; the count alone when none has one (a service has no stock or a quote no date), and
- * "50+ places" when the search holds more than were read. Null with no places.
+ * read; the count alone when none has one (a service has no stock or a quote no date), and "50+
+ * places" when the search holds more than were read: a round number, as 47 may be read of many.
+ * Null with no places.
  */
 export function placesSummary(
   locale: Locale,
-  { places, hasMore }: CategoryListing,
+  { places, hasMore }: PlacesRead,
   now: number,
 ): string | null {
   if (places.length === 0) return null;
-  const count = places.length;
+  const isRounded = hasMore && places.length > 10;
+  const count = isRounded ? places.length - (places.length % 10) : places.length;
   const amount = hasMore ? "More" : count === 1 ? "One" : "Other";
   const newest = Math.max(
     ...places

@@ -179,7 +179,7 @@ describe("the places of a category", () => {
 
     expect(await getCategoryListing("cat-1", "kn", city, 1)).toEqual({
       status: "found",
-      value: { places: [], hasMore: false },
+      value: { places: [], hasMore: false, counted: { places: [], hasMore: false } },
     });
     expect(guestRead).toHaveBeenCalledWith({
       path: "/v1/search",
@@ -266,6 +266,8 @@ describe("the places of a category", () => {
     expect(listing.status === "found" && listing.value.places.map((place) => place.name)).toEqual(
       Array.from({ length: 24 }, (_, index) => `Place ${index + 1}`),
     );
+    // All that was read, as the first page shows more than its first answer.
+    expect(listing.status === "found" && listing.value.counted.places).toHaveLength(24);
   });
 
   it("reads the search's 4 answers at once for a further page, a guest's 200 results", async () => {
@@ -279,6 +281,9 @@ describe("the places of a category", () => {
 
     expect(listing).toMatchObject({ status: "found", value: { hasMore: true } });
     expect(listing.status === "found" && listing.value.places).toHaveLength(200);
+    // The first page's 50, so that every page says the same count.
+    expect(listing.status === "found" && listing.value.counted).toMatchObject({ hasMore: true });
+    expect(listing.status === "found" && listing.value.counted.places).toHaveLength(50);
     expect(guestRead).not.toHaveBeenCalled();
     const [search, nextCursorOf, maxPages] = guestReadPages.mock.calls[0];
     expect(search).toMatchObject({ path: "/v1/search", params: { limit: "50" } });

@@ -115,7 +115,8 @@ Pictures: outside the repository, on real pages of the product. The owner approv
 5. **Category pages** (02 §7): "Previous", "Page 2", "Next" as links with `?page=`, each page canonical to itself; four
    questions with answers that are true today. Built in slice 6:
    - 20 places a page, one per branch over all the pages, and at most 10 pages: a guest's search ends at 200 results
-     (SRCH-X4). The first page asks the search once, for 50 results, and says "50+ places" while there are more.
+     (SRCH-X4). The first page asks the search once, for 50 results, and says "50+ places" while there are more; the
+     further pages say the same count, though they have read more.
    - A further page reads the search's 4 answers by their cursors, as **one** entry of the 5-minute cache under the first
      answer's address. A cursor is new with every answer, so as a key each would be an entry that is never thrown away.
    - `?page=1` is the plain page. A number that no page has, or a page past the last place, is a 404; a number above 10

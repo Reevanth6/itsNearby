@@ -57,7 +57,7 @@ const three = cardsOf(
 /** All a category's places: `hasMore` when the search holds more than were read. */
 const listed = (places: ResultCard[], hasMore = false) => ({
   status: "found",
-  value: { places, hasMore },
+  value: { places, hasMore, counted: { places, hasMore } },
 });
 
 beforeEach(() => {
@@ -83,7 +83,8 @@ describe("the city page", () => {
       category: plumbing,
       locality: null,
       places: three,
-      listing: { places: three, hasMore: false },
+      hasNext: false,
+      counted: { places: three, hasMore: false },
       pageNumber: 1,
       areas,
       isIndexable: true,
@@ -308,6 +309,9 @@ describe("the places' summary", () => {
 
     expect(placesSummary("en", { places: cardsOf(...providerCards(50)), hasMore: true }, NOW)).toBe(
       "50+ places",
+    );
+    expect(placesSummary("en", { places: cardsOf(...providerCards(47)), hasMore: true }, NOW)).toBe(
+      "40+ places",
     );
     expect(placesSummary("en", { places: dated, hasMore: true }, NOW)).toBe(
       "1+ places · updated 4 days ago",

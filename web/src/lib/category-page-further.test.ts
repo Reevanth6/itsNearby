@@ -25,7 +25,7 @@ const manyPlaces = (count: number) => searchPageOf(searchAnswer(providerCards(co
 /** All a category's places: `hasMore` when the search holds more than were read. */
 const listed = (places: ResultCard[], hasMore = false) => ({
   status: "found",
-  value: { places, hasMore },
+  value: { places, hasMore, counted: { places, hasMore } },
 });
 const namesOf = (places: ResultCard[]) => places.map((place) => place.name);
 
@@ -54,7 +54,8 @@ describe("a category's further pages (02 §7, ST-119 slice 6)", () => {
 
     expect(second).toMatchObject({
       pageNumber: 2,
-      listing: { places, hasMore: true },
+      hasNext: true,
+      counted: { places, hasMore: true },
       firstPath: "/c/plumbing",
       path: "/c/plumbing?page=2",
       isIndexable: true,
@@ -63,6 +64,7 @@ describe("a category's further pages (02 §7, ST-119 slice 6)", () => {
       namesOf(places.slice(20, 40)),
     );
     expect(third.status === "found" && namesOf(third.places)).toEqual(namesOf(places.slice(40)));
+    expect(third).toMatchObject({ hasNext: false });
     expect(api.getCategoryListing.mock.calls.map((call) => call[3])).toEqual([2, 3]);
   });
 

@@ -91,7 +91,8 @@ export async function guestRead<T>(read: GuestRead): Promise<Lookup<T>> {
  * The first pages of a list, at most `maxPages`, each asked for with the cursor of the one before
  * (ST-119 slice 6). They are one entry of the same cache, under the address of the first: a cursor
  * is new with every answer, and as a key each would be an entry Next never evicts (ST-066 S-7).
- * All of them share the time of one read, and one that fails makes the whole answer unavailable.
+ * All of them share the time of one read, so a visitor waits no longer for a further page than for
+ * the first; one that fails, or is out of time, makes the whole answer unavailable, which isn't kept.
  */
 export async function guestReadPages(
   read: GuestRead,
@@ -100,17 +101,21 @@ export async function guestReadPages(
 ): Promise<Lookup<unknown[]>> {
   const urlOf = (cursor: string | null) =>
     `${read.path}${queryString({ ...read.params, cursor: cursor ?? undefined })}`;
-  return readThroughCache(["guest-read-pages", urlOf(null)], read, async (forwardedFor) => {
-    const signal = timeoutSignal(GUEST_READ_TIMEOUT_MS);
-    const pages: unknown[] = [];
-    let cursor: string | null = null;
-    do {
-      const page = await fetchAsGuest<unknown>(urlOf(cursor), forwardedFor, { ...read, signal });
-      pages.push(page.value);
-      cursor = nextCursorOf(page.value);
-    } while (cursor !== null && pages.length < maxPages);
-    return { status: "found", value: pages };
-  });
+  return readThroughCache(
+    ["guest-read-pages", String(maxPages), urlOf(null)],
+    read,
+    async (forwardedFor) => {
+      const signal = timeoutSignal(GUEST_READ_TIMEOUT_MS);
+      const pages: unknown[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await fetchAsGuest<unknown>(urlOf(cursor), forwardedFor, { ...read, signal });
+        pages.push(page.value);
+        cursor = nextCursorOf(page.value);
+      } while (cursor !== null && pages.length < maxPages);
+      return { status: "found", value: pages };
+    },
+  );
 }
 
 /** `readAsGuest`'s answer from the shared cache, or read now when it is missing or too old. */

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { pagePath, type CategoryPage } from "@/lib/category-page";
-import { CATEGORY_PAGE_LIMIT } from "@/lib/category-page-api";
 import { format, t } from "@/lib/i18n";
 
 /**
@@ -8,8 +7,7 @@ import { format, t } from "@/lib/i18n";
  * (02 §7, ST-119 slice 6). Nothing when all the places are on one page.
  */
 export function CategoryPager({ page }: { page: Extract<CategoryPage, { status: "found" }> }) {
-  const { locale, firstPath, pageNumber, listing } = page;
-  const hasNext = listing.places.length > pageNumber * CATEGORY_PAGE_LIMIT;
+  const { locale, firstPath, pageNumber, hasNext } = page;
   if (pageNumber === 1 && !hasNext) return null;
   const hrefOf = (target: number) => `/${locale}${pagePath(firstPath, target)}`;
   return (

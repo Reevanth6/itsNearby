@@ -1394,6 +1394,12 @@ developer got wrong, and the check that would have caught it.
 - **"None" is said only when the answer says none.** Check: where a parser leaves out items it can't read, "empty" and
   "see all" are decided from what was sent, and a test sends only unreadable items. *(UX and security reviews of ST-066
   s1, 2026-12-23, W1-U5 and S-8: an unreadable answer read as "No products or services listed yet")*
+- **A cache key holds every argument that changes the answer.** Check: for each argument of a function that reads through
+  a cache, ask whether another value gives another answer; it is in the key, or a test reads with both and counts two
+  entries. *(architect hook on ST-119 s6, 2026-12-28: how many pages to read wasn't in the key)*
+- **What each page of a list says about the whole list is worked out one way.** Check: when a page reads more than another
+  (a count, "more than", the newest date), compare the sentence on page 1 and on page 2 in a test. *(same review: "50+
+  places" on page 1, "200+ places" on page 2)*
 - **A cache never keeps an answer that a made-up address can ask for.** Check: for each cache keyed by an id from the
   URL, a test asks for an unknown id and finds the cache empty. *(security review of ST-066 s1, S-7)*
 - **Something fixed over the page leaves room for scrolling, for its real height and for the keyboard.** Check: an e2e at

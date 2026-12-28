@@ -32,7 +32,7 @@ const places = searchPageOf(
 const manyPlaces = (count: number) => searchPageOf(searchAnswer(providerCards(count)))!.cards;
 const listed = (cards: ResultCard[], hasMore = false) => ({
   status: "found",
-  value: { places: cards, hasMore },
+  value: { places: cards, hasMore, counted: { places: cards, hasMore } },
 });
 
 const cityParams = (locale = "en", page?: string | string[]) => ({

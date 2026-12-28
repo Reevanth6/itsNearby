@@ -31,7 +31,7 @@ export function CategoryPageView({ page, now }: { page: CategoryPage; now: numbe
   }
   const { locale, category, locality, places } = page;
   const title = categoryPageTitle(locale, category, locality);
-  const summary = placesSummary(locale, page.listing, now);
+  const summary = placesSummary(locale, page.counted, now);
   const firstRank = firstRankOf(page.pageNumber);
   return (
     <main>

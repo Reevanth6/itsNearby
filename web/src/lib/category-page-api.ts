@@ -122,8 +122,10 @@ function isCategoryPair(value: unknown): value is CategoryPair {
 
 export type ListingOrigin = { kind: "city" } | { kind: "locality"; localityId: string };
 
-/** The places read so far, from the first one, and whether the search holds more than those. */
-export type CategoryListing = { places: ResultCard[]; hasMore: boolean };
+/** Places from the first one, and whether the search holds more than those. */
+export type PlacesRead = { places: ResultCard[]; hasMore: boolean };
+/** The places read for a page, and those the first page reads: every page's count speaks of them. */
+export type CategoryListing = PlacesRead & { counted: PlacesRead };
 
 /**
  * The places of a category, enough of them for `pageNumber` and to know whether another page
@@ -132,7 +134,8 @@ export type CategoryListing = { places: ResultCard[]; hasMore: boolean };
  * page, and Call and Directions live on the profile.
  *
  * The first page, the one most visitors and crawlers open, asks once. It reads on only when one
- * answer doesn't fill it, as for shops with many matching offers each.
+ * answer doesn't fill it, as for shops with many matching offers each. The further pages have a
+ * cache entry of their own, so for up to 5 minutes a place may stand on two pages or on none.
  */
 export async function getCategoryListing(
   categoryId: string,
@@ -155,20 +158,25 @@ export async function getCategoryListing(
   if (pageNumber === 1) {
     const answer = await guestRead<unknown>(search);
     if (answer.status !== "found") return { status: "unavailable" };
-    const first = listingOf([answer.value]);
+    const first = placesOf([answer.value]);
     if (first === null) return { status: "unavailable" };
-    if (first.places.length > CATEGORY_PAGE_LIMIT || !first.hasMore) {
-      return { status: "found", value: first };
-    }
+    if (fillsFirstPage(first)) return { status: "found", value: { ...first, counted: first } };
   }
   const answers = await guestReadPages(search, nextCursorOf, GUEST_MAX_RESULTS / SEARCH_LIMIT);
   if (answers.status !== "found") return { status: "unavailable" };
-  const listing = listingOf(answers.value);
-  return listing === null ? { status: "unavailable" } : { status: "found", value: listing };
+  const read = placesOf(answers.value);
+  const first = placesOf(answers.value.slice(0, 1));
+  if (read === null || first === null) return { status: "unavailable" };
+  return { status: "found", value: { ...read, counted: fillsFirstPage(first) ? first : read } };
 }
 
-/** The listing of a search's answers in their order; null when one has another shape (CS-17). */
-function listingOf(answers: unknown[]): CategoryListing | null {
+/** Whether one answer is enough for the first page, and to know if another follows. */
+function fillsFirstPage({ places, hasMore }: PlacesRead): boolean {
+  return places.length > CATEGORY_PAGE_LIMIT || !hasMore;
+}
+
+/** The places in a search's answers, in their order; null when one has another shape (CS-17). */
+function placesOf(answers: unknown[]): PlacesRead | null {
   const pages = answers.map(searchPageOf).filter((page) => page !== null);
   if (pages.length < answers.length) return null;
   return {
@@ -177,7 +185,7 @@ function listingOf(answers: unknown[]): CategoryListing | null {
   };
 }
 
-/** An answer's cursor, or null at the end of the search; its shape is checked in `listingOf`. */
+/** An answer's cursor, or null at the end of the search; its shape is checked in `placesOf`. */
 function nextCursorOf(answer: unknown): string | null {
   const cursor = (answer as { nextCursor?: unknown } | null)?.nextCursor;
   return typeof cursor === "string" ? cursor : null;
