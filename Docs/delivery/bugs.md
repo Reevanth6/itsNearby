@@ -13,7 +13,7 @@ Last updated: 2026-12-28
 | S1 blocker | 0 | 1 | 0 |
 | S2 major | 0 | 1 | 8 |
 | S3 minor | 18 | 2 | 23 |
-| S4 cosmetic | 8 | 0 | 5 |
+| S4 cosmetic | 10 | 0 | 5 |
 
 ## Lifecycle
 
@@ -37,6 +37,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
+| BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
 | BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | NEW | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | | | |
 | BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | NEW | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | | | |
@@ -128,6 +130,27 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
+
+Severity: S4        Status: NEW        Story: ST-014
+
+- **IDs violated:** NFR-11
+- **Steps:** Open Sign in and read Android's accessibility tree (`uiautomator dump`).
+- **Expected:** The number box is as large as it is drawn.
+- **Actual:** It is 996 x 830 px, from the line above it to below "I am 18 or older", and its name takes in "We'll send a
+  6-digit code to your WhatsApp." The code box is the same. A press in its middle hits a tick instead.
+- **Not checked:** what TalkBack does with it.
+- **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
+
+### BUG-068: Android sign-in: the red error stays after the number is put right
+
+Severity: S4        Status: NEW        Story: ST-014
+
+- **IDs violated:** NFR-11. The web's forms do the same: BUG-050.
+- **Steps:** 1. Press "Send code" with no number. 2. Type a correct number.
+- **Expected:** The error goes when the number is right.
+- **Actual:** "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." stays, in red, until "Send code" is pressed.
+- **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
 ### BUG-066: The web says "Closed now" of an open shop on a page read before it opened
 
 Severity: S3        Status: FIXED        Story: ST-042, ST-066

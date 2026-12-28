@@ -111,6 +111,16 @@ environment** (security scan, 2026-12-26)
 - Docs-only commits (`Docs/`, `ReqSec/`, `Skill/`, `*.md`) skip it. The full report is in `.git/architect-review.md`.
 - The review is read-only and does not run tests, so run the coverage gate (§3) yourself before committing.
 
+**The Android app on this Windows machine** (2026-12-28)
+- Android Studio, the SDK (`%LOCALAPPDATA%\Android\Sdk`) and the emulator `Medium_Phone_API_37.0` are installed.
+- Build with `flutter build apk -P kotlin.incremental=false` (the same for `flutter run`). The project is on D: and the pub
+  cache on C:, and Kotlin's incremental cache fails across drives: "this and base files have different roots".
+- Flutter 3.50.1 can't install an NDK here: its `ndk;<version>` isn't understood by command-line tools 24. Install it
+  by hand: `sdkmanager --install "ndk/<version>"`.
+- The emulator's GPS gives no fix. Feed one: `adb shell appops set com.android.shell android:mock_location allow`, then
+  `adb shell cmd location providers` with `add-test-provider`, `set-test-provider-enabled` and
+  `set-test-provider-location` for `fused`, `network` and `gps`. Its camera never finishes a shot.
+
 ## 2. Database and migrations
 
 **The migrator remembers file names, not contents** (2026-12-04)
@@ -1418,7 +1428,7 @@ Remove a story's section once its items are done.
     English text in the Kannada table.
   - **Android backup** (security S-10): `res/xml/data_extraction_rules.xml` and `backup_rules.xml` exclude
     `FlutterSecureStorage.xml` and `FlutterSecureKeyStorage.xml` (flutter_secure_storage 11's two files). A new
-    store in another file needs its own line. This machine has no Android SDK; CI's `flutter build apk` checks them.
+    store in another file needs its own line. CI's `flutter build apk` checks them.
   - **Widget tests of Today:** intl puts a narrow no-break space (U+202F) before AM and PM; a `Semantics(label:)`
     without `container: true` joins the text of the rows after it into its label; `scrollUntilVisible` may scroll
     another list, so use `ensureVisible` or `dragUntilVisible` on the `ListView`.
@@ -1559,8 +1569,8 @@ Remove a story's section once its items are done.
     PDF's embedded images (not in R0, DEC-063). Removing a file is m3c (below). A screen left mid-upload loses the file's key, so the
     same pick again spends one more of the day's 20 uploads.
   - **CI builds Android with JDK 21** (`ci.yml`, both mobile jobs): AGP 9's release lint calls Java 21 APIs and
-    crashed on `image_picker_android` under 17. The app's bytecode stays at 17. The Windows workstation has no
-    Android SDK (`flutter doctor`), so an APK is built only on CI: a plugin with Android code is proven there.
+    crashed on `image_picker_android` under 17. The app's bytecode stays at 17. The Windows workstation has
+    the Android SDK since 2026-12-28 (section 1).
   - **An account change closes the claim screen** (security S-18, S-22, S-23; m3c): `ClaimScreen` listens to
     `providerAccountProvider` and pops to Today; the form's dispose cancels the run and forgets the kept copy.
     `AddEvidence` still binds the account when it starts, for the chain's guard. A PDF goes with
@@ -3287,8 +3297,7 @@ Remove a story's section once its items are done.
   (ST-036 slice 3b, 2026-12-12).
 - **Saved state is sent to the engine only after a frame**, and Flutter stops frames once the app is hidden or
   paused: write restorable values at `inactive` and ask for a frame (`ResultsScreen.didChangeAppLifecycleState`).
-  Checked in tests only; check on a device with "Don't keep activities" before launch (ST-036 slice 3b,
-  2026-12-12).
+  Checked with "Don't keep activities" on an emulator, 2026-12-28 (ST-036 slice 3b).
 - Unfixed review NITs (slice 3b, optional, 2026-12-12): the comment on `_restoreUpTo`'s reset in
   `ResultsController._apply` could read more plainly (the suggested "or comes back empty" is wrong: an empty answer
   is a shown page); `results_restoration_test.dart` takes the retry's request with `.skip(2).first`, `.last` would
@@ -4324,9 +4333,8 @@ Remove a story's section once its items are done.
   real run is in CI.
 - The Android name field limits UTF-16 code units (`Utf16LengthLimitingTextInputFormatter`), not characters, so
   a Kannada name stops where the web's `maxLength` does; it shows no counter.
-- Not yet checked on a phone or emulator (SDK licences pending): no prompt at app start, the permission prompt on
-  the tap, "Open settings" after a refusal, a refusal for good and location off, Android 12 approximate location
-  and TalkBack reading the chip.
+- The location prompt, both refusals, location off and approximate location were checked on an emulator (2026-12-28);
+  TalkBack reading the chip and the prompt on a real phone were not.
 - iOS, when it is built: add `NSLocationWhenInUseUsageDescription` (EN and KN) to `ios/Runner/Info.plist`, which
   lacks it (without it `requestPermission` fails and the user sees "Couldn't get location"), and pass
   `AppleSettings` instead of `AndroidSettings` in `device_location.dart`. Extend the CI location guard to iOS
@@ -4356,9 +4364,6 @@ Remove a story's section once its items are done.
 
 ### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)
 
-- Developer: try it on an emulator against the compose API
-  (`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080`, code from `/dev/otp-inbox`) before the tester
-  does; the emulator job in CI has no API.
 - security-privacy, with the DEC-009 sign-off:
   - Sign-out with the API unreachable only forgets the session on the phone; the refresh token stays valid on the
     server until it expires. Accepted (DEC-097 item 4): the token is gone from the phone.

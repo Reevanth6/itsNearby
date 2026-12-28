@@ -46,8 +46,8 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 | 13 | ST-087 Play Store release setup | if on Android | The app's permanent ID. Start early if the 14-day test applies |
 | 14 | ST-085 Full regression, privacy crawl, access checks | part | A1, A2, B2, B3; last, on staging |
 
-ST-054 (Android provider mode) has every planned part merged: propose `IN_TEST`. 26 stories already wait there for the
-tester, and A1 needs them verified.
+ST-054 (Android provider mode) has every planned part merged and is `IN_TEST` since 2026-12-28. The stories there wait for
+the tester, and A1 needs them verified.
 
 ## 3. Can wait until after the launch
 
