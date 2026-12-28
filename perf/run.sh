@@ -23,6 +23,8 @@
 #      runs on the same environment are compared. PERF_SEARCH_DOCUMENTS overrides the profile's number of synthetic
 #      search documents (40 000 for smoke, 5 lakh for baseline and --rates; DEC-022), e.g. 2000000 for the 05 §9
 #      scale.
+#      COMPOSE_PROJECT_NAME (default itsnearby, the database every checkout shares) gives the run a stack and a
+#      database of its own; the ports are the same, so the shared stack must be down. Take it down with -v afterwards.
 #      PERF_RUN_LOCK overrides the run lock directory (default $TMPDIR or /tmp, itsnearby-perf-run.lock; the perf
 #      tests point it elsewhere; its scope is one shell environment, see "One run at a time" below).
 #      PERF_STALE_STOCK=1 makes every synthetic offer's stock confirmation 8 days old after the load, past every
@@ -41,7 +43,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repo_root/perf/lib/stack.sh"
 source "$repo_root/perf/lib/cpu-time.sh"
 k6_image="grafana/k6:2.4.0"
-compose_network="itsnearby_default"
+# A run with COMPOSE_PROJECT_NAME set has a stack and a database of its own, beside the shared one's data.
+compose_network="${COMPOSE_PROJECT_NAME:-itsnearby}_default"
 api_base_url_in_network="http://api:8080"
 perf_environment="${PERF_ENVIRONMENT:-local}"
 search_documents_sql="$repo_root/perf/data/search-documents.sql"
