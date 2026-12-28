@@ -139,10 +139,6 @@ developer got wrong, and the check that would have caught it.
   that hides or allows something (Directions, a location, a contact), name where its input comes from; when the
   profile is read for the page, use the profile's value, and a test gives the two sources different values. *(architect
   review of ST-041, 2026-12-13: Directions followed the search document's location type)*
-- **A guard break is restored with a fresh timestamp and run on a fresh build.** Check: after putting a file back
-  from a copy, touch it (or rebuild) before the next test run; a restored file older than the build output leaves
-  the break compiled in, and the next break's result is wrong. *(ST-041, 2026-12-13: a stale Search build hid a
-  break of the location-type read)*
 - **A pattern check on a `citext` column casts to `text`.** Check: every `CHECK (… ~ …)` or `LIKE` on a citext
   column reads `column::text`, and a test inserts a value in the wrong case and expects the constraint's name.
   *(architect review of ST-042, 2026-12-13: the slug check let capitals through)*
@@ -1381,10 +1377,11 @@ developer got wrong, and the check that would have caught it.
   A-UX4)*
 - **A screen that sends the person back keeps what they typed.** Check: for each "go back to…" line, a test types,
   goes back, returns and finds the text. *(same review, A-UX1)*
-- **A break-check counts only from a passing baseline, one run at a time.** Check: the script runs the tests
-  unbroken first and stops if they fail, prints the names of the tests that fail, and never starts while another run
-  is on; afterwards the diff against a snapshot taken before it is empty. *(ST-093 slice a, 2026-12-23: a failing
-  baseline made every break look caught, and a stopped run left a broken line in the web's upload chain)*
+- **Breaks are tried with the shared script, never with one written for the day.** Check: `break-check.py` with a list of
+  breaks: it starts from a clean run, reads the exit code, one run at a time, and puts the file back with a fresh time.
+  Enforced by: `Skill/developer/scripts/break-check.py`. *(ST-041, 2026-12-13: a stale build hid a break; ST-093 slice a,
+  2026-12-23, and ST-088 b, 2026-12-24: a failing baseline made breaks look caught; BUG-027, 2026-12-24, and ST-119,
+  2026-12-28: a run that stopped left its break behind; ST-119: lines cut short made caught breaks look survived)*
 - **A rule for one screen holds on every screen that does the same thing.** Check: when a diff stops an action in some
   state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
   and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
@@ -1484,8 +1481,6 @@ developer got wrong, and the check that would have caught it.
   files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
   any test, for one object initializer; #211: for the web, one e2e file, as only `src` had been formatted. `self-check.sh`
   now lists each web file that isn't)*
-- **Break-checks start from a clean run, and stop without one.** Check: the script runs the tests unbroken first and exits if
-  they fail. *(ST-088 b, 2026-12-24: one error left on `window` failed every run, so 26 of 27 breaks looked caught; two weren't)*
 - **A mock that returns a rejected promise handles it.** Check: to prove a `.catch`, spy on the promise's own `catch`, or stub
   with a plain function. *(same story)*
 - **A pattern for our own files is tried with a file from each part of the site.** Check: take the names from a real build,
@@ -1537,8 +1532,6 @@ developer got wrong, and the check that would have caught it.
   offers it. *(BUG-025: the notes knew that no locality could be used)*
 - **A status shown is one the server sets.** Check: for each status the copy words, find the write that makes it. *(BUG-026:
   nothing sets a business to PENDING)*
-- **A break-check that is cut off leaves its break behind.** Check: after a time limit, `git diff` on the last file it named,
-  before anything else. *(BUG-027's check, 2026-12-24)*
 - **A read that can be asked for twice keeps the newest, and never lands over a save.** Check: a test answers two reads in the
   wrong order, and one after a save. *(architect hook on BUG-027, 13ea20f6: `refresh` had one guard, for a page that is gone)*
 - **A function kept in a ref is cleared with the effect that put it there.** Check: a test signs in, signs out and calls it.

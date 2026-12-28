@@ -21,6 +21,7 @@ public sealed class SearchServiceTests
     private readonly TestBranchCards branchCards = new();
     private readonly TestOfferCardPrices offerPrices = new();
     private readonly TestRentalCards rentals = new();
+    private readonly TestSeriousReports seriousReports = new();
     private readonly FakeConnections connections = new() { Failure = new NpgsqlException("The database is down.") };
     private readonly MessageLogger<QueryInterpretationLog> logger = new();
 
@@ -452,6 +453,24 @@ public sealed class SearchServiceTests
         Assert.Equal(400, ErrorOf(outcome).Status);
     }
 
+    [Fact]
+    public async Task A_search_ranks_by_the_reports_of_the_moment_its_first_page_was_ranked()
+    {
+        // DEC-104 item 2: a later page asks for the same moment, so a report whose time runs out moves nothing.
+        store.Documents = [.. Offers(3).Select(offer => offer with { IsVerifiedProvider = true })];
+        var first = await SearchAsync(Near() with { Limit = 1 });
+        var reported = first.Result!.Results.Single().OfferId!.Value;
+
+        clock.UtcNow = Now.AddMinutes(5);
+        seriousReports.Subjects = [reported];
+        var page = await SearchAsync(Near() with { Limit = 1, Cursor = first.Result.NextCursor });
+        var again = await SearchAsync(Near());
+
+        Assert.Equal([Now, Now, Now.AddMinutes(5)], seriousReports.AskedAt);
+        Assert.NotEqual(reported, page.Result!.Results.Single().OfferId);
+        Assert.Equal(reported, again.Result!.Results[^1].OfferId);
+    }
+
     private static SearchQuery Near() => new() { Q = "ceiling fan", Lat = Origin.Lat, Lon = Origin.Lon };
 
     private static SearchOptions CappedOptions() => Options(change => change.Paging = new SearchPaging
@@ -487,7 +506,8 @@ public sealed class SearchServiceTests
             NextSample = () => sampleEverything ? 0 : 1
         };
         var collaborators = new SearchCollaborators(options, Tokens(clock, options), new SearchRanker(options),
-            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards, offerPrices, rentals);
+            new SearchResults(options, new TestFlags()), interpretationLog, clock, branchCards, offerPrices, rentals,
+            seriousReports);
         var reader = new QueryReader(new SearchQueryOptions(), metrics, NullLogger<QueryReader>.Instance)
         {
             Interpret = interpret

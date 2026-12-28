@@ -141,6 +141,39 @@ public sealed class SearchRankingTests
     }
 
     [Fact]
+    public void A_serious_report_on_a_shop_takes_it_and_its_items_from_verified_to_managed_and_no_further()
+    {
+        // DEC-104 item 2: a claim, not a fact, so nothing is hidden and nobody drops below an unverified shop.
+        var shop = Branch(matchesTitle: true) with { IsVerifiedProvider = true };
+        var item = Offer(shop.BranchId) with { IsVerifiedProvider = true };
+        var managed = Offer();
+        var unmanaged = Offer() with { ManagementStatus = "UNMANAGED" };
+        var context = Context() with
+        {
+            SeriouslyReported = new HashSet<Guid> { shop.BranchId, managed.Id, unmanaged.Id }
+        };
+
+        Assert.Equal([0.5, 0.5, 0.5, 0.2], new[] { shop, item, managed, unmanaged }
+            .Select(candidate => Single(candidate, context).Features.Trust));
+    }
+
+    [Fact]
+    public void A_serious_report_on_an_item_leaves_its_shop_and_its_other_items_alone()
+    {
+        var shop = Branch(matchesTitle: true) with { IsVerifiedProvider = true };
+        var reported = Offer(shop.BranchId) with { IsVerifiedProvider = true };
+        var other = Offer(shop.BranchId) with { IsVerifiedProvider = true };
+        var context = Context() with { SeriouslyReported = new HashSet<Guid> { reported.Id } };
+
+        var ranked = ranker.Rank([shop, reported, other], context);
+
+        Assert.Equal([other.Id, reported.Id, shop.Id], ranked.Select(result => result.Candidate.Id));
+        Assert.Equal([1.0, 0.5, 1.0], ranked.Select(result => result.Features.Trust));
+        // At the launch weights: 0.15 of the score is trust, and it loses half of it.
+        Assert.Equal(0.075, ranked[0].Score - ranked[1].Score, 9);
+    }
+
+    [Fact]
     public void Freshness_averages_the_confirmed_facts_by_their_state()
     {
         // 01 §5.4: price confirmed 2 days ago (FRESH 1), stock 4 days ago (AGING, 72 h window: 0.5), service
