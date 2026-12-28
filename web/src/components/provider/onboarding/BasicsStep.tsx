@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import type { FieldProblem } from "@/lib/auth";
+import { FieldError } from "@/components/FieldError";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { CATEGORY_CLOSED } from "@/lib/category-closed";
 import { createBusiness, type ClaimsOutcome, type CreatedBusiness } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
+import { codesOf, type FieldProblems } from "@/lib/field-problems";
+import type { Locale } from "@/lib/i18n";
 import { ClaimsRefusalLine } from "../claim/ClaimsRefusalLine";
 import { useAttemptKey } from "../claim/useClaimAction";
 import { MAXIMUM_LENGTH, MINIMUM_NAME_LENGTH, problemText } from "../profile-form";
 import { useProviderLocale } from "../ProviderLocale";
 import { useCallGuard } from "../use-call-guard";
-import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useIsOnline } from "../useIsOnline";
 import { Candidates, TooManySearches } from "./Candidates";
 import { CategoryPicker, type ChosenCategory } from "./CategoryPicker";
@@ -47,6 +49,9 @@ type Props = {
   onClaim: (business: ChosenBusiness) => void;
 };
 
+/** No main category chosen: this step's own code, beside the API's. */
+const PRIMARY_MISSING = "primary_missing";
+
 type TextField = "displayName" | "displayNameKn" | "description";
 
 /** The API fields this form shows an error under (the text fields and the category picker). */
@@ -62,7 +67,6 @@ export function BasicsStep({ form, onChange, onBack, onCreated, onClaim }: Props
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const id = useId();
-  const [isChecked, setIsChecked] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [answer, setAnswer] = useState<Exclude<
     ClaimsOutcome<CreatedBusiness>,
@@ -95,18 +99,11 @@ export function BasicsStep({ form, onChange, onBack, onCreated, onClaim }: Props
     plain: useAttemptKey(`${content}:plain`),
     acknowledged: useAttemptKey(`${content}:ack`),
   };
-  const isNameShort = business.displayName.length < MINIMUM_NAME_LENGTH;
-  const fields = answer?.status === "invalid" ? answer.fields : [];
 
-  const focus = useFocusOnRefusal();
+  const fields = useFieldProblems(business, problemsOf, readSent);
   const guard = useCallGuard();
   const create = async (acknowledged: boolean) => {
-    setIsChecked(true);
-    if (isNameShort || form.primary === null) {
-      focus.refused();
-      return;
-    }
-    if (isRunning.current) return;
+    if (!fields.check() || isRunning.current) return;
     isRunning.current = true;
     setIsSending(true);
     setAnswer(null);
@@ -117,22 +114,21 @@ export function BasicsStep({ form, onChange, onBack, onCreated, onClaim }: Props
     setIsSending(false);
     if (outcome.status === "found")
       onCreated({ businessId: outcome.value.id, name: outcome.value.displayName });
-    else setAnswer(outcome);
+    else {
+      if (outcome.status === "invalid") fields.refuseSent(codesOf(outcome.fields));
+      setAnswer(outcome);
+    }
   };
 
   const fieldError = (field: TextField): string | null => {
-    const problem = fields.find((item) => item.field === field);
-    if (problem !== undefined) return problemText(problem, locale);
-    if (field === "displayName" && isChecked && isNameShort) {
-      return tp(locale, "wp.error.tooShort", { min: MINIMUM_NAME_LENGTH });
-    }
-    return null;
+    const code = fields.problems[field];
+    return code === undefined ? null : problemText({ field, code }, locale);
   };
-  const categoryError = categoryProblem(fields, isChecked && form.primary === null, locale);
+  const categoryError = categoryProblem(fields.problems, locale);
 
   return (
     <form
-      ref={focus.form}
+      ref={fields.form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -203,18 +199,35 @@ export function BasicsStep({ form, onChange, onBack, onCreated, onClaim }: Props
   );
 }
 
+type Business = { displayName: string; primaryCategoryId: string; categoryIds: string[] };
+
+/** What this step can tell by itself, as the API's codes by the API's field names. */
+function problemsOf({ displayName, primaryCategoryId }: Business): FieldProblems {
+  return {
+    ...(displayName.length < MINIMUM_NAME_LENGTH && { displayName: "too_short" }),
+    ...(primaryCategoryId === "" && { primaryCategoryId: PRIMARY_MISSING }),
+  };
+}
+
+/** What was sent of a field. The categories are one choice: a change of either answers both. */
+function readSent(business: Business, field: string): unknown {
+  return field === "primaryCategoryId" || field === "categoryIds"
+    ? [business.primaryCategoryId, ...business.categoryIds].join()
+    : Reflect.get(business, field);
+}
+
 /** The picker's error: the API's, or a missing main category once the person tried to go on. */
-function categoryProblem(
-  fields: readonly FieldProblem[],
-  isPrimaryMissing: boolean,
-  locale: Parameters<typeof tp>[0],
-): string | null {
-  const problem = fields.find(
-    (item) => item.field === "categoryIds" || item.field === "primaryCategoryId",
-  );
-  if (problem?.code === CATEGORY_CLOSED) return tp(locale, "wp.category.closed");
-  if (problem !== undefined) return tp(locale, "wp.error.invalid");
-  return isPrimaryMissing ? tp(locale, "wp.onb.basics.primaryRequired") : null;
+function categoryProblem(problems: FieldProblems, locale: Locale): string | null {
+  switch (problems.primaryCategoryId ?? problems.categoryIds) {
+    case undefined:
+      return null;
+    case PRIMARY_MISSING:
+      return tp(locale, "wp.onb.basics.primaryRequired");
+    case CATEGORY_CLOSED:
+      return tp(locale, "wp.category.closed");
+    default:
+      return tp(locale, "wp.error.invalid");
+  }
 }
 
 type InputProps = {
@@ -248,7 +261,7 @@ function TextInput({ id, label, value, field, error, lang, isLong, onChange }: I
       ) : (
         <input {...common} onChange={(event) => onChange(event.target.value)} />
       )}
-      {error !== null && <span id={`${id}-error`}>{error}</span>}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </p>
   );
 }

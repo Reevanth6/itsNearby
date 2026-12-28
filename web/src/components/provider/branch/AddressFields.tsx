@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { LocalitySearch } from "@/components/location/LocalitySearch";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Choice } from "@/lib/location";
 import { useProviderLocale } from "../ProviderLocale";
-import type { AddressField, AddressValues, Problems } from "./branch-form";
+import type { AddressField, AddressKind, AddressValues, Problems } from "./branch-form";
 import { TextInput } from "./TextInput";
 
 // A branch's address (ST-053 slice c1; design §33.3): a shop's, which customers see, or a
@@ -15,7 +15,7 @@ import { TextInput } from "./TextInput";
 type LocalityChoice = Extract<Choice, { source: "LOCALITY" }>;
 
 type Props = {
-  kind: "shop" | "private";
+  kind: AddressKind;
   values: AddressValues;
   problems: Problems;
   isDisabled: boolean;
@@ -60,8 +60,6 @@ function LocalityField(props: {
   const { locale } = useProviderLocale();
   const [isSearching, setIsSearching] = useState(false);
   const search = useRef<HTMLInputElement>(null);
-  const errorId = `${useId()}-error`;
-  const problem = props.problem;
   if (props.locality !== null && !isSearching) {
     return (
       <div>
@@ -77,7 +75,7 @@ function LocalityField(props: {
       <LocalitySearch
         ref={search}
         locale={locale}
-        errorId={problem === undefined ? undefined : errorId}
+        problem={props.problem}
         onChoose={(choice) => {
           setIsSearching(false);
           // LocalitySearch's choice is always a locality's, with its id and name.
@@ -85,7 +83,6 @@ function LocalityField(props: {
           props.onChoose({ id: locality.localityId as string, name: locality.label });
         }}
       />
-      {problem !== undefined && <p id={errorId}>{problem}</p>}
     </div>
   );
 }

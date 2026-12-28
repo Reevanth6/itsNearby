@@ -1,7 +1,10 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { FormField } from "@/components/FormField";
 import { choiceName, placeName } from "@/components/location/origin-text";
+import { useFieldProblems } from "@/components/use-field-problems";
+import type { FieldProblems } from "@/lib/field-problems";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import {
   MAX_PLACE_NAME_LENGTH,
@@ -12,7 +15,6 @@ import {
   type PlaceName,
   type SavedLocationLabel,
   type SavedPlace,
-  type SavePlaceProblem,
 } from "@/lib/location";
 import { randomId } from "@/lib/random-id";
 
@@ -70,18 +72,26 @@ export function SavedPlaces({ locale, places, savable, onChoose }: SavedPlacesPr
 
 type SavePlaceFormProps = { locale: Locale; savable: Choice };
 
-/** What the last save said: `problem` is null when it saved. */
-type Message = { text: string; problem: SavePlaceProblem | null };
+type Typed = { label: SavedLocationLabel; name: string };
+
+/** What the last save said, but for the name's own problem, which is said at the name. */
+type Message = { text: string; isProblem: boolean };
 
 function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
   const [label, setLabel] = useState<SavedLocationLabel>("HOME");
   const [name, setName] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
   const nameId = useId();
-  const messageId = useId();
+  const problemsOf = (typed: Typed): FieldProblems =>
+    typed.label === "OTHER" && typed.name.trim() === ""
+      ? { name: t(locale, "location.nameRequired") }
+      : {};
+  const { form, problems, check, refuseSent } = useFieldProblems({ label, name }, problemsOf);
 
   function save(event: FormEvent) {
     event.preventDefault();
+    setMessage(null);
+    if (!check()) return;
     const naming: PlaceName =
       label === "OTHER" ? { label, customName: name.trim() } : { label, customName: null };
     // Checked against what storage holds now, not this page's list (another tab may have saved).
@@ -92,19 +102,22 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
       localityId: savable.localityId,
       localityName: savable.source === "LOCALITY" ? savable.label : null,
     });
-    if (problem !== null) {
-      setMessage({ text: problemText(locale, problem, name), problem });
-      return;
+    if (problem === "tooMany") {
+      const text = format(t(locale, "location.tooMany"), { max: MAX_SAVED_PLACES });
+      return setMessage({ text, isProblem: true });
     }
-    setMessage({
-      text: format(t(locale, "location.savedPlace"), { name: placeName(locale, naming) }),
-      problem: null,
-    });
+    // A name is there: `check` asked for it.
+    if (problem !== null) {
+      const text = format(t(locale, "location.nameTaken"), { name: name.trim() });
+      return refuseSent({ name: text });
+    }
+    const text = format(t(locale, "location.savedPlace"), { name: placeName(locale, naming) });
+    setMessage({ text, isProblem: false });
     setName("");
   }
 
   return (
-    <form className="save-place" onSubmit={save} noValidate>
+    <form ref={form} className="save-place" onSubmit={save} noValidate>
       <fieldset>
         <legend>
           {format(t(locale, "location.saveAs"), { label: choiceName(locale, savable) })}
@@ -122,36 +135,24 @@ function SavePlaceForm({ locale, savable }: SavePlaceFormProps) {
           </label>
         ))}
         {label === "OTHER" && (
-          <>
-            <label htmlFor={nameId}>{t(locale, "location.placeName")}</label>
-            <input
-              id={nameId}
-              value={name}
-              maxLength={MAX_PLACE_NAME_LENGTH}
-              aria-invalid={message?.problem === "nameRequired" || message?.problem === "nameTaken"}
-              aria-describedby={messageId}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </>
+          <FormField id={nameId} label={t(locale, "location.placeName")} problem={problems.name}>
+            {(control) => (
+              <input
+                {...control}
+                value={name}
+                maxLength={MAX_PLACE_NAME_LENGTH}
+                onChange={(event) => setName(event.target.value)}
+              />
+            )}
+          </FormField>
         )}
       </fieldset>
       <button type="submit">{t(locale, "location.save")}</button>
-      <p id={messageId} role="status" className={message?.problem ? "error" : "muted"}>
+      <p role="status" className={message?.isProblem ? "error" : "muted"}>
         {message?.text}
       </p>
     </form>
   );
-}
-
-function problemText(locale: Locale, problem: SavePlaceProblem, name: string): string {
-  switch (problem) {
-    case "nameRequired":
-      return t(locale, "location.nameRequired");
-    case "nameTaken":
-      return format(t(locale, "location.nameTaken"), { name: name.trim() });
-    case "tooMany":
-      return format(t(locale, "location.tooMany"), { max: MAX_SAVED_PLACES });
-  }
 }
 
 function placeChoice(place: SavedPlace): Choice {

@@ -13,10 +13,10 @@ w04-04-branches-none | Press "Branches". | "No branches yet. Add your first bran
 
 == The first branch
 w04-10-branch-form | Press "Add branch". | Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at my shop now – use my location".
-w04-11-branch-form-errors | Press "Add branch" with nothing filled in. | A message under each box that needs filling. | UX-04, BUG-050
+w04-11-branch-form-errors | Press "Add branch" with nothing filled in. | A red message under each box that needs filling. |
 w04-12-branch-form-service | Choose "Service at the customer's place". | The address part changes: "Private – never shown to customers". |
-w04-13-branch-area | Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area". | Matching areas, each a button. The earlier messages are still there. | BUG-050
-w04-14-branch-located | Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location". | "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". | BUG-050
+w04-13-branch-area | Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area". | Matching areas, each a button. Only what is still missing has a message: the area and the pincode. |
+w04-14-branch-located | Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location". | "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left. |
 w04-15-branch-page | Press "Add branch". | The branch's page: Name, Type, Location ("Waiting for our team to check this location"), Contacts, Before you publish, What customers will see, QR standee, Hide or archive. | UX-35
 
 == Contacts and publishing too early
@@ -35,5 +35,5 @@ w04-42-claim-replied | Press Send. | "Status: Being reviewed". | UX-07
 
 == Refused: the appeal
 w04-50-claim-refused | As Imran, open the claim. | "Status: Not approved", why, "You can appeal until …" (30 days from the decision), the message from the team, "Send appeal". |
-w04-51-appeal-too-short | Write `Please check.` and press "Send appeal". | "Write at least 20 characters." | UX-04
+w04-51-appeal-too-short | Write `Please check.` and press "Send appeal". | "Write at least 20 characters." in red under the box. |
 w04-52-appeal-sent | Write the reason in full and press "Send appeal". | "Status: Appeal sent – being reviewed again". |

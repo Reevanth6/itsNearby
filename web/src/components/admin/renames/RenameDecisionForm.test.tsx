@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RenameDecision } from "@/lib/business-rename-api";
+import { fieldErrors } from "@/test/field-errors";
 import { RenameDecisionForm } from "./RenameDecisionForm";
 
 // ST-053 slice b0b (§21.3): outcome-named choices, a staff reason, an audit note that a rejection
@@ -31,7 +32,7 @@ describe("RenameDecisionForm", () => {
   it("asks for a decision first, on the first choice", () => {
     const { onDecide } = renderForm();
     save();
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a decision.");
+    expect(fieldErrors()).toEqual(["Choose a decision."]);
     expect(screen.getByRole("radio", { name: "Approve the new name" })).toHaveFocus();
     expect(onDecide).not.toHaveBeenCalled();
   });
@@ -46,7 +47,7 @@ describe("RenameDecisionForm", () => {
       "MINOR_CHANGE",
     ]);
     save();
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a reason.");
+    expect(fieldErrors()).toEqual(["Choose a reason."]);
     expect(reason).toHaveFocus();
 
     fireEvent.click(screen.getByRole("radio", { name: "Keep the current name" }));
@@ -65,7 +66,7 @@ describe("RenameDecisionForm", () => {
     expect(noteField()).toHaveAccessibleName("Note for the audit log (staff only) (required)");
     fireEvent.change(noteField(), { target: { value: " too short " } });
     save();
-    expect(screen.getByRole("alert")).toHaveTextContent("Say why, in at least 10 characters.");
+    expect(fieldErrors()).toEqual(["Say why, in at least 10 characters."]);
     expect(noteField()).toHaveFocus();
     expect(onDecide).not.toHaveBeenCalled();
 

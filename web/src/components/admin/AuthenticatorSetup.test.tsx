@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Challenge } from "@/lib/auth";
 import { AUTHENTICATOR_ENTRY, BRAND_NAME } from "@/lib/brand";
 import type { CodeOutcome, EnrolOutcome } from "@/lib/staff-factor";
+import { fieldErrors } from "@/test/field-errors";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 
 // ST-091 (design §4, security review S-1, S-3): the set-up code and a WhatsApp step-up come first;
@@ -130,6 +131,46 @@ describe("setting up an authenticator app", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(screen.getByRole("button", { name: "Send WhatsApp code" })).toBeEnabled();
+  });
+
+  it("says a wrong number at the number, until it is edited (BUG-050)", async () => {
+    stepUp.startStepUp.mockRejectedValueOnce(new ApiError(403, "forbidden", null));
+    await startWith();
+
+    const mobile = screen.getByLabelText(/Your mobile number/);
+    expect(mobile).toBeInvalid();
+    expect(mobile).toHaveAccessibleDescription(/Enter the phone number of the account/);
+    fireEvent.change(screen.getByLabelText("Set-up code"), { target: { value: "abcd efgi" } });
+    expect(fieldErrors()).toHaveLength(1);
+    fireEvent.change(mobile, { target: { value: "9999900002" } });
+    expect(fieldErrors()).toEqual([]);
+    expect(mobile).toBeValid();
+  });
+
+  it("says a refused set-up code at the code, until it is edited (BUG-050)", async () => {
+    stepUp.startStepUp.mockResolvedValueOnce(challenge);
+    stepUp.grantStepUp.mockResolvedValueOnce("step-token");
+    factor.enrol.mockResolvedValueOnce({ status: "enrolment-code-invalid" });
+    await startWith();
+    await typeCode("WhatsApp code", "Continue");
+
+    const setUpCode = screen.getByLabelText("Set-up code");
+    expect(setUpCode).toBeInvalid();
+    expect(setUpCode).toHaveAccessibleDescription(/That set-up code isn't valid/);
+    fireEvent.change(setUpCode, { target: { value: "wxyz 2345" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(setUpCode).toBeValid();
+  });
+
+  it("keeps what is said of the request itself while a field is edited", async () => {
+    stepUp.startStepUp.mockRejectedValueOnce(new ApiError(429, "rate_limited", 30));
+    await startWith();
+    expect(fieldErrors()).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText(/Your mobile number/), {
+      target: { value: "9999900002" },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many attempts.");
   });
 
   it("explains a refused WhatsApp code and stays on that step", async () => {

@@ -26,8 +26,12 @@ import {
   whyText,
 } from "@/components/admin/reports/labels";
 import { StaffRefusalNotice } from "@/components/admin/StaffRefusalNotice";
+import { FieldError } from "@/components/FieldError";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { profilePath } from "@/lib/branch-path";
 import type { EnforcementRefusal } from "@/lib/enforcement-api";
+import type { FieldProblems } from "@/lib/field-problems";
 import { displayPhone } from "@/lib/phone";
 import {
   askShop,
@@ -220,10 +224,13 @@ function standingOf({ summary }: ReportCase): string {
 const codeOf = (kind: string, code: string) =>
   labelOf(kind === "SHOP_ANSWERED" ? ANSWER_LABELS : OUTCOME_LABELS, code);
 
+const problemsOf = ({ outcome }: { outcome: string }): FieldProblems =>
+  outcome === "" ? { outcome: "Choose what you found." } : {};
+
 function Actions({ report, pagePath, onDone, onReload }: CaseProps) {
   const [outcome, setOutcome] = useState("");
   const [note, setNote] = useState("");
-  const [isMissing, setMissing] = useState(false);
+  const { form, problems, check } = useFieldProblems({ outcome }, problemsOf);
   const [isSending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<EnforcementRefusal | null>(null);
 
@@ -238,14 +245,14 @@ function Actions({ report, pagePath, onDone, onReload }: CaseProps) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (outcome === "") return setMissing(true);
+    if (!check()) return;
     void send(() => decideReport(report.summary, { outcome, note }), "The report is closed.");
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="decision-title">
+    <form ref={form} onSubmit={submit} noValidate aria-labelledby="decision-title">
       <h2 id="decision-title">Your decision</h2>
-      <fieldset aria-describedby={isMissing ? "decision-problem" : undefined}>
+      <fieldset>
         <legend>What did you find?</legend>
         {STAFF_OUTCOMES.map((option) => (
           <label key={option}>
@@ -254,32 +261,29 @@ function Actions({ report, pagePath, onDone, onReload }: CaseProps) {
               name="outcome"
               value={option}
               checked={outcome === option}
-              onChange={() => {
-                setOutcome(option);
-                setMissing(false);
-              }}
+              onChange={() => setOutcome(option)}
+              aria-describedby={problems.outcome && "decision-problem"}
+              {...{ "aria-invalid": problems.outcome !== undefined }}
             />
             {OUTCOME_LABELS[option]}
           </label>
         ))}
-        {isMissing && (
-          <p id="decision-problem" role="alert">
-            Choose what you found.
-          </p>
-        )}
+        <FieldError id="decision-problem">{problems.outcome}</FieldError>
       </fieldset>
-      <label>
-        Note for staff (optional)
-        <textarea
-          value={note}
-          maxLength={MAX_NOTE}
-          onChange={(event) => setNote(event.target.value)}
-          aria-describedby="decision-note-hint"
-        />
-      </label>
-      <p id="decision-note-hint" className="muted">
-        No names or phone numbers. Only staff read it.
-      </p>
+      <FormField
+        id="decision-note"
+        label="Note for staff (optional)"
+        hint="No names or phone numbers. Only staff read it."
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            value={note}
+            maxLength={MAX_NOTE}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        )}
+      </FormField>
       <div className="rental-answers">
         <button type="submit" className="primary" disabled={isSending}>
           {isSending ? "Saving…" : "Close the report"}

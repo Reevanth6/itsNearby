@@ -277,9 +277,8 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 25
 
 - **Do:** Open a product, press "Report wrong info", and press "Send report" with nothing chosen.
-- **See:** "Choose what is wrong." For an item the choices are the price, it isn't sold here, a fraud, something else.
+- **See:** "Choose what is wrong." in red under the choices. For an item they are the price, it isn't sold here, a fraud, something else.
 - **Address:** `/en/b/sri-balaji-electricals-{id}/o/havells-pacer-ceiling-fan-1200-mm-{id}/report` · **As:** asha · **Picture:** `w07-52-report-nothing-chosen`
-- **Known problems:** [UX-04](ux-review.md#ux-04)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

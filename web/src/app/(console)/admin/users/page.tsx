@@ -12,8 +12,12 @@ import {
   staffUserPath,
 } from "@/components/admin/enforcement/labels";
 import { Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { restoreSession, useSession } from "@/lib/auth";
 import { findUser, type EnforcementOutcome, type StaffUser } from "@/lib/enforcement-api";
+
+import type { FieldProblems } from "@/lib/field-problems";
 
 // ST-081 slice 3 (design §3, §7; API-90.15): an admin finds a person by their whole number. It is
 // never kept: not in the address, and gone from the field once it is found.
@@ -42,23 +46,24 @@ export default function FindPersonPage() {
   );
 }
 
+/** The ten digits, also of a number typed with +91, spaces or brackets. */
+const digitsOf = (phone: string) =>
+  MOBILE.exec(phone.normalize("NFKC").replace(/[\s()-]/g, ""))?.[1];
+const problemsOf = ({ phone }: { phone: string }): FieldProblems =>
+  digitsOf(phone) === undefined ? { phone: USERS_COPY.invalid } : {};
+
 function Search() {
   const ids = useId();
   const [phone, setPhone] = useState("");
-  const [isInvalid, setIsInvalid] = useState(false);
+  const { form, problems, check } = useFieldProblems({ phone }, problemsOf);
   const [isSearching, setIsSearching] = useState(false);
   const [found, setFound] = useState<EnforcementOutcome<StaffUser | null> | null>(null);
-  const field = useRef<HTMLInputElement>(null);
   // Only the latest search's answer shows (CS-40).
   const latest = useRef(0);
 
   async function search() {
-    const digits = MOBILE.exec(phone.normalize("NFKC").replace(/[\s()-]/g, ""))?.[1];
-    setIsInvalid(digits === undefined);
-    if (digits === undefined) {
-      field.current?.focus();
-      return;
-    }
+    const digits = digitsOf(phone);
+    if (!check() || digits === undefined) return;
     const mine = ++latest.current;
     setIsSearching(true);
     setFound(null);
@@ -72,6 +77,7 @@ function Search() {
   return (
     <>
       <form
+        ref={form}
         role="search"
         noValidate
         onSubmit={(event: FormEvent) => {
@@ -79,30 +85,23 @@ function Search() {
           void search();
         }}
       >
-        <label>
-          {USERS_COPY.label}
-          <input
-            ref={field}
-            type="tel"
-            value={phone}
-            maxLength={20}
-            autoComplete="off"
-            aria-invalid={isInvalid}
-            aria-describedby={`${ids}-hint${isInvalid ? ` ${ids}-problem` : ""}`}
-            onChange={(event) => {
-              setPhone(event.target.value);
-              setIsInvalid(false);
-            }}
-          />
-        </label>
-        <p id={`${ids}-hint`} className="muted">
-          {USERS_COPY.hint}
-        </p>
-        {isInvalid && (
-          <p id={`${ids}-problem`} role="alert">
-            {USERS_COPY.invalid}
-          </p>
-        )}
+        <FormField
+          id={ids}
+          label={USERS_COPY.label}
+          hint={USERS_COPY.hint}
+          problem={problems.phone}
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="tel"
+              value={phone}
+              maxLength={20}
+              autoComplete="off"
+              onChange={(event) => setPhone(event.target.value)}
+            />
+          )}
+        </FormField>
         <button type="submit" disabled={isSearching}>
           {isSearching ? USERS_COPY.searching : USERS_COPY.search}
         </button>

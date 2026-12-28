@@ -8,6 +8,7 @@ import {
   type ProviderBranch,
 } from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import type { FieldProblems } from "@/lib/field-problems";
 import type { Locale } from "@/lib/i18n";
 
 // The branch forms' values and checks (ST-053 slice c1; design §33.3). The API checks every field
@@ -33,8 +34,16 @@ export type AddressValues = {
 
 export type AddressField = "line1" | "line2" | "landmark" | "pincode" | "locality";
 
-/** A field's problem, in the page's words, by the field's name. */
-export type Problems = Partial<Record<string, string>>;
+/** A shop's address, which customers see, or a service-area provider's own, which they don't. */
+export type AddressKind = "shop" | "private";
+
+// Line 1's message asks for it in its label's words (BUG-050).
+const NO_LINE_1: Readonly<Record<AddressKind, ProviderCopyKey>> = {
+  shop: "wp.branch.error.line1",
+  private: "wp.branch.error.privateLine1",
+};
+
+export type Problems = FieldProblems;
 
 /** Whether a branch has a shop customers see (storefront or both), so a public location. */
 export function hasPublicPoint(locationType: string): boolean {
@@ -84,9 +93,13 @@ export function nameProblems(values: NameValues, locale: Locale): Problems {
   return problems;
 }
 
-export function addressProblems(values: AddressValues, locale: Locale): Problems {
+export function addressProblems(
+  values: AddressValues,
+  kind: AddressKind,
+  locale: Locale,
+): Problems {
   const problems: Problems = {};
-  if (values.line1.trim() === "") problems.line1 = tp(locale, "wp.error.required");
+  if (values.line1.trim() === "") problems.line1 = tp(locale, NO_LINE_1[kind]);
   for (const field of ["line1", "line2", "landmark"] as const) {
     if (values[field].trim().length > MAX_LINE_LENGTH) {
       problems[field] = tp(locale, "wp.error.tooLong", { max: MAX_LINE_LENGTH });
@@ -97,10 +110,6 @@ export function addressProblems(values: AddressValues, locale: Locale): Problems
   }
   if (values.locality === null) problems.locality = tp(locale, "wp.branch.chooseLocality");
   return problems;
-}
-
-export function hasProblems(problems: Problems): boolean {
-  return Object.keys(problems).length > 0;
 }
 
 /** API-40.6a's text for a shop, as the API joins it (`AddressLookupQuery.AddressText`). */

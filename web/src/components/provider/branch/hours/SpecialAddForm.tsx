@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useFieldProblems } from "@/components/use-field-problems";
 import type { CallGuard } from "@/lib/auth";
 import { CLOSED, SPECIAL_KINDS, type NewSpecialHours } from "@/lib/branch-hours-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
@@ -62,16 +63,13 @@ type Attempt = { row: NewSpecialHours; report: AddReport };
 export function SpecialAddForm(props: Props) {
   const { locale } = useProviderLocale();
   const [values, setValues] = useState<SpecialValues>(emptySpecial(CLOSED));
-  const [problems, setProblems] = useState<SpecialProblems>({});
+  const { form, problems, check, refuseSent } = useFieldProblems(values, (typed): SpecialProblems =>
+    specialProblems(typed, props.today),
+  );
   const [isForOthers, setIsForOthers] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const keys = useRef(specialKeys());
-  const form = useRef<HTMLFormElement>(null);
-  const [refusals, setRefusals] = useState(0);
-  useEffect(() => {
-    if (refusals > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [refusals]);
   const isSending = props.writes.sending === "special-add";
   const chosen = isForOthers ? props.others.filter((other) => !unticked.has(other.id)) : [];
   const change = (next: SpecialValues) => {
@@ -91,26 +89,24 @@ export function SpecialAddForm(props: Props) {
     const { report, first } = outcome.value;
     setAttempt({ row, report });
     if (first?.status === "invalid" && targets[0]?.id === props.current.id) {
-      setProblems(fieldProblemsOf(first.fields));
-      setRefusals((count) => count + 1);
+      refuseSent(fieldProblemsOf(first.fields));
     } else if (report.every((entry) => entry.result === "added")) {
       setValues(emptySpecial(values.kind));
     }
   };
   const submit = () => {
     setAttempt(null);
-    const found = specialProblems(values, props.today);
-    setProblems(found);
-    if (Object.keys(found).length > 0) return setRefusals((count) => count + 1);
-    void send([props.current, ...chosen], specialRowOf(values));
+    if (check()) void send([props.current, ...chosen], specialRowOf(values));
   };
-  const field = (name: SpecialField) => ({
-    value: values[name],
-    problem:
-      problems[name] === undefined ? undefined : tp(locale, problems[name] as ProviderCopyKey),
-    isDisabled: isSending,
-    onChange: (next: string) => change({ ...values, [name]: next }),
-  });
+  const field = (name: SpecialField) => {
+    const problem = problems[name];
+    return {
+      value: values[name],
+      problem: problem === undefined ? undefined : tp(locale, problem),
+      isDisabled: isSending,
+      onChange: (next: string) => change({ ...values, [name]: next }),
+    };
+  };
   return (
     <form
       ref={form}

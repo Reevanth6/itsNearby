@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { FieldProblem } from "@/lib/auth";
+import { codesOf, problemsNow, type Refusal } from "@/lib/field-problems";
 import { updateBusiness, type BusinessChanges, type ProviderRefusal } from "@/lib/provider-api";
-import { changesOf, keptEdits, valuesOf, withdrawal, type ProfileValues } from "./profile-form";
+import {
+  changesOf,
+  keptEdits,
+  profileProblems,
+  valuesOf,
+  withdrawal,
+  type ProfileValues,
+} from "./profile-form";
 import { useBusiness } from "./useProviderBusiness";
 
 // The business profile form's state (ST-053 slice b; design §17.3, §21.4; AC-b5–AC-b7): what is
@@ -15,6 +24,8 @@ export type ProfileForm = {
   hasChanges: boolean;
   isSending: boolean;
   refusal: ProviderRefusal | null;
+  /** The fields the API refused, until each is put right (BUG-050). */
+  problems: FieldProblem[];
   isSaved: boolean;
   save: () => void;
   withdrawRename: () => void;
@@ -27,6 +38,7 @@ export function useProfileForm(): ProfileForm {
   const [values, setValues] = useState(start);
   const [isSending, setIsSending] = useState(false);
   const [refusal, setRefusal] = useState<ProviderRefusal | null>(null);
+  const [refused, setRefused] = useState<Refusal<ProfileValues> | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   // An answer for a form that has gone (another business, a sign-out) is dropped (§18 F7).
   const isMounted = useRef(true);
@@ -40,12 +52,15 @@ export function useProfileForm(): ProfileForm {
   const send = (changes: BusinessChanges) => {
     setIsSending(true);
     setRefusal(null);
+    setRefused(null);
     setIsSaved(false);
     void updateBusiness(business, changes).then((outcome) => {
       if (!isMounted.current) return;
       setIsSending(false);
       if (outcome.status !== "found") {
         setRefusal(outcome);
+        if (outcome.status === "invalid")
+          setRefused({ isFromApi: true, problems: codesOf(outcome.fields), values });
         return;
       }
       // A sent field takes the stored value; an edit that wasn't sent (a withdrawal sends only the
@@ -59,6 +74,7 @@ export function useProfileForm(): ProfileForm {
   };
 
   const changes = changesOf(start, values);
+  const problems = problemsNow(refused, values, profileProblems);
   return {
     values,
     change: (field, value) => {
@@ -68,6 +84,7 @@ export function useProfileForm(): ProfileForm {
     hasChanges: Object.keys(changes).length > 0,
     isSending,
     refusal,
+    problems: Object.entries(problems).map(([field, code]) => ({ field, code: code! })),
     isSaved,
     save: () => send(changes),
     withdrawRename: () => send(withdrawal(business)),
