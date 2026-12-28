@@ -13,7 +13,8 @@ Use it to:
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
 The pictures were taken on 27 December 2026 from `main` at `cd2a28bb`, on a stack of its own with a new database.
-Those of the live status and of a plumber's emergency hours are of 28 December (BUG-039, BUG-041).
+Those of the live status, of a plumber's emergency hours and of the results after a sign-out are of 28 December (BUG-039, BUG-041,
+DEC-101).
 
 ## The journeys
 

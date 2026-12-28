@@ -7,6 +7,7 @@ import {
   keepWithEntry,
   keptEntryState,
   keptPoint,
+  whenPointsAreForgotten,
 } from "@/lib/search-arrival";
 
 // The results page's history writes (DEC-026). With the History API, which Next.js keeps
@@ -55,6 +56,9 @@ function cameBack(): void {
 // Not with a listener: the page first reads an entry before React lets it listen. Every page of
 // the site loads this module (`HistoryWatch`), so it hears Back to results from any of them.
 if (typeof window !== "undefined") window.addEventListener("popstate", cameBack);
+
+// A sign-out (LOC-01.8): the entry on screen counts as another one, so nothing puts its point back.
+whenPointsAreForgotten(entryChanged);
 
 /** The current entry, with the point of the one Back came to if Next.js has dropped it. */
 function currentEntry(): HistoryEntry {

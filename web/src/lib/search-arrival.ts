@@ -6,10 +6,47 @@ import { roundedPoint, type Point } from "@/lib/location";
 //   (`arriveAtSearch` in `results-history.ts`). A submit, a suggestion, a link or a typed address
 //   makes a new entry, which has no mark: a new search.
 // - The point of a saved place or of a fix, which says where the visitor is and so never goes into
-//   the URL (DEC-026 item 7).
+//   the URL (DEC-026 item 7). Once its person signs out it is read no more (LOC-01.8).
 
 const SEARCHED = "itsnearbySearched";
 const ORIGIN = "itsnearbyOrigin";
+
+/**
+ * How many sign-outs this tab has seen. Entries can't be changed until someone goes back to them,
+ * so a kept point says after how many it was kept, and one from before the last isn't read.
+ */
+const SIGN_OUTS_KEY = "itsnearby.signOuts";
+let signOuts: number | null = null;
+const onForgotten = new Set<() => void>();
+
+function signOutsSeen(): number {
+  if (signOuts === null) {
+    let stored: string | null = null;
+    try {
+      stored = sessionStorage.getItem(SIGN_OUTS_KEY);
+    } catch {
+      // Storage is blocked: this page counts for itself.
+    }
+    signOuts = Number(stored) || 0;
+  }
+  return signOuts;
+}
+
+/** At a sign-out: the points kept in this tab's history until now are nobody's. */
+export function forgetKeptPoints(): void {
+  signOuts = signOutsSeen() + 1;
+  try {
+    sessionStorage.setItem(SIGN_OUTS_KEY, String(signOuts));
+  } catch {
+    // As above.
+  }
+  onForgotten.forEach((listener) => listener());
+}
+
+/** For the results page, which holds the point of the entry on screen beside the entry. */
+export function whenPointsAreForgotten(listener: () => void): void {
+  onForgotten.add(listener);
+}
 
 /** The entry's state when it is an object, as Next.js's and this page's are; else nothing. */
 function entryFields(): Record<string, unknown> {
@@ -24,15 +61,19 @@ export function isMarkedEntry(): boolean {
 
 /** The point kept with the current entry, or null: none, or what is there can't be one. */
 export function keptPoint(): Point | null {
-  const kept = entryFields()[ORIGIN] as Partial<Point> | null | undefined;
+  type Kept = Partial<Point & { signOuts: number }>;
+  const kept = entryFields()[ORIGIN] as Kept | null | undefined;
   if (typeof kept?.lat !== "number" || typeof kept.lon !== "number") return null;
+  if ((kept.signOuts ?? 0) !== signOutsSeen()) return null;
   const isOnEarth = Math.abs(kept.lat) <= 90 && Math.abs(kept.lon) <= 180;
   return isOnEarth ? roundedPoint({ lat: kept.lat, lon: kept.lon }) : null;
 }
 
 /** The state of a new entry, or of this one made new, that keeps this point; null without one. */
 export function entryKeeping(point: Point | null): Record<string, Point> | null {
-  return point === null ? null : { [ORIGIN]: roundedPoint(point) };
+  if (point === null) return null;
+  const after = signOutsSeen();
+  return { [ORIGIN]: { ...roundedPoint(point), ...(after > 0 && { signOuts: after }) } };
 }
 
 /**

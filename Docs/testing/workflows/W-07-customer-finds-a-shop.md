@@ -370,7 +370,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 34
 
 - **Do:** Press "Account", then "Sign out".
-- **See:** A guest again, on the same page: "Sign in to call".
+- **See:** A guest again, on the same page. The area chosen before is forgotten, as others may use this computer: the chip says "Choose your area", or the approximate one.
 - **Address:** `/en/search?q=fan` · **As:** asha · **Picture:** `w07-72-signed-out`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
