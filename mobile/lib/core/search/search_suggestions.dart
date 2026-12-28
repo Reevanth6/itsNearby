@@ -80,16 +80,18 @@ class Suggestion {
 }
 
 class Suggestions {
-  const Suggestions({required this.suggestions, this.didYouMean});
+  const Suggestions({required this.suggestions, this.didYouMean, this.place});
 
   factory Suggestions.fromJson(Map<String, dynamic> json) {
     final didYouMean = json['didYouMean'] as Map<String, dynamic>?;
+    final place = json['place'] as Map<String, dynamic>?;
     return Suggestions(
       suggestions: [
         for (final suggestion in json['suggestions'] as List<dynamic>)
           Suggestion.fromJson(suggestion as Map<String, dynamic>),
       ],
       didYouMean: didYouMean == null ? null : Suggestion.fromJson(didYouMean),
+      place: place == null ? null : Suggestion.fromJson(place),
     );
   }
 
@@ -100,6 +102,9 @@ class Suggestions {
   /// The spelling the API would search instead, when nothing completes the text (SRCH-01.2).
   final Suggestion? didYouMean;
 
+  /// The locality the text names, which its search would start from (SRCH-03.1).
+  final Suggestion? place;
+
   /// The suggestions in their groups' order (recent, category, brand, locality), so the list reads
   /// top to bottom in the order the groups show.
   Suggestions inGroupOrder() => Suggestions(
@@ -108,6 +113,7 @@ class Suggestions {
         ...suggestions.where((suggestion) => suggestion.kind == kind),
     ],
     didYouMean: didYouMean,
+    place: place,
   );
 }
 
@@ -143,6 +149,7 @@ Suggestions withRecentSearches(Suggestions answer, List<Suggestion> recents) {
       ...answer.suggestions,
     ].where((suggestion) => seen.add(_comparable(suggestion.text))).take(maxSuggestions).toList(),
     didYouMean: answer.didYouMean,
+    place: answer.place,
   );
 }
 

@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Summary
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-28
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 16 | 6 | 23 |
-| S4 cosmetic | 11 | 1 | 5 |
+| S4 cosmetic | 12 | 1 | 5 |
 
 ## Lifecycle
 
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-072 | After a reload, Back to the search results now and then forgets the area they were for, and the place in the list | S3 | FIXED | ST-035 | AC-SRCH-06, SRCH-06, DEC-026 | 2026-12-28, web, main dfd544e4 (developer, during BUG-063) | `fix/bug-072-back-after-reload` | web `components/search/HistoryWatch.test.tsx`; `e2e/results.spec.ts` (race 12) | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -133,6 +134,22 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
+
+Severity: S4        Status: NEW        Story: ST-053
+
+- **IDs violated:** WCAG 2.4.2 (NFR-11), UX U19 (a page's own title)
+- **Role / client:** owner / web, production build
+- **Steps:** 1. Open a branch's products. 2. Press a product, on a computer whose processor is fully busy.
+- **Expected:** The tab says "Edit a product or service – {branch} – {business} – PeekNear".
+- **Actual:** Once, it said "PeekNear for businesses" for the 5 seconds the test looked.
+- **Evidence:** 1 failure of `e2e/provider-offer-edit.spec.ts` in a whole run at 100 % processor; 0 of 15 on the test alone, and 0 of 12
+  while the title's changes were recorded, 6 of them with the browser slowed 8 times. The record shows what can go wrong: on each
+  move inside the console Next takes the `<title>` out and puts the layout's in, and the page writes its own over it afterwards
+  (`usePageTitle` in `ProviderParts.tsx`). If the page writes first, the layout's stays. That order itself was not seen.
+- **For the fix:** the hook keeps the title while its page is open, whoever writes it, and a unit test replaces the `<title>`.
+- **Found:** 2026-12-29, while testing ST-119 slice 4a
 
 ### BUG-072: After a reload, Back to the results now and then forgets their area and the place in the list
 

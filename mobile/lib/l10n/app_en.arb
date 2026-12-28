@@ -47,6 +47,29 @@
   "@searchRecentClear": { "description": "Button that clears the recent searches (ENG-02, API-30.7)." },
   "searchRecentClearFailed": "We couldn't clear your recent searches. Try again.",
   "@searchRecentClearFailed": { "description": "Clearing the account's recent searches failed (API-30.7)." },
+  "searchRecentRemove": "Remove {text} from your recent searches",
+  "@searchRecentRemove": {
+    "description": "The × beside one recent search, for screen readers and as its tooltip (SCR-MC-03).",
+    "placeholders": { "text": { "type": "String" } }
+  },
+  "searchRecentRemoveFailed": "We couldn't remove that search. Try again.",
+  "@searchRecentRemoveFailed": { "description": "Removing one of the account's recent searches failed (API-30.7)." },
+  "searchInPlace": "In {place}",
+  "@searchInPlace": {
+    "description": "While typing: the place the words name, which the search would start from (SRCH-03.1).",
+    "placeholders": { "place": { "type": "String" } }
+  },
+  "nearbyTitle": "Nearby",
+  "@nearbyTitle": { "description": "Heading of the verified businesses near the visitor on the home (ENG-01, SCR-MC-03)." },
+  "nearbyLoading": "Loading businesses near you",
+  "@nearbyLoading": { "description": "Read by screen readers while they load." },
+  "nearbyEmptyNear": "We're still adding verified businesses near {locality}. Search to see more listings.",
+  "@nearbyEmptyNear": {
+    "description": "No verified business near the area chosen (SCR-MC-03).",
+    "placeholders": { "locality": { "type": "String" } }
+  },
+  "nearbyEmptyNearYou": "We're still adding verified businesses near you. Search to see more listings.",
+  "@nearbyEmptyNearYou": { "description": "The same, for a current location or a saved place." },
   "customerMode": "Customer mode",
   "@customerMode": { "description": "Switch back to the customer mode." },
   "signIn": "Sign in",
