@@ -48,10 +48,16 @@ beforeEach(() => {
   api.linkClaim.mockReset().mockResolvedValue({ status: "done", value: aCase() });
 });
 
+const listing = {
+  businessId: "business-2",
+  name: "Lakshmi Stores",
+  localityName: "Jayanagar",
+  matchScore: "HIGH",
+  claimable: true,
+};
+
 async function renderPage() {
-  await act(async () => {
-    render(<VerificationCasePage />);
-  });
+  return act(async () => render(<VerificationCasePage />));
 }
 
 async function click(name: string) {
@@ -78,6 +84,60 @@ describe("VerificationCasePage, beyond the standard queue", () => {
     expect(api.decide.mock.calls[1]?.[2]).toMatchObject({ decision: "APPROVE" });
   });
 
+  describe("a case that this admin can't decide (BUG-040, J10)", () => {
+    const barred = (decisionBar: string | null | undefined, isMine: boolean, status = "OPEN") =>
+      api.readCase.mockResolvedValue({
+        status: "done",
+        value: aCase((found) => {
+          found.case.queue = "APPEAL";
+          found.case.status = status;
+          found.claim.status = "APPEALED";
+          found.case.decisionBar = decisionBar;
+          if (!isMine) found.case.assignee = null;
+          found.linkCandidates = [listing];
+        }),
+      });
+    const takesOrDecides = () =>
+      screen.queryByRole("button", { name: /^(Take case|Record decision|Link the claim)$/ });
+
+    it.each([
+      ["DECIDED_BEFORE", "You decided this claim, so another Platform Admin reviews its appeal."],
+      ["LINKED", "You linked this claim to its listing, so another reviewer decides it."],
+      ["A_NEWER_REASON", "Another reviewer decides this case."],
+    ])("says why (%s), and offers neither to take it nor a decision", async (bar, words) => {
+      for (const isMine of [false, true]) {
+        barred(bar, isMine);
+        const { unmount } = await renderPage();
+
+        expect(screen.getByText(words)).toBeVisible();
+        expect(takesOrDecides()).toBeNull();
+        unmount();
+      }
+    });
+
+    // An API of the release before doesn't say it.
+    it.each([null, undefined])("offers it to anyone else (%s)", async (bar) => {
+      barred(bar, false);
+      await renderPage();
+
+      expect(screen.getByRole("button", { name: "Take case" })).toBeVisible();
+      expect(screen.queryByText(/another/i)).toBeNull();
+    });
+
+    it("says nothing of it once the case is closed, nor to a moderator", async () => {
+      barred("DECIDED_BEFORE", false, "CLOSED");
+      const { unmount } = await renderPage();
+      expect(screen.queryByText(/another Platform Admin/)).toBeNull();
+      unmount();
+
+      staff.mayActAsPlatformAdmin.mockResolvedValue(false);
+      barred("DECIDED_BEFORE", false);
+      await renderPage();
+      expect(screen.queryByText(/another Platform Admin/)).toBeNull();
+      expect(screen.getByText(/Only a Platform Admin takes and decides/)).toBeVisible();
+    });
+  });
+
   describe("a case only a platform admin decides (BUG-034, API-90.4)", () => {
     const inQueue = (queue: string, isMine: boolean) =>
       api.readCase.mockResolvedValue({
@@ -85,15 +145,7 @@ describe("VerificationCasePage, beyond the standard queue", () => {
         value: aCase((found) => {
           found.case.queue = queue;
           if (!isMine) found.case.assignee = null;
-          found.linkCandidates = [
-            {
-              businessId: "business-2",
-              name: "Lakshmi Stores",
-              localityName: "Jayanagar",
-              matchScore: "HIGH",
-              claimable: true,
-            },
-          ];
+          found.linkCandidates = [listing];
         }),
       });
 

@@ -236,7 +236,11 @@ describe("titles and metadata (UX-WEB-01)", () => {
         },
       },
       robots: { index: true, follow: true },
-      openGraph: { title: "Plumbing near Jayanagar, Bengaluru", locale: "en_IN" },
+      openGraph: {
+        title: "Plumbing near Jayanagar, Bengaluru",
+        locale: "en_IN",
+        images: [{ url: "/brand/share-card.png" }],
+      },
     });
     expect(metadata.metadataBase?.toString()).toBe("https://www.example.com/");
 

@@ -62,7 +62,7 @@ public sealed class BranchScheduleApiTests(PostgresFixture database) : ProviderD
         var schedule = await OkAsync(await ScheduleAsync(host, ready.Owner.Token, ready.BranchId));
 
         Assert.InRange(schedule.GetProperty("untilClosingEndsAt").GetDateTimeOffset() - DateTimeOffset.UtcNow,
-            TimeSpan.FromHours(12) - TimeSpan.FromMinutes(1), TimeSpan.FromHours(12));
+            TimeSpan.FromHours(24) - TimeSpan.FromMinutes(1), TimeSpan.FromHours(24));
     }
 
     [Fact]
@@ -127,13 +127,13 @@ public sealed class BranchScheduleApiTests(PostgresFixture database) : ProviderD
         var response = await host.SendAsync(HttpMethod.Get, "/v1/provider/live-status-options", user.Token);
         var options = await OkAsync(response);
 
-        Assert.Equal("{\"durationsHours\":[1,3,6],\"defaultHours\":1,\"maxHours\":12,\"isUntilClosingOffered\":true,"
+        Assert.Equal("{\"durationsHours\":[1,3,6],\"defaultHours\":1,\"maxHours\":24,\"isUntilClosingOffered\":true,"
             + "\"queuedChangeAskAfterMinutes\":20}", options.GetRawText());
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
     }
 
     [Fact]
-    public async Task The_default_options_preselect_two_hours()
+    public async Task The_shipped_options_are_the_owners()
     {
         await using var host = Host();
         var user = await host.SignInAsUserAsync();
@@ -141,8 +141,9 @@ public sealed class BranchScheduleApiTests(PostgresFixture database) : ProviderD
         var options = await OkAsync(await host.SendAsync(HttpMethod.Get, "/v1/provider/live-status-options",
             user.Token));
 
-        Assert.Equal((2, 15), (options.GetProperty("defaultHours").GetInt32(),
-            options.GetProperty("queuedChangeAskAfterMinutes").GetInt32()));
+        // DEC-072 item 1 (BUG-041).
+        Assert.Equal("{\"durationsHours\":[1,2,4,8,12,24],\"defaultHours\":4,\"maxHours\":24,"
+            + "\"isUntilClosingOffered\":true,\"queuedChangeAskAfterMinutes\":15}", options.GetRawText());
     }
 
     /// <summary>Security S-4, LOC-05: what the phone must never receive in this read.</summary>

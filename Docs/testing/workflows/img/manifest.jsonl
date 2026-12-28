@@ -100,11 +100,11 @@
 {"id": "w06-01-branches-draft", "person": "ravi", "note": "Branches: one draft", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches", "at": "2026-12-27T16:44:33.238Z"}
 {"id": "w06-02-ready-to-publish", "person": "ravi", "note": "The location was accepted: nothing left to fix", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:44:38.818Z"}
 {"id": "w06-03-published", "person": "ravi", "note": "Published: customers can see the branch", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:44:44.654Z"}
-{"id": "w06-10-overview-today", "person": "ravi", "note": "The overview with a published branch: live status, attention, products", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b", "at": "2026-12-27T16:44:48.027Z"}
-{"id": "w06-11-live-status-set", "person": "ravi", "note": "Busy pressed: when it ends and how to clear it", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b", "at": "2026-12-27T16:44:51.717Z"}
-{"id": "w06-12-live-status-page", "person": "ravi", "note": "The branch's Live status page", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/status", "at": "2026-12-27T16:44:54.450Z"}
-{"id": "w06-13-live-status-available", "person": "ravi", "note": "Changed to Available", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/status", "at": "2026-12-27T16:44:57.335Z"}
-{"id": "w06-14-live-status-durations", "person": "ravi", "note": "\"For how long\" opened: the lengths to choose from", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/status", "at": "2026-12-27T17:55:09.391Z"}
+{"id":"w06-10-overview-today","person":"ravi","note":"The overview with a published branch: live status, attention, products","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af","at":"2026-12-27T22:59:02.892Z"}
+{"id":"w06-11-live-status-set","person":"ravi","note":"Busy pressed: when it ends and how to clear it","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af","at":"2026-12-27T22:59:06.162Z"}
+{"id":"w06-12-live-status-page","person":"ravi","note":"The branch's Live status page","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af/branches/01a2b9b8-ec98-7db8-b533-bb3aae78e7dd/status","at":"2026-12-27T22:59:08.126Z"}
+{"id":"w06-13-live-status-available","person":"ravi","note":"Changed to Available","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af/branches/01a2b9b8-ec98-7db8-b533-bb3aae78e7dd/status","at":"2026-12-27T22:59:10.817Z"}
+{"id":"w06-14-live-status-durations","person":"ravi","note":"\"For how long\" opened: the lengths to choose from","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af/branches/01a2b9b8-ec98-7db8-b533-bb3aae78e7dd/status","at":"2026-12-27T22:59:12.890Z"}
 {"id": "w06-20-catalog-empty", "person": "ravi", "note": "Products and services: none yet", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/catalog", "at": "2026-12-27T16:44:59.716Z"}
 {"id": "w06-21-offer-category", "person": "ravi", "note": "Add a product or service: the category comes first", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/catalog/new", "at": "2026-12-27T16:45:01.892Z"}
 {"id": "w06-22-offer-form", "person": "ravi", "note": "The form for a product: price, stock, name, description, brand and model", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af/catalog/new", "at": "2026-12-27T16:45:05.094Z"}
@@ -130,6 +130,7 @@
 {"id": "w06-74-service-form", "person": "meena", "note": "The form for a service", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55/catalog/new", "at": "2026-12-27T16:46:25.225Z"}
 {"id": "w06-75-service-filled", "person": "meena", "note": "A service from ₹300 per visit", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55/catalog/new", "at": "2026-12-27T16:46:31.348Z"}
 {"id": "w06-76-service-list", "person": "meena", "note": "The service in the list: no stock column for a service", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55/catalog", "at": "2026-12-27T16:46:34.120Z"}
+{"id":"w06-77-emergency-hours","person":"meena","note":"Emergency hours of the plumber: every day, 24 hours","url":"/provider/b/01a2b9b7-005c-7f66-b746-b63f988f1f27/branches/01a2b9bb-925e-7755-894c-e9b1ff9bdeb7/hours","at":"2026-12-27T23:00:32.113Z"}
 {"id": "w06-80-rental-form", "person": "imran", "note": "The form for something on rent: rent per period, shortest rental, deposit, what to bring", "url": "/provider/b/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8/branches/01a2b865-ab62-7a0e-8e3e-7186b2b978d7/catalog/new", "at": "2026-12-27T16:46:58.557Z"}
 {"id": "w06-81-rental-filled", "person": "imran", "note": "A scooter at ₹450 a day, ₹2,000 deposit, licence and ID needed", "url": "/provider/b/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8/branches/01a2b865-ab62-7a0e-8e3e-7186b2b978d7/catalog/new", "at": "2026-12-27T16:47:04.366Z"}
 {"id": "w06-82-rental-list", "person": "imran", "note": "The rental in the list: is it available now?", "url": "/provider/b/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8/branches/01a2b865-ab62-7a0e-8e3e-7186b2b978d7/catalog", "at": "2026-12-27T16:47:08.529Z"}
@@ -142,7 +143,7 @@
 {"id": "w06-96-room-list", "person": "lakshmi", "note": "The room type in the list", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/01a2b866-3522-73da-b7c2-5791387b3fef/catalog", "at": "2026-12-27T16:47:36.489Z"}
 {"id": "w06-83-rental-from-date", "person": "imran", "note": "\"From a date\" asks for the date", "url": "/provider/b/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8/branches/01a2b865-ab62-7a0e-8e3e-7186b2b978d7/catalog", "at": "2026-12-27T16:47:40.189Z"}
 {"id": "w06-84-rental-available", "person": "imran", "note": "Available now: confirmed, and until when customers see it", "url": "/provider/b/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8/branches/01a2b865-ab62-7a0e-8e3e-7186b2b978d7/catalog", "at": "2026-12-27T16:47:43.576Z"}
-{"id": "w06-85-rental-overview", "person": "imran", "note": "The rental owner's overview", "url": "/provider/b/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8", "at": "2026-12-27T16:47:47.005Z"}
+{"id":"w06-85-rental-overview","person":"imran","note":"The rental owner's overview","url":"/provider/b/01a2b9b7-1862-72bb-932e-6e98b9902c7d","at":"2026-12-27T23:01:21.296Z"}
 {"id": "w06-97-archive-dialog", "person": "ravi", "note": "Archive branch: a reason, and it can't be undone", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:47:49.742Z"}
 {"id": "w07-01-home-located", "person": "asha", "note": "Home after \"Use current location\"", "url": "/en", "at": "2026-12-27T16:48:01.387Z"}
 {"id": "w07-02-suggestions", "person": "asha", "note": "Suggestions: categories, products and places", "url": "/en", "at": "2026-12-27T16:48:03.299Z"}
@@ -158,7 +159,7 @@
 {"id": "w07-20-product-page", "person": "asha", "note": "A product's page: price, stock, who sells it, Sign in to call", "url": "/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af/o/havells-pacer-ceiling-fan-1200-mm-01a2b864-5847-7328-b845-8dd9a0864aca", "at": "2026-12-27T16:48:32.516Z"}
 {"id": "w07-21-shop-page", "person": "asha", "note": "A shop's page as a guest: status, contact, address, products, hours", "url": "/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:48:35.029Z"}
 {"id": "w07-22-shop-hours-open", "person": "asha", "note": "On a phone, \"Show all days\" opens the week", "url": "/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T17:57:13.650Z", "only": "phone"}
-{"id": "w07-30-service-page", "person": "asha", "note": "A home-visit business: the areas served, never an address", "url": "/en/b/meena-home-plumbing-33f40f52-01a2b865-214c-7bd7-8f8e-ee8706dc8f55", "at": "2026-12-27T16:48:41.008Z"}
+{"id":"w07-30-service-page","person":"asha","note":"A home-visit business: the areas served, never an address","url":"/en/b/meena-home-plumbing-988f1f27-01a2b9bb-925e-7755-894c-e9b1ff9bdeb7","at":"2026-12-27T23:01:59.301Z"}
 {"id": "w07-31-rental-page", "person": "asha", "note": "A rental shop's page", "url": "/en/b/city-bike-rentals-c8eefeb8-01a2b865-ab62-7a0e-8e3e-7186b2b978d7", "at": "2026-12-27T16:48:44.829Z"}
 {"id": "w07-32-pg-page", "person": "asha", "note": "A PG's page: rooms, who can stay, \"Call for the address\"", "url": "/en/b/green-nest-pg-19876c00-01a2b866-3522-73da-b7c2-5791387b3fef", "at": "2026-12-27T16:48:48.179Z"}
 {"id": "w07-33-room-page", "person": "asha", "note": "A room type's page", "url": "/en/b/green-nest-pg-19876c00-01a2b866-3522-73da-b7c2-5791387b3fef/o/double-sharing-room-with-food-01a2b866-7c0e-7476-9160-ca2372c676d2", "at": "2026-12-27T16:48:51.048Z"}
@@ -177,7 +178,7 @@
 {"id": "w07-63-data-ready", "person": "asha", "note": "After the code: the file", "url": "/en/account", "at": "2026-12-27T16:49:37.574Z"}
 {"id": "w07-70-home-recent-searches", "person": "asha", "note": "Home signed in: recent searches", "url": "/en", "at": "2026-12-27T16:49:40.730Z"}
 {"id": "w07-71-back-to-results", "person": "asha", "note": "\"Back to results\" returns to the same list", "url": "/en/search?q=fan", "at": "2026-12-27T16:49:44.091Z"}
-{"id": "w07-72-signed-out", "person": "asha", "note": "Signed out: a guest again, on the same page", "url": "/en/search?q=fan", "at": "2026-12-27T16:49:46.460Z"}
+{"id":"w07-72-signed-out","person":"asha","note":"Signed out: a guest again, on the same page","url":"/en/search?q=fan","at":"2026-12-28T00:33:31.128Z"}
 {"id": "w08-01-console-home", "person": "arjun", "note": "The staff console's home", "url": "/admin", "at": "2026-12-27T16:50:18.280Z"}
 {"id": "w08-02-reports-queue", "person": "arjun", "note": "Reports of wrong information and possible fraud", "url": "/admin/reports", "at": "2026-12-27T16:50:22.372Z"}
 {"id": "w08-03-grievances-queue", "person": "arjun", "note": "Grievances", "url": "/admin/grievances", "at": "2026-12-27T16:50:26.071Z"}
@@ -211,8 +212,8 @@
 {"id": "w09-11-suspended-shop-page", "person": "guest", "note": "The suspended shop's page for a customer", "url": "/en/b/city-bike-rentals-c8eefeb8-01a2b865-ab62-7a0e-8e3e-7186b2b978d7", "at": "2026-12-27T16:52:49.838Z"}
 {"id": "w09-20-locked-sign-in", "person": "troll", "note": "A locked person asks for a code", "url": "/en/signin", "at": "2026-12-27T16:52:54.565Z"}
 {"id": "w09-21-locked-refused", "person": "troll", "note": "A locked person gives the right code", "url": "/en/signin", "at": "2026-12-27T16:52:58.243Z"}
-{"id": "w09-30-owner-report", "person": "ravi", "note": "The owner's overview with a customer's report to answer", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b", "at": "2026-12-27T16:53:05.078Z"}
-{"id": "w09-31-owner-answered", "person": "ravi", "note": "\"It is right\" pressed", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b", "at": "2026-12-27T16:53:10.618Z"}
+{"id":"w09-30-owner-report","person":"ravi","note":"The owner's overview with a customer's report to answer","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af","at":"2026-12-27T23:05:03.419Z"}
+{"id":"w09-31-owner-answered","person":"ravi","note":"\"It is right\" pressed","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af","at":"2026-12-27T23:05:07.181Z"}
 {"id": "w09-40-reports-after-answer", "person": "arjun", "note": "Reports after the shop answered", "url": "/admin/reports", "at": "2026-12-27T16:53:15.198Z"}
 {"id": "w09-41-lift-form", "person": "arjun", "note": "Lift the suspension: what it asks", "url": "/admin/businesses/01a2b85f-3f8d-75ce-8473-f7cec8eefeb8", "at": "2026-12-27T16:53:21.267Z"}
 {"id": "w09-42-reports-closed", "person": "arjun", "note": "Closed reports: how each ended", "url": "/admin/reports", "at": "2026-12-27T16:53:25.069Z"}

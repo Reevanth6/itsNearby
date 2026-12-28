@@ -105,17 +105,28 @@ function deferred<T>() {
 }
 
 describe("setting the status", () => {
+  it("says that a status of a whole day ends tomorrow (BUG-041)", async () => {
+    api.setLiveStatus.mockResolvedValue(setAnswer("BUSY", NOW, 24));
+    await renderPage();
+    fireEvent.click(radio(/^24 hours/));
+    await press("Busy");
+
+    const ends = `${at(NOW)} tomorrow`;
+    expect(screen.getByText(`Showing: Busy, until ${ends}`)).toBeVisible();
+    expect(screen.getByText(`Customers now see “Busy” until ${ends}.`)).toBeVisible();
+  });
+
   it("AC-d11: sends the status and length at the tag read, then shows it as set", async () => {
-    api.setLiveStatus.mockResolvedValue(setAnswer("AVAILABLE", NOW, 2));
+    api.setLiveStatus.mockResolvedValue(setAnswer("AVAILABLE", NOW, 4));
     await renderPage();
     await press("Available");
     expect(api.setLiveStatus).toHaveBeenCalledWith(
       { branchId: "branch-1", liveStatusTag: "tag-1" },
-      { status: "AVAILABLE", durationHours: 2 },
+      { status: "AVAILABLE", durationHours: 4 },
       expect.any(String),
       PERSON,
     );
-    const ends = at(NOW + 2 * HOUR_MS);
+    const ends = at(NOW + 4 * HOUR_MS);
     expect(screen.getByText(`Showing: Available, until ${ends}`)).toBeVisible();
     expect(button("Available")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -236,7 +247,7 @@ describe("setting the status", () => {
       expect(button(name)).toBeDisabled();
       expect(button(name)).toHaveAttribute("aria-busy", "true");
     }
-    expect(radio(/^2 hours/)).toBeDisabled();
+    expect(radio(/^4 hours/)).toBeDisabled();
     // A read now could land after the set's answer and put the old status back.
     await act(async () => fireEvent.focus(window));
     expect(api.readSchedule).toHaveBeenCalledTimes(1);

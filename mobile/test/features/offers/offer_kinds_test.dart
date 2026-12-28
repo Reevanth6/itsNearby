@@ -87,6 +87,25 @@ void main() {
     expect(find.text('Directions'), findsNothing);
   });
 
+  testWidgets('a service apartment is paid to its host, not to a PG (BUG-042)', (tester) async {
+    await openOfferPage(
+      tester,
+      offer: {
+        'kind': 'SERVICE',
+        'stock': null,
+        'price': fixedPrice(2500, changes: {'unit': 'day'}),
+        'availability': {'state': 'AVAILABLE_NOW'},
+        'stay': {
+          'included': ['WIFI'],
+        },
+        'attributes': {'rental_deposit': '₹5,000'},
+      },
+    );
+
+    expect(find.text('Paid to the host, not through StepNear.'), findsOneWidget);
+    expect(find.textContaining('PG'), findsNothing);
+  });
+
   testWidgets('a private PG without a known area says to call for its address', (tester) async {
     await openOfferPage(
       tester,

@@ -63,6 +63,10 @@ function keyOf({ field, code }: Problem, context: ErrorContext): Words {
       return isRoom(context.category) ? "wp.stay.sameName" : "wp.offer.err.conflict.catalogItemId";
     case "owner_required":
       return "wp.catalog.check.owner_required";
+    case "required_for_price_type":
+      return isRental(context.category)
+        ? "wp.offer.err.required_for_price_type.rent"
+        : "wp.offer.err.required_for_price_type";
   }
   if (OUTDATED.has(code)) return "wp.offer.err.outdated";
   const own = `wp.offer.err.${code}`;
@@ -71,6 +75,8 @@ function keyOf({ field, code }: Problem, context: ErrorContext): Words {
 
 const FALLBACK = "wp.offer.err.fallback";
 
+const isRental = (category: OfferCategory | null) =>
+  category !== null && isRentalCategory(category);
 const isRoom = (category: OfferCategory | null) => category !== null && isStayCategory(category);
 
 /** A key of `wp.offer.err.<code>` that is a code's own sentence, not a variant's. */
@@ -85,7 +91,7 @@ function requiredOf(field: string, category: OfferCategory | null): Words {
   if (field === "stockStatus") return "wp.offer.err.required.stockStatus";
   // `RentalRules`: a rent is for a period. `OfferRules`: a Kannada unit only beside an English one.
   if (field === "priceUnit")
-    return category !== null && isRentalCategory(category)
+    return isRental(category)
       ? "wp.offer.err.required.rentPeriod"
       : "wp.offer.err.required.priceUnit";
   const batchPart = BATCH.exec(field)?.[1];

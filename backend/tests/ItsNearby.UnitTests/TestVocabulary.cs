@@ -33,7 +33,7 @@ internal static class TestVocabulary
     public static readonly Guid Krishnarajapuram = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
     public static readonly Guid KrPuramColony = Guid.Parse("00000000-0000-0000-0000-0000000000b2");
 
-    /// <summary>Migration 0004's defaults (OD-07): price 30 days, stock 72 hours, service details 90 days.</summary>
+    /// <summary>Windows for these tests alone: price 30 days, stock 72 hours, service details 90 days.</summary>
     public static readonly CategoryFreshness DefaultFreshness =
         new(TimeSpan.FromDays(30), TimeSpan.FromHours(72), TimeSpan.FromDays(90));
 

@@ -49,7 +49,7 @@ public sealed class BranchEventWriter(OutboxWriter outbox, IAuditActors actors)
     /// F4), at each branch's own version, in the caller's transaction. The caller holds the business row locked, so a
     /// publish or unpublish waits for it and the list is the one that commits. One row an event, written in a loop:
     /// <see cref="OutboxWriter"/> writes one event a call, and a business has at most
-    /// <c>Provider:MaxBranchesPerBusiness</c> branches (50), so the transaction stays short.
+    /// <c>ShopLocation:MaxBranchesPerBusiness</c> branches (5), so the transaction stays short.
     /// </summary>
     public async Task WritePublishedBranchesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid businessId, Guid caller, CancellationToken ct)

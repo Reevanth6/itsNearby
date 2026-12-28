@@ -704,7 +704,7 @@ scan, 2026-12-26)
   events can change more (a business with many offers, ST-060) returns none for that event and queues
   batched jobs instead, as `CategoryReindexJob` does, and the OFFER source (ST-060 slice 3) does through
   `search.reindex-branch-offers`. The BRANCH source's widest event, `ProviderVerified`, changes
-  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 50) must stay under
+  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 5) must stay under
   `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20).
   `SearchIndexingRegistrationTests` reads both shipped appsettings and fails if it doesn't. Raising the first past
   the second needs ST-060's batched job (paging by `id`, one transaction per batch) first.
@@ -852,14 +852,13 @@ scan, 2026-12-26)
   mark (`restoreEntryState`; seen in a browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). On any
   other entry, after `router.refresh()`, a server action or a Next.js navigation to the same URL, the mark stays
   lost. So write the URL
-  and the kept point only through `results-history.ts`, also to remove a point on purpose (LOC-01.8's clearing), or
-  the page puts it back; and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
+  and the kept point only through `results-history.ts`, or the page puts it back; at a sign-out `forgetKeptPoints` (`search-arrival.ts`) makes the
+  tab's kept points unreadable and tells it (LOC-01.8, DEC-101); and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
   router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
   to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
   another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
-  the layout, and let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry
-  too (ST-035, 2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
+  the layout, as a sign-out must forget that entry (`cameBackTo`) too (LOC-01.8). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
   without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
   show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
@@ -1151,6 +1150,13 @@ Remove a story's section once its items are done.
   submit button is amber by itself). No class is needed for the rest.
 - **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
   page, and its first five products. A catalog editor gets no status, as they may not read a schedule (S-77).
+- **A shared link's picture is `web/public/brand/share-card.png`**, 1200 x 630, drawn from the wordmark in `BrandLogo.tsx`, `pin.svg` and
+  Inter: drawn again when the name changes (DEC-081). Pages give it with `shareMetadata`; a page with an `openGraph` of its own
+  replaces the layout's whole. A new file in `public/` goes into `FILES` in `security-headers.ts`.
+- **A session that ends takes the area with it (LOC-01.8, DEC-101), on the web.** `forget` in `auth.ts` runs for a sign-out here or in
+  another tab and for a session ended from elsewhere, before the pages hear of it. It doesn't run again while a sign-out waits for
+  the API: an area that is there by then is the next person's. History entries can't be changed until someone goes back to them, so
+  each kept point says after how many of the tab's sign-outs it was kept (`itsnearby.signOuts`), and an older one isn't read.
 - **`SignInLink` opens sign-in over the page** (`components/signin`); use it on customer pages in place of a link to
   `/signin`. The consoles have no sheet, so there it is the plain link. Once signed in, the page **loads again**
   (`loadPage`): contacts, search and the header then start from the session, with the consents recorded.
@@ -2212,6 +2218,11 @@ Remove a story's section once its items are done.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
+- **Stock is fresh for 1 day and a price for 7, in every category** (DEC-072, migration 0081). A category may still have a window of
+  its own, by a new migration; in a test, `OwnWindow` gives it one until it is disposed. A running API reads the change within
+  `Taxonomy:CacheSeconds` (5 minutes), without a restart. The performance data's ages follow the windows (shape version 5).
+- **The 5 free branches (`ShopLocation:MaxBranchesPerBusiness`) are asked about when a branch is added, and never after:** a business
+  that has more keeps them. Rows written by SQL (seeds, the performance data) aren't asked at all.
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
   `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
 - **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).
@@ -3377,8 +3388,6 @@ Remove a story's section once its items are done.
   - Development only: the `popstate` listener is added again on each hot reload (a guard on `window` would stop it).
   - With scripts off the shortcuts stay in the hidden streamed `<div>`: crawlers follow them (DEC-027 item 1),
     visitors don't see them. ux-localization to confirm.
-  - LOC-01.8's clearing on shared devices must remove kept points through `results-history.ts`, or the page writes
-    them back (design note, section 4a): put it in that story's acceptance criteria.
 
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
@@ -4270,9 +4279,8 @@ Remove a story's section once its items are done.
   uses ReqSec/01's .3. Renumber SCR-MC-02's bullets (e.g. `SCR-MC-02.n`), then sweep the code's LOC-01.2–.4
   citations. Until then the one-fix rule is cited as D029, UX-INV-12 and ARC-07.6 (architect, 2026-12-07).
 - security-privacy: guest saved places are in plain `localStorage` (LOC-02 guest storage, ARC-07.2), readable by
-  anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
-  at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
-  item.
+  anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. A sign-out takes the area
+  last chosen and leaves the saved places (DEC-101).
 - The clients' constants (the 24 h, 10 places, 40 characters, 1 km) are provisional and copied in web and
   Android; they could come from the API.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.

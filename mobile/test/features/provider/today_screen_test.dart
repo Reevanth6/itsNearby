@@ -19,7 +19,7 @@ void main() {
     expect(find.text('Changes stay private until verification is approved.'), findsNothing);
     expect(find.text('Status for Indiranagar'), findsOneWidget);
     expect(find.text('No status set. Customers see only your hours.'), findsOneWidget);
-    expect(find.text(clock('2 hours – until 2:00 PM')), findsOneWidget);
+    expect(find.text(clock('4 hours – until 4:00 PM')), findsOneWidget);
     expect(find.text('Needs your attention (0)'), findsOneWidget);
     expect(find.text('Nothing needs your attention.'), findsOneWidget);
     // The list builds lazily; drag it, as the ListView lesson says.

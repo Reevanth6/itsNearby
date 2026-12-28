@@ -41,7 +41,7 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
 
     private readonly SearchDocumentFacts quoted = OfferAt(2) with { PriceType = "QUOTE" };
 
-    /// <summary>In stock, but confirmed 4 days ago: past the 72 h window of fans.</summary>
+    /// <summary>In stock, but confirmed 4 days ago: past the day its stock is fresh.</summary>
     private readonly SearchDocumentFacts staleInStock = OfferAt(4) with
     {
         PriceType = "STARTING_AT",
@@ -85,11 +85,12 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
     [Fact]
     public async Task The_in_stock_filter_uses_the_strictest_window_of_the_document_categories()
     {
-        // 01 §5.4: groceries' stock is fresh for 2 days, not the default 72 hours.
+        // 01 §5.4: a category may have a window of its own, here half the default day.
+        await using var window = await OwnWindow.OfAsync(Database, Kirana, "STOCK", TimeSpan.FromHours(12));
         var rice = OfferAt(1, "India Gate basmati rice", Kirana) with
         {
             StockStatus = "IN_STOCK",
-            StockConfirmedAt = Now.AddHours(-60)
+            StockConfirmedAt = Now.AddHours(-20)
         };
         await SeedAsync([rice]);
         await using var api = Api();
@@ -107,11 +108,11 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
     public async Task The_in_stock_filter_and_the_freshness_rule_agree_at_the_window_s_exact_end()
     {
         // ST-060 A-14, B-6: SearchSql.PassesFilters states FRESH in SQL; OfferFreshness (Taxonomy.Contracts) states
-        // it in C#. At the 72 h stock window of fans, to the microsecond Postgres keeps, both say the same.
+        // it in C#. At the end of the stock window of fans, to the microsecond Postgres keeps, both say the same.
         var clock = new TestClock();
         if (clock.UtcNow.Ticks % TimeSpan.TicksPerMicrosecond is var spare and > 0)
             clock.Advance(TimeSpan.FromTicks(TimeSpan.TicksPerMicrosecond - spare));
-        var window = TimeSpan.FromHours(72);
+        var window = TimeSpan.FromDays(1);
         var atTheEnd = OfferAt(1) with
         {
             StockStatus = "IN_STOCK",

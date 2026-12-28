@@ -169,7 +169,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 15
 
 - **Do:** Search for `plumber` and open "Meena Home Plumbing".
-- **See:** "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions.
+- **See:** "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. "Emergency service: Every day: Open 24 hours".
 - **Address:** `/en/b/meena-home-plumbing-{id}` · **As:** asha · **Picture:** `w07-30-service-page`
 - **Known problems:** [UX-24](ux-review.md#ux-24)
 
@@ -370,7 +370,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 34
 
 - **Do:** Press "Account", then "Sign out".
-- **See:** A guest again, on the same page: "Sign in to call".
+- **See:** A guest again, on the same page. The area chosen before is forgotten, as others may use this computer: the chip says "Choose your area", or the approximate one.
 - **Address:** `/en/search?q=fan` · **As:** asha · **Picture:** `w07-72-signed-out`
 
 | Desktop, 1280 px wide | Phone width, 412 px |

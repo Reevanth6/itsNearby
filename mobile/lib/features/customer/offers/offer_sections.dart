@@ -83,17 +83,23 @@ class OfferPrice extends StatelessWidget {
 
 /// A rental's terms (ST-110, RENT-02), or a room's (ST-114). The deposit is the shop's own matter.
 class RentalTermsCard extends StatelessWidget {
-  const RentalTermsCard({super.key, required this.terms, required this.isStay});
+  const RentalTermsCard({super.key, required this.terms, required this.stay});
 
   final RentalTerms terms;
-  final bool isStay;
+
+  /// Null for a rental that is no room.
+  final CardStay? stay;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final note = isStay
-        ? strings.offerStayDepositNote(strings.appName)
-        : strings.offerRentalDepositNote(strings.appName);
+    final isStay = stay != null;
+    // Only a PG is asked who can stay, a service apartment isn't.
+    final note = switch (stay) {
+      null => strings.offerRentalDepositNote(strings.appName),
+      CardStay(guests: null) => strings.offerHostDepositNote(strings.appName),
+      _ => strings.offerStayDepositNote(strings.appName),
+    };
     return InfoCard(
       title: isStay ? strings.offerStay : strings.offerRental,
       children: [

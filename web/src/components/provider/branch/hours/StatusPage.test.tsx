@@ -114,8 +114,10 @@ describe("the live-status page", () => {
     expect(screen.getByText("No live status set. Customers see your hours only.")).toBeVisible();
     expect(radio(`1 hour (until about ${at(NOW + HOUR_MS)})`)).not.toBeChecked();
     // The API's default length is chosen until another is.
-    expect(radio(`2 hours (until about ${at(NOW + 2 * HOUR_MS)})`)).toBeChecked();
-    expect(radio(`4 hours (until about ${at(NOW + 4 * HOUR_MS)})`)).not.toBeChecked();
+    expect(radio(`4 hours (until about ${at(NOW + 4 * HOUR_MS)})`)).toBeChecked();
+    expect(radio(`12 hours (until about ${at(NOW + 12 * HOUR_MS)})`)).not.toBeChecked();
+    // BUG-041: the same time of day, but not today.
+    expect(radio(`24 hours (until about ${at(NOW)} tomorrow)`)).not.toBeChecked();
     expect(radio(`Until closing (${at(Date.parse(CLOSES_AT))})`)).toBeEnabled();
     for (const name of ["Available", "Busy", "Unavailable"]) {
       expect(button(name)).toHaveAttribute("aria-pressed", "false");
@@ -146,7 +148,7 @@ describe("the live-status page", () => {
   it("q7: moves each length's end time on with the clock, and keeps the one chosen", async () => {
     await renderPage();
     const chosen = () => document.querySelector("summary strong");
-    expect(chosen()).toHaveTextContent(/^2 hours/);
+    expect(chosen()).toHaveTextContent(/^4 hours/);
     fireEvent.click(radio(/^1 hour/));
     expect(radio(/^1 hour/)).toBeChecked();
     expect(chosen()).toHaveTextContent(/^1 hour/);
@@ -224,9 +226,9 @@ describe("the live-status page", () => {
     );
     await act(async () => fireEvent.focus(window));
     // The fold's line says the length that a tap now sets.
-    expect(screen.getByText(/^2 hours/, { selector: "summary strong" })).toBeInTheDocument();
+    expect(screen.getByText(/^4 hours/, { selector: "summary strong" })).toBeInTheDocument();
     expect(radio("Until closing")).not.toBeChecked();
-    expect(radio(/^2 hours/)).toBeChecked();
+    expect(radio(/^4 hours/)).toBeChecked();
   });
 
   it("chooses nothing, and sends nothing, while the lengths are still read", async () => {
@@ -244,7 +246,7 @@ describe("the live-status page", () => {
     expect(button("Available")).toBeDisabled();
     await act(async () => fireEvent.click(button("Try again")));
     expect(api.readLiveStatusOptions).toHaveBeenCalledTimes(2);
-    expect(radio(/^2 hours/)).toBeChecked();
+    expect(radio(/^4 hours/)).toBeChecked();
     expect(button("Available")).toBeEnabled();
   });
 });

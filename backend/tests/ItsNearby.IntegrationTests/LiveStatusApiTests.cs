@@ -66,7 +66,7 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
     [Fact]
     public async Task Until_closing_is_capped_at_the_longest_status()
     {
-        // 01 §4.7: no status lasts more than MaxHours (12), "until closing" included.
+        // 01 §4.7: no status lasts more than MaxHours (24), "until closing" included.
         await using var host = Host();
         var ready = await ManagedBranchAsync(host);
         for (var day = 1; day <= 7; day++) await AddHoursAsync(ready.BranchId, "OPENING", day, "00:00", "24:00");
@@ -74,7 +74,7 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
         var saved = await OkAsync(await SetLiveAsync(host, ready.Owner.Token, ready.BranchId,
             new { status = "BUSY", until = "CLOSING" }));
 
-        Assert.Equal(TimeSpan.FromHours(12),
+        Assert.Equal(TimeSpan.FromHours(24),
             saved.GetProperty("expiresAt").GetDateTimeOffset() - saved.GetProperty("setAt").GetDateTimeOffset());
     }
 
@@ -99,7 +99,7 @@ public sealed class LiveStatusApiTests(PostgresFixture database) : ProviderDashb
     [InlineData("{\"status\":\"OPEN\",\"durationHours\":1}", "status")]
     [InlineData("{\"status\":\"BUSY\"}", "durationHours")]
     [InlineData("{\"status\":\"BUSY\",\"durationHours\":1,\"until\":\"CLOSING\"}", "durationHours")]
-    [InlineData("{\"status\":\"BUSY\",\"durationHours\":24}", "durationHours")]
+    [InlineData("{\"status\":\"BUSY\",\"durationHours\":25}", "durationHours")]
     [InlineData("{\"status\":\"BUSY\",\"until\":\"MIDNIGHT\"}", "until")]
     public async Task A_bad_request_is_refused_naming_its_field(string body, string field)
     {

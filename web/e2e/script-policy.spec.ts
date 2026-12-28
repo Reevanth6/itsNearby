@@ -42,6 +42,7 @@ const FILES = [
   "/icon.svg",
   "/apple-icon.png",
   "/brand/pin.svg",
+  "/brand/share-card.png",
   "/api/revalidate",
 ];
 

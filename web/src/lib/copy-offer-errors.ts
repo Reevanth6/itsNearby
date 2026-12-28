@@ -87,6 +87,7 @@ export const englishOfferErrors = {
   "wp.offer.err.stock_not_applicable_to_service": "A service has no stock.",
   "wp.offer.err.batches_not_allowed": "This category doesn't take class batches.",
   "wp.offer.err.required_for_price_type": "Enter the price.",
+  "wp.offer.err.required_for_price_type.rent": "Enter the rent.",
   "wp.offer.err.range_requires_starting_at": "“Up to” goes only with a starting price.",
   "wp.offer.err.range_not_above_amount": "Make “up to” more than the starting price.",
   "wp.offer.err.unit_not_allowed":
@@ -224,6 +225,8 @@ export const kannadaOfferErrors: Record<OfferErrorsCopyKey, string> = {
   "wp.offer.err.stock_not_applicable_to_service": "ಸೇವೆಗೆ ಸ್ಟಾಕ್ ಇರುವುದಿಲ್ಲ.",
   "wp.offer.err.batches_not_allowed": "ಈ ವರ್ಗ ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ.",
   "wp.offer.err.required_for_price_type": "ಬೆಲೆ ಹಾಕಿ.",
+  "wp.offer.err.required_for_price_type.rent":
+    englishOfferErrors["wp.offer.err.required_for_price_type.rent"],
   "wp.offer.err.range_requires_starting_at": "“ಇಲ್ಲಿಯವರೆಗೆ” ಆರಂಭಿಕ ಬೆಲೆಯೊಂದಿಗೆ ಮಾತ್ರ.",
   "wp.offer.err.range_not_above_amount": "“ಇಲ್ಲಿಯವರೆಗೆ” ಆರಂಭಿಕ ಬೆಲೆಗಿಂತ ಹೆಚ್ಚಿರಲಿ.",
   "wp.offer.err.unit_not_allowed":

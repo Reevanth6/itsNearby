@@ -189,6 +189,10 @@ describe("one product or service", () => {
     expect((await generateMetadata(props())).title).toBe(
       `Ceiling fan at Sharma Hardware | ${BRAND_NAME}`,
     );
+    // BUG-043: the branded card for a shared link, never a photo of the item.
+    expect((await generateMetadata(props())).openGraph).toMatchObject({
+      images: [{ url: "/brand/share-card.png" }],
+    });
   });
 
   it("AC-14: without the category's labels, the rest shows and the details say so", async () => {

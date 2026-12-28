@@ -24,7 +24,7 @@ w07-14-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" and
 w07-20-product-page | Search for `havells fan` and press the product's name. | The product: price and when it was confirmed, MRP, stock, "Sold by", the shop's status, "Sign in to call", Directions, description, "Report wrong info". | UX-22
 w07-21-shop-page | Press the shop's name under "Sold by". | The shop: name, branch, categories, "Verified business", status, address, products, opening hours, holidays. No phone number for a guest. | UX-22, UX-24
 w07-22-shop-hours-open | On a phone, press "Show all days". | The whole week, with today in bold. |
-w07-30-service-page | Search for `plumber` and open "Meena Home Plumbing". | "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. | UX-24
+w07-30-service-page | Search for `plumber` and open "Meena Home Plumbing". | "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. "Emergency service: Every day: Open 24 hours". | UX-24
 w07-31-rental-page | Search for `scooter on rent` and open "City Bike Rentals". | The rental shop, with the scooter "Available now". | UX-24
 w07-32-pg-page | Search for `house for rent` and open "Green Nest PG". | "Rooms", "Women only", "In Jayanagar 3rd Block. Call for the address." | UX-24, UX-26
 w07-33-room-page | Press the room's name. | The room: rent for one person, "Staying here" (sharing, included, shortest stay, deposit), "Run by". | UX-25, BUG-059
@@ -49,4 +49,4 @@ w07-62-data-confirm | Press "Get my data". | "Confirm it's you": a fresh code is
 w07-63-data-ready | Type the code. | "Your file is ready until …" and Download. |
 w07-70-home-recent-searches | Open the home page. | "Your recent searches" with "Clear recent searches". |
 w07-71-back-to-results | Press a recent search, open the product, press "Back to results". | The same list as before; the card now says "Call". |
-w07-72-signed-out | Press "Account", then "Sign out". | A guest again, on the same page: "Sign in to call". |
+w07-72-signed-out | Press "Account", then "Sign out". | A guest again, on the same page. The area chosen before is forgotten, as others may use this computer: the chip says "Choose your area", or the approximate one. |

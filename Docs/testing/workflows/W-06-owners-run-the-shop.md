@@ -91,9 +91,9 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 ### Step 8
 
 - **Do:** Press "For how long".
-- **See:** 1 hour, 2 hours, 4 hours, and "Until closing" (not offered while the shop is closed).
+- **See:** 1, 2, 4, 8, 12 and 24 hours, each with the time it ends ("tomorrow" when it does), and "Until closing" (not offered while the shop is closed). 4 hours is chosen.
 - **Address:** `/provider/b/{id}/branches/{id}/status` · **As:** ravi · **Picture:** `w06-14-live-status-durations`
-- **Known problems:** [UX-37](ux-review.md#ux-37), [BUG-041](../../delivery/bugs.md)
+- **Known problems:** [UX-37](ux-review.md#ux-37)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -381,9 +381,19 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-76-service-list.webp" width="620" alt="w06-76-service-list, desktop"> | <img src="img/phone/w06-76-service-list.webp" width="230" alt="w06-76-service-list, phone width"> |
 
+### Step 35
+
+- **Do:** Open the branch's "Hours and holidays", press "Add emergency hours", choose "Open 24 hours" for Monday, "Copy Monday to all days" and "Save Emergency hours".
+- **See:** "Saved". Customers see it as "Emergency service" (W-07).
+- **Address:** `/provider/b/{id}/branches/{id}/hours` · **As:** meena · **Picture:** `w06-77-emergency-hours`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w06-77-emergency-hours.webp" width="620" alt="w06-77-emergency-hours, desktop"> | <img src="img/phone/w06-77-emergency-hours.webp" width="230" alt="w06-77-emergency-hours, phone width"> |
+
 ## Something on rent (Imran)
 
-### Step 35
+### Step 36
 
 - **Do:** As Imran, add a shop branch and publish it once staff accept its location; then add an item in "Self-drive rentals".
 - **See:** The form for a rental: rent per hour, day, week or month; shortest rental; deposit; what the customer must bring.
@@ -393,7 +403,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-80-rental-form.webp" width="620" alt="w06-80-rental-form, desktop"> | <img src="img/phone/w06-80-rental-form.webp" width="230" alt="w06-80-rental-form, phone width"> |
 
-### Step 36
+### Step 37
 
 - **Do:** Name it, ₹450 per Day, shortest rental 1 day, deposit ₹2000, tick driving licence and ID proof.
 - **See:** "Customers will see: ₹450 / day".
@@ -403,7 +413,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-81-rental-filled.webp" width="620" alt="w06-81-rental-filled, desktop"> | <img src="img/phone/w06-81-rental-filled.webp" width="230" alt="w06-81-rental-filled, phone width"> |
 
-### Step 37
+### Step 38
 
 - **Do:** Press "Save and publish".
 - **See:** The rental in the list, with "Available now", "From a date", "Not available".
@@ -414,7 +424,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-82-rental-list.webp" width="620" alt="w06-82-rental-list, desktop"> | <img src="img/phone/w06-82-rental-list.webp" width="230" alt="w06-82-rental-list, phone width"> |
 
-### Step 38
+### Step 39
 
 - **Do:** Press "From a date".
 - **See:** A date to choose, and "Save the date".
@@ -424,7 +434,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-83-rental-from-date.webp" width="620" alt="w06-83-rental-from-date, desktop"> | <img src="img/phone/w06-83-rental-from-date.webp" width="230" alt="w06-83-rental-from-date, phone width"> |
 
-### Step 39
+### Step 40
 
 - **Do:** Press "Available now".
 - **See:** "Confirmed just now. Customers see it until …"
@@ -434,7 +444,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-84-rental-available.webp" width="620" alt="w06-84-rental-available, desktop"> | <img src="img/phone/w06-84-rental-available.webp" width="230" alt="w06-84-rental-available, phone width"> |
 
-### Step 40
+### Step 41
 
 - **Do:** Press "Overview".
 - **See:** The rental owner's overview.
@@ -446,7 +456,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 
 ## A PG and its rooms (Lakshmi)
 
-### Step 41
+### Step 42
 
 - **Do:** As Lakshmi, press "Add branch".
 - **See:** For a PG the first question is "What do customers see of your address?": the address with directions, or only the area.
@@ -457,7 +467,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-90-pg-branch-form.webp" width="620" alt="w06-90-pg-branch-form, desktop"> | <img src="img/phone/w06-90-pg-branch-form.webp" width="230" alt="w06-90-pg-branch-form, phone width"> |
 
-### Step 42
+### Step 43
 
 - **Do:** Choose "Only the area. Choose this for a women's PG." and fill in the address.
 - **See:** The address becomes private: "Customers see your area, not this address, and call you for it."
@@ -467,7 +477,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-91-pg-branch-area-only.webp" width="620" alt="w06-91-pg-branch-area-only, desktop"> | <img src="img/phone/w06-91-pg-branch-area-only.webp" width="230" alt="w06-91-pg-branch-area-only, phone width"> |
 
-### Step 43
+### Step 44
 
 - **Do:** Press "Add branch".
 - **See:** The branch's page, with "Where people find you".
@@ -478,7 +488,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-92-pg-branch-page.webp" width="620" alt="w06-92-pg-branch-page, desktop"> | <img src="img/phone/w06-92-pg-branch-page.webp" width="230" alt="w06-92-pg-branch-page, phone width"> |
 
-### Step 44
+### Step 45
 
 - **Do:** Set 5 km, add the phone, press "Publish branch".
 - **See:** Published: the preview shows the area, never the address.
@@ -489,7 +499,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-93-pg-published.webp" width="620" alt="w06-93-pg-published, desktop"> | <img src="img/phone/w06-93-pg-published.webp" width="230" alt="w06-93-pg-published, phone width"> |
 
-### Step 45
+### Step 46
 
 - **Do:** Press "Products and services" and add one in "PG, hostels & co-living".
 - **See:** "Add a room type": sharing, who can stay, rent for one person, what is included, what to bring.
@@ -499,7 +509,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-94-room-form.webp" width="620" alt="w06-94-room-form, desktop"> | <img src="img/phone/w06-94-room-form.webp" width="230" alt="w06-94-room-form, phone width"> |
 
-### Step 46
+### Step 47
 
 - **Do:** Double, Women, ₹9500 per Month, shortest stay 3 months, deposit ₹10000, Food and Wi-Fi.
 - **See:** "Customers will see: ₹9,500 / month".
@@ -509,7 +519,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 |---|---|
 | <img src="img/desktop/w06-95-room-filled.webp" width="620" alt="w06-95-room-filled, desktop"> | <img src="img/phone/w06-95-room-filled.webp" width="230" alt="w06-95-room-filled, phone width"> |
 
-### Step 47
+### Step 48
 
 - **Do:** Press "Save and publish".
 - **See:** The room type in the list.

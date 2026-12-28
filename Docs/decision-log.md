@@ -2,6 +2,27 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-101 What eight tested stories still miss: the area goes at sign-out now, the rest after the launch or with the hosting   (2026-12-27)
+Status: APPROVED (by owner)
+Question: The tester's sign-off of 2026-12-27 left eight stories in test because they cite requirements that nobody built and no decision
+defers (`Skill/tester/references/test-cases/story-sign-off-2026-12-27.md`, "For the owner to decide"). Which are built before the
+launch? Recommended: only the clearing of the remembered area at sign-out, as others may use the same computer (LOC-01.8).
+Decision:
+1. **Now (ST-024, LOC-01.8, web):** when a signed-in session ends in a browser, by a sign-out there, in another tab or from another
+   device, the area last chosen is forgotten, and a search in that tab's history no longer starts from the saved place or the fix it kept.
+   Saved places stay until the person removes them (05 §4). The app keeps the area: a phone is one person's (01 names the web).
+2. **After the launch (ST-118):** the filters by live status and by emergency service, the sort by rating and the counts beside the filters
+   (ST-032, ST-035); the switch for "don't remember my searches" (ENG-02, ST-033; the API has it); other companies' listings (OD-04,
+   ST-021); choosing the branches in a claim and checking a business again after a year (PROV-01.4, PROV-03.4, ST-050); the button "Clear
+   location data" (LOC-01.8, ST-024).
+3. **With the hosting (ST-084):** the hourly check of the search index and the endpoint that repeats a failed job (ARC-04.8, ARC-04.9,
+   ST-030); the plan gate SR-3 (ST-032); the load run at 150 searches a second and the one of 2 hours (ST-034).
+Rationale / citations: owner, 2026-12-27: "Merge and agree to 2 & 3", to "I suggest building one thing now: clearing the remembered area
+when someone signs out […]. The rest can wait until after the launch, or come with the hosting." The button of LOC-01.8 wasn't named in
+the question, so it waits with the rest. 05 §4 (last-used location: until sign-out on the web), NFR-08.
+Affects: ST-021, ST-024, ST-030, ST-032 to ST-035, ST-050, ST-084, ST-118; `forgetArea`, `forgetKeptPoints` (web).
+Revisit when: the launch is done (ST-118), or people ask why their saved places are still there after a sign-out.
+
 ## DEC-100 A claim withdrawn before it was sent in loses its words and papers at once   (2026-12-27)
 Status: APPROVED (by owner)
 Question: DEC-035 keeps the papers of a withdrawn claim for 1 year, and DEC-099 deletes those of a claim never sent in after 90 days.

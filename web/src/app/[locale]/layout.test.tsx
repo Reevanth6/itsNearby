@@ -51,6 +51,14 @@ describe("customer root layout", () => {
     expect(metadata.description).toBe("ಬೆಂಗಳೂರಿನಲ್ಲಿ ನಿಮ್ಮ ಹತ್ತಿರದ ಉತ್ಪನ್ನಗಳು, ಅಂಗಡಿಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ಹುಡುಕಿ");
   });
 
+  it("gives every page the branded picture for a shared link (BUG-043)", async () => {
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
+
+    expect(metadata.openGraph).toMatchObject({ title: BRAND_NAME, siteName: BRAND_NAME });
+    expect(metadata.openGraph).toMatchObject({ images: [{ url: "/brand/share-card.png" }] });
+    expect(metadata.metadataBase).toBeInstanceOf(URL);
+  });
+
   it("falls back to English metadata for an unsupported locale", async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: "fr" }) });
 

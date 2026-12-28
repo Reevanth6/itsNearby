@@ -79,8 +79,8 @@ public sealed class OfferListFilterTests(PostgresFixture database) : OfferApiTes
     [Fact]
     public async Task The_details_filter_lists_services_whose_details_are_not_fresh_at_the_window_s_end()
     {
-        // The service-details window is the default 90 days (0004); the class's stock window (72 h) and its price
-        // window (90 days, 0015) don't apply. A product is never listed.
+        // The service-details window is the default 90 days (0004); the class's stock window (1 day) and its price
+        // window (7 days, 0081) don't apply. A product is never listed.
         await using var host = Host();
         var branch = await ManagedBranchAsync(host);
         var atTheEnd = await CreatedOfferAsync(host, branch.Owner.Token, await DanceClassAsync(branch.BranchId));

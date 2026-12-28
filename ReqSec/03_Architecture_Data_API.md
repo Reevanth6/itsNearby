@@ -1064,7 +1064,7 @@ CREATE TABLE entitle.feature_flags (
   key text PRIMARY KEY, description text NOT NULL, enabled boolean NOT NULL DEFAULT false, rollout_percent smallint NOT NULL DEFAULT 0 CHECK (rollout_percent BETWEEN 0 AND 100),
   allow_business_ids uuid[] NOT NULL DEFAULT '{}', updated_by uuid, [std]);
 ```
-**Build default (provisional) FREE plan features (OD-12, A-12):** `branches.max`=5 (DEC-062), `offers.max_per_branch`=1000, `imports.per_month`=20, `ai_images.per_month`=200, `staff.max`=10, `analytics.history_days`=90; FREE includes verified listing, catalog, contact, reviews/replies, alerts to customers, notifications (in-app/push; SMS/WA per budget). PREMIUM features empty in V1. DB-10.1: The Search module MUST NOT have SELECT grant on `entitle.*` and `billing.*` (structural guarantee of D010/SRCH-04).
+**Build default (provisional) FREE plan features (OD-12, A-12):** `branches.max`=5 (DEC-072), `offers.max_per_branch`=1000, `imports.per_month`=20, `ai_images.per_month`=200, `staff.max`=10, `analytics.history_days`=90; FREE includes verified listing, catalog, contact, reviews/replies, alerts to customers, notifications (in-app/push; SMS/WA per budget). PREMIUM features empty in V1. DB-10.1: The Search module MUST NOT have SELECT grant on `entitle.*` and `billing.*` (structural guarantee of D010/SRCH-04).
 
 ### 3.11 Admin & audit (`admin`) — OPS-01, V2-AUD-01
 
@@ -1670,8 +1670,8 @@ IMG-03.1: Given a file failing malware scan or decode, Then `processingStatus=BL
 | # | Method & path | Auth | Purpose |
 |---|---|---|---|
 | API-90.1 | `GET /v1/admin/verification/cases?queue&status&cursor` | M/A | queue list with SLA |
-| API-90.2 | `GET /v1/admin/verification/cases/{id}` | M/A | claim, evidence (signed short-lived URLs; audit `EVIDENCE_VIEWED`), conflicts, history (each appeal with the `evidenceIds` it sent, ST-093), risk signals; once the claim's words are deleted (`wordsDeletedAt`, DEC-099) its notes, replies and appeal reasons are null |
-| API-90.3 | `POST /v1/admin/verification/{caseId}/assign` | M/A | `{ assigneeId }` |
+| API-90.2 | `GET /v1/admin/verification/cases/{id}` | M/A | claim, evidence (signed short-lived URLs; audit `EVIDENCE_VIEWED`), conflicts, history (each appeal with the `evidenceIds` it sent, ST-093), risk signals; `case.decisionBar` says why the caller can't take or decide it: `DECIDED_BEFORE` (they made the decision under appeal), `LINKED` (they linked the claim), else null; once the claim's words are deleted (`wordsDeletedAt`, DEC-099) its notes, replies and appeal reasons are null |
+| API-90.3 | `POST /v1/admin/verification/{caseId}/assign` | M/A | `{ assigneeId }`; `403 conflict_of_interest` for an assignee who is part of the case or has a `decisionBar`, before `409 case_assigned_to_other` for one that someone else holds |
 | API-90.4 | `POST /v1/admin/verification/{caseId}/decision` | M (STANDARD) / A (CONFLICT, HIGH_RISK, APPEAL) ✓Idem | `{ decision: APPROVE|REJECT|REQUEST_INFO|REVOKE, reasonCode, note, evidenceDecisions:[{evidenceId, status}] }` → APPROVE grants OWNER role, sets business VERIFIED, rejects conflicting open claims with `CONFLICT_RESOLVED` reason; all audited. |
 | API-90.5 | `POST /v1/admin/claim-appeals/{id}/decision` | A ✓Idem | `{ decision: UPHELD|DENIED, note }` |
 | API-90.6 | `GET /v1/admin/moderation/cases?queue&status`, `GET …/{id}` | M | |
