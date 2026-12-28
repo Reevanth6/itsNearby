@@ -10,10 +10,10 @@ w03-01-console-visitor | Open `/admin` without signing in. | The console's menu 
 w03-02-queue-visitor | Press "Claims". | "Sign in to review claims." |
 w03-03-queue-no-role | Sign in as someone who has no staff role and open Claims. | "You don't have the role for this. Ask a Platform Admin." | UX-44
 w03-04-queue-needs-code | After the role is given, open Claims again. | "Enter your authenticator code to continue." | UX-44
-w03-05-authenticator | Press "Enter your authenticator code". | "Confirm it's you": the 6-digit code, or "Set up an authenticator app" for new staff. | UX-03, BUG-049, UX-12
-w03-06-setup-code | Press "Set up an authenticator app". | "Your set-up code" and your mobile number. | UX-03, BUG-049
-w03-07-setup-whatsapp | Type the set-up code and the mobile number, press "Send WhatsApp code". | "Enter the WhatsApp code". | BUG-049
-w03-08-setup-scan | Type the WhatsApp code, press Continue. | A QR code and a key for the authenticator app (blurred in the picture), and a box for the first code from the app. | BUG-049
+w03-05-authenticator | Press "Enter your authenticator code". | "Confirm it's you": the 6-digit code, or "Set up an authenticator app" for new staff. | UX-12
+w03-06-setup-code | Press "Set up an authenticator app". | "Your set-up code" and your mobile number.
+w03-07-setup-whatsapp | Type the set-up code and the mobile number, press "Send WhatsApp code". | "Enter the WhatsApp code".
+w03-08-setup-scan | Type the WhatsApp code, press Continue. | A QR code and a key for the authenticator app (blurred in the picture), and a box for the first code from the app.
 
 == The queue
 w03-10-queue | Type the app's code, press "Finish set-up", open Claims. | Four numbers (On track, Due soon, Overdue, Not taken), the queues, two filters, and the cases with the oldest due first. | UX-51

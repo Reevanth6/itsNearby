@@ -170,7 +170,7 @@ function WhatsAppChoice(props: PartProps & { describedBy: string | undefined }) 
   const { locale } = useProviderLocale();
   const id = useId();
   return (
-    <div>
+    <div className="field">
       <label htmlFor={id}>{tp(locale, "wp.contacts.whatsApp")}</label>
       <select
         id={id}

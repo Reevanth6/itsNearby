@@ -58,17 +58,19 @@ export function RevealForm({ isSending, contact, onReveal }: RevealProps) {
   return (
     <form aria-labelledby={`${id}-heading`} onSubmit={submit} noValidate>
       <h2 id={`${id}-heading`}>Show the contact details</h2>
-      <label htmlFor={`${id}-reason`}>Why you need them (recorded with your name)</label>
-      <textarea
-        id={`${id}-reason`}
-        ref={reasonRef}
-        value={reason}
-        maxLength={REVEAL_REASON_MAX}
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : `${id}-error`}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      {error !== null && <p id={`${id}-error`}>{error}</p>}
+      <div className="field">
+        <label htmlFor={`${id}-reason`}>Why you need them (recorded with your name)</label>
+        <textarea
+          id={`${id}-reason`}
+          ref={reasonRef}
+          value={reason}
+          maxLength={REVEAL_REASON_MAX}
+          aria-invalid={error !== null}
+          aria-describedby={error === null ? undefined : `${id}-error`}
+          onChange={(event) => setReason(event.target.value)}
+        />
+        {error !== null && <p id={`${id}-error`}>{error}</p>}
+      </div>
       <button type="submit" aria-disabled={isSending}>
         Show contact details
       </button>
@@ -129,35 +131,41 @@ export function GrievanceDecisionForm({ isSending, onDecide }: DecisionProps) {
           Rejected
         </label>
       </fieldset>
-      <label htmlFor={`${id}-reason`}>Reason</label>
-      <select
-        id={`${id}-reason`}
-        value={reasonCode}
-        onChange={(event) => setReasonCode(event.target.value)}
-      >
-        {REASONS_BY_OUTCOME[outcome].map((code) => (
-          <option key={code} value={code}>
-            {GRIEVANCE_REASON_LABELS[code]}
-          </option>
-        ))}
-      </select>
-      <label htmlFor={`${id}-note`}>Note to the complainant</label>
-      <textarea
-        id={`${id}-note`}
-        ref={noteRef}
-        value={note}
-        maxLength={NOTE_MAX}
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : `${id}-error`}
-        onChange={(event) => setNote(event.target.value)}
-      />
-      {error !== null && <p id={`${id}-error`}>{error}</p>}
-      <label htmlFor={`${id}-linked`}>Moderation case id (optional)</label>
-      <input
-        id={`${id}-linked`}
-        value={linked}
-        onChange={(event) => setLinked(event.target.value)}
-      />
+      <div className="field">
+        <label htmlFor={`${id}-reason`}>Reason</label>
+        <select
+          id={`${id}-reason`}
+          value={reasonCode}
+          onChange={(event) => setReasonCode(event.target.value)}
+        >
+          {REASONS_BY_OUTCOME[outcome].map((code) => (
+            <option key={code} value={code}>
+              {GRIEVANCE_REASON_LABELS[code]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-note`}>Note to the complainant</label>
+        <textarea
+          id={`${id}-note`}
+          ref={noteRef}
+          value={note}
+          maxLength={NOTE_MAX}
+          aria-invalid={error !== null}
+          aria-describedby={error === null ? undefined : `${id}-error`}
+          onChange={(event) => setNote(event.target.value)}
+        />
+        {error !== null && <p id={`${id}-error`}>{error}</p>}
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-linked`}>Moderation case id (optional)</label>
+        <input
+          id={`${id}-linked`}
+          value={linked}
+          onChange={(event) => setLinked(event.target.value)}
+        />
+      </div>
       <button type="submit" aria-disabled={isSending}>
         Save the decision
       </button>

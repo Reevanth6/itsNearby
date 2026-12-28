@@ -173,19 +173,21 @@ function StatusChoice({ business, current, onSaving, onSaved }: ChoiceProps) {
             onChange={setReason}
             legendKey="wp.profile.state.reasonLegend"
           />
-          <label htmlFor={REOPENS_ON_ID}>{tp(locale, "wp.profile.state.reopensOn")}</label>
-          <input
-            id={REOPENS_ON_ID}
-            type="date"
-            min={todayInIndia()}
-            value={reopensOn}
-            aria-invalid={isDateRefused}
-            aria-describedby={isDateRefused ? `${REOPENS_ON_ID}-error` : undefined}
-            onChange={(event) => setReopensOn(event.target.value)}
-          />
-          {isDateRefused && (
-            <p id={`${REOPENS_ON_ID}-error`}>{tp(locale, "wp.error.reopensOnPast")}</p>
-          )}
+          <div className="field">
+            <label htmlFor={REOPENS_ON_ID}>{tp(locale, "wp.profile.state.reopensOn")}</label>
+            <input
+              id={REOPENS_ON_ID}
+              type="date"
+              min={todayInIndia()}
+              value={reopensOn}
+              aria-invalid={isDateRefused}
+              aria-describedby={isDateRefused ? `${REOPENS_ON_ID}-error` : undefined}
+              onChange={(event) => setReopensOn(event.target.value)}
+            />
+            {isDateRefused && (
+              <p id={`${REOPENS_ON_ID}-error`}>{tp(locale, "wp.error.reopensOnPast")}</p>
+            )}
+          </div>
         </>
       )}
       <p role="status">{isOnline ? "" : tp(locale, "wp.common.offline")}</p>
