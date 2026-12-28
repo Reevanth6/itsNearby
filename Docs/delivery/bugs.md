@@ -10,8 +10,8 @@ Last updated: 2026-12-28
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
-| S1 blocker | 0 | 1 | 0 |
-| S2 major | 0 | 1 | 8 |
+| S1 blocker | 0 | 0 | 1 |
+| S2 major | 0 | 0 | 9 |
 | S3 minor | 16 | 4 | 23 |
 | S4 cosmetic | 10 | 1 | 5 |
 
@@ -58,8 +58,6 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | FIXED | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-047-048-android-screens` | mobile `icon_font_test.dart` | |
-| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | FIXED | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-047-048-android-screens` | mobile `recorded_branch_test.dart`, `public_branch_reader_test.dart`, `card_contact_buttons_test.dart` (BUG-047); `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | FIXED | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | `fix/claim-last-day` | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
@@ -75,6 +73,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | ST-005, ST-097 | PR #263 | mobile `icon_font_test.dart` | 2026-12-28 (tester, Android 17 emulator, debug APK of main c01652c4: the icons are drawn on the shop's screen: Back, the badge's tick, the pin, Call and Directions; the regression tests passed in #263's CI) |
+| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | ST-043, ST-066 | PR #263 | mobile `recorded_branch_test.dart`, `public_branch_reader_test.dart`, `card_contact_buttons_test.dart` (BUG-047); `IntegrationTests/RecordedBranchAnswerTests` | 2026-12-28 (tester, Android 17 emulator, debug APK of main c01652c4: a product, a shop, a service, a rental and a PG each open, and after "Sign in to call" on a result the dialler opens with the number; the regression tests passed in #263's CI) |
 | BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | ST-093, ST-116 | st-116-claim-words (merged) | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | 2026-12-28 (tester: promtool: the rule's four cases pass; with the rule before the fix three of the four give 0) |
 | BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | ST-042 | PR #258 | web `src/app/[locale]/page.test.tsx`, `layout.test.tsx`, `e2e/home.spec.ts` (BUG-043) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: the home has its data and address, its search address opens the results, and four kinds of page name the picture, which opens) |
 | BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | ST-114, ST-110 | PR #258 | web `page.rental.test.tsx`, `offer-errors.test.ts`; mobile `offer_kinds_test.dart` (BUG-042) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: "Enter the rent.", and "Paid to the host, not through StepNear.") |
@@ -226,7 +226,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 
 ### BUG-047: Android: no shop or product screen opens
 
-Severity: S1        Status: FIXED        Story: ST-043, ST-066
+Severity: S1        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-043, ST-066
 
 - **IDs violated:** J01 (find a product, open the shop, call); 03 §3.2 (`operational_status` is `ACTIVE`,
   `TEMPORARILY_CLOSED` or `PERMANENTLY_CLOSED`)
@@ -253,7 +253,7 @@ Severity: S1        Status: FIXED        Story: ST-043, ST-066
 
 ### BUG-048: Android: every icon is an empty box
 
-Severity: S2        Status: FIXED        Story: ST-005, ST-097
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-005, ST-097
 
 - **IDs violated:** 02 §1 (design system); NFR-11 (a button that is only an icon must be recognisable)
 - **Role / language / client:** anyone / en / the Android app
@@ -411,6 +411,7 @@ Severity: S4        Status: NEW        Story: ST-114
 - **Steps:** Open a room that has a deposit.
 - **Expected:** "₹10,000".
 - **Actual:** "Deposit 10000", under a rent of "₹9,500 / month".
+- **Also:** on Android, 2026-12-28 (main c01652c4): the same room, and a rental's "Deposit 2000". One fix for both clients and both kinds.
 - **Evidence:** `w07-33`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
