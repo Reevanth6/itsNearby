@@ -100,7 +100,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Press "Grievances" and open the ticket.
 - **See:** The complaint, the contact (masked), the two dates, "Take the ticket", Acknowledge, and the decision.
 - **Address:** `/admin/grievances/{id}` · **As:** arjun · **Picture:** `w08-10-grievance-case`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md), [UX-48](ux-review.md#ux-48)
+- **Known problems:** [UX-48](ux-review.md#ux-48)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -121,7 +121,6 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Choose Resolved, reason "Resolved another way", and write a note to the complainant.
 - **See:** The decision filled in.
 - **Address:** `/admin/grievances/{id}` · **As:** arjun · **Picture:** `w08-12-grievance-decision`
-- **Known problems:** [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -154,7 +153,7 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 - **Do:** Choose "Approve the new name", reason "The new name matches the business", press "Save decision".
 - **See:** "Customers will see the new name straight away … Press Confirm to save."
 - **Address:** `/admin/business-renames/{id}` · **As:** arjun · **Picture:** `w08-21-rename-confirm`
-- **Known problems:** [UX-47](ux-review.md#ux-47), [BUG-049](../../delivery/bugs.md)
+- **Known problems:** [UX-47](ux-review.md#ux-47)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

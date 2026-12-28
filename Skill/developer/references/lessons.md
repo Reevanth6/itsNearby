@@ -1826,6 +1826,20 @@ developer got wrong, and the check that would have caught it.
   first match is on each page it runs on. *(same review: the first "Sign in" is the header's on one site and the page's in the other)*
 - **A text left in English says until when.** Check: a new key that falls back to English stands under a comment with its decision, or
   a reader takes it for forgotten. *(same review: `nav.customerSite`)*
+- **A style rule is seen to be needed.** Check: take each new rule out of the built style sheet and run the test that measures the
+  page; a rule nothing misses is a double, applies nowhere, or guards what no test looks at. *(BUG-049, 2026-12-28: of eight new rules
+  five were not missed. `width: 100%` hid that the grid's column mattered, and a margin for the hours page never applied, as a stronger
+  rule beat it: its two buttons still touched on a phone)*
+- **A rule for every element of a kind spares those with a look of their own.** Check: list the elements a new wide selector matches
+  (`fieldset`, `label`, `button`) and compare a picture of each page that has one with the picture before. *(UX review of BUG-049, F-1,
+  2026-12-28: the groups' rounded box bent the line over each weekday)*
+- **A form is measured with everything it can show.** Check: the layout test types what brings more (a search's answers, a second
+  phone), counts ticks as well as boxes and every kind of card (`section`, `form`) as a neighbour, and measures at 320 px too.
+  *(same review, F-2, F-4 and F-7: the areas found and a second phone's "Remove" touched, and the test had looked at the form as it
+  opens; "Acknowledge" touched the card under it, a `form`)*
+- **A test that measures a page names what is wrong, also when a part it measures from is missing.** Check: take one label and one
+  hint out of the page and read what the test says; a `TypeError` from inside `page.evaluate` names no field. *(architect hook on
+  BUG-049, 2026-12-29: `labels![0]!` and `getElementById(id)!` in the layout test)*
 - **"Is it filled in" is asked of the text without its spaces, also when it is joined from parts.** Check: a test joins two
   empty values, which leaves one space, and expects "not filled in". *(architect hook on ST-119 s1, 2026-12-28: attributes
   without a value counted as an item's detail)*

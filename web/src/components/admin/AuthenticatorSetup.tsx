@@ -123,24 +123,28 @@ function StartForm({ message, initialCode, onStarted }: StartFormProps) {
         An admin gives you a one-time set-up code in person or by phone. It works once, for 24
         hours.
       </p>
-      <label htmlFor={codeId}>Set-up code</label>
-      <input
-        id={codeId}
-        value={enrolmentCode}
-        onChange={(event) => setEnrolmentCode(event.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        required
-      />
-      <label htmlFor={phoneId}>Your mobile number (10 digits, for a WhatsApp code)</label>
-      <input
-        id={phoneId}
-        value={mobile}
-        onChange={(event) => setMobile(nationalNumber(event.target.value))}
-        inputMode="numeric"
-        autoComplete="tel-national"
-        required
-      />
+      <div className="field">
+        <label htmlFor={codeId}>Set-up code</label>
+        <input
+          id={codeId}
+          value={enrolmentCode}
+          onChange={(event) => setEnrolmentCode(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          required
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={phoneId}>Your mobile number (10 digits, for a WhatsApp code)</label>
+        <input
+          id={phoneId}
+          value={mobile}
+          onChange={(event) => setMobile(nationalNumber(event.target.value))}
+          inputMode="numeric"
+          autoComplete="tel-national"
+          required
+        />
+      </div>
       <button type="submit" disabled={isSending || mobile.length !== 10 || enrolmentCode === ""}>
         Send WhatsApp code
       </button>

@@ -155,7 +155,6 @@ The first minutes of someone who has never seen the site: the home page, choosin
 - **Do:** Open `/en/grievance` ("raise a grievance online").
 - **See:** Two forms on one page: "Raise a grievance" and "Check a ticket".
 - **Address:** `/en/grievance` · **As:** visitor · **Picture:** `w01-13-grievance-form`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

@@ -26,7 +26,7 @@ w01-11-terms | Open `/en/legal/terms`. | The Terms of Use, marked as a draft. | 
 w01-12-grievance-officer | Open `/en/legal/grievance-officer`. | Who to complain to and by when they answer. The officer's name is still "To be appointed". | UX-14
 
 == A complaint
-w01-13-grievance-form | Open `/en/grievance` ("raise a grievance online"). | Two forms on one page: "Raise a grievance" and "Check a ticket". | UX-03, BUG-049
+w01-13-grievance-form | Open `/en/grievance` ("raise a grievance online"). | Two forms on one page: "Raise a grievance" and "Check a ticket".
 w01-14-grievance-errors | Press Send with nothing filled in. | "Choose what your complaint is about." under the first box. | UX-04, BUG-050
 w01-15-grievance-sent | Choose "Something else", write what happened, give an email, press Send. | "We have your complaint", a ticket number such as `GRV-8F8X3YVK`, and the two dates by which it is acknowledged and resolved. | UX-29
 w01-16-grievance-status | Type the ticket number and the same email under "Check a ticket", press Check. | The ticket's status, what it is about, and the date an answer is due. | UX-29
