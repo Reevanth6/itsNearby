@@ -13,6 +13,7 @@ import {
   unpublishBranch,
 } from "@/lib/branch-settings-api";
 import {
+  PUBLISHED,
   readBranch,
   type BranchOutcome,
   type BranchRefusal,
@@ -35,7 +36,6 @@ import type { SectionProps } from "./BranchSections";
 // each line linking to what fixes it; no opening hours is a warning, never a blocker. Only the
 // owner's permission shows the buttons (S-57, m4); the API decides either way.
 
-const PUBLISHED = "PUBLISHED";
 const PUBLISHABLE = ["DRAFT", "HIDDEN"];
 const HIDDEN = "HIDDEN";
 const HOURS_MISSING = "hours_missing";

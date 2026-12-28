@@ -3,11 +3,11 @@
 import { usePathname } from "next/navigation";
 import { tp } from "@/lib/copy-provider";
 import type { ProviderOffer } from "@/lib/offers-api";
+import { waitText } from "@/lib/wait-text";
 import { checkWords } from "./catalog-text";
 import { noticeIdOf, type ShownNotice } from "./useOfferActions";
 import { useProviderLocale } from "../ProviderLocale";
 import { SignInLink } from "../ProviderRefusalNotice";
-import { waitText } from "../wait-text";
 
 // A catalog row's refusal (ST-053 slice e1; design §38.10; UX E-UX5; security S-75, S-78): said in
 // the row in the page's words, never the API's, and focused after the write.

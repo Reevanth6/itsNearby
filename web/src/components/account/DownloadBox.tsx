@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { explain } from "@/app/[locale]/signin/sign-in-errors";
+import { explain, noticeToShow, type ShownNotice } from "@/app/[locale]/signin/sign-in-errors";
 import { accountRequests, askFor, downloadFile, type AccountRequest } from "@/lib/account-api";
 import { ApiError } from "@/lib/auth";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
@@ -24,7 +24,7 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
   // One for each minute of looking for the file; none while there is nothing to look for.
   const [round, setRound] = useState(() => (isBeingMade(file) ? 1 : 0));
   const [isSaving, setIsSaving] = useState(false);
-  const [problem, setProblem] = useState<CopyKey | null>(null);
+  const [problem, setProblem] = useState<ShownNotice | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const hasAsked = useRef(false);
   const code = useCodeSheet(locale, "DATA_EXPORT", async (token) => {
@@ -86,7 +86,7 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
       await save(id);
     } catch (error) {
       if (error instanceof ApiError && error.code === "step_up_required") await code.ask();
-      else setProblem(explain(error, "send", 0).notice.key);
+      else setProblem(whyNot(error, locale));
     } finally {
       setIsSaving(false);
     }
@@ -121,19 +121,25 @@ export function DownloadBox({ locale, requests }: { locale: Locale; requests: Ac
         </>
       )}
       {(file.name === "none" || file.name === "gone" || file.name === "slow") && (
-        <button type="button" disabled={code.isSending} onClick={() => void code.ask()}>
+        <button type="button" disabled={code.isHeld} onClick={() => void code.ask()}>
           {text(file.name === "slow" ? "account.file.again" : "account.file.get")}
         </button>
       )}
       {problem !== null && (
         <p role="alert" className="error">
-          {text(problem)}
+          {problem.text}
         </p>
       )}
       {code.notice}
       {code.sheet}
     </section>
   );
+}
+
+/** Why the file didn't come; a wait is said once, as the button stays on. */
+function whyNot(error: unknown, locale: Locale): ShownNotice | null {
+  const { notice, waitSeconds = 0 } = explain(error, "send", 0);
+  return noticeToShow(notice, locale, () => waitSeconds);
 }
 
 function statusText(file: FileState, locale: Locale): string {

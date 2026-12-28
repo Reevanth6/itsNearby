@@ -10,10 +10,10 @@ Last updated: 2026-12-28
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
-| S1 blocker | 0 | 1 | 0 |
-| S2 major | 0 | 1 | 8 |
-| S3 minor | 17 | 3 | 23 |
-| S4 cosmetic | 10 | 0 | 5 |
+| S1 blocker | 0 | 0 | 1 |
+| S2 major | 0 | 0 | 9 |
+| S3 minor | 15 | 5 | 23 |
+| S4 cosmetic | 10 | 1 | 5 |
 
 ## Lifecycle
 
@@ -39,9 +39,10 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
 | BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
+| BUG-067 | "Your data": a refused download reads "Try again in {seconds} s.", the braces shown | S4 | FIXED | ST-115 | UX copy, 02 §1.4 | 2026-12-28, by reading (developer, while fixing BUG-064) | `fix/bug-064-065-public-link` | `web/src/components/account/YourData.test.tsx` ("why a file can't be fetched") | |
 | BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
-| BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | NEW | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | | | |
-| BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | NEW | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | | | |
+| BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | FIXED | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | `fix/bug-064-065-public-link` | `IntegrationTests/ContactHistoryRetentionTests` | |
+| BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | FIXED | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | `fix/bug-064-065-public-link` | `SignInForm.phone.test.tsx`, `YourData.code.test.tsx`; `mobile/test/features/account/phone_step_test.dart` | |
 | BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | FIXED | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-063-sign-out-everywhere` | web `e2e/console-account.spec.ts`, `ConsoleAccount.test.tsx`, `StaffPages.test.tsx`, `ProviderShell.guard.test.tsx` (BUG-063) | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -57,8 +58,6 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | FIXED | ST-005, ST-097 | 02 §1 (design system), NFR-11 | 2026-12-27, Android, by the app's font list and the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-047-048-android-screens` | mobile `icon_font_test.dart` | |
-| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | FIXED | ST-043, ST-066 | J01 (find, open, call), 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-27, Android, drawn by the test engine against the real API, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-047-048-android-screens` | mobile `recorded_branch_test.dart`, `public_branch_reader_test.dart`, `card_contact_buttons_test.dart` (BUG-047); `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | FIXED | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | `fix/claim-last-day` | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
@@ -74,6 +73,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | ST-005, ST-097 | PR #263 | mobile `icon_font_test.dart` | 2026-12-28 (tester, Android 17 emulator, debug APK of main c01652c4: the icons are drawn on the shop's screen: Back, the badge's tick, the pin, Call and Directions; the regression tests passed in #263's CI) |
+| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | ST-043, ST-066 | PR #263 | mobile `recorded_branch_test.dart`, `public_branch_reader_test.dart`, `card_contact_buttons_test.dart` (BUG-047); `IntegrationTests/RecordedBranchAnswerTests` | 2026-12-28 (tester, Android 17 emulator, debug APK of main c01652c4: a product, a shop, a service, a rental and a PG each open, and after "Sign in to call" on a result the dialler opens with the number; the regression tests passed in #263's CI) |
 | BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | ST-093, ST-116 | st-116-claim-words (merged) | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | 2026-12-28 (tester: promtool: the rule's four cases pass; with the rule before the fix three of the four give 0) |
 | BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | ST-042 | PR #258 | web `src/app/[locale]/page.test.tsx`, `layout.test.tsx`, `e2e/home.spec.ts` (BUG-043) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: the home has its data and address, its search address opens the results, and four kinds of page name the picture, which opens) |
 | BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | ST-114, ST-110 | PR #258 | web `page.rental.test.tsx`, `offer-errors.test.ts`; mobile `offer_kinds_test.dart` (BUG-042) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: "Enter the rent.", and "Paid to the host, not through StepNear.") |
@@ -166,9 +167,22 @@ Severity: S3        Status: FIXED        Story: ST-042, ST-066
 - **Fix:** only `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED` close a business, as in the API's `ProfileBuilder.IsClosed`.
 - **Found:** 2026-12-28, while fixing BUG-047
 
+### BUG-067: A refused download shows the braces of its message
+
+Severity: S4        Status: FIXED        Story: ST-115
+
+- **IDs violated:** UX copy, 02 §1.4 (errors)
+- **Role / language / client:** a signed-in person / en / web
+- **Steps:** 1. Ask for your data file. 2. Press "Download" until the API refuses with 429.
+- **Expected:** "Too many attempts. Try again in 42 s."
+- **Actual:** "Too many attempts. Try again in {seconds} s.": the page took the sign-in's message and didn't fill it in.
+- **Found:** 2026-12-28, by reading, while fixing BUG-064
+- **Fix:** branch `fix/bug-064-065-public-link`: the download's box shows the notice with its values, as the sheet that asks for a code does.
+- **Regression test:** `web/src/components/account/YourData.test.tsx`, the rows of "why a file can't be fetched"
+
 ### BUG-065: A shop's earlier phone numbers are kept with no end date
 
-Severity: S3        Status: NEW        Story: ST-051
+Severity: S3        Status: FIXED        Story: ST-051
 
 - **IDs violated:** 05 §4 (each kind of personal data has an end date); security review ST-051 S-19: 90 days, "before launch"
 - **Steps:** Change a branch's phone number. Read `provider.branch_contact_changes.previous_phones` 90 days later.
@@ -176,10 +190,13 @@ Severity: S3        Status: NEW        Story: ST-051
 - **Actual:** Only an account's deletion or an archived branch empties them (`OwnerDataScrub.cs`); no job does it by age. The review asked for it
   before the launch, and it stood in the developer notes only: no story has it.
 - **Found:** 2026-12-28, by reading (the evidence of ST-051)
+- **Fix:** branch `fix/bug-064-065-public-link`: migration 0082 and the worker's daily `ContactHistoryRetentionJob` (90 days, DEC-102), not while staff
+  have the branch's phone changes to check. The change's row stays: the phone rule counts it.
+- **Regression test:** `IntegrationTests/ContactHistoryRetentionTests`
 
 ### BUG-064: When sending codes is paused, the web says "Try again shortly"
 
-Severity: S3        Status: NEW        Story: ST-013, ST-014
+Severity: S3        Status: FIXED        Story: ST-013, ST-014
 
 - **IDs violated:** DEC-005 (owner: "The client shows 'SMS isn't working right now, try again later'"; a 503 with `Retry-After` means paused)
 - **Role / language / client:** guest / en / web; Android by reading
@@ -189,6 +206,10 @@ Severity: S3        Status: NEW        Story: ST-013, ST-014
   the person tries again and again for a quarter of an hour. `explain` in `sign-in-errors.ts` drops the wait. The words need the owner's yes:
   codes now go by WhatsApp, not by SMS.
 - **Found:** 2026-12-28, main c0fe1688 on a stack of its own
+- **Fix:** branch `fix/bug-064-065-public-link`, web and Android: "We can't send codes right now. Try again in 15 minutes." (DEC-102), with the button
+  held until then, at most a day. Typing another number ends the wait. The same where "Your data" asks for a code.
+- **Regression tests:** web `SignInForm.phone.test.tsx` and `YourData.code.test.tsx`; app `phone_step_test.dart` and
+  `sign_in_notice_test.dart`
 
 ### BUG-037: When the database hangs, the readiness check asks it one more question each second
 
@@ -205,7 +226,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 
 ### BUG-047: Android: no shop or product screen opens
 
-Severity: S1        Status: FIXED        Story: ST-043, ST-066
+Severity: S1        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-043, ST-066
 
 - **IDs violated:** J01 (find a product, open the shop, call); 03 §3.2 (`operational_status` is `ACTIVE`,
   `TEMPORARILY_CLOSED` or `PERMANENTLY_CLOSED`)
@@ -232,7 +253,7 @@ Severity: S1        Status: FIXED        Story: ST-043, ST-066
 
 ### BUG-048: Android: every icon is an empty box
 
-Severity: S2        Status: FIXED        Story: ST-005, ST-097
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-005, ST-097
 
 - **IDs violated:** 02 §1 (design system); NFR-11 (a button that is only an icon must be recognisable)
 - **Role / language / client:** anyone / en / the Android app
@@ -390,6 +411,7 @@ Severity: S4        Status: NEW        Story: ST-114
 - **Steps:** Open a room that has a deposit.
 - **Expected:** "₹10,000".
 - **Actual:** "Deposit 10000", under a rent of "₹9,500 / month".
+- **Also:** on Android, 2026-12-28 (main c01652c4): the same room, and a rental's "Deposit 2000". One fix for both clients and both kinds.
 - **Evidence:** `w07-33`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 

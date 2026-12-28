@@ -69,7 +69,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 ### Step 6
 
 - **Do:** Type the right code (on a test stack: `GET /dev/otp-inbox`).
-- **See:** Signed in: "You don't run a business on StepNear yet." and "Create or claim your business".
+- **See:** Signed in: "You don't run a business on PeekNear yet." and "Create or claim your business".
 - **Address:** `/provider` · **As:** ravi · **Picture:** `w02-06-no-business`
 - **Known problems:** [UX-33](ux-review.md#ux-33)
 

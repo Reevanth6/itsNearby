@@ -29,6 +29,51 @@ void main() {
     expect(shown(outcome), isNull, reason: 'gone once the wait is over');
   });
 
+  // BUG-064: a 503 that names a wait means that codes to this number are paused (DEC-005).
+  for (final (seconds, words) in [
+    (1, '1 second'),
+    (59, '59 seconds'),
+    (60, '1 minute'),
+    (866, '15 minutes'),
+    (3600, '1 hour'),
+    (3601, '2 hours'),
+  ]) {
+    test('codes paused for $seconds s say so and hold the request: "$words"', () {
+      final outcome = explain(
+        ApiProblem(503, 'dependency_unavailable', retryAfterSeconds: seconds),
+        SignInRequest.send,
+        0,
+      );
+      final countdowns = RequestCountdowns(() => now)..holdFor(SignInRequest.send, outcome.wait!);
+
+      expect(outcome.wait, Duration(seconds: seconds));
+      expect(outcome.notice.field, isNull);
+      expect(
+        shown(outcome, countdowns: countdowns),
+        "We can't send codes right now. Try again in $words.",
+      );
+      expect(shown(outcome), isNull, reason: 'gone once the wait is over');
+    });
+  }
+
+  test('no request is held for more than a day, whatever wait the answer names', () {
+    for (final code in ['dependency_unavailable', 'rate_limited']) {
+      final problem = ApiProblem(503, code, retryAfterSeconds: 9000000000);
+
+      expect(explain(problem, SignInRequest.send, 0).wait, const Duration(days: 1), reason: code);
+    }
+  });
+
+  test('a 503 with a wait of nothing is one code that did not go out', () {
+    final outcome = explain(
+      const ApiProblem(503, 'dependency_unavailable', retryAfterSeconds: 0),
+      SignInRequest.send,
+      0,
+    );
+
+    expect((outcome.wait, shown(outcome)), (null, "Couldn't send the code. Try again shortly."));
+  });
+
   test('a rate limit without Retry-After waits 60 s', () {
     expect(
       explain(const ApiProblem(429, 'rate_limited'), SignInRequest.send, 0).wait,
@@ -54,7 +99,7 @@ void main() {
     (
       'network',
       SignInRequest.send,
-      "We couldn't reach StepNear. Check your connection and try again.",
+      "We couldn't reach PeekNear. Check your connection and try again.",
       null,
     ),
     ('internal', SignInRequest.send, 'Something went wrong. Try again.', null),

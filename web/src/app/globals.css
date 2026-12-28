@@ -1,4 +1,4 @@
-/* The StepNear look (ST-097, DEC-081; Docs/design/ST-097-ux-revision.md): tokens, then every
+/* The PeekNear look (ST-097, DEC-081; Docs/design/ST-097-ux-revision.md): tokens, then every
    control's base. Amber is a ground for ink, never a text colour: on white it is 1.8:1. */
 @font-face {
   font-family: Inter;
@@ -379,7 +379,8 @@ header.top nav a.sign-in {
 .account-choices button:hover {
   background: var(--sunken);
 }
-/* The logo: the pin, then the drawn wordmark, whose "Step" follows the text's colour. */
+/* The logo: the pin, then the drawn wordmark, whose "Peek" follows the text's colour. Its height keeps
+   the logo as wide as it was drawn (105 px): a longer name gets lower letters. */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -392,7 +393,7 @@ header.top nav a.sign-in {
 }
 .brand-logo svg {
   width: auto;
-  height: 23px;
+  height: 22px;
 }
 .brand-near {
   fill: var(--accent);

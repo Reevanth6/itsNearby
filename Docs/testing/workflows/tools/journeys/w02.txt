@@ -11,7 +11,7 @@ w02-02-sign-in-empty | Press Send code with nothing filled in. | "Enter a 10-dig
 w02-03-sign-in-refused | Type `12345`, tick only the first box, press Send code. | The same message: no code is sent. | UX-04
 w02-04-code | Type the mobile number, tick both boxes, press Send code. | "We sent a code to +91XXXXXX0021", six boxes for the code, "Resend code in 30 s", "Change number". | UX-27
 w02-05-code-wrong | Type `000000` and press "Verify and sign in". | "Incorrect code. 4 attempts left." |
-w02-06-no-business | Type the right code (on a test stack: `GET /dev/otp-inbox`). | Signed in: "You don't run a business on StepNear yet." and "Create or claim your business". | UX-33
+w02-06-no-business | Type the right code (on a test stack: `GET /dev/otp-inbox`). | Signed in: "You don't run a business on PeekNear yet." and "Create or claim your business". | UX-33
 
 == Adding the business, in three steps
 w02-10-find-empty | Press "Create or claim your business". | Step 1 of 3, "Find your business": name and phone, Search. | UX-10

@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appName": "StepNear",
+  "appName": "PeekNear",
   "@appName": { "description": "Product name, not translated." },
   "searchHint": "Search a product, service or shop",
   "@searchHint": { "description": "Search box placeholder on the customer home (SCR-MC-03)." },
@@ -117,6 +117,17 @@
   },
   "codeSendFailed": "Couldn't send the code. Try again shortly.",
   "@codeSendFailed": { "description": "err.OTP_DELIVERY_FAILED." },
+  "codesPaused": "We can't send codes right now. Try again in {time}.",
+  "@codesPaused": {
+    "description": "err.OTP_PAUSED (DEC-005); counts down. The time is one of the waits below.",
+    "placeholders": { "time": { "type": "String" } }
+  },
+  "waitSeconds": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@waitSeconds": { "description": "A wait under a minute.", "placeholders": { "count": { "type": "int" } } },
+  "waitMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@waitMinutes": { "description": "A wait under an hour.", "placeholders": { "count": { "type": "int" } } },
+  "waitHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@waitHours": { "description": "A longer wait.", "placeholders": { "count": { "type": "int" } } },
   "accountUnavailable": "This account can't sign in.",
   "@accountUnavailable": { "description": "err.ACCOUNT_UNAVAILABLE." },
   "networkError": "We couldn't reach {appName}. Check your connection and try again.",

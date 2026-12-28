@@ -28,7 +28,7 @@ describe("the brand (DEC-081)", () => {
 
   it("is typed in one file, so a new name is one edit", () => {
     // Names of ours that nobody sees keep the old word (`globalThis.itsNearbyFaults`).
-    const typed = /itsNearby(?!Faults)|StepNear/;
+    const typed = /itsNearby(?!Faults)|StepNear|PeekNear/;
     const files = readdirSync(SOURCE, { recursive: true, encoding: "utf8" })
       .filter((file) => /\.tsx?$/.test(file))
       .filter((file) => typed.test(readFileSync(join(SOURCE, file), "utf8")))

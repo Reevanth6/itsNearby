@@ -12,7 +12,7 @@ This pack is not legal advice. It lists the questions our product decisions depe
 
 **L-01. Legal entity, name and address (C7). URGENT.**
 - Question: which legal entity runs the service, under which name, and what is its registered office?
-- Product today: placeholders. The brand is "StepNear" for now (DEC-081), not confirmed.
+- Product today: placeholders. The brand is "PeekNear" for now (DEC-103), not confirmed.
 - Options: (a) a company or partnership, as the entity; (b) a sole proprietor's name, which would be public; (c) another structure.
 - Source: DEC-079 Q2, OD-01, launch item C7.
 
@@ -73,6 +73,7 @@ This pack is not legal advice. It lists the questions our product decisions depe
 - **Coarse search events:** 90 days, then aggregated (05 §4).
 - **Account deletion timing:** OD-11 says within 30 days; DEC-092 says immediate. Which is the legal promise?
 - **A claim on a business (DEC-099):** its papers and its words (the person's and our staff's) are kept 1 year after it is turned down, withdrawn or expires, and 3 years after an approval, also after the account is deleted. A claim never sent in is closed after 90 days and loses both; one withdrawn before it was sent in loses both within a day (DEC-100). Are these fine? The record that a claim was made, with its dates, result and reason code, has no end today: does it need one?
+- **A shop's earlier phone numbers (DEC-102):** kept 90 days after the shop changes them, to undo a change made by someone who isn't the owner. Is that fine, also when a person asks for their own old number to go sooner?
 - **Holding one record back:** nothing can keep a single claim past its time for a court order, a police request or a dispute; only a longer time for all. Do we need such a hold before launch?
 - **DPDP Rules minimum retention:** the DPDP Rules, from May 2027, may require a one-year minimum for some records (launch item C1, ST-017 S-1). Does this change any period above, the 90 days of an unsent claim included?
 - Source: 05 §4, OD-11, ST-017 S-1, DEC-092.

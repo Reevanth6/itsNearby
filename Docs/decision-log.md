@@ -2,6 +2,52 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-103 The product is called PeekNear for now, in place of StepNear   (2026-12-28)
+Status: APPROVED (by owner), the name provisionally
+Question: StepNear (DEC-081) was never confirmed, and `stepnear.com` is someone else's live site, a map of events around Paris. Is
+there a better name?
+Decision:
+1. The name people see is **PeekNear**, until the owner confirms or changes it. It replaces StepNear in DEC-081 item 1; the look
+   (item 2) and what keeps `itsnearby` (item 3) stand.
+2. The logo keeps its pin and colours. The wordmark is drawn again in the same Poppins Bold, "Peek" in ink and "Near" in amber, as
+   wide as before, so its letters are a little lower. The app's logo files and a shared link's picture are drawn from it by
+   `Docs/marketing/brand/render-icons.cjs`.
+3. The file of a person's data is now `peeknear-your-data.json`.
+4. Checked on 2026-12-28: `peeknear.com`, `.in` and `.app` were unregistered; no app of this name on Apple's Indian store or on
+   Google Play; a web search found no company of this name. **Not checked: trademarks.** A search of the Indian register comes
+   before the name is confirmed, printed or registered anywhere.
+Rationale / citations: owner, 2026-12-28: "I like peek near", then "Yes, record PeekNear as the provisional name". The owner's rule for
+a name: not tied to a region, its letters adding to 15, 24, 33, 42 or 51 with a pyramid value of 3 (PeekNear: 33 and 3, by the
+Chaldean values, as StepNear was). DEC-081.
+Affects: DEC-081 item 1; every text with the name (web, Android, iOS, the data file, the legal drafts, the test journeys); the
+wordmark, the app's logo files, the share picture and the standee; the domain, the WhatsApp sender's name and the lawyer's drafts,
+which need the final name.
+Revisit when: the owner confirms the name, after a trademark search and before the domain, Meta's verification and any printing.
+
+## DEC-102 The launch is on 15 January 2027, and what the tested stories still miss is built before it   (2026-12-28)
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 to 5.
+Question: The tester's sign-off of 2026-12-28 left seven stories in test for small pieces that no decision places
+(`Skill/tester/references/test-cases/story-sign-off-2026-12-28.md`), and three small faults. Before the launch, or after it? And when is it?
+Decision:
+1. **The launch is on 15 January 2027.** DEC-082 item 4 had left the date open. The owner named the date only: what must be true first
+   hasn't changed (`Docs/launch-readiness.md`; for a closed pilot, `r0-launch-list.md` §1).
+2. **Built before it (ST-119):** ranking by open serious reports and by how complete a listing is, and a plain search when reading the
+   words fails (ST-032); "Nearby" on the home, removing one recent search, the place shown while typing (ST-033); a category page's further
+   shops and its FAQ text (ST-042); finding a double by its address, and a claimant's private draft of an existing listing (ST-050); the
+   nearest area we serve, in the notice for a place outside Bengaluru (ST-024); "Confirm your shop location" in the owner's list of things to
+   do (ST-051). A new screen is drawn first and built after the owner's yes. What DEC-101 placed after the launch or with the hosting stays.
+3. **The words when codes are paused (DEC-005, BUG-064):** "We can't send codes right now. Try again in {time}." DEC-005 said "SMS isn't
+   working right now", but codes go by WhatsApp now (DEC-061). The button waits with it, and typing another number ends the wait: the pause
+   belongs to the number.
+4. **A shop's earlier phone numbers are kept 90 days (BUG-065),** as the security review asked (ST-051 S-19): the 30 days staff look back,
+   and 60 for the check. They stay longer only while staff have that shop's phone changes to check. The period is provisional (OD-11, L-07).
+5. **"View public listing" (02 §8)** stands on a branch's page and only while customers can open the listing; it opens in a new tab.
+Rationale / citations: owner, 2026-12-28: "Yes to 3, try 1 to completion as launch date moved to 15th Jan", to the tester's list: (1) the
+leftovers after the launch, (3) the three small faults now. 01 §3.6, 02 §7 and §8, 05 §4, 07 SR-7, DEC-005, DEC-061.
+Affects: ST-013, ST-014, ST-024, ST-032, ST-033, ST-042, ST-050, ST-051, ST-053, ST-119; DEC-082 item 4; `Docs/launch-readiness.md`,
+`Docs/delivery/r0-launch-list.md`; migration 0082; 05 §4, the privacy page and its draft, L-07.
+Revisit when: an item of the readiness tracker can't be met by the date, or the lawyer sets another period (L-07).
+
 ## DEC-101 What eight tested stories still miss: the area goes at sign-out now, the rest after the launch or with the hosting   (2026-12-27)
 Status: APPROVED (by owner)
 Question: The tester's sign-off of 2026-12-27 left eight stories in test because they cite requirements that nobody built and no decision
@@ -349,7 +395,7 @@ Affects: ST-097, ST-098; `r0-launch-list.md`'s dates; ST-094 slice 2, ST-084 and
 Revisit when: the owner sets a launch date or confirms the name.
 
 ## DEC-081 The product is called StepNear for now, with an amber and ink look   (2026-12-24)
-Status: APPROVED (by owner), the name provisionally
+Status: APPROVED (by owner), the name provisionally. Item 1's name is replaced by PeekNear (DEC-103)
 Question: What is the product called, and what should it look like (ST-097)?
 Decision:
 1. The name people see is **StepNear**, until the owner confirms or changes it. itsNearby is no longer the brand name.

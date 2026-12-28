@@ -65,7 +65,7 @@ public static class DataFileNotes
 {
     public static readonly DataFileNote All = new(
         [
-            "This file holds what StepNear keeps about you.",
+            "This file holds what PeekNear keeps about you.",
             "The papers and photos you uploaded are not in it, only their kind and dates. For a copy of them,"
             + " write to us on the page 'Raise or check a grievance'.",
             "Our staff's private notes about a claim, and the marks we make against misuse, are not in it.",
@@ -77,7 +77,7 @@ public static class DataFileNotes
             "A list has at most 5,000 entries, the newest. 'shortened' names the lists that had more."
         ],
         [
-            "StepNear ನಿಮ್ಮ ಬಗ್ಗೆ ಇಟ್ಟುಕೊಂಡಿರುವ ಮಾಹಿತಿ ಈ ಫೈಲ್‌ನಲ್ಲಿದೆ.",
+            "PeekNear ನಿಮ್ಮ ಬಗ್ಗೆ ಇಟ್ಟುಕೊಂಡಿರುವ ಮಾಹಿತಿ ಈ ಫೈಲ್‌ನಲ್ಲಿದೆ.",
             "ನೀವು ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ದಾಖಲೆಗಳು ಮತ್ತು ಫೋಟೋಗಳು ಇದರಲ್ಲಿಲ್ಲ; ಅವುಗಳ ವಿಧ ಮತ್ತು ದಿನಾಂಕ ಮಾತ್ರ ಇದೆ."
             + " ಅವುಗಳ ಪ್ರತಿ ಬೇಕಿದ್ದರೆ 'Raise or check a grievance' ಪುಟದಲ್ಲಿ ನಮಗೆ ಬರೆಯಿರಿ.",
             "ಕ್ಲೇಮ್ ಬಗ್ಗೆ ನಮ್ಮ ಸಿಬ್ಬಂದಿಯ ಖಾಸಗಿ ಟಿಪ್ಪಣಿಗಳು ಮತ್ತು ದುರ್ಬಳಕೆ ತಡೆಯಲು ನಾವು ಮಾಡುವ ಗುರುತುಗಳು ಇದರಲ್ಲಿಲ್ಲ.",

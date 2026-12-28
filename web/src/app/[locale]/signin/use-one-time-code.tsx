@@ -95,6 +95,8 @@ export function useOneTimeCode(
     code,
     isBusy,
     sendWaitSeconds: countdowns.send.seconds,
+    /** Ends the wait for a first code, as it was another number's; the API still has its limits. */
+    endSendWait: () => countdowns.send.start(0),
     notice: shownNotice,
     setNotice,
     setIsBusy,

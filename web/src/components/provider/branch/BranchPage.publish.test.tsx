@@ -275,3 +275,30 @@ describe("publishing", () => {
     );
   });
 });
+
+describe("View public listing (02 §8, DEC-102)", () => {
+  const publicPage = () => screen.queryByRole("link", { name: "View public listing" });
+
+  it("opens a published branch's public page, in a tab of its own", async () => {
+    await renderPage(published());
+    expect(publicPage()).toHaveAttribute("href", "/en/b/branch-1");
+    expect(publicPage()).toHaveAttribute("target", "_blank");
+    expect(publicPage()).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it.each([
+    ["a draft", "DRAFT", aBusiness()],
+    ["a hidden branch", "HIDDEN", aBusiness()],
+    ["a suspended branch", "SUSPENDED", aBusiness()],
+    [
+      "a branch of a suspended business",
+      "PUBLISHED",
+      aBusiness({ operationalStatus: "SUSPENDED" }),
+    ],
+  ])("isn't offered for %s, as there is no such page", async (_what, status, owner) => {
+    business = owner;
+    await renderPage(aProviderBranch({ status }));
+    expect(screen.getByRole("link", { name: "Live status" })).toBeVisible();
+    expect(publicPage()).toBeNull();
+  });
+});

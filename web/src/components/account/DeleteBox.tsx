@@ -79,7 +79,7 @@ export function DeleteBox({ locale, businesses, onDeleted }: Props) {
       <button
         type="button"
         className="account-danger"
-        disabled={isReading || code.isSending}
+        disabled={isReading || code.isHeld}
         onClick={() => void ask()}
       >
         {text("account.delete.button")}

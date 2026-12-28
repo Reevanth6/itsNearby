@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { CallGuard } from "@/lib/auth";
+import { profilePath } from "@/lib/branch-path";
 import {
+  PUBLISHED,
   readBranch,
   SERVICE_AREA_ONLY,
   STOREFRONT,
@@ -153,6 +155,15 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
           {tp(locale, "wp.catalog.link")}
         </Link>
       </nav>
+      {branch.status === PUBLISHED && !isPaused && (
+        // Only while customers can open it: a link to a page that isn't there is a broken promise
+        // (design §12 q11). A tab of its own keeps what is typed here.
+        <p>
+          <Link href={profilePath(locale, branch.id)} target="_blank" rel="noopener noreferrer">
+            {tp(locale, "wp.branch.viewPublic")}
+          </Link>
+        </p>
+      )}
       <SuspendedBranchNotice business={business} branchStatus={branch.status} />
       <ReadOnlyWhile isPaused={isPaused}>
         <NameSection {...sectionProps} />

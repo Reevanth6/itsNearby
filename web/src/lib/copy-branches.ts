@@ -88,6 +88,7 @@ export const englishBranches = {
     "Someone else changed this branch while you were editing this section. Save to replace it " +
     "with what you typed, or reload to see theirs.",
   "wp.branch.pageTitle": `{branch} – {business} – ${BRAND_NAME}`,
+  "wp.branch.viewPublic": "View public listing",
   "wp.error.required": "Enter this.",
   "wp.error.pincode": "Enter a Bengaluru pincode (560xxx or 562xxx).",
   "wp.error.nameLength": "Use 2 to {max} characters.",
@@ -188,6 +189,7 @@ export const kannadaBranches: Record<BranchesCopyKey, string> = {
     "ನೀವು ಈ ಭಾಗವನ್ನು ಬದಲಿಸುತ್ತಿದ್ದಾಗ ಬೇರೆಯವರು ಈ ಶಾಖೆಯನ್ನು ಬದಲಿಸಿದ್ದಾರೆ. ನೀವು " +
     "ಟೈಪ್ ಮಾಡಿದ್ದನ್ನು ಉಳಿಸಿ, ಅಥವಾ ಅವರದನ್ನು ನೋಡಲು ಮರುಲೋಡ್ ಮಾಡಿ.",
   "wp.branch.pageTitle": `{branch} – {business} – ${BRAND_NAME}`,
+  "wp.branch.viewPublic": englishBranches["wp.branch.viewPublic"],
   "wp.error.required": "ಇದನ್ನು ನಮೂದಿಸಿ.",
   "wp.error.pincode": "ಬೆಂಗಳೂರಿನ ಪಿನ್‌ಕೋಡ್ ನಮೂದಿಸಿ (560xxx ಅಥವಾ 562xxx).",
   "wp.error.nameLength": "2 ರಿಂದ {max} ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ.",

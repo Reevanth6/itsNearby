@@ -33,6 +33,7 @@ class PhoneStep extends StatelessWidget {
           keyboardType: TextInputType.phone,
           autofillHints: const [AutofillHints.telephoneNumberNational],
           inputFormatters: const [MobileNumberFormatter()],
+          onChanged: (_) => flow.changeMobile(),
           decoration: InputDecoration(
             labelText: strings.mobileNumber,
             // Always shown: a prefix text would appear only once the field has focus.

@@ -69,6 +69,10 @@ export default async function PrivacyPage({ params }: PageProps) {
           claim was made, its dates and its result stay.
         </li>
         <li>
+          A shop&apos;s earlier phone numbers, after it changes them: 90 days, to undo a change that
+          the owner didn&apos;t make. Longer only while our staff check it.
+        </li>
+        <li>
           A complaint&apos;s text and contact details: 1 year after the decision. The ticket number,
           dates and outcome stay.
         </li>

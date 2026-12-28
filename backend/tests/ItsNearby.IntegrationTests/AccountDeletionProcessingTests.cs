@@ -229,7 +229,7 @@ public sealed class AccountDeletionProcessingTests(PostgresFixture database)
         Assert.True(ready.Headers.CacheControl?.NoStore); // personal data: never cached
         Assert.Equal("application/json", ready.Content.Headers.ContentType?.MediaType);
         Assert.Equal(["nosniff"], ready.Headers.GetValues("X-Content-Type-Options")); // not escaped for HTML
-        Assert.Equal("stepnear-your-data.json", ready.Content.Headers.ContentDisposition?.FileName);
+        Assert.Equal("peeknear-your-data.json", ready.Content.Headers.ContentDisposition?.FileName);
         var export = JsonDocument.Parse(await ready.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(DataFileBuilder.CurrentFormat, export.GetProperty("format").GetInt32());
         var account = export.GetProperty("account");
