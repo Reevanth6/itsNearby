@@ -92,9 +92,9 @@ describe("a mark that Next.js dropped (section 4b)", () => {
   it("still makes Back from another page a return, and is there again (race 12)", async () => {
     arriveAtSearch();
     newHistoryEntry("/en/categories");
-    urlShown("/en/categories", "");
+    urlShown();
     await goBack();
-    urlShown("/en/search", "q=fan");
+    urlShown();
     // After a reload on the other page, Next.js writes the entry before the results page is there.
     dropState();
 
@@ -195,7 +195,7 @@ describe("a mark that Next.js dropped (section 4b)", () => {
     await goBack();
     // The visitor leaves by a link before the results page is there.
     newHistoryEntry("/en");
-    urlShown("/en", "");
+    urlShown();
 
     // A recent search on the home page: a new entry with the same URL.
     newHistoryEntry("/en/search?q=fan");

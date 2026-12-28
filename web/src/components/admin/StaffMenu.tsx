@@ -3,17 +3,27 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ConsoleAccount } from "@/components/ConsoleAccount";
+import { SignOutNotice } from "@/components/SignOutNotice";
 import { STAFF_PAGES } from "./staff-pages";
 
-/** The console's menu (ST-097 slice 6): at the side of a wide window, above the page on a phone. */
+/**
+ * The console's menu (ST-097 slice 6): at the side of a wide window, above the page on a phone.
+ * Over it the account (BUG-063), and a sign-out our server hasn't confirmed yet (DEC-097).
+ */
 export function StaffMenu() {
   const path = usePathname();
   return (
     <header className="staff-menu">
-      <Link href="/admin" className="brand">
-        <BrandLogo />
-        <span className="muted">Staff console</span>
-      </Link>
+      <div className="staff-top">
+        <Link href="/admin" className="brand">
+          <BrandLogo />
+          <span className="muted">Staff console</span>
+        </Link>
+        {/* Another page finds it closed. */}
+        <ConsoleAccount key={path} locale="en" staysOpen />
+      </div>
+      <SignOutNotice locale="en" />
       <nav aria-label="Staff pages">
         <ul>
           {STAFF_PAGES.map(({ href, menu }) => (
