@@ -1795,3 +1795,7 @@ developer got wrong, and the check that would have caught it.
 - **"Is it filled in" is asked of the text without its spaces, also when it is joined from parts.** Check: a test joins two
   empty values, which leaves one space, and expects "not filled in". *(architect hook on ST-119 s1, 2026-12-28: attributes
   without a value counted as an item's detail)*
+- **A column added to a public view is added to that view's allowlist test in the same commit.** Check: for each
+  `CREATE OR REPLACE VIEW` in a migration, `git grep` the view's name in `backend/tests/ItsNearby.IntegrationTests` and run the
+  classes that read `information_schema.columns`, not only the tests of what the column is for. The list says why the column is
+  safe to show. *(PR #267's CI, 2026-12-28: `has_hours` was in the view and in neither list)*
