@@ -1,9 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { isValidElement, type ReactElement } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
+import { signedIn } from "@/test/consents";
+import { startAs } from "@/test/session-store";
 import AdminHome from "./admin/page";
 import ConsoleLayout, { metadata } from "./layout";
+
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
+
+beforeEach(() => startAs(signedIn("staff-1")));
 
 // The provider home is tested with its page in components/provider/ProviderHome.test.tsx.
 describe("provider and admin consoles (ARC-07.3)", () => {
@@ -18,7 +24,7 @@ describe("provider and admin consoles (ARC-07.3)", () => {
   it("admin home lists the verification queue", () => {
     render(<AdminHome />);
 
-    expect(screen.getByRole("heading", { name: "Admin console" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Staff console" })).toBeVisible();
     expect(screen.getByText("Verification queue (claims)")).toBeVisible();
   });
 

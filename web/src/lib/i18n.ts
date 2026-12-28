@@ -187,6 +187,7 @@ const english = {
   "nav.signOutEverywhere.cancel": "Cancel",
   "nav.account": "Account",
   "nav.yourData": "Your data",
+  "nav.customerSite": "Back to customer site",
   "signin.title": "Sign in",
   "signin.toCall": "Sign in to call {name}",
   "signin.forDirections": "Sign in for directions to {name}",
@@ -397,7 +398,9 @@ const kannada: Record<CopyKey, string> = {
   "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
   "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "nav.account": "ಖಾತೆ",
+  // English until Kannada work resumes (DEC-071), as the consoles' own words are.
   "nav.yourData": english["nav.yourData"],
+  "nav.customerSite": english["nav.customerSite"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.toCall": "{name} ಗೆ ಕರೆ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.forDirections": "{name} ಗೆ ದಾರಿ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
