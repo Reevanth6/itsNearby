@@ -38,7 +38,8 @@ export function forgetKeptPoints(): void {
   try {
     sessionStorage.setItem(SIGN_OUTS_KEY, String(signOuts));
   } catch {
-    // As above.
+    // Blocked: a reload counts from 0 again, and older points can be read. Accepted, as such a
+    // browser keeps no area either (LOC-01.8).
   }
   onForgotten.forEach((listener) => listener());
 }
