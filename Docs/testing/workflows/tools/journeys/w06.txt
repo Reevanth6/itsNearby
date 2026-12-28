@@ -8,7 +8,8 @@ about: The owner's daily work. Publishing a branch, the live status, products wi
 == Publishing the branch
 w06-01-branches-draft | As Ravi, press "Branches". | One branch: "Draft – not published", "Ready to publish". |
 w06-02-ready-to-publish | Open the branch. | "Before you publish": "Everything customers need is here." | UX-06
-w06-03-published | Press "Publish branch". | "Now: Published. Customers can find this branch now." The QR standee can now be made. | UX-35
+w06-03-published | Press "Publish branch". | "Now: Published. Customers can find this branch now." The QR standee can now be made, and "View public listing" stands under the links. | UX-35
+w06-04-public-listing | Press "View public listing". | The branch's page as customers see it, in a new tab. The owner's page stays open in the first. |
 
 == Live status
 w06-10-overview-today | Press "Overview". | Live status with Available, Busy, Unavailable; "Needs your attention"; "Products and services". |

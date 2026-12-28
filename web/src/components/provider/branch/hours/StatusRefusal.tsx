@@ -3,8 +3,8 @@
 import { IN_PROGRESS_CODE, NOT_ALLOWED_CODE } from "@/lib/branch-hours-api";
 import type { BranchRefusal } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
+import { waitText } from "@/lib/wait-text";
 import { useProviderLocale } from "../../ProviderLocale";
-import { waitText } from "../../wait-text";
 import { BranchRefusalLine } from "../BranchRefusalLine";
 
 // Why a live-status change did nothing (ST-053 slice d; design §36.8 item 8; AC-d11, AC-d13).

@@ -2,6 +2,30 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-102 The launch is on 15 January 2027, and what the tested stories still miss is built before it   (2026-12-28)
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 to 5.
+Question: The tester's sign-off of 2026-12-28 left seven stories in test for small pieces that no decision places
+(`Skill/tester/references/test-cases/story-sign-off-2026-12-28.md`), and three small faults. Before the launch, or after it? And when is it?
+Decision:
+1. **The launch is on 15 January 2027.** DEC-082 item 4 had left the date open. The owner named the date only: what must be true first
+   hasn't changed (`Docs/launch-readiness.md`; for a closed pilot, `r0-launch-list.md` §1).
+2. **Built before it (ST-119):** ranking by open serious reports and by how complete a listing is, and a plain search when reading the
+   words fails (ST-032); "Nearby" on the home, removing one recent search, the place shown while typing (ST-033); a category page's further
+   shops and its FAQ text (ST-042); finding a double by its address, and a claimant's private draft of an existing listing (ST-050); the
+   nearest area we serve, in the notice for a place outside Bengaluru (ST-024); "Confirm your shop location" in the owner's list of things to
+   do (ST-051). A new screen is drawn first and built after the owner's yes. What DEC-101 placed after the launch or with the hosting stays.
+3. **The words when codes are paused (DEC-005, BUG-064):** "We can't send codes right now. Try again in {time}." DEC-005 said "SMS isn't
+   working right now", but codes go by WhatsApp now (DEC-061). The button waits with it, and typing another number ends the wait: the pause
+   belongs to the number.
+4. **A shop's earlier phone numbers are kept 90 days (BUG-065),** as the security review asked (ST-051 S-19): the 30 days staff look back,
+   and 60 for the check. They stay longer only while staff have that shop's phone changes to check. The period is provisional (OD-11, L-07).
+5. **"View public listing" (02 §8)** stands on a branch's page and only while customers can open the listing; it opens in a new tab.
+Rationale / citations: owner, 2026-12-28: "Yes to 3, try 1 to completion as launch date moved to 15th Jan", to the tester's list: (1) the
+leftovers after the launch, (3) the three small faults now. 01 §3.6, 02 §7 and §8, 05 §4, 07 SR-7, DEC-005, DEC-061.
+Affects: ST-013, ST-014, ST-024, ST-032, ST-033, ST-042, ST-050, ST-051, ST-053, ST-119; DEC-082 item 4; `Docs/launch-readiness.md`,
+`Docs/delivery/r0-launch-list.md`; migration 0082; 05 §4, the privacy page and its draft, L-07.
+Revisit when: an item of the readiness tracker can't be met by the date, or the lawyer sets another period (L-07).
+
 ## DEC-101 What eight tested stories still miss: the area goes at sign-out now, the rest after the launch or with the hosting   (2026-12-27)
 Status: APPROVED (by owner)
 Question: The tester's sign-off of 2026-12-27 left eight stories in test because they cite requirements that nobody built and no decision

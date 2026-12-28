@@ -479,7 +479,7 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 ### SCR-MC-18 OTP sign-in
 - **Step 1, phone:** country fixed to +91 (Build default (provisional)), 10-digit Indian mobile, regex `^[6-9]\d{9}$`, consent checkbox for terms/privacy (links open the current versions, LEG-04), and a required checkbox **"I am 18 or older"** (LEG-02). Without it the user stays a guest: "You need to be 18 or older to create an account. You can still search and browse."
 - **Step 2, OTP:** 6 digits with autofill. Resend is enabled after 30 s. Maximum 5 verification attempts per challenge and maximum 3 resends per 15 min (Build defaults (provisional), ID-02, OD-05). The challenge expires after 5 min.
-- **Errors:** `err.OTP_INVALID` "Incorrect code. {n} attempts left." / `err.OTP_EXPIRED` "Code expired. Request a new one." / `err.OTP_RATE_LIMITED` with countdown / `err.OTP_DELIVERY_FAILED` "Couldn't send SMS. Try again shortly."
+- **Errors:** `err.OTP_INVALID` "Incorrect code. {n} attempts left." / `err.OTP_EXPIRED` "Code expired. Request a new one." / `err.OTP_RATE_LIMITED` with countdown / `err.OTP_DELIVERY_FAILED` "Couldn't send the code. Try again shortly." / `err.OTP_PAUSED` with countdown "We can't send codes right now. Try again in {time}." (DEC-005, DEC-102)
 - **Rules:** responses never reveal whether a phone is registered (enumeration safety). Return to the originating screen with preserved state.
 - **Analytics:** `otp_requested`, `otp_verified`, `otp_failed` (with reason code only).
 - **Links:** ID-02, NFR-08.

@@ -1786,3 +1786,9 @@ developer got wrong, and the check that would have caught it.
   To judge a test that failed once, run it many times under the load it failed under, before and after the fix, with a trace.
   *(BUG-047's full run, 2026-12-28: "a guest's Call signs in" passed its checks on the page under the sheet; 15 of 60 failed under
   load, and 13 with my first fix, which waited for "load")*
+- **A message with a `{value}` in it is never shown by its key alone.** Check: for each place that maps an error to a
+  copy key made for another screen, a test reads the whole sentence as a person sees it, with the value filled in.
+  *(BUG-067, 2026-12-28)*
+- **What a review asks for "before launch" becomes a bug or a story the same day.** Check: each finding left open names
+  its BUG or ST number; a line in the developer notes is no owner. *(BUG-065, 2026-12-28: S-19 stood in the notes for ten
+  days, in no story)*

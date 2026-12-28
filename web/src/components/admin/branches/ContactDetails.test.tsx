@@ -46,7 +46,7 @@ describe("PhoneChanges", () => {
       within(rows[1])
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
-    ).toEqual(["None", "The owner"]);
+    ).toEqual(["No longer kept", "The owner"]); // after 90 days (BUG-065)
   });
 
   it("says None when there is no change", () => {

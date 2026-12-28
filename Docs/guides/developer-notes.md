@@ -2167,8 +2167,8 @@ Remove a story's section once its items are done.
   publish it. `OwnerDataScrubTests` searches every table outside Identity for the number, but not for other values.
 - **A new business or branch role ends in `StaffRolesOfOwnerlessBusiness` too** (DEC-052 item 7): ST-102 adds the roles people
   can really be given.
-- **`branch_contact_changes` can be emptied, never changed** (0072): `previous_phones` to `'{}'`, only for a business
-  without an owner or an archived one. Its readers must take an empty list.
+- **`branch_contact_changes` can be emptied, never changed** (0072, 0082): `previous_phones` to `'{}'`, for a business
+  without an owner, for an archived one, and 30 days after the change. Its readers must take an empty list.
 - **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
 - **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
@@ -2601,10 +2601,9 @@ Remove a story's section once its items are done.
   - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
     `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
     target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
-  - **`previous_phones` are kept with no end date yet** (architect review of slice 3, 2026-12-17). Security's
-    answer (review ST-051 S-19, 2026-12-18): keep the numbers 90 days, then a retention job blanks them and keeps the
-    row, holding them while a phone flag or support case is open; the period is provisional (OD-11, legal). Build it
-    before launch; the 30-day count needs only the rows.
+  - **`previous_phones` are blanked after 90 days** by the worker's daily `ContactHistoryRetentionJob`
+    (`BranchContacts:PreviousPhonesKeptDays`; BUG-065, DEC-102), not while `contact_review_reason` is set. The row stays:
+    the 30-day count reads it. Under 30 days the worker doesn't start, as the guard of 0082 would refuse the update.
   - **API-40.9's and API-40.8's error copy is English only** and some messages name enum values (`PHONE`,
     `WHATSAPP`). Hand the messages to ux-localization for client copy keys (EN + KN, DEC-031) when the provider
     screens for areas and contacts are built.
@@ -2762,8 +2761,7 @@ Remove a story's section once its items are done.
   - **Three new events with no consumer yet** (`BranchLocationFlagged`, `BranchLocationReviewDecided`,
     `BranchPhonesChanged`; Provider.Contracts). ST-070 adds the owner's notices on them (DEC-053 item 5, S-15);
     until then they are dispatched to no one. They carry ids, counts and codes only, never a phone or a point.
-  - **The S-19 retention job for `previous_phones` is still to build** (see slice 3 above); the staff list shows
-    the numbers of the last 5 changes.
+  - The staff list shows the numbers of the last 5 changes, and "No longer kept" for one whose numbers are blanked.
   - **A service-area-only branch has no location review rule** (01 §4.5): its locality and radius change freely.
     Only its phone changes reach a staff list.
   - **`actorRole` is the role held now, read once per page** (`IProviderRoles.HoldingsAsync`), never who made the
@@ -4398,8 +4396,10 @@ Remove a story's section once its items are done.
 - Product owner with ux-localization: Android signs out a half-finished sign-in (code worked, consents not saved)
   when the user leaves; the web keeps it. Record the decision under ID-02.0/DEC-006 and align the other client.
 - Same as the web, for ST-086 with ux-localization: a 4th resend gets 422 `invalid_state_transition`, which marks a
-  still-valid code as spent, says "Code expired" and turns Verify off; a 503 `dependency_unavailable` with
-  Retry-After (the DEC-005 pause) holds nothing.
+  still-valid code as spent, says "Code expired" and turns Verify off.
+- **A 503 `dependency_unavailable` from a request for a code has two meanings** (DEC-005, BUG-064, web and Android): with
+  `Retry-After`, codes to that number are paused, and the button waits; without it, one send failed, and trying again
+  is right. The wait is capped at a day, and typing another number ends it.
 - ux-localization: review the Android copy (the web's keys; "{n} attempts left" is one ICU plural message), the
   always-visible "+91", and the draft Kannada (NFR-11, ST-106). The number box ignores an 11th typed digit, where
   the web drops the first; align the web if that is preferred.

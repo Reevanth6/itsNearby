@@ -218,6 +218,7 @@ const english = {
   "err.OTP_ATTEMPTS_USED": "No attempts left. Request a new code.",
   "err.OTP_RATE_LIMITED": "Too many attempts. Try again in {seconds} s.",
   "err.OTP_DELIVERY_FAILED": "Couldn't send the code. Try again shortly.",
+  "err.OTP_PAUSED": "We can't send codes right now. Try again in {time}.",
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
   "err.GENERIC": "Something went wrong. Try again.",
@@ -430,6 +431,7 @@ const kannada: Record<CopyKey, string> = {
   "err.OTP_RATE_LIMITED": "ಹಲವು ಪ್ರಯತ್ನಗಳು. {seconds} ಸೆಕೆಂಡುಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   // English until Kannada work resumes: the Kannada line said SMS (DEC-061, DEC-071).
   "err.OTP_DELIVERY_FAILED": english["err.OTP_DELIVERY_FAILED"],
+  "err.OTP_PAUSED": english["err.OTP_PAUSED"],
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": `${BRAND_NAME} ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.`,
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",

@@ -38,6 +38,15 @@ public sealed class BranchContactOptions
     /// <summary>The window the changes are counted in.</summary>
     public int ChangeWindowDays { get; set; } = 30;
 
+    /// <summary>
+    /// How long the numbers before a change are kept (05 §4, provisional: OD-11), read by the worker's
+    /// <see cref="ContactHistoryRetentionJob"/>.
+    /// </summary>
+    public int PreviousPhonesKeptDays { get; set; } = 90;
+
+    /// <summary>The guard of migration 0082 refuses to blank a number sooner.</summary>
+    private const int ShortestPreviousPhonesKeptDays = 30;
+
     public static BranchContactOptions From(IConfiguration configuration)
     {
         var options = new BranchContactOptions();
@@ -52,6 +61,9 @@ public sealed class BranchContactOptions
         if (PhoneChangesPer30Days <= 0 || ChangeWindowDays <= 0)
             throw new InvalidOperationException(
                 $"{Section}: PhoneChangesPer30Days and ChangeWindowDays must be positive.");
+        if (PreviousPhonesKeptDays < ShortestPreviousPhonesKeptDays)
+            throw new InvalidOperationException(
+                $"{Section}: PreviousPhonesKeptDays must be at least {ShortestPreviousPhonesKeptDays}.");
     }
 }
 

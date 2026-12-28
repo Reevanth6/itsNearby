@@ -12,7 +12,8 @@ export type CodeAsker = {
   /** Sends a code to the account's own phone, and asks for it once it is on its way. */
   ask: () => Promise<void>;
   close: () => void;
-  isSending: boolean;
+  /** No code can be asked for: one is being sent, or the API said to wait. */
+  isHeld: boolean;
   isOpen: boolean;
   /** Why no code was sent, if so; it goes with the button that asked. */
   notice: ReactNode;
@@ -49,7 +50,7 @@ export function useCodeSheet(
   return {
     ask,
     close,
-    isSending,
+    isHeld: isSending || wait.seconds > 0,
     isOpen: challenge !== null,
     notice: shown && (
       <p role="alert" className="error">
