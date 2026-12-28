@@ -13,8 +13,10 @@ Use it to:
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
 The pictures were taken on 27 December 2026 from `main` at `cd2a28bb`, on a stack of its own with a new database.
-Those of the Android app, of the live status, of a plumber's emergency hours, of the results after a sign-out, of a
-published branch's page and of the Privacy Notice are of 28 December (BUG-047 and BUG-048, BUG-041, BUG-039, DEC-101, ST-053, BUG-065).
+Those of the Android app, of every page of an owner and of staff, of the Account menu, of a plumber's emergency hours,
+of the results after a sign-out, of a published branch's page and of the Privacy Notice are of 28 December (BUG-047 and
+BUG-048, BUG-063, BUG-041, BUG-039, DEC-101, ST-053, BUG-065).
+Most show the product's earlier name, StepNear: PeekNear came on that day (DEC-103).
 
 ## The journeys
 
@@ -24,15 +26,15 @@ Run and read them in this order: each one uses what the one before left behind.
 | Journey | What it covers | Who | Steps |
 |---|---|---|---|
 | [W-01](W-01-visitor-first-look.md) | A visitor's first look | A visitor, not signed in. No account is needed. | 18 |
-| [W-02](W-02-owner-lists-a-business.md) | An owner lists a business | Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi. | 20 |
-| [W-03](W-03-staff-verify-claims.md) | Staff verify the claims | Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands. | 25 |
+| [W-02](W-02-owner-lists-a-business.md) | An owner lists a business | Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi. | 21 |
+| [W-03](W-03-staff-verify-claims.md) | Staff verify the claims | Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands. | 26 |
 | [W-04](W-04-owners-after-the-decision.md) | Owners after the decision | Ravi (approved), Meena (asked for more), Imran (refused). | 21 |
 | [W-05](W-05-staff-follow-up.md) | Staff follow up | Kavya (moderator) and Arjun (platform admin, mobile 99999 00032). | 15 |
 | [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 49 |
 | [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 34 |
 | [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 26 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
-| [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun. | 16 |
+| [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun. | 18 |
 | [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 29 |
 | [A-02](A-02-android-owner.md) | Android: an owner | Ravi (verified owner), Nisha (asked for more information), Farid (refused). | 16 |
 <!-- journeys:end -->
@@ -79,7 +81,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 <!-- screens:start -->
 | Address | Steps |
 |---|---|
-| `/admin` | w03-01, w03-12, w08-01 |
+| `/admin` | w03-01, w03-12, w08-01, w03-13 |
 | `/admin/authenticator` | w03-05, w03-06, w03-07, w03-08 |
 | `/admin/branches` | w05-01, w08-05 |
 | `/admin/branches/locations/{id}` | w05-02, w05-03, w05-04 |
@@ -87,7 +89,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/admin/business-renames/{id}` | w08-20, w08-21, w08-22 |
 | `/admin/businesses` | w08-06, w08-30 |
 | `/admin/businesses/{id}` | w08-31, w08-32, w08-33, w08-34, w09-41, w09-43 |
-| `/admin/grievances` | w08-03 |
+| `/admin/grievances` | w08-03, w11-71 |
 | `/admin/grievances/{id}` | w08-10, w08-11, w08-12, w08-13 |
 | `/admin/reports` | w08-02, w08-50, w09-40, w09-42, w11-62 |
 | `/admin/reports/{id}` | w08-51, w11-63, w11-64 |
@@ -120,7 +122,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/en/search` | w01-07, w01-09, w07-03, w07-04, w07-05, w07-06, w07-10, w07-11, w07-12, w07-13, w07-14, w07-40, w07-41, w07-42, w07-71, w07-72, w09-10 |
 | `/en/signin` | w02-01, w02-02, w02-03, w02-04, w02-05, w09-20, w09-21 |
 | `/provider` | w01-18, w02-06, w02-30 |
-| `/provider/b/{id}` | w02-31, w04-01, w06-10, w06-11, w06-85, w09-01, w09-30, w09-31 |
+| `/provider/b/{id}` | w02-31, w04-01, w06-10, w06-11, w06-85, w09-01, w09-30, w09-31, w02-32, w11-70 |
 | `/provider/b/{id}/branches` | w04-04, w06-01 |
 | `/provider/b/{id}/branches/{id}` | w04-15, w04-20, w04-21, w06-02, w06-03, w06-71, w06-72, w06-73, w06-92, w06-93, w06-97, w09-02, w11-40, w11-41, w11-50 |
 | `/provider/b/{id}/branches/{id}/catalog` | w06-20, w06-25, w06-31, w06-32, w06-33, w06-40, w06-41, w06-76, w06-82, w06-96, w06-83, w06-84, w09-03 |

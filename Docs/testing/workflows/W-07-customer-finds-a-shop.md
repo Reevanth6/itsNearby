@@ -310,7 +310,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 28
 
 - **Do:** On the home page press "Account".
-- **See:** "Your data", "Sign out", "Sign out of all devices".
+- **See:** "Signed in as" and her number, masked; "Your data", "Sign out", "Sign out of all devices".
 - **Address:** `/en` · **As:** asha · **Picture:** `w07-60-account-menu`
 
 | Desktop, 1280 px wide | Phone width, 412 px |

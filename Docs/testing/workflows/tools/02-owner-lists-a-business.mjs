@@ -52,6 +52,9 @@ if (!only) await steps(ravi, async () => {
   await ravi.getByRole("link", { name: SHOPS.ravi.name, exact: true }).click();
   await ravi.getByRole("heading", { name: "Overview" }).waitFor();
   await take("31-overview-waiting", "The business's overview while the claim waits");
+  await ravi.getByRole("button", { name: "Account" }).click();
+  await ravi.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+  await take("32-account-menu", "The owner's Account menu", { viewportOnly: true });
 });
 
 for (const who of ["meena", "imran", "lakshmi"].filter((name) => !only || name === only)) {

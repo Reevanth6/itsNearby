@@ -1505,6 +1505,11 @@ developer got wrong, and the check that would have caught it.
   *(same review, W-4)*
 - **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
   and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*
+- **What a page says of its own address can be older than the browser's.** Check: an effect that acts on `usePathname`
+  or `useSearchParams` by forgetting or writing something compares with `window.location` first, and has a test in which
+  the hook still gives the page before; a browser test that presses Back after a reload waits for something the server's
+  page doesn't have. *(BUG-072, 2026-12-28: a boundary that went live late told the address Back had just left, and the
+  place in the list was forgotten; CI's second try hid it)*
 - **State a module keeps is shared, all of it, when the framework loads the module twice.** Check: a test that imports a second
   copy (`vi.resetModules`) and expects one line, one timer. *(architect hook on ST-088 b, d808e610: the queue was shared, the
   once-a-minute rule wasn't)*
@@ -1796,6 +1801,31 @@ developer got wrong, and the check that would have caught it.
 - **What a review asks for "before launch" becomes a bug or a story the same day.** Check: each finding left open names
   its BUG or ST number; a line in the developer notes is no owner. *(BUG-065, 2026-12-28: S-19 stood in the notes for ten
   days, in no story)*
+- **"Every page" includes the ones that failed, load, or come back.** Check: for something every page must have, list the error
+  screens, the loading state and a page the browser's Back restores (`pageshow` with `persisted`), and test each. *(security
+  review of BUG-063, S-1 and S-2, 2026-12-28: a failed page had no way to sign out, and a kept one would have shown the last person's case)*
+- **What closes when the focus leaves it must not move the page.** Check: a browser test opens it and presses a link below it, once, and
+  arrives. *(UX review of BUG-063, U-1, 2026-12-28: the staff's menu lay in the page and closed on the way to "Reports", so the link
+  moved from under the press and nothing opened)*
+- **What comes after a page load keeps its place from the start.** Check: for each thing that waits for the session or a read above other
+  controls, look at what is under it before and after. *(same review, U-2: the staff's links jumped a row when "Account" came)*
+- **Words that matter are on the way of the keyboard.** Check: tab through a menu or a sheet and list what a screen reader says; a plain
+  line between two buttons isn't in it, so it names their group. *(same review, U-3: "Signed in as" was the point of the change)*
+- **A question says what its button does.** Check: read the question with only its button's words: is the consequence there? *(same
+  review, U-4: "You're still signed in", then "Leave", didn't say that Leave signs out)*
+- **A menu that opens over links is checked open, at each layout's width.** Check: axe's target-size runs with the menu open, on a
+  phone and on a wide window. *(BUG-063's browser test, 2026-12-28: the staff's account menu half covered "Grievances", and at 320 px
+  opened past the window's edge)*
+- **A scripted server forgets what the real one forgets.** Check: in a browser test that signs out, the script refuses the next renewal
+  too, or a page loaded later is signed in again. *(BUG-063, 2026-12-28: three tests failed on the double, not on the page)*
+- **What a caller relies on is written where it is promised.** Check: for each "it does X before it returns" or "it always loads a
+  page" that a caller needs, the function says so and one of its own tests holds it; a note at the caller alone is not seen by who
+  changes the function. *(architect review of 27335fed, 2026-12-28: the menu needs `signOut` to make a guest at once, and `onPageShow`
+  needs `loadPage` to be a full load; neither said so)*
+- **"The first one on the page" says which one that is.** Check: at a `querySelector` for a kind of thing, the comment names what the
+  first match is on each page it runs on. *(same review: the first "Sign in" is the header's on one site and the page's in the other)*
+- **A text left in English says until when.** Check: a new key that falls back to English stands under a comment with its decision, or
+  a reader takes it for forgotten. *(same review: `nav.customerSite`)*
 - **"Is it filled in" is asked of the text without its spaces, also when it is joined from parts.** Check: a test joins two
   empty values, which leaves one space, and expects "not filled in". *(architect hook on ST-119 s1, 2026-12-28: attributes
   without a value counted as an item's detail)*

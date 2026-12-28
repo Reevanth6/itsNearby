@@ -186,3 +186,25 @@ What the main journeys don't reach: the category pages search engines send peopl
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
 | <img src="img/desktop/w11-64-fraud-case-closed.webp" width="620" alt="w11-64-fraud-case-closed, desktop"> | <img src="img/phone/w11-64-fraud-case-closed.webp" width="230" alt="w11-64-fraud-case-closed, phone width"> |
+
+## Signing out on a shared device
+
+### Step 17
+
+- **Do:** As Ravi, on the overview press "Account", then "Sign out".
+- **See:** "Sign in to manage your business", and "Back to customer site" where the account was. Nothing of the business is left, here or in another tab.
+- **Address:** `/provider/b/{id}` · **As:** ravi · **Picture:** `w11-70-owner-signed-out`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-70-owner-signed-out.webp" width="620" alt="w11-70-owner-signed-out, desktop"> | <img src="img/phone/w11-70-owner-signed-out.webp" width="230" alt="w11-70-owner-signed-out, phone width"> |
+
+### Step 18
+
+- **Do:** As Arjun, on the grievances press "Account", then "Sign out".
+- **See:** "Sign in to handle grievances." Nothing of the list is left.
+- **Address:** `/admin/grievances` · **As:** arjun · **Picture:** `w11-71-staff-signed-out`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-71-staff-signed-out.webp" width="620" alt="w11-71-staff-signed-out, desktop"> | <img src="img/phone/w11-71-staff-signed-out.webp" width="230" alt="w11-71-staff-signed-out, phone width"> |

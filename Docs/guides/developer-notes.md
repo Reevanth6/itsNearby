@@ -891,7 +891,8 @@ scan, 2026-12-26)
   router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
   to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
-  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
+  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. It asks the browser whether
+  the entry was left, as `usePathname` in a late part of a page can still say the page before (BUG-072). Keep `HistoryWatch` in
   the layout, as a sign-out must forget that entry (`cameBackTo`) too (LOC-01.8). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
   without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
@@ -973,7 +974,23 @@ scan, 2026-12-26)
   tabs, or turns within the tab where there is none (iOS before 15.4) or it is refused (storage denied). It can't be nested:
   a call inside waits for itself.
 - With storage full or blocked the note lives in the page only: after a reload the browser is a guest, but the cookie stays.
-- The consoles don't show the notice, but their page load finishes the sign-out as any other.
+- The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
+
+**The account menu is one component in three headers** (BUG-063, 2026-12-28)
+- `AccountMenu.tsx` is the menu. `AccountNav` puts it in the customer's header; `ConsoleAccount` in the consoles', with "Back to
+  customer site" in it. An owner's header ends in `HeaderEnd` (`ProviderParts.tsx`); the staff's is in `StaffMenu`. A console page that
+  draws its own frame needs one of the two: `e2e/console-account.spec.ts` opens every `page.tsx` there is and looks for "Account".
+- `signOut()` makes the person a guest at once, before the API is asked, so the menu, and in the consoles the whole page, is gone
+  while the call runs. `AccountMenu` does it in `flushSync` and then gives the keyboard to the first link to `/signin?`: a guest's
+  page or header must have one.
+- A page that holds typed text hands `askFirst` to the header (`useGuardedLeave().ask` in `ProviderShell`). "Your data" and
+  "Back to customer site" need no guard of ours: they are in the other root layout, so the browser loads a page and `beforeunload` asks.
+- In the staff's console the choices lie in the page (`staysOpen`), as over the links they half cover one. Such a menu must not
+  close when the focus leaves it: the page would move between the press and the release, and the click land on nothing.
+- `StaffPages` begins the staff's pages anew when a person signs out, as `ProviderLocaleProvider` does for owners. State that must
+  outlive a sign-out can't live under it.
+- Tests: `src/test/session-store.ts` is a session that changes while the page is open. A fixed `useSession` can't show what a
+  sign-out leaves behind.
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).

@@ -100,6 +100,9 @@ test("a console page that fails says unsaved changes may be lost, and is told to
     "href",
     "/admin",
   );
+  // The console's frame stays, with the menu and the way out of it (BUG-063).
+  await expect(page.getByRole("navigation", { name: "Staff pages" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to customer site" })).toBeVisible();
   await expect
     .poll(() => reports.find(({ kind }) => kind === "render"))
     .toMatchObject({ route: "/admin/authenticator", name: "RangeError" });
