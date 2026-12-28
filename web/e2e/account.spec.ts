@@ -114,7 +114,10 @@ test("the Account menu leads here, and a guest signs in first", async ({ page })
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("link", { name: "Your data" }).click();
   await expect(page).toHaveURL(`${SITE}/en/account`);
-  await expect(page.getByText("Signed in as +91******0001")).toBeVisible();
+  // The page's own line: the closed menu holds the same words.
+  await expect(
+    page.getByRole("paragraph").filter({ hasText: "Signed in as +91******0001" }),
+  ).toBeVisible();
 
   const guest = await page.context().browser()!.newPage();
   await new ScriptedApi().attach(guest);

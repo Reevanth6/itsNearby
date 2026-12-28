@@ -213,7 +213,12 @@ export async function openAs(person, phone, returnTo = "/en", options = {}) {
   const isGuest =
     (await page.getByRole("link", { name: /^Sign in/ }).count()) > 0 ||
     page.url().includes("/signin");
-  if (isGuest) await signIn(page, phone, returnTo);
+  if (isGuest) {
+    await signIn(page, phone, returnTo);
+    // The page renews the session as it loads: leaving before it is done loses the new cookie, and signs out.
+    await settle(page);
+    await keep(page);
+  }
   return page;
 }
 

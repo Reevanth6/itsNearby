@@ -32,3 +32,4 @@ w02-25-claim-submitted | Press "Submit for review". | "Status: Submitted – wai
 == Afterwards
 w02-30-home-with-claim | Press "Your businesses and claims". | "Choose a business": the claim with its status, and the business. | UX-33, BUG-061
 w02-31-overview-waiting | Press the business. | Its overview: "Needs your attention (0)", Verification "Being checked". | UX-34
+w02-32-account-menu | Press "Account". It is on every page of an owner. | "Signed in as" and Ravi's number, masked; "Your data", "Back to customer site" (the shops as people see them), "Sign out", "Sign out of all devices". |

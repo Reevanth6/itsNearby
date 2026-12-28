@@ -45,6 +45,9 @@ await part(2, kavya, async () => {
   await take("11-queue-mine-empty", "\"Taken by: Mine\" before any case is taken");
   await staffPage(kavya, "/admin");
   await take("12-console-home", "The console's home for staff");
+  await kavya.getByRole("button", { name: "Account" }).click();
+  await kavya.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+  await take("13-account-menu", "The staff member's Account menu", { viewportOnly: true });
 });
 
 await part(3, kavya, async () => {

@@ -12,7 +12,7 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 0 | 1 | 0 |
 | S2 major | 0 | 1 | 8 |
-| S3 minor | 18 | 2 | 23 |
+| S3 minor | 17 | 3 | 23 |
 | S4 cosmetic | 10 | 0 | 5 |
 
 ## Lifecycle
@@ -42,7 +42,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | NEW | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | | | |
 | BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | NEW | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | | | |
-| BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | FIXED | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-063-sign-out-everywhere` | web `e2e/console-account.spec.ts`, `ConsoleAccount.test.tsx`, `StaffPages.test.tsx`, `ProviderShell.guard.test.tsx` (BUG-063) | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-060 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | NEW | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -426,7 +426,7 @@ Severity: S4        Status: NEW        Story: ST-081, ST-052
 
 ### BUG-063: An owner and a staff member can't sign out
 
-Severity: S3        Status: NEW        Story: ST-053, ST-081
+Severity: S3        Status: FIXED        Story: ST-053, ST-081
 
 - **IDs violated:** ID-01 (a session can be ended by its owner), 02 §4 (navigation)
 - **Role / client:** owner, moderator, platform admin / web
@@ -436,6 +436,10 @@ Severity: S3        Status: NEW        Story: ST-053, ST-081
 - **Actual:** None of the three, on any page of either. No file under `app/(console)` or its components has a
   sign-out. An owner on a shop's shared phone must know to open `/en` and use the menu there.
 - **Evidence:** every picture of W-02 to W-06 and W-08
+- **Fix:** "Account" on every page of both, also while an owner's page is loading: who is signed in (the masked number), Your
+  data, Back to customer site, Sign out, Sign out of all devices. The customer's own menu says who is signed in now too. A staff page keeps
+  nothing of the person who signed out: before, what it had read stayed in the page, unseen, until the next person's read. Design:
+  `Docs/design/BUG-063-console-account-menu.md`; security review: `Docs/security/reviews/BUG-063.md`.
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
 ### BUG-046: The last day to reply or to appeal ends in the middle of it

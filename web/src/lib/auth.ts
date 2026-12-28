@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api-problem";
 import { deviceId, rememberSignedIn, signedInBefore } from "@/lib/auth-storage";
 import { forgetArea } from "@/lib/location";
 import { notingMissingConsents } from "@/lib/missing-consents";
+import { loadPage } from "@/lib/navigate";
 import { oneTabAtATime } from "@/lib/one-tab";
 import { forgetKeptPoints } from "@/lib/search-arrival";
 import {
@@ -72,6 +73,7 @@ export function getSession(): Session {
 
 export function subscribe(listener: () => void): () => void {
   tabChannel(); // start listening to the other tabs as soon as anything shows the session
+  window.addEventListener("pageshow", onPageShow); // and to Back; added twice, it counts once
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -114,6 +116,16 @@ function becomeGuest(): void {
   access = null;
   rememberSignedIn(false);
   setSession(GUEST);
+}
+
+/**
+ * The browser's Back can show a page again as it was left, and such a page heard of no sign-out
+ * meanwhile (BUG-063). One that shows a person's things lets go of them, and is loaded anew.
+ */
+function onPageShow(event: PageTransitionEvent): void {
+  if (!event.persisted || session.status !== "signed-in") return;
+  setSession(UNKNOWN);
+  loadPage(`${window.location.pathname}${window.location.search}`);
 }
 
 const heldFrom = (next: Access): HeldToken => ({
@@ -271,6 +283,8 @@ export function refreshSession(): Promise<string | null> {
         adoptEverywhere(next, false);
         return next.accessToken;
       }
+      // Then it is the session to end: the renewal has ended the one before it.
+      if (next !== null) ending = heldFrom(next);
     }
     // Signed out, or the cookie is gone or dead. Told once: a guest's calls ask nothing more.
     if (session.status !== "guest") {
