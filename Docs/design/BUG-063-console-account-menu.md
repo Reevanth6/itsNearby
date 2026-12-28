@@ -21,8 +21,8 @@ header has "Account" with "Your data", "Sign out" and "Sign out of all devices",
 - One menu for all three (`AccountMenu`). `AccountNav` puts it in the customer's header, `ConsoleAccount` in the consoles'.
 - The choices open over the page on the customer's site and for owners. In the staff's console they open above the links to its
   pages and move them down: over them they would half cover one, and a tap could go to the wrong page. They stay open there
-  until something is chosen, Esc, "Account" again or another page: closing them on the way to a link would pull the link from
-  under the tap (UX review, U-1).
+  until something is chosen, Esc, "Account" again or another page. A press elsewhere doesn't close them: closing them on the
+  way to a link would pull the link from under the tap (UX review, U-1).
 - A console keeps the button's place until the session is known, so the links under it don't move just as somebody taps one.
 - A screen reader hears whose session it is on the way into the choices: the number names their group.
 - The number is masked as on "Your data", with the same words. No name: no screen sets one yet.

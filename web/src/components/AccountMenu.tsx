@@ -38,8 +38,9 @@ export function AccountMenu({
   function leave(end: () => Promise<void>) {
     setIsConfirming(false);
     askFirst(() => {
-      // Signed out here at once, while the API is still asked: the menu goes, and in the consoles
-      // its page too. The keyboard goes to the "Sign in" that is there instead.
+      // `signOut` makes a guest before it waits for anything (auth.sign-out.test.ts), so in this
+      // very pass the menu goes, and in the consoles its page too. The keyboard goes to the first
+      // "Sign in" there is then: the header's on the customer's site, the page's own in a console.
       flushSync(() => void end());
       document.querySelector<HTMLElement>('a[href*="/signin?"]')?.focus();
     });

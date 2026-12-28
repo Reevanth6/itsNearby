@@ -398,6 +398,7 @@ const kannada: Record<CopyKey, string> = {
   "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
   "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "nav.account": "ಖಾತೆ",
+  // English until Kannada work resumes (DEC-071), as the consoles' own words are.
   "nav.yourData": english["nav.yourData"],
   "nav.customerSite": english["nav.customerSite"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",

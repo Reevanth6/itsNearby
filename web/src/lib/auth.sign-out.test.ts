@@ -40,6 +40,7 @@ describe("a sign-out the API confirms", () => {
     expect(told()).toBeNull();
   });
 
+  // `AccountMenu` looks for the guest's "Sign in" as soon as `signOut` returns (BUG-063).
   it("is noted, and signs every tab out, before the API answers", async () => {
     await signIn();
     const logout = later();

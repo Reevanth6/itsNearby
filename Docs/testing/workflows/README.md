@@ -16,6 +16,7 @@ The pictures were taken on 27 December 2026 from `main` at `cd2a28bb`, on a stac
 Those of the Android app, of every page of an owner and of staff, of the Account menu, of a plumber's emergency hours,
 of the results after a sign-out, of a published branch's page and of the Privacy Notice are of 28 December (BUG-047 and
 BUG-048, BUG-063, BUG-041, BUG-039, DEC-101, ST-053, BUG-065).
+Most show the product's earlier name, StepNear: PeekNear came on that day (DEC-103).
 
 ## The journeys
 

@@ -119,8 +119,8 @@ function becomeGuest(): void {
 }
 
 /**
- * The browser's Back can show a page again as it was left, and such a page heard of no sign-out
- * meanwhile (BUG-063). One that shows a person's things lets go of them, and is loaded anew.
+ * Back can show a page as it was left, one that heard of no sign-out meanwhile (BUG-063). If it
+ * shows a person's things it drops them, and knows no session until `loadPage` loads a document.
  */
 function onPageShow(event: PageTransitionEvent): void {
   if (!event.persisted || session.status !== "signed-in") return;

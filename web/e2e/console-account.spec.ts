@@ -72,7 +72,7 @@ function consolePages(e2eFolder: string): string[] {
       `/${file.slice(0, -"/page.tsx".length)}`
         .replace("[businessId]", BUSINESS_ID)
         .replace("[branchId]", BRANCH_ID)
-        .replace(/\[\w+\]/, "0193b000-0000-7000-8000-0000000000e9"),
+        .replace(/\[\w+\]/g, "0193b000-0000-7000-8000-0000000000e9"),
     );
 }
 

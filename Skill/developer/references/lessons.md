@@ -1809,3 +1809,11 @@ developer got wrong, and the check that would have caught it.
   opened past the window's edge)*
 - **A scripted server forgets what the real one forgets.** Check: in a browser test that signs out, the script refuses the next renewal
   too, or a page loaded later is signed in again. *(BUG-063, 2026-12-28: three tests failed on the double, not on the page)*
+- **What a caller relies on is written where it is promised.** Check: for each "it does X before it returns" or "it always loads a
+  page" that a caller needs, the function says so and one of its own tests holds it; a note at the caller alone is not seen by who
+  changes the function. *(architect review of 27335fed, 2026-12-28: the menu needs `signOut` to make a guest at once, and `onPageShow`
+  needs `loadPage` to be a full load; neither said so)*
+- **"The first one on the page" says which one that is.** Check: at a `querySelector` for a kind of thing, the comment names what the
+  first match is on each page it runs on. *(same review: the first "Sign in" is the header's on one site and the page's in the other)*
+- **A text left in English says until when.** Check: a new key that falls back to English stands under a comment with its decision, or
+  a reader takes it for forgotten. *(same review: `nav.customerSite`)*
