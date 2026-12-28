@@ -52,7 +52,7 @@ test("the home tells search engines and shared links what it is (BUG-043)", asyn
 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/en$/);
   const data = await page.locator('script[type="application/ld+json"]').textContent();
-  expect(JSON.parse(data!)).toMatchObject({ "@type": "WebSite", name: "StepNear" });
+  expect(JSON.parse(data!)).toMatchObject({ "@type": "WebSite", name: "PeekNear" });
   const picture = await page.locator('meta[property="og:image"]').getAttribute("content");
   const response = await page.request.get(new URL(picture!).pathname);
   expect(response.status()).toBe(200);

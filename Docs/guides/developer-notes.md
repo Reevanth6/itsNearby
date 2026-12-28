@@ -1164,7 +1164,7 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
+### ST-097 the PeekNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
 
 - **A new staff page goes in `components/admin/staff-pages.ts`**, once for the menu and the console's home; a test fails
   for one without a page. Its cards come from its shape, as an owner's page does: a `section`, `form` or `dl` directly in
@@ -1175,7 +1175,8 @@ Remove a story's section once its items are done.
 - **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
   page, and its first five products. A catalog editor gets no status, as they may not read a schedule (S-77).
 - **A shared link's picture is `web/public/brand/share-card.png`**, 1200 x 630, drawn from the wordmark in `BrandLogo.tsx`, `pin.svg` and
-  Inter: drawn again when the name changes (DEC-081). Pages give it with `shareMetadata`; a page with an `openGraph` of its own
+  Inter by `Docs/marketing/brand/render-icons.cjs`, with the app's logo files: run it when the name changes (DEC-103). A new name's
+  wordmark is new paths in `BrandLogo.tsx`, in Poppins Bold at 116 units with letters 3 units closer; the sizes follow `WORDMARK_BOX`. Pages give it with `shareMetadata`; a page with an `openGraph` of its own
   replaces the layout's whole. A new file in `public/` goes into `FILES` in `security-headers.ts`.
 - **A session that ends takes the area with it (LOC-01.8, DEC-101), on the web.** `forget` in `auth.ts` runs for a sign-out here or in
   another tab and for a session ended from elsewhere, before the pages hear of it. It doesn't run again while a sign-out waits for
@@ -1222,7 +1223,7 @@ Remove a story's section once its items are done.
 - **`inter-rupee.woff2` holds one sign.** Inter keeps ₹ in an 85 kB file that every page with a price would load. Another
   sign outside `inter-latin.woff2` falls back to the system's font.
 
-### ST-097 the StepNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
+### ST-097 the PeekNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
 
 - **The look is in `mobile/lib/core/look/`.** Colours outside the theme come from `BrandColors.of(context)`; a state or a
   mark of trust is a `StateLabel`, never a `Chip`, which looks like a button now.

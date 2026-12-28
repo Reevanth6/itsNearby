@@ -1,4 +1,4 @@
-# ST-097 UX revision: the StepNear look
+# ST-097 UX revision: the PeekNear look
 
 Status: **APPROVED by the owner, 2026-12-24 (DEC-082)**. The look itself is the owner's (DEC-081).
 

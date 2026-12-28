@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appName": "StepNear",
+  "appName": "PeekNear",
   "@appName": { "description": "Product name, not translated." },
   "searchHint": "Search a product, service or shop",
   "@searchHint": { "description": "Search box placeholder on the customer home (SCR-MC-03)." },

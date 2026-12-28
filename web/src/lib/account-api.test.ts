@@ -185,7 +185,7 @@ describe("the download", () => {
       undefined,
       { headers: {}, timeoutMs: 120_000 },
     );
-    expect(saved).toEqual([{ href: "blob:file", download: "stepnear-your-data.json" }]);
+    expect(saved).toEqual([{ href: "blob:file", download: "peeknear-your-data.json" }]);
     expect(revokeObjectURL).not.toHaveBeenCalled();
     vi.advanceTimersByTime(10_000);
     expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:file");

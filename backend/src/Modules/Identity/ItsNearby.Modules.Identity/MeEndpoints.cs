@@ -96,7 +96,7 @@ public static class MeEndpoints
                         // The file isn't escaped for HTML (DataFileBuilder), so no browser may guess that it is.
                         context.Response.Headers.XContentTypeOptions = "nosniff";
                         return Results.File(Encoding.UTF8.GetBytes(content), "application/json",
-                            fileDownloadName: "stepnear-your-data.json");
+                            fileDownloadName: "peeknear-your-data.json");
                     }))
             .WithName("DownloadDataExport").AllowBeforeConsents()
             .Produces(StatusCodes.Status200OK, contentType: "application/json")

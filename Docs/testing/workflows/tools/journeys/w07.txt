@@ -16,7 +16,7 @@ w07-06-results-category-word | Search for `fan`. | The same product; the 20 km f
 == Other kinds of result
 w07-10-results-service | Clear the filters and search for `plumber`. | A service with "Starting at ₹300 / visit", "Serves your area": no address, no distance, no Directions. Under it, the business itself. | UX-19
 w07-11-results-rental | Search for `scooter on rent`. | "₹450 / day", "Available now", "At least 1 day · Bring a driving licence and ID proof". |
-w07-12-results-house | Search for `house for rent`. | "Showing PGs, hostels and service apartments. StepNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address". | UX-26
+w07-12-results-house | Search for `house for rent`. | "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address". | UX-26
 w07-13-results-place-in-query | Search for `wire in jayanagar`. | "Near Jayanagar, from your search" with "Use my location instead". |
 w07-14-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" and "Browse categories". | UX-21
 

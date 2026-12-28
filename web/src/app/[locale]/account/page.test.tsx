@@ -54,7 +54,7 @@ it("is a 404 in a language we don't have", async () => {
 });
 
 it.each(["/account", "/account/deleted"])("%s without a language goes to one", (path) => {
-  const response = middleware(new NextRequest(new URL(path, "https://stepnear.example")));
+  const response = middleware(new NextRequest(new URL(path, "https://peeknear.example")));
 
-  expect(response.headers.get("location")).toBe(`https://stepnear.example/en${path}`);
+  expect(response.headers.get("location")).toBe(`https://peeknear.example/en${path}`);
 });
