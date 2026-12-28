@@ -44,6 +44,8 @@ export function StandeeDrawing({ name, line, address, label }: StandeeDrawingPro
     >
       <Background />
       <image href={PIN} x="58.5" y="9" width="31" height="38" />
+      {/* 54 wide, so 54 x 116 / 549 = 11.41 high by `WORDMARK_BOX`, its middle at 54.9: a new
+          name's box changes the height and `y`. */}
       <svg x="47" y="49.2" width="54" height="11.41" viewBox={WORDMARK_BOX}>
         <path d={PEEK_PATH} />
         <path d={NEAR_PATH} fill={AMBER} />
