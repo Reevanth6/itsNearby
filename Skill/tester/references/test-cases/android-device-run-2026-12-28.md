@@ -1,0 +1,36 @@
+# The Android app on an emulator, 2026-12-28
+
+**App:** debug APK of `main` at 349bb0cd. **Device:** emulator, Android 17 (API 37), 1080 x 2400.
+**API:** the same commit, on a stack of its own, with the shops and claims of the workflow journeys W-01 to W-06 and W-10.
+**How:** each screen was read from Android's accessibility tree; pictures were taken of some.
+
+**Not covered:** a real phone, a release build, TalkBack, Kannada, start-up time, the shop's and the product's screens
+(BUG-047), Share, WhatsApp and Directions, "Sign out of all devices", reporting wrong information.
+
+| Case | Covers | Result |
+|---|---|---|
+| TC-D-001 First open asks for no permission; the area comes from the network | LOC-01.2, ST-024 | PASS |
+| TC-D-002 Location refused once, and for good: said so, the area search has the focus, "Open settings" opens the app's settings | LOC-01.1, ST-024 | PASS |
+| TC-D-003 Location off for the phone: "Open settings" opens the phone's location settings | SCR-MC-02 | PASS |
+| TC-D-004 Precise gives "Current location", about 2 km gives "Approximate location"; "last used" after a restart | LOC-01.4, LOC-01.8 | PASS, with a position fed by adb: the emulator's GPS gave none |
+| TC-D-005 An area chosen by hand | SCR-MC-02 | PASS |
+| TC-D-006 Search, a price filter with the keyboard up | ST-036 | PASS |
+| TC-D-007 Aeroplane mode: the same search shows the kept results and their time; a new one says offline; Try again recovers | OD-13, ST-036 | PASS |
+| TC-D-008 "Don't keep activities" and the process ended: the same results come back | SRCH-06.1, ST-036 | PASS |
+| TC-D-009 Sign-in: number keypad, a wrong code counts down, the right one signs in | ST-014 | PASS; BUG-068 |
+| TC-D-010 "Sign in to call" on a card: the call opens after the code | ADR-12 | **FAIL:** signed in, but no dialler. The app reads the shop first, which is BUG-047 |
+| TC-D-011 Call on a card when signed in opens the dialler with the number | ST-041 | PASS |
+| TC-D-012 The code and the claim screens refuse a screenshot; other screens allow it | NFR-08, DEC-098 item 3 | PASS |
+| TC-D-013 Today, live status, its lengths (1 to 24 hours, until closing) | ST-054 m1, m2a, DEC-072 | PASS |
+| TC-D-014 A status set offline waits, is not shown as current, and is sent on return | ST-054 m2a | PASS |
+| TC-D-015 A day set to Closed and saved; a holiday added | ST-054 m2b1, m2b2 | PASS |
+| TC-D-016 A claim asked for more: a photo chosen, a PDF, one removed, the reply sent; no copy left in the app's cache | ST-054 m3a to m3c, security ST-054 | PASS. The camera opens and cancels; the emulator's camera never finished a shot |
+| TC-D-017 A refused claim: a short reason is refused, then the appeal is sent, without files | PROV-03.2, ST-093 | PASS |
+| TC-D-018 200 % text: home, results, a card, Today, hours | NFR-11 | PASS: nothing cut off or over another |
+| TC-D-019 Legal: the Privacy Notice opens the browser | LEG-04 | PASS as far as the browser; its page wasn't seen |
+
+## To look at on a real phone
+
+- **Google's "Location Accuracy" box.** With location allowed, the emulator still showed it. "No thanks" ends in "Couldn't get
+  location. Choose an area instead.", so that person can't use their location. How often phones show it isn't known.
+- The camera, TalkBack, start-up time in a release build, and Call, WhatsApp, Directions and Share.
