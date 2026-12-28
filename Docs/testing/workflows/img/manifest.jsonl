@@ -7,7 +7,7 @@
 {"id": "w01-07-category-empty", "person": "visitor", "note": "A category with no shops yet", "url": "/en/search?lat=12.927&lon=77.584&categoryId=0193b000-0000-7000-8000-000000001003", "at": "2026-12-27T17:55:02.122Z"}
 {"id": "w01-08-suggestions", "person": "visitor", "note": "Suggestions while typing", "url": "/en", "at": "2026-12-27T16:37:58.204Z"}
 {"id": "w01-09-no-results", "person": "visitor", "note": "A search that finds nothing", "url": "/en/search?q=havells+fan&lat=12.927&lon=77.584", "at": "2026-12-27T16:38:01.227Z"}
-{"id":"w01-10-privacy","person":"visitor","note":"The Privacy Notice","url":"/en/legal/privacy","at":"2026-12-27T21:10:35.982Z"}
+{"id":"w01-10-privacy","person":"visitor","note":"The Privacy Notice","url":"/en/legal/privacy","at":"2026-12-28T08:27:47.049Z"}
 {"id": "w01-11-terms", "person": "visitor", "note": "The Terms of Use", "url": "/en/legal/terms", "at": "2026-12-27T16:38:07.857Z"}
 {"id": "w01-12-grievance-officer", "person": "visitor", "note": "The Grievance Officer's page", "url": "/en/legal/grievance-officer", "at": "2026-12-27T16:38:10.241Z"}
 {"id": "w01-13-grievance-form", "person": "visitor", "note": "The grievance form", "url": "/en/grievance", "at": "2026-12-27T16:38:12.889Z"}
@@ -99,7 +99,8 @@
 {"id": "w05-44-queue-empty", "person": "arjun", "note": "The queue with nothing left to decide", "url": "/admin/verification", "at": "2026-12-27T16:44:23.318Z"}
 {"id": "w06-01-branches-draft", "person": "ravi", "note": "Branches: one draft", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches", "at": "2026-12-27T16:44:33.238Z"}
 {"id": "w06-02-ready-to-publish", "person": "ravi", "note": "The location was accepted: nothing left to fix", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:44:38.818Z"}
-{"id": "w06-03-published", "person": "ravi", "note": "Published: customers can see the branch", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T16:44:44.654Z"}
+{"id":"w06-03-published","person":"ravi","note":"Published: customers can see the branch","url":"/provider/b/01a2bbc3-ee76-7295-8707-9a5ca7d7bcfd/branches/01a2bbc7-70e6-770a-88e6-1a041257c8fb","at":"2026-12-28T08:34:41.558Z"}
+{"id":"w06-04-public-listing","person":"ravi","note":"The customer's page of the branch, opened from the owner's","url":"/en/b/sri-balaji-electricals-a7d7bcfd-01a2bbc7-70e6-770a-88e6-1a041257c8fb","at":"2026-12-28T08:34:44.604Z"}
 {"id":"w06-10-overview-today","person":"ravi","note":"The overview with a published branch: live status, attention, products","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af","at":"2026-12-27T22:59:02.892Z"}
 {"id":"w06-11-live-status-set","person":"ravi","note":"Busy pressed: when it ends and how to clear it","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af","at":"2026-12-27T22:59:06.162Z"}
 {"id":"w06-12-live-status-page","person":"ravi","note":"The branch's Live status page","url":"/provider/b/01a2b9b6-8698-769e-b548-0d6de96660af/branches/01a2b9b8-ec98-7db8-b533-bb3aae78e7dd/status","at":"2026-12-27T22:59:08.126Z"}
@@ -126,7 +127,7 @@
 {"id": "w06-70-service-branch-form", "person": "meena", "note": "A home-visit branch: the address is private, customers see the areas served", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/new", "at": "2026-12-27T16:46:05.020Z"}
 {"id": "w06-71-service-branch-page", "person": "meena", "note": "The home-visit branch's page: areas served and the private address", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55", "at": "2026-12-27T16:46:09.303Z"}
 {"id": "w06-72-service-areas-saved", "person": "meena", "note": "Areas served: the locality and 8 km around it", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55", "at": "2026-12-27T16:46:14.137Z"}
-{"id": "w06-73-service-published", "person": "meena", "note": "After Publish on a home-visit branch", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55", "at": "2026-12-27T16:46:20.391Z"}
+{"id":"w06-73-service-published","person":"meena","note":"After Publish on a home-visit branch","url":"/provider/b/01a2bbc4-850c-747f-9bcb-46de66bc2d6a/branches/01a2bbca-e532-7e25-93d8-c91715dfa953","at":"2026-12-28T08:36:20.723Z"}
 {"id": "w06-74-service-form", "person": "meena", "note": "The form for a service", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55/catalog/new", "at": "2026-12-27T16:46:25.225Z"}
 {"id": "w06-75-service-filled", "person": "meena", "note": "A service from ₹300 per visit", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55/catalog/new", "at": "2026-12-27T16:46:31.348Z"}
 {"id": "w06-76-service-list", "person": "meena", "note": "The service in the list: no stock column for a service", "url": "/provider/b/01a2b85f-1da9-7127-9597-fc3b33f40f52/branches/01a2b865-214c-7bd7-8f8e-ee8706dc8f55/catalog", "at": "2026-12-27T16:46:34.120Z"}
@@ -137,7 +138,7 @@
 {"id": "w06-90-pg-branch-form", "person": "lakshmi", "note": "A PG's branch: the address with directions, or only the area", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/new", "at": "2026-12-27T16:47:12.921Z"}
 {"id": "w06-91-pg-branch-area-only", "person": "lakshmi", "note": "\"Only the area\": the address becomes private", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/new", "at": "2026-12-27T16:47:15.643Z"}
 {"id": "w06-92-pg-branch-page", "person": "lakshmi", "note": "The PG's branch page: where people find you", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/01a2b866-3522-73da-b7c2-5791387b3fef", "at": "2026-12-27T16:47:19.741Z"}
-{"id": "w06-93-pg-published", "person": "lakshmi", "note": "The PG published: its preview shows the area, never the address", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/01a2b866-3522-73da-b7c2-5791387b3fef", "at": "2026-12-27T16:47:24.180Z"}
+{"id":"w06-93-pg-published","person":"lakshmi","note":"The PG published: its preview shows the area, never the address","url":"/provider/b/01a2bbc4-c9e9-705a-880f-5153452ca81f/branches/01a2bbcb-d12f-7523-829e-5fcd3282f3d8","at":"2026-12-28T08:37:13.257Z"}
 {"id": "w06-94-room-form", "person": "lakshmi", "note": "A room type: sharing, who can stay, rent for one person, what is included", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/01a2b866-3522-73da-b7c2-5791387b3fef/catalog/new", "at": "2026-12-27T16:47:29.122Z"}
 {"id": "w06-95-room-filled", "person": "lakshmi", "note": "A double sharing room for women at ₹9,500 a month", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/01a2b866-3522-73da-b7c2-5791387b3fef/catalog/new", "at": "2026-12-27T16:47:33.520Z"}
 {"id": "w06-96-room-list", "person": "lakshmi", "note": "The room type in the list", "url": "/provider/b/01a2b85f-60a0-762b-ac4c-0d4819876c00/branches/01a2b866-3522-73da-b7c2-5791387b3fef/catalog", "at": "2026-12-27T16:47:36.489Z"}
@@ -234,7 +235,7 @@
 {"id": "w11-31-temporarily-closed-customer", "person": "divya", "note": "A temporarily closed shop for a customer", "url": "/en/b/sri-balaji-electricals-f814877b-01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T18:13:51.566Z"}
 {"id": "w11-40-hide-dialog", "person": "ravi", "note": "Hide from customers asks why", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T18:13:55.976Z"}
 {"id": "w11-41-branch-hidden", "person": "ravi", "note": "The branch hidden: what its page says now", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T18:14:03.001Z"}
-{"id": "w11-50-phone-changed", "person": "ravi", "note": "A new phone number saved on a published branch", "url": "/provider/b/01a2b85e-87de-7b7c-ab4f-4fbff814877b/branches/01a2b861-b430-7c48-a262-4afd061f76af", "at": "2026-12-27T18:14:14.581Z"}
+{"id":"w11-50-phone-changed","person":"ravi","note":"A new phone number saved on a published branch","url":"/provider/b/01a2bbc3-ee76-7295-8707-9a5ca7d7bcfd/branches/01a2bbc7-70e6-770a-88e6-1a041257c8fb","at":"2026-12-28T08:48:23.926Z"}
 {"id": "w11-60-report-fraud", "person": "divya", "note": "Report: this may be a fraud", "url": "/en/b/city-bike-rentals-c8eefeb8-01a2b865-ab62-7a0e-8e3e-7186b2b978d7/report", "at": "2026-12-27T18:15:19.928Z"}
 {"id": "w11-61-report-fraud-sent", "person": "divya", "note": "After sending a fraud report", "url": "/en/b/city-bike-rentals-c8eefeb8-01a2b865-ab62-7a0e-8e3e-7186b2b978d7/report", "at": "2026-12-27T18:15:22.252Z"}
 {"id": "w11-62-reports-needs-you", "person": "arjun", "note": "Reports: a possible fraud needs staff at once", "url": "/admin/reports", "at": "2026-12-27T18:16:05.539Z"}

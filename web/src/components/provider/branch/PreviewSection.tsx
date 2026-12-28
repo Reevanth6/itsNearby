@@ -7,6 +7,7 @@ import { ProfileLocation } from "@/components/profile/ProfileLocation";
 import { readPreview, type BranchPreview } from "@/lib/branch-preview-api";
 import {
   DRAFT,
+  PUBLISHED,
   SERVICE_AREA_ONLY,
   type BranchOutcome,
   type ProviderBranch,
@@ -23,8 +24,6 @@ import { BranchRefusalLine } from "./BranchRefusalLine";
 // the preview sends nothing but its own read. Read again for each version of the branch, and an
 // answer for an earlier one dropped. The waiting line comes from `locationReview` alone, never
 // from the pending address (S-55).
-
-const PUBLISHED = "PUBLISHED";
 
 export function PreviewSection({
   branch,

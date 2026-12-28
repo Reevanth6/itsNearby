@@ -31,6 +31,12 @@ export function SignInForm({ locale, onSignedIn, onBrowse }: SignInFormProps) {
   const [isVerified, setIsVerified] = useState(false);
   const entry = useOneTimeCode(locale, () => startChallenge(mobile, locale));
 
+  function changeMobile(typed: string): void {
+    // BUG-064: a pause of 15 minutes for a mistyped number is not one for the corrected number.
+    if (typed !== mobile) entry.endSendWait();
+    setMobile(typed);
+  }
+
   async function send(event: FormEvent): Promise<void> {
     event.preventDefault();
     setIsUnderAgeNoticeShown(false);
@@ -81,7 +87,7 @@ export function SignInForm({ locale, onSignedIn, onBrowse }: SignInFormProps) {
         <PhoneStep
           locale={locale}
           mobile={mobile}
-          onMobileChange={setMobile}
+          onMobileChange={changeMobile}
           consents={consents}
           onConsentsChange={setConsents}
           isBusy={entry.isBusy}

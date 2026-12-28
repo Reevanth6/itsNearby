@@ -304,6 +304,8 @@ describe("download your data", () => {
   it.each([
     [new ApiError(0, "network", null), /connection/i],
     [new Error("a bug"), /went wrong/i],
+    [new ApiError(429, "rate_limited", 40), "Too many attempts. Try again in 40 s."],
+    [new ApiError(429, "rate_limited", null), "Too many attempts. Try again in 60 s."],
   ])("says why it couldn't download (%s)", async (error, words) => {
     api.accountRequests.mockResolvedValue([file()]);
     api.downloadFile.mockRejectedValue(error);

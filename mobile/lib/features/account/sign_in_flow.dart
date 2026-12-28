@@ -103,6 +103,13 @@ class SignInFlow extends ChangeNotifier {
     _changed();
   }
 
+  /// Another number was typed: a wait for the last one isn't its wait (BUG-064). The API still has
+  /// its own limits.
+  void changeMobile() {
+    countdowns.holdFor(SignInRequest.send, Duration.zero);
+    _changed();
+  }
+
   /// "Send code" for a 10-digit mobile number, with the message in [languageCode].
   Future<void> send(String mobile, String languageCode) async {
     _isUnderAgeNoticeShown = false;

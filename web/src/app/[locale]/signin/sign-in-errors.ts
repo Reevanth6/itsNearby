@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/auth";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
+import { waitText } from "@/lib/wait-text";
 
 // What the sign-in form shows for each API problem (SCR-MC-18 errors, 03 §4.2 codes).
 
@@ -14,7 +15,7 @@ export type Notice = {
   values?: Record<string, number>;
   tone: "error" | "info";
   field?: InvalidField;
-  /** A rate-limit message counts down this request's wait and goes away at zero. */
+  /** A message that names a wait counts this request's down and goes away at zero. */
   countdown?: SignInRequest;
 };
 
@@ -35,6 +36,7 @@ export const NOTICE_ID = "signin-notice";
 // left (enumeration safety), so the page counts its own; ST-086 asks whether the API should.
 const MAX_ATTEMPTS = 5;
 const DEFAULT_WAIT_SECONDS = 60; // a 429 without Retry-After
+const LONGEST_WAIT_SECONDS = 86_400; // the longest limit counts a day (DB-01.1)
 
 const errorNotice = (key: CopyKey): Notice => ({ key, tone: "error" });
 
@@ -55,19 +57,24 @@ export function noticeToShow(
   const { tone, field } = notice;
   if (!notice.countdown) return { text: format(text, notice.values ?? {}), tone, field };
   const seconds = secondsLeft(notice.countdown);
-  return seconds > 0 ? { text: format(text, { seconds }), tone } : null;
+  if (seconds <= 0) return null;
+  return { text: format(text, { seconds, time: waitText(seconds, locale) }), tone };
 }
 
 export function explain(problem: unknown, request: SignInRequest, wrongCodeCount: number): Outcome {
   const apiError = problem instanceof ApiError ? problem : new ApiError(0, "unknown", null);
   switch (apiError.code) {
     case "rate_limited":
-      return {
-        notice: { key: "err.OTP_RATE_LIMITED", tone: "error", countdown: request },
-        waitSeconds: apiError.retryAfterSeconds ?? DEFAULT_WAIT_SECONDS,
-      };
+      return held(
+        "err.OTP_RATE_LIMITED",
+        request,
+        apiError.retryAfterSeconds ?? DEFAULT_WAIT_SECONDS,
+      );
     case "dependency_unavailable":
-      return { notice: errorNotice("err.OTP_DELIVERY_FAILED") };
+      // DEC-005: with a wait, codes to this number are paused; without one, one code didn't go out.
+      return apiError.retryAfterSeconds
+        ? held("err.OTP_PAUSED", request, apiError.retryAfterSeconds)
+        : { notice: errorNotice("err.OTP_DELIVERY_FAILED") };
     case "validation_failed":
       return {
         notice:
@@ -90,6 +97,12 @@ export function explain(problem: unknown, request: SignInRequest, wrongCodeCount
       return { notice: errorNotice("err.GENERIC") };
   }
 }
+
+/** A request the API told to wait, and the message that counts the wait down. */
+const held = (key: CopyKey, request: SignInRequest, seconds: number): Outcome => ({
+  notice: { key, tone: "error", countdown: request },
+  waitSeconds: Math.min(seconds, LONGEST_WAIT_SECONDS),
+});
 
 function wrongCode(attemptsLeft: number): Outcome {
   if (attemptsLeft <= 0)

@@ -5,6 +5,7 @@ import 'package:itsnearby/features/customer/customer_home_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/sign_in_steps.dart';
+import '../../support/test_app.dart';
 
 void main() {
   group('step 1: phone and consents (SCR-MC-18)', () {
@@ -100,6 +101,27 @@ void main() {
         findsOneWidget,
       );
       expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+    });
+
+    // BUG-064: a pause of 15 minutes for a mistyped number is not one for the corrected number.
+    testWidgets('codes paused hold Send code until the number is corrected', (tester) async {
+      final (:api, container: _) = await openSignIn(tester);
+      api.answers['/v1/auth/otp/challenges'] = (_) =>
+          problem(503, 'dependency_unavailable', retryAfterSeconds: 866);
+      await fillPhoneStep(tester);
+      await sendCode(tester);
+      final send = find.widgetWithText(FilledButton, 'Send code');
+      const paused = "We can't send codes right now. Try again in 15 minutes.";
+      expect(find.text(paused), findsOneWidget);
+      expect(tester.widget<FilledButton>(send).onPressed, isNull);
+      api.answers.remove('/v1/auth/otp/challenges');
+
+      await tester.enterText(find.byType(TextField), '9876500042');
+      await tester.pump();
+      expect(find.text(paused), findsNothing);
+      await sendCode(tester);
+
+      expect(find.textContaining('We sent a code to'), findsOneWidget);
     });
 
     testWidgets('Terms and Privacy open the current versions in the browser (LEG-04)', (

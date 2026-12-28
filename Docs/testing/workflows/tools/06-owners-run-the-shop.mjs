@@ -33,6 +33,15 @@ await part(1, ravi, async () => {
   await ravi.waitForTimeout(2000);
   await take("03-published", "Published: customers can see the branch", { maxScreens: 5 });
   await note(ravi, "w06-published");
+  // The customer's page of the branch opens in a tab of its own: Ravi's page stays as it is.
+  const newTab = ravi.context().waitForEvent("page");
+  await ravi.getByRole("link", { name: "View public listing" }).click();
+  const listing = await newTab;
+  listing.walk = ravi.walk;
+  await listing.setViewportSize(ravi.viewportSize());
+  await listing.getByRole("heading", { level: 1, name: SHOPS.ravi.name }).waitFor();
+  await shot(listing, "w06-04-public-listing", "The customer's page of the branch, opened from the owner's");
+  await listing.close();
 });
 
 await part(2, ravi, async () => {

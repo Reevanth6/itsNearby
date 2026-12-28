@@ -185,7 +185,7 @@ describe("step 1: phone and consents", () => {
   // Only the API's validation answer is about the mobile field; the rest are about the request.
   it.each([
     [
-      new ApiError(503, "dependency_unavailable", 30),
+      new ApiError(503, "dependency_unavailable", null),
       "Couldn't send the code. Try again shortly.",
       false,
     ],
@@ -226,6 +226,53 @@ describe("step 1: phone and consents", () => {
     tick(2);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(button("Send code")).toBeEnabled();
+  });
+
+  // BUG-064: a 503 that names a wait means that codes to this number are paused (DEC-005).
+  it("says when codes are paused, and holds Send code until then", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(503, "dependency_unavailable", 90));
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(errorAlert()).toHaveTextContent(
+      "We can't send codes right now. Try again in 2 minutes.",
+    );
+    expect(screen.getByLabelText("Mobile number")).toHaveAttribute("aria-invalid", "false");
+    expect(button("Send code")).toBeDisabled();
+    tick(64);
+    expect(errorAlert()).toHaveTextContent("Try again in 26 seconds.");
+    tick(26);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(button("Send code")).toBeEnabled();
+  });
+
+  it("holds no longer than a day, whatever wait the answer names", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(503, "dependency_unavailable", 9e9));
+    renderForm();
+    fillPhone(MOBILE);
+
+    await click("Send code");
+
+    expect(errorAlert()).toHaveTextContent("Try again in 24 hours.");
+  });
+
+  it("lets a corrected number go at once: the pause is the first number's", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(503, "dependency_unavailable", 866));
+    renderForm();
+    fillPhone(MOBILE);
+    await click("Send code");
+    const mobile = screen.getByLabelText("Mobile number");
+
+    fireEvent.change(mobile, { target: { value: `${MOBILE} ` } });
+    expect(button("Send code")).toBeDisabled(); // a space is no other number
+    fireEvent.change(mobile, { target: { value: "9876500042" } });
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await click("Send code");
+    expect(auth.startChallenge).toHaveBeenLastCalledWith("9876500042", "en");
+    expect(screen.getByLabelText("6-digit code")).toBeVisible();
   });
 
   it("waits a minute on a rate limit without Retry-After", async () => {

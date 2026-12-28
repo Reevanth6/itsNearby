@@ -65,6 +65,12 @@ describe("legal pages (ST-080, LEG-04)", () => {
         "withdraw a claim before you submit it, or don't submit it within 90 days, both are " +
         "deleted. That a claim was made, its dates and its result stay.",
     );
+    // DEC-102: a number the shop took down goes too.
+    expect(
+      screen.getByText(/^A shop's earlier phone numbers, after it changes them:/),
+    ).toHaveTextContent(
+      "90 days, to undo a change that the owner didn't make. Longer only while our staff check it.",
+    );
   });
 
   it("names the officer and the 24 hour and 15 day promises, with no version of its own", async () => {

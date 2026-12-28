@@ -112,16 +112,26 @@ describe("the code", () => {
     expect(auth.resendChallenge).toHaveBeenCalledExactlyOnceWith("step-1", "en");
   });
 
-  it("isn't sent past the limit, and the page counts the wait down", async () => {
-    stepUp.startStepUp.mockRejectedValueOnce(new ApiError(429, "rate_limited", 40));
+  // BUG-064: a 503 that names a wait means that codes to this number are paused (DEC-005).
+  it.each([
+    [new ApiError(429, "rate_limited", 40), "Too many attempts. Try again in 40 s."],
+    [
+      new ApiError(503, "dependency_unavailable", 40),
+      "We can't send codes right now. Try again in 40 seconds.",
+    ],
+  ])("isn't sent while the API says to wait, and the page counts it down (%s)", async (...row) => {
+    const [refusal, words] = row;
+    stepUp.startStepUp.mockRejectedValueOnce(refusal);
     await open();
 
     await click("Get my data");
 
     expect(sheet()).toBeNull();
-    expect(screen.getByRole("alert")).toHaveTextContent("40");
+    expect(screen.getByRole("alert")).toHaveTextContent(words);
+    expect(button("Get my data")).toBeDisabled();
     await act(() => vi.advanceTimersByTimeAsync(40_000));
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(button("Get my data")).toBeEnabled();
   });
 
   it("says why no code was sent", async () => {
