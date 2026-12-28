@@ -704,7 +704,7 @@ scan, 2026-12-26)
   events can change more (a business with many offers, ST-060) returns none for that event and queues
   batched jobs instead, as `CategoryReindexJob` does, and the OFFER source (ST-060 slice 3) does through
   `search.reindex-branch-offers`. The BRANCH source's widest event, `ProviderVerified`, changes
-  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 50) must stay under
+  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 5) must stay under
   `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20).
   `SearchIndexingRegistrationTests` reads both shipped appsettings and fails if it doesn't. Raising the first past
   the second needs ST-060's batched job (paging by `id`, one transaction per batch) first.
@@ -1151,6 +1151,9 @@ Remove a story's section once its items are done.
   submit button is amber by itself). No class is needed for the rest.
 - **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
   page, and its first five products. A catalog editor gets no status, as they may not read a schedule (S-77).
+- **A shared link's picture is `web/public/brand/share-card.png`**, 1200 x 630, drawn from the wordmark in `BrandLogo.tsx`, `pin.svg` and
+  Inter: drawn again when the name changes (DEC-081). Pages give it with `shareMetadata`; a page with an `openGraph` of its own
+  replaces the layout's whole. A new file in `public/` goes into `FILES` in `security-headers.ts`.
 - **`SignInLink` opens sign-in over the page** (`components/signin`); use it on customer pages in place of a link to
   `/signin`. The consoles have no sheet, so there it is the plain link. Once signed in, the page **loads again**
   (`loadPage`): contacts, search and the header then start from the session, with the consents recorded.
@@ -2208,6 +2211,11 @@ Remove a story's section once its items are done.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
+- **Stock is fresh for 1 day and a price for 7, in every category** (DEC-072, migration 0081). A category may still have a window of
+  its own, by a new migration; in a test, `OwnWindow` gives it one until it is disposed. A running API reads the change within
+  `Taxonomy:CacheSeconds` (5 minutes), without a restart. The performance data's ages follow the windows (shape version 5).
+- **The 5 free branches (`ShopLocation:MaxBranchesPerBusiness`) are asked about when a branch is added, and never after:** a business
+  that has more keeps them. Rows written by SQL (seeds, the performance data) aren't asked at all.
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
   `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
 - **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).

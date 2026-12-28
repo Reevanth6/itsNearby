@@ -121,28 +121,31 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
     {
         var claim = await connection.QuerySingleOrDefaultAsync<LockedClaim>(new CommandDefinition("""
             SELECT id AS claimId, status AS claimStatus, claimant_user_id AS claimantId,
-                   conflict_group_id AS conflictGroupId, business_id AS businessId
+                   conflict_group_id AS conflictGroupId, business_id AS businessId, decided_by AS decidedBy
             FROM provider.claims
             WHERE id = (SELECT claim_id FROM provider.verification_cases WHERE id = @caseId)
             FOR UPDATE
             """, new { caseId }, transaction, cancellationToken: ct));
         if (claim is null) return null;
         // The case was found by the subquery above, and cases are never deleted.
-        var review = await connection.QuerySingleAsync<LockedReview>(new CommandDefinition(
-            "SELECT status, assigned_to AS assignedTo FROM provider.verification_cases WHERE id = @caseId FOR UPDATE",
-            new { caseId }, transaction, cancellationToken: ct));
-        return new LockedCase(caseId, review.Status, review.AssignedTo, claim.ClaimId, claim.ClaimStatus,
-            new CaseSides(claim.ClaimantId, claim.ConflictGroupId, claim.BusinessId));
+        var review = await connection.QuerySingleAsync<LockedReview>(new CommandDefinition("""
+            SELECT status, assigned_to AS assignedTo, queue, linked_by AS linkedBy
+            FROM provider.verification_cases WHERE id = @caseId FOR UPDATE
+            """, new { caseId }, transaction, cancellationToken: ct));
+        return new LockedCase(caseId, review, claim);
     }
 
     private async Task<Error?> AssignProblemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         LockedCase target, (Guid Caller, Guid Assignee) people, bool isReassign, CancellationToken ct)
     {
-        if (target.CaseStatus is not (CaseStatuses.Open or CaseStatuses.Assigned or CaseStatuses.WaitingOnClaimant))
+        if (target.Review.Status is not (CaseStatuses.Open or CaseStatuses.Assigned or CaseStatuses.WaitingOnClaimant))
             return ProviderErrors.InvalidTransition;
         foreach (var person in new[] { people.Caller, people.Assignee }.Distinct())
             if (await CaseParticipants.IsPartOfCaseAsync(connection, transaction, staff, (person, target.Sides), ct))
                 return VerificationErrors.ConflictOfInterest;
+        // BUG-040: nobody holds a case they can't decide. Who is barred may still hand it on.
+        var bar = DecisionBars.Of(people.Assignee, target.Review.Queue, target.Claim.DecidedBy, target.Review.LinkedBy);
+        if (DecisionBars.ErrorOf(bar) is { } barred) return barred;
         // Design §8: its holder may hand a case on, but anyone else moves it only by saying so, so two staff taking
         // it at the same moment can't silently swap it: the second gets 409.
         if (target.AssignedTo is { } holder && holder != people.Caller && holder != people.Assignee && !isReassign)
@@ -220,12 +223,17 @@ public sealed class VerificationQueue(IDbConnectionFactory database, IIdGenerato
         Guid Assignee);
 
     private sealed record LockedClaim(Guid ClaimId, string ClaimStatus, Guid ClaimantId, Guid? ConflictGroupId,
-        Guid BusinessId);
+        Guid BusinessId, Guid? DecidedBy);
 
-    private sealed record LockedReview(string Status, Guid? AssignedTo);
+    private sealed record LockedReview(string Status, Guid? AssignedTo, string Queue, Guid? LinkedBy);
 
-    private sealed record LockedCase(Guid CaseId, string CaseStatus, Guid? AssignedTo, Guid ClaimId,
-        string ClaimStatus, CaseSides Sides);
+    private sealed record LockedCase(Guid CaseId, LockedReview Review, LockedClaim Claim)
+    {
+        public Guid ClaimId => Claim.ClaimId;
+        public string ClaimStatus => Claim.ClaimStatus;
+        public Guid? AssignedTo => Review.AssignedTo;
+        public CaseSides Sides => new(Claim.ClaimantId, Claim.ConflictGroupId, Claim.BusinessId);
+    }
 
     private sealed record CaseRow(Guid CaseId, Guid ClaimId, string Queue, string Status, short Priority,
         DateTime SlaDueAt, string BusinessName, string ClaimType, DateTime SubmittedAt, Guid? AssignedTo,

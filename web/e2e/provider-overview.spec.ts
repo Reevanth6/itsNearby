@@ -43,11 +43,11 @@ async function ownerApi(context: BrowserContext, roles = ["OWNER"]): Promise<Scr
     }))
     .on("GET /v1/provider/live-status-options", () => ({
       status: 200,
-      body: { durationsHours: [1, 2, 4], defaultHours: 2, maxHours: 12 },
+      body: { durationsHours: [1, 2, 4, 8, 12, 24], defaultHours: 4, maxHours: 24 },
     }))
     .on(`PUT /v1/provider/branches/${BRANCH_ID}/live-status`, () => {
       const setAt = new Date().toISOString();
-      const expiresAt = new Date(Date.now() + 2 * HOUR_MS).toISOString();
+      const expiresAt = new Date(Date.now() + 4 * HOUR_MS).toISOString();
       live = { status: "BUSY", setAt, expiresAt, isCurrent: true };
       return { status: 200, body: { status: "BUSY", setAt, expiresAt, tag: "tag-2" } };
     })
@@ -71,7 +71,7 @@ async function expectAccessible(page: Page) {
   }
 }
 
-test("Busy is set from the overview, for two hours unless another length is chosen", async ({
+test("Busy is set from the overview, for four hours unless another length is chosen", async ({
   context,
 }) => {
   const api = await ownerApi(context);
@@ -84,7 +84,7 @@ test("Busy is set from the overview, for two hours unless another length is chos
   await expect(busy).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/^Showing: Busy, until/)).toBeVisible();
   const [set] = api.callsTo("PUT", `/v1/provider/branches/${BRANCH_ID}/live-status`);
-  expect(set.body).toEqual({ status: "BUSY", durationHours: 2 });
+  expect(set.body).toEqual({ status: "BUSY", durationHours: 4 });
   // LOC-05: the branches' answer holds a private address, which no page draws.
   expect(await page.content()).not.toContain(PRIVATE_LINE);
 });

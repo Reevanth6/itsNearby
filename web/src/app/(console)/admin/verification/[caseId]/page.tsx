@@ -18,6 +18,7 @@ import {
   RISK_LABELS,
   SLA_LABELS,
   countOf,
+  decisionBarText,
   labelOf,
   plainOf,
 } from "@/components/admin/verification/labels";
@@ -123,9 +124,11 @@ export default function VerificationCasePage() {
   // BUG-034: null until it is known. Only a clear "no" hides the actions; the API decides.
   const mayDecide = found.case.queue === MODERATORS_QUEUE || mayActAsAdmin;
   const isCaseOpen = OPEN_STATUSES.has(found.case.status);
-  const isOpen = isCaseOpen && mayDecide === true;
+  const barText = decisionBarText(found.case.decisionBar);
+  const isOpen = isCaseOpen && mayDecide === true && barText === null;
   const canAct =
     mayDecide === true &&
+    barText === null &&
     ACTIONABLE_STATUSES.has(found.case.status) &&
     (isMine || found.case.assignee === null);
 
@@ -201,6 +204,7 @@ export default function VerificationCasePage() {
           {labelOf(QUEUE_LABELS, found.case.queue)}).
         </p>
       )}
+      {isCaseOpen && mayDecide === true && barText !== null && <p>{barText}</p>}
       {isOpen && !isMine && (
         <section aria-labelledby="take-heading">
           <h2 id="take-heading">Take the case</h2>

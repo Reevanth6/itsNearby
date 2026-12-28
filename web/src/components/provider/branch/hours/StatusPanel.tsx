@@ -17,12 +17,12 @@ import {
 } from "@/lib/branch-hours-api";
 import type { BranchOutcome, BranchRefusal } from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
-import { momentTime } from "@/lib/hours-text";
 import type { Locale } from "@/lib/i18n";
 import { useProviderLocale } from "../../ProviderLocale";
 import { ProviderRefusalNotice } from "../../ProviderRefusalNotice";
 import { useBusiness } from "../../useProviderBusiness";
 import { useBranchWrites } from "../useBranchWrites";
+import { endTimeOf } from "./end-time";
 import type { Gated } from "./ScheduleGate";
 import { blockReasonOf, endOf, statusKeyKeeper, statusLineOf } from "./status-form";
 import type { StatusLine } from "./status-form";
@@ -173,13 +173,18 @@ export function StatusPanel({ schedule, summary, reads }: PanelProps) {
           {tp(locale, "wp.status.clear")}
         </button>
       )}
-      <p role="status">{resultText(locale, result, schedule)}</p>
+      <p role="status">{resultText(locale, result, schedule, clock.now)}</p>
       <StatusRefusal refusal={refusal} onReload={reads.reload} />
     </>
   );
 }
 
-function resultText(locale: Locale, result: ProviderCopyKey | null, schedule: BranchSchedule) {
+function resultText(
+  locale: Locale,
+  result: ProviderCopyKey | null,
+  schedule: BranchSchedule,
+  now: number,
+) {
   if (result === null) return "";
   if (result !== "wp.status.set") return tp(locale, result);
   // A re-read after the set (another tab cleared it) leaves nothing to name.
@@ -187,7 +192,7 @@ function resultText(locale: Locale, result: ProviderCopyKey | null, schedule: Br
   if (shown === null) return "";
   return tp(locale, "wp.status.set", {
     status: tp(locale, labelOf(shown.status)),
-    time: momentTime(locale, new Date(shown.expiresAt)),
+    time: endTimeOf(locale, new Date(shown.expiresAt), now),
   });
 }
 
@@ -216,7 +221,7 @@ function CurrentLine(props: {
   if (status === null) return <p>{tp(locale, "wp.status.none")}</p>;
   const label = tp(locale, labelOf(status.status));
   if (props.line === "current") {
-    const time = momentTime(locale, new Date(status.expiresAt));
+    const time = endTimeOf(locale, new Date(status.expiresAt), props.now);
     return <p>{tp(locale, "wp.status.current", { status: label, time })}</p>;
   }
   const hours = Math.floor((props.now - Date.parse(status.setAt)) / HOUR_MS);
@@ -254,13 +259,13 @@ function LengthChoice(props: {
   const hoursText = (hours: number) =>
     tp(locale, hours === 1 ? "wp.status.hour" : "wp.status.hours", {
       count: hours,
-      time: momentTime(locale, endOf(props.now, hours)),
+      time: endTimeOf(locale, endOf(props.now, hours), props.now),
     });
   const closingText =
     untilClosingEndsAt === null
       ? tp(locale, "wp.status.untilClosingLabel")
       : tp(locale, "wp.status.untilClosing", {
-          time: momentTime(locale, new Date(untilClosingEndsAt)),
+          time: endTimeOf(locale, new Date(untilClosingEndsAt), props.now),
         });
   const chosenText =
     props.chosen === UNTIL_CLOSING

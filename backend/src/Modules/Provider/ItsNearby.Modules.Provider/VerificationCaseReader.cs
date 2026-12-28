@@ -15,9 +15,10 @@ public sealed record CaseDto(CaseInfoDto Case, CaseClaimDto Claim, CaseClaimantD
 
 /// <summary>
 /// <c>Escalation</c> and <c>LinkedAt</c> are AD-03's two moves (DEC-045); staff only, never the claimant (S-5).
+/// <c>DecisionBar</c>: why the caller can't take or decide it (<see cref="DecisionBars"/>), null when they can.
 /// </summary>
 public sealed record CaseInfoDto(Guid Id, string Queue, string Status, DateTimeOffset SlaDueAt, string SlaState,
-    CaseAssigneeDto? Assignee, CaseEscalationDto? Escalation, DateTimeOffset? LinkedAt);
+    CaseAssigneeDto? Assignee, CaseEscalationDto? Escalation, DateTimeOffset? LinkedAt, string? DecisionBar);
 
 public sealed record CaseEscalationDto(string ReasonCode, DateTimeOffset At);
 
@@ -154,7 +155,8 @@ internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, Da
     Guid ClaimantId,
     Guid? ConflictGroupId, Guid BusinessId, string BusinessName, string VerificationStatus,
     string PublicationStatus, string ManagementStatus, Guid? BusinessCreatedBy, DateTime BusinessCreatedAt,
-    DateTime? DuplicateAcknowledgedAt, string? EscalationReason, DateTime? EscalatedAt, DateTime? LinkedAt)
+    DateTime? DuplicateAcknowledgedAt, string? EscalationReason, DateTime? EscalatedAt, DateTime? LinkedAt,
+    Guid? LinkedBy, Guid? DecidedBy)
 {
     public DateTimeOffset SubmittedAtUtc => Utc(SubmittedAt);
     public DateTimeOffset BusinessCreatedAtUtc => Utc(BusinessCreatedAt);
@@ -166,7 +168,7 @@ internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, Da
         return new CaseInfoDto(CaseId, Queue, CaseStatus, dueAt, SlaStates.Of(dueAt, now),
             AssignedTo is { } assignee ? new CaseAssigneeDto(assignee, assignee == caller) : null,
             EscalationReason is { } reason ? new CaseEscalationDto(reason, Utc(EscalatedAt!.Value)) : null,
-            Utc(LinkedAt));
+            Utc(LinkedAt), DecisionBars.Of(caller, Queue, DecidedBy, LinkedBy));
     }
 
     public CaseClaimDto Claim() => new(ClaimId, ClaimType, Relationship, ClaimStatus, Note, Utc(SubmittedAt),
@@ -205,7 +207,7 @@ internal static class CaseCoreReads
                    business.created_at AS businessCreatedAt,
                    business.duplicate_acknowledged_at AS duplicateAcknowledgedAt,
                    review.escalation_reason AS escalationReason, review.escalated_at AS escalatedAt,
-                   review.linked_at AS linkedAt
+                   review.linked_at AS linkedAt, review.linked_by AS linkedBy, claim.decided_by AS decidedBy
             FROM provider.verification_cases review
             JOIN provider.claims claim ON claim.id = review.claim_id
             JOIN provider.businesses business ON business.id = claim.business_id

@@ -127,15 +127,15 @@ void main() {
 
       final options = await provider.liveStatusOptions();
 
-      expect(options.durationsHours, [1, 2, 4]);
-      expect(options.defaultHours, 2);
+      expect(options.durationsHours, [1, 2, 4, 8, 12, 24]);
+      expect(options.defaultHours, 4);
       expect(options.askAfterMinutes, 15);
     });
 
     test('refuses a default that is not one of the durations', () async {
       api.answers['/v1/provider/live-status-options'] = (_) => {
         ...optionsJson,
-        'durationsHours': [1, 4],
+        'durationsHours': [1, 2],
       };
 
       await expectLater(provider.liveStatusOptions(), throwsA(isA<ApiProblem>()));

@@ -12,8 +12,8 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 1 | 0 | 0 |
 | S2 major | 1 | 2 | 6 |
-| S3 minor | 21 | 1 | 18 |
-| S4 cosmetic | 9 | 0 | 4 |
+| S3 minor | 17 | 5 | 18 |
+| S4 cosmetic | 8 | 1 | 4 |
 
 ## Lifecycle
 
@@ -57,11 +57,11 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | NEW | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | FIXED | ST-093, ST-116 | OD-11, NFR-10, security ST-093 S-1 | 2026-12-27, rule run with promtool (both reviews of ST-116's design) | st-116-claim-words | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | |
-| BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | NEW | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | | | |
-| BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-040 | The admin who refused a claim can take its appeal and fill in a decision, and is then told a wrong reason | S3 | NEW | ST-052 | J10, OPS-01.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-039 | Weekly emergency hours an owner enters are shown to no customer | S3 | NEW | ST-042, ST-043 | PROV-05, 01 §4.6, 02 §2 `HoursBlock` | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
+| BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | FIXED | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-039-to-043` | web `src/app/[locale]/page.test.tsx`, `layout.test.tsx`, `e2e/home.spec.ts` (BUG-043) | |
+| BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | FIXED | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | branch `fix/bug-039-to-043` | web `page.rental.test.tsx`, `offer-errors.test.ts`; mobile `offer_kinds_test.dart` (BUG-042) | |
+| BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | FIXED | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-039-to-043` | `UnitTests/LiveStatusRulesTests`, `ShopLocationOptionsTests`; `IntegrationTests/BranchScheduleApiTests`, `LaunchCatalogTests`; web `StatusPage.writes.test.tsx`; mobile `live_status_screen_test.dart` (BUG-041) | |
+| BUG-040 | The admin who refused a claim can take its appeal and fill in a decision, and is then told a wrong reason | S3 | FIXED | ST-052 | J10, OPS-01.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-039-to-043` | `IntegrationTests/VerificationAppealTests.Who_refused_a_claim_cannot_take_its_appeal_and_is_told_so_before`; web `page.admin.test.tsx` (BUG-040) | |
+| BUG-039 | Weekly emergency hours an owner enters are shown to no customer | S3 | FIXED | ST-042, ST-043 | PROV-05, 01 §4.6, 02 §2 `HoursBlock` | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-039-to-043` | web `ProfileHours.test.tsx`; mobile `profile_hours_section_test.dart`, `hours_text_test.dart` (BUG-039) | |
 | BUG-038 | After new Terms, a signed-in owner is locked out: "We can't find this page", with no way to accept them | S2 | FIXED | ST-013 | ID-02.0, DEC-006, LEG-04 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-036-038-terms-and-file` | web `e2e/consents.spec.ts`, `ConsentsSheetHost.test.tsx`, `SignInSheet.signed-in.test.tsx` | |
 | BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | FIXED | ST-015, ST-115 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 (API), branch `fix/bug-036-038-terms-and-file` (web) | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again`; web `YourData.test.tsx` (BUG-036) | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
@@ -410,26 +410,29 @@ Severity: S3        Status: FIXED        Story: ST-093, ST-116
 
 ### BUG-043: The home page tells search engines nothing about the site
 
-Severity: S3        Status: NEW        Story: ST-042
+Severity: S3        Status: FIXED        Story: ST-042
 
 - **IDs violated:** 02 §4.2, the Home row: `WebSite` and `SearchAction` data
 - **Steps:** Open `/en` and read its source.
 - **Expected:** `WebSite` data with a `SearchAction`, and a canonical address, as the shop's page has its own.
 - **Actual:** Neither. No page names an `og:image` either, so a shared link has no picture.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: `WebSite` data with a `SearchAction`, a title and a canonical address on the home page. Every customer page names
+  the branded picture `public/brand/share-card.png` for a shared link (02 §4.2).
 
 ### BUG-042: Two wrong words on rentals
 
-Severity: S4        Status: NEW        Story: ST-114, ST-110
+Severity: S4        Status: FIXED        Story: ST-114, ST-110
 
 - **IDs violated:** UX copy
 - **Steps:** 1. A service apartment with a deposit: the customer reads "Paid to the PG, not through StepNear." (`RentalTerms.tsx`, `offer_sections.dart`: the PG's words for every stay; found by reading). 2. Save a rental without a rent: "Enter the price." (seen on the web).
 - **Expected:** "Paid to the host", or the shop's words; "Enter the rent."
 - **Found:** 2026-12-27
+- **Fix:** branch `fix/bug-039-to-043`: "Paid to the host, not through StepNear." for a service apartment, on the web and in the app; "Enter the rent.".
 
 ### BUG-041: Three values of DEC-072 aren't in the product
 
-Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-023, ST-060
+Severity: S3        Status: FIXED        Story: ST-053, ST-051, ST-023, ST-060
 
 - **IDs violated:** DEC-072 (owner, 2026-12-23) items 1, 2 and 6
 - **Steps:** Open a branch's live status; read `Provider:MaxBranchesPerBusiness`; read the categories' freshness in migration 0015.
@@ -438,10 +441,12 @@ Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-023, ST-060
   Item 7 (3 reports a day a device, 10 a network) is built, and items 3, 4, 5 and 8 changed nothing here.
 - **Why it was missed:** the decision named the documents it affects and no story; ST-086 is for the documents, after the launch.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: the three values, with migration 0081 for the freshness. The web now says "tomorrow" for a status that ends then,
+  and the app's six lengths are short chips, so that its three buttons stay in view on a small phone.
 
 ### BUG-040: Who refused a claim can take its appeal
 
-Severity: S3        Status: NEW        Story: ST-052
+Severity: S3        Status: FIXED        Story: ST-052
 
 - **IDs violated:** J10 ("appeal to another reviewer"), OPS-01.4
 - **Role / client:** platform admin / web
@@ -450,10 +455,12 @@ Severity: S3        Status: NEW        Story: ST-052
 - **Actual:** The case is taken and the Uphold and Deny form shows. Saving is refused, rightly (403), with "You are part of this claim or hold a role on the
   business, so you can't review it.", which isn't so. Another admin can take over, so nothing is stuck.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: one rule (`DecisionBars`) for reading a case, taking it and deciding it. Who refused the claim, or linked it to its
+  listing, can't take it (403), and the page says why before they try. They can still hand it to someone else.
 
 ### BUG-039: Weekly emergency hours are shown to no customer
 
-Severity: S3        Status: NEW        Story: ST-042, ST-043
+Severity: S3        Status: FIXED        Story: ST-042, ST-043
 
 - **IDs violated:** PROV-05, 01 §4.6 ("shown as 'Emergency service' with separate hours"), 02 `HoursBlock` ("Shows emergency hours separately")
 - **Role / language / client:** guest / en / web at phone width; Android by reading
@@ -461,6 +468,8 @@ Severity: S3        Status: NEW        Story: ST-042, ST-043
 - **Expected:** Emergency service with its hours.
 - **Actual:** Only the opening hours, there and in the owner's preview. `GET /v1/branches/{id}` sends the EMERGENCY rows; neither page draws them.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: the web and the app show "Emergency service" under the week's hours, days in a row with the same hours in one
+  line ("Every day: Open 24 hours"). Service hours that stand beside opening hours were left out in the same way, and show too.
 
 ### BUG-038: After new Terms, a signed-in owner is locked out
 

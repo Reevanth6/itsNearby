@@ -107,9 +107,10 @@ Map<String, Object?> claimJson({
 };
 
 const optionsJson = {
-  'durationsHours': [1, 2, 4],
-  'defaultHours': 2,
-  'maxHours': 12,
+  // What the API ships with (DEC-072 item 1).
+  'durationsHours': [1, 2, 4, 8, 12, 24],
+  'defaultHours': 4,
+  'maxHours': 24,
   'isUntilClosingOffered': true,
   'queuedChangeAskAfterMinutes': 15,
 };

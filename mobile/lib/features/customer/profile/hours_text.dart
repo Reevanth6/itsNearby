@@ -19,6 +19,9 @@ const _allDayCloses = '24:00';
 /// One day of the week as the profile lists it.
 typedef DayHours = ({int dayOfWeek, String name, List<String> intervals});
 
+/// Days in a row with the same hours, first and last by name, as the web's `dayRunsOf`.
+typedef DayRun = ({String first, String last, int days, String intervals});
+
 /// "Monday" or "ಸೋಮವಾರ" for an ISO day (1 = Monday).
 String dayName(String localeName, int dayOfWeek) =>
     DateFormat.EEEE(localeName).format(_aMonday.add(Duration(days: dayOfWeek - 1)));
@@ -76,6 +79,30 @@ List<DayHours> weekOf(String localeName, List<WeeklyHours> rows, String allDayTe
       ],
     ),
 ];
+
+/// A week in as few lines as it takes; days without hours are left out.
+List<DayRun> dayRunsOf(List<DayHours> week) {
+  final runs = <DayRun>[];
+  var isJoined = false;
+  for (final day in week) {
+    final text = day.intervals.join(', ');
+    if (isJoined && runs.last.intervals == text) {
+      final run = runs.removeLast();
+      runs.add((first: run.first, last: day.name, days: run.days + 1, intervals: text));
+    } else if (text.isNotEmpty) {
+      runs.add((first: day.name, last: day.name, days: 1, intervals: text));
+    }
+    isJoined = text.isNotEmpty;
+  }
+  return runs;
+}
+
+/// "Every day", "Monday" or "Monday – Friday".
+String daysText(AppLocalizations strings, DayRun run) => switch (run.days) {
+  DateTime.daysPerWeek => strings.hoursEveryDay,
+  1 => run.first,
+  _ => '${run.first} – ${run.last}',
+};
 
 /// "Open now · Closes 9:00 PM", "Closed now · Opens Monday 9:00 AM", or "Hours not provided", from
 /// the API's own open now and next change (design ST-043 §3: never worked out on the phone).

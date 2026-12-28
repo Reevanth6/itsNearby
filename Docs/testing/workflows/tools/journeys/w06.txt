@@ -15,7 +15,7 @@ w06-10-overview-today | Press "Overview". | Live status with Available, Busy, Un
 w06-11-live-status-set | Press Busy. | "Showing: Busy, until …" and "Customers now see “Busy” until …"; "Clear live status". | UX-37
 w06-12-live-status-page | Open the branch and press "Live status". | The same control on its own page. |
 w06-13-live-status-available | Press Available. | "Showing: Available, until …". | UX-22
-w06-14-live-status-durations | Press "For how long". | 1 hour, 2 hours, 4 hours, and "Until closing" (not offered while the shop is closed). | UX-37, BUG-041
+w06-14-live-status-durations | Press "For how long". | 1, 2, 4, 8, 12 and 24 hours, each with the time it ends ("tomorrow" when it does), and "Until closing" (not offered while the shop is closed). 4 hours is chosen. | UX-37
 
 == Products
 w06-20-catalog-empty | Open the branch and press "Products and services". | "No products or services here yet." |
@@ -50,6 +50,7 @@ w06-73-service-published | Press "Publish branch". | Published. The preview says
 w06-74-service-form | Press "Products and services", add one in "Plumbing". | The form for a service: no stock. | UX-40, BUG-054
 w06-75-service-filled | "Starting price" ₹300 per `visit`; a description; the name. | "Customers will see: Starting at ₹300 / visit". |
 w06-76-service-list | Press "Save and publish". | The service in the list. | UX-39
+w06-77-emergency-hours | Open the branch's "Hours and holidays", press "Add emergency hours", choose "Open 24 hours" for Monday, "Copy Monday to all days" and "Save Emergency hours". | "Saved". Customers see it as "Emergency service" (W-07). |
 
 == Something on rent (Imran)
 w06-80-rental-form | As Imran, add a shop branch and publish it once staff accept its location; then add an item in "Self-drive rentals". | The form for a rental: rent per hour, day, week or month; shortest rental; deposit; what the customer must bring. |

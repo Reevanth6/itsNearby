@@ -79,6 +79,11 @@ public sealed class VerificationLinkTests(PostgresFixture database) : IAsyncLife
             (await steps.CaseActionAsync(admin.Token, linkedByAdmin, "link", LinkTo(ClosedBusiness))).StatusCode);
         var decidedByLinker = await steps.DecideAsync(admin.Token, linkedByAdmin, Approve);
         Assert.Equal("conflict_of_interest", await AuthTestHost.ErrorCodeOf(decidedByLinker));
+        // BUG-040: nor do they take it, and the case says so before they try.
+        var taken = await host.PostAsync(VerificationSteps.AssignPath(linkedByAdmin.CaseId), admin.Token, new { });
+        Assert.Equal("conflict_of_interest", await AuthTestHost.ErrorCodeOf(taken));
+        var read = await steps.JsonAsync(admin.Token, $"/v1/admin/verification/cases/{linkedByAdmin.CaseId}");
+        Assert.Equal("LINKED", read.GetProperty("case").GetProperty("decisionBar").GetString());
     }
 
     [Fact]

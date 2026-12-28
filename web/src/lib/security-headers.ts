@@ -112,6 +112,7 @@ const FILES = new Set([
   "/api/revalidate",
   "/apple-icon.png",
   "/brand/pin.svg",
+  "/brand/share-card.png",
   "/icon.svg",
   "/robots.txt",
   "/sitemap.xml",

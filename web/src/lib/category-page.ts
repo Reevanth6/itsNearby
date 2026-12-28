@@ -15,6 +15,7 @@ import {
 import { format, isLocale, t, type Locale } from "@/lib/i18n";
 import { relativeTime } from "@/lib/result-text";
 import type { ResultCard } from "@/lib/search-answer";
+import { shareMetadata } from "@/lib/share-metadata";
 import { absoluteUrl, pageAlternates, siteUrl } from "@/lib/site";
 import { isSlug } from "@/lib/slug";
 import { BRAND_NAME } from "./brand";
@@ -118,7 +119,7 @@ export function categoryPageMetadata(page: CategoryPage): Metadata {
     description: format(t(page.locale, "category.metaDescription"), { title }),
     alternates: pageAlternates(page.locale, page.path),
     robots: page.isIndexable ? { index: true, follow: true } : { index: false, follow: true },
-    openGraph: { title, type: "website", locale: page.locale === "kn" ? "kn_IN" : "en_IN" },
+    ...shareMetadata(page.locale, title),
   };
 }
 

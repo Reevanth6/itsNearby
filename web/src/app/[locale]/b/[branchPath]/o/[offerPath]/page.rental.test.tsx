@@ -234,6 +234,16 @@ describe("a room in a PG (ST-114, DEC-091)", () => {
     expect(headings()).toEqual(["Staying here", "Run by"]);
   });
 
+  it("says that a service apartment's deposit is paid to its host (BUG-042)", async () => {
+    const attributes = { rental_deposit: "₹5,000" };
+    offerIs(room({ title: "One bedroom", attributes, stay: { included: ["WIFI"] } }));
+    await show();
+
+    const page = screen.getByRole("article");
+    expect(page).toHaveTextContent(`Paid to the host, not through ${BRAND_NAME}.`);
+    expect(page).not.toHaveTextContent("Paid to the PG");
+  });
+
   it("says how many share it, whatever its owner named it, even with nothing else", async () => {
     const attributes = { stay_for: "WOMEN", stay_sharing: "TRIPLE" };
     offerIs(room({ title: "Corner room", attributes, stay: { for: "WOMEN", included: [] } }));
