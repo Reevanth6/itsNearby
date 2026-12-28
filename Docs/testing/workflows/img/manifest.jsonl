@@ -225,7 +225,7 @@
 {"id":"w09-51-delete-confirm","person":"asha","note":"Delete my account asks to confirm","url":"/en/account","at":"2026-12-28T16:44:43.948Z"}
 {"id":"w09-52-delete-code","person":"asha","note":"A fresh code deletes the account","url":"/en/account","at":"2026-12-28T16:44:45.400Z"}
 {"id":"w09-53-deleted","person":"asha","note":"The account is deleted","url":"/en/account/deleted","at":"2026-12-28T16:44:48.179Z"}
-{"id":"w11-01-category-page","person":"guest","note":"A category's own page for the whole city","url":"/en/c/plumbing","at":"2026-12-28T16:45:17.078Z"}
+{"id":"w11-01-category-page","person":"guest","note":"A category's own page for the whole city","url":"/en/c/plumbing","at":"2026-12-28T16:52:40.632Z"}
 {"id":"w11-02-category-area-page","person":"guest","note":"The category in one area","url":"/en/c/plumbing/jayanagar-9th-block","at":"2026-12-28T16:45:19.193Z"}
 {"id":"w11-03-shop-all-items","person":"guest","note":"Everything a shop sells, on one page","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b/offers","at":"2026-12-28T16:45:21.295Z"}
 {"id":"w11-10-find-found","person":"divya","note":"The search finds a business that already has a verified owner","url":"/provider/onboarding","at":"2026-12-28T16:45:27.309Z"}

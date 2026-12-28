@@ -272,6 +272,88 @@ describe("an answer past its 5 minutes", () => {
   });
 });
 
+// ST-119 slice 6: a category's further places, read by the search's cursors.
+describe("a list's pages", () => {
+  const search = {
+    path: "/v1/search",
+    params: { categoryId: "c-1", limit: "50" },
+    tags: ["category-listing"],
+    isNotFoundAnAnswer: false,
+  };
+  const nextCursorOf = (page: unknown) => (page as { nextCursor: string | null }).nextCursor;
+  const readPages = (maxPages = 4) => serverApi.guestReadPages(search, nextCursorOf, maxPages);
+  const pages = [
+    { results: [1], nextCursor: "c/2" },
+    { results: [2], nextCursor: "c/3" },
+    { results: [3], nextCursor: null },
+  ];
+  const askedFor = () => fetchMock.mock.calls.map(([url]) => String(url).replace(API, ""));
+
+  beforeEach(() => {
+    for (const page of pages) fetchMock.mockResolvedValueOnce(json(200, page));
+  });
+
+  it("follows each answer's cursor to the end, as the visitor who asked", async () => {
+    requestHeaders = new Headers({ "cf-connecting-ip": "203.0.113.7" });
+
+    expect(await readPages()).toEqual({ status: "found", value: pages });
+    expect(askedFor()).toEqual([
+      "/v1/search?categoryId=c-1&limit=50",
+      "/v1/search?categoryId=c-1&limit=50&cursor=c%2F2",
+      "/v1/search?categoryId=c-1&limit=50&cursor=c%2F3",
+    ]);
+    expect([sentHeaders(0), sentHeaders(1), sentHeaders(2)]).toEqual(
+      Array.from({ length: 3 }, () => ({ "X-Forwarded-For": "203.0.113.7" })),
+    );
+  });
+
+  it("stops at the most pages asked for", async () => {
+    expect(await readPages(2)).toEqual({ status: "found", value: pages.slice(0, 2) });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("is one entry of the cache, with no cursor in its key (ST-066 S-7)", async () => {
+    const first = await readPages();
+    const second = await readPages();
+
+    expect(second).toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect([...cacheEntries.keys()]).toEqual([
+      "guest-read-pages|4|/v1/search?categoryId=c-1&limit=50",
+    ]);
+    expect(cacheOptions[0]).toEqual({ revalidate: 300, tags: ["category-listing"] });
+  });
+
+  it("is kept apart from the first page read alone", async () => {
+    await serverApi.guestRead(search);
+
+    expect(await serverApi.guestRead(search)).toEqual({ status: "found", value: pages[0] });
+    expect(cacheEntries.size).toBe(1);
+    await readPages(1);
+    expect(cacheEntries.size).toBe(2);
+    // And one page of the list apart from all four.
+    await readPages(4);
+    expect(cacheEntries.size).toBe(3);
+  });
+
+  it("gives all the pages the time of one read", async () => {
+    await readPages();
+
+    const signals = fetchMock.mock.calls.map(([, init]) => init!.signal);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+    expect(signals.every((signal) => signal === signals[0])).toBe(true);
+  });
+
+  it("is unavailable as a whole when a later page fails, and kept nowhere", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(json(200, pages[0])).mockResolvedValueOnce(json(503, {}));
+
+    expect(await readPages()).toEqual({ status: "unavailable" });
+    expect(cacheEntries.size).toBe(0);
+    expect(console.warn).toHaveBeenCalledWith("Guest read failed", "/v1/search", "status 503");
+  });
+});
+
 describe("the visitor's address (S-2)", () => {
   it("is never taken from a client's X-Forwarded-For", async () => {
     requestHeaders = new Headers({ "x-forwarded-for": "10.0.0.1" });

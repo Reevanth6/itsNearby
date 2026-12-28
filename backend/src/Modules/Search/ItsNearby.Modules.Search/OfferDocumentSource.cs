@@ -208,7 +208,9 @@ public sealed class OfferDocumentSource(BranchPlaces places, BranchOfferReindexR
         IsVerifiedProvider = place.IsVerified,
         ManagementStatus = place.ManagementStatus,
         OperationalStatus = place.OperationalStatus,
-        QualityScore = BranchDocumentSource.NoQualitySignal,
+        QualityScore = ListingCompleteness.OfOffer(hasDescription: !string.IsNullOrWhiteSpace(offer.Description),
+            hasDetails: !string.IsNullOrWhiteSpace(string.Concat(offer.Brand, offer.Model, offer.AttributesText)),
+            hasPrice: offer.PriceType != SearchDocumentValues.QuotePrice),
         IsPublished = true,
         SourceVersion = offer.SourceVersion
     };

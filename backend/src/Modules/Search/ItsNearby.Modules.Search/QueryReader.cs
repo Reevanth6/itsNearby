@@ -1,0 +1,63 @@
+using System.Globalization;
+using ItsNearby.Modules.Search.Contracts;
+using Microsoft.Extensions.Logging;
+
+namespace ItsNearby.Modules.Search;
+
+/// <summary>
+/// Reads a search's words, and never fails it (07 SR-7): when <see cref="QueryInterpreter"/> throws, the search goes on
+/// with the plain words, without a place, category, brand or rental, and nothing is offered.
+/// </summary>
+internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metrics, ILogger<QueryReader> logger)
+{
+    /// <summary>The interpreter. Tests make it fail.</summary>
+    internal Func<string, QueryVocabulary, SearchQueryOptions, QueryPlaceChoice?, QueryInterpretation> Interpret
+    {
+        private get;
+        init;
+    } = QueryInterpreter.Interpret;
+
+    public QueryInterpretation Read(string raw, QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice)
+    {
+        try
+        {
+            return Interpret(raw, vocabulary, options, placeChoice);
+        }
+        catch (Exception exception)
+        {
+            metrics.RecordUnreadQuery();
+            // Its type and stack only: a message may repeat what the person typed (ARC-09.1).
+            logger.LogError("Reading a search's words failed with {ExceptionType}; searching them as plain keywords. "
+                + "{StackTrace}", exception.GetType().FullName, exception.StackTrace);
+            return PlainWordsOf(raw);
+        }
+    }
+
+    /// <summary>
+    /// Every word typed, as a keyword and nothing more. It uses none of the interpreter's parts, which may be what
+    /// failed, but <see cref="PlaceFinder.IsMarker"/>: a required "near" would make every document miss.
+    /// </summary>
+    internal static QueryInterpretation PlainWordsOf(string raw)
+    {
+        var letters = string.Concat(raw.Select(character => IsWordCharacter(character) ? character : ' '));
+        var words = letters.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => !PlaceFinder.IsMarker(word))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return new QueryInterpretation
+        {
+            Raw = raw,
+            Normalized = string.Join(' ', words),
+            Keywords = words.Select(word => new QueryKeyword(word, [])).ToList(),
+            Categories = [],
+            Intent = QueryIntent.Mixed,
+            IntentConfidence = 0
+        };
+    }
+
+    /// <summary>A letter, a digit, or a mark: a Kannada vowel sign is part of its word.</summary>
+    private static bool IsWordCharacter(char character) =>
+        char.IsLetterOrDigit(character)
+        || CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.SpacingCombiningMark;
+}

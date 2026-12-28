@@ -1,3 +1,4 @@
+import { STUB_API } from "./addresses";
 import { expect, test, type APIResponse, type Page } from "./watched";
 
 // ST-092 (DEC-094, design §4 and §6) on the built site: each page runs only the scripts that carry
@@ -116,7 +117,7 @@ test("a page asks the API once in five minutes, however often it is opened", asy
 }) => {
   const category = "/v1/categories/0193b000-0000-7000-8000-00000000c001";
   const calls = async () =>
-    Number(await (await request.get(`http://127.0.0.1:5999/test/calls?path=${category}`)).text());
+    Number(await (await request.get(`${STUB_API}/test/calls?path=${category}`)).text());
   await request.get(ITEM);
   const before = await calls();
   for (let view = 0; view < 5; view++) expect((await request.get(ITEM)).status()).toBe(200);

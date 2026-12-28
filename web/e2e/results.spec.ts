@@ -142,8 +142,10 @@ test("Back from another page after a reload there returns to the list's place (r
   await page.evaluate(() => document.querySelector<HTMLElement>("a.brand")!.click());
   await expect(page).toHaveURL(/\/en$/);
   await page.reload();
-  // Only the hydrated page listens for Back.
-  await expect(page.getByRole("button", { name: /search location$/ })).toBeVisible();
+  // Only the hydrated page listens for Back, and only it knows the place: the server's page says
+  // Bengaluru.
+  const chip = page.getByRole("button", { name: "Home · last used, search location" });
+  await expect(chip).toBeVisible();
   asked.length = 0;
 
   await page.goBack();

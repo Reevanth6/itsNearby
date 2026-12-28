@@ -15,7 +15,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 ### Step 1
 
 - **Do:** Open `/en/c/plumbing`.
-- **See:** "Plumbing in Bengaluru": the places, with no Call or Directions on the cards.
+- **See:** "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. Under them "Good to know": four questions, the first two answered, the others open with a tap.
 - **Address:** `/en/c/plumbing` · **As:** guest · **Picture:** `w11-01-category-page`
 - **Known problems:** [UX-60](ux-review.md#ux-60)
 

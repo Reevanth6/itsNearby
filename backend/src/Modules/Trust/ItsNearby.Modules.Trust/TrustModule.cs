@@ -20,7 +20,8 @@ public sealed class TrustModule : IModule
         services.AddSingleton(OptionsOf(configuration)).AddFieldEncryptor(configuration).AddGuestKeys(configuration)
             .AddSingleton<ReportTurns>().AddSingleton<ReportLimits>().AddSingleton<ReportIntake>()
             .AddSingleton<ShopReports>().AddSingleton<StaffReports>().AddSingleton<StaffReportActions>()
-            .AddSingleton<IReportCases, ReportCases>().AddInstrumentsAtStart<ReportMetrics>();
+            .AddSingleton<IReportCases, ReportCases>().AddSingleton<ISeriousReports, SeriousReports>()
+            .AddInstrumentsAtStart<ReportMetrics>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => ReportEndpoints.Map(app);

@@ -200,7 +200,7 @@ describe("the entry Back or Forward came to", () => {
 
   it("keeps the point the browser gave it, which the results page writes back", async () => {
     await cameToHome();
-    urlShown("/en/search", "q=fan");
+    urlShown();
     // After a reload on another page, Next.js writes it anew before the results page is there.
     dropState();
     expect(entryOf(entrySnapshot()).point).toEqual(HOME);
@@ -221,7 +221,7 @@ describe("the entry Back or Forward came to", () => {
       await cameToHome();
       // The visitor leaves by a link before the results page is there.
       newHistoryEntry(query === "" ? path : `${path}?${query}`);
-      urlShown(path, query);
+      urlShown();
 
       // A recent search on the home page, say: a new entry with the same URL.
       newHistoryEntry("/en/search?q=fan");

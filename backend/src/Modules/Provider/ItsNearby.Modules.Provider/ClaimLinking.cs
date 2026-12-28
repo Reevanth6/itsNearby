@@ -65,7 +65,7 @@ public sealed class ClaimLinking(IDbConnectionFactory database, ISearchVocabular
     }
 
     /// <summary>
-    /// Q8: only a duplicate match of the draft's name, run again under the locks, so no one can move a claim to an
+    /// Q8: only a duplicate match of the draft, run again under the locks, so no one can move a claim to an
     /// arbitrary listing. Then the listing must be claimable by this claimant, as at claim creation (API-40.18).
     /// </summary>
     private static async Task<Error?> TargetProblemAsync(CaseActionScope scope, ActionCase locked,
@@ -88,8 +88,8 @@ public sealed class ClaimLinking(IDbConnectionFactory database, ISearchVocabular
 }
 
 /// <summary>
-/// The listings a draft may be linked to (design §29, Q8): the duplicate match of the draft's name, published
-/// listings only, never the draft itself or another draft.
+/// The listings a draft may be linked to (design §29, Q8): the duplicate match of the draft's name, public phones and
+/// public addresses (ST-119 design §2.4), published listings only, never the draft itself or another draft.
 /// </summary>
 public static class LinkCandidates
 {
@@ -99,7 +99,8 @@ public static class LinkCandidates
     {
         // An empty caller matches no one's draft, so only published listings come back.
         var matches = await DuplicateFinder.FindInAsync(connection, transaction,
-            new DuplicateQuery(Guid.Empty, draft.DraftName, null, null, null), vocabulary, ct);
+            new DuplicateQuery(Guid.Empty, draft.DraftName, null, null, null) { DraftId = draft.DraftId }, vocabulary,
+            ct);
         return matches.Where(match => match.BusinessId != draft.DraftId).ToList();
     }
 }

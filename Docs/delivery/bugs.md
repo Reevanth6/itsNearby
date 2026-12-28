@@ -12,7 +12,7 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 16 | 6 | 23 |
+| S3 minor | 15 | 7 | 23 |
 | S4 cosmetic | 11 | 1 | 5 |
 
 ## Lifecycle
@@ -37,7 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-072 | After a reload, Back to the search results now and then forgets the area they were for, and the place in the list | S3 | NEW | ST-035 | AC-SRCH-06, SRCH-06, DEC-026 | 2026-12-28, web, main dfd544e4 (developer, during BUG-063) | | | |
+| BUG-072 | After a reload, Back to the search results now and then forgets the area they were for, and the place in the list | S3 | FIXED | ST-035 | AC-SRCH-06, SRCH-06, DEC-026 | 2026-12-28, web, main dfd544e4 (developer, during BUG-063) | `fix/bug-072-back-after-reload` | web `components/search/HistoryWatch.test.tsx`; `e2e/results.spec.ts` (race 12) | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
@@ -136,7 +136,7 @@ Verification: <date, client, result>
 
 ### BUG-072: After a reload, Back to the results now and then forgets their area and the place in the list
 
-Severity: S3        Status: NEW        Story: ST-035
+Severity: S3        Status: FIXED        Story: ST-035
 
 - **IDs violated:** AC-SRCH-06, SRCH-06 (coming back shows the same results at the same place), DEC-026
 - **Role / client:** anybody / web, production build
@@ -146,8 +146,12 @@ Severity: S3        Status: NEW        Story: ST-035
 - **Actual:** Now and then the list starts at the top, or is searched again from the area the visitor is in now, without a word.
 - **Evidence:** on main at dfd544e4 `e2e/results.spec.ts` (race 12) failed 7 of 40 and `e2e/results-place.spec.ts` ("after a reload,
   keeps its place") 6 of 80, both on a busy machine; on BUG-063's branch 1 of 20 and 0 of 40. CI runs a failed test again, so it hides there.
-- **Likely cause:** Next.js drops the mark and the kept point from the entry after a reload, and `HistoryWatch` keeps them for the
-  page; which of the two comes first isn't settled. Read, not proven.
+- **Cause:** after a reload, `HistoryWatch` goes live a moment after the rest of the page, as it has a boundary of its own. When Back
+  came in between, the first address it told was still that of the page being left, and the store then forgot the entry Back had come to.
+- **Fix:** the store asks the browser, not the page, whether that entry was left. Race 12's test also waited for a button the server's
+  page has too, so it could press Back before the page listened; it now waits for the visitor's place on it.
+- **Regression tests:** `HistoryWatch.test.tsx` ("tells its own URL late"), which fails without the fix; and the browser journeys.
+  Race 12 and "after a reload, keeps its place" with their neighbours, 20 times each at both widths: 200 of 200 passed.
 - **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-071: React draws a customer page a second time, for a guest whose area is kept
