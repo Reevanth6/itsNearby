@@ -163,4 +163,26 @@ await part(8, arjun, async () => {
   await shot(arjun, "w11-64-fraud-case-closed", "The report closed by staff", { maxScreens: 3 });
 });
 
+// Last, as nobody goes on from these sign-ins.
+await part(9, ravi, async () => {
+  await ravi.goto(`${SITE}/provider`);
+  await ravi.getByRole("heading", { name: "Overview" }).waitFor();
+  await signOut(ravi);
+  await ravi.getByRole("link", { name: "Sign in to manage your business" }).waitFor();
+  await shot(ravi, "w11-70-owner-signed-out", "An owner signed out: nothing of the business is left");
+});
+
+await part(10, arjun, async () => {
+  await staffPage(arjun, "/admin/grievances");
+  await arjun.getByRole("heading", { name: "Grievances" }).waitFor();
+  await signOut(arjun);
+  await arjun.getByRole("main").getByRole("link", { name: "Sign in" }).waitFor();
+  await shot(arjun, "w11-71-staff-signed-out", "A staff member signed out: nothing of the list is left");
+});
+
+async function signOut(page) {
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+}
+
 await done();

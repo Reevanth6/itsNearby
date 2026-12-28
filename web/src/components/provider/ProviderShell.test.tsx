@@ -116,6 +116,8 @@ describe("ProviderShell", () => {
       screen.getByRole("main").querySelector('[aria-busy="true"] .provider-skeleton'),
     ).not.toBeNull();
     expect(screen.queryByRole("navigation")).toBeNull();
+    // However long it takes, the person can sign out (BUG-063).
+    expect(screen.getByRole("button", { name: "Account" })).toBeVisible();
   });
 
   it("AC-b2: the business comes from the URL, with a skip link, name, role and menu", async () => {

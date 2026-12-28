@@ -132,9 +132,19 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-12-console-home.webp" width="620" alt="w03-12-console-home, desktop"> | <img src="img/phone/w03-12-console-home.webp" width="230" alt="w03-12-console-home, phone width"> |
 
+### Step 12
+
+- **Do:** Press "Account". It is on every staff page, under the logo.
+- **See:** "Signed in as" and Kavya's number, masked; "Your data", "Back to customer site", "Sign out", "Sign out of all devices".
+- **Address:** `/admin` · **As:** kavya · **Picture:** `w03-13-account-menu`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w03-13-account-menu.webp" width="620" alt="w03-13-account-menu, desktop"> | <img src="img/phone/w03-13-account-menu.webp" width="230" alt="w03-13-account-menu, phone width"> |
+
 ## Approving a claim
 
-### Step 12
+### Step 13
 
 - **Do:** Open "Sri Balaji Electricals".
 - **See:** The case: queue, status, due date, the claim, the claimant (number masked), risk signals, evidence, history, "Take the case", "Escalate to a platform admin".
@@ -145,7 +155,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-20-case.webp" width="620" alt="w03-20-case, desktop"> | <img src="img/phone/w03-20-case.webp" width="230" alt="w03-20-case, phone width"> |
 
-### Step 13
+### Step 14
 
 - **Do:** Press "Open file" beside the trade licence.
 - **See:** The file opens on the page under a watermark with the staff member's id and the time. The capture browser can't draw a PDF, so the frame is blank here: on a real browser check that the document shows.
@@ -156,7 +166,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-21-case-file-opened.webp" width="620" alt="w03-21-case-file-opened, desktop"> | <img src="img/phone/w03-21-case-file-opened.webp" width="230" alt="w03-21-case-file-opened, phone width"> |
 
-### Step 14
+### Step 15
 
 - **Do:** Press "Take case".
 - **See:** "Taken by: You", and the decision form: Approve, Reject, Ask for more information; reason; notes; evidence.
@@ -167,7 +177,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-22-case-taken.webp" width="620" alt="w03-22-case-taken, desktop"> | <img src="img/phone/w03-22-case-taken.webp" width="230" alt="w03-22-case-taken, phone width"> |
 
-### Step 15
+### Step 16
 
 - **Do:** Press "Record decision" without a reason.
 - **See:** "Choose a reason."
@@ -178,7 +188,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-23-decision-no-reason.webp" width="620" alt="w03-23-decision-no-reason, desktop"> | <img src="img/phone/w03-23-decision-no-reason.webp" width="230" alt="w03-23-decision-no-reason, phone width"> |
 
-### Step 16
+### Step 17
 
 - **Do:** Choose Approve, reason "Documents verified", write a note to the claimant, mark the evidence Accepted.
 - **See:** The form filled in.
@@ -188,7 +198,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-24-decision-approve.webp" width="620" alt="w03-24-decision-approve, desktop"> | <img src="img/phone/w03-24-decision-approve.webp" width="230" alt="w03-24-decision-approve, phone width"> |
 
-### Step 17
+### Step 18
 
 - **Do:** Press "Record decision".
 - **See:** Status "Decided"; history ends "in review to approved"; "The decision was saved."
@@ -201,7 +211,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 
 ## Asking for more
 
-### Step 18
+### Step 19
 
 - **Do:** Open "Meena Home Plumbing", take it, choose "Ask for more information", reason "More evidence needed", and write what is needed.
 - **See:** The note to the claimant is now required.
@@ -211,7 +221,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-30-decision-ask.webp" width="620" alt="w03-30-decision-ask, desktop"> | <img src="img/phone/w03-30-decision-ask.webp" width="230" alt="w03-30-decision-ask, phone width"> |
 
-### Step 19
+### Step 20
 
 - **Do:** Press "Record decision".
 - **See:** Status "Waiting on claimant".
@@ -224,7 +234,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 
 ## Refusing
 
-### Step 20
+### Step 21
 
 - **Do:** Open "City Bike Rentals", take it, choose Reject, reason "Not enough evidence", and write the note.
 - **See:** The form filled in.
@@ -234,7 +244,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-40-decision-reject.webp" width="620" alt="w03-40-decision-reject, desktop"> | <img src="img/phone/w03-40-decision-reject.webp" width="230" alt="w03-40-decision-reject, phone width"> |
 
-### Step 21
+### Step 22
 
 - **Do:** Press "Record decision".
 - **See:** Status "Decided"; history ends "in review to rejected".
@@ -247,7 +257,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 
 ## Escalating
 
-### Step 22
+### Step 23
 
 - **Do:** Open "Green Nest PG" and press Escalate with nothing chosen.
 - **See:** "Choose a reason."
@@ -258,7 +268,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-50-escalate-empty.webp" width="620" alt="w03-50-escalate-empty, desktop"> | <img src="img/phone/w03-50-escalate-empty.webp" width="230" alt="w03-50-escalate-empty, phone width"> |
 
-### Step 23
+### Step 24
 
 - **Do:** Choose "Policy question" and write why.
 - **See:** The form filled in. The old "Choose a reason." is still on screen.
@@ -269,7 +279,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-51-escalate-filled.webp" width="620" alt="w03-51-escalate-filled, desktop"> | <img src="img/phone/w03-51-escalate-filled.webp" width="230" alt="w03-51-escalate-filled, phone width"> |
 
-### Step 24
+### Step 25
 
 - **Do:** Press Escalate.
 - **See:** The case is in the "High risk" queue: "Only a Platform Admin takes and decides cases in this queue".
@@ -279,7 +289,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 |---|---|
 | <img src="img/desktop/w03-52-case-escalated.webp" width="620" alt="w03-52-case-escalated, desktop"> | <img src="img/phone/w03-52-case-escalated.webp" width="230" alt="w03-52-case-escalated, phone width"> |
 
-### Step 25
+### Step 26
 
 - **Do:** Press "Back to the queue".
 - **See:** One case left, in High risk.

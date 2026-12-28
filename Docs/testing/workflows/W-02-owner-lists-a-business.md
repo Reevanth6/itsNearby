@@ -232,3 +232,13 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
 | <img src="img/desktop/w02-31-overview-waiting.webp" width="620" alt="w02-31-overview-waiting, desktop"> | <img src="img/phone/w02-31-overview-waiting.webp" width="230" alt="w02-31-overview-waiting, phone width"> |
+
+### Step 21
+
+- **Do:** Press "Account". It is on every page of an owner.
+- **See:** "Signed in as" and Ravi's number, masked; "Your data", "Back to customer site" (the shops as people see them), "Sign out", "Sign out of all devices".
+- **Address:** `/provider/b/{id}` · **As:** ravi · **Picture:** `w02-32-account-menu`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w02-32-account-menu.webp" width="620" alt="w02-32-account-menu, desktop"> | <img src="img/phone/w02-32-account-menu.webp" width="230" alt="w02-32-account-menu, phone width"> |

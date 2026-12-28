@@ -12,8 +12,8 @@ Last updated: 2026-12-28
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 16 | 4 | 23 |
-| S4 cosmetic | 10 | 1 | 5 |
+| S3 minor | 16 | 6 | 23 |
+| S4 cosmetic | 11 | 1 | 5 |
 
 ## Lifecycle
 
@@ -37,13 +37,16 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-072 | After a reload, Back to the search results now and then forgets the area they were for, and the place in the list | S3 | FIXED | ST-035 | AC-SRCH-06, SRCH-06, DEC-026 | 2026-12-28, web, main dfd544e4 (developer, during BUG-063) | `fix/bug-072-back-after-reload` | web `components/search/HistoryWatch.test.tsx`; `e2e/results.spec.ts` (race 12) | |
+| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
 | BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | NEW | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | | | |
 | BUG-067 | "Your data": a refused download reads "Try again in {seconds} s.", the braces shown | S4 | FIXED | ST-115 | UX copy, 02 §1.4 | 2026-12-28, by reading (developer, while fixing BUG-064) | `fix/bug-064-065-public-link` | `web/src/components/account/YourData.test.tsx` ("why a file can't be fetched") | |
 | BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | FIXED | ST-042, ST-066 | 01 §4.6, DEC-041, 03 §3.2 (`operational_status`: `ACTIVE`) | 2026-12-28, web, by reading and a failing test (developer, with BUG-047) | `fix/bug-047-048-android-screens` | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | |
 | BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | FIXED | ST-051 | 05 §4, security ST-051 S-19 ("before launch") | 2026-12-28, by reading (tester) | `fix/bug-064-065-public-link` | `IntegrationTests/ContactHistoryRetentionTests` | |
 | BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | FIXED | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | `fix/bug-064-065-public-link` | `SignInForm.phone.test.tsx`, `YourData.code.test.tsx`; `mobile/test/features/account/phone_step_test.dart` | |
-| BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | NEW | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | FIXED | ST-053, ST-081 | ID-01 (sessions), 02 §4 (navigation) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-063-sign-out-everywhere` | web `e2e/console-account.spec.ts`, `ConsoleAccount.test.tsx`, `StaffPages.test.tsx`, `ProviderShell.guard.test.tsx` (BUG-063) | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-060 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | NEW | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -130,6 +133,56 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-072: After a reload, Back to the results now and then forgets their area and the place in the list
+
+Severity: S3        Status: FIXED        Story: ST-035
+
+- **IDs violated:** AC-SRCH-06, SRCH-06 (coming back shows the same results at the same place), DEC-026
+- **Role / client:** anybody / web, production build
+- **Steps:** 1. Search from a saved place and scroll down. 2. Go to the home page, and reload it (or choose another area there first).
+  3. Press Back.
+- **Expected:** The same cards at the same place, for the area of that search: "These results are for another place."
+- **Actual:** Now and then the list starts at the top, or is searched again from the area the visitor is in now, without a word.
+- **Evidence:** on main at dfd544e4 `e2e/results.spec.ts` (race 12) failed 7 of 40 and `e2e/results-place.spec.ts` ("after a reload,
+  keeps its place") 6 of 80, both on a busy machine; on BUG-063's branch 1 of 20 and 0 of 40. CI runs a failed test again, so it hides there.
+- **Cause:** after a reload, `HistoryWatch` goes live a moment after the rest of the page, as it has a boundary of its own. When Back
+  came in between, the first address it told was still that of the page being left, and the store then forgot the entry Back had come to.
+- **Fix:** the store asks the browser, not the page, whether that entry was left. Race 12's test also waited for a button the server's
+  page has too, so it could press Back before the page listened; it now waits for the visitor's place on it.
+- **Regression tests:** `HistoryWatch.test.tsx` ("tells its own URL late"), which fails without the fix; and the browser journeys.
+  Race 12 and "after a reload, keeps its place" with their neighbours, 20 times each at both widths: 200 of 200 passed.
+- **Found:** 2026-12-28, while testing BUG-063
+
+### BUG-071: React draws a customer page a second time, for a guest whose area is kept
+
+Severity: S4        Status: NEW        Story: ST-024, ST-088
+
+- **IDs violated:** UX-WEB-10 (the page is drawn twice), NFR-09 (a fault report that says nothing went wrong)
+- **Role / client:** guest with an area kept in the tab / web, production build
+- **Steps:** 1. As a guest choose an area. 2. Load the home, a category's page and a shop's products, again and again.
+- **Expected:** No error in the browser's console.
+- **Actual:** Now and then "Minified React error #418": what the server sent and what the browser drew differ, so React throws the
+  server's away and draws the page again. Nothing wrong was seen on the screen; each one also becomes a fault report (ST-088).
+- **Evidence:** 1 of 90 loads on main at dfd544e4 and 2 of 45 on BUG-063's branch; 0 of 196 for a guest without an area. Met in the
+  walkthrough on the home and on a shop's products. The part of the page isn't known yet: a development build names it.
+- **Found:** 2026-12-28, while testing BUG-063
+
+### BUG-070: Leaving a page just as it renews the session signs the person out
+
+Severity: S3        Status: NEW        Story: ST-013
+
+- **IDs violated:** ID-01 (a session lasts until it ends or is ended), API-10.4
+- **Role / client:** anybody signed in / web
+- **Steps:** 1. Sign in. 2. Load a page and go to another one 5 to 15 ms after the first has asked for a renewed session.
+- **Expected:** The person stays signed in.
+- **Actual:** Sometimes the next page says "Sign in". The API had taken the old refresh token and sent a new one, which the browser dropped
+  with the page it left; the old one is then refused as used twice (`REFRESH_REUSE`, `SessionService.cs`), and the session is over.
+- **Evidence:** signed out in 3 of 24 tries at 5 and 15 ms, 0 of 36 at 0, 40 and 100 ms, on a fast local stack. A slow phone network
+  makes the window longer: not measured. The renewal's code is older than BUG-063's fix, which didn't touch it.
+- **For the fix:** `keepalive` on the renewal, so its answer is taken when the page has gone, or a few seconds in which the API takes the
+  token just used. The second loosens a protection: security-privacy decides.
+- **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
 
@@ -448,7 +501,7 @@ Severity: S4        Status: NEW        Story: ST-081, ST-052
 
 ### BUG-063: An owner and a staff member can't sign out
 
-Severity: S3        Status: NEW        Story: ST-053, ST-081
+Severity: S3        Status: FIXED        Story: ST-053, ST-081
 
 - **IDs violated:** ID-01 (a session can be ended by its owner), 02 §4 (navigation)
 - **Role / client:** owner, moderator, platform admin / web
@@ -458,6 +511,10 @@ Severity: S3        Status: NEW        Story: ST-053, ST-081
 - **Actual:** None of the three, on any page of either. No file under `app/(console)` or its components has a
   sign-out. An owner on a shop's shared phone must know to open `/en` and use the menu there.
 - **Evidence:** every picture of W-02 to W-06 and W-08
+- **Fix:** "Account" on every page of both, also while an owner's page is loading: who is signed in (the masked number), Your
+  data, Back to customer site, Sign out, Sign out of all devices. The customer's own menu says who is signed in now too. A staff page keeps
+  nothing of the person who signed out: before, what it had read stayed in the page, unseen, until the next person's read. Design:
+  `Docs/design/BUG-063-console-account-menu.md`; security review: `Docs/security/reviews/BUG-063.md`.
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
 ### BUG-046: The last day to reply or to appeal ends in the middle of it

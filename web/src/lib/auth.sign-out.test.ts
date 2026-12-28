@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   auth,
@@ -40,6 +40,7 @@ describe("a sign-out the API confirms", () => {
     expect(told()).toBeNull();
   });
 
+  // `AccountMenu` looks for the guest's "Sign in" as soon as `signOut` returns (BUG-063).
   it("is noted, and signs every tab out, before the API answers", async () => {
     await signIn();
     const logout = later();
@@ -190,6 +191,63 @@ describe("a sign-out the API doesn't confirm", () => {
 
     expect(calls).toEqual([]);
     expect(told()).toBeNull();
+  });
+});
+
+describe("a sign-out while the token is being renewed (BUG-063, S-6)", () => {
+  it("ends the session the renewal made, as the one before it is over already", async () => {
+    await signIn();
+    const refresh = later();
+    api([REFRESH, refresh.answer], [LOGOUT, done()]);
+    const renewing = auth.refreshSession();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+
+    const signingOut = auth.signOut();
+    refresh.give(signedIn("renewed"));
+
+    expect(await renewing).toBeNull();
+    await signingOut;
+    expect(calls).toEqual([`${REFRESH} cookie`, `${LOGOUT} renewed`]);
+    expect(status()).toBe("guest");
+  });
+});
+
+describe("a page the browser shows again as it was left (BUG-063, S-1)", () => {
+  const reload = vi.fn();
+  const comeBack = (persisted: boolean) =>
+    act(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted })));
+
+  beforeEach(() => {
+    reload.mockReset();
+    vi.doMock("@/lib/navigate", () => ({ loadPage: reload }));
+    return loadPage();
+  });
+  afterEach(() => vi.doUnmock("@/lib/navigate"));
+
+  it("lets go of the person at once, and is loaded anew", async () => {
+    await signIn();
+    const session = renderHook(() => auth.useSession());
+    window.history.replaceState(null, "", "/admin/reports?view=closed");
+
+    comeBack(true);
+
+    expect(session.result.current).toEqual({ status: "unknown", user: null });
+    expect(reload).toHaveBeenCalledExactlyOnceWith("/admin/reports?view=closed");
+  });
+
+  it("stays as it is for a guest, and when it was simply loaded", async () => {
+    const session = renderHook(() => auth.useSession());
+    comeBack(true); // before the session is known
+    await signIn();
+    comeBack(false);
+    expect(session.result.current.status).toBe("signed-in");
+    api([LOGOUT, done()]);
+    await act(() => auth.signOut());
+
+    comeBack(true);
+
+    expect(session.result.current.status).toBe("guest");
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
