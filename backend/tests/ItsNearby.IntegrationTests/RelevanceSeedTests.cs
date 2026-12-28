@@ -42,6 +42,31 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
             && (Text(document, "brand") is null || Text(document, "model") is null));
     }
 
+    [Fact]
+    public async Task An_in_stock_query_is_judged_by_offers_whose_stock_is_still_fresh()
+    {
+        // BUG-041 made the stock window 1 day, and the seed's 2 days old stock left the filter's only query nothing.
+        const double daysAgoWhenLeftOut = 2; // seed.sql's default
+        var stockFreshDays = (await QueryAsync<double>("""
+            SELECT extract(epoch FROM fresh_for)::float8 / 86400 FROM taxonomy.freshness_policies
+            WHERE category_id IS NULL AND field = 'STOCK'
+            """)).Single();
+        var judgedKeys = File.ReadLines(Path.Combine(RelevanceFolder, "corpus.jsonl"))
+            .Where(line => line.Length > 0)
+            .Select(line => JsonDocument.Parse(line).RootElement)
+            .Where(query => query.TryGetProperty("filters", out var filters)
+                && filters.TryGetProperty("inStockOnly", out var inStockOnly) && inStockOnly.GetBoolean())
+            .SelectMany(query => query.GetProperty("judgments").EnumerateArray())
+            .Select(judgment => judgment.GetProperty("docKey").GetString())
+            .ToHashSet();
+        var judged = Documents().Where(document => judgedKeys.Contains(Text(document, "key"))).ToList();
+
+        Assert.NotEmpty(judged);
+        Assert.All(judged, document => Assert.InRange(
+            document.TryGetProperty("confirmedDaysAgo", out var daysAgo) ? daysAgo.GetDouble() : daysAgoWhenLeftOut,
+            0, stockFreshDays * 0.9)); // the rest is the run's own time
+    }
+
     /// <summary>seed.sql's id of the document at this place in documents.json (1-based, as its ordinality).</summary>
     private static Guid SeededIdOf(int position) => Guid.Parse($"00000000-0000-7000-9100-{position:x12}");
 

@@ -32,7 +32,7 @@ Run it on every change to ranking, query understanding, synonyms and aliases, ta
 
 | File | What it holds |
 |---|---|
-| `documents.json` | The seed: branches and offers, each with a `key` the judgments name. Ids follow the position in the file, so append new documents at the end. Left-out fields default as `seed.sql` says (managed, active, unverified, quality 0.5, confirmed 2 days ago, a 3 km service area, an offer in stock). |
+| `documents.json` | The seed: branches and offers, each with a `key` the judgments name. Ids follow the position in the file, so append new documents at the end. Left-out fields default as `seed.sql` says (managed, active, unverified, quality 0.5, confirmed 2 days ago, a 3 km service area, an offer in stock). Stock is fresh for 1 day (01 §5.4), so an offer that an `inStockOnly` query is judged by has a `confirmedDaysAgo` under that. |
 | `seed.sql` | Writes the documents the way `SearchDocumentWriter` does (07 SD-2..6). Categories are active slugs from the launch catalog. Coverage is a circle around the point, where a real provider's is built from locality boundaries (07 SQ-8). |
 | `corpus.jsonl` | One query per line: `id`, `query`, `lang` (`en`, `kn`, `kn-Latn`, `mixed`), `cluster`, `tags`, `origin {lat, lon}` (where the person searches from), optional `filters` (search API parameters such as `verifiedOnly`, `maxPrice`), `status` (`DRAFT` or `JUDGED`) and `judgments` (`docKey`, `grade` 0–3). |
 | `gate.json` | The gate above. |

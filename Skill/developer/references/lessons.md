@@ -1856,3 +1856,6 @@ developer got wrong, and the check that would have caught it.
   nothing said whether the shops stay while the home is pulled down; they do)*
 - **A limit set on one call differs from the client's own, or isn't set.** Check: at a timeout or a retry of one request, read the
   client's defaults first. *(same review: "Nearby" set the 10 seconds that `dioProvider` already has)*
+- **A script that can do more changes the comments of the files it sources, too.** Check: after a change of a script's settings,
+  grep every file it sources for what the setting was, and the usage text of each script that shares them. *(architect hook on
+  5322716d, 2026-12-29: `stack.sh` still said that the project's name is fixed)*
