@@ -50,7 +50,8 @@ public static partial class BranchNames
         _ => businessName + joiner + branchName
     };
 
-    private static string[] WordsOf(string name) =>
+    /// <summary>The words of a name or an address, compared as above.</summary>
+    public static string[] WordsOf(string name) =>
         WordRegex().Matches(FormatCharacterRegex().Replace(name.Normalize(NormalizationForm.FormKC), "")
                 .ToLowerInvariant())
             .Select(word => word.Value).ToArray();
