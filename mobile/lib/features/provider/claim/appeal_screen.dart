@@ -110,9 +110,12 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
               setState(() => _result = '');
             },
           ),
-          Text(
-            strings.mpClaimCharacters(_reason.text.characters.length, appealMaxLength),
-            textAlign: TextAlign.end,
+          Semantics(
+            container: true,
+            child: Text(
+              strings.mpClaimCharacters(_reason.text.characters.length, appealMaxLength),
+              textAlign: TextAlign.end,
+            ),
           ),
           const SizedBox(height: 8),
           Text(strings.mpClaimAppealFiles(files.length)),

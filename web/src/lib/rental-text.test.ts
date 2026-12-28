@@ -26,6 +26,10 @@ describe("depositText (BUG-059)", () => {
     ["₹2,000, returned the same day", "₹2,000, returned the same day"],
     ["One month's rent", "One month's rent"],
     ["2 months", "2 months"],
+    ["1,50,000", "₹1,50,000"],
+    ["150,000", "₹1,50,000"],
+    ["1,0,0,0", "1,0,0,0"],
+    ["10,00,0", "10,00,0"],
   ])("%s reads %s", (typed, text) => expect(depositText(typed)).toBe(text));
 });
 

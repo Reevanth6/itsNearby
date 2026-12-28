@@ -89,9 +89,12 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
               null,
           onChanged: (_) => setState(() => _result = ''),
         ),
-        Text(
-          strings.mpClaimCharacters(_note.text.characters.length, replyMaxLength),
-          textAlign: TextAlign.end,
+        Semantics(
+          container: true,
+          child: Text(
+            strings.mpClaimCharacters(_note.text.characters.length, replyMaxLength),
+            textAlign: TextAlign.end,
+          ),
         ),
         Semantics(container: true, liveRegion: true, child: Text(_result)),
         FilledButton(

@@ -82,6 +82,7 @@ void main() {
     expect(find.text('Why should we look again?'), findsOneWidget);
     expect(find.textContaining("Someone who didn't make this decision"), findsOneWidget);
     expect(find.text('0 of 2000 characters'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 of 2000 characters'), findsOneWidget);
     await enterReason(tester, 'abc');
     expect(find.text('3 of 2000 characters'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 2000);

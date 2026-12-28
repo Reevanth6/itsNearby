@@ -22,7 +22,7 @@ a01-13-filters | Press Filters. | A sheet: sort, price type, price range, rating
 
 == A product and a shop
 a01-14-product | Press the product. | The product: price, stock, "Sold by", the shop's status, description. |
-a01-15-shop | Press the shop's name. | The shop: its status and address, products. The large title is the branch's name. | BUG-053
+a01-15-shop | Press the shop's name. | The shop: its status and address, products. The business's name is the title, with the branch under it. |
 a01-16-shop-lower | Scroll down. | Opening hours for the week, holidays, "Report wrong info". |
 
 == Signing in to call
@@ -43,7 +43,7 @@ a01-30-results-service | Search for `plumber`. | The service: "Serves your area"
 a01-31-service | Press it. | "Provided by", with the area and no address. |
 a01-32-results-rental | Search for `scooter on rent`. | "₹450 / day", "Available now", what to bring. |
 a01-33-results-pg | Search for `pg`. | The room: "Women only", "Call for the address". | UX-26
-a01-34-pg-shop | Press the PG. | "Rooms", "In Jayanagar 3rd Block. Call for the address." | BUG-053
+a01-34-pg-shop | Press the PG. | "Rooms", "In Jayanagar 3rd Block. Call for the address." |
 a01-35-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" with "Change area" and "Browse categories". |
 
 == Legal

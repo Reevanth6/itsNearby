@@ -1792,3 +1792,6 @@ developer got wrong, and the check that would have caught it.
 - **What a review asks for "before launch" becomes a bug or a story the same day.** Check: each finding left open names
   its BUG or ST number; a line in the developer notes is no owner. *(BUG-065, 2026-12-28: S-19 stood in the notes for ten
   days, in no story)*
+- **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
+  hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
+  deposit with misplaced commas would have been shown as another amount)*
