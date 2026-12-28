@@ -63,6 +63,19 @@ A report is a claim, not a fact, and a rival can send one. So:
 - Staff who are sure already have a stronger tool, suspending the business (ST-081).
 - Nobody outside is told: no field of an answer says that a listing is under report, and the owner isn't told by it.
 
+How it is built (slice 2):
+
+- The search asks Trust, through `ISeriousReports` in its contracts, for what is under such a report at the moment it ranks:
+  branch ids for shops, offer ids for items. A report on a shop counts for its items; one on an item, for that item alone.
+- Nothing is stored on a search document, so no event, no indexing and no job is needed: it ends by itself when the time is up.
+- A later page asks for the moment of the first page, as its ranking does, so time running out moves nothing between pages.
+  A case that gets its third person, or is decided, between two pages counts at once: the listing can then come twice or be
+  missed, as with any document that changes while someone pages (07 SR-5). Accepted.
+- Index `ix_report_case_serious` (0084) holds the open frauds only. Measured with 2,400 of them among 50,000 other open cases:
+  1.8 ms, and 84 ms without it. The limits on reports keep that number small (at most 100 frauds are taken an hour).
+- A page's cursor holds its last result's exact score, and was signed but readable: a shop could have compared its score with
+  another day's. Cursors and search states are now encrypted (AES-256-GCM, a key derived from `Search:StateSigningKey`).
+
 ### 2.4 A double by its address (PROV-01.1)
 
 `DuplicateFinder` matches a public phone, or a name at least 0.6 alike within 200 m. Add: the same locality and an

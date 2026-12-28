@@ -7,7 +7,7 @@ using static ItsNearby.UnitTests.SearchTestKit;
 namespace ItsNearby.UnitTests;
 
 /// <summary>
-/// Signed cursors and search states (ST-032; 07 SR-5, API-01.4, SRCH-06.1): readable only as issued, for 30 minutes,
+/// Sealed cursors and search states (ST-032; 07 SR-5, API-01.4, SRCH-06.1): opened only as issued, for 30 minutes,
 /// and only for the search that issued them.
 /// </summary>
 public sealed class SearchTokensTests
@@ -70,21 +70,38 @@ public sealed class SearchTokensTests
     {
         // 07 SR-5: a client can't move its cursor past the guest cap or change the radius by editing it.
         var tokens = Tokens(clock);
-        var token = tokens.WriteCursor("hash", 5, Now, After, 20);
-        var parts = token.Split('.');
-        var body = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(parts[0]));
-        var edited = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(body.Replace("\"returnedCount\":20",
-            "\"returnedCount\":0", StringComparison.Ordinal)));
+        var sealedCursor = Base64Url.DecodeFromChars(tokens.WriteCursor("hash", 5, Now, After, 20));
 
-        Assert.Null(tokens.ReadCursor($"{edited}.{parts[1]}"));
-        Assert.Null(tokens.ReadCursor($"{parts[0]}.{parts[0]}"));
+        Assert.All(Enumerable.Range(0, sealedCursor.Length), position =>
+        {
+            var changed = sealedCursor.ToArray();
+            changed[position] ^= 1;
+            Assert.Null(tokens.ReadCursor(Base64Url.EncodeToString(changed)));
+        });
+        Assert.Null(tokens.ReadCursor(Base64Url.EncodeToString(sealedCursor.AsSpan(1))));
+    }
+
+    [Fact]
+    public void Nobody_reads_the_score_out_of_a_cursor_or_a_search_state()
+    {
+        // DEC-104 item 2: an exact score tells whether a shop is under a serious report, which nobody is told.
+        var tokens = Tokens(clock);
+        var cursor = tokens.WriteCursor("hash", 5, Now, After, 20);
+
+        foreach (var token in new[] { cursor, tokens.WriteState(Query with { Cursor = cursor }) })
+        {
+            var readable = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(token));
+            Assert.All(["score", "0.82", "hash", "ceiling"], part => Assert.DoesNotContain(part, readable));
+        }
+        Assert.NotEqual(cursor, tokens.WriteCursor("hash", 5, Now, After, 20));
     }
 
     [Theory]
     [InlineData("")]
-    [InlineData("no-separator")]
+    [InlineData("short")]
+    [InlineData("long-enough-to-hold-a-nonce-and-a-tag-but-sealed-by-nobody")]
     [InlineData("a.b.c")]
-    [InlineData("not*base64.also*not")]
+    [InlineData("not*base64")]
     public void Something_that_is_not_a_token_is_refused(string token)
     {
         var tokens = Tokens(clock);
@@ -103,7 +120,7 @@ public sealed class SearchTokensTests
     }
 
     [Fact]
-    public void A_token_signed_with_another_key_is_refused()
+    public void A_token_sealed_with_another_key_is_refused()
     {
         var other = Tokens(clock, Options(change => change.StateSigningKey = new string('k', 40)));
 

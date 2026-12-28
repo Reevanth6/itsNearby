@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
+using ItsNearby.Modules.Trust.Contracts;
 
 namespace ItsNearby.Modules.Search;
 
@@ -38,7 +40,15 @@ internal sealed record RankedResult(
 /// <summary>What ranking needs besides the documents: radius used, moment, what was searched, order.</summary>
 internal sealed record RankingContext(
     int RadiusKm, DateTimeOffset RankedAt, bool IsProductSearch, IReadOnlyList<ResultKind> ResultKinds,
-    SearchSort Sort, QueryVocabulary Vocabulary);
+    SearchSort Sort, QueryVocabulary Vocabulary)
+{
+    /// <summary>What is under a serious report (<see cref="ISeriousReports"/>), by branch or offer id.</summary>
+    public IReadOnlySet<Guid> SeriouslyReported { get; init; } = ImmutableHashSet<Guid>.Empty;
+
+    /// <summary>A report on a shop counts for its items too; one on an item, for that item alone.</summary>
+    public bool IsSeriouslyReported(SearchCandidate candidate) =>
+        SeriouslyReported.Contains(candidate.Id) || SeriouslyReported.Contains(candidate.BranchId);
+}
 
 /// <summary>
 /// Ranking (07 §4.5, 01 §3.3/§3.6, D002): each candidate gets its kind (the tier), its features and score, and a
@@ -92,7 +102,7 @@ internal sealed class SearchRanker(SearchOptions options)
     {
         var features = new RankingFeatures(
             Math.Clamp(candidate.MatchScore, 0, 1), GeoOf(candidate, context.RadiusKm),
-            FreshnessOf(candidate, context), TrustOf(candidate), QualityOf(candidate));
+            FreshnessOf(candidate, context), TrustOf(candidate, context), QualityOf(candidate));
         var score = features.ScoreWith(options.Weights);
         var position = new ResultPosition((int)kind, SortValueOf(candidate, context.Sort), score,
             candidate.DistanceKm ?? 0, candidate.BranchId, candidate.Id);
@@ -144,11 +154,18 @@ internal sealed class SearchRanker(SearchOptions options)
         });
     }
 
-    /// <summary>f_trust: verified, else managed, else an unmanaged listing (reports come with Trust).</summary>
-    private double TrustOf(SearchCandidate candidate) =>
-        candidate.IsVerifiedProvider ? options.Signals.VerifiedTrust
-        : candidate.ManagementStatus == SearchDocumentValues.Managed ? options.Signals.ManagedTrust
-        : options.Signals.UnmanagedTrust;
+    /// <summary>
+    /// f_trust: verified, else managed, else an unmanaged listing. A serious report takes a verified one down to
+    /// managed and no further (DEC-104 item 2): the listing stays, and nothing on its card changes.
+    /// </summary>
+    private double TrustOf(SearchCandidate candidate, RankingContext context)
+    {
+        var signals = options.Signals;
+        if (candidate.IsVerifiedProvider && !context.IsSeriouslyReported(candidate)) return signals.VerifiedTrust;
+        return candidate.IsVerifiedProvider || candidate.ManagementStatus == SearchDocumentValues.Managed
+            ? signals.ManagedTrust
+            : signals.UnmanagedTrust;
+    }
 
     /// <summary>f_quality: the Bayesian platform rating out of 5, and the document's quality score.</summary>
     private double QualityOf(SearchCandidate candidate)

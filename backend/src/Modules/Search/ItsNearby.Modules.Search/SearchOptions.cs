@@ -74,8 +74,9 @@ public sealed class SearchOptions
     public double InterpretationSampleRate { get; set; } = 0.05;
 
     /// <summary>
-    /// HMAC key for <c>nextCursor</c> and <c>searchStateId</c> (API-01.4, SRCH-06.1): a client can't move its cursor
-    /// past the guest cap (SRCH-X4) or change the radius it carries. A secret (ARC-08.2): at least 32 bytes.
+    /// The secret that <c>nextCursor</c> and <c>searchStateId</c> are sealed with (API-01.4, SRCH-06.1): a client can't
+    /// move its cursor past the guest cap (SRCH-X4), change the radius it carries, or read a result's score in it. A
+    /// secret (ARC-08.2): at least 32 bytes.
     /// </summary>
     public string StateSigningKey { get; set; } = "";
 

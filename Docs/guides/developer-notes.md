@@ -1087,6 +1087,9 @@ Remove a story's section once its items are done.
   device's id (`itsnearby.reportDeviceId`) and key (`GuestKeys.ReportKeysOf`) are used for nothing else. Don't reuse the ones of
   sign-in or grievances: a report could then be joined to a person's phone number.
 - **Staff routes about a business check `IBusinessParties`,** in the list, the count and the case itself (J10).
+- **Three people's open "suspicious or fraud" reports lower a shop or an item in the search** (ST-119, DEC-104), until staff
+  decide or 24 hours pass. The search asks `ISeriousReports` at each ranking, so nothing is stored on a document and nothing
+  is indexed again. Never add the fact to an answer, a log of the owner's or an event: only staff may know it.
 - **The room for the fixed call bar is on `main`,** not on the profile, as the report link comes after it (`profile.css`). Whatever
   is added last on those pages is checked against the bar by `offer-page.spec.ts` and `profile-offers.spec.ts`.
 - **On Android each purpose has its own device id** (`SecureDeviceId`, a key each): `itsnearby.deviceId` for signing in,
@@ -3954,8 +3957,9 @@ Remove a story's section once its items are done.
   locality, hours, open now and live status and turns on `openNow` and `liveStatus`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
   settings are gone.
-- `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
-  30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
+- `Search:StateSigningKey` (at least 32 bytes) seals cursors and `searchStateId`s for 30 minutes: AES-256-GCM, with a key
+  derived from it and the purpose bound in. Encrypted since ST-119, not only signed: a cursor holds a result's exact score,
+  which would tell that a listing is under serious report. `appsettings.Development.json` has a local value; outside Development the API refuses to start without
   a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
   production secret stores before ST-032 is deployed (ST-084). Changing the key ends every open search: clients get
   400 `invalid_cursor` and search again, and so do searches that reach replicas holding different keys during a
