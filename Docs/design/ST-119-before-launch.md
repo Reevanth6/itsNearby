@@ -69,6 +69,8 @@ How it is built (slice 2):
   branch ids for shops, offer ids for items. A report on a shop counts for its items; one on an item, for that item alone.
 - Nothing is stored on a search document, so no event, no indexing and no job is needed: it ends by itself when the time is up.
 - A later page asks for the moment of the first page, as its ranking does, so time running out moves nothing between pages.
+  A case that gets its third person, or is decided, between two pages counts at once: the listing can then come twice or be
+  missed, as with any document that changes while someone pages (07 SR-5). Accepted.
 - Index `ix_report_case_serious` (0084) holds the open frauds only. Measured with 2,400 of them among 50,000 other open cases:
   1.8 ms, and 84 ms without it. The limits on reports keep that number small (at most 100 frauds are taken an hour).
 - A page's cursor holds its last result's exact score, and was signed but readable: a shop could have compared its score with

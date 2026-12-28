@@ -74,7 +74,8 @@ developer got wrong, and the check that would have caught it.
   checked against that page. *(architect review, ST-040 slice 2, 2026-12-13)*
 - **A test name claims only what holds between requests.** Check: a test spanning two requests (pages, retries)
   names the condition under which they agree (the same moment, nothing changed between), unless the code pins the
-  moment. *(architect review, ST-040 slice 2, 2026-12-13)*
+  moment. A fake that is given the moment and ignores it shows only that it was asked. *(architect review, ST-040
+  slice 2, 2026-12-13; architect hook on ST-119 s2, 2026-12-28: reports of a fraud that changed between two pages)*
 - **A change to the search path is measured on the baseline's data before its PR, not only on smoke.** Check: for a
   change to `SearchSql`, a search index or a filter, run `perf/run.sh <scenario> --rates 10,20,40` on 5 lakh documents
   next to the scenario it extends, and compare Postgres CPU per request; a gap that grows with the candidates

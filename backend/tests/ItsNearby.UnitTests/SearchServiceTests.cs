@@ -454,9 +454,10 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
-    public async Task A_search_ranks_by_the_reports_of_the_moment_its_first_page_was_ranked()
+    public async Task A_later_page_asks_for_the_reports_of_the_moment_its_first_page_was_ranked()
     {
-        // DEC-104 item 2: a later page asks for the same moment, so a report whose time runs out moves nothing.
+        // DEC-104 item 2: so a case whose time runs out in between moves nothing. A case that becomes serious or is
+        // decided in between counts at once, as any document that changes between two pages does.
         store.Documents = [.. Offers(3).Select(offer => offer with { IsVerifiedProvider = true })];
         var first = await SearchAsync(Near() with { Limit = 1 });
         var reported = first.Result!.Results.Single().OfferId!.Value;
