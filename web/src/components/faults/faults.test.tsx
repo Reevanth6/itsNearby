@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Component, useLayoutEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AdminFault from "@/app/(console)/admin/error";
 import ConsoleFault from "@/app/(console)/error";
 import ProviderFault from "@/app/(console)/provider/error";
 import CustomerFault from "@/app/[locale]/error";
@@ -8,6 +9,8 @@ import GlobalFault from "@/app/global-error";
 import { BRAND_NAME } from "@/lib/brand";
 import { startReporting, stopReporting } from "@/lib/faults/report";
 import { forgetSteps, stepsNow } from "@/lib/faults/steps";
+import { signedIn } from "@/test/consents";
+import { startAs } from "@/test/session-store";
 import { FaultWatch } from "./FaultWatch";
 
 // ST-088 design §4 (DEC-080; WCAG 2.4.2, 2.4.3): what a person sees in place of a page that failed,
@@ -25,7 +28,7 @@ vi.mock("next/navigation", () => ({
 }));
 const provider = vi.hoisted(() => ({ locale: "en" }));
 vi.mock("@/components/provider/ProviderLocale", () => ({ useProviderLocale: () => provider }));
-vi.mock("@/lib/auth", () => ({ currentAccessToken: () => null }));
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
 
 const fetchMock = vi.fn<typeof fetch>();
 const reported = () =>
@@ -171,15 +174,27 @@ describe("a console page that failed", () => {
     ["kn", "ನೀವು ಉಳಿಸದ ಬದಲಾವಣೆಗಳು ಕಳೆದುಹೋಗಿರಬಹುದು."],
   ])("a provider's says so in the language of these pages: %s", (locale, unsaved) => {
     provider.locale = locale;
+    startAs(signedIn("owner-1"));
     render(<ProviderFault error={ours()} reset={vi.fn()} />);
     expect(screen.getByText(unsaved)).toBeVisible();
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/provider");
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("link")).toHaveAttribute("href", "/provider");
+    // "home" may lead straight back here: the person can still sign out (BUG-063).
+    const header = within(screen.getByRole("banner"));
+    const account = locale === "kn" ? "ಖಾತೆ" : "Account";
+    expect(header.getByRole("button", { name: account })).toBeVisible();
+  });
+
+  it("a staff page's goes back to the staff's home, beside the menu its layout keeps", () => {
+    render(<AdminFault error={ours()} reset={vi.fn()} />);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/admin");
+    expect(screen.getByText("Changes you hadn't saved may be lost.")).toBeVisible();
   });
 
   it.each([
     ["/provider/b/1", "/provider"],
     ["/admin/users", "/admin"],
-  ])("%s goes back to %s and warns of unsaved changes", (pathname, home) => {
+  ])("the frame around %s goes back to %s and warns of unsaved changes", (pathname, home) => {
     route.pathname = pathname;
     render(<ConsoleFault error={ours()} reset={vi.fn()} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", home);

@@ -1,15 +1,20 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminLayout from "@/app/(console)/admin/layout";
 import AdminHome from "@/app/(console)/admin/page";
+import { signedIn } from "@/test/consents";
+import { startAs } from "@/test/session-store";
 import { SlaState } from "./SlaState";
 import { STAFF_PAGES } from "./staff-pages";
 
 // ST-097 slice 6 (OPS-01): the staff console's menu, its home and an SLA's state.
 const nav = vi.hoisted(() => ({ path: "/admin" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
+
+beforeEach(() => startAs(signedIn("staff-1")));
 
 function show(path: string) {
   nav.path = path;

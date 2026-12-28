@@ -17,7 +17,8 @@ be better. The step names (`w04-10`) are the pictures in the [journey pages](REA
    UX-02). Both passed the app's tests. **Fixed on 28 December 2026.**
 2. **Seven web forms have no layout** (UX-03): labels touch their boxes, edges don't line up, and two run off
    a phone's screen. The public complaint form is one of them. The product form shows how they should look.
-3. **An owner or a staff member can't sign out**, and nothing says who is signed in (UX-05).
+3. **An owner or a staff member can't sign out**, and nothing says who is signed in (UX-05). **Fixed on 28
+   December 2026.**
 4. **The search results tell almost every customer "few matches nearby"** (UX-18), and a closed shop can say
    "Available now" in the same box as "Closed now" (UX-22). Both make honest data look wrong.
 5. **A new owner isn't led to the next step.** The overview says "Nothing needs your attention" while
@@ -139,7 +140,7 @@ for all of them.
 line at each field, gone when the field is right.
 
 <a id="ux-05"></a>
-### UX-05 · Major · No sign-out, and no name, for owners and staff · BUG-063
+### UX-05 · Major · No sign-out, and no name, for owners and staff · BUG-063 · fixed on 28 December 2026
 
 Every picture of W-02 to W-06 and W-08. The owner's header has the logo, the business and "Your role:
 Owner"; the staff console has its menu. Neither has an account menu, a sign-out, the number that is signed
@@ -543,7 +544,7 @@ under it says "JP Nagar…: Published" with a Suspend button.
 1. BUG-047 and BUG-048, then take the Android pictures again without the two corrections. **Done on 28 December
    2026.**
 2. One field and one way of showing errors for every form (UX-03, UX-04), and an account menu for owners and
-   staff (UX-05).
+   staff (UX-05, **done on 28 December 2026**).
 3. The first week of an owner: a checklist on the overview, the right main buttons, the branch page in tabs
    (UX-34, UX-06, UX-35), and the right words for a PG, a service and a rental (UX-40).
 4. The customer's trust: "few matches nearby" (UX-18), closed and available (UX-22), the footer with the
