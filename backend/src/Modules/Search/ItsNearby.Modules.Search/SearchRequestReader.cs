@@ -103,8 +103,9 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
     }
 
     /// <summary>
-    /// The home's "Nearby" (API-20.5) as a search: verified businesses around the origin, checked as any other. Never
-    /// signed in: its cards show no phone number, so every caller gets the same answer.
+    /// The home's "Nearby" (API-20.5) as a search: verified businesses around the origin, checked as any other, in one
+    /// radius that never widens (DEC-104). Never signed in: its cards show no phone number, so every caller gets the
+    /// same answer.
     /// </summary>
     public Result<SearchQuery> ReadNearby(HomeParameters parameters)
     {
@@ -122,7 +123,8 @@ internal sealed class SearchRequestReader(SearchOptions options, SearchTokens to
             {
                 IsNearby = true,
                 Limit = options.Nearby.MaxItems,
-                RadiusKm = options.Nearby.RadiusKm
+                RadiusKm = options.Nearby.RadiusKm,
+                AutoExpand = false
             })
             : request;
     }

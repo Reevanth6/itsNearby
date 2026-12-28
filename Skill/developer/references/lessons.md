@@ -1846,3 +1846,8 @@ developer got wrong, and the check that would have caught it.
 - **When a component is given what it used to read itself, the reading's tests move to its new owner.** Check: for each hook
   or call a diff moves up, a test renders the component that now makes it, on the server too. *(ST-119 s4a, 2026-12-28: the
   chip's server render no longer read the place kept on the device, and the home that now does had no test)*
+- **What a method promises, it sets itself.** Check: for each "never" in a method's or an option's comment, that method assigns the
+  value and a test reads it from the method's own result, not only from an answer further on. *(architect hook on ST-119 s4a,
+  2026-12-29: "Nearby" never widens its radius, but left `AutoExpand` at the search's default)*
+- **State set for one call and reset on the next line says why the call has read it by then.** Check: at each set, call, reset, a
+  comment names what makes the call synchronous. *(same review: "Use my location instead" and `requestSubmit`)*

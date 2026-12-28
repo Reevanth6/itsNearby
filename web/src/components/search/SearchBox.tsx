@@ -152,6 +152,7 @@ export function SearchBox({
 
   function searchFromMyLocation() {
     flushSync(() => setIsPlaceOff(true));
+    // The submit handlers read the form's fields before this returns, so the choice is for this search alone.
     formRef.current?.requestSubmit();
     setIsPlaceOff(false);
   }

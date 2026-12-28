@@ -28,6 +28,7 @@ public sealed class HomeNearbyTests
         Assert.Equal(
             (TestVocabulary.HsrLayout, "kn", 4, 7),
             (query.LocalityId, query.Lang, query.Limit, query.RadiusKm));
+        Assert.False(query.AutoExpand);
         Assert.True(query.Filters.VerifiedOnly);
         Assert.Equal([ResultKind.Provider], query.Filters.ResultKinds);
         Assert.Equal(("", null), (query.Q, query.Filters.CategoryId));
