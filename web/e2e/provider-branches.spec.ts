@@ -1,4 +1,4 @@
-import { ScriptedApi, signedIn, type Call } from "./scripted-api";
+import { ScriptedApi, signedIn, SITE, type Call } from "./scripted-api";
 import { expect, test, type BrowserContext } from "./watched";
 
 // ST-053 slices c1, c2 (design §33.5): the branch list at a phone's width, "Add branch" from a
@@ -133,7 +133,7 @@ test("AC-c2: an owner adds a shop from the phone's GPS, asked for only on the ta
   context,
 }) => {
   const api = await signedInOwner(context);
-  await context.grantPermissions(["geolocation"], { origin: "http://localhost:3100" });
+  await context.grantPermissions(["geolocation"], { origin: SITE });
   await context.setGeolocation(SHOP);
   const page = await context.newPage();
   const consoleLines: string[] = [];

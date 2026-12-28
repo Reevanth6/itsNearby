@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import type { CategoryDetail } from "@/lib/api";
 import { profilePath } from "@/lib/branch-path";
 import {
+  CATEGORY_PAGE_LIMIT,
   getCategoryAreas,
   getCategoryBySlug,
   getCategoryListing,
   getLocalityBySlug,
+  MAX_CATEGORY_PAGES,
   pairCount,
   type CategoryArea,
+  type CategoryListing,
   type ListingOrigin,
   type PageLocality,
 } from "@/lib/category-page-api";
@@ -39,27 +43,62 @@ export type CategoryPage =
       locale: Locale;
       category: CategoryDetail;
       locality: PageLocality | null;
+      /** This page's places, and those of every page read (`listing`). */
       places: ResultCard[];
+      listing: CategoryListing;
+      /** From 1; a further page is `?page=2` (02 §7). */
+      pageNumber: number;
       /** The city page's counted areas, linking to their pages (DEC-043); none on a pair page. */
       areas: CategoryArea[];
       isIndexable: boolean;
-      /** Below the locale: "/c/plumbing" or "/c/plumbing/jayanagar". */
+      /** The first page, below the locale: "/c/plumbing" or "/c/plumbing/jayanagar". */
+      firstPath: string;
+      /** This page: `firstPath`, with "?page=2" on a further one. */
       path: string;
     }
   | { status: "unavailable"; locale: Locale; path: string };
 
+const NOTHING_LISTED: CategoryListing = { places: [], hasMore: false };
+
+/** The path of a page of the list: the first has no `?page=`, so each page has one address. */
+export function pagePath(firstPath: string, pageNumber: number): string {
+  return pageNumber === 1 ? firstPath : `${firstPath}?page=${pageNumber}`;
+}
+
+/** A category page's query, as Next.js reads it: a name given twice is a list. */
+export type PageQuery = { page?: string | string[] };
+
+/** The query's `page`; one given twice names no page, as "2,3" does. */
+export function pageParamOf({ page }: PageQuery): string | undefined {
+  return Array.isArray(page) ? page.join(",") : page;
+}
+
+/** The number `?page=` names, 1 without it; notFound for what no page has (02 §7). */
+function pageNumberOf(pageParam: string | undefined): number {
+  if (pageParam === undefined || pageParam === "1") return 1;
+  const isPageNumber = /^[1-9]\d?$/.test(pageParam) && Number(pageParam) <= MAX_CATEGORY_PAGES;
+  if (!isPageNumber) notFound();
+  return Number(pageParam);
+}
+
 /**
- * The page a URL names: notFound for a locale that isn't served, a segment that isn't a slug, or
- * a category or locality the API doesn't show; unavailable when the API can't answer.
+ * The page a URL names: notFound for a locale that isn't served, a segment that isn't a slug, a
+ * category or locality the API doesn't show, or a `?page=` past the last place; unavailable when
+ * the API can't answer. Read once a request: the page and its metadata ask for the same.
  */
-export async function categoryPageOf(
+export const categoryPageOf = cache(readCategoryPage);
+
+async function readCategoryPage(
   locale: string,
   categorySlug: string,
   localitySlug?: string,
+  pageParam?: string,
 ): Promise<CategoryPage> {
   if (!isLocale(locale) || !isSlug(categorySlug)) notFound();
   if (localitySlug !== undefined && !isSlug(localitySlug)) notFound();
-  const path = localitySlug ? `/c/${categorySlug}/${localitySlug}` : `/c/${categorySlug}`;
+  const pageNumber = pageNumberOf(pageParam);
+  const firstPath = localitySlug ? `/c/${categorySlug}/${localitySlug}` : `/c/${categorySlug}`;
+  const path = pagePath(firstPath, pageNumber);
   const unavailable = { status: "unavailable", locale, path } as const;
 
   const [category, locality] = await Promise.all([
@@ -69,31 +108,63 @@ export async function categoryPageOf(
   if (category.status === "notFound" || locality?.status === "notFound") notFound();
   if (category.status === "unavailable" || locality?.status === "unavailable") return unavailable;
 
-  const found = { status: "found", locale, category: category.value, path } as const;
-  if (locality === null) {
-    const [places, areas] = await Promise.all([
-      getCategoryListing(category.value.id, locale, { kind: "city" }),
-      getCategoryAreas(category.value.slug, locale),
-    ]);
-    if (places.status !== "found") return unavailable;
-    // Without its areas the page still shows its places (design §15).
-    const shownAreas = areas.status === "found" ? areas.value.slice(0, CITY_PAGE_AREA_LIMIT) : [];
-    // Indexed with 3 places, or with an area (each counted one has 3), as the sitemap lists it.
-    const isIndexable = places.value.length >= MIN_INDEXED_PLACES || shownAreas.length > 0;
-    return { ...found, locality: null, places: places.value, areas: shownAreas, isIndexable };
-  }
+  const listed =
+    locality === null
+      ? await listCity(category.value, locale, pageNumber)
+      : await listPair(category.value, locality.value, locale, pageNumber);
+  if (listed === null) return unavailable;
+  const places = listed.listing.places.slice(
+    (pageNumber - 1) * CATEGORY_PAGE_LIMIT,
+    pageNumber * CATEGORY_PAGE_LIMIT,
+  );
+  if (pageNumber > 1 && places.length === 0) notFound();
+  const address = { locale, category: category.value, pageNumber, firstPath, path };
+  return { status: "found", ...address, ...listed, places };
+}
+
+/** What a category lists around one origin. */
+type Listed = Pick<
+  Extract<CategoryPage, { status: "found" }>,
+  "locality" | "listing" | "areas" | "isIndexable"
+>;
+
+/** The whole city's places and its counted areas; null when the search can't answer. */
+async function listCity(
+  category: CategoryDetail,
+  locale: Locale,
+  pageNumber: number,
+): Promise<Listed | null> {
+  const [listing, areas] = await Promise.all([
+    getCategoryListing(category.id, locale, { kind: "city" }, pageNumber),
+    getCategoryAreas(category.slug, locale),
+  ]);
+  if (listing.status !== "found") return null;
+  // Without its areas the page still shows its places (design §15).
+  const shownAreas = areas.status === "found" ? areas.value.slice(0, CITY_PAGE_AREA_LIMIT) : [];
+  // Indexed with 3 places, or with an area (each counted one has 3), as the sitemap lists it.
+  const isIndexable = listing.value.places.length >= MIN_INDEXED_PLACES || shownAreas.length > 0;
+  return { locality: null, listing: listing.value, areas: shownAreas, isIndexable };
+}
+
+/** The places near a locality, searched for a counted pair only; null when the API can't answer. */
+async function listPair(
+  category: CategoryDetail,
+  locality: PageLocality,
+  locale: Locale,
+  pageNumber: number,
+): Promise<Listed | null> {
   // A pair the daily table hasn't counted runs no search (architect review §11: 1.2 million URLs).
-  const counted = await pairCount(category.value.slug, locality.value.slug, locale);
-  if (counted.status !== "found") return unavailable;
+  const counted = await pairCount(category.slug, locality.slug, locale);
+  if (counted.status !== "found") return null;
   if (counted.value === null) {
-    return { ...found, locality: locality.value, places: [], areas: [], isIndexable: false };
+    return { locality, listing: NOTHING_LISTED, areas: [], isIndexable: false };
   }
-  const origin: ListingOrigin = { kind: "locality", localityId: locality.value.id };
-  const places = await getCategoryListing(category.value.id, locale, origin);
-  if (places.status !== "found") return unavailable;
+  const origin: ListingOrigin = { kind: "locality", localityId: locality.id };
+  const listing = await getCategoryListing(category.id, locale, origin, pageNumber);
+  if (listing.status !== "found") return null;
   // Counted, and still 3 places on the page: the table may be a day old (02 §4.2).
-  const isIndexable = places.value.length >= MIN_INDEXED_PLACES;
-  return { ...found, locality: locality.value, places: places.value, areas: [], isIndexable };
+  const isIndexable = listing.value.places.length >= MIN_INDEXED_PLACES;
+  return { locality, listing: listing.value, areas: [], isIndexable };
 }
 
 /** "Plumbing in Bengaluru", or "Plumbing near Jayanagar, Bengaluru". */
@@ -112,7 +183,12 @@ export function categoryPageTitle(
 
 export function categoryPageMetadata(page: CategoryPage): Metadata {
   if (page.status === "unavailable") return { robots: { index: false, follow: true } };
-  const title = categoryPageTitle(page.locale, page.category, page.locality);
+  const listTitle = categoryPageTitle(page.locale, page.category, page.locality);
+  // A further page says its number, so that no two pages share a title.
+  const title =
+    page.pageNumber === 1
+      ? listTitle
+      : format(t(page.locale, "category.pagedTitle"), { title: listTitle, page: page.pageNumber });
   return {
     metadataBase: siteUrl(),
     title: `${title} | ${BRAND_NAME}`,
@@ -124,12 +200,18 @@ export function categoryPageMetadata(page: CategoryPage): Metadata {
 }
 
 /**
- * "12 places · updated 2 days ago", from the newest price or stock confirmation on the page; the
- * count alone when none has one (a service has no stock or a quote no date). Null with no places.
+ * "12 places · updated 2 days ago", from the newest price or stock confirmation among the places
+ * read; the count alone when none has one (a service has no stock or a quote no date), and
+ * "50+ places" when the search holds more than were read. Null with no places.
  */
-export function placesSummary(locale: Locale, places: ResultCard[], now: number): string | null {
+export function placesSummary(
+  locale: Locale,
+  { places, hasMore }: CategoryListing,
+  now: number,
+): string | null {
   if (places.length === 0) return null;
   const count = places.length;
+  const amount = hasMore ? "More" : count === 1 ? "One" : "Other";
   const newest = Math.max(
     ...places
       .flatMap((place) => [place.price?.confirmedAt, place.stock?.confirmedAt])
@@ -137,24 +219,34 @@ export function placesSummary(locale: Locale, places: ResultCard[], now: number)
       .filter((at) => !Number.isNaN(at)),
   );
   if (newest === -Infinity) {
-    return format(t(locale, count === 1 ? "category.countOne" : "category.countOther"), { count });
+    return format(t(locale, `category.count${amount}`), { count });
   }
   const when = relativeTime(locale, newest, now);
-  return format(t(locale, count === 1 ? "category.summaryOne" : "category.summaryOther"), {
-    count,
-    when,
-  });
+  return format(t(locale, `category.summary${amount}`), { count, when });
 }
 
-/** schema.org ItemList of the places, each by its profile URL (02 §4.2); no location. */
-export function itemListJsonLd(locale: Locale, title: string, places: ResultCard[]): object {
+/** The rank of a page's first place in the whole list, from 1. */
+export function firstRankOf(pageNumber: number): number {
+  return (pageNumber - 1) * CATEGORY_PAGE_LIMIT + 1;
+}
+
+/**
+ * schema.org ItemList of the page's places, each by its profile URL (02 §4.2), numbered from
+ * `firstRank` as in the whole list; no location.
+ */
+export function itemListJsonLd(
+  locale: Locale,
+  title: string,
+  places: ResultCard[],
+  firstRank: number,
+): object {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: title,
     itemListElement: places.map((place, index) => ({
       "@type": "ListItem",
-      position: index + 1,
+      position: firstRank + index,
       name: place.name,
       url: absoluteUrl(profilePath(locale, place.branchId, place.slug)),
     })),

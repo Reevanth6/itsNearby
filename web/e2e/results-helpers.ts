@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { SITE } from "./addresses";
 
 // What the journeys of the results page share: a scripted API, as the browser calls it, visitors
 // with a place chosen earlier, and the cards.
@@ -48,7 +49,7 @@ export async function scriptApi(page: Page, script: Script = {}) {
   const asked: URL[] = [];
   await page.route(`${API}/**`, async (route) => {
     const url = new URL(route.request().url());
-    const headers = { "Access-Control-Allow-Origin": "http://localhost:3100" };
+    const headers = { "Access-Control-Allow-Origin": SITE };
     if (url.pathname === "/v1/geocode/approximate-area") {
       return route.fulfill({ json: { locality: area, attribution: null }, headers });
     }

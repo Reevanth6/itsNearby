@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
-import { searchPageOf } from "@/lib/search-answer";
+import { searchPageOf, type ResultCard } from "@/lib/search-answer";
 import { expectNotFound } from "@/test/expect-not-found";
-import { offerCard, providerCard, searchAnswer } from "@/test/search";
+import { offerCard, providerCard, providerCards, searchAnswer } from "@/test/search";
 import CategoryLocalityPage, { generateMetadata as pairMetadata } from "./[localitySlug]/page";
 import CategoryCityPage, { generateMetadata as cityMetadata } from "./page";
 
@@ -15,7 +15,10 @@ const api = vi.hoisted(() => ({
   pairCount: vi.fn(),
   getCategoryListing: vi.fn(),
 }));
-vi.mock("@/lib/category-page-api", () => api);
+vi.mock("@/lib/category-page-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/category-page-api")>()),
+  ...api,
+}));
 
 const plumbing = { id: "cat-1", slug: "plumbing", name: "Plumbing", ancestors: [] };
 const jayanagar = { id: "loc-1", name: "Jayanagar", slug: "jayanagar" };
@@ -26,11 +29,19 @@ const places = searchPageOf(
   ]),
 )!.cards.map((card) => ({ ...card, contact: null }));
 
-const cityParams = (locale = "en") => ({
-  params: Promise.resolve({ locale, categorySlug: "plumbing" }),
+const manyPlaces = (count: number) => searchPageOf(searchAnswer(providerCards(count)))!.cards;
+const listed = (cards: ResultCard[], hasMore = false) => ({
+  status: "found",
+  value: { places: cards, hasMore },
 });
-const pairParams = (locale = "en") => ({
+
+const cityParams = (locale = "en", page?: string | string[]) => ({
+  params: Promise.resolve({ locale, categorySlug: "plumbing" }),
+  searchParams: Promise.resolve({ page }),
+});
+const pairParams = (locale = "en", page?: string) => ({
   params: Promise.resolve({ locale, categorySlug: "plumbing", localitySlug: "jayanagar" }),
+  searchParams: Promise.resolve({ page }),
 });
 
 beforeEach(() => {
@@ -38,7 +49,7 @@ beforeEach(() => {
   api.getLocalityBySlug.mockReset().mockResolvedValue({ status: "found", value: jayanagar });
   api.getCategoryAreas.mockReset().mockResolvedValue({ status: "found", value: [] });
   api.pairCount.mockReset().mockResolvedValue({ status: "found", value: 4 });
-  api.getCategoryListing.mockReset().mockResolvedValue({ status: "found", value: places });
+  api.getCategoryListing.mockReset().mockResolvedValue(listed(places));
   vi.stubEnv("WEB_SITE_URL", "https://www.example.com");
 });
 
@@ -90,7 +101,8 @@ describe("the city page (SCR-WC-03)", () => {
     render(await CategoryCityPage(cityParams()));
 
     expect(screen.queryByRole("heading", { level: 2, name: /by area/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    // The questions' region is the only one.
+    expect(screen.getAllByRole("region")).toHaveLength(1);
   });
 
   it("writes an ItemList that a provider's name can't close (S-4)", async () => {
@@ -128,6 +140,102 @@ describe("the city page (SCR-WC-03)", () => {
   });
 });
 
+describe("a category's further pages (02 §7, ST-119 slice 6)", () => {
+  const pager = () => screen.getByRole("navigation", { name: "Pages" });
+  const pagerLinks = () =>
+    within(pager())
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("rel"), link.getAttribute("href")]);
+
+  it("links the first page to the second", async () => {
+    api.getCategoryListing.mockResolvedValue(listed(manyPlaces(45)));
+
+    render(await CategoryCityPage(cityParams()));
+
+    expect(within(pager()).getByText("Page 1")).toBeVisible();
+    expect(pagerLinks()).toEqual([["Next ›", "next", "/en/c/plumbing?page=2"]]);
+    expect(screen.getByText("45 places")).toBeInTheDocument();
+  });
+
+  it("shows page 2 with its places, numbered on, and a way back and on", async () => {
+    api.getCategoryListing.mockResolvedValue(listed(manyPlaces(45)));
+
+    const { container } = render(await CategoryCityPage(cityParams("en", "2")));
+
+    const titles = within(container.querySelector<HTMLElement>("ul.results")!).getAllByRole("link");
+    expect(titles).toHaveLength(20);
+    expect(titles[0]).toHaveTextContent("Place 21");
+    expect(pagerLinks()).toEqual([
+      ["‹ Previous", "prev", "/en/c/plumbing"],
+      ["Next ›", "next", "/en/c/plumbing?page=3"],
+    ]);
+    // The arrows are for the eye: the links are named by their words alone.
+    expect(within(pager()).getByRole("link", { name: "Previous" })).toBeInTheDocument();
+    expect(within(pager()).getByRole("link", { name: "Next" })).toBeInTheDocument();
+    const script = container.querySelector('script[type="application/ld+json"]')!;
+    expect(JSON.parse(script.innerHTML).itemListElement[0]).toMatchObject({
+      position: 21,
+      name: "Place 21",
+    });
+    expect(await cityMetadata(cityParams("en", "2"))).toMatchObject({
+      alternates: { canonical: "/en/c/plumbing?page=2" },
+    });
+  });
+
+  it("ends at the last page, near a locality too", async () => {
+    api.getCategoryListing.mockResolvedValue(listed(manyPlaces(45)));
+
+    render(await CategoryLocalityPage(pairParams("en", "3")));
+
+    expect(within(pager()).getByText("Page 3")).toBeVisible();
+    expect(pagerLinks()).toEqual([["‹ Previous", "prev", "/en/c/plumbing/jayanagar?page=2"]]);
+    expect(await pairMetadata(pairParams("en", "3"))).toMatchObject({
+      alternates: { canonical: "/en/c/plumbing/jayanagar?page=3" },
+    });
+  });
+
+  it("has no way to other pages when all the places are on one", async () => {
+    api.getCategoryListing.mockResolvedValue(listed(manyPlaces(20)));
+
+    render(await CategoryCityPage(cityParams()));
+
+    expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument();
+  });
+
+  it("is not found for a page given twice", async () => {
+    api.getCategoryListing.mockResolvedValue(listed(manyPlaces(45)));
+
+    await expectNotFound(CategoryCityPage(cityParams("en", ["2", "3"])));
+  });
+});
+
+describe("the questions (02 §7, ST-119 slice 6)", () => {
+  it("answers four under the places, the first two open", async () => {
+    render(await CategoryCityPage(cityParams()));
+
+    const section = screen.getByRole("region", { name: "Good to know" });
+    const questions = [...section.querySelectorAll("details")];
+    expect(
+      questions.map((details) => [details.querySelector("summary")!.textContent, details.open]),
+    ).toEqual([
+      ["What does “Verified business” mean?", true],
+      ["Can a business pay to come first?", true],
+      [`Does ${BRAND_NAME} charge me?`, false],
+      ["Are these prices final?", false],
+    ]);
+    expect(section).toHaveTextContent("Payment never changes it.");
+    expect(section).toHaveTextContent(`${BRAND_NAME} takes no payment and no booking.`);
+  });
+
+  it("asks nothing where no place is listed", async () => {
+    api.getCategoryListing.mockResolvedValue(listed([]));
+
+    render(await CategoryCityPage(cityParams()));
+
+    expect(screen.queryByRole("region", { name: "Good to know" })).not.toBeInTheDocument();
+  });
+});
+
 describe("the pair page (SCR-WC-04)", () => {
   it("lists the pair's places under its title", async () => {
     render(await CategoryLocalityPage(pairParams()));
@@ -159,7 +267,7 @@ describe("the pair page (SCR-WC-04)", () => {
   });
 
   it("says no places on a city page without any, with no link to itself", async () => {
-    api.getCategoryListing.mockResolvedValue({ status: "found", value: [] });
+    api.getCategoryListing.mockResolvedValue(listed([]));
 
     render(await CategoryCityPage(cityParams()));
 

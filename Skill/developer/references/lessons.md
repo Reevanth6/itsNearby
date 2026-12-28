@@ -95,6 +95,10 @@ developer got wrong, and the check that would have caught it.
 - **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
   checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
   *(BUG-004, 2026-12-12)*
+- **Browser tests run against the build of their own folder.** Check: when anything else on the computer may run them,
+  set `E2E_PORT` and `E2E_STUB_API_PORT`; a failure on a page the change didn't touch, or a refused connection halfway,
+  means asking whose server answered before reading the code. *(ST-119 slice 6, 2026-12-28: the run took another
+  folder's server on port 3100, and lost it when that run ended)*
 - **A holder may not dispose what it holds: a wrapper its parts, a framework what you give it.** Check: for each
   limiter, timer or client built from parts or handed to another object (a chained limiter, a decorator,
   `RateLimiterOptions.GlobalLimiter`), read whether the holder disposes it, and if not, who does. Enforced by:

@@ -1,13 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
+import { HAS_OWN_PORTS, SITE, SITE_PORT, STUB_API, STUB_API_PORT } from "./e2e/addresses";
 
 // End-to-end tests against a production build (tester skill: web desktop and mobile widths).
 // The web server reads from e2e/stub-api.mjs, which answers only the ST-042 guest reads (profile,
 // category and sitemap pages) from fixtures and 503 for anything else, so other pages render their
 // "couldn't load" states. A local API on 5080 (the compose stack) can't change them (BUG-017); the
 // browser's calls to 5080 are scripted per test.
-const port = 3100;
-const stubApiPort = 5999;
-const stubApi = `http://127.0.0.1:${stubApiPort}`;
+const reuseExistingServer = !process.env.CI && !HAS_OWN_PORTS;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,7 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: SITE,
     trace: "retain-on-failure",
   },
   projects: [
@@ -26,21 +25,21 @@ export default defineConfig({
   webServer: [
     {
       command: "node e2e/stub-api.mjs",
-      env: { STUB_API_PORT: String(stubApiPort) },
-      url: `${stubApi}/health`,
-      reuseExistingServer: !process.env.CI,
+      env: { STUB_API_PORT: String(STUB_API_PORT) },
+      url: `${STUB_API}/health`,
+      reuseExistingServer,
     },
     {
-      command: `pnpm exec next start -p ${port}`,
+      command: `pnpm exec next start -p ${SITE_PORT}`,
       env: {
-        WEB_SERVER_API_BASE_URL: stubApi,
-        OTEL_EXPORTER_OTLP_ENDPOINT: stubApi,
+        WEB_SERVER_API_BASE_URL: STUB_API,
+        OTEL_EXPORTER_OTLP_ENDPOINT: STUB_API,
         // The QR standee is on here (ST-098); the site keeps its local default address.
         WEB_QR_STANDEE: "on",
         WEB_SITE_URL: "http://localhost:3000",
       },
-      url: `http://localhost:${port}/en`,
-      reuseExistingServer: !process.env.CI,
+      url: `${SITE}/en`,
+      reuseExistingServer,
       timeout: 120_000,
     },
   ],

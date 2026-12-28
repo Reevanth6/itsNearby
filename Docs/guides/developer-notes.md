@@ -928,6 +928,10 @@ scan, 2026-12-26)
   scripts that no longer exist: nothing on it responds, and most browser tests fail on pages nobody changed.
 - Playwright reuses a server already on port 3100 when run locally, so check that none is left, delete `web/.next`
   and build again.
+- When other work on the same computer runs browser tests too, give your run its own ports:
+  `E2E_PORT=3190 E2E_STUB_API_PORT=5990 pnpm e2e`. It then starts its own servers, and fails if a port is taken. On
+  the shared port a run tests the other folder's build, and loses its server when that run ends (ST-119 slice 6,
+  2026-12-28: 35 failures, none of them the change's). The addresses are in `web/e2e/addresses.ts`.
 
 **The launch catalog's conventions** (ST-023, DEC-012)
 - Ids are `0193b000-0000-7000-8000-<number, 12 digits>`. A number is the 08 §3 section × 1000 + a running number
@@ -2969,8 +2973,10 @@ Remove a story's section once its items are done.
   in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
   places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
   is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
-  it shows at least 3 places or lists an area (DEC-043). First page only (20), first-party only, one card per
-  branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
+  it shows at least 3 places or lists an area (DEC-043). First-party only, one card per branch; an offer card keeps
+  its offer's title. 20 places a page, with `?page=2` to `?page=10` for the rest (ST-119 slice 6): the first page asks
+  the search once, a further one reads up to 4 answers (`guestReadPages`), so the two can be up to 5 minutes apart and
+  a place may move between them. The cards have no Call or Directions here: the page is the cached
   guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
   goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
   only for the sitemap.
@@ -3000,8 +3006,7 @@ Remove a story's section once its items are done.
   it (DEC-043: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
   read the pairs by category or page through them. Check the count in the sitemap job's logs.
 - **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
-  search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
-  `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
+  search from the city centre at 50 km gives a fair first 20.
 - **Sitemap (`/sitemap.xml` index, `/sitemaps/{n}.xml` parts, `/robots.txt`):** route handlers, not Next's
   `generateSitemaps`, which in production asks for its parts at build time and so would call the API during `next
   build` (CI has none). The entries aren't cached as one item (Next refuses items over 2 MB, about 20 000 branches):

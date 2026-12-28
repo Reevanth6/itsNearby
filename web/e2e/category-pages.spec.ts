@@ -54,6 +54,54 @@ test("the pair page names the locality, in Kannada too", async ({ page }) => {
   );
 });
 
+test("a category of 60 shops has three pages, each its own address (ST-119)", async ({ page }) => {
+  await page.goto("/en/c/electricians");
+
+  const shops = page.locator("ul.results > li");
+  const pager = page.getByRole("navigation", { name: "Pages" });
+  await expect(shops).toHaveCount(20);
+  await expect(page.getByText("50+ places")).toBeVisible();
+  await expect(pager.getByRole("link", { name: "Previous" })).toHaveCount(0);
+  await pager.getByRole("link", { name: "Next" }).click();
+
+  await expect(page).toHaveURL("/en/c/electricians?page=2");
+  await expect(pager).toContainText("Page 2");
+  await expect(shops).toHaveCount(20);
+  await expect(shops.first()).toContainText("Electric Works 21");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    /\/en\/c\/electricians\?page=2$/,
+  );
+  await pager.getByRole("link", { name: "Next" }).click();
+
+  await expect(page).toHaveURL("/en/c/electricians?page=3");
+  await expect(shops.last()).toContainText("Electric Works 60");
+  await expect(page.getByText("60 places")).toBeVisible();
+  await expect(pager.getByRole("link", { name: "Next" })).toHaveCount(0);
+  await pager.getByRole("link", { name: "Previous" }).click();
+  await expect(shops.first()).toContainText("Electric Works 21");
+  await pager.getByRole("link", { name: "Previous" }).click();
+
+  await expect(page).toHaveURL("/en/c/electricians");
+  await expect(shops.first()).toContainText("Electric Works 1");
+});
+
+test("a page past the last place is a 404", async ({ page }) => {
+  for (const path of ["/en/c/electricians?page=4", "/en/c/plumbers?page=2"]) {
+    expect((await page.goto(path))?.status(), path).toBe(404);
+  }
+});
+
+test("the questions open and close", async ({ page }) => {
+  await page.goto("/en/c/plumbers");
+
+  const answer = page.getByText("No. You call or visit the business");
+  await expect(page.getByText("Payment never changes it.")).toBeVisible();
+  await expect(answer).toBeHidden();
+  await page.getByText("Does PeekNear charge me?").click();
+  await expect(answer).toBeVisible();
+});
+
 test("an unknown category is a 404", async ({ page }) => {
   const response = await page.goto("/en/c/no-such-category");
 

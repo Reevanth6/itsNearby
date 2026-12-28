@@ -311,7 +311,29 @@ function plumberCards() {
   ];
 }
 
+/** ST-119 slice 6: a category of 60 shops, which the search answers 50 at a time. */
+const electricians = { id: "0193b000-0000-7000-8000-00000000c002", slug: "electricians" };
+const electricianShops = Array.from({ length: 60 }, (_, index) => ({
+  ...providerCard(branches.get(storefrontId), 1 + index / 10),
+  branchId: `0193b000-0000-7000-8000-${String(index + 1).padStart(12, "0")}`,
+  name: `Electric Works ${index + 1}`,
+  slug: `electric-works-${index + 1}`,
+}));
+
+function searchElectricians(url) {
+  const start = Number(url.searchParams.get("cursor") ?? 0);
+  const end = start + Number(url.searchParams.get("limit"));
+  return {
+    query: { interpretedLocation: null, didYouMean: null },
+    location: { radiusKm: 50 },
+    results: electricianShops.slice(start, end),
+    nextCursor: end < electricianShops.length ? String(end) : null,
+    notices: [],
+  };
+}
+
 function search(url) {
+  if (url.searchParams.get("categoryId") === electricians.id) return searchElectricians(url);
   const isPlumbers = url.searchParams.get("categoryId") === plumbers.id;
   return {
     query: { interpretedLocation: null, didYouMean: null },
@@ -327,6 +349,15 @@ const bySlug = {
     id: plumbers.id,
     slug: plumbers.slug,
     name: lang === "kn" ? "ಪ್ಲಂಬರ್‌ಗಳು" : "Plumbers",
+    description: null,
+    kind: "SERVICE",
+    cluster: null,
+    parentId: null,
+    ancestors: [],
+  }),
+  "/v1/categories/by-slug/electricians": () => ({
+    ...electricians,
+    name: "Electricians",
     description: null,
     kind: "SERVICE",
     cluster: null,

@@ -31,6 +31,8 @@ TABLE_ID_ROW = re.compile(rf"^\|\s*\**({ID})\**(?:\s[^|]*)?\|(.*)$")
 BULLET_ID_ROW = re.compile(rf"^-\s+\**({ID})\**\s+(.*)$")
 # "AC-ID-05.a: Given a deletion request, ..." (acceptance criteria in 01)
 ACCEPTANCE_ROW = re.compile(r"^(AC-[A-Z]{1,6}-[0-9]{1,3}\.[a-z]):\s+(.*)$")
+# A cell of IDs starts with one, or with a document section: "02 §4.2 (Home), UX-WEB-01"
+ID_CELL = re.compile(rf"(?:{ID}\b|0[0-9] §)")
 PASSING = {"AUTO_PASS", "MANUAL_PASS"}
 ID_COLUMNS = {"ID", "IDs", "Journey"}
 TEST_STATUSES = ["AUTO_PASS", "MANUAL_PASS", "FAIL", "RETEST", "NONE"]
@@ -85,6 +87,12 @@ def read_requirements():
     return requirements
 
 
+def id_cell_of(cells, id_column):
+    """The row's cell of IDs. A row that starts with a name has them in the next cell, also under an "ID" header."""
+    own, following = cells[id_column], cells[id_column + 1] if id_column + 1 < len(cells) else ""
+    return following if not ID_CELL.match(own) and ID_CELL.match(following) else own
+
+
 def read_coverage():
     """
     ID -> [(build, test), ...] for every coverage-map row that names it in its ID column ("ID", "IDs" or
@@ -107,7 +115,7 @@ def read_coverage():
         build = next((cell for cell in cells if cell in BUILD_STATUSES), None)
         if test is None:
             continue
-        for requirement_id in ids_in(cells[id_column]):
+        for requirement_id in ids_in(id_cell_of(cells, id_column)):
             coverage.setdefault(requirement_id, []).append((build, test))
     return coverage
 
