@@ -2,6 +2,25 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): item 3.
+Question: ST-119 (DEC-102) needs new screens, and 01 §3.6 lets "open high-severity reports" lower a listing. How do they look, and how is
+a false report kept from sinking a rival?
+Decision:
+1. **The drawings are approved** (`Docs/design/ST-119-before-launch.md` §3): "Nearby" on the home; an × on each recent search; "In {place} ·
+   Use my location instead" while typing; the nearest area we serve, for a place outside Bengaluru; pages and four questions on a category
+   page; "Confirm your shop location" in the owner's list. "Nearby" stands above the categories, not below them as 02 SCR-MC-03 lists it, so
+   that it is seen without scrolling.
+2. **Fraud reports lower a listing a little, for a short time.** Only "suspicious or fraud", from 3 different people (RPT-02.1's number),
+   while the case is open. The listing is never hidden, and nobody outside is told. It ends when staff decide, or when their time to decide
+   has passed (24 hours for a possible fraud, RPT-02.4): staff being late must not punish a shop.
+3. **How complete a listing is, in f_quality (01 §3.6):** a third each for a shop's description, weekly hours and exact place, and for an
+   item's description, details and price. At the present weights it moves a listing by at most 0.05 of the score.
+Rationale / citations: owner, 2026-12-28: "Yes to both", to the drawings and to the rule on reports. ENG-01, SRCH-03.1, LOC-01.6, 02 §7,
+ADR-13, 01 §3.6, RPT-02.1, DEC-093.
+Affects: ST-119; 02 SCR-MC-03 (the order on the home); 01 §3.6.
+Revisit when: listings have photos (item 3), or false reports become a burden (item 2).
+
 ## DEC-103 The product is called PeekNear for now, in place of StepNear   (2026-12-28)
 Status: APPROVED (by owner), the name provisionally
 Question: StepNear (DEC-081) was never confirmed, and `stepnear.com` is someone else's live site, a map of events around Paris. Is

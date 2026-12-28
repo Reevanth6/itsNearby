@@ -139,6 +139,7 @@ public sealed class ReportTurnsTests
 
     [Theory]
     [InlineData(nameof(ReportOptions.PerDevicePerDay))]
+    [InlineData(nameof(ReportOptions.PeopleForSeriousReport))]
     [InlineData(nameof(ReportOptions.ClosedCasesKeptDays))]
     public void A_rule_of_nought_stops_the_start(string name)
     {

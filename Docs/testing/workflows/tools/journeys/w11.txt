@@ -6,7 +6,7 @@ script: 11-less-common-cases.mjs
 about: What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
 
 == Pages a search engine lands on
-w11-01-category-page | Open `/en/c/plumbing`. | "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. | UX-60
+w11-01-category-page | Open `/en/c/plumbing`. | "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. Under them "Good to know": four questions, the first two answered, the others open with a tap. | UX-60
 w11-02-category-area-page | Open `/en/c/plumbing/jayanagar-9th-block`. | "Plumbing near Jayanagar 9th Block, Bengaluru": "No places listed here yet" and "Search all of Bengaluru". | UX-60
 w11-03-shop-all-items | Open a shop's address followed by `/offers`. | Everything the shop sells, on one page. |
 
@@ -32,3 +32,7 @@ w11-61-report-fraud-sent | Press "Send report". | "Thank you. Our team looks at 
 w11-62-reports-needs-you | As Arjun, press "Reports". | "Needs you (1)": the report came straight to staff. |
 w11-63-fraud-case | Open it. | "Only you see it: the shop isn't told", and the date to look at it by. |
 w11-64-fraud-case-closed | Choose "Nothing is wrong", write a note for staff, press "Close the report". | The report closed, with how it ended. |
+
+== Signing out on a shared device
+w11-70-owner-signed-out | As Ravi, on the overview press "Account", then "Sign out". | "Sign in to manage your business", and "Back to customer site" where the account was. Nothing of the business is left, here or in another tab. |
+w11-71-staff-signed-out | As Arjun, on the grievances press "Account", then "Sign out". | "Sign in to handle grievances." Nothing of the list is left. |

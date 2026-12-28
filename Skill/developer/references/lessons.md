@@ -74,7 +74,8 @@ developer got wrong, and the check that would have caught it.
   checked against that page. *(architect review, ST-040 slice 2, 2026-12-13)*
 - **A test name claims only what holds between requests.** Check: a test spanning two requests (pages, retries)
   names the condition under which they agree (the same moment, nothing changed between), unless the code pins the
-  moment. *(architect review, ST-040 slice 2, 2026-12-13)*
+  moment. A fake that is given the moment and ignores it shows only that it was asked. *(architect review, ST-040
+  slice 2, 2026-12-13; architect hook on ST-119 s2, 2026-12-28: reports of a fraud that changed between two pages)*
 - **A change to the search path is measured on the baseline's data before its PR, not only on smoke.** Check: for a
   change to `SearchSql`, a search index or a filter, run `perf/run.sh <scenario> --rates 10,20,40` on 5 lakh documents
   next to the scenario it extends, and compare Postgres CPU per request; a gap that grows with the candidates
@@ -94,6 +95,10 @@ developer got wrong, and the check that would have caught it.
 - **A script that tests "the stack" proves it reached the stack.** Check: a script that calls a published port first
   checks who owns it (or calls inside the compose network); `localhost` reaches whichever process listens first.
   *(BUG-004, 2026-12-12)*
+- **Browser tests run against the build of their own folder.** Check: when anything else on the computer may run them,
+  set `E2E_PORT` and `E2E_STUB_API_PORT`; a failure on a page the change didn't touch, or a refused connection halfway,
+  means asking whose server answered before reading the code. *(ST-119 slice 6, 2026-12-28: the run took another
+  folder's server on port 3100, and lost it when that run ended)*
 - **A holder may not dispose what it holds: a wrapper its parts, a framework what you give it.** Check: for each
   limiter, timer or client built from parts or handed to another object (a chained limiter, a decorator,
   `RateLimiterOptions.GlobalLimiter`), read whether the holder disposes it, and if not, who does. Enforced by:
@@ -139,10 +144,6 @@ developer got wrong, and the check that would have caught it.
   that hides or allows something (Directions, a location, a contact), name where its input comes from; when the
   profile is read for the page, use the profile's value, and a test gives the two sources different values. *(architect
   review of ST-041, 2026-12-13: Directions followed the search document's location type)*
-- **A guard break is restored with a fresh timestamp and run on a fresh build.** Check: after putting a file back
-  from a copy, touch it (or rebuild) before the next test run; a restored file older than the build output leaves
-  the break compiled in, and the next break's result is wrong. *(ST-041, 2026-12-13: a stale Search build hid a
-  break of the location-type read)*
 - **A pattern check on a `citext` column casts to `text`.** Check: every `CHECK (… ~ …)` or `LIKE` on a citext
   column reads `column::text`, and a test inserts a value in the wrong case and expects the constraint's name.
   *(architect review of ST-042, 2026-12-13: the slug check let capitals through)*
@@ -1381,10 +1382,11 @@ developer got wrong, and the check that would have caught it.
   A-UX4)*
 - **A screen that sends the person back keeps what they typed.** Check: for each "go back to…" line, a test types,
   goes back, returns and finds the text. *(same review, A-UX1)*
-- **A break-check counts only from a passing baseline, one run at a time.** Check: the script runs the tests
-  unbroken first and stops if they fail, prints the names of the tests that fail, and never starts while another run
-  is on; afterwards the diff against a snapshot taken before it is empty. *(ST-093 slice a, 2026-12-23: a failing
-  baseline made every break look caught, and a stopped run left a broken line in the web's upload chain)*
+- **Breaks are tried with the shared script, never with one written for the day.** Check: `break-check.py` with a list of
+  breaks: it starts from a clean run, reads the exit code, one run at a time, and puts the file back with a fresh time.
+  Enforced by: `Skill/developer/scripts/break-check.py`. *(ST-041, 2026-12-13: a stale build hid a break; ST-093 slice a,
+  2026-12-23, and ST-088 b, 2026-12-24: a failing baseline made breaks look caught; BUG-027, 2026-12-24, and ST-119,
+  2026-12-28: a run that stopped left its break behind; ST-119: lines cut short made caught breaks look survived)*
 - **A rule for one screen holds on every screen that does the same thing.** Check: when a diff stops an action in some
   state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
   and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
@@ -1392,6 +1394,12 @@ developer got wrong, and the check that would have caught it.
 - **"None" is said only when the answer says none.** Check: where a parser leaves out items it can't read, "empty" and
   "see all" are decided from what was sent, and a test sends only unreadable items. *(UX and security reviews of ST-066
   s1, 2026-12-23, W1-U5 and S-8: an unreadable answer read as "No products or services listed yet")*
+- **A cache key holds every argument that changes the answer.** Check: for each argument of a function that reads through
+  a cache, ask whether another value gives another answer; it is in the key, or a test reads with both and counts two
+  entries. *(architect hook on ST-119 s6, 2026-12-28: how many pages to read wasn't in the key)*
+- **What each page of a list says about the whole list is worked out one way.** Check: when a page reads more than another
+  (a count, "more than", the newest date), compare the sentence on page 1 and on page 2 in a test. *(same review: "50+
+  places" on page 1, "200+ places" on page 2)*
 - **A cache never keeps an answer that a made-up address can ask for.** Check: for each cache keyed by an id from the
   URL, a test asks for an unknown id and finds the cache empty. *(security review of ST-066 s1, S-7)*
 - **Something fixed over the page leaves room for scrolling, for its real height and for the keyboard.** Check: an e2e at
@@ -1484,8 +1492,6 @@ developer got wrong, and the check that would have caught it.
   files changed, reading past the ENDOFLINE lines that Windows adds. *(ST-088 a, #200: CI stopped at the format step, before
   any test, for one object initializer; #211: for the web, one e2e file, as only `src` had been formatted. `self-check.sh`
   now lists each web file that isn't)*
-- **Break-checks start from a clean run, and stop without one.** Check: the script runs the tests unbroken first and exits if
-  they fail. *(ST-088 b, 2026-12-24: one error left on `window` failed every run, so 26 of 27 breaks looked caught; two weren't)*
 - **A mock that returns a rejected promise handles it.** Check: to prove a `.catch`, spy on the promise's own `catch`, or stub
   with a plain function. *(same story)*
 - **A pattern for our own files is tried with a file from each part of the site.** Check: take the names from a real build,
@@ -1499,6 +1505,11 @@ developer got wrong, and the check that would have caught it.
   *(same review, W-4)*
 - **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
   and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*
+- **What a page says of its own address can be older than the browser's.** Check: an effect that acts on `usePathname`
+  or `useSearchParams` by forgetting or writing something compares with `window.location` first, and has a test in which
+  the hook still gives the page before; a browser test that presses Back after a reload waits for something the server's
+  page doesn't have. *(BUG-072, 2026-12-28: a boundary that went live late told the address Back had just left, and the
+  place in the list was forgotten; CI's second try hid it)*
 - **State a module keeps is shared, all of it, when the framework loads the module twice.** Check: a test that imports a second
   copy (`vi.resetModules`) and expects one line, one timer. *(architect hook on ST-088 b, d808e610: the queue was shared, the
   once-a-minute rule wasn't)*
@@ -1537,8 +1548,6 @@ developer got wrong, and the check that would have caught it.
   offers it. *(BUG-025: the notes knew that no locality could be used)*
 - **A status shown is one the server sets.** Check: for each status the copy words, find the write that makes it. *(BUG-026:
   nothing sets a business to PENDING)*
-- **A break-check that is cut off leaves its break behind.** Check: after a time limit, `git diff` on the last file it named,
-  before anything else. *(BUG-027's check, 2026-12-24)*
 - **A read that can be asked for twice keeps the newest, and never lands over a save.** Check: a test answers two reads in the
   wrong order, and one after a save. *(architect hook on BUG-027, 13ea20f6: `refresh` had one guard, for a page that is gone)*
 - **A function kept in a ref is cleared with the effect that put it there.** Check: a test signs in, signs out and calls it.
@@ -1792,6 +1801,44 @@ developer got wrong, and the check that would have caught it.
 - **What a review asks for "before launch" becomes a bug or a story the same day.** Check: each finding left open names
   its BUG or ST number; a line in the developer notes is no owner. *(BUG-065, 2026-12-28: S-19 stood in the notes for ten
   days, in no story)*
+- **"Every page" includes the ones that failed, load, or come back.** Check: for something every page must have, list the error
+  screens, the loading state and a page the browser's Back restores (`pageshow` with `persisted`), and test each. *(security
+  review of BUG-063, S-1 and S-2, 2026-12-28: a failed page had no way to sign out, and a kept one would have shown the last person's case)*
+- **What closes when the focus leaves it must not move the page.** Check: a browser test opens it and presses a link below it, once, and
+  arrives. *(UX review of BUG-063, U-1, 2026-12-28: the staff's menu lay in the page and closed on the way to "Reports", so the link
+  moved from under the press and nothing opened)*
+- **What comes after a page load keeps its place from the start.** Check: for each thing that waits for the session or a read above other
+  controls, look at what is under it before and after. *(same review, U-2: the staff's links jumped a row when "Account" came)*
+- **Words that matter are on the way of the keyboard.** Check: tab through a menu or a sheet and list what a screen reader says; a plain
+  line between two buttons isn't in it, so it names their group. *(same review, U-3: "Signed in as" was the point of the change)*
+- **A question says what its button does.** Check: read the question with only its button's words: is the consequence there? *(same
+  review, U-4: "You're still signed in", then "Leave", didn't say that Leave signs out)*
+- **A menu that opens over links is checked open, at each layout's width.** Check: axe's target-size runs with the menu open, on a
+  phone and on a wide window. *(BUG-063's browser test, 2026-12-28: the staff's account menu half covered "Grievances", and at 320 px
+  opened past the window's edge)*
+- **A scripted server forgets what the real one forgets.** Check: in a browser test that signs out, the script refuses the next renewal
+  too, or a page loaded later is signed in again. *(BUG-063, 2026-12-28: three tests failed on the double, not on the page)*
+- **What a caller relies on is written where it is promised.** Check: for each "it does X before it returns" or "it always loads a
+  page" that a caller needs, the function says so and one of its own tests holds it; a note at the caller alone is not seen by who
+  changes the function. *(architect review of 27335fed, 2026-12-28: the menu needs `signOut` to make a guest at once, and `onPageShow`
+  needs `loadPage` to be a full load; neither said so)*
+- **"The first one on the page" says which one that is.** Check: at a `querySelector` for a kind of thing, the comment names what the
+  first match is on each page it runs on. *(same review: the first "Sign in" is the header's on one site and the page's in the other)*
+- **A text left in English says until when.** Check: a new key that falls back to English stands under a comment with its decision, or
+  a reader takes it for forgotten. *(same review: `nav.customerSite`)*
+- **"Is it filled in" is asked of the text without its spaces, also when it is joined from parts.** Check: a test joins two
+  empty values, which leaves one space, and expects "not filled in". *(architect hook on ST-119 s1, 2026-12-28: attributes
+  without a value counted as an item's detail)*
+- **A column added to a public view is added to that view's allowlist test in the same commit.** Check: for each
+  `CREATE OR REPLACE VIEW` in a migration, `git grep` the view's name in `backend/tests/ItsNearby.IntegrationTests` and run the
+  classes that read `information_schema.columns`, not only the tests of what the column is for. The list says why the column is
+  safe to show. *(PR #267's CI, 2026-12-28: `has_hours` was in the view and in neither list)*
+- **A `*.Contracts` type grows only by what another module calls.** Check: each member the diff makes `public` in a
+  `*.Contracts` project has a caller in another module; what only its own module needs is `internal` there, with
+  `InternalsVisibleTo` for that module. *(architect hook on ST-119 s3, 2026-12-28: `BranchNames.WordsOf`)*
+- **A measure marked "provisional" is a setting, or the design says why it isn't.** Check: grep the diff for "provisional";
+  each hit is bound from configuration, or names the design section that keeps it in code. *(architect hook on ST-119 s3,
+  2026-12-28: how alike two addresses are)*
 - **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
   hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
   deposit with misplaced commas would have been shown as another amount)*

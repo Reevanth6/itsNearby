@@ -709,6 +709,18 @@ scan, 2026-12-26)
   `RecordingTimeProvider` (no real waiting) and its log with `RecordingLogger`, as `WorkerOutageTests` does. The older
   `ErrorCountingLogger` copies in three worker suites can move to `RecordingLogger` when those tests next change (CS-15).
 
+**A search never fails because its words can't be read** (ST-119, 07 SR-7, 2026-12-28)
+- `QueryReader` answers an exception of `QueryInterpreter` with the plain words, so a bug there no longer shows as a 500:
+  look for `search_interpretation_failures_total` or "Reading a search's words failed" in the API log. The log holds the
+  exception's type and stack, not its message, which may repeat what the person typed.
+
+**A draft's phones and address are compared for staff only** (ST-119 slice 3, PROV-01.1, 2026-12-28)
+- `DuplicateQuery.DraftId` makes `DuplicateFinder` compare a draft's own public phones and addresses too. Only
+  `LinkCandidates` sets it, for the staff case page. Never set it for an answer to the claimant: it would tell them which
+  address is listed (security S-3 of ST-050).
+- pg_trgm's threshold is set for the whole transaction. `AddressMatches` lowers it to 0.4, so `DuplicateFinder` sets its
+  own 0.6 after calling it. A new query that uses `%` in the same transaction must set the one it needs.
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
@@ -879,7 +891,8 @@ scan, 2026-12-26)
   router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
   to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
-  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
+  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. It asks the browser whether
+  the entry was left, as `usePathname` in a late part of a page can still say the page before (BUG-072). Keep `HistoryWatch` in
   the layout, as a sign-out must forget that entry (`cameBackTo`) too (LOC-01.8). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
   without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
@@ -916,6 +929,10 @@ scan, 2026-12-26)
   scripts that no longer exist: nothing on it responds, and most browser tests fail on pages nobody changed.
 - Playwright reuses a server already on port 3100 when run locally, so check that none is left, delete `web/.next`
   and build again.
+- When other work on the same computer runs browser tests too, give your run its own ports:
+  `E2E_PORT=3190 E2E_STUB_API_PORT=5990 pnpm e2e`. It then starts its own servers, and fails if a port is taken. On
+  the shared port a run tests the other folder's build, and loses its server when that run ends (ST-119 slice 6,
+  2026-12-28: 35 failures, none of them the change's). The addresses are in `web/e2e/addresses.ts`.
 
 **The launch catalog's conventions** (ST-023, DEC-012)
 - Ids are `0193b000-0000-7000-8000-<number, 12 digits>`. A number is the 08 §3 section × 1000 + a running number
@@ -957,7 +974,23 @@ scan, 2026-12-26)
   tabs, or turns within the tab where there is none (iOS before 15.4) or it is refused (storage denied). It can't be nested:
   a call inside waits for itself.
 - With storage full or blocked the note lives in the page only: after a reload the browser is a guest, but the cookie stays.
-- The consoles don't show the notice, but their page load finishes the sign-out as any other.
+- The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
+
+**The account menu is one component in three headers** (BUG-063, 2026-12-28)
+- `AccountMenu.tsx` is the menu. `AccountNav` puts it in the customer's header; `ConsoleAccount` in the consoles', with "Back to
+  customer site" in it. An owner's header ends in `HeaderEnd` (`ProviderParts.tsx`); the staff's is in `StaffMenu`. A console page that
+  draws its own frame needs one of the two: `e2e/console-account.spec.ts` opens every `page.tsx` there is and looks for "Account".
+- `signOut()` makes the person a guest at once, before the API is asked, so the menu, and in the consoles the whole page, is gone
+  while the call runs. `AccountMenu` does it in `flushSync` and then gives the keyboard to the first link to `/signin?`: a guest's
+  page or header must have one.
+- A page that holds typed text hands `askFirst` to the header (`useGuardedLeave().ask` in `ProviderShell`). "Your data" and
+  "Back to customer site" need no guard of ours: they are in the other root layout, so the browser loads a page and `beforeunload` asks.
+- In the staff's console the choices lie in the page (`staysOpen`), as over the links they half cover one. Such a menu must not
+  close when the focus leaves it: the page would move between the press and the release, and the click land on nothing.
+- `StaffPages` begins the staff's pages anew when a person signs out, as `ProviderLocaleProvider` does for owners. State that must
+  outlive a sign-out can't live under it.
+- Tests: `src/test/session-store.ts` is a session that changes while the page is open. A fixed `useSession` can't show what a
+  sign-out leaves behind.
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
@@ -1065,6 +1098,9 @@ Remove a story's section once its items are done.
   device's id (`itsnearby.reportDeviceId`) and key (`GuestKeys.ReportKeysOf`) are used for nothing else. Don't reuse the ones of
   sign-in or grievances: a report could then be joined to a person's phone number.
 - **Staff routes about a business check `IBusinessParties`,** in the list, the count and the case itself (J10).
+- **Three people's open "suspicious or fraud" reports lower a shop or an item in the search** (ST-119, DEC-104), until staff
+  decide or 24 hours pass. The search asks `ISeriousReports` at each ranking, so nothing is stored on a document and nothing
+  is indexed again. Never add the fact to an answer, a log of the owner's or an event: only staff may know it.
 - **The room for the fixed call bar is on `main`,** not on the profile, as the report link comes after it (`profile.css`). Whatever
   is added last on those pages is checked against the bar by `offer-page.spec.ts` and `profile-offers.spec.ts`.
 - **On Android each purpose has its own device id** (`SecureDeviceId`, a key each): `itsnearby.deviceId` for signing in,
@@ -2654,9 +2690,10 @@ Remove a story's section once its items are done.
   - **A business suspended, hidden or archived leaves search only on its branches' next event or a rebuild.** The
     source leaves out what `v_public_branches` no longer lists, but nothing sends an event for a business-level
     change yet. ST-081 must send one the source hears (its backlog row says so).
-  - **Every real branch's quality is 0** (`BranchDocumentSource.NoQualitySignal`, 01 §3.6 f_quality): there is no
-    completeness or photo signal yet, and no story in the backlog brings one. The same value for every document
-    reorders none. When a story brings a signal, search-relevance runs the corpus with it (design §18).
+  - **A document's quality score is how much of the listing is filled in** (`ListingCompleteness`, 01 §3.6 f_quality;
+    ST-119, 2026-12-28). A database filled before migration 0083 keeps 0 on every document until it is indexed again:
+    run the rebuild above for BRANCH and for OFFER, or equal listings rank as if none were complete. When photos come,
+    add their share there and run the relevance corpus.
   - **Coverage is simplified at 500 m in UTM 43N, then clipped to `BLR`** (§17.3). Douglas–Peucker inscribes, so a
     document covers a little less than the declared area. Measured in §18: a 2 km circle keeps 11.3 of 12.5 km²,
     its nearest edge at 1.85 km; a 25 km circle's nearest edge is at 24.52 km. The relevance seed's circles aren't
@@ -2953,8 +2990,10 @@ Remove a story's section once its items are done.
   in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
   places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
   is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
-  it shows at least 3 places or lists an area (DEC-043). First page only (20), first-party only, one card per
-  branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
+  it shows at least 3 places or lists an area (DEC-043). First-party only, one card per branch; an offer card keeps
+  its offer's title. 20 places a page, with `?page=2` to `?page=10` for the rest (ST-119 slice 6): the first page asks
+  the search once, a further one reads up to 4 answers (`guestReadPages`), so the two can be up to 5 minutes apart and
+  a place may move between them. The cards have no Call or Directions here: the page is the cached
   guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
   goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
   only for the sitemap.
@@ -2984,8 +3023,7 @@ Remove a story's section once its items are done.
   it (DEC-043: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
   read the pairs by category or page through them. Check the count in the sitemap job's logs.
 - **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
-  search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
-  `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
+  search from the city centre at 50 km gives a fair first 20.
 - **Sitemap (`/sitemap.xml` index, `/sitemaps/{n}.xml` parts, `/robots.txt`):** route handlers, not Next's
   `generateSitemaps`, which in production asks for its parts at build time and so would call the API during `next
   build` (CI has none). The entries aren't cached as one item (Next refuses items over 2 MB, about 20 000 branches):
@@ -3931,8 +3969,9 @@ Remove a story's section once its items are done.
   locality, hours, open now and live status and turns on `openNow` and `liveStatus`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
   settings are gone.
-- `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
-  30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
+- `Search:StateSigningKey` (at least 32 bytes) seals cursors and `searchStateId`s for 30 minutes: AES-256-GCM, with a key
+  derived from it and the purpose bound in. Encrypted since ST-119, not only signed: a cursor holds a result's exact score,
+  which would tell that a listing is under serious report. `appsettings.Development.json` has a local value; outside Development the API refuses to start without
   a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
   production secret stores before ST-032 is deployed (ST-084). Changing the key ends every open search: clients get
   400 `invalid_cursor` and search again, and so do searches that reach replicas holding different keys during a

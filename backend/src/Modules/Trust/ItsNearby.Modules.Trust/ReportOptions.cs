@@ -14,6 +14,9 @@ public sealed class ReportOptions
     /// <summary>RPT-02.1: this many different people outweigh the shop's word.</summary>
     public int PeopleOutweighingShop { get; set; } = 3;
 
+    /// <summary>DEC-104 item 2: this many people saying "fraud" put a listing a little lower in a search.</summary>
+    public int PeopleForSeriousReport { get; set; } = 3;
+
     /// <summary>A report this soon after the shop closed a case is about the same thing, and opens it again.</summary>
     public int ReopensWithinDays { get; set; } = 30;
 
@@ -48,6 +51,7 @@ public sealed class ReportOptions
         {
             [nameof(ShopAnswersWithinDays)] = ShopAnswersWithinDays,
             [nameof(PeopleOutweighingShop)] = PeopleOutweighingShop,
+            [nameof(PeopleForSeriousReport)] = PeopleForSeriousReport,
             [nameof(ReopensWithinDays)] = ReopensWithinDays,
             [nameof(FraudWithinHours)] = FraudWithinHours,
             [nameof(OthersWithinHours)] = OthersWithinHours,

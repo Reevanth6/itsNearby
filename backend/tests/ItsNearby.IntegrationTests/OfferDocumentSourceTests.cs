@@ -1,3 +1,4 @@
+using Dapper;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 
@@ -39,6 +40,64 @@ public sealed class OfferDocumentSourceTests(PostgresFixture database) : OfferIn
         Assert.Equal(((string?)null, true, true), (document.IdentityKey, document.IsSearchable,
             document.TsvText.Contains("'beginners'", StringComparison.Ordinal)));
         Assert.Equal(await VersionSumAsync(OfferId(offer)), document.SourceVersion);
+    }
+
+    [Fact]
+    public async Task An_items_quality_score_grows_with_its_description_its_details_and_its_price()
+    {
+        // 01 §3.6 f_quality, ST-119: a third each. A quote names no price; a brand, a model or an attribute is a
+        // detail.
+        await using var host = Host();
+        var branch = await PublicBranchAsync(host);
+        var onQuote = await DanceClassAsync(branch.BranchId, name: "Kathak");
+        foreach (var priceField in new[] { "priceAmount", "priceUnit", "priceUnitKn" }) onQuote[priceField] = null;
+        onQuote["priceType"] = "QUOTE";
+        var priced = await DanceClassAsync(branch.BranchId);
+        var withAttributes = await DanceClassAsync(branch.BranchId, name: "Odissi");
+        withAttributes["attributes"] = new { age_group = "AGE_5_TO_12", mode = "GROUP" };
+        var withModel = await FanAsync(branch.BranchId, name: "Festiva fan", brand: null);
+        var described = await FanAsync(branch.BranchId, model: null);
+        described["description"] = "Two years of guarantee";
+
+        Assert.Equal(0f, await QualityScoreOfAsync(host, branch.Owner.Token, onQuote));
+        Assert.Equal(1 / 3f, await QualityScoreOfAsync(host, branch.Owner.Token, priced));
+        Assert.Equal(2 / 3f, await QualityScoreOfAsync(host, branch.Owner.Token, withAttributes));
+        Assert.Equal(2 / 3f, await QualityScoreOfAsync(host, branch.Owner.Token, withModel));
+        Assert.Equal(1f, await QualityScoreOfAsync(host, branch.Owner.Token, described));
+    }
+
+    [Fact]
+    public async Task Attributes_without_a_value_are_no_detail()
+    {
+        // Two empty values are joined with a space between them, and a space tells nobody anything.
+        await using var host = Host();
+        var branch = await PublicBranchAsync(host);
+        var offerId = await PublishedAsync(host, branch.Owner.Token, await DanceClassAsync(branch.BranchId));
+
+        await ExecuteAsync(
+            "UPDATE catalog.offers SET attributes = '{\"age_group\": \"\", \"mode\": \"\"}' WHERE id = @offerId",
+            new { offerId });
+
+        Assert.Equal(1 / 3f, await IndexedQualityScoreAsync(offerId));
+    }
+
+    /// <summary>The score of this item's document, once it is published and indexed.</summary>
+    private async Task<float> QualityScoreOfAsync(ProviderApiTestHost host, string token,
+        Dictionary<string, object?> body) =>
+        await IndexedQualityScoreAsync(await PublishedAsync(host, token, body));
+
+    private async Task<Guid> PublishedAsync(ProviderApiTestHost host, string token, Dictionary<string, object?> body)
+    {
+        body["publish"] = true;
+        return OfferId(await CreatedOfferAsync(host, token, body));
+    }
+
+    private async Task<float> IndexedQualityScoreAsync(Guid offerId)
+    {
+        await DeliverOfferEventAsync(offerId);
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        return await connection.ExecuteScalarAsync<float>(
+            "SELECT quality_score FROM search.search_documents WHERE id = @offerId", new { offerId });
     }
 
     [Fact]

@@ -141,6 +141,39 @@ public sealed class SearchRankingTests
     }
 
     [Fact]
+    public void A_serious_report_on_a_shop_takes_it_and_its_items_from_verified_to_managed_and_no_further()
+    {
+        // DEC-104 item 2: a claim, not a fact, so nothing is hidden and nobody drops below an unverified shop.
+        var shop = Branch(matchesTitle: true) with { IsVerifiedProvider = true };
+        var item = Offer(shop.BranchId) with { IsVerifiedProvider = true };
+        var managed = Offer();
+        var unmanaged = Offer() with { ManagementStatus = "UNMANAGED" };
+        var context = Context() with
+        {
+            SeriouslyReported = new HashSet<Guid> { shop.BranchId, managed.Id, unmanaged.Id }
+        };
+
+        Assert.Equal([0.5, 0.5, 0.5, 0.2], new[] { shop, item, managed, unmanaged }
+            .Select(candidate => Single(candidate, context).Features.Trust));
+    }
+
+    [Fact]
+    public void A_serious_report_on_an_item_leaves_its_shop_and_its_other_items_alone()
+    {
+        var shop = Branch(matchesTitle: true) with { IsVerifiedProvider = true };
+        var reported = Offer(shop.BranchId) with { IsVerifiedProvider = true };
+        var other = Offer(shop.BranchId) with { IsVerifiedProvider = true };
+        var context = Context() with { SeriouslyReported = new HashSet<Guid> { reported.Id } };
+
+        var ranked = ranker.Rank([shop, reported, other], context);
+
+        Assert.Equal([other.Id, reported.Id, shop.Id], ranked.Select(result => result.Candidate.Id));
+        Assert.Equal([1.0, 0.5, 1.0], ranked.Select(result => result.Features.Trust));
+        // At the launch weights: 0.15 of the score is trust, and it loses half of it.
+        Assert.Equal(0.075, ranked[0].Score - ranked[1].Score, 9);
+    }
+
+    [Fact]
     public void Freshness_averages_the_confirmed_facts_by_their_state()
     {
         // 01 §5.4: price confirmed 2 days ago (FRESH 1), stock 4 days ago (AGING, 72 h window: 0.5), service
@@ -186,6 +219,20 @@ public sealed class SearchRankingTests
 
         Assert.Equal(0.7, Single(rated, Context()).Features.Quality, 9);
         Assert.Equal((0.5 * 0.7) + 0, Single(Offer(), Context()).Features.Quality, 9);
+    }
+
+    [Fact]
+    public void A_complete_listing_comes_before_an_empty_equal_but_never_before_a_clearly_better_match()
+    {
+        // ST-119: at the launch weights completeness moves a listing by at most 0.05 of the score.
+        var complete = Offer(Guid.CreateVersion7(), matchScore: 0.8) with { QualityScore = 1 };
+        var empty = Offer(Guid.CreateVersion7(), matchScore: 0.8) with { QualityScore = 0 };
+        var betterMatch = Offer(Guid.CreateVersion7(), matchScore: 1) with { QualityScore = 0 };
+
+        var ranked = ranker.Rank([empty, complete, betterMatch], Context());
+
+        Assert.Equal([betterMatch.Id, complete.Id, empty.Id], ranked.Select(result => result.Candidate.Id));
+        Assert.Equal(0.05, ranked[1].Score - ranked[2].Score, 9);
     }
 
     [Fact]

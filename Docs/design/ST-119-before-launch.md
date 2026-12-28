@@ -1,0 +1,127 @@
+# ST-119: what the tested stories still miss, before the launch
+
+Design, 2026-12-28. Scope: DEC-102, DEC-104. Launch: 15 January 2027. The owner approved the drawings (§3)
+and the rule on reports (§2.3) on 2026-12-28. Each slice is one PR.
+
+## 1. Slices
+
+| Slice | What | From | Needs |
+|---|---|---|---|
+| s1 | A plain keyword search when reading the words fails; how complete a listing is, in the ranking | ST-032 | relevance check |
+| s2 | Open serious reports, in the ranking | ST-032, ST-071 | speed run; security review |
+| s3 | Finding a double by its address and phones, for staff | ST-050, ST-052 | security review (S-3 of ST-050) |
+| s4 | "Nearby" on the home; removing one recent search; the place shown while typing | ST-033 | drawings 1 to 3; speed run |
+| s5 | The nearest area for a place outside Bengaluru; "Confirm your shop location" | ST-024, ST-051 | drawings 4 and 6 |
+| s6 | A category page's further shops, and its questions | ST-042 | drawing 5 |
+| s7 | A claimant's private draft of an existing listing | ST-050 | a look at what is built; a drawing if a screen is new |
+
+## 2. Without a drawing
+
+### 2.1 When reading the words fails (07 SR-7)
+
+`SearchService.SearchAsync` calls `QueryInterpreter.Interpret` and an exception there is a 500 today.
+
+- `QueryReader` calls the interpreter; a test replaces it to make it fail. The reading is pure and in memory, so no
+  cancellation passes through it.
+- On an exception: count it (`search_interpretation_failures_total`, with an alert), log its type and stack but not its
+  message, which may repeat the person's words (ARC-09.1), and search the text as plain keywords: no category, place,
+  brand or rental, and nothing offered.
+- The plain words use none of the interpreter's parts, which may be what failed, except the list of place markers: a
+  required "near" would make every document miss.
+- With no origin but the place in the words, the answer is the usual `400` "choose an area".
+- Suggestions already hide on a failure (SCR-MC-04).
+
+### 2.2 How complete a listing is (01 §3.6, f_quality)
+
+`quality_score` exists and is 0 on every real document. Weight 0.10, half of it the rating (`RatingShare` 0.5), so a
+complete listing gains at most 0.05 over an empty one: it decides between near equals, never against a better match.
+
+Only what an owner may leave out counts. Publishing already needs a phone and a place, so those tell no two listings
+apart; photos don't exist yet.
+
+| Document | One share each |
+|---|---|
+| Branch | a description; weekly hours; an exact place (GPS at the shop, or a service area; not a place found from the typed address) |
+| Item | a description; a brand, model or other detail; a price (not "on quote") |
+
+- One pure function (`ListingCompleteness`), from what the document sources read. `v_public_branches` gains `has_hours` at
+  its end (migration 0083, additive).
+- An item's score holds nothing of its shop: else every change of the shop's hours would rewrite all its items.
+- A change of hours, place or profile already sends `BranchUpdated`, and a change of an item `OfferingChanged`, so a score
+  follows its facts.
+- A document keeps 0 until it is indexed again. Nothing is deployed yet, so only a local database needs a rebuild.
+- No plan, payment or entitlement is read (D010, `SearchContractTests`).
+
+### 2.3 Open serious reports (01 §3.6, f_trust; RPT-02.1; DEC-104)
+
+A report is a claim, not a fact, and a rival can send one. So:
+
+- Only "suspicious or fraud" counts, only from **3 different people** (RPT-02.1's N), and only while the case is open.
+- It lowers f_trust from "verified" to "managed" (1.0 to 0.5: at most 0.075 of the score). It never hides a listing.
+- It ends when staff decide, or when the time staff have to decide has passed (`staff_due_at`: 24 hours after the first
+  report of a possible fraud), whichever is first: staff being late must not punish a shop.
+- Staff who are sure already have a stronger tool, suspending the business (ST-081).
+- Nobody outside is told: no field of an answer says that a listing is under report, and the owner isn't told by it.
+
+How it is built (slice 2):
+
+- The search asks Trust, through `ISeriousReports` in its contracts, for what is under such a report at the moment it ranks:
+  branch ids for shops, offer ids for items. A report on a shop counts for its items; one on an item, for that item alone.
+- Nothing is stored on a search document, so no event, no indexing and no job is needed: it ends by itself when the time is up.
+- A later page asks for the moment of the first page, as its ranking does, so time running out moves nothing between pages.
+  A case that gets its third person, or is decided, between two pages counts at once: the listing can then come twice or be
+  missed, as with any document that changes while someone pages (07 SR-5). Accepted.
+- Index `ix_report_case_serious` (0084) holds the open frauds only. Measured with 2,400 of them among 50,000 other open cases:
+  1.8 ms, and 84 ms without it. The limits on reports keep that number small (at most 100 frauds are taken an hour).
+- A page's cursor holds its last result's exact score, and was signed but readable: a shop could have compared its score with
+  another day's. Cursors and search states are now encrypted (AES-256-GCM, a key derived from `Search:StateSigningKey`).
+
+### 2.4 A double by its address (PROV-01.1)
+
+A person types the address after the business is made, so the check at that moment, `POST /v1/provider/businesses/
+duplicate-check`, has none to compare. The match belongs where a draft is complete and somebody decides: the listings that
+staff may link a claimant's draft to (ST-052 design §26.2). That list was promised by "name, phones and locality" and was
+found by the name alone.
+
+- **By phone:** the numbers the draft's own page shows. A number its owner keeps private is compared with nothing.
+- **By address:** a branch in the same locality, with a public address whose words are mostly the same, and a name at least
+  0.4 alike. The address alone never matches: two businesses share a building.
+- **The words** (`AddressWords`): whole words in lower case, "5th" as "5" and "rd" as "road", without the locality's name,
+  the city, the pincode, "no" and "shop". At least 3 shared, and 60 % of all the words. Two addresses that each have a number
+  the other hasn't are two doors of one street. A locality's number says nothing only beside the word it has in the name: in
+  Koramangala 5th Block, "5th Block" is the area and "5th Cross" is the street.
+- The names in a locality are read by the trigram index, the 200 most alike at most, and compared in memory.
+- **The measures stay in code** (0.4 of the name, 60 % and 3 of the words, 200 names), as ST-050's do: staff alone see the
+  result and decide, and `AddressWordsTests` holds pairs on both sides of the word measures, so another value comes with
+  other cases, not as a setting.
+- An address or a phone match is "HIGH", and stands before names that are only alike.
+- **The claimant is told nothing** (security S-3 of ST-050): an answer to them would say which address is listed. A
+  provider who comes to the customer has no public address, so nobody's home is compared (LOC-05).
+
+## 3. With a drawing
+
+Pictures: outside the repository, on real pages of the product. The owner approved them on 2026-12-28 (DEC-104).
+
+1. **Home, "Nearby"** (ENG-01, SCR-MC-03): up to 10 verified shops near the chosen place in a row that scrolls sideways,
+   between the recent searches and the categories. Ordered as the search orders them, never by plan. With none:
+   "We're still adding verified businesses near {locality}. Search to see more listings." Nothing before a place is
+   chosen, or when the answer fails.
+2. **One recent search** (SCR-MC-03): an × on each, 48 px to touch; the focus goes to the next one.
+3. **While typing** (SRCH-03.1): "In {place} · Use my location instead" under the box, outside the list, so that a
+   screen reader's list holds suggestions only.
+4. **Outside Bengaluru** (LOC-01.6): "The nearest area we serve is {area}, about {km} km away" and "Search near {area}".
+   Only a town or a suburb is named: measured from Hosur, the nearest place of any kind is a hamlet (Billapura, 11.5 km),
+   and the nearest town is Sarjapura (13.9 km). Only within 50 km, the widest search: Mysuru's nearest is 109 km away.
+5. **Category pages** (02 §7): "Previous", "Page 2", "Next" as links with `?page=`, each page canonical to itself; four
+   questions with answers that are true today. Built in slice 6:
+   - 20 places a page, one per branch over all the pages, and at most 10 pages: a guest's search ends at 200 results
+     (SRCH-X4). The first page asks the search once, for 50 results, and says "50+ places" while there are more; the
+     further pages say the same count, though they have read more.
+   - A further page reads the search's 4 answers by their cursors, as **one** entry of the 5-minute cache under the first
+     answer's address. A cursor is new with every answer, so as a key each would be an entry that is never thrown away.
+   - `?page=1` is the plain page. A number that no page has, or a page past the last place, is a 404; a number above 10
+     is refused before anything is read.
+   - No structured data for the questions: Google stopped showing FAQ results on 7 May 2026 and took the
+     documentation away in June.
+6. **"Confirm your shop location"** (ADR-13 safeguard 3): a row in the owner's list for each published branch whose place
+   came from its typed address, opening that branch's location part.

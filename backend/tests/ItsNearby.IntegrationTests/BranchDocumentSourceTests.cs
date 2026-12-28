@@ -24,8 +24,8 @@ public sealed class BranchDocumentSourceTests(PostgresFixture database) : Branch
     [Fact]
     public async Task A_service_providers_document_names_its_business_and_holds_no_point_or_private_address()
     {
-        // Search-relevance §18: the business's name and categories, verified, no quality signal; the version is the
-        // branch's and the business's together (design §17.2). LOC-05.1/LOC-05.3: no point, no private address.
+        // Search-relevance §18: the business's name and categories, verified; the version is the branch's and the
+        // business's together (design §17.2). LOC-05.1/LOC-05.3: no point, no private address.
         await using var host = Host();
         var published = await PublishedBranchAsync(host);
 
@@ -36,9 +36,8 @@ public sealed class BranchDocumentSourceTests(PostgresFixture database) : Branch
             (document.DocKind, document.BranchId, document.BusinessId, document.RegionCode, document.LocationType));
         Assert.Equal(("Meera Tailoring Works Ravi Plumbing", (string?)null), (document.Title, document.TitleKn));
         Assert.Equal([Guid.Parse(Plumbing)], document.CategoryIds);
-        Assert.Equal(((double?)null, true, true, BranchDocumentSource.NoQualitySignal, true),
-            (document.Latitude, document.HasCoverage, document.IsVerifiedProvider, document.QualityScore,
-                document.IsSearchable));
+        Assert.Equal(((double?)null, true, true, true),
+            (document.Latitude, document.HasCoverage, document.IsVerifiedProvider, document.IsSearchable));
         var versions = await VersionsAsync(published.BranchId);
         Assert.Equal(versions.Branch + versions.Business, document.SourceVersion);
         Assert.Equal(document.SourceVersion, await IndexedVersionAsync(published.BranchId));
@@ -104,6 +103,33 @@ public sealed class BranchDocumentSourceTests(PostgresFixture database) : Branch
             (document.LocationType, document.Latitude!.Value, document.Longitude!.Value, document.HasCoverage,
                 document.CoverageAreaKm2));
         Assert.Equal(("Meera Tailoring Works Koramangala", "ಮೀರಾ ಟೈಲರಿಂಗ್"), (document.Title, document.TitleKn));
+    }
+
+    [Fact]
+    public async Task A_shops_quality_score_grows_with_what_its_owner_fills_in()
+    {
+        // 01 §3.6 f_quality, ST-119: a description, weekly hours and an exact place, a third each. A place found from
+        // the typed address isn't exact (ADR-13).
+        await using var host = Host();
+        Geocoder.Answer = AtTheShop;
+        var published = await PublishedBranchAsync(host, businessId => Storefront(businessId, Gps(AtTheShop)));
+        await ExecuteAsync("UPDATE provider.businesses SET description = ' ' WHERE id = @id", published.BusinessId);
+        await ExecuteAsync("DELETE FROM provider.branch_hours WHERE branch_id = @id", published.BranchId);
+        Assert.Equal(1 / 3f, await QualityScoreAsync(published.BranchId));
+
+        await ExecuteAsync("UPDATE provider.businesses SET description = 'Blouses in two days' WHERE id = @id",
+            published.BusinessId);
+        Assert.Equal(2 / 3f, await QualityScoreAsync(published.BranchId));
+
+        await ExecuteAsync("""
+            INSERT INTO provider.branch_hours (id, branch_id, day_of_week, opens_at, closes_at)
+            VALUES (gen_random_uuid(), @id, 1, '10:00', '20:00')
+            """, published.BranchId);
+        Assert.Equal(1f, await QualityScoreAsync(published.BranchId));
+
+        await ExecuteAsync("UPDATE provider.branches SET location_source = 'GEOCODED_ADDRESS' WHERE id = @id",
+            published.BranchId);
+        Assert.Equal(2 / 3f, await QualityScoreAsync(published.BranchId));
     }
 
     [Fact]
@@ -275,6 +301,13 @@ public sealed class BranchDocumentSourceTests(PostgresFixture database) : Branch
         await using var transaction = await connection.BeginTransactionAsync();
         return (await source.ListIdsAsync(afterId, limit, new IndexingTransaction(connection, transaction),
             CancellationToken.None)).ToList();
+    }
+
+    /// <summary>The branch's score once an event has rewritten its document.</summary>
+    private async Task<float> QualityScoreAsync(Guid branchId)
+    {
+        await DeliverAsync(ProviderEvents.BranchUpdated, branchId);
+        return (await DocumentAsync(branchId)).QualityScore;
     }
 
     private async Task<BranchDocument> DocumentAsync(Guid id) =>

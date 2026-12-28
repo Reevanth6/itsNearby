@@ -699,6 +699,31 @@ groups:
         annotations:
           summary: 'Search radius probes ran out of time and fell back in the last hour.'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#search-probe-fallbacks
+      - uid: itsnearby-search-unread-queries
+        title: Search words not read
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'sum(increase(search_interpretation_failures_total{job=~"(.+/)?itsnearby-api"}[1h]))'
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { severity: P3, team: itsnearby }
+        annotations:
+          summary: 'Reading the words of some searches failed in the last hour; they were searched as plain keywords.'
+          runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#search-unread-queries
       - uid: itsnearby-search-best-effort-skipped
         title: Search best-effort work skipped
         condition: C

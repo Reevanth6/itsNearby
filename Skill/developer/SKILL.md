@@ -48,7 +48,8 @@ fix after a review.
    same outcome on every run (CS-48).
 3. **See every new test fail.** Once it passes, break what it guards (drop the line, flip the condition), watch
    it fail, and say so in the commit message: the reviewer can't run tests. A test that passes with the wrong
-   code, or by order, timing or luck, isn't finished.
+   code, or by order, timing or luck, isn't finished. `python -u Skill/developer/scripts/break-check.py` does this for
+   a list of breaks, and puts each file back.
 4. **A departure is decided before review.** When the build can't follow `ReqSec` or an ADR as written, first get
    the decision (architect or product owner, `DEC-nnn`) with the measurement that forces it.
 

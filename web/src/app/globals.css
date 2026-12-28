@@ -345,10 +345,18 @@ header.top nav a.sign-in {
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 6px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--edge);
   border-radius: 14px;
   background: var(--bg);
   box-shadow: 0 12px 32px rgb(15 20 30 / 18%);
+}
+/* Whose session it is, above what can be done with it. */
+.account-choices > p {
+  margin: 0 0 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
 .account-choices button {
   display: block;
@@ -356,12 +364,14 @@ header.top nav a.sign-in {
   border-color: transparent;
   text-align: start;
 }
-header.top .account-choices a {
+:is(header.top, .provider-header, .staff-menu) .account-choices a {
   display: flex;
   align-items: center;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 10px 17px; /* a button's, with its border */
   font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
 }
 .account-choices a:hover {
   background: var(--sunken);
@@ -1299,6 +1309,51 @@ table.report td {
   padding: 0;
   list-style: none;
 }
+/* The ways to a category's other pages (ST-119 slice 6): the page's number stays in the middle,
+   with or without a link on either side. */
+.category-pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+.category-pager a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: pre;
+}
+.pager-previous {
+  justify-self: start;
+}
+.pager-current {
+  grid-column: 2;
+}
+.pager-next {
+  justify-self: end;
+}
+.category-questions details {
+  border-top: 1px solid var(--hairline);
+}
+.category-questions summary {
+  display: list-item;
+  min-height: 48px;
+  padding: 12px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.category-questions p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
 /* The legal pages' links to each other: axe found them under 24 px high (WCAG 2.5.8). */
 .legal-links a,
 .category-areas a {
@@ -1396,6 +1451,18 @@ main > button.secondary {
 .provider-header .brand {
   color: var(--fg);
   text-decoration: none;
+}
+/* The account stays at the end, also of a second line, so its choices open inwards (BUG-063). */
+.provider-header > :is(.account-menu, .customer-site, .account-wait),
+.staff-top > :is(.customer-site, .account-wait),
+.staff-top > .account-menu > button {
+  margin-inline-start: auto;
+}
+.account-wait {
+  visibility: hidden;
+}
+.provider-header > .notice {
+  flex-basis: 100%;
 }
 .provider-business {
   font-weight: 700;
@@ -1510,6 +1577,27 @@ main.provider:has(> .provider-steps) {
   padding: 8px 16px;
   border-bottom: 1px solid var(--hairline);
   background: var(--bg);
+}
+.staff-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+/* The choices move the pages' links down here, and cover none of them. */
+.staff-top > .account-menu {
+  display: contents;
+}
+.staff-top .account-choices {
+  position: static;
+  flex-basis: 100%;
+  margin: 4px 0 8px;
+  box-shadow: none;
+}
+.staff-top > .customer-site {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
 }
 .staff-menu .brand {
   display: inline-flex;
@@ -1694,6 +1782,11 @@ main.provider:has(> .provider-steps) {
   .staff-menu ul {
     display: grid;
     margin-top: 12px;
+  }
+  /* The account is under the logo here. */
+  .staff-top > :is(.customer-site, .account-wait),
+  .staff-top > .account-menu > button {
+    margin-inline-start: 0;
   }
   .staff main {
     width: 100%;

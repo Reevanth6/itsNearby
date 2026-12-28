@@ -137,7 +137,7 @@ await part(7, arjun, async () => {
 const asha = await openAs("asha", PEOPLE.asha.phone, "/en/account");
 await part(8, asha, async () => {
   // Deleting the account.
-  await asha.getByRole("heading", { name: "Your data" }).waitFor();
+  await asha.getByRole("heading", { name: "Your data", exact: true }).waitFor();
   await asha.locator("details", { hasText: "What stays, and for how long" }).locator("summary").click();
   await asha.waitForTimeout(400);
   await shot(asha, "w09-50-delete-what-stays", "Delete your account: what goes, and what stays for how long", { maxScreens: 3.4 });

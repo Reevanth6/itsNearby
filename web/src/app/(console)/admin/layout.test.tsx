@@ -1,12 +1,16 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { closeDialogs, openDialogs, refuse, signedIn } from "@/test/consents";
+import { startAs } from "@/test/session-store";
 import AdminLayout from "./layout";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin" }));
-vi.mock("@/lib/auth", () => ({ useSession: () => signedIn("staff-1") }));
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
 
-beforeEach(openDialogs);
+beforeEach(() => {
+  openDialogs();
+  startAs(signedIn("staff-1"));
+});
 afterEach(() => {
   cleanup();
   closeDialogs();

@@ -43,7 +43,7 @@ w07-53-report-price | Choose "The price" and type what it should be. | "The shop
 w07-54-report-sent | Press "Send report". | "Thank you. We asked the shop to check the price. If it doesn't answer in 3 days, our team looks at it." |
 
 == The account
-w07-60-account-menu | On the home page press "Account". | "Your data", "Sign out", "Sign out of all devices". |
+w07-60-account-menu | On the home page press "Account". | "Signed in as" and her number, masked; "Your data", "Sign out", "Sign out of all devices". |
 w07-61-account-page | Press "Your data". | "Download your data" and "Delete your account". |
 w07-62-data-confirm | Press "Get my data". | "Confirm it's you": a fresh code is sent. |
 w07-63-data-ready | Type the code. | "Your file is ready until …" and Download. |

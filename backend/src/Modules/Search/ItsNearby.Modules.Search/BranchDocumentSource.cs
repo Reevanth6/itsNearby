@@ -44,12 +44,6 @@ public sealed class SearchCoverageOptions
 /// </summary>
 public sealed class BranchDocumentSource(BranchPlaces places) : ISearchDocumentSource
 {
-    /// <summary>
-    /// 01 §3.6 f_quality: no completeness or photo signal exists yet, so every real document carries the same score
-    /// and quality reorders none of them (search-relevance review §18).
-    /// </summary>
-    public const float NoQualitySignal = 0;
-
     private const string ListSql = """
         SELECT branch_id FROM provider.v_public_branches WHERE branch_id > @afterId ORDER BY branch_id LIMIT @limit
         """;
@@ -116,7 +110,8 @@ public sealed class BranchDocumentSource(BranchPlaces places) : ISearchDocumentS
         IsVerifiedProvider = row.IsVerified,
         ManagementStatus = row.ManagementStatus,
         OperationalStatus = row.OperationalStatus,
-        QualityScore = NoQualitySignal,
+        QualityScore = ListingCompleteness.OfBranch(hasDescription: !string.IsNullOrWhiteSpace(row.Description),
+            row.HasHours, hasExactPlace: !row.IsLocationApproximate),
         IsPublished = true,
         SourceVersion = row.SourceVersion
     };

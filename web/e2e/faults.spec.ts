@@ -1,4 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
+import { SITE, STUB_API } from "./addresses";
 import { expect, test, type Page } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
@@ -35,7 +36,7 @@ async function breakable(page: Page) {
       return route.fulfill({
         status: 202,
         headers: {
-          "Access-Control-Allow-Origin": "http://localhost:3100",
+          "Access-Control-Allow-Origin": SITE,
           "Access-Control-Allow-Headers": "content-type",
         },
       });
@@ -99,6 +100,9 @@ test("a console page that fails says unsaved changes may be lost, and is told to
     "href",
     "/admin",
   );
+  // The console's frame stays, with the menu and the way out of it (BUG-063).
+  await expect(page.getByRole("navigation", { name: "Staff pages" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to customer site" })).toBeVisible();
   await expect
     .poll(() => reports.find(({ kind }) => kind === "render"))
     .toMatchObject({ route: "/admin/authenticator", name: "RangeError" });
@@ -129,6 +133,6 @@ test("a page that differs from what the server sent is told to us (review M-3)",
 test("the web server tells Grafana of a read that failed", async ({ page, request }) => {
   await page.goto("/en/categories");
   await expect
-    .poll(async () => (await request.get("http://127.0.0.1:5999/test/logs")).text())
+    .poll(async () => (await request.get(`${STUB_API}/test/logs`)).text())
     .toContain("/v1/category-clusters");
 });
