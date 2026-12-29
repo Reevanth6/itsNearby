@@ -35,7 +35,8 @@ export const englishBusiness = {
   "business.step2.title": "Find your business, or add it",
   "business.step2.body":
     `If it is already on ${BRAND_NAME}, claim it. If not, add its name and what you sell or do. ` +
-    "Some kinds of business can't join yet, such as clinics, home tutors and home-made food.",
+    "Some kinds of business can't join yet, such as doctors' clinics, home tutors and home-made " +
+    "food. Who can join is below.",
   "business.step3.title": "Show that you run it",
   "business.step3.body":
     "Upload one document and one photo of your shop front. We usually check them within 3 " +
@@ -48,6 +49,17 @@ export const englishBusiness = {
   "business.step4.body":
     "Your address or the areas you serve, your phone number, hours and prices. Then customers " +
     "can find you.",
+  "business.who": "Who can join",
+  "business.who.can":
+    "Most shops and services in Bengaluru: shops, repairs, home services, salons, classes, " +
+    "restaurants, PGs, rentals and many more.",
+  "business.who.notYet": "Who can't join yet, and why",
+  "business.who.notYet.body":
+    "Please don't list one of these as another kind of business. We'll open them later.",
+  "business.who.never": "Never allowed",
+  "business.who.never.body":
+    "Alcohol, tobacco and vapes, weapons, adult services, gambling, money-lending without a " +
+    "licence, and anything illegal.",
 };
 
 export const kannadaBusiness: Record<keyof typeof englishBusiness, string> = {

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
+import { CLOSED_KINDS } from "@/lib/closed-kinds";
 import { englishBusiness, kannadaBusiness } from "@/lib/copy-business";
 import { expectNotFound } from "@/test/expect-not-found";
 import { GUEST, startAs } from "@/test/session-store";
@@ -11,7 +12,7 @@ vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
 
 const props = (locale: string) => ({ params: Promise.resolve({ locale }) });
 const partOf = (title: string) =>
-  within(screen.getByRole("heading", { level: 3, name: title }).closest("li")!);
+  within(screen.getByRole("heading", { level: 3, name: title, hidden: true }).closest("li")!);
 
 beforeEach(() => startAs(GUEST));
 
@@ -57,6 +58,31 @@ describe("the page for businesses", () => {
 
     expect(screen.getByText(/is for businesses in Bengaluru/)).toBeVisible();
     expect(partOf("Find your business, or add it").getByText(/can't join yet/)).toBeVisible();
+  });
+
+  it("BUG-081: names only closed kinds: a vet or an optician can join", async () => {
+    render(await ForBusiness(props("en")));
+
+    expect(
+      partOf("Find your business, or add it").getByText(/such as doctors' clinics, home tutors/),
+    ).toBeVisible();
+    const notYet = within(screen.getByText("Who can't join yet, and why").closest("details")!);
+    expect(notYet.getAllByRole("listitem", { hidden: true })).toHaveLength(CLOSED_KINDS.length);
+    expect(
+      partOf("Doctors' clinics, dentists, hospitals, Ayurveda and homeopathy").getByText(
+        "We can't check a medical registration yet. Medicine shops, opticians and vets can join.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("08 §5 Q1: says what is never allowed", async () => {
+    render(await ForBusiness(props("en")));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Who can join" })).toHaveAttribute(
+      "id",
+      "who-can-join",
+    );
+    expect(screen.getByText(/Alcohol, tobacco and vapes, weapons/)).toBeVisible();
   });
 
   it("DEC-061: says that the code comes by WhatsApp", async () => {
