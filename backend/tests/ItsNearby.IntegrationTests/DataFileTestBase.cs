@@ -30,7 +30,10 @@ public abstract class DataFileTestBase(PostgresFixture database) : OfferApiTestB
         UPDATE provider.businesses
         SET legal_name = 'Ravi Kumar Traders', previous_display_name = 'Ravi and Sons',
             previous_name_replaced_at = now(), pending_display_name = 'Ravi Home Repairs',
-            name_review_since = now(), name_review_requested_by = @setBy
+            name_review_since = now(), name_review_requested_by = @setBy,
+            website_url = 'https://new.example.in', website_asked_at = now(), website_asked_by = @setBy,
+            approved_website_url = 'https://ravi.example.in', previous_website_url = 'https://old.example.in',
+            previous_website_ended_at = now()
         WHERE id = @businessId;
         INSERT INTO provider.branch_contacts (id, branch_id, kind, value, is_public, source)
         VALUES (gen_random_uuid(), @branchId, 'PHONE', @OwnersNumber, false, 'PROVIDER');

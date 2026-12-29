@@ -22,7 +22,9 @@ public sealed class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifeti
         "privateAddressId", "phone", "primaryPhone", "email",
     ];
 
-    /// <summary>Seeded values a guest must never see: a pincode, the legal name, the reason, the website.</summary>
+    /// <summary>
+    /// Seeded values a guest must never see: a pincode, the legal name, the reason, the website nobody approved.
+    /// </summary>
     private static readonly string[] PrivateValues =
         ["560034", "560095", "Ramesh Kumar Sharma", "Fraud check", "https://sharma.example", "Call "];
 
@@ -68,7 +70,7 @@ public sealed class ProfilePrivacyTests(PostgresFixture database) : IAsyncLifeti
         [
             "id", "businessId", "slug", "name", "nameKn", "businessName", "businessNameKn", "description", "categories",
             "locationType",
-            "contacts", "contactAccess", "hasPhone", "directionsAvailable", "hours", "isVerifiedProvider",
+            "contacts", "contactAccess", "hasPhone", "hasWebsite", "directionsAvailable", "hours", "isVerifiedProvider",
             "verifiedAt",
             "managementStatus", "operationalStatus", "ratingSummary", "media", "offersPreview", "lastUpdatedAt",
         ];

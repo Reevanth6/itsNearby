@@ -15,23 +15,11 @@ public sealed class BusinessRenameQueue(IDbConnectionFactory database, ISearchVo
 {
     public const int PageSize = 50;
 
-    // The localities of the business's published shops, by name: public facts (LOC-05 leaves service-area-only
-    // branches out). A business has at most 50 branches, so the array is small.
-    private const string RenamesSql = """
+    private const string RenamesSql = $"""
         SELECT business.id AS businessId, business.display_name AS displayName,
                business.display_name_kn AS displayNameKn, business.pending_display_name AS pendingDisplayName,
                business.pending_display_name_kn AS pendingDisplayNameKn, business.name_review_since AS requestedAt,
-               business.verification_status AS verificationStatus,
-               (SELECT count(*) FROM provider.branches branch
-                WHERE branch.business_id = business.id AND branch.archived_at IS NULL)::int AS branchCount,
-               ARRAY(SELECT category.category_id FROM provider.business_categories category
-                     WHERE category.business_id = business.id
-                     ORDER BY category.is_primary DESC, category.category_id) AS categoryIds,
-               ARRAY(SELECT DISTINCT locality.name_en FROM provider.branches branch
-                     JOIN taxonomy.v_public_localities locality ON locality.locality_id = branch.locality_id
-                     WHERE branch.business_id = business.id AND branch.status = @published
-                       AND branch.location_type <> 'SERVICE_AREA_ONLY'
-                     ORDER BY locality.name_en) AS localities,
+               business.verification_status AS verificationStatus, {BusinessReviewFacts.Columns},
                business.previous_display_name AS previousDisplayName,
                business.previous_display_name_kn AS previousDisplayNameKn,
                business.previous_name_replaced_at AS previousNameReplacedAt
@@ -99,11 +87,8 @@ public sealed class BusinessRenameQueue(IDbConnectionFactory database, ISearchVo
     }
 }
 
-/// <summary>
-/// A waiting rename as the staff list reads it. Properties, not a constructor: Dapper reports an array column as
-/// System.Array, which matches no constructor.
-/// </summary>
-internal sealed record RenameReviewRow
+/// <summary>A waiting rename as the staff list reads it.</summary>
+internal sealed record RenameReviewRow : BusinessReviewFacts
 {
     public Guid BusinessId { get; init; }
     public required string DisplayName { get; init; }
@@ -112,22 +97,16 @@ internal sealed record RenameReviewRow
     public string? PendingDisplayNameKn { get; init; }
     public DateTime RequestedAt { get; init; }
     public required string VerificationStatus { get; init; }
-    public int BranchCount { get; init; }
-    public Guid[] CategoryIds { get; init; } = [];
-    public string[] Localities { get; init; } = [];
     public string? PreviousDisplayName { get; init; }
     public string? PreviousDisplayNameKn { get; init; }
     public DateTime? PreviousNameReplacedAt { get; init; }
 
-    /// <summary>A category the vocabulary doesn't show (made inactive) is left out: customers don't see it.</summary>
     public RenameReviewItemDto ToDto(IReadOnlyDictionary<Guid, string> categoryNames) => new(BusinessId,
         new RenameNamesDto(DisplayName, DisplayNameKn), new RenameNamesDto(PendingDisplayName, PendingDisplayNameKn),
-        Utc(RequestedAt), VerificationStatus, BranchCount,
-        CategoryIds.Where(categoryNames.ContainsKey).Select(id => categoryNames[id]).ToList(), Localities,
+        CaseCore.Utc(RequestedAt), VerificationStatus, BranchCount, CategoriesOf(categoryNames), Localities,
         // ck_business_previous_name_together sets the time whenever a previous name is kept.
         PreviousDisplayName is { } previous
-            ? new PreviousNamesDto(previous, PreviousDisplayNameKn, Utc(PreviousNameReplacedAt.GetValueOrDefault()))
+            ? new PreviousNamesDto(previous, PreviousDisplayNameKn,
+                CaseCore.Utc(PreviousNameReplacedAt.GetValueOrDefault()))
             : null);
-
-    private static DateTimeOffset Utc(DateTime time) => new(DateTime.SpecifyKind(time, DateTimeKind.Utc));
 }

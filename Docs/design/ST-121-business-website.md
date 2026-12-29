@@ -62,12 +62,15 @@ item 4).
 
 ## 4. Which links are taken
 
-`BusinessWebsites.ProblemOf`, for a business, a claimant's draft (API-40.21b) and an approval:
+`WebsiteLink.ProblemOf`, for a business, a claimant's draft (API-40.21b) and an approval:
 
 - at most 500 characters, no space, no backslash and no hidden or joining character (`VisibleText`);
 - an absolute `https` address without a user name (`https://google.com@evil.example` opens the second host) and on the usual port;
 - a host name with a dot whose last part is letters or `xn--…`: no IP address in any notation, no `localhost`, no trailing dot;
 - no chat or group link, as today.
+
+**The host is read in its ASCII form,** as a browser opens it, for each of these rules and for staff: full-width letters or an
+ideographic dot write the same host. .NET gives no such form for a few hosts it otherwise takes; those are refused.
 
 **A PATCH checks a link only when it changes it,** else an owner whose old link breaks a new rule could change nothing else. Such a link
 can't become public: **the approval checks it again** and answers `422 website_not_allowed`; staff refuse it.

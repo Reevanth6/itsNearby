@@ -40,9 +40,9 @@ public sealed record StatusMoveDto(string Dimension, string? From, string To, st
 /// <c>Version</c> is what a reinstate sends as If-Match.
 /// </summary>
 public sealed record StaffBusinessDto(Guid Id, string Name, PreviousNamesDto? PreviousNames,
-    BusinessStatusesDto Statuses, SuspensionDto? Suspension, bool HasRenameWaiting, int Version,
-    IReadOnlyList<BusinessPersonDto> People, IReadOnlyList<StaffBranchDto> Branches,
-    IReadOnlyList<StatusMoveDto> History);
+    BusinessStatusesDto Statuses, SuspensionDto? Suspension, bool HasRenameWaiting,
+    StaffWebsiteDto Website, int Version, IReadOnlyList<BusinessPersonDto> People,
+    IReadOnlyList<StaffBranchDto> Branches, IReadOnlyList<StatusMoveDto> History);
 
 /// <summary>What a search may ask for: a name, or an id.</summary>
 public static class BusinessSearch
@@ -130,7 +130,10 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
             SELECT business.id, business.display_name AS name, business.previous_display_name AS previousName,
                    business.previous_display_name_kn AS previousNameKn,
                    business.previous_name_replaced_at AS previousReplacedAt,
-                   business.name_review_since IS NOT NULL AS hasRenameWaiting, business.created_by AS createdBy,
+                   business.name_review_since IS NOT NULL AS hasRenameWaiting,
+                   business.approved_website_url AS approvedWebsite, business.previous_website_url AS previousWebsite,
+                   business.previous_website_ended_at AS previousWebsiteEndedAt,
+                   ({BusinessWebsites.WaitsSql}) AS isWebsiteWaiting, business.created_by AS createdBy,
                    business.version, {StatusColumns}
             FROM provider.businesses business WHERE business.id = @businessId
             """, new { businessId }, cancellationToken: ct));
@@ -141,7 +144,7 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
             business.Operational == OperationalStatuses.Suspended ? [business.Id] : [], ct);
         return Result<StaffBusinessDto>.Ok(new StaffBusinessDto(business.Id, business.Name, business.PreviousNames(),
             business.Statuses(), suspensions.GetValueOrDefault(business.Id), business.HasRenameWaiting,
-            business.Version,
+            business.Website(), business.Version,
             await PeopleAsync(connection, business, ct), await BranchesAsync(connection, businessId, ct),
             await HistoryAsync(connection, businessId, ct)));
     }
@@ -224,6 +227,10 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
         public string? PreviousNameKn { get; init; }
         public DateTime? PreviousReplacedAt { get; init; }
         public bool HasRenameWaiting { get; init; }
+        public string? ApprovedWebsite { get; init; }
+        public string? PreviousWebsite { get; init; }
+        public DateTime? PreviousWebsiteEndedAt { get; init; }
+        public bool IsWebsiteWaiting { get; init; }
         public Guid? CreatedBy { get; init; }
         public int Version { get; init; }
 
@@ -231,6 +238,13 @@ public sealed class BusinessLookup(IDbConnectionFactory database, BusinessPartie
         public PreviousNamesDto? PreviousNames() => PreviousReplacedAt is { } replacedAt
             ? new PreviousNamesDto(PreviousName!, PreviousNameKn, CaseCore.Utc(replacedAt))
             : null;
+
+        /// <summary>ST-121: ck_business_previous_website_together sets the last link with its time.</summary>
+        public StaffWebsiteDto Website() => new(
+            ApprovedWebsite is null ? null : WebsiteLinkDto.Of(ApprovedWebsite),
+            PreviousWebsiteEndedAt is { } endedAt
+                ? new PreviousWebsiteDto(PreviousWebsite!, CaseCore.Utc(endedAt))
+                : null, IsWebsiteWaiting);
     }
 
     private sealed record BranchLine(Guid Id, string Name, string Status, string LocationType, Guid? LocalityId,

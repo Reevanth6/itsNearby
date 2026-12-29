@@ -107,6 +107,28 @@ public sealed class ProviderDashboardSchemaTests(PostgresFixture database) : Pro
         Assert.Equal(constraint, error?.ConstraintName);
     }
 
+    /// <summary>ST-121: migration 0086 (design §3; DEC-107).</summary>
+    [Theory]
+    [InlineData("approved_website_url = 'https://a.example.in'", "ck_business_approved_website_asked")]
+    [InlineData("website_url = 'https://a.example.in', approved_website_url = 'http://a.example.in'",
+        "ck_business_approved_website")]
+    [InlineData("website_url = 'https://a.example.in', approved_website_url = 'https://' || repeat('a', 493)",
+        "ck_business_approved_website")]
+    [InlineData("website_url = 'https://a.example.in', approved_website_url = 'https://' || repeat('a', 492)", null)]
+    [InlineData("previous_website_url = 'https://a.example.in'", "ck_business_previous_website_together")]
+    [InlineData("previous_website_ended_at = now()", "ck_business_previous_website_together")]
+    [InlineData("previous_website_url = 'https://a.example.in', previous_website_ended_at = now()", null)]
+    public async Task An_approved_website_was_asked_for_and_a_previous_one_has_its_time(string change,
+        string? constraint)
+    {
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+
+        var error = await ErrorOfAsync($"UPDATE provider.businesses SET {change} WHERE id = @id", ready.BusinessId);
+
+        Assert.Equal(constraint, error?.ConstraintName);
+    }
+
     /// <summary>The statement's failure, or null when it succeeded (rolled back either way).</summary>
     private async Task<PostgresException?> ErrorOfAsync(string sql, Guid id)
     {

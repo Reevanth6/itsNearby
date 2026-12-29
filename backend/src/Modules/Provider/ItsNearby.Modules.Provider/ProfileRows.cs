@@ -28,6 +28,10 @@ public sealed record PublicBranchRow
 
     /// <summary>The later of the branch's and its business's <c>updated_at</c>.</summary>
     public DateTime UpdatedAt { get; init; }
+
+    /// <summary>The business's link that staff approved (ST-121), read for everyone: a guest is told that there is one.
+    /// </summary>
+    public string? Website { get; init; }
 }
 
 /// <summary>A public business (API-21.4): published, not archived, not suspended.</summary>

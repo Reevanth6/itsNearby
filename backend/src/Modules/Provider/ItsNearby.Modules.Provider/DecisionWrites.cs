@@ -117,7 +117,11 @@ internal sealed class DecisionWrites(DecisionScope scope, LockedDecision locked,
             SET verification_status = 'VERIFIED', verified_at = @now, management_status = 'MANAGED',
                 -- S-9: the last owner's confirmations end with a reclaim. Not on a first approval, whose creator's
                 -- own confirmations count (BUG-032 design §5).
-                management_changed_at = CASE WHEN @isReclaim THEN @now ELSE management_changed_at END
+                management_changed_at = CASE WHEN @isReclaim THEN @now ELSE management_changed_at END,
+                -- ST-121: nor does a link that somebody asked for before the reclaim wait for staff again.
+                website_url = CASE WHEN @isReclaim THEN approved_website_url ELSE website_url END,
+                website_asked_at = CASE WHEN @isReclaim THEN NULL ELSE website_asked_at END,
+                website_asked_by = CASE WHEN @isReclaim THEN NULL ELSE website_asked_by END
             WHERE id = @Id;
             UPDATE provider.branches SET data_stale_since = NULL WHERE business_id = @Id AND @isReclaim;
             INSERT INTO provider.business_status_history

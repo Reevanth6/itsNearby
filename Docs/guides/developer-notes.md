@@ -748,12 +748,30 @@ scan, 2026-12-26)
   (`ClaimListingDrafts.TakesDraftSql`): a client shows the part when the field is there, and works no rule out for itself.
 - **No approval, staff page, event or search reads it.** After the approval `GET /v1/provider/businesses/{id}` gives it to the claimant as
   `claimDraft`; their own PATCH publishes, and the client then calls DELETE. Between the two calls the draft may be offered once more.
-- The listing's own website is never in it to start from, as no public answer has a website. A `claimDraft.description` or `.website` of
+- The listing's own website is never in it to start from: a listing without an owner has none. A `claimDraft.description` or `.website` of
   null means "wrote none", so the profile's form keeps the one the business has (`withDraft`), and the Save doesn't empty it.
 - On the web both forms draw their fields with `ProfileTextField`: a change to a text of the profile shows on the claim's page too.
 - The owner's role arrives a second or so after the approval, by the worker. A test that opens `/provider` at once sees no business yet.
 - It has a retention rule of its own, `ClaimRetention.ListingDraftKeepUntilSql`, not the one of the claim's papers and words.
 - A new field goes through `BusinessFieldRules.CheckWords`, which API-40.4 uses too, or something could be kept that can't be saved.
+
+**A business's website has two values** (ST-121, DEC-107, design `Docs/design/ST-121-business-website.md`, 2026-12-29)
+- `website_url` is what the owner asked for, `approved_website_url` what customers get. A public read takes the second, or the view's
+  `website`; reading the first would publish what nobody has looked at.
+- **Whether a link waits is worked out, never stored:** `BusinessWebsites.WaitsSql`, over an alias `business`. The index of 0086 has the
+  same condition word for word; change both, or the staff list reads the whole table (`The_list_reads_the_index_made_for_it`).
+- A trigger ends the approved link when `website_url` becomes null, so SQL by hand can't leave one behind. SQL that sets an approved link
+  sets `website_url` too, or a check refuses it.
+- **Whatever takes a business's VERIFIED away must put `website_url` back to the approved link** (PROV-03.4, not built), or the next
+  owner's verification makes the last one's link wait. A reclaim and the loss of the last owner do it already.
+- In a PATCH only a link that changes is checked, so that one from before a rule stops no other edit; its approval answers
+  `422 website_not_allowed`.
+- Asking for a link writes no `BranchUpdated`: customers see nothing new. An approval, a removal and the emptying of an approved one do.
+- `Uri.IdnHost` throws for a few hosts that `Uri.TryCreate` takes (a lone soft hyphen or combining mark). Read a host through
+  `WebsiteLink.HostOf`. `Uri.Host` gives the host as it was typed, so never compare that with a list.
+- No consumer reads `BusinessWebsiteDecided` until ST-070 tells the owner; until then the waiting link is just gone after a refusal.
+- An integration test signs in two people for each ready shop, and one address may sign in ten a minute
+  (`VerifyRequestsPerIpPerMinute`): a test of several states walks one shop through them.
 
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every

@@ -24,6 +24,8 @@ public sealed class DataFileBusinessTests(PostgresFixture database) : DataFileTe
         Assert.Equal(("Meera Tailoring Works", "Ravi Kumar Traders", "Ravi and Sons", "Ravi Home Repairs"),
             (Text(business, "name"), Text(business, "legalName"), Text(business, "previousName"),
                 Text(business, "waitingName")));
+        Assert.Equal(("https://new.example.in", "https://ravi.example.in", "https://old.example.in"),
+            (Text(business, "website"), Text(business, "websiteCustomersSee"), Text(business, "previousWebsite")));
         var branch = Only(inFile.GetProperty("branches"));
         Assert.Equal(("Ravi Plumbing", "Koramangala", "BUSY", "At a customer in Jayanagar"),
             (Text(branch.GetProperty("branch"), "name"), Text(branch.GetProperty("branch"), "area"),

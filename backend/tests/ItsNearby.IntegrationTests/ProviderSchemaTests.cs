@@ -36,7 +36,8 @@ public sealed class ProviderSchemaTests(PostgresFixture database) : IAsyncLifeti
             "published_at", "branch_updated_at", "business_updated_at", "category_ids", "is_location_approximate",
             "branch_version", "business_version",
             "management_changed_at", // 0059, ST-060 S-9: when the current management began
-            "has_hours" // 0083, ST-119: whether weekly hours are entered; the public profile shows them
+            "has_hours", // 0083, ST-119: whether weekly hours are entered; the public profile shows them
+            "website" // 0086, ST-121: the link staff approved; the profile gives it to signed-in callers alone
         ], columns);
     }
 

@@ -119,7 +119,7 @@ public sealed class BusinessLookupApiTests(PostgresFixture database) : ProviderD
     }
 
     [Fact]
-    public async Task A_listing_nobody_made_or_renamed_has_no_people_and_no_earlier_name()
+    public async Task A_listing_nobody_made_or_renamed_has_no_people_no_earlier_name_and_no_website()
     {
         await using var host = Host();
         var moderator = await new VerificationSteps(host, Database).StaffAsync();
@@ -133,6 +133,8 @@ public sealed class BusinessLookupApiTests(PostgresFixture database) : ProviderD
         Assert.Empty(page.GetProperty("people").EnumerateArray());
         Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (page.GetProperty("previousNames").ValueKind,
             page.GetProperty("suspension").ValueKind));
+        Assert.Equal("""{"current":null,"previous":null,"isWaiting":false}""",
+            page.GetProperty("website").GetRawText());
     }
 
     [Fact]

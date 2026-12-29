@@ -36,6 +36,11 @@ public sealed class BranchPreviewApiTests(PostgresFixture database) : ProviderDa
         var ready = await PublishedBranchAsync(host,
             isStorefront ? businessId => Storefront(businessId, Gps(AtTheShop)) : null);
         await SetManagementAsync(ready.BusinessId, "MANAGED");
+        // ST-121: the preview shows the website customers get, not the one that waits.
+        await ExecuteAsync("""
+            UPDATE provider.businesses SET website_url = 'https://new.example.in',
+              approved_website_url = 'https://meera.example.in' WHERE id = @id
+            """, ready.BusinessId);
         await AddHoursAsync(ready.BranchId, "OPENING", 1, "09:00", "18:00");
         await AddSpecialHoursAsync(ready.BranchId, TodayOf(host).AddDays(5), TodayOf(host).AddDays(5), "CLOSED",
             "Ugadi");
@@ -45,7 +50,8 @@ public sealed class BranchPreviewApiTests(PostgresFixture database) : ProviderDa
         var profile = await OkJsonAsync(host, ready.Owner.Token, $"/v1/branches/{ready.BranchId}{query}");
 
         Assert.Equal(profile.GetRawText(), preview.GetRawText());
-        Assert.Equal("AVAILABLE", preview.GetProperty("contactAccess").GetString());
+        Assert.Equal(("AVAILABLE", "https://meera.example.in"), (preview.GetProperty("contactAccess").GetString(),
+            preview.GetProperty("website").GetString()));
         Assert.Equal(isStorefront, preview.TryGetProperty("publicLocation", out _));
     }
 

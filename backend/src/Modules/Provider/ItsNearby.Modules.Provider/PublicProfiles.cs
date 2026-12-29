@@ -46,6 +46,16 @@ public sealed record PublicBranchDto(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsStay { get; init; }
+
+    /// <summary>
+    /// The business has a website that staff approved (ST-121, DEC-107): anyone is told that there is one to sign in
+    /// for, as <see cref="HasPhone"/>, never which.
+    /// </summary>
+    public bool HasWebsite { get; init; }
+
+    /// <summary>The approved website, with <see cref="Contacts"/> and for the same callers only (API-21.0).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Website { get; init; }
 }
 
 /// <summary>A public contact (API-21.1): <c>PHONE</c>, <c>WHATSAPP</c> or <c>EMAIL</c>.</summary>

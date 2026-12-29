@@ -17,7 +17,8 @@ Decision:
 7. **When a shop's last owner deletes their account, its link goes too,** as its phone numbers do (DEC-089): it may be the person's own
    page, and nobody could remove it afterwards.
 Rationale / citations: owner, 2026-12-29 (option 1 of three, then item 2); API-21.1, DEC-055, DEC-056, ADR-12.
-Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Built by ST-121.
+Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Built by ST-121. DEC-055 said that a new website is
+public at once; it waits now, and the description and the categories are as they were.
 Revisit when: staff can't keep up with the links, or owners ask for more than one.
 
 ## DEC-105 What a claimant may prepare for an existing listing, and how long it is kept   (2026-12-29)

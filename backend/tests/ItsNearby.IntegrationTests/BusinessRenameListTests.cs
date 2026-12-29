@@ -65,7 +65,7 @@ public sealed class BusinessRenameListTests(PostgresFixture database) : Business
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
-        var item = ItemOf(await AllItemsAsync(host, moderator.Token), waiting.BusinessId);
+        var item = ItemOf(await AllStaffItemsAsync(host, moderator.Token, Renames), waiting.BusinessId);
         Assert.Equal(
             ["branchCount", "businessId", "categories", "current", "localities", "pending", "previous", "requestedAt",
                 "verificationStatus"],
@@ -76,7 +76,7 @@ public sealed class BusinessRenameListTests(PostgresFixture database) : Business
                 item.GetProperty("pending").GetProperty("displayNameKn").GetString(),
                 item.GetProperty("requestedAt").GetDateTimeOffset(),
                 item.GetProperty("verificationStatus").GetString(), item.GetProperty("branchCount").GetInt32()));
-        Assert.Equal([await CategoryNameAsync()], Strings(item.GetProperty("categories")));
+        Assert.Equal([await PlumbingNameAsync()], Strings(item.GetProperty("categories")));
         Assert.Equal(["Koramangala"], Strings(item.GetProperty("localities")));
         Assert.Equal(JsonValueKind.Null, item.GetProperty("previous").ValueKind);
         var text = item.GetRawText();
@@ -119,8 +119,8 @@ public sealed class BusinessRenameListTests(PostgresFixture database) : Business
             """, withdrawn.BusinessId);
         var moderator = await new VerificationSteps(host, Database).StaffAsync();
 
-        var ids = (await AllItemsAsync(host, moderator.Token)).Select(item => item.GetProperty("businessId").GetGuid())
-            .ToList();
+        var ids = (await AllStaffItemsAsync(host, moderator.Token, Renames))
+            .Select(item => item.GetProperty("businessId").GetGuid()).ToList();
 
         Assert.Contains(listed.BusinessId, ids);
         foreach (var left in new[] { revoked, archived, withdrawn })
@@ -175,31 +175,5 @@ public sealed class BusinessRenameListTests(PostgresFixture database) : Business
             await connection.ExecuteAsync("DELETE FROM provider.businesses WHERE id = ANY(@ids)",
                 new { ids = clones.ToArray() });
         }
-    }
-
-    private async Task<string> CategoryNameAsync()
-    {
-        await using var connection = await Database.DataSource.OpenConnectionAsync();
-        return await connection.QuerySingleAsync<string>("""
-            SELECT name FROM taxonomy.category_translations WHERE category_id = @id::uuid AND locale = 'en'
-            """, new { id = ProfileSeed.Plumbing });
-    }
-
-    private static JsonElement ItemOf(IEnumerable<JsonElement> items, Guid businessId) =>
-        Assert.Single(items, item => item.GetProperty("businessId").GetGuid() == businessId);
-
-    /// <summary>Every item of the staff list, page by page.</summary>
-    private static async Task<List<JsonElement>> AllItemsAsync(ProviderApiTestHost host, string token)
-    {
-        var items = new List<JsonElement>();
-        string? cursor = null;
-        do
-        {
-            var path = cursor is null ? Renames : $"{Renames}?cursor={Uri.EscapeDataString(cursor)}";
-            var page = await OkAsync(await host.SendAsync(HttpMethod.Get, path, token));
-            items.AddRange(page.GetProperty("items").EnumerateArray());
-            cursor = page.GetProperty("nextCursor").GetString();
-        } while (cursor is not null);
-        return items;
     }
 }
