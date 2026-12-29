@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 1 | 36 |
+| S3 minor | 9 | 2 | 36 |
 | S4 cosmetic | 9 | 0 | 10 |
 
 ## Lifecycle
@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | NEW | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | | | |
+| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | FIXED | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | `fix/bug-077-ids-in-logs` | `UnitTests/LogRedactorTests` (BUG-077) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -144,7 +144,7 @@ Verification: <date, client, result>
 
 ### BUG-077: The phone mask breaks random ids
 
-Severity: S3        Status: NEW        Story: ST-082
+Severity: S3        Status: FIXED        Story: ST-082
 
 - **IDs violated:** ARC-09.1: its mask is for phones. Who looks for a failed job's event finds a broken id
 - **Steps:** Run `OutboxDispatcherTests.A_delivery_for_an_event_no_longer_stored_fails_and_is_retried` until its random id has ten digits in a
@@ -154,8 +154,8 @@ Severity: S3        Status: NEW        Story: ST-082
   every log line that goes through `LogRedactor.Redact`. The test fails in as many runs, on GitHub too.
 - **How often:** 3.4 % of the ids made on the day it was found, 4 % over a year of them (the pattern of `PhoneRegex` on 300,000 random ids each).
 - **Cause:** `PhoneRegex` allows a hyphen between any two digits, and an id is mostly digits and hyphens.
-- **For the fix:** leave an id in its whole shape (8-4-4-4-12) alone, and nothing else: a phone number beside one is still masked. A unit test holds
-  the id above. It touches the log's privacy net, so it needs a security review.
+- **Fix:** an id in its whole shape (8-4-4-4-12) is left alone, and nothing else: the text before, between and after the ids is masked as before, so a
+  phone number beside one still goes. Security review: `Docs/security/reviews/BUG-077.md`.
 - **Found:** 2026-12-29, one failure in the full backend suite while testing BUG-051
 
 ### BUG-075: On a first visit a customer page jumps as its font arrives

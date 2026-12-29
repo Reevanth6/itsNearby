@@ -213,7 +213,8 @@ developer got wrong, and the check that would have caught it.
   change. *(architect review of ST-090 slice 1, 2026-12-14: removing separators across the whole note turned
   "12/12/2026 10:30" into a phone number; the fix then stopped masking "98450/12345", which the detector still refused;
   architect review of ST-060 slice 1, 2026-12-18: the C-1 fix joined digits across any comma or colon, so
-  "1,500, 2,000, 3,500" read as a phone, untested)*
+  "1,500, 2,000, 3,500" read as a phone, untested; BUG-077, 2026-12-29: the log's phone mask broke about 1 random id in 30, and no
+  test gave it one)* Enforced by: `LogRedactorTests.No_random_id_is_taken_for_a_phone_number`, 20,000 ids.
 - **A security filter's denylist is not swapped for an allowlist without re-running every bypass.** Check: when a
   filter that refuses "anything but X" is narrowed to "only these", run every refused spelling the reviews named plus
   the characters next to them (an en dash, ", ", a middle dot) and see each still refused; if ordinary text must pass,
