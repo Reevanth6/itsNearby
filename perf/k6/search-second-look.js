@@ -19,16 +19,25 @@ export const options = optionsFor(
   secondLookKinds,
 );
 
+// The first searches of an API just started can take longer to count than their 200 ms, and then nothing is searched
+// again (07 SR-7), so each query has a few tries.
+const maxTries = 5;
+
+function checkThatItLooksAgain(query) {
+  let response;
+  for (let tries = 0; tries < maxTries; tries++) {
+    response = http.get(searchUrlOf(baseUrl, query, cityOrigins[0]));
+    if (lookedAgainAsExpected(query, response)) return;
+  }
+  throw new Error(`"${query.q}" didn't look again as expected: ${response.status} ${response.body}`);
+}
+
 /**
  * Stops the run when a query no longer looks again, as after a new alias in the catalog: it would measure a plain
  * search under this name. Its requests carry no kind, so the kinds' own figures leave them out.
  */
 export const setup = timedSetup(() => {
-  for (const query of secondLookQueries) {
-    const response = http.get(searchUrlOf(baseUrl, query, cityOrigins[0]));
-    if (!lookedAgainAsExpected(query, response))
-      throw new Error(`"${query.q}" didn't look again as expected: ${response.status} ${response.body}`);
-  }
+  secondLookQueries.forEach(checkThatItLooksAgain);
   return {};
 });
 
