@@ -27,7 +27,11 @@ export default async function PrivacyPage({ params }: PageProps) {
   const found = legal.status === "found" ? legal.value : undefined;
 
   return (
-    <LegalDocument title="Privacy Notice" policy={found && policyOf(found, "PRIVACY")}>
+    <LegalDocument
+      path="/legal/privacy"
+      title="Privacy Notice"
+      policy={found && policyOf(found, "PRIVACY")}
+    >
       <h2>What we collect, and why</h2>
       <ul>
         <li>

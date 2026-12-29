@@ -1508,6 +1508,10 @@ developer got wrong, and the check that would have caught it.
   *(same review, W-4)*
 - **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
   and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*
+- **A scan of a page's text first joins the pieces the page was sent in.** Check: the scanner's own test has a phone number and a
+  file's name with a seam (`"])</script><script …>self.__next_f.push([1,"`) in the middle; a test of what a page sends that passes
+  at one width and fails at the other is asked a few hundred times before it is called flaky. *(BUG-052's last full run,
+  2026-12-29: a file's name cut in two failed two privacy tests at one width; a phone number cut in two would have passed)*
 - **What a page says of its own address can be older than the browser's.** Check: an effect that acts on `usePathname`
   or `useSearchParams` by forgetting or writing something compares with `window.location` first, and has a test in which
   the hook still gives the page before; a browser test that presses Back after a reload waits for something the server's
@@ -1693,8 +1697,10 @@ developer got wrong, and the check that would have caught it.
 - **An answer that comes after its timer stopped is dropped.** Check: for each poll, a test answers the last call after the limit.
   *(architect hook, ST-115 slice 2: a late "still preparing" would have started the minute again)*
 - **A list that must agree with another list is one list, or fails closed.** Check: for each pair (a matcher and an exclusion, a
-  policy here and one there), ask what a new entry gets when only one is changed. *(design review of ST-092, 2026-12-26: files and
-  other letter cases would have had no policy at all)*
+  policy here and one there), ask what a new entry gets when only one is changed. When they can't be one, a test reads the second
+  from the code and compares, as `writing-pages.test.ts` finds the pages that use `ForOnePerson`. *(design review of ST-092,
+  2026-12-26: files and other letter cases would have had no policy at all; again in the architect hook on BUG-052, 2026-12-29: the
+  addresses of the pages where people write, beside the pages themselves, with the languages typed in once more)*
 - **What a router setting refused by itself is refused somewhere else when the setting goes.** Check: before removing
   `dynamicParams`, a matcher or a guard, open the addresses it refused, and read the status, not only the words. *(ST-092: once
   no page was stored, `/fr/search` said "can't find this page" with a 200, as its frame had already gone)*
@@ -1913,3 +1919,30 @@ developer got wrong, and the check that would have caught it.
 - **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
   `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
   "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*
+- **What is put at the end of a page is tried under everything that stays at the window's foot.** Check: at a phone's width
+  scroll to the end and ask `document.elementFromPoint` at the middle of each new link or button; a test of its height, or of its
+  place below `main`, passes while a bar covers it. *(found by looking at a picture of BUG-052, 2026-12-29: a shop's Call bar
+  covered two of the footer's four links, after a reading of the styles had said it wasn't fixed)*
+- **A way out added to a page with a form is tried with the form half filled in.** Check: for each link, button or header that
+  the diff puts on a page, list the pages with a field; type there, use it, and look whether the words are still there. A link of
+  the same name on one page behaves in one way. *(UX review of BUG-052, 2026-12-29, MINOR 1 and 2: the site's header gave the
+  complaint page a "Sign in" that loaded it again and lost up to 2,000 characters, and "Terms of Use" opened a new tab in the
+  sign-in's tick and replaced the page in its footer)*
+- **A link to a page in one language says so to whoever reads another.** Check: each `/en/…` address in copy that exists in
+  Kannada has `hrefLang` and words near it that say the page is in English. *(same review, MINOR 3)*
+- **A page that gains "Sign out", or loses the reload after a sign-in, is tried with two people.** Check: with
+  `test/session-store`, write and read something as one person, `become(GUEST)`, and expect nothing of it on the page, an answer
+  still on its way included; a form of a customer is in `ForOnePerson`. *(security review of BUG-052, 2026-12-29, S-1: a complaint, its
+  contact and its ticket stayed on the screen for whoever came next; the consoles had learnt this in BUG-063)*
+- **A browser test looks for a list, a link or a button in the part of the page it means.** Check: `getByRole("main")` or the
+  region's name stands before `.first()`, `.last()` and `.nth()`; after a change of the page's frame, the whole browser suite runs
+  before the push. *(BUG-052, 2026-12-29: the last list of the home page was the new footer's, in `categories.spec.ts`)*
+- **A shared component doesn't look for another component's markup.** Check: each `document.querySelector` in the diff stands in the
+  file that draws what it finds, exported from there or passed in by the caller; its test draws the real component, not a copy of its
+  classes. *(architect hook on BUG-052, 2026-12-29: the sheet that a data export and the consents use too looked for the header's
+  account button by its class)*
+- **An effect that opens, starts or connects something doesn't depend on a function from its caller.** Check: for each function
+  among an effect's dependencies, a test draws the component again with a new one and looks that nothing closed or began anew; a
+  comment that asks callers for "the same function" is the sign to keep it in a ref, which an effect of its own writes, never the
+  drawing itself. *(architect hook on BUG-052, 2026-12-29: a sheet would have closed and opened again under whoever typed in it;
+  then the ref was written while drawing)*

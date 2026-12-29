@@ -20,6 +20,9 @@ type Props = {
 
 const atOnce = (leave: () => void) => leave();
 
+/** The button of the menu below, for a sheet whose "Sign in" link it has replaced (BUG-052). */
+export const accountButton = () => document.querySelector<HTMLElement>(".account-menu > button");
+
 /**
  * "Account" in the header of a signed-in person, on the customer's site and in both consoles
  * (BUG-063): whose session it is, "Your data" (ST-115), "Sign out", and "Sign out of all devices",

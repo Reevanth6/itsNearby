@@ -50,19 +50,20 @@ export function ConsentBoxes({ locale, consents, onChange, legalProblem }: Conse
 
 /**
  * "I accept the Terms of Use and the Privacy Notice", each a link to its current version in a new
- * tab, so the form keeps what was typed (LEG-04). A tap on a link doesn't tick the box.
+ * tab, so the form keeps what was typed (LEG-04). The pages are in English alone (DEC-047). A tap
+ * on a link doesn't tick the box.
  */
 function LegalConsent({ locale }: { locale: Locale }) {
   const link = (path: string, key: CopyKey) => (
-    <a key={key} href={`/${locale}/legal/${path}`} target="_blank" rel="noopener noreferrer">
+    <a key={key} href={`/en/legal/${path}`} hrefLang="en" target="_blank" rel="noopener noreferrer">
       {t(locale, key)}
     </a>
   );
   return t(locale, "signin.consent.legal")
     .split(/(\{terms\}|\{privacy\})/)
     .map((part) => {
-      if (part === "{terms}") return link("terms", "signin.link.terms");
-      return part === "{privacy}" ? link("privacy", "signin.link.privacy") : part;
+      if (part === "{terms}") return link("terms", "legal.terms");
+      return part === "{privacy}" ? link("privacy", "legal.privacy") : part;
     });
 }
 

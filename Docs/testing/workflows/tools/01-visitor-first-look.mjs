@@ -47,19 +47,22 @@ await steps(page, async () => {
   await shot(page, "w01-09-no-results", "A search that finds nothing");
   await note(page, "w01-09");
 
-  // 5. Legal pages.
-  for (const [id, path, text] of [
-    ["w01-10-privacy", "/en/legal/privacy", "The Privacy Notice"],
-    ["w01-11-terms", "/en/legal/terms", "The Terms of Use"],
-    ["w01-12-grievance-officer", "/en/legal/grievance-officer", "The Grievance Officer's page"],
+  // 5. Legal pages, by the links at the foot of every page.
+  const footer = page.getByRole("contentinfo");
+  for (const [id, name, text] of [
+    ["w01-10-privacy", "Privacy Notice", "The Privacy Notice"],
+    ["w01-11-terms", "Terms of Use", "The Terms of Use"],
+    ["w01-12-grievance-officer", "Grievance Officer", "The Grievance Officer's page"],
   ]) {
-    await page.goto(`${SITE}${path}`);
+    await footer.getByRole("link", { name, exact: true }).click();
+    await page.getByRole("heading", { level: 1, name, exact: true }).waitFor();
     await shot(page, id, text, { maxScreens: 3 });
     await note(page, id);
   }
 
   // 6. A grievance.
-  await page.goto(`${SITE}/en/grievance`);
+  await footer.getByRole("link", { name: "Raise or check a grievance" }).click();
+  await page.getByRole("heading", { level: 1, name: "Raise or check a grievance" }).waitFor();
   await shot(page, "w01-13-grievance-form", "The grievance form", { maxScreens: 3 });
   const form = page.getByRole("form", { name: "Raise a grievance" });
   await form.getByRole("button", { name: "Send" }).click();

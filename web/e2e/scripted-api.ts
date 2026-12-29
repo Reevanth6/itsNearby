@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Request } from "@playwright/test";
+import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 import { SITE } from "./addresses";
 
 // The API as the browser sees it, for journeys that sign in (ST-013, ST-042): the browser calls the
@@ -158,14 +158,15 @@ function defaultReply(call: Call): Reply {
   }
 }
 
-export async function requestCode(page: Page, mobile: string, labels = english) {
+/** `page`: or the sheet alone, where the page under it asks for a mobile number too. */
+export async function requestCode(page: Page | Locator, mobile: string, labels = english) {
   await page.getByLabel(labels.mobile).fill(mobile);
   await page.getByRole("checkbox", { name: labels.legal }).check();
   await page.getByRole("checkbox", { name: labels.adult }).check();
   await page.getByRole("button", { name: labels.send }).click();
 }
 
-export async function enterCode(page: Page, code: string, labels = english) {
+export async function enterCode(page: Page | Locator, code: string, labels = english) {
   await page.getByLabel(labels.code).fill(code);
   await page.getByRole("button", { name: labels.verify }).click();
 }

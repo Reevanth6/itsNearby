@@ -55,8 +55,15 @@ async function served(request: APIRequestContext, path: string, status = 200): P
 const withoutFileHashes = (body: string) =>
   body.replace(/(?<=[-./])[0-9a-f]{16}(?=\.(?:js|css)\b)/g, "");
 
+/**
+ * Next.js sends a page's data in pieces, a script each, and cuts it anywhere: in the middle of a
+ * file's name, and as well of a phone number. Read as one text, as the browser does.
+ */
+const inOnePiece = (page: string) =>
+  page.replace(/"\]\)<\/script><script[^>]*>self\.__next_f\.push\(\[1,"/g, "");
+
 const leaksIn = (page: string) => {
-  const body = withoutFileHashes(page);
+  const body = withoutFileHashes(inOnePiece(page));
   return leaks
     .map(({ what, pattern }) => ({ what, match: pattern.exec(body)?.[0] }))
     .filter(({ match }) => match !== undefined);
@@ -67,6 +74,14 @@ test("the scanner reads past a script's hash, and nothing else", () => {
   expect(leaksIn('"static/chunks/app/layout-2001f9663653791a.js"')).toEqual([]);
   for (const text of ["call 9663653791", "f9663653791a", "2001f9663653791a", "/9663653791.js"])
     expect(leaksIn(text), text).toEqual([phone]);
+});
+
+test("the scanner reads across the pieces a page's data is sent in", () => {
+  const seam = '"])</script><script nonce="YjM4">self.__next_f.push([1,"';
+  expect(leaksIn(`"static/chunks/5950-877${seam}f6556925994d1.js"`)).toEqual([]);
+  expect(leaksIn(`call 98450${seam}12345`)).toEqual([
+    { what: "a phone number", match: "9845012345" },
+  ]);
 });
 
 test("the scanner tells a quantity from a moment that holds its digits", () => {

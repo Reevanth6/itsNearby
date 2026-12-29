@@ -3,10 +3,12 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { SignInForm } from "@/app/[locale]/signin/SignInForm";
+import { accountButton } from "@/components/AccountMenu";
 import { getSession, useSession } from "@/lib/auth";
 import { t, type Locale } from "@/lib/i18n";
 import { loadPage } from "@/lib/navigate";
 import { safeReturnTo } from "@/lib/returnTo";
+import { isWritingPage } from "@/lib/writing-pages";
 import { Sheet } from "./Sheet";
 import { SignedInStep } from "./SignedInStep";
 
@@ -44,7 +46,12 @@ export function SignInSheetHost({ locale, children }: { locale: Locale; children
   );
   const close = () => setOpened(null);
   const returnTo = opened?.returnTo;
-  const goOn = useCallback(() => loadPage(safeReturnTo(returnTo, locale)), [returnTo, locale]);
+  const goOn = useCallback(() => {
+    const target = safeReturnTo(returnTo, locale);
+    // Loading it again would lose what they wrote, and the forms follow the session as it changes.
+    if (target === path && isWritingPage(path)) setOpened(null);
+    else loadPage(target);
+  }, [returnTo, locale, path]);
   // Another page came under it (Back, or a link in it): what it was for is gone.
   if (opened !== null && opened.path !== path) close();
   // Their session ended meanwhile: whoever goes on signs in.
@@ -62,6 +69,7 @@ export function SignInSheetHost({ locale, children }: { locale: Locale; children
             opened.userId === undefined ? "signin.close" : "account.terms.close",
           )}
           onClose={close}
+          insteadOfOpener={accountButton}
         >
           {opened.userId === undefined ? (
             <SignInForm locale={locale} onSignedIn={goOn} onBrowse={close} />

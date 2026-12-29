@@ -1,19 +1,25 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
+import { SiteFooter } from "@/components/SiteFooter";
 import { BRAND_NAME } from "@/lib/brand";
 import LocaleLayout, { dynamic, generateMetadata } from "./layout";
 
+type HtmlProps = { lang: string; children: ReactElement<{ children: ReactNode }> };
+
 // Root layouts render <html>, which cannot be mounted inside a test container, so the returned
 // element is inspected directly.
-async function renderLayout(locale: string): Promise<ReactElement<{ lang: string }>> {
+async function renderLayout(locale: string): Promise<ReactElement<HtmlProps>> {
   const element = await LocaleLayout({
     children: <p>page</p>,
     params: Promise.resolve({ locale }),
   });
   if (!isValidElement(element)) throw new Error("layout did not return an element");
-  return element as ReactElement<{ lang: string }>;
+  return element as ReactElement<HtmlProps>;
 }
+
+const partsOf = (html: ReactElement<HtmlProps>) =>
+  Children.toArray(html.props.children.props.children).filter((part) => isValidElement(part));
 
 describe("customer root layout", () => {
   it.each(["en", "kn"])("sets the page language to the route locale (%s)", async (locale) => {
@@ -25,15 +31,19 @@ describe("customer root layout", () => {
   });
 
   it("loads the results page's history store on every page (DEC-026 item 7)", async () => {
-    const html = await renderLayout("en");
-    const body = (html.props as unknown as { children: ReactElement<{ children: ReactNode }> })
-      .children;
+    const parts = partsOf(await renderLayout("en"));
 
-    const types = Children.toArray(body.props.children).map((child) =>
-      isValidElement(child) ? child.type : null,
-    );
+    expect(parts.map(({ type }) => type)).toContain(HistoryWatch);
+  });
 
-    expect(types).toContain(HistoryWatch);
+  it.each([
+    ["en", "en"],
+    ["kn", "kn"],
+    ["admin", "en"],
+  ])("ends every page of /%s with the legal links, in %s (BUG-052)", async (asked, locale) => {
+    const last = partsOf(await renderLayout(asked)).at(-1);
+
+    expect(last).toMatchObject({ type: SiteFooter, props: { locale } });
   });
 
   it("draws an address without a language in English, as a throw is a blank page", async () => {

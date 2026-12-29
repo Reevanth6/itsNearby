@@ -7,7 +7,7 @@ import { expect, test } from "./watched";
 test("the home offers All categories last, opening the category page", async ({ page }) => {
   await page.goto("/en");
 
-  const categoryLinks = page.getByRole("list").getByRole("link");
+  const categoryLinks = page.getByRole("main").getByRole("list").getByRole("link");
   await expect(categoryLinks.last()).toHaveText("All categories");
   await categoryLinks.last().click();
 

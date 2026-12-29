@@ -11,5 +11,16 @@ export const isKannadaOffered = (): boolean => process.env.NEXT_PUBLIC_LANGUAGES
 
 export const offeredLocales = (): readonly Locale[] => (isKannadaOffered() ? locales : ["en"]);
 
+// The legal pages and the grievance page are English only in R0 (Kannada deferred, DEC-047 Q1).
+const ENGLISH_ONLY_PATHS = new Set([
+  "/legal/privacy",
+  "/legal/terms",
+  "/legal/grievance-officer",
+  "/grievance",
+]);
+
+/** Whether the page at `path`, below the language, is in English alone whatever is offered. */
+export const isEnglishOnlyPath = (path: string): boolean => ENGLISH_ONLY_PATHS.has(path);
+
 export const isOfferedLocale = (value: string): value is Locale =>
   offeredLocales().some((locale) => locale === value);

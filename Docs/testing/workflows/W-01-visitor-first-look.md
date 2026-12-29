@@ -15,7 +15,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 1
 
 - **Do:** Open the site's address (`/`).
-- **See:** The home page: logo, "For businesses", Sign in, the area chip, the search box and eight category tiles. The chip says "Choose your area" or an area guessed from the network. With an area, "Nearby" says that verified businesses are still being added there.
+- **See:** The home page: logo, "For businesses", Sign in, the area chip, the search box, eight category tiles and, at the foot of this and every customer page, four links: Terms of Use, Privacy Notice, Grievance Officer, "Raise or check a grievance". The chip says "Choose your area" or an area guessed from the network. With an area, "Nearby" says that verified businesses are still being added there.
 - **Address:** `/en` · **As:** visitor · **Picture:** `w01-01-home`
 - **Known problems:** [UX-13](ux-review.md#ux-13)
 
@@ -103,7 +103,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 9
 
 - **Do:** Open "Home services", then "Carpentry".
-- **See:** The results page for a category with no business yet: "No matches within 50 km" and "Browse categories".
+- **See:** The results page for a category with no business yet: "No matches within 10 km", "Widen search to 20 km" and "Browse categories".
 - **Address:** `/en/search?lat=…&lon=…&categoryId={id}` · **As:** visitor · **Picture:** `w01-07-category-empty`
 - **Known problems:** [UX-21](ux-review.md#ux-21)
 
@@ -139,10 +139,9 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ### Step 12
 
-- **Do:** Open `/en/legal/privacy` (the "Privacy Notice" link on the sign-in page).
-- **See:** The Privacy Notice, marked "Draft: legal review pending".
+- **Do:** Press "Privacy Notice" at the foot of the page.
+- **See:** The Privacy Notice, marked "Draft: legal review pending". The logo leads back to the home page.
 - **Address:** `/en/legal/privacy` · **As:** visitor · **Picture:** `w01-10-privacy`
-- **Known problems:** [UX-14](ux-review.md#ux-14), [BUG-052](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -150,10 +149,9 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ### Step 13
 
-- **Do:** Open `/en/legal/terms`.
+- **Do:** Press "Terms of Use" at the foot of the page.
 - **See:** The Terms of Use, marked as a draft.
 - **Address:** `/en/legal/terms` · **As:** visitor · **Picture:** `w01-11-terms`
-- **Known problems:** [UX-14](ux-review.md#ux-14), [BUG-052](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -161,10 +159,9 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ### Step 14
 
-- **Do:** Open `/en/legal/grievance-officer`.
+- **Do:** Press "Grievance Officer" at the foot of the page.
 - **See:** Who to complain to and by when they answer. The officer's name is still "To be appointed".
 - **Address:** `/en/legal/grievance-officer` · **As:** visitor · **Picture:** `w01-12-grievance-officer`
-- **Known problems:** [UX-14](ux-review.md#ux-14)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -174,7 +171,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ### Step 15
 
-- **Do:** Open `/en/grievance` ("raise a grievance online").
+- **Do:** Press "Raise or check a grievance" at the foot of the page.
 - **See:** Two forms on one page: "Raise a grievance" and "Check a ticket".
 - **Address:** `/en/grievance` · **As:** visitor · **Picture:** `w01-13-grievance-form`
 

@@ -1,8 +1,10 @@
-import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import { BRAND_NAME } from "@/lib/brand";
 import type { Policy } from "@/lib/legal";
 
 type LegalDocumentProps = {
+  /** This page's own address below the language: signing in leads back to it. */
+  path: `/legal/${string}`;
   title: string;
   /** The version the API gives; undefined when the API couldn't be reached or has no such policy. */
   policy?: Policy;
@@ -38,6 +40,7 @@ function VersionLine({ policy }: { policy?: Policy }) {
  * a draft until the lawyer's review (launch C1), with the version and effective date from the API.
  */
 export function LegalDocument({
+  path,
   title,
   policy,
   isUnversioned = false,
@@ -45,6 +48,7 @@ export function LegalDocument({
 }: LegalDocumentProps) {
   return (
     <main>
+      <SiteHeader locale="en" path={path} />
       <article aria-labelledby="legal-title">
         <h1 id="legal-title">{title}</h1>
         <p role="note">
@@ -54,22 +58,6 @@ export function LegalDocument({
         {isUnversioned ? null : <VersionLine policy={policy} />}
         {children}
       </article>
-      <nav aria-label="Legal" className="legal-links">
-        <ul>
-          <li>
-            <Link href="/en/legal/terms">Terms of Use</Link>
-          </li>
-          <li>
-            <Link href="/en/legal/privacy">Privacy Notice</Link>
-          </li>
-          <li>
-            <Link href="/en/legal/grievance-officer">Grievance Officer</Link>
-          </li>
-          <li>
-            <Link href="/en/grievance">Raise a grievance or check a ticket</Link>
-          </li>
-        </ul>
-      </nav>
     </main>
   );
 }

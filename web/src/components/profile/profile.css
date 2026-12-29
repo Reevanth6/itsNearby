@@ -212,15 +212,15 @@
   white-space: nowrap;
 }
 /* On a phone the bar stays at the bottom of the screen, above the home indicator; the page
-   keeps room so the bar never covers the last lines. */
+   keeps room so the bar never covers its last lines, which are the footer's (BUG-052). */
 @media (max-width: 640px) {
   /* Room only while the bar shows something: a closed branch or an empty bar leaves none. */
   /* A link reached by keyboard scrolls clear of the bar (WCAG 2.2 AA, 2.4.11). */
   html:has(.contact-bar:not(:empty)) {
     scroll-padding-bottom: calc(var(--contact-bar-height, 88px) + 8px);
   }
-  /* The whole page, not the profile in it: "Report wrong info" comes after that (ST-071). */
-  main:has(.contact-bar:not(:empty)) {
+  /* The whole page, not the profile in it: "Report wrong info" and the footer come after that. */
+  body:has(.contact-bar:not(:empty)) {
     /* The bar's own height, as ContactActions measures it: it wraps at large text. */
     padding-bottom: calc(var(--contact-bar-height, 88px) + 8px);
   }
