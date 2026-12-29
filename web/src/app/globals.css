@@ -1572,7 +1572,7 @@ table.report td {
   display: grid;
   gap: 12px;
 }
-.who-can-join {
+.see-who-can-join {
   display: inline-flex;
   align-items: center;
   min-height: 48px;

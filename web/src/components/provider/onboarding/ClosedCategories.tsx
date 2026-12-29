@@ -17,7 +17,7 @@ export function ClosedCategories({ locale, found }: { locale: Locale; found: Cat
     <>
       <ul className="closed-categories">
         {[...byKind].map(([kind, names]) => (
-          <li key={kind}>
+          <li key={kind ?? "other"}>
             <strong>{names.join(" · ")}</strong>: {tp(locale, "wp.category.closed")}
             {kind !== null && (
               <>
@@ -42,7 +42,7 @@ export function WhoCanJoin({ locale }: { locale: Locale }) {
         href={`/${locale}/for-business#${WHO_CAN_JOIN}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="who-can-join"
+        className="see-who-can-join"
       >
         {tp(locale, "wp.closed.seeWho")}
       </a>

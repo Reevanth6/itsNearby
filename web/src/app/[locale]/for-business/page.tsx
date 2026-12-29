@@ -65,6 +65,7 @@ export default async function ForBusiness({ params }: ForBusinessProps) {
         <details className="card-section not-yet">
           <summary>{t(locale, "business.who.notYet")}</summary>
           <ul role="list">
+            {/* In English as the whole page, until its Kannada is there (ST-106). */}
             {CLOSED_KINDS.map(({ code }) => (
               <li key={code}>
                 <h3>{tp("en", `wp.closed.${code}.names`)}</h3>

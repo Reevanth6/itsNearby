@@ -39,6 +39,7 @@ describe("the kinds of business that can't join yet", () => {
       "0069_category_closed_to_businesses.sql",
     ]);
     const [, list] = sqlOf("0069_category_closed_to_businesses.sql").split("category.slug IN (");
+    expect(list, "0069 lists the closed kinds after `category.slug IN (`").toBeDefined();
     const closed = [...list.matchAll(/'([a-z-]+)'/g)].map(([, slug]) => slug);
     expect(closed).toHaveLength(17);
 
