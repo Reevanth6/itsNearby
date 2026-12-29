@@ -1,19 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { FieldError } from "@/components/FieldError";
 import type { FieldProblem } from "@/lib/auth";
-import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { ProviderBusiness, ProviderRefusal } from "@/lib/provider-api";
-import {
-  ANNOUNCE_FROM_SHARE,
-  canEdit,
-  DESCRIPTION_MAXIMUM_LENGTH,
-  isProfileField,
-  problemText,
-  type ProfileField,
-} from "./profile-form";
+import { ClaimDraftCard } from "./ClaimDraftCard";
+import { canEdit, isProfileField, problemText } from "./profile-form";
+import { fieldId, LABELS, ProfileTextField } from "./ProfileTextField";
 import { useProviderLocale } from "./ProviderLocale";
 import { SupportLink } from "./ProviderParts";
 import { SaveRefusal } from "./SaveRefusal";
@@ -23,15 +17,6 @@ import { useBusiness } from "./useProviderBusiness";
 
 // SCR-WP-04's details (ST-053 slice b; design §12, §17.3, §20 U5/U6, §21.4; AC-b5–AC-b7, AC-b9).
 // A person without `business.profile.edit` sees them read-only (AC-b9); the API decides either way.
-
-const LABELS: Readonly<Record<ProfileField, ProviderCopyKey>> = {
-  displayName: "wp.profile.name",
-  displayNameKn: "wp.profile.nameKn",
-  description: "wp.profile.description",
-  website: "wp.profile.website",
-};
-
-const fieldId = (field: string) => `profile-${field}`;
 
 export function BusinessProfileForm({ categoryNames }: { categoryNames: string[] }) {
   const { locale } = useProviderLocale();
@@ -98,40 +83,42 @@ function EditableDetails({ business }: { business: ProviderBusiness }) {
   const { locale } = useProviderLocale();
   const form = useProfileForm();
   const isOnline = useIsOnline();
+  const formElement = useRef<HTMLFormElement>(null);
   const isVerified = business.verificationStatus === "VERIFIED";
   const { problems } = form;
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        form.save();
-      }}
-    >
-      {!isVerified && <p>{tp(locale, "wp.profile.draftNew")}</p>}
-      <p role="status">{isOnline ? "" : tp(locale, "wp.common.offline")}</p>
-      <ErrorSummary problems={problems} refusal={form.refusal} />
-      {isVerified && <p>{tp(locale, "wp.profile.renameNote")}</p>}
-      <TextField field="displayName" form={form} problems={problems} />
-      <TextField field="displayNameKn" form={form} problems={problems} />
-      <RenamePending business={business} form={form} isOnline={isOnline} />
-      <TextField
-        field="description"
-        form={form}
-        problems={problems}
-        counterMaximum={DESCRIPTION_MAXIMUM_LENGTH}
-      />
-      <TextField field="website" form={form} problems={problems} />
-      <SaveRefusal refusal={form.refusal} onReload={form.reloadLatest} />
-      <button
-        type="submit"
-        disabled={!form.hasChanges || form.isSending || !isOnline}
-        aria-busy={form.isSending}
+    <>
+      <ClaimDraftCard form={form} onListingWords={() => formElement.current!.focus()} />
+      <form
+        ref={formElement}
+        tabIndex={-1}
+        aria-label={tp(locale, "wp.profile.title")}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          form.save();
+        }}
       >
-        {tp(locale, "wp.common.save")}
-      </button>
-      <p role="status">{form.isSaved ? tp(locale, "wp.common.saved") : ""}</p>
-    </form>
+        {!isVerified && <p>{tp(locale, "wp.profile.draftNew")}</p>}
+        <p role="status">{isOnline ? "" : tp(locale, "wp.common.offline")}</p>
+        <ErrorSummary problems={problems} refusal={form.refusal} />
+        {isVerified && <p>{tp(locale, "wp.profile.renameNote")}</p>}
+        <ProfileTextField field="displayName" form={form} problems={problems} />
+        <ProfileTextField field="displayNameKn" form={form} problems={problems} />
+        <RenamePending business={business} form={form} isOnline={isOnline} />
+        <ProfileTextField field="description" form={form} problems={problems} />
+        <ProfileTextField field="website" form={form} problems={problems} />
+        <SaveRefusal refusal={form.refusal} onReload={form.reloadLatest} />
+        <button
+          type="submit"
+          disabled={!form.hasChanges || form.isSending || !isOnline}
+          aria-busy={form.isSending}
+        >
+          {tp(locale, "wp.common.save")}
+        </button>
+        <p role="status">{form.isSaved ? tp(locale, "wp.common.saved") : ""}</p>
+      </form>
+    </>
   );
 }
 
@@ -174,69 +161,6 @@ function ErrorSummary(props: {
         ))}
       </ul>
     </div>
-  );
-}
-
-type FieldProps = {
-  field: ProfileField;
-  form: ProfileForm;
-  problems: readonly FieldProblem[];
-  /** A long text: a text area with a counter of this many characters. */
-  counterMaximum?: number;
-};
-
-function TextField({ field, form, problems, counterMaximum }: FieldProps) {
-  const isMultiline = counterMaximum !== undefined;
-  const { locale } = useProviderLocale();
-  const problem = problems.find((item) => item.field === field);
-  const id = fieldId(field);
-  const described = [problem && `${id}-error`, isMultiline && `${id}-counter`].filter(Boolean);
-  const shared = {
-    id,
-    value: form.values[field],
-    disabled: form.isSending,
-    "aria-invalid": problem !== undefined,
-    "aria-describedby": described.length > 0 ? described.join(" ") : undefined,
-    lang: field === "displayNameKn" ? "kn" : undefined,
-  };
-  return (
-    <div className="field">
-      <label htmlFor={id}>{tp(locale, LABELS[field])}</label>
-      {isMultiline ? (
-        <textarea {...shared} onChange={(event) => form.change(field, event.target.value)} />
-      ) : (
-        <input
-          {...shared}
-          type={field === "website" ? "url" : "text"}
-          onChange={(event) => form.change(field, event.target.value)}
-        />
-      )}
-      {isMultiline && (
-        <Counter id={`${id}-counter`} max={counterMaximum} count={shared.value.length} />
-      )}
-      {problem && <FieldError id={`${id}-error`}>{problemText(problem, locale)}</FieldError>}
-    </div>
-  );
-}
-
-/**
- * The visible counter is silent; a hidden polite region, always present, says it again from the
- * last 10 % of the limit, so a screen reader hears it only near the limit (§12 SCR-WP-04, UX §26
- * U16).
- */
-function Counter({ id, max, count }: { id: string; max: number; count: number }) {
-  const { locale } = useProviderLocale();
-  const text = tp(locale, "wp.profile.counter", { count, max });
-  const isNearLimit = count >= max * ANNOUNCE_FROM_SHARE;
-  return (
-    <>
-      <p id={id} className="muted">
-        {text}
-      </p>
-      <p className="visually-hidden" aria-live="polite">
-        {isNearLimit ? text : ""}
-      </p>
-    </>
   );
 }
 

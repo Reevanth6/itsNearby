@@ -3,11 +3,13 @@ import { signedIn } from "./scripted-api";
 import type { BrowserContext, Page } from "./watched";
 import { aGrievance } from "../src/components/admin/grievances/fixtures";
 import { aRename } from "../src/components/admin/renames/fixtures";
+import { aClaim } from "../src/components/provider/claim-fixtures";
 
 // What the tests of every form share: a person who sees them all, and where the boxes stand
 // (BUG-049, BUG-050).
 
 export const BRANCH = `/provider/b/${BUSINESS_ID}/branches/${BRANCH_ID}`;
+export const CLAIM = "/provider/claims/claim-1";
 const STAFF_ID = signedIn("access-1").user.id;
 
 /** An owner with a branch still to be finished, who is staff too, with a ticket of their own. */
@@ -16,6 +18,7 @@ export async function signedInBrowser(context: BrowserContext) {
   api
     .on(`GET /v1/provider/branches/${BRANCH_ID}`, () => ({ status: 200, body: aShop }))
     .on(`GET /v1/provider/branches/${BRANCH_ID}/schedule`, () => ({ status: 200, body: noHours }))
+    .on("GET /v1/provider/claims/claim-1", () => ({ status: 200, body: aClaimedListing }))
     .on("GET /v1/admin/grievances/grievance-1", () => ({
       status: 200,
       body: aGrievance({}, { status: "RECEIVED", assignedTo: STAFF_ID }),
@@ -29,6 +32,12 @@ export async function signedInBrowser(context: BrowserContext) {
       body: { items: ["J P Nagar", "J C Road", "J J R Nagar"].map(anArea) },
     }));
 }
+
+/** A claim on a listing that exists, being checked: its claimant can get the listing ready. */
+export const aClaimedListing = aClaim({
+  status: "SUBMITTED",
+  listingDraft: { displayName: "Lakshmi Stores", description: "Rice and pulses", website: null },
+});
 
 const anArea = (name: string) => ({
   id: name,

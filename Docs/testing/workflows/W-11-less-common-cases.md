@@ -2,10 +2,10 @@
 
 # W-11 · Less common cases
 
-What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
+What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a listing that was there before its owner came, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
 
-- **Who:** A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun.
-- **Before:** W-10 and the Android journeys: this journey withdraws the claim the app's A-02 needs, so it runs last.
+- **Who:** A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun.
+- **Before:** W-10 and the Android journeys: this journey withdraws the claim the app's A-02 needs, so it runs last. A listing without an owner, from `tools/stack/listing-without-owner.sql`: it stands in for an import (ST-083).
 - **Script that takes the pictures:** `Docs/testing/workflows/tools/11-less-common-cases.mjs`
 
 [All journeys](README.md) · [What the review found](ux-review.md)
@@ -78,9 +78,81 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-21-withdrawn.webp" width="620" alt="w11-21-withdrawn, desktop"> | <img src="img/phone/w11-21-withdrawn.webp" width="230" alt="w11-21-withdrawn, phone width"> |
 
-## Closed for a while, and hidden
+## A listing that was there before its owner came
 
 ### Step 7
+
+- **Do:** As Suresh, press "For businesses", "Create or claim your business", type `Sagar Book Centre`, press Search.
+- **See:** "Is it one of these?" with "Claim this" beside the listing.
+- **Address:** `/provider/onboarding` · **As:** suresh · **Picture:** `w11-22-find-claimable`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-22-find-claimable.webp" width="620" alt="w11-22-find-claimable, desktop"> | <img src="img/phone/w11-22-find-claimable.webp" width="230" alt="w11-22-find-claimable, phone width"> |
+
+### Step 8
+
+- **Do:** Press "Claim this", choose "I own this business", press "Start verification".
+- **See:** The claim's page. Under Submit: "Get your listing ready", with the listing's own name and description to start from.
+- **Address:** `/provider/claims/{id}` · **As:** suresh · **Picture:** `w11-23-listing-ready-empty`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-23-listing-ready-empty.webp" width="620" alt="w11-23-listing-ready-empty, desktop"> | <img src="img/phone/w11-23-listing-ready-empty.webp" width="230" alt="w11-23-listing-ready-empty, phone width"> |
+
+### Step 9
+
+- **Do:** Write a new description and press "Keep for later".
+- **See:** "Kept on" with the date and time. It goes away as soon as you type again.
+- **Address:** `/provider/claims/{id}` · **As:** suresh · **Picture:** `w11-24-listing-ready-kept`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-24-listing-ready-kept.webp" width="620" alt="w11-24-listing-ready-kept, desktop"> | <img src="img/phone/w11-24-listing-ready-kept.webp" width="230" alt="w11-24-listing-ready-kept, phone width"> |
+
+### Step 10
+
+- **Do:** Add a document and a photo of the shop front, press "Submit for review".
+- **See:** "Status: Submitted – waiting for review". What he wrote is still there and can still be changed.
+- **Address:** `/provider/claims/{id}` · **As:** suresh · **Picture:** `w11-25-listing-ready-submitted`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-25-listing-ready-submitted.webp" width="620" alt="w11-25-listing-ready-submitted, desktop"> | <img src="img/phone/w11-25-listing-ready-submitted.webp" width="230" alt="w11-25-listing-ready-submitted, phone width"> |
+
+### Step 11
+
+- **Do:** As a guest, open the shop's page.
+- **See:** The listing as it was: "Books and stationery." and "This business isn't currently managed on PeekNear."
+- **Address:** `/en/b/sagar-book-centre-{id}` · **As:** guest · **Picture:** `w11-26-customers-see-the-listing`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-26-customers-see-the-listing.webp" width="620" alt="w11-26-customers-see-the-listing, desktop"> | <img src="img/phone/w11-26-customers-see-the-listing.webp" width="230" alt="w11-26-customers-see-the-listing, phone width"> |
+
+### Step 12
+
+- **Do:** Arjun approves the claim. As Suresh, press "Business profile".
+- **See:** "You wrote this while we checked your claim": his words stand in the form below. "Use the listing's own words" would throw them away.
+- **Address:** `/provider/b/{id}/profile` · **As:** suresh · **Picture:** `w11-27-kept-words-offered`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-27-kept-words-offered.webp" width="620" alt="w11-27-kept-words-offered, desktop"> | <img src="img/phone/w11-27-kept-words-offered.webp" width="230" alt="w11-27-kept-words-offered, phone width"> |
+
+### Step 13
+
+- **Do:** Press Save.
+- **See:** "Saved", and the card above the form is gone: customers see his description from now on.
+- **Address:** `/provider/b/{id}/profile` · **As:** suresh · **Picture:** `w11-28-kept-words-saved`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-28-kept-words-saved.webp" width="620" alt="w11-28-kept-words-saved, desktop"> | <img src="img/phone/w11-28-kept-words-saved.webp" width="230" alt="w11-28-kept-words-saved, phone width"> |
+
+## Closed for a while, and hidden
+
+### Step 14
 
 - **Do:** As Ravi, press "Business profile", choose "Temporarily closed", reason "Holiday", press "Save business status".
 - **See:** Saved: the button goes pale.
@@ -90,7 +162,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-30-temporarily-closed-saved.webp" width="620" alt="w11-30-temporarily-closed-saved, desktop"> | <img src="img/phone/w11-30-temporarily-closed-saved.webp" width="230" alt="w11-30-temporarily-closed-saved, phone width"> |
 
-### Step 8
+### Step 15
 
 - **Do:** As a signed-in customer, open the shop's page.
 - **See:** "Temporarily closed" above the shop's status. Afterwards Ravi chooses "Open for business" again.
@@ -101,7 +173,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-31-temporarily-closed-customer.webp" width="620" alt="w11-31-temporarily-closed-customer, desktop"> | <img src="img/phone/w11-31-temporarily-closed-customer.webp" width="230" alt="w11-31-temporarily-closed-customer, phone width"> |
 
-### Step 9
+### Step 16
 
 - **Do:** As Ravi, open the branch and press "Hide from customers".
 - **See:** "Hide Jayanagar from customers? Customers won't find this branch until you publish it again." and "Why?"
@@ -112,7 +184,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-40-hide-dialog.webp" width="620" alt="w11-40-hide-dialog, desktop"> | <img src="img/phone/w11-40-hide-dialog.webp" width="230" alt="w11-40-hide-dialog, phone width"> |
 
-### Step 10
+### Step 17
 
 - **Do:** Choose "Updating its details" and press "Hide branch".
 - **See:** "Now: Hidden from customers", with "Publish branch" to show it again. Afterwards Ravi publishes it again.
@@ -125,7 +197,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 
 ## A changed phone number
 
-### Step 11
+### Step 18
 
 - **Do:** As Ravi, under Contacts change "Phone number 1" and press Save.
 - **See:** "Saved". The number chosen for WhatsApp follows it. Staff were not asked to check this change.
@@ -137,7 +209,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 
 ## A possible fraud
 
-### Step 12
+### Step 19
 
 - **Do:** As Divya, open City Bike Rentals, press "Report wrong info", choose "This may be a fraud" and write what happened.
 - **See:** "Only our team reads this. The shop isn't told."
@@ -147,7 +219,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-60-report-fraud.webp" width="620" alt="w11-60-report-fraud, desktop"> | <img src="img/phone/w11-60-report-fraud.webp" width="230" alt="w11-60-report-fraud, phone width"> |
 
-### Step 13
+### Step 20
 
 - **Do:** Press "Send report".
 - **See:** "Thank you. Our team looks at it. The shop isn't told."
@@ -157,7 +229,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-61-report-fraud-sent.webp" width="620" alt="w11-61-report-fraud-sent, desktop"> | <img src="img/phone/w11-61-report-fraud-sent.webp" width="230" alt="w11-61-report-fraud-sent, phone width"> |
 
-### Step 14
+### Step 21
 
 - **Do:** As Arjun, press "Reports".
 - **See:** "Needs you (1)": the report came straight to staff.
@@ -167,7 +239,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-62-reports-needs-you.webp" width="620" alt="w11-62-reports-needs-you, desktop"> | <img src="img/phone/w11-62-reports-needs-you.webp" width="230" alt="w11-62-reports-needs-you, phone width"> |
 
-### Step 15
+### Step 22
 
 - **Do:** Open it.
 - **See:** "Only you see it: the shop isn't told", and the date to look at it by.
@@ -177,7 +249,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-63-fraud-case.webp" width="620" alt="w11-63-fraud-case, desktop"> | <img src="img/phone/w11-63-fraud-case.webp" width="230" alt="w11-63-fraud-case, phone width"> |
 
-### Step 16
+### Step 23
 
 - **Do:** Choose "Nothing is wrong", write a note for staff, press "Close the report".
 - **See:** The report closed, with how it ended.
@@ -189,7 +261,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 
 ## Signing out on a shared device
 
-### Step 17
+### Step 24
 
 - **Do:** As Ravi, on the overview press "Account", then "Sign out".
 - **See:** "Sign in to manage your business", and "Back to customer site" where the account was. Nothing of the business is left, here or in another tab.
@@ -199,7 +271,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-70-owner-signed-out.webp" width="620" alt="w11-70-owner-signed-out, desktop"> | <img src="img/phone/w11-70-owner-signed-out.webp" width="230" alt="w11-70-owner-signed-out, phone width"> |
 
-### Step 18
+### Step 25
 
 - **Do:** As Arjun, on the grievances press "Account", then "Sign out".
 - **See:** "Sign in to handle grievances." Nothing of the list is left.

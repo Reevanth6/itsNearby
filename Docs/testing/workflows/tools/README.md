@@ -40,7 +40,7 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:5190 NEXT_PUBLIC_EVIDENCE_UPLOAD_ORIGI
 WEB_QR_STANDEE=on WEB_SITE_URL=http://localhost:3210 WEB_SERVER_API_BASE_URL=http://localhost:5190 pnpm start -p 3210 &
 ```
 
-`env.sh` raises the sign-in and request limits for this stack only: one machine signs in as eleven people.
+`env.sh` raises the sign-in and request limits for this stack only: one machine signs in as twelve people.
 When you are done: stop the three processes, then `docker compose -f …/stack/compose.yml down -v`.
 
 ## Running the web journeys
@@ -55,8 +55,14 @@ for script in ../Docs/testing/workflows/tools/0[1-9]-*.mjs ../Docs/testing/workf
 done
 ```
 
-Then the Android journeys (below), then `node ../Docs/testing/workflows/tools/11-less-common-cases.mjs`, which
-withdraws a claim the Android journey needs.
+Then the Android journeys (below), then the last one, which withdraws a claim the Android journey needs. It also claims a
+listing nobody owns, which only an import could make (ST-083): a small SQL file makes one.
+
+```bash
+docker compose -f ../Docs/testing/workflows/tools/stack/compose.yml exec -T postgres \
+  psql -U itsnearby -d itsnearby < ../Docs/testing/workflows/tools/stack/listing-without-owner.sql
+node ../Docs/testing/workflows/tools/11-less-common-cases.mjs
+```
 
 - A script that stops prints where, saves a picture named `failed-<person>`, and can go on from a part:
   `node …/06-owners-run-the-shop.mjs --from=7`.

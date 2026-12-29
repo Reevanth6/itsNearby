@@ -30,6 +30,18 @@ export type PendingName = {
   requestedAt: string;
 };
 
+/**
+ * DEC-105: what the owner wrote while their claim was checked, sent only to them. Null words are
+ * ones they wrote none of, not ones to take off the listing.
+ */
+export type ClaimDraft = {
+  claimId: string;
+  displayName: string;
+  description: string | null;
+  website: string | null;
+  keptAt: string;
+};
+
 /** API-40.4: the business as the people who run it see it. */
 export type ProviderBusiness = {
   id: string;
@@ -51,6 +63,7 @@ export type ProviderBusiness = {
   roles: string[];
   permissions: string[];
   pendingName?: PendingName;
+  claimDraft?: ClaimDraft;
   version: number;
 };
 
@@ -245,6 +258,16 @@ function isPendingName(value: unknown): boolean {
   );
 }
 
+function isClaimDraft(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (isObject(value) &&
+      hasTexts(value, ["claimId", "displayName", "keptAt"]) &&
+      isTextOrNull(value.description) &&
+      isTextOrNull(value.website))
+  );
+}
+
 function isProviderBusiness(value: unknown): value is ProviderBusiness {
   return (
     isObject(value) &&
@@ -256,7 +279,8 @@ function isProviderBusiness(value: unknown): value is ProviderBusiness {
     typeof value.branchCount === "number" &&
     typeof value.publishedBranchCount === "number" &&
     typeof value.version === "number" &&
-    isPendingName(value.pendingName)
+    isPendingName(value.pendingName) &&
+    isClaimDraft(value.claimDraft)
   );
 }
 

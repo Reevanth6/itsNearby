@@ -357,6 +357,11 @@ describe("claimsRefusalOf", () => {
       { status: "refused", code: "claim_already_open" },
     ],
     [new ApiError(409, "conflict", null), { status: "refused", code: "conflict" }],
+    [new ApiError(412, "version_conflict", null), { status: "refused", code: "version_conflict" }],
+    [
+      new ApiError(428, "precondition_required", null),
+      { status: "refused", code: "precondition_required" },
+    ],
     [new ApiError(413, "payload_too_large", null), { status: "too-large" }],
     [new ApiError(415, "unsupported_media_type", null), { status: "wrong-type" }],
     [new ApiError(422, "contact_details_not_allowed", null, fields), { status: "invalid", fields }],

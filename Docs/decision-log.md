@@ -3,7 +3,7 @@
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
-Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the drawing): items 3 and 4.
+Status: APPROVED (by owner, 2026-12-29; items 3 and 4 with the drawing: "Yes to all").
 Question: A business's website is asked for and kept, but no customer sees it (left open by DEC-105). Show it, or stop asking?
 Decision:
 1. **A "Website" button stands beside Call and Directions.** A guest is asked to sign in first, as for Call (ADR-12).
@@ -12,8 +12,7 @@ Decision:
    back.
 4. **A link saved before this is built waits for staff too.**
 Rationale / citations: owner, 2026-12-29 (option 1 of three, then item 2); API-21.1, DEC-055, DEC-056, ADR-12.
-Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Not built: it gets its story once the owner has approved
-the drawing.
+Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Built by ST-121.
 Revisit when: staff can't keep up with the links, or owners ask for more than one.
 
 ## DEC-106 The "For businesses" page, and the photo of someone who works from home   (2026-12-29)
@@ -32,8 +31,8 @@ Affects: 02 §4 (`/for-business`); API-40.20 and `claim_evidence.evidence_type` 
 Revisit when: the first claims from people who work at home show whether staff can decide on such a photo.
 
 ## DEC-105 What a claimant may prepare for an existing listing, and how long it is kept   (2026-12-29)
-Status: APPROVED (by owner, 2026-12-29): item 2, and the 90 days of item 5 ("Merge 281", after being told that it confirms both).
-PROVISIONAL (developer; owner to confirm with the two drawings of ST-119 slice 7): the rest.
+Status: APPROVED (by owner, 2026-12-29): item 2 and the 90 days of item 5 with "Merge 281", after being told that it confirms both; the
+rest with the two drawings of ST-119 slice 7 ("Yes to all").
 Question: PROV-02.1 lets a claimant write a private draft of a listing that already exists, while staff check their claim. What is in it,
 who sees it, what publishes it, and when does it go?
 Decision:

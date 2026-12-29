@@ -748,8 +748,10 @@ scan, 2026-12-26)
   (`ClaimListingDrafts.TakesDraftSql`): a client shows the part when the field is there, and works no rule out for itself.
 - **No approval, staff page, event or search reads it.** After the approval `GET /v1/provider/businesses/{id}` gives it to the claimant as
   `claimDraft`; their own PATCH publishes, and the client then calls DELETE. Between the two calls the draft may be offered once more.
-- The listing's own website is never in it to start from, as no public answer has a website; `claimDraft.website` of null means "wrote
-  none", so the profile's form keeps the one the business has.
+- The listing's own website is never in it to start from, as no public answer has a website. A `claimDraft.description` or `.website` of
+  null means "wrote none", so the profile's form keeps the one the business has (`withDraft`), and the Save doesn't empty it.
+- On the web both forms draw their fields with `ProfileTextField`: a change to a text of the profile shows on the claim's page too.
+- The owner's role arrives a second or so after the approval, by the worker. A test that opens `/provider` at once sees no business yet.
 - It has a retention rule of its own, `ClaimRetention.ListingDraftKeepUntilSql`, not the one of the claim's papers and words.
 - A new field goes through `BusinessFieldRules.CheckWords`, which API-40.4 uses too, or something could be kept that can't be saved.
 
