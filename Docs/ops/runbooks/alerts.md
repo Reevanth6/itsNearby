@@ -209,7 +209,9 @@ year after a rejection, 3 after an approval, 90 days for a claim never sent in; 
 the later of the claim's closing and the file's upload (the stamp leaves a row another transaction holds for the next
 run); `provider_claim_words_oldest_due_seconds`, a closed claim's notes, replies or appeal reasons past their time (the same
 job); `provider_claim_draft_oldest_late_seconds`, a claim never sent in and not closed after its 90 days (the hourly job
-`provider.claim-expiry`). The log counts what was left, with no ids.
+`provider.claim-expiry`); `provider_claim_listing_draft_oldest_due_seconds`, what a claimant prepared for a listing and not
+deleted when its time was over (`provider.claim_listing_drafts`; at most 1,000 a run, ST-119). The log counts what was left, with
+no ids.
 1. The worker's log for the job: failed runs, and "left N busy claimants" or "left N held rows" day after day.
    "could not delete what one claimant has due" (an error, each day) means that the database refused to blank a note under 360 days
    old: the claim found with step 2's query for words has a reply or a staff note with a later `created_at` than its closing.

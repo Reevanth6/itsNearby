@@ -2,6 +2,27 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-105 What a claimant may prepare for an existing listing, and how long it is kept   (2026-12-29)
+Status: PROVISIONAL (developer; owner to confirm with the two drawings of ST-119 slice 7)
+Question: PROV-02.1 lets a claimant write a private draft of a listing that already exists, while staff check their claim. What is in it,
+who sees it, what publishes it, and when does it go?
+Decision:
+1. **Three fields: the name, the description and the website.** Categories, photos, phones, hours and branches wait for the approval.
+2. **Only the claimant sees it.** Staff aren't shown it, so nobody expects it to be judged with the claim, and neither another owner nor
+   the search has it.
+3. **The approval publishes nothing.** The owner finds the words in the business profile's form, checks them and saves. That Save is the
+   usual one: a new name waits for staff (DEC-055), the rest is public at once.
+4. **A claim that staff link to an existing listing takes the claimant's words along,** as the link archives the business draft they wrote
+   them in.
+5. **It is kept for a short time, as it decides nothing:** until it is used or thrown away; at most 90 days after an approval
+   (`Provider:Claims:UnusedListingDraftDays`); after a rejection until the time to appeal is over; after a withdrawal, an expiry or a
+   revocation until the next daily run; and with the account, at once.
+Rationale / citations: PROV-02.1, INV-04, AC-PROV-02, DEC-102 (built before the launch), DEC-055, 05 §4 (keep no longer than needed), OD-11.
+Affects: API-40.4, API-40.21, API-40.21b; 05 §4; the privacy notice and the lawyer's pack (L-07).
+Revisit when: owners ask for more fields, or the lawyer answers on L-07.
+Open for the owner: a business's website is asked for and kept, but no customer sees it on any page: API-21.1 doesn't have it, and the
+reviews of ST-040 left it out for that. Show it, or stop asking for it?
+
 ## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
 Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 and 4.
 Question: ST-119 (DEC-102) needs new screens, and 01 §3.6 lets "open high-severity reports" lower a listing. How do they look, and how is

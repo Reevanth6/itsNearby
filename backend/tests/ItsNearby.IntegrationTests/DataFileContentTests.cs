@@ -43,6 +43,8 @@ public sealed class DataFileContentTests(PostgresFixture database) : DataFileTes
                 VALUES (gen_random_uuid(), @CaseId, @staffId, 'Looks like the same person as last week');
                 UPDATE provider.claim_evidence SET status = 'INSUFFICIENT', retention_until = '2027-12-25T00:00:00Z'
                 WHERE claim_id = @ClaimId;
+                INSERT INTO provider.claim_listing_drafts (claim_id, display_name, description, website_url)
+                VALUES (@ClaimId, 'Closed Plumbing & Sons', 'Taps and pipes', 'https://closed-plumbing.example.in');
                 """, new { claim.ClaimId, claim.CaseId, staffId = staff.UserId });
 
             text = await FileTextAsync(host, claim.ClaimantId);
@@ -68,6 +70,10 @@ public sealed class DataFileContentTests(PostgresFixture database) : DataFileTes
         Assert.InRange(inFile.GetProperty("wordsKeptUntil").GetDateTime(), DateTime.UtcNow.AddDays(364),
             DateTime.UtcNow.AddDays(366));
         Assert.Equal(JsonValueKind.Null, inFile.GetProperty("wordsDeletedAt").ValueKind);
+        // ST-119 design §4.6: what they prepared for the listing, though a rejected claim's page doesn't show it.
+        var listingDraft = inFile.GetProperty("listingDraft");
+        Assert.Equal(("Closed Plumbing & Sons", "Taps and pipes", "https://closed-plumbing.example.in"),
+            (Text(listingDraft, "name"), Text(listingDraft, "description"), Text(listingDraft, "website")));
         // DEC-068: nothing says which paper wasn't believed, as on the claim's page.
         Assert.All(papers, paper => Assert.Equal("SUBMITTED", Text(paper, "status")));
         // DEC-092 item 2, S-6: not the staff's note, the risk mark, the queue, the fraud reason or who decided.

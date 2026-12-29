@@ -14,6 +14,7 @@ MEASURES = [
     "provider_claim_evidence_oldest_undated_seconds",
     "provider_claim_words_oldest_due_seconds",
     "provider_claim_draft_oldest_late_seconds",
+    "provider_claim_listing_draft_oldest_due_seconds",
 ]
 THREE_DAYS = 259200
 

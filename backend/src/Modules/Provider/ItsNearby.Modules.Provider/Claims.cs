@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace ItsNearby.Modules.Provider;
@@ -98,7 +99,8 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 /// The deadlines and why an appeal is closed come from the rules the server applies (ST-053 §28.4, UX U30, U36):
 /// <c>submitBy</c> while DRAFT (DEC-099: closed after it, its papers and words deleted), <c>respondBy</c> while
 /// INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c> (<see cref="AppealClosedReasons"/>)
-/// while REJECTED and not appealable.
+/// while REJECTED and not appealable. <c>listingDraft</c> is there exactly while the claim takes one (PROV-02.1,
+/// ST-119 design §4.3).
 /// </summary>
 public sealed record ClaimDto(
     Guid Id,
@@ -117,7 +119,8 @@ public sealed record ClaimDto(
     DateTimeOffset? AppealBy,
     string? AppealClosedReason,
     IReadOnlyList<ClaimHistoryDto> History,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ListingDraftDto? ListingDraft);
 
 /// <summary>
 /// Why a rejected claim can't be appealed (PROV-03.2): appealed once, its business verified, or too late.

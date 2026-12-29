@@ -735,6 +735,16 @@ scan, 2026-12-26)
   has no fallback to count.
 - A browser test that lists every request of the home sees `/v1/discovery/home` too, once the visitor's place is known.
 
+**A claimant's draft of a listing is the claimant's alone** (ST-119 slice 7, PROV-02.1, DEC-105, 2026-12-29)
+- `provider.claim_listing_drafts` has one row per claim. `ClaimDto.listingDraft` is there exactly while the claim takes a draft
+  (`ClaimListingDrafts.TakesDraftSql`): a client shows the part when the field is there, and works no rule out for itself.
+- **No approval, staff page, event or search reads it.** After the approval `GET /v1/provider/businesses/{id}` gives it to the claimant as
+  `claimDraft`; their own PATCH publishes, and the client then calls DELETE. Between the two calls the draft may be offered once more.
+- The listing's own website is never in it to start from, as no public answer has a website; `claimDraft.website` of null means "wrote
+  none", so the profile's form keeps the one the business has.
+- It has a retention rule of its own, `ClaimRetention.ListingDraftKeepUntilSql`, not the one of the claim's papers and words.
+- A new field goes through `BusinessFieldRules.CheckWords`, which API-40.4 uses too, or something could be kept that can't be saved.
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites

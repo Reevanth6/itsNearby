@@ -553,7 +553,7 @@ groups:
               refId: A
               # By __name__, not with `or`: `or` drops a series whose labels match one before it, so only the first of a
               # worker's measures would count (BUG-044; observability-check.sh fires each alone).
-              expr: 'max({__name__=~"provider_claim_evidence_oldest_due_seconds|provider_claim_evidence_oldest_undated_seconds|provider_claim_words_oldest_due_seconds|provider_claim_draft_oldest_late_seconds",job=~"(.+/)?itsnearby-worker"})'
+              expr: 'max({__name__=~"provider_claim_evidence_oldest_due_seconds|provider_claim_evidence_oldest_undated_seconds|provider_claim_words_oldest_due_seconds|provider_claim_draft_oldest_late_seconds|provider_claim_listing_draft_oldest_due_seconds",job=~"(.+/)?itsnearby-worker"})'
               instant: true
           - refId: C
             datasourceUid: __expr__
@@ -567,7 +567,7 @@ groups:
         execErrState: Error
         labels: { severity: P3, team: itsnearby }
         annotations:
-          summary: 'Papers or words of a claim are more than 2 days past their time, or a claim never sent in is not closed.'
+          summary: 'Papers, words or a listing draft of a claim are more than 2 days past their time, or a claim never sent in is not closed.'
           runbook_url: https://github.com/Reevanth6/itsNearby/blob/main/Docs/ops/runbooks/alerts.md#claim-evidence-retention-late
       - uid: itsnearby-database-gauges-stale
         title: Database gauges stale
