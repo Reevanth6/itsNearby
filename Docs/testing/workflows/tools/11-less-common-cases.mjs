@@ -1,7 +1,8 @@
 // Journey W-11: what the main journeys don't reach (run after 10, on their data, and after
 // stack/listing-without-owner.sql). The category pages search engines land on, a shop's full list, claiming a
 // business that is already listed and withdrawing the claim, getting a listing ready while staff check the claim,
-// a shop that closes for a while or is hidden, a changed phone number that staff check, and a fraud report.
+// a shop that closes for a while or is hidden, a changed phone number that staff check, a fraud report, and an
+// approved website that staff stop showing.
 import fs from "node:fs";
 import path from "node:path";
 import { PEOPLE, SHOPS } from "./cast.mjs";
@@ -231,8 +232,37 @@ await part(11, arjun, async () => {
   await shot(arjun, "w11-64-fraud-case-closed", "The report closed by staff", { maxScreens: 3 });
 });
 
+await part(12, arjun, async () => {
+  // An approved website turned bad: customers stop seeing it, and the shop stays.
+  await staffPage(arjun, "/admin/businesses");
+  await arjun.getByLabel("Business name or id").fill("Sri Balaji");
+  await arjun.getByRole("button", { name: "Search", exact: true }).click();
+  await arjun.getByRole("link", { name: /Sri Balaji Electricals/ }).first().click();
+  const card = arjun.getByRole("region", { name: "Website", exact: true });
+  await card.getByRole("button", { name: "Stop showing it" }).waitFor({ timeout: 15000 });
+  await shot(arjun, "w11-65-website-card", "The website on the staff's page of a business", { maxScreens: 3 });
+  await note(arjun, "w11-65");
+  await card.getByRole("button", { name: "Stop showing it" }).click();
+  await card.getByLabel("Reason").selectOption({ label: "Unsafe, or meant for adults" });
+  await card.getByLabel(/Note for other staff/).fill("The address was sold. It now opens a betting page.");
+  await shot(arjun, "w11-66-stop-showing", "Stop showing the website: a reason and a note", { maxScreens: 3 });
+  await card.getByRole("button", { name: "Stop showing it" }).click();
+  await arjun.getByRole("status").filter({ hasText: "Customers no longer see the website." }).waitFor({ timeout: 15000 });
+  await card.getByText("No website").waitFor({ timeout: 15000 });
+  await shot(arjun, "w11-67-website-gone", "The website is gone, and the last one is kept for staff", { maxScreens: 3 });
+  await note(arjun, "w11-67");
+});
+
+await part(13, divya, async () => {
+  // At once for whoever is signed in: the link comes with the contacts, never from the kept page (DEC-041).
+  await divya.goto(`${SITE}${addressOf("w08-63-website-for-customers")}`);
+  await divya.getByRole("link", { name: /^Call/ }).first().waitFor({ timeout: 15000 });
+  if ((await divya.getByRole("link", { name: /^Website/ }).count()) > 0) throw new Error("customers still see the website");
+  await shot(divya, "w11-68-shop-without-website", "The shop's page without the website", { maxScreens: 3 });
+});
+
 // Last, as nobody goes on from these sign-ins.
-await part(12, ravi, async () => {
+await part(14, ravi, async () => {
   await ravi.goto(`${SITE}/provider`);
   await ravi.getByRole("heading", { name: "Overview" }).waitFor();
   await signOut(ravi);
@@ -240,7 +270,7 @@ await part(12, ravi, async () => {
   await shot(ravi, "w11-70-owner-signed-out", "An owner signed out: nothing of the business is left");
 });
 
-await part(13, arjun, async () => {
+await part(15, arjun, async () => {
   await staffPage(arjun, "/admin/grievances");
   await arjun.getByRole("heading", { name: "Grievances" }).waitFor();
   await signOut(arjun);

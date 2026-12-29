@@ -114,7 +114,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 12
 
 - **Do:** Press the shop's name.
-- **See:** The shop: its status and address, products. The business's name is the title, with the branch under it.
+- **See:** The shop: its status and address, "Sign in to call", Directions and "Website", products. The business's name is the title, with the branch under it.
 - **Picture:** `a01-15-shop`
 
 <img src="img/android/a01-15-shop.webp" width="300" alt="a01-15-shop">
@@ -172,7 +172,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 19
 
 - **Do:** Open the shop.
-- **See:** "Call +91 98450 12345", WhatsApp, Directions.
+- **See:** "Call +91 98450 12345", WhatsApp, Directions, and "Website", which opens in the phone's browser.
 - **Picture:** `a01-25-shop-signed-in`
 
 <img src="img/android/a01-25-shop-signed-in.webp" width="300" alt="a01-25-shop-signed-in">

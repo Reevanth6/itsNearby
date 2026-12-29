@@ -1,15 +1,16 @@
 title: W-08 · Staff keep the listings right
 file: W-08-staff-moderation
 who: Arjun, a platform admin.
-before: W-07: a grievance from W-01, a new name from W-06 and a price report wait.
+before: W-07: a grievance from W-01, a new name and a website from W-06 and a price report wait.
 script: 08-staff-moderation.mjs
-about: Every list of the staff console, then four pieces of work: a grievance, a new business name, suspending a business, and locking an account.
+about: Every list of the staff console, then five pieces of work: a grievance, a new business name, a website, suspending a business, and locking an account.
 
 == The lists
 w08-01-console-home | Open `/admin`. | A tile for each list. |
 w08-02-reports-queue | Press "Reports". | Three tabs: "Needs you", "With the shop", "Closed". |
 w08-03-grievances-queue | Press "Grievances". | The tickets, with the date each must be acknowledged or resolved by. | UX-51, BUG-062
 w08-04-names-queue | Press "Names". | New names of verified businesses waiting for a check. |
+w08-09-websites-queue | Press "Websites". | Websites of verified businesses waiting for a check: the link asked for, and what customers see now. |
 w08-05-branches-queue | Press "Branches". | Nothing to check now. |
 w08-06-businesses | Press "Businesses". | "Find a business" by name or id. |
 w08-07-people | Press "People". | "Find a person" by the whole mobile number: "Every search is recorded with your name on it." |
@@ -24,7 +25,13 @@ w08-13-grievance-resolved | Press "Save the decision". | Status "Resolved", with
 == A new name
 w08-20-rename-case | Press "Names" and open the new name. | What customers see now, what the owner asked for, and the decision. |
 w08-21-rename-confirm | Choose "Approve the new name", reason "The new name matches the business", press "Save decision". | "Customers will see the new name straight away … Press Confirm to save." | UX-47
-w08-22-rename-approved | Press Confirm. | "Decision saved. The new name is now shown." |
+w08-22-rename-approved | Press Confirm. | "Decision saved. The new name is now shown." | UX-62
+
+== A website
+w08-60-website-case | Press "Websites" and open the shop's. | The link as the owner typed it, the address it opens on a line of its own, "Open it in a new tab", what to look at, and the decision. |
+w08-61-website-confirm | Open the link and look at it, then choose "Show this website to customers" with a reason and press "Save decision". | What will happen, and "Press Confirm to save." |
+w08-62-website-approved | Press Confirm. | "Decision saved. Customers now see this website." | UX-62
+w08-63-website-for-customers | As a signed-in customer, open the shop's page. | "Website" beside Call and Directions. It opens in a new tab. |
 
 == Suspending a business
 w08-30-business-found | Press "Businesses", type `City Bike`, press Search. | One business found. |

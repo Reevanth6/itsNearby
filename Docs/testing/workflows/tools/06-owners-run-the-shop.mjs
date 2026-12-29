@@ -158,7 +158,7 @@ await part(6, ravi, async () => {
 });
 
 await part(7, ravi, async () => {
-  // The business: a new name waits for staff; closing for a while.
+  // The business: a new name and a website wait for staff; closing for a while.
   await ravi.goto(`${SITE}/provider`);
   await ravi.getByRole("link", { name: "Business profile" }).click();
   await ravi.getByRole("heading", { name: "Business profile" }).waitFor();
@@ -167,6 +167,11 @@ await part(7, ravi, async () => {
   await ravi.waitForTimeout(1500);
   await take("60-rename-waiting", "A verified business's new name waits for staff", { maxScreens: 3 });
   await note(ravi, "w06-rename");
+  await ravi.getByLabel("Website (starts with https://)").fill(SHOPS.ravi.website);
+  await ravi.getByRole("button", { name: "Save", exact: true }).click();
+  await ravi.getByRole("button", { name: "Take the link back" }).waitFor();
+  await take("63-website-waiting", "The shop's website waits for staff", { maxScreens: 3 });
+  await note(ravi, "w06-website");
   await ravi.getByRole("radio", { name: "Temporarily closed" }).check();
   await ravi.waitForTimeout(400);
   await note(ravi, "w06-temp-closed");

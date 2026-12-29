@@ -525,6 +525,13 @@ under them (`w08-31`, `w08-41`) (BUG-062).
 `w08-34`. The business is "Suspended. No, while it is suspended. Its branches are hidden too." and the row
 under it says "JP Nagar…: Published" with a Suspend button.
 
+<a id="ux-62"></a>
+### UX-62 · Minor · After a decision on a name or a website, the card still shows the time before it
+
+`w08-22`, `w08-62`. "Customers now see this website" stands under "Customers see now: No website", and the advice to look
+before approving stays too. A new name's page has done the same since it was built. **Better:** after a decision, only what
+was decided and the way back to the list.
+
 ## What already works well
 
 - **Reporting wrong information** (`w07-51` to `w07-54`, `w11-60`): few choices, "The shop is told what is
