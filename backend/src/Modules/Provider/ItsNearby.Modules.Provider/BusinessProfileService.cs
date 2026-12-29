@@ -140,16 +140,17 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         var current = row.Fields();
         var waiting = row.Waiting();
         // Security S-13 / architect §18 F6: the whole merged business is checked, the waiting names in place of the
-        // public ones, so no edit stores or republishes text the rules refuse.
+        // public ones, so no edit stores or republishes text the rules refuse. Of the website, only a new one.
         var fields = BusinessFieldRules.Check(Merge(current, waiting, update.Request),
-            await dependencies.Vocabulary.GetAsync(ct));
+            await dependencies.Vocabulary.GetAsync(ct), keptWebsite: current.Website);
         if (!fields.IsSuccess) return Result<PlannedChange>.Fail(fields.Error);
         // ST-064: only what this change adds; a category closed since the business entered it doesn't stop other edits.
         if (closedCategories.RefusalOf(fields.Value.CategoryIds.Except(current.CategoryIds)) is { } closed)
             return Result<PlannedChange>.Fail(closed);
         var namesNeedReview = !row.IsPrivateDraft;
         return Result<PlannedChange>.Ok(new PlannedChange(row.Id,
-            BusinessProfilePlanner.Plan(current, waiting, fields.Value, namesNeedReview), namesNeedReview));
+            BusinessProfilePlanner.Plan(current, waiting, fields.Value, namesNeedReview), namesNeedReview,
+            EndsWebsite: row.ApprovedWebsite is not null && fields.Value.Website is null));
     }
 
     private async Task ApplyAsync(BusinessWrite write, PlannedChange change, CancellationToken ct)
@@ -158,12 +159,15 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         if (!change.NamesNeedReview) return;
         await AuditAsync(write, change.Plan, ct);
         // Architect §18 q1: the existing per-branch consumers (search, the web refresh) take the change.
-        if (change.Plan.IsPublicChange)
+        if (change.Plan.IsPublicChange || change.EndsWebsite)
             await dependencies.BranchEvents.WritePublishedBranchesAsync(write.Connection, write.Transaction,
                 change.BusinessId, write.Update.Caller, ct);
     }
 
-    /// <summary>One UPDATE of the business row, then its categories (DEC-055: a waiting rename in its own columns).
+    /// <summary>
+    /// One UPDATE of the business row, then its categories (DEC-055: a waiting rename in its own columns). A link that
+    /// changes is asked for now; emptying it ends the approved one too (migration 0086's trigger), which staff can
+    /// still read (ST-121 design §2, §3).
     /// </summary>
     private static async Task StoreAsync(BusinessWrite write, PlannedChange change, CancellationToken ct)
     {
@@ -177,7 +181,17 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
                 name_review_since = CASE WHEN @pendingName::text IS NULL THEN NULL
                                          WHEN @isRequest::boolean THEN now() ELSE name_review_since END,
                 name_review_requested_by = CASE WHEN @pendingName::text IS NULL THEN NULL
-                                                WHEN @isRequest::boolean THEN @caller ELSE name_review_requested_by END
+                                                WHEN @isRequest::boolean THEN @caller ELSE name_review_requested_by END,
+                website_asked_at = CASE WHEN @Website::text IS NULL OR @Website = approved_website_url THEN NULL
+                                        WHEN @Website IS DISTINCT FROM website_url THEN now()
+                                        ELSE website_asked_at END,
+                website_asked_by = CASE WHEN @Website::text IS NULL OR @Website = approved_website_url THEN NULL
+                                        WHEN @Website IS DISTINCT FROM website_url THEN @caller
+                                        ELSE website_asked_by END,
+                previous_website_url = CASE WHEN @Website::text IS NULL AND approved_website_url IS NOT NULL
+                                            THEN approved_website_url ELSE previous_website_url END,
+                previous_website_ended_at = CASE WHEN @Website::text IS NULL AND approved_website_url IS NOT NULL
+                                                 THEN now() ELSE previous_website_ended_at END
             WHERE id = @businessId
             """, new
         {
@@ -261,7 +275,9 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
     private sealed record BusinessWrite(NpgsqlConnection Connection, NpgsqlTransaction Transaction,
         BusinessProfileUpdate Update);
 
-    private sealed record PlannedChange(Guid BusinessId, BusinessProfilePlan Plan, bool NamesNeedReview);
+    /// <summary>What a PATCH does; <c>EndsWebsite</c>: customers see a website now and won't after it.</summary>
+    private sealed record PlannedChange(Guid BusinessId, BusinessProfilePlan Plan, bool NamesNeedReview,
+        bool EndsWebsite);
 
     private sealed record ListedBusinessRow(Guid Id, string Name, string? NameKn, string VerificationStatus,
         string PublicationStatus, string ManagementStatus, string OperationalStatus, int BranchCount)

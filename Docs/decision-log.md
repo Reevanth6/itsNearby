@@ -3,7 +3,8 @@
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
-Status: APPROVED (by owner, 2026-12-29; items 3 and 4 with the drawing: "Yes to all").
+Status: APPROVED (by owner, 2026-12-29; items 3 and 4 with the drawing: "Yes to all"): items 1 to 4. PROVISIONAL (developer, from the
+design's review of the same day; the owner to confirm): items 5 to 7.
 Question: A business's website is asked for and kept, but no customer sees it (left open by DEC-105). Show it, or stop asking?
 Decision:
 1. **A "Website" button stands beside Call and Directions.** A guest is asked to sign in first, as for Call (ADR-12).
@@ -11,8 +12,13 @@ Decision:
 3. **A changed link waits again,** and the approved one stays until then, as a new name does (DEC-055). The owner can take a waiting link
    back.
 4. **A link saved before this is built waits for staff too.**
+5. **Staff can stop showing an approved link** without hiding the shop: a site can be sold, or turn bad, after it was approved.
+6. **Staff see the last link that customers no longer get,** as they see a shop's last name (DEC-056), to answer a complaint about it.
+7. **When a shop's last owner deletes their account, its link goes too,** as its phone numbers do (DEC-089): it may be the person's own
+   page, and nobody could remove it afterwards.
 Rationale / citations: owner, 2026-12-29 (option 1 of three, then item 2); API-21.1, DEC-055, DEC-056, ADR-12.
-Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Built by ST-121.
+Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Built by ST-121. DEC-055 said that a new website is
+public at once; it waits now, and the description and the categories are as they were.
 Revisit when: staff can't keep up with the links, or owners ask for more than one.
 
 ## DEC-106 The "For businesses" page, and the photo of someone who works from home   (2026-12-29)

@@ -76,9 +76,11 @@ public sealed class BusinessDraftService(IDbConnectionFactory database, ISearchV
         await connection.ExecuteAsync(new CommandDefinition("""
             INSERT INTO provider.businesses (id, display_name, display_name_kn, legal_name, slug, description, source,
               verification_status, publication_status, management_status, primary_category_id, website_url,
-              created_by, duplicate_acknowledged_at)
+              website_asked_at, website_asked_by, created_by, duplicate_acknowledged_at)
             VALUES (@businessId, @DisplayName, @DisplayNameKn, @LegalName, @slug, @Description, 'FIRST_PARTY',
-              'UNVERIFIED', 'DRAFT', 'NEVER_MANAGED', @PrimaryCategoryId, @Website, @caller,
+              'UNVERIFIED', 'DRAFT', 'NEVER_MANAGED', @PrimaryCategoryId, @Website,
+              CASE WHEN @Website::text IS NOT NULL THEN now() END,
+              CASE WHEN @Website::text IS NOT NULL THEN @caller END, @caller,
               CASE WHEN @acknowledged THEN now() END)
             """, new
         {

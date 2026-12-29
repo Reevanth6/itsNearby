@@ -37,8 +37,8 @@ internal static class ClaimListingDrafts
     /// <summary>
     /// The draft on the claim's own page, or no row for a claim that takes none: a closed one, or one on the
     /// claimant's own new business, which they change directly (API-40.4). To start from, only what customers can read:
-    /// the description of a public listing, never its website, which no public answer has. Reads <c>@claimId</c>,
-    /// <c>@caller</c> and <c>@openStatuses</c>.
+    /// the description of a public listing, never its website: customers see none on a listing without an owner (ST-121
+    /// design §6). Reads <c>@claimId</c>, <c>@caller</c> and <c>@openStatuses</c>.
     /// </summary>
     public const string OnClaimPageSql = $"""
         SELECT coalesce(draft.display_name, business.display_name) AS displayName,

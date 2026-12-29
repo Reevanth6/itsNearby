@@ -31,6 +31,7 @@ To create an account or to call or get directions to a shop, you sign in with yo
 | Reviews, reports and saved places you make | To run reviews and reports; to keep your saved places | Reviews you wrote are removed when your account is deleted (product decision, 2026-12-27) [LAWYER L-13] |
 | What you send and write when you claim a business: papers, notes, replies, the reasons of an appeal, and our staff's messages and notes on it | To check who runs the business, and to show later why we decided as we did | 1 year after the claim is turned down, withdrawn or closed without a reply; 3 years after it is approved or the verification is withdrawn, also after you delete your account. If you withdraw a claim before you submit it, or don't submit it within 90 days, both are deleted. That the claim was made, its dates and its result stay (DEC-099, DEC-100) [LAWYER L-07] |
 | The name, description and website you prepare for a listing while we check your claim | So that you find them ready once you are verified. Our staff aren't shown them. | Until you use or delete them. At the latest: 90 days after your claim is approved; when the time to appeal is over, if it is turned down; within a day if it is withdrawn or closed; at once if you delete your account (DEC-105) [LAWYER L-07] |
+| The website you give for your shop, the one we approved, and the last one customers no longer see | To check it before customers see it, and to answer a complaint about it | While you run the shop. All of them are deleted when its last owner deletes their account (DEC-107) [LAWYER L-07] |
 | A shop's earlier phone number, after the shop changes it | To see and undo a change made by someone who isn't the owner | 90 days after the change; longer only while our staff are checking it (DEC-102) [LAWYER L-07] |
 | Device and session data (hashed) | To keep you signed in safely and to stop abuse | Sessions: until they expire, plus 30 days |
 | Consent records (what you agreed to, which version) | To prove consent under the law | Kept (see section 7) [LAWYER L-06] |
@@ -74,7 +75,7 @@ To ask, use the app or write to our Grievance Officer. We reply within **48 hour
 - Deleting your account starts at once and is carried out at once. You can download your data before you delete it (DEC-092).
 - We delete your name, phone number, sessions and saved places. We keep the records we must keep by law, as listed in section 3 and the pack [LAWYER L-07].
 - Reviews you wrote are removed with your account (product decision, 2026-12-27) [LAWYER L-13].
-- A shop you ran stays listed as unmanaged if you delete your account (DEC-089), with a notice that its details may be out of date.
+- A shop you ran stays listed as unmanaged if you delete your account (DEC-089), with a notice that its details may be out of date. Its phone numbers and its website are deleted (DEC-107).
 
 ## 8. Keeping your data safe
 

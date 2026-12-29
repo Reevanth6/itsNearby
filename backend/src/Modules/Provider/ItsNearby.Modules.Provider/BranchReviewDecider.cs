@@ -8,7 +8,8 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>What <see cref="BranchReviewDecider"/> needs besides its database (CS-13).</summary>
-public sealed record BranchReviewDependencies(IStaffQueries Staff, IClock Clock, BranchRecorders Recorders);
+public sealed record BranchReviewDependencies(IStaffQueries Staff, StaffActors Actors, IClock Clock,
+    BranchRecorders Recorders);
 
 /// <summary>A staff decision: who, which branch, the version they read (If-Match), and the request.</summary>
 public sealed record BranchReviewDecision(Guid Caller, Guid BranchId, int Version, BranchReviewDecisionRequest Request);
@@ -256,12 +257,7 @@ public sealed class BranchReviewDecider(IDbConnectionFactory database, BranchRev
     {
         var write = held.Write;
         var recorders = dependencies.Recorders;
-        var isAdmin = await dependencies.Staff.HoldsRoleAsync(write.Connection, write.Transaction, write.Caller,
-            [StaffAccess.PlatformAdmin], ct);
-        var actor = recorders.Actors.CurrentUser(write.Caller) with
-        {
-            Role = isAdmin ? StaffAccess.PlatformAdmin : StaffAccess.Moderator
-        };
+        var actor = await dependencies.Actors.CurrentAsync(write.Connection, write.Transaction, write.Caller, ct);
         await recorders.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(audit.Action,
             audit.Category, AuditTargets.Branch, write.BranchId, actor, recorders.Actors.CurrentCorrelationId())
         {

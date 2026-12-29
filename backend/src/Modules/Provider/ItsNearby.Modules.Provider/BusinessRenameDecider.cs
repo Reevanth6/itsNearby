@@ -9,8 +9,8 @@ using Npgsql;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>What <see cref="BusinessRenameDecider"/> needs besides its database (CS-13).</summary>
-public sealed record BusinessRenameDependencies(IStaffQueries Staff, IClock Clock, OperationalStatusRecorders Recorders,
-    BranchEventWriter BranchEvents);
+public sealed record BusinessRenameDependencies(IStaffQueries Staff, StaffActors Actors, IClock Clock,
+    OperationalStatusRecorders Recorders, BranchEventWriter BranchEvents);
 
 /// <summary>A staff decision: who, which business, and the request.</summary>
 public sealed record BusinessRenameDecision(Guid Caller, Guid BusinessId, RenameDecisionRequest Request);
@@ -128,12 +128,8 @@ public sealed class BusinessRenameDecider(IDbConnectionFactory database, Busines
         CancellationToken ct)
     {
         var recorders = dependencies.Recorders;
-        var isAdmin = await dependencies.Staff.HoldsRoleAsync(write.Connection, write.Transaction,
-            write.Decision.Caller, [StaffAccess.PlatformAdmin], ct);
-        var actor = recorders.Actors.CurrentUser(write.Decision.Caller) with
-        {
-            Role = isAdmin ? StaffAccess.PlatformAdmin : StaffAccess.Moderator
-        };
+        var actor = await dependencies.Actors.CurrentAsync(write.Connection, write.Transaction, write.Decision.Caller,
+            ct);
         var correlationId = recorders.Actors.CurrentCorrelationId();
         await recorders.Audit.WriteAsync(write.Connection, write.Transaction, new AuditEntry(
             outcome.Action, AuditCategories.Moderation, AuditTargets.Business, renamed.Id, actor, correlationId)

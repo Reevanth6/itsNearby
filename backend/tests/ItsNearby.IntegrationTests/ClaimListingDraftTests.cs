@@ -46,7 +46,7 @@ public sealed class ClaimListingDraftTests(PostgresFixture database) : IAsyncLif
 
         var draft = (await ClaimAsync(host, claimant, claimId)).GetProperty("listingDraft");
 
-        // No public answer has the listing's website, so the claimant isn't told it either.
+        // Customers see no website on a listing without an owner (ST-121), so the claimant isn't told it either.
         Assert.Equal(("Closed Plumbing", "Plumber near the lake", null), WordsOf(draft));
         Assert.False(draft.TryGetProperty("keptAt", out _));
         Assert.False(draft.TryGetProperty("version", out _));

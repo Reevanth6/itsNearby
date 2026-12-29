@@ -40,10 +40,13 @@ public static partial class ContactText
             run => run.Value.Count(char.IsAsciiDigit) >= PhoneDigits ? PhoneToken : run.Value);
     }
 
-    /// <summary>True for a link to a messaging chat, which is a phone number by another name.</summary>
-    public static bool IsMessagingLink(Uri website) =>
-        MessagingHosts.Any(host => website.Host.Equals(host, StringComparison.OrdinalIgnoreCase)
-                                   || website.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// True for the host of a messaging chat, a link to which is a phone number by another name. The host in its ASCII
+    /// form, as a browser opens it: full-width letters are the same host (ST-121).
+    /// </summary>
+    public static bool IsMessagingHost(string asciiHost) =>
+        MessagingHosts.Any(host => asciiHost.Equals(host, StringComparison.OrdinalIgnoreCase)
+                                   || asciiHost.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
 
     private static string Normalised(string text) => AsciiDigits(text.Normalize(NormalizationForm.FormKC));
 

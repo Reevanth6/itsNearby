@@ -112,7 +112,8 @@
       },
       "media": [],
       "offersPreview": [],
-      "lastUpdatedAt": "2026-12-14T05:30:00Z"
+      "lastUpdatedAt": "2026-12-14T05:30:00Z",
+      "hasWebsite": false
     },
     "serviceArea": {
       "id": "0194c040-0000-7000-8000-000000000012",
@@ -208,7 +209,8 @@
       },
       "media": [],
       "offersPreview": [],
-      "lastUpdatedAt": "2026-12-12T06:30:00Z"
+      "lastUpdatedAt": "2026-12-12T06:30:00Z",
+      "hasWebsite": false
     },
     "temporarilyClosed": {
       "id": "0194c040-0000-7000-8000-000000000019",
@@ -306,7 +308,8 @@
       },
       "media": [],
       "offersPreview": [],
-      "lastUpdatedAt": "2026-12-14T05:30:00Z"
+      "lastUpdatedAt": "2026-12-14T05:30:00Z",
+      "hasWebsite": false
     }
   }
 }

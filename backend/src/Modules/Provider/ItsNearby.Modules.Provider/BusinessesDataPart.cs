@@ -14,7 +14,8 @@ internal sealed class BusinessesDataPart(IPersonalBusinesses businesses, Private
 {
     private const string BusinessSql = """
         SELECT id, display_name AS name, display_name_kn AS nameKn, legal_name AS legalName, description,
-               website_url AS website, previous_display_name AS previousName,
+               website_url AS website, approved_website_url AS websiteCustomersSee,
+               previous_website_url AS previousWebsite, previous_display_name AS previousName,
                previous_display_name_kn AS previousNameKn, pending_display_name AS waitingName,
                pending_display_name_kn AS waitingNameKn, verification_status AS verificationStatus,
                publication_status AS publicationStatus, operational_status AS operationalStatus,
@@ -85,9 +86,10 @@ internal sealed class BusinessesDataPart(IPersonalBusinesses businesses, Private
     private sealed record BusinessInFile(BusinessRow Business, IReadOnlyList<BranchInFile> Branches);
 
     private sealed record BusinessRow(Guid Id, string Name, string? NameKn, string? LegalName, string? Description,
-        string? Website, string? PreviousName, string? PreviousNameKn, string? WaitingName, string? WaitingNameKn,
-        string VerificationStatus, string PublicationStatus, string OperationalStatus, string ManagementStatus,
-        DateTime CreatedAt, DateTime? ArchivedAt);
+        string? Website, string? WebsiteCustomersSee, string? PreviousWebsite, string? PreviousName,
+        string? PreviousNameKn, string? WaitingName, string? WaitingNameKn, string VerificationStatus,
+        string PublicationStatus, string OperationalStatus, string ManagementStatus, DateTime CreatedAt,
+        DateTime? ArchivedAt);
 
     private sealed record BranchInFile(BranchRow Branch, PrivateAddressDto? PrivateAddress,
         IReadOnlyList<ContactRow> Contacts, IReadOnlyList<EarlierPhonesRow> EarlierPhones,

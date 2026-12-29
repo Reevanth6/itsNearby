@@ -170,6 +170,18 @@ public sealed class BusinessClaimRulesTests
     public void A_website_must_be_https_and_not_a_chat_link(string website, string code) =>
         AssertRefused(Fields("Meera Tailors", website: website), "website", code);
 
+    [Fact]
+    public void A_website_from_before_a_rule_stops_no_other_edit_while_it_stays_the_same()
+    {
+        // ST-121 design §4: only a new link is checked; staff can't approve the old one (BusinessWebsiteDecider).
+        const string stored = "https://meera.example:8443";
+        var unchanged = Fields("Meera Tailors", website: $" {stored} ");
+
+        Assert.Equal(stored, BusinessFieldRules.Check(unchanged, Vocabulary, keptWebsite: stored).Value?.Website);
+        Assert.False(BusinessFieldRules.Check(unchanged, Vocabulary, keptWebsite: "https://b.example").IsSuccess);
+        Assert.False(BusinessFieldRules.Check(unchanged, Vocabulary).IsSuccess);
+    }
+
     [Theory]
     [InlineData("DRAFT", "SUBMITTED", ClaimActor.Claimant)]
     [InlineData("DRAFT", "WITHDRAWN", ClaimActor.Claimant)]

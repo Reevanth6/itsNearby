@@ -1,4 +1,3 @@
-using System.Net;
 using Dapper;
 
 namespace ItsNearby.IntegrationTests;
@@ -61,18 +60,6 @@ public abstract class BusinessRenameTestBase(PostgresFixture database) : Busines
             """, new { businessId });
     }
 
-    /// <summary>The business's audit rows of one action, oldest first, with the actor's role and the note.</summary>
-    protected async Task<List<RenameAuditRow>> RenameAuditsAsync(Guid businessId, string action)
-    {
-        await using var connection = await Database.DataSource.OpenConnectionAsync();
-        return (await connection.QueryAsync<RenameAuditRow>("""
-            SELECT category, target_type AS targetType, business_id AS businessId, actor_id AS actorId,
-                   actor_role AS actorRole, reason_code AS reasonCode, reason_text AS reasonText, diff::text AS diff
-            FROM admin.audit_events WHERE target_id = @businessId AND action = @action
-            ORDER BY occurred_at, id
-            """, new { businessId, action })).ToList();
-    }
-
     /// <summary>The business's <c>BusinessRenameDecided</c> payloads, oldest first, as JSON text.</summary>
     protected async Task<List<string>> DecidedEventsAsync(Guid businessId)
     {
@@ -83,20 +70,10 @@ public abstract class BusinessRenameTestBase(PostgresFixture database) : Busines
             """, new { businessId })).ToList();
     }
 
-    protected static async Task<RenameDecisionAnswer> DecidedAsync(HttpResponseMessage response)
-    {
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var answer = await ProviderApiTestHost.JsonAsync(response);
-        return new RenameDecisionAnswer(answer.GetProperty("businessId").GetGuid(),
-            answer.GetProperty("version").GetInt32());
-    }
-
     private protected sealed record WaitingRename(ReadyBranch Ready, string PublicName, DateTimeOffset RequestedAt)
     {
         public Guid BusinessId => Ready.BusinessId;
     }
-
-    protected sealed record RenameDecisionAnswer(Guid BusinessId, int Version);
 
     protected sealed record StoredNames
     {
@@ -115,7 +92,4 @@ public abstract class BusinessRenameTestBase(PostgresFixture database) : Busines
         public bool IsClear => PendingDisplayName is null && PendingDisplayNameKn is null && NameReviewSince is null
                                && RequestedBy is null;
     }
-
-    protected sealed record RenameAuditRow(string Category, string TargetType, Guid BusinessId, Guid ActorId,
-        string? ActorRole, string? ReasonCode, string? ReasonText, string Diff);
 }
