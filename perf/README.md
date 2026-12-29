@@ -7,7 +7,7 @@ This harness load-tests the API with [k6](https://k6.io/) and keeps a history of
 Requires Docker Desktop (running) and Node 24+. k6 runs from the pinned `grafana/k6:2.4.0` image, so there's nothing to install.
 
 ```bash
-bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in suggestions \
+bash perf/run.sh localities categories category-search reverse-geocode search search-signed-in discovery-home suggestions \
   suggestions-signed-in                                 # smoke: 5 VUs × 1 min each
 bash perf/run.sh localities --profile baseline          # weekly CI shape: 50 req/s for 10 min, 5 lakh documents
 bash perf/run.sh localities --note "new trigram index"  # the note goes into TRENDS.md
@@ -87,6 +87,7 @@ The first run in a series has no baseline and is checked against the NFR targets
 | `search-signed-in` | The same, signed in with the consents (ST-033): adds the gate's session and consent checks and the history write; the mix's zero-result queries also measure the zero-result count (ST-034) | As `search` | p95 ≤ 500 ms; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
 | `search-filters` | As `search`, with In stock only, Verified only or both turned on (DEC-026 item 5), one set per request, tagged `filterSet` | As `search` | p95 ≤ 500 ms, also per filter set; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
 | `search-availability` | As `search`, with Open now (`openNow=true`), Available now (`liveStatus=AVAILABLE`) or both (ST-040 slice 2), one set per request, tagged `filterSet`; run it at `PERF_OPEN_PERCENT` 10, 50 and 90 | As `search` | p95 ≤ 500 ms, also per filter set; probe fallbacks ≤ 1 %; skipped work ≤ 1 % |
+| `discovery-home` | `GET /v1/discovery/home?lat&lon` (API-20.5, ENG-01, ST-119), as a guest: the search's browse with neither words nor a category, over every verified business within 10 km. Its setup stops the run when a home in the city shows no shop | The search mix's four origins in the city (`city`) and its edge origin, with no synthetic listing near (`edge`) | p95 ≤ 500 ms (its radius is fixed, so there is no probe to fall back from) |
 | `suggestions` | `GET /v1/search/suggestions?q&lang` (API-20.2, ST-033), as a guest (k6 keeps no HTTP cache, so every request reaches the API) | Prefixes of 2 to 11 characters in English, Kannada script and Kannada in Latin letters, place names, misspellings ("Did you mean") (`k6/lib/suggestion-mix.js`) | p95 ≤ 150 ms |
 | `suggestions-signed-in` | The same, signed in: adds the gate's checks and the user's recent searches (setup makes five per user) | As `suggestions` | p95 ≤ 150 ms; skipped work ≤ 1 % |
 | `provider-offer-update` | `PATCH /v1/provider/offers/{id}` and `POST …/confirm` (API-50.5, API-50.6, ST-060 slice 2; 05 NFR-02.2 "offer update"), signed in: setup gives each virtual user its own draft business, branch and offer, and each write names the version the last answer gave (If-Match) or a fresh Idempotency-Key | Alternating PATCH of the price and a PRICE and STOCK confirmation, tagged `patch` and `confirm` | p95 ≤ 300 ms |

@@ -15,7 +15,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 1
 
 - **Do:** Open the site's address (`/`).
-- **See:** The home page: logo, "For businesses", Sign in, the area chip, the search box and eight category tiles. The chip says "Choose your area" or an area guessed from the network.
+- **See:** The home page: logo, "For businesses", Sign in, the area chip, the search box and eight category tiles. The chip says "Choose your area" or an area guessed from the network. With an area, "Nearby" says that verified businesses are still being added there.
 - **Address:** `/en` · **As:** visitor · **Picture:** `w01-01-home`
 - **Known problems:** [UX-13](ux-review.md#ux-13)
 
@@ -48,7 +48,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 4
 
 - **Do:** Press "Jayanagar 4th Block".
-- **See:** The picker closes and the chip says "Jayanagar 4th Block".
+- **See:** The picker closes and the chip says "Jayanagar 4th Block". "Nearby" now speaks of that area: "We're still adding verified businesses near Jayanagar 4th Block."
 - **Address:** `/en` · **As:** visitor · **Picture:** `w01-04-area-chosen`
 - **Known problems:** [UX-16](ux-review.md#ux-16)
 

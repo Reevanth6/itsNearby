@@ -24,7 +24,9 @@ import {
   type Suggestion,
   type Suggestions,
 } from "@/lib/search-suggestions";
+import { QUERY_PLACE_OFF, type QueryPlace } from "@/lib/search-url";
 import { RecentSearchesSection } from "./RecentSearchesSection";
+import { TypedPlace } from "./TypedPlace";
 
 /** The answer for one typed text: only the answer to what is in the box now is shown. */
 type Answer = Suggestions & { text: string };
@@ -36,8 +38,11 @@ type SearchBoxProps = {
   action: string;
   /** The text of the search on the page; the box follows it, also on Back. */
   defaultValue?: string;
-  /** Searches on the page itself instead of going to `action` (the results page). */
-  onSearch?: (text: string) => void;
+  /**
+   * Searches on the page itself instead of going to `action` (the results page). `queryPlace` is
+   * OFF when the visitor turned off the place their words name (SRCH-03.1).
+   */
+  onSearch?: (text: string, queryPlace: QueryPlace | null) => void;
   /**
    * "Your recent searches" as a section under the form: on the home page (SCR-MC-03), and on the
    * results page while nothing is typed (DEC-027 step 1).
@@ -81,6 +86,8 @@ export function SearchBox({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  /** On only while "Use my location instead" sends the form. */
+  const [isPlaceOff, setIsPlaceOff] = useState(false);
   const [recents, setRecents] = useState<RecentSearch[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const listId = useId();
@@ -129,6 +136,8 @@ export function SearchBox({
   const options = optionsOf(shown);
   const active = activeIndex < options.length ? activeIndex : -1;
   const optionId = (index: number) => `${listId}-option-${index}`;
+  // Shown with the list closed too: a tap on its button closes the list first.
+  const typedPlace = answer?.text === typed ? (answer.place ?? null) : null;
 
   function close() {
     setIsOpen(false);
@@ -139,6 +148,13 @@ export function SearchBox({
     flushSync(() => setText(chosen));
     close();
     formRef.current?.requestSubmit();
+  }
+
+  function searchFromMyLocation() {
+    flushSync(() => setIsPlaceOff(true));
+    // The submit handlers read the form's fields before this returns, so the choice is for this search alone.
+    formRef.current?.requestSubmit();
+    setIsPlaceOff(false);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -162,15 +178,17 @@ export function SearchBox({
       <Form
         ref={formRef}
         id={formId}
-        className="search"
+        className={typedPlace === null ? "search" : "search with-place"}
         action={action}
         role="search"
         onSubmit={(event) => {
           close();
+          // Searched: the results say which place they are for.
+          setAnswer(null);
           if (session.status === "guest") rememberGuestSearch(text);
           if (onSearch === undefined) return;
           event.preventDefault();
-          onSearch(text);
+          onSearch(text, isPlaceOff ? QUERY_PLACE_OFF : null);
         }}
       >
         <div className="combobox">
@@ -205,13 +223,16 @@ export function SearchBox({
           />
         </div>
         <button type="submit">{t(locale, "search.button")}</button>
+        {isPlaceOff && <input type="hidden" name="queryPlace" value={QUERY_PLACE_OFF} />}
       </Form>
+      <TypedPlace locale={locale} place={typedPlace} onUseMyLocation={searchFromMyLocation} />
       {children}
       {showRecentSearches && (
         <RecentSearchesSection
           locale={locale}
           recents={recents}
           onChoose={search}
+          onRemoved={(removed) => setRecents((kept) => kept.filter((recent) => recent !== removed))}
           onCleared={() => setRecents([])}
         />
       )}

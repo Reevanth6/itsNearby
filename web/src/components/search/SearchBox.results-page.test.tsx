@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", () => ({
   restoreSession: () => Promise.resolve(),
 }));
 
-const onSearch = vi.fn<(text: string) => void>();
+const onSearch = vi.fn<(text: string, queryPlace: string | null) => void>();
 const box = (text: string, showRecentSearches = false) => (
   <SearchBox
     locale="en"
@@ -47,7 +47,7 @@ describe("the search box on the results page", () => {
     const isFollowedByBrowser = fireEvent.submit(screen.getByRole("search"));
 
     expect(isFollowedByBrowser).toBe(false);
-    expect(onSearch).toHaveBeenCalledExactlyOnceWith("light");
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith("light", null);
     expect((await recentSearches()).map((recent) => recent.text)).toEqual(["light"]);
   });
 

@@ -1460,10 +1460,10 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 | # | Method & path | Auth | Request | Response | Notes |
 |---|---|---|---|---|---|
 | API-20.1 | `GET /v1/search` | G | `q` (0–200 chars), `lat`,`lon` (Bengaluru bbox ±; required unless `localityId` or `savedLocationId`), `localityId?`, `savedLocationId?`, `radiusKm?` (5|10|20|50; if supplied disables auto-expansion beyond it — LOC-03), `autoExpand` (default true), `lang`, `categoryId?`, `resultKinds?` (EXACT_OFFER,PROVIDER,POTENTIAL_SELLER), `priceType?[]`, `minPrice?`,`maxPrice?` (applies only to FIXED and STARTING_AT; STARTING_AT labelled "from"), `minRating?`, `openNow?`, `liveStatus?` (AVAILABLE), `inStockOnly?`, `verifiedOnly?`, `sort` (RELEVANCE default | DISTANCE | PRICE_LOW — price sort only among FIXED/STARTING_AT), `cursor`, `limit` | `SearchResponse` (below) | SRCH-01..08 |
-| API-20.2 | `GET /v1/search/suggestions` | G | `q` (≥1 char), `lang`, `lat?`,`lon?` | `{ suggestions: [{ text, kind: CATEGORY|BRAND|MODEL|PROVIDER|LOCALITY|RECENT, id?, locale }], didYouMean? }` | ≤ 10 items; p95 ≤ 150 ms target (Build default (provisional)) |
+| API-20.2 | `GET /v1/search/suggestions` | G | `q` (≥1 char), `lang`, `lat?`,`lon?` | `{ suggestions: [{ text, kind: CATEGORY|BRAND|MODEL|PROVIDER|LOCALITY|RECENT, id?, locale }], didYouMean?, place? }` | `place`: the locality a search of the text would start from (SRCH-03.1, DEC-104). ≤ 10 items; p95 ≤ 150 ms target (Build default (provisional)) |
 | ~~API-20.3~~ | ~~`GET /v1/search/map`~~ | — | — | — | **Removed (ADR-13):** no in-app map. |
 | API-20.4 | `GET /v1/search/filters` | G | `q`, `categoryId?` | `{ facets: [{ key, type, options[] }] }` | SRCH-08 |
-| API-20.5 | `GET /v1/discovery/home` | G | `lat`,`lon` or `localityId`, `lang` | `{ categoryShortcuts[], nearby: [ResultCard], recentlyUpdated: [ResultCard] }` | ENG-01, D009 |
+| API-20.5 | `GET /v1/discovery/home` | G | `lat`,`lon` or `localityId`, `lang` | `{ categoryShortcuts[], nearby: [ResultCard], recentlyUpdated: [ResultCard] }` | ENG-01, D009. Built: `nearby` alone (DEC-104 item 4) |
 | API-20.6 | `GET /v1/categories` | G | `parentId?`, `lang` | `{ items: [{ id, slug, name, kind, cluster, hasChildren, iconUrl }] }` | |
 | API-20.7 | `GET /v1/localities` | G | `q`, `lang` | `{ items: [{ id, name, centroid }] }` | Manual location (LOC-01) |
 | API-20.8 | `GET /v1/geocode/reverse` | G | `lat`,`lon` | `{ localityId, localityName }` | No raw point echoed beyond request |

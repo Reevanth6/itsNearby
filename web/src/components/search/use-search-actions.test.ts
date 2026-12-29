@@ -115,4 +115,17 @@ describe("a search asked for from the results page", () => {
     expect(shownQuery()).toBe("q=fan&queryPlace=OFF");
     expect(keptPoint()).toEqual({ lat: 12.912, lon: 77.638 });
   });
+
+  it("for words just typed without their place starts anew from the visitor's own origin", () => {
+    const filtered: SearchState = { ...fanHere, origin: KORAMANGALA, verifiedOnly: true };
+    const actions = renderHook(() =>
+      useSearchActions({ locale: "en", state: filtered, query: QUERY, keptPoint: null }),
+    ).result;
+    const own: Origin = { kind: "CHOSEN", choice: savedHome, isLastUsed: false, isStale: false };
+
+    act(() => actions.current.searchTypedWithoutPlace("plumber in whitefield", own));
+
+    expect(shownQuery()).toBe("q=plumber+in+whitefield&queryPlace=OFF");
+    expect(keptPoint()).toEqual({ lat: 12.912, lon: 77.638 });
+  });
 });

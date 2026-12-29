@@ -68,10 +68,14 @@ export function remembered(): { lastUsed: Choice | null; savedPlaces: SavedPlace
 export async function renderChip(locale: Locale = "en") {
   vi.resetModules();
   const { LocationChip } = await import("@/components/location/LocationChip");
+  const { useOrigin } = await import("@/components/location/use-origin");
+  function OwnChip() {
+    return <LocationChip locale={locale} visitor={useOrigin(locale)} formId="site-search" />;
+  }
   return render(
     <>
       <form id="site-search" role="search" />
-      <LocationChip locale={locale} formId="site-search" />
+      <OwnChip />
     </>,
   );
 }

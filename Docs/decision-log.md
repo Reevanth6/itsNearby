@@ -3,7 +3,7 @@
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
 ## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
-Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): item 3.
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 and 4.
 Question: ST-119 (DEC-102) needs new screens, and 01 §3.6 lets "open high-severity reports" lower a listing. How do they look, and how is
 a false report kept from sinking a rival?
 Decision:
@@ -16,6 +16,10 @@ Decision:
    has passed (24 hours for a possible fraud, RPT-02.4): staff being late must not punish a shop.
 3. **How complete a listing is, in f_quality (01 §3.6):** a third each for a shop's description, weekly hours and exact place, and for an
    item's description, details and price. At the present weights it moves a listing by at most 0.05 of the score.
+4. **What "Nearby" is made of.** Up to 10 verified businesses within 10 km, which never widens, in the search's own order. The answer is
+   the same for everyone and never holds a phone number, signed in or not: a list of shops around any point must not be a list of numbers.
+   `GET /v1/discovery/home` answers `nearby` alone: the category shortcuts keep their own endpoint, which is cached, and
+   `recentlyUpdated` isn't built, as no approved screen shows it.
 Rationale / citations: owner, 2026-12-28: "Yes to both", to the drawings and to the rule on reports. ENG-01, SRCH-03.1, LOC-01.6, 02 §7,
 ADR-13, 01 §3.6, RPT-02.1, DEC-093.
 Affects: ST-119; 02 SCR-MC-03 (the order on the home); 01 §3.6.

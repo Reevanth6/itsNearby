@@ -48,7 +48,8 @@ beforeEach(() => {
 
 describe("before this device's storage is read", () => {
   it("says Bengaluru and sends no origin, in the server render too (SCR-WC-01)", () => {
-    const html = renderToString(<LocationChip locale="en" formId="site-search" />);
+    const unread = { stored: null, origin: null };
+    const html = renderToString(<LocationChip locale="en" visitor={unread} formId="site-search" />);
 
     expect(html).toContain("Bengaluru");
     // A 48 px chip from the first paint (NFR-11.1).

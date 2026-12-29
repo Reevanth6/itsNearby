@@ -102,7 +102,8 @@ test("a chosen locality is used, then remembered as last used (AC-LOC-01, AC-LOC
   const later = await context.newPage();
   await later.goto("/en");
   await expect(chip(later)).toHaveAccessibleName("Koramangala · last used, search location");
-  expect(asked).toEqual([]);
+  // Only the businesses near there (ST-119).
+  await expect.poll(() => asked).toEqual(["/v1/discovery/home?lat=12.935&lon=77.624&lang=en"]);
 });
 
 test("current location is asked for only on the tap, then used (LOC-01.1)", async ({ browser }) => {

@@ -10,7 +10,8 @@ and the rule on reports (§2.3) on 2026-12-28. Each slice is one PR.
 | s1 | A plain keyword search when reading the words fails; how complete a listing is, in the ranking | ST-032 | relevance check |
 | s2 | Open serious reports, in the ranking | ST-032, ST-071 | speed run; security review |
 | s3 | Finding a double by its address and phones, for staff | ST-050, ST-052 | security review (S-3 of ST-050) |
-| s4 | "Nearby" on the home; removing one recent search; the place shown while typing | ST-033 | drawings 1 to 3; speed run |
+| s4a | "Nearby" on the home; removing one recent search; the place shown while typing: the API and the web | ST-033 | drawings 1 to 3; speed run |
+| s4b | The same on Android | ST-033 | drawings 1 to 3 |
 | s5 | The nearest area for a place outside Bengaluru; "Confirm your shop location" | ST-024, ST-051 | drawings 4 and 6 |
 | s6 | A category page's further shops, and its questions | ST-042 | drawing 5 |
 | s7 | A claimant's private draft of an existing listing | ST-050 | a look at what is built; a drawing if a screen is new |

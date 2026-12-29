@@ -271,6 +271,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
             "GET /v1/categories", "GET /v1/categories/{id:guid}", // DEC-010
             "GET /v1/categories/by-slug/{slug}", // ST-042: the web's category pages
             "GET /v1/category-clusters",
+            "GET /v1/discovery/home", // ST-119: the home's nearby shops, the same for every caller (ID-01.1)
             "GET /v1/geocode/approximate-area", "GET /v1/geocode/reverse", // ST-021
             "GET /v1/legal/policies", // ST-080: the legal pages and the apps
             "GET /v1/localities", // ST-021

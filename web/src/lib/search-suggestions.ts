@@ -16,7 +16,15 @@ export type SuggestionKind = (typeof suggestionKinds)[number];
 /** `locale` is kn when the text has Kannada script, so it is shown in a Kannada font. */
 export type Suggestion = { text: string; kind: SuggestionKind; id: string | null; locale: Locale };
 
-export type Suggestions = { suggestions: Suggestion[]; didYouMean: Suggestion | null };
+export type Suggestions = {
+  suggestions: Suggestion[];
+  didYouMean: Suggestion | null;
+  /**
+   * SRCH-03.1: the place a search of the typed words starts from; null when they name none. Absent
+   * from an answer a cache kept from before the API said it.
+   */
+  place?: Suggestion | null;
+};
 
 export const NO_SUGGESTIONS: Suggestions = { suggestions: [], didYouMean: null };
 
@@ -144,7 +152,8 @@ function isSuggestions(value: unknown): value is Suggestions {
     answer !== null &&
     Array.isArray(answer.suggestions) &&
     answer.suggestions.every(isSuggestion) &&
-    (answer.didYouMean === null || isSuggestion(answer.didYouMean))
+    (answer.didYouMean === null || isSuggestion(answer.didYouMean)) &&
+    (answer.place === undefined || answer.place === null || isSuggestion(answer.place))
   );
 }
 

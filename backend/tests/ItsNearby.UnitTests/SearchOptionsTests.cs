@@ -36,6 +36,8 @@ public sealed class SearchOptionsTests
         Assert.Equal((8, 3, 2, 1, 300, 50), (options.Suggestions.MaxItems, options.Suggestions.MaxRecent,
             options.Suggestions.MinCharacters, options.Suggestions.MinKannadaGraphemes,
             options.Suggestions.CacheSeconds, options.Suggestions.RecentsTimeoutMs));
+        // DEC-104 item 4: the home shows at most 10 verified businesses, within 10 km.
+        Assert.Equal((10, 10), (options.Nearby.MaxItems, options.Nearby.RadiusKm));
         // DEC-020 part 4: a device origin counts in a locality within 5 km; the report shows 7 days and 50 queries
         // unless asked, at most 90 days (the log's retention) and 200 queries.
         Assert.Equal((5.0, 7, 90, 50, 200), (options.ZeroResults.MaxLocalityDistanceKm,
@@ -196,6 +198,9 @@ public sealed class SearchOptionsTests
             options => options.Suggestions.RecentsTimeoutMs = 0,
             "Search:Suggestions:RecentsTimeoutMs must be greater than 0."
         },
+        { options => options.Nearby.MaxItems = 0, "Search:Nearby:MaxItems must be from 1 to 20." },
+        { options => options.Nearby.MaxItems = 21, "Search:Nearby:MaxItems must be from 1 to 20." },
+        { options => options.Nearby.RadiusKm = 0, "Search:Nearby:RadiusKm must be greater than 0." },
         {
             options => options.ZeroResults.MaxLocalityDistanceKm = 0,
             "Search:ZeroResults:MaxLocalityDistanceKm must be greater than 0."

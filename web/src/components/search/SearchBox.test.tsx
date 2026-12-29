@@ -132,7 +132,9 @@ describe("the search input (SCR-MC-04)", () => {
     // API-20.1 refuses a longer text.
     expect(input()).toHaveAttribute("maxlength", "200");
     expect(document.getElementById(input().getAttribute("aria-controls")!)).not.toBeNull();
-    expect(form.nextElementSibling).toHaveTextContent("location chip");
+    // After the place the typed words name, which nothing typed leaves empty.
+    expect(form.nextElementSibling!.textContent).toBe("");
+    expect(form.nextElementSibling!.nextElementSibling).toHaveTextContent("location chip");
     expect(auth.restoreSession).toHaveBeenCalled();
   });
 
@@ -305,7 +307,9 @@ describe("recent searches in the input (ENG-02, DEC-020)", () => {
     auth.session = signedIn;
     keepOnDevice("plumbing kit");
     auth.getWithSession.mockResolvedValue(
-      Response.json({ items: [{ queryText: "plumber hsr", searchedAt: "2026-12-08T09:00:00Z" }] }),
+      Response.json({
+        items: [{ id: "h-1", queryText: "plumber hsr", searchedAt: "2026-12-08T09:00:00Z" }],
+      }),
     );
     api.fetchSuggestions.mockResolvedValue({
       suggestions: [suggestion("plumber hsr", "RECENT"), plumbing],
@@ -345,7 +349,9 @@ describe("recent searches in the input (ENG-02, DEC-020)", () => {
 
     auth.session = guest;
     await rerender();
-    answerAccount(Response.json({ items: [{ queryText: "the account's", searchedAt: "x" }] }));
+    answerAccount(
+      Response.json({ items: [{ id: "h-1", queryText: "the account's", searchedAt: "x" }] }),
+    );
     await settle();
     fireEvent.focus(input());
 
@@ -359,7 +365,9 @@ describe("the home's recent searches (SCR-MC-03)", () => {
     const { searched } = await renderBox({ showRecentSearches: true });
 
     const section = screen.getByRole("region", { name: "Your recent searches" });
-    const buttons = within(section).getAllByRole("button");
+    const buttons = within(section)
+      .getAllByRole("button")
+      .filter((button) => button.className !== "remove");
     expect(buttons.map((button) => button.textContent)).toEqual([
       "plumber hsr",
       "tap repair",
@@ -395,7 +403,9 @@ describe("the home's recent searches (SCR-MC-03)", () => {
   it("says when the account's couldn't be cleared, and clears them on a retry", async () => {
     auth.session = signedIn;
     auth.getWithSession.mockResolvedValue(
-      Response.json({ items: [{ queryText: "plumber hsr", searchedAt: "2026-12-08T09:00:00Z" }] }),
+      Response.json({
+        items: [{ id: "h-1", queryText: "plumber hsr", searchedAt: "2026-12-08T09:00:00Z" }],
+      }),
     );
     auth.sendWithSession
       .mockRejectedValueOnce(new Error("network"))

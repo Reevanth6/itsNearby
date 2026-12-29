@@ -1877,6 +1877,18 @@ developer got wrong, and the check that would have caught it.
 - **A measure marked "provisional" is a setting, or the design says why it isn't.** Check: grep the diff for "provisional";
   each hit is bound from configuration, or names the design section that keeps it in code. *(architect hook on ST-119 s3,
   2026-12-28: how alike two addresses are)*
+- **An answer scripted for a browser test has the fields the API sends, and the test is run before it is called written.** Check:
+  the script's object is copied from an answer of the API (or typed as the page's own test data), and the new spec has passed
+  once on this branch. *(ST-119 s4a, 2026-12-28: scripted shops had a `title` and no `categories`, so the page rightly showed
+  none, and eight browser tests failed)*
+- **When a component is given what it used to read itself, the reading's tests move to its new owner.** Check: for each hook
+  or call a diff moves up, a test renders the component that now makes it, on the server too. *(ST-119 s4a, 2026-12-28: the
+  chip's server render no longer read the place kept on the device, and the home that now does had no test)*
+- **What a method promises, it sets itself.** Check: for each "never" in a method's or an option's comment, that method assigns the
+  value and a test reads it from the method's own result, not only from an answer further on. *(architect hook on ST-119 s4a,
+  2026-12-29: "Nearby" never widens its radius, but left `AutoExpand` at the search's default)*
+- **State set for one call and reset on the next line says why the call has read it by then.** Check: at each set, call, reset, a
+  comment names what makes the call synchronous. *(same review: "Use my location instead" and `requestSubmit`)*
 - **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
   hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
   deposit with misplaced commas would have been shown as another amount)*
