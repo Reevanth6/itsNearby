@@ -1,3 +1,4 @@
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.AspNetCore.Http;
 
@@ -56,7 +57,14 @@ public sealed record ReportEventDto(string Kind, string? Code, string? Note, Dat
 public sealed record ReportCaseDto(
     ReportSummaryDto Summary, Guid BusinessId, Guid BranchId, ReportedShopNow? Now, string? ShopAnswer,
     DateTimeOffset? ShopAnsweredAt, bool CanAskShop, IReadOnlyList<ReportTextDto> Texts,
-    IReadOnlyList<ReportEventDto> History);
+    IReadOnlyList<ReportEventDto> History)
+{
+    /// <summary>
+    /// The item the case is about, as customers see it now, with its price and when the shop confirmed it (BUG-055);
+    /// null when customers can't see it, and for a case about the shop itself.
+    /// </summary>
+    public OfferCard? OfferNow { get; init; }
+}
 
 /// <summary>The body of <c>POST /v1/admin/reports/{id}/decision</c>.</summary>
 public sealed record ReportDecisionRequest(string? Outcome, string? Note);

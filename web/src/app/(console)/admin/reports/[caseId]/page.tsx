@@ -25,6 +25,7 @@ import {
   STAFF_OUTCOMES,
   whyText,
 } from "@/components/admin/reports/labels";
+import { OfferNow } from "@/components/admin/reports/OfferNow";
 import { StaffRefusalNotice } from "@/components/admin/StaffRefusalNotice";
 import { FieldError } from "@/components/FieldError";
 import { FormField } from "@/components/FormField";
@@ -126,7 +127,7 @@ function Where({ report }: { report: ReportCase }) {
   );
 }
 
-function ShopNow({ report: { now } }: { report: ReportCase }) {
+function ShopNow({ report: { now, offerNow, summary, branchId } }: { report: ReportCase }) {
   return (
     <section>
       <h2>What customers see</h2>
@@ -134,6 +135,7 @@ function ShopNow({ report: { now } }: { report: ReportCase }) {
         <p>Nothing: this shop isn&apos;t public now.</p>
       ) : (
         <dl>
+          {summary.offer !== null && <OfferNow offer={offerNow} branchId={branchId} />}
           <dt>Branch</dt>
           <dd>
             <bdi>{now.name}</bdi>

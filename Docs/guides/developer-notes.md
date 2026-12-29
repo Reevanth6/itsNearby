@@ -1203,6 +1203,9 @@ Remove a story's section once its items are done.
 - **On Android each purpose has its own device id** (`SecureDeviceId`, a key each): `itsnearby.deviceId` for signing in,
   `itsnearby.reportDeviceId` for reports. `ReportApi` calls `dioProvider`, which sends no token; don't move it to the session.
 - Android's words are the web's: change both, `copy-report.ts` and the two `.arb` files.
+- **The item on a staff report is the public card itself** (BUG-055, 2026-12-30): Trust asks Catalog's `IOfferCardSource` for it
+  and builds none of its own, so staff read the price a customer reads. It is asked for after the case's connection is given
+  back: Catalog opens another, and two held by one request can use up the pool.
 - A staff table that reads as cards on a phone has the class `report-table`, `data-label` on each cell and explicit roles.
 - **Open, small (architect hook on the merge into ST-115, 2026-12-26):** `StaffReportActions.AskShopAsync` calls
   `ReportTargets.FindAsync` without its transaction, and `ShopReports.EditableAsync` checks one branch at a time (up to 50).
