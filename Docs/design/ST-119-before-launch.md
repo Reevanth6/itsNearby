@@ -218,6 +218,7 @@ its own.
 - **What is typed stays** while the page reads its claim again (after a file, or after Submit). What another device kept is shown when
   nothing is typed here. After a `412` or `428` the page offers "Reload the latest", and only that press replaces what is typed.
 - **The business profile, "You wrote this while we checked your claim"** (SCR-WP-04): the words stand in the form already, and nothing is
-  sent before the Save. After it the page deletes the draft without waiting. "Use the listing's own words" deletes it first, and keeps a
-  Kannada name typed meanwhile, which the draft doesn't have. A draft that says what the listing says isn't offered.
+  sent before the Save. After it the page deletes the draft without waiting. "Use the listing's own words" deletes it first, then puts the
+  listing's words in all three fields, also over what was typed since: that is what the button says. A Kannada name typed meanwhile stays,
+  because the draft doesn't have one. A draft that says what the listing says isn't offered.
 - Android has neither: a claimant there sees the claim as before, and the kept words wait on the web.
