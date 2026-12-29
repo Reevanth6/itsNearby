@@ -43,3 +43,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A finding about when a row is deleted traces who writes that row.** Check: before saying that a purge looks at the wrong
   date, list the statements that write the column it reads, and what else happens in their transaction. *(ST-071, 2026-12-26:
   a staff note's own date was said to be wrong for "90 days after closing"; notes are only written as their case closes)*
+- **What a library does with its state is read or tried before it is a finding.** Check: a finding that rests on how a provider, a
+  hook or a cache behaves names the library's line or a test that shows it; else it is a question. *(ST-119 s4b, 2026-12-29: "the
+  cards disappear on every pull", while Riverpod keeps the earlier data through `invalidate`)*

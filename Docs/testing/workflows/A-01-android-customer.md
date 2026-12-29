@@ -15,7 +15,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 1
 
 - **Do:** Open the app.
-- **See:** Search box, the area chip ("Approximate area: … · Change" from the network), eight category tiles, "Sign in".
+- **See:** Search box, the area chip ("Approximate area: … · Change" from the network), "Nearby" with verified businesses of that area (or a line that says there are none yet), eight category tiles, "Sign in".
 - **Picture:** `a01-01-home`
 - **Known problems:** [UX-54](ux-review.md#ux-54)
 
@@ -32,7 +32,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 3
 
 - **Do:** Press "Use current location" and allow it.
-- **See:** Home again; the chip says "Current location".
+- **See:** Home again; the chip says "Current location", and "Nearby" shows the verified businesses around it.
 - **Picture:** `a01-03-area-current`
 - **Known problems:** [UX-16](ux-review.md#ux-16)
 
@@ -254,9 +254,27 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-35-results-none.webp" width="300" alt="a01-35-results-none">
 
-## Legal
+## A place in the words, and the recent searches
 
 ### Step 29
+
+- **Do:** Press the search box and type `plumber in jp nagar`.
+- **See:** "In JP Nagar" with "Use my location instead" above the suggestions: the search would start there.
+- **Picture:** `a01-36-typed-place`
+
+<img src="img/android/a01-36-typed-place.webp" width="300" alt="a01-36-typed-place">
+
+### Step 30
+
+- **Do:** Press "Use my location instead", then go back to the home screen.
+- **See:** "Your recent searches" with the two searches, each with an × that removes it, and "Clear recent searches".
+- **Picture:** `a01-37-home-recent-searches`
+
+<img src="img/android/a01-37-home-recent-searches.webp" width="300" alt="a01-37-home-recent-searches">
+
+## Legal
+
+### Step 31
 
 - **Do:** On the home screen press the shield.
 - **See:** Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser.

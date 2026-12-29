@@ -223,6 +223,49 @@ void main() {
     expect(store.texts, ['plumber']);
   });
 
+  testWidgets('the place the words name shows first, and the search can leave it out (SRCH-03.1)', (
+    tester,
+  ) async {
+    final adapter = _api({
+      'suggestions': [_suggestion('Plumbing', 'CATEGORY')],
+      'didYouMean': null,
+      'place': _suggestion('Whitefield', 'LOCALITY'),
+    });
+    final store = await _openSearch(tester, adapter);
+    await _type(tester, 'plumber in whitefield');
+    expect(_shown(tester), ['In Whitefield', 'Use my location instead', 'Categories', 'Plumbing']);
+    // WCAG 4.1.3: TalkBack says the place when it comes.
+    expect(
+      find.ancestor(
+        of: find.text('In Whitefield'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Use my location instead'));
+    await tester.pumpAndSettle();
+
+    final search = adapter.requests.lastWhere((request) => request.path == '/v1/search');
+    expect(search.queryParameters, containsPair('q', 'plumber in whitefield'));
+    expect(search.queryParameters, containsPair('queryPlace', 'OFF'));
+    expect(store.texts, ['plumber in whitefield']);
+  });
+
+  testWidgets('a search keeps the place its words name unless told otherwise', (tester) async {
+    final adapter = _api();
+    await _openSearch(tester, adapter);
+    await tester.enterText(find.byType(TextField), 'plumber in whitefield');
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    final search = adapter.requests.lastWhere((request) => request.path == '/v1/search');
+    expect(search.queryParameters.containsKey('queryPlace'), isFalse);
+  });
+
   testWidgets('choosing a suggestion fills the box and searches it, kept on this phone for a '
       'guest (ENG-02)', (tester) async {
     final store = await _openSearch(tester, _api(), recents: ['electrician']);
@@ -339,7 +382,7 @@ void main() {
     };
     api.answers['/v1/me/search-history'] = (_) => {
       'items': [
-        {'queryText': 'plumber near me', 'searchedAt': '2026-12-08T09:00:00Z'},
+        {'id': 'h-1', 'queryText': 'plumber near me', 'searchedAt': '2026-12-08T09:00:00Z'},
       ],
     };
     // A guest's searches left on this phone are not the account's (merging them is ST-072).

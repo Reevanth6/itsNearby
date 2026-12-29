@@ -77,6 +77,46 @@ void main() {
     expect(store.texts, isEmpty);
   });
 
+  testWidgets('the × beside one removes it alone (SCR-MC-03)', (tester) async {
+    final store = await _home(tester, ['plumber', 'electrician']);
+    final cross = find.byTooltip('Remove plumber from your recent searches');
+    // NFR-11.1: 48 dp touch targets.
+    final button = find.ancestor(of: cross, matching: find.byType(IconButton));
+    expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+
+    await tester.tap(cross);
+    await tester.pumpAndSettle();
+
+    expect(_listed(tester), ['electrician']);
+    expect(store.texts, ['electrician']);
+  });
+
+  testWidgets('one of the account\'s that can\'t be removed stays, and it says so (API-30.7)', (
+    tester,
+  ) async {
+    DateTime now() => tester.binding.clock.now();
+    final api = FakeIdentityApi(now);
+    api.answers[_historyPath] = (_) => {
+      'items': [
+        {'id': 'h-1', 'queryText': 'plumber', 'searchedAt': '2026-12-08T09:00:00Z'},
+      ],
+    };
+    api.answers['$_historyPath/h-1'] = (_) => problem(503, 'unavailable');
+    final container = testContainer(
+      api.adapter,
+      store: FakeSessionStore(refreshToken: 'refresh-0'),
+      clock: now,
+    );
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+
+    await tester.tap(find.byTooltip('Remove plumber from your recent searches'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("We couldn't remove that search. Try again."), findsOneWidget);
+    expect(_listed(tester), ['plumber']);
+  });
+
   testWidgets('Kannada searches show in a Kannada font (NFR-11)', (tester) async {
     await _home(tester, ['ನಲ್ಲಿ ರಿಪೇರಿ', 'plumber']);
 
@@ -94,7 +134,7 @@ void main() {
       'DELETE' => const FakeResponse(204),
       _ => {
         'items': [
-          {'queryText': 'plumber near me', 'searchedAt': '2026-12-08T09:00:00Z'},
+          {'id': 'h-1', 'queryText': 'plumber near me', 'searchedAt': '2026-12-08T09:00:00Z'},
         ],
       },
     };

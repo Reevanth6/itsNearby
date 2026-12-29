@@ -106,7 +106,7 @@ Pictures: outside the repository, on real pages of the product. The owner approv
 1. **Home, "Nearby"** (ENG-01, SCR-MC-03): up to 10 verified shops near the chosen place in a row that scrolls sideways,
    between the recent searches and the categories. Ordered as the search orders them, never by plan. With none:
    "We're still adding verified businesses near {locality}. Search to see more listings." Nothing before a place is
-   chosen, or when the answer fails.
+   chosen, or when the answer fails. On Android a card says nothing of opening hours: the app's result cards don't either.
 2. **One recent search** (SCR-MC-03): an × on each, 48 px to touch; the focus goes to the next one.
 3. **While typing** (SRCH-03.1): "In {place} · Use my location instead" under the box, outside the list, so that a
    screen reader's list holds suggestions only.
@@ -120,6 +120,8 @@ Pictures: outside the repository, on real pages of the product. The owner approv
      further pages say the same count, though they have read more.
    - A further page reads the search's 4 answers by their cursors, as **one** entry of the 5-minute cache under the first
      answer's address. A cursor is new with every answer, so as a key each would be an entry that is never thrown away.
+     So a category, or a category in an area, has at most two entries in a language: the first answer's, and the further
+     pages' together. The second holds up to 200 results; its size isn't measured.
    - `?page=1` is the plain page. A number that no page has, or a page past the last place, is a 404; a number above 10
      is refused before anything is read.
    - No structured data for the questions: Google stopped showing FAQ results on 7 May 2026 and took the

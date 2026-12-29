@@ -58,7 +58,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _onChanged('');
   }
 
-  void _search(String text) {
+  void _search(String text, {bool isPlaceOff = false}) {
     final searched = text.trim();
     if (searched.isEmpty) return;
     _delay?.cancel();
@@ -67,7 +67,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       selection: TextSelection.collapsed(offset: searched.length),
     );
     setState(() => _asked = searched);
-    searchFor(context, ref, searched);
+    searchFor(context, ref, searched, isPlaceOff: isPlaceOff);
   }
 
   @override
@@ -106,7 +106,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
           Expanded(
-            child: SuggestionList(typed: typed, asked: _asked, onChoose: _search),
+            child: SuggestionList(
+              typed: typed,
+              asked: _asked,
+              onChoose: _search,
+              onUseMyLocation: () => _search(typed, isPlaceOff: true),
+            ),
           ),
         ],
       ),

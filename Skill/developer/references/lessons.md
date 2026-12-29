@@ -1889,9 +1889,17 @@ developer got wrong, and the check that would have caught it.
   2026-12-29: "Nearby" never widens its radius, but left `AutoExpand` at the search's default)*
 - **State set for one call and reset on the next line says why the call has read it by then.** Check: at each set, call, reset, a
   comment names what makes the call synchronous. *(same review: "Use my location instead" and `requestSubmit`)*
+- **A test of "asks again" holds the second answer and looks at the screen meanwhile.** Check: the script's second answer is a
+  `Completer` (or a held promise), and the test says what shows before it is completed. *(architect hook on ST-119 s4b, 2026-12-29:
+  nothing said whether the shops stay while the home is pulled down; they do)*
+- **A limit set on one call differs from the client's own, or isn't set.** Check: at a timeout or a retry of one request, read the
+  client's defaults first. *(same review: "Nearby" set the 10 seconds that `dioProvider` already has)*
 - **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
   hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
   deposit with misplaced commas would have been shown as another amount)*
+- **A pattern whose match is read as a number says how many digits it takes.** Check: beside each `int.parse` or `Number` of a
+  match, the pattern has no `*` or `+` on its digits, and a test sends a number of 22 digits. *(architect hook on the merge of
+  #273, 2026-12-29: BUG-074, a deposit of 20 digits stopped the item's page in the app)*
 - **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
   `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
   "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*

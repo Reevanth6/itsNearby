@@ -14,12 +14,14 @@ import 'results_screen.dart';
 /// Opens the results for [text] or a [category] (SCR-MC-05's entries; ST-036 design §2). With no
 /// origin at all (DEC-016) a category's results ask for an area first, and leaving the picker
 /// without one stays here; a typed search is sent as it is, as its text may name a place
-/// (SRCH-03.1), and the results ask for an area if the API needs one.
+/// (SRCH-03.1), and the results ask for an area if the API needs one. [queryPlace] is the choice
+/// made about that place, if any.
 Future<void> openResults(
   BuildContext context,
   WidgetRef ref, {
   String text = '',
   SearchCategory? category,
+  String? queryPlace,
 }) async {
   final navigator = Navigator.of(context);
   final languageCode = Localizations.localeOf(context).languageCode;
@@ -32,7 +34,9 @@ Future<void> openResults(
   // Restorable: Android brings the results back after ending the app (SRCH-06.1, design §13).
   navigator.restorablePush(
     ResultsScreen.route,
-    arguments: resultsQueryToJson(ResultsQuery(text: text, category: category, origin: origin)),
+    arguments: resultsQueryToJson(
+      ResultsQuery(text: text, category: category, queryPlace: queryPlace, origin: origin),
+    ),
   );
 }
 
