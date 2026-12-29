@@ -3,7 +3,7 @@
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
 ## DEC-111 Who can join is said with the reason, on the "For businesses" page and in the form   (2026-12-30)
-Status: APPROVED (by owner): item 1, and that more is said. PROVISIONAL (developer; the owner to confirm the words with the PR): items 2 to 4.
+Status: APPROVED (by owner, 2026-12-30: "I agree with 2nd point", then "Words are right")
 Question: The page said that clinics can't join, while eye clinics and vets can (BUG-081). What does it say, and what does the form say to
 someone who picks a kind that can't?
 Decision:
