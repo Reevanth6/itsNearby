@@ -88,8 +88,10 @@ await steps(page, async () => {
   await shot(page, "w01-17-not-found", "A page that doesn't exist");
 
   // 8. The business side, before signing in.
-  await page.goto(`${SITE}/provider`);
-  await shot(page, "w01-18-for-businesses", "\"For businesses\" as a visitor");
+  await page.goto(`${SITE}/en`);
+  await page.getByRole("link", { name: "For businesses" }).click();
+  await page.waitForURL(/\/for-business$/);
+  await shot(page, "w01-18-for-businesses", "\"For businesses\" as a visitor: what a listing is, and how to start");
 });
 
 // 9. Someone in Hosur, a town outside Bengaluru.

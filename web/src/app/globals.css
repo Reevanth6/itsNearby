@@ -1493,6 +1493,62 @@ table.report td {
   margin: 0 0 16px;
   color: var(--muted);
 }
+/* "For businesses" (SCR-WC-13, BUG-051): one promise a card, side by side where there is room, and
+   the steps with their numbers in the brand's amber. */
+.for-business .lead {
+  max-width: 38rem;
+  font-size: 1.125rem;
+}
+.for-business h3 {
+  margin: 0 0 4px;
+}
+.promises,
+.start-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.promises {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.promises > li {
+  margin: 0;
+}
+.start-steps {
+  counter-reset: step;
+  max-width: 42rem;
+}
+.start-steps > li {
+  position: relative;
+  padding-left: 48px;
+  counter-increment: step;
+}
+.start-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.promises p,
+.start-steps p {
+  margin: 0 0 8px;
+}
+/* 48 px to press, as every way on (UX-DS-13). */
+.for-business .manage {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
 /* Under the page, or at the foot of a window that the page doesn't fill (BUG-052). */
 body:has(> .site-footer) {
   display: flex;

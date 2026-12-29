@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AccountNav } from "@/components/AccountNav";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ForBusinessesLink } from "@/components/business/BusinessLinks";
 import { SignOutNotice } from "@/components/SignOutNotice";
 import { otherLocale, t, type Locale } from "@/lib/i18n";
 import { isEnglishOnlyPath, isKannadaOffered } from "@/lib/offered-locales";
@@ -32,7 +33,7 @@ export function SiteHeader({ locale, path }: { locale: Locale; path: string }) {
               </Link>
             </>
           )}
-          <Link href="/provider">{t(locale, "nav.provider")}</Link>
+          <ForBusinessesLink locale={locale}>{t(locale, "nav.provider")}</ForBusinessesLink>
           <AccountNav locale={locale} returnTo={`/${locale}${path}`} />
         </nav>
       </header>

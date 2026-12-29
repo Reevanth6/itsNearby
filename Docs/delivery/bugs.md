@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 0 | 36 |
+| S3 minor | 10 | 1 | 36 |
 | S4 cosmetic | 9 | 0 | 10 |
 
 ## Lifecycle
@@ -41,6 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | NEW | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -52,7 +53,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | FIXED | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-051-for-business` | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -140,6 +141,22 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-077: The phone mask breaks random ids
+
+Severity: S3        Status: NEW        Story: ST-082
+
+- **IDs violated:** ARC-09.1: its mask is for phones. Who looks for a failed job's event finds a broken id
+- **Steps:** Run `OutboxDispatcherTests.A_delivery_for_an_event_no_longer_stored_fails_and_is_retried` until its random id has ten digits in a
+  row, hyphens apart, that begin with 6 to 9.
+- **Expected:** "Outbox event 01a2c117-5875-7440-8e24-67a083434d4e is no longer stored."
+- **Actual:** "Outbox event 01a2c11+91XXXXXX4408e24-67a083434d4e is no longer stored." The id can't be read back, in the job's `last_error` and in
+  every log line that goes through `LogRedactor.Redact`. The test fails in as many runs, on GitHub too.
+- **How often:** 3.4 % of the ids made on the day it was found, 4 % over a year of them (the pattern of `PhoneRegex` on 300,000 random ids each).
+- **Cause:** `PhoneRegex` allows a hyphen between any two digits, and an id is mostly digits and hyphens.
+- **For the fix:** leave an id in its whole shape (8-4-4-4-12) alone, and nothing else: a phone number beside one is still masked. A unit test holds
+  the id above. It touches the log's privacy net, so it needs a security review.
+- **Found:** 2026-12-29, one failure in the full backend suite while testing BUG-051
 
 ### BUG-075: On a first visit a customer page jumps as its font arrives
 
@@ -427,7 +444,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051,
 
 ### BUG-051: The "For business" page isn't built
 
-Severity: S3        Status: NEW        Story: none
+Severity: S3        Status: FIXED        Story: none
 
 - **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
   plans never affect search ranking (D010), and links to sign-in → onboarding"
@@ -437,6 +454,9 @@ Severity: S3        Status: NEW        Story: none
   this page". No story in the backlog names the page.
 - **Evidence:** `w01-18`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** the page `/{language}/for-business` (design `Docs/design/BUG-051-for-business.md`, approved by the owner, DEC-106).
+  "For businesses" and "Claim it" on a shop's page lead a visitor to it, and a signed-in person to their business as before.
+  "List your business" asks to sign in over the page and goes on to the first step.
 
 ### BUG-052: No customer page links to the legal pages or the complaint form
 

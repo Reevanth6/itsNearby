@@ -236,7 +236,7 @@ function usePendingAction(
     // Only an action tapped in this tab runs: an address alone, passed around, calls nobody.
     if (!takeChosenAction(url.pathname, pendingAction)) return;
     if (pendingAction === "website") {
-      // In this tab, unlike a press: a browser blocks a new one that no press asked for (design §8).
+      // In this tab, unlike a press: a browser blocks a new one that no press asked for (§8).
       if (hasWebsite !== undefined && links.websiteHref !== null) {
         openWithoutReferrer(links.websiteHref);
       }

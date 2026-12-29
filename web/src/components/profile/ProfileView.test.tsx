@@ -99,7 +99,7 @@ describe("profile view", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Is this your business? Claim it" })).toHaveAttribute(
       "href",
-      "/provider",
+      "/en/for-business",
     );
     expect(openNowProps[0]).toMatchObject({ branch: { liveStatus: undefined } });
   });

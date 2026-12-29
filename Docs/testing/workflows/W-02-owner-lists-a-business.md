@@ -14,9 +14,9 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 ### Step 1
 
-- **Do:** Press "For businesses", then "Sign in to manage your business".
-- **See:** The sign-in page: mobile number, two ticks (Terms and Privacy; 18 or older), Send code.
-- **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-01-sign-in`
+- **Do:** Press "For businesses", then "List your business".
+- **See:** "Sign in to list your business" opens over the page: mobile number, two ticks (Terms and Privacy; 18 or older), Send code.
+- **Address:** `/en/for-business` · **As:** ravi · **Picture:** `w02-01-sign-in`
 - **Known problems:** [UX-27](ux-review.md#ux-27)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
@@ -27,7 +27,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 - **Do:** Press Send code with nothing filled in.
 - **See:** Both at once, each in red at its place: "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." under the number, "Accept the Terms of Use and the Privacy Notice to continue." under the first tick.
-- **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-02-sign-in-empty`
+- **Address:** `/en/for-business` · **As:** ravi · **Picture:** `w02-02-sign-in-empty`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -37,7 +37,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 - **Do:** Type `12345`, tick only the first box, press Send code.
 - **See:** The number's message is still there, the other has gone: no code is sent.
-- **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-03-sign-in-refused`
+- **Address:** `/en/for-business` · **As:** ravi · **Picture:** `w02-03-sign-in-refused`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -47,7 +47,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 - **Do:** Type the mobile number, tick both boxes, press Send code.
 - **See:** "We sent a code to +91XXXXXX0021", six boxes for the code, "Resend code in 30 s", "Change number".
-- **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-04-code`
+- **Address:** `/en/for-business` · **As:** ravi · **Picture:** `w02-04-code`
 - **Known problems:** [UX-27](ux-review.md#ux-27)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
@@ -58,7 +58,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 - **Do:** Type `000000` and press "Verify and sign in".
 - **See:** "Incorrect code. 4 attempts left." under the code.
-- **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-05-code-wrong`
+- **Address:** `/en/for-business` · **As:** ravi · **Picture:** `w02-05-code-wrong`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -66,8 +66,8 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 
 ### Step 6
 
-- **Do:** Type the right code (on a test stack: `GET /dev/otp-inbox`).
-- **See:** Signed in: "You don't run a business on PeekNear yet." and "Create or claim your business".
+- **Do:** Type the right code (on a test stack: `GET /dev/otp-inbox`): the first step of adding a business opens. To see your own page first, go back to the home page and press "For businesses" again.
+- **See:** "You don't run a business on PeekNear yet.", "Create or claim your business" and "What a free listing gives you".
 - **Address:** `/provider` · **As:** ravi · **Picture:** `w02-06-no-business`
 - **Known problems:** [UX-33](ux-review.md#ux-33)
 

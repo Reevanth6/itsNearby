@@ -115,14 +115,15 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/en/c/plumbing` | w11-01 |
 | `/en/c/plumbing/jayanagar-9th-block` | w11-02 |
 | `/en/categories` | w01-05, w01-06 |
+| `/en/for-business` | w01-18, w02-01, w02-02, w02-03, w02-04, w02-05 |
 | `/en/grievance` | w01-13, w01-14, w01-15, w01-16 |
 | `/en/legal/grievance-officer` | w01-12 |
 | `/en/legal/privacy` | w01-10 |
 | `/en/legal/terms` | w01-11 |
 | `/en/no-such-page` | w01-17 |
 | `/en/search` | w01-07, w01-09, w07-03, w07-04, w07-05, w07-06, w07-10, w07-11, w07-12, w07-13, w07-14, w07-40, w07-41, w07-42, w07-71, w07-72, w09-10 |
-| `/en/signin` | w02-01, w02-02, w02-03, w02-04, w02-05, w09-20, w09-21 |
-| `/provider` | w01-18, w02-06, w02-30 |
+| `/en/signin` | w09-20, w09-21 |
+| `/provider` | w02-06, w02-30 |
 | `/provider/b/{id}` | w02-31, w04-01, w06-10, w06-11, w06-85, w09-01, w09-30, w09-31, w02-32, w11-70 |
 | `/provider/b/{id}/branches` | w04-04, w06-01 |
 | `/provider/b/{id}/branches/{id}` | w04-15, w04-20, w04-21, w06-02, w06-03, w06-71, w06-72, w06-73, w06-92, w06-93, w06-97, w09-02, w11-40, w11-41, w11-50 |
