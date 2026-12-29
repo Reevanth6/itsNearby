@@ -161,6 +161,8 @@
 {"id":"w07-12-results-house","person":"asha","note":"A house search: PGs are shown, and a line says single houses aren't listed","url":"/en/search?q=house+for+rent","at":"2026-12-29T02:15:49.670Z"}
 {"id":"w07-13-results-place-in-query","person":"asha","note":"A place in the search: \"Near Jayanagar, from your search\"","url":"/en/search?q=wire+in+jayanagar","at":"2026-12-29T02:15:52.734Z"}
 {"id":"w07-14-results-none","person":"asha","note":"Nothing found within 50 km","url":"/en/search?q=xyzzy+gadget","at":"2026-12-29T02:15:55.317Z"}
+{"id":"w07-15-results-other-words","person":"asha","note":"Nothing found for the typed words: other words were searched, and the page says so","url":"/en/search?q=best+electrical+shop","at":"2026-12-29T23:46:09.231Z"}
+{"id":"w07-16-results-shop","person":"asha","note":"A search for a shop: the shop itself, not its products","url":"/en/search?q=electrical+shop","at":"2026-12-29T23:46:11.256Z"}
 {"id":"w07-20-product-page","person":"asha","note":"A product's page: price, stock, who sells it, Sign in to call","url":"/en/b/sri-balaji-electricals-c9eb18ed-01a2bf90-4ee9-7dd4-a930-b4faf93ccbbe/o/havells-pacer-ceiling-fan-1200-mm-01a2bf92-ab58-7dda-ad05-56f0e81d3d78","at":"2026-12-29T02:16:00.028Z"}
 {"id":"w07-21-shop-page","person":"asha","note":"A shop's page as a guest: status, contact, address, products, hours","url":"/en/b/sri-balaji-electricals-c9eb18ed-01a2bf90-4ee9-7dd4-a930-b4faf93ccbbe","at":"2026-12-29T02:17:46.577Z"}
 {"id":"w07-22-shop-hours-open","person":"asha","note":"On a phone, \"Show all days\" opens the week","only":"phone","url":"/en/b/sri-balaji-electricals-c9eb18ed-01a2bf90-4ee9-7dd4-a930-b4faf93ccbbe","at":"2026-12-29T02:17:48.072Z"}

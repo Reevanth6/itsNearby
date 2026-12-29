@@ -25,5 +25,7 @@ export function lookedAgainAsExpected(query, response) {
   const answer = searchAnswerOf(response);
   if (answer === null) return false;
   const hasResults = answer.results.length > 0;
-  return hasResults === Boolean(query.searchedFor) && answer.query?.searchedFor === query.searchedFor;
+  return (
+    hasResults === Boolean(query.searchedFor) && answer.query?.searchedFor === query.searchedFor
+  );
 }

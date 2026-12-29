@@ -28,7 +28,8 @@ developer got wrong, and the check that would have caught it.
   expected order. *(survived mutant, ST-035 search-filters, 2026-12-12)*
 - **Run each CI format check on the files you touched, not only the tests.** Check: before pushing perf changes, run
   `npx --yes prettier@3.10.1 --check --end-of-line auto <your perf files>` (CI's `perf` job runs it with LF; the
-  Windows checkout's CRLF makes the plain check flag every file). *(PR #58's perf job, 2026-12-12)*
+  Windows checkout's CRLF makes the plain check flag every file). `self-check.sh` lists unformatted perf files too since
+  the second time. *(PR #58's perf job, 2026-12-12; again PR #300's, 2026-12-30)*
 - **A wait or a size the server names is bounded on the client.** Check: every `Retry-After`, expiry or count read
   from an answer is clamped to a named limit, with a test that sends a value far above it. *(architect review,
   ST-036 slice 1, 2026-12-12)*

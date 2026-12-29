@@ -7,7 +7,12 @@ import http from "k6/http";
 import { optionsFor } from "./lib/profiles.js";
 import { lookedAgainAsExpected } from "./lib/search-answer.js";
 import { searchOnce } from "./lib/search-mix.js";
-import { cityOrigins, searchUrlOf, secondLookKinds, secondLookQueries } from "./lib/search-queries.js";
+import {
+  cityOrigins,
+  searchUrlOf,
+  secondLookKinds,
+  secondLookQueries,
+} from "./lib/search-queries.js";
 import { summaryWriter, timedSetup } from "./lib/summary.js";
 
 const baseUrl = __ENV.BASE_URL || "http://api:8080";

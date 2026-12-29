@@ -142,9 +142,29 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-14-results-none.webp" width="620" alt="w07-14-results-none, desktop"> | <img src="img/phone/w07-14-results-none.webp" width="230" alt="w07-14-results-none, phone width"> |
 
+### Step 13
+
+- **Do:** Search for `best electrical shop`.
+- **See:** "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it. A misspelt word is corrected the same way.
+- **Address:** `/en/search?q=best+electrical+shop` · **As:** asha · **Picture:** `w07-15-results-other-words`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w07-15-results-other-words.webp" width="620" alt="w07-15-results-other-words, desktop"> | <img src="img/phone/w07-15-results-other-words.webp" width="230" alt="w07-15-results-other-words, phone width"> |
+
+### Step 14
+
+- **Do:** Search for `electrical shop`.
+- **See:** The shop itself, not its products one by one. Where shops and products of others are both found, the shops come first.
+- **Address:** `/en/search?q=electrical+shop` · **As:** asha · **Picture:** `w07-16-results-shop`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w07-16-results-shop.webp" width="620" alt="w07-16-results-shop, desktop"> | <img src="img/phone/w07-16-results-shop.webp" width="230" alt="w07-16-results-shop, phone width"> |
+
 ## The pages
 
-### Step 13
+### Step 15
 
 - **Do:** Search for `havells fan` and press the product's name.
 - **See:** The product: price and when it was confirmed, MRP, stock, "Sold by", the shop's status, "Sign in to call", Directions, description, "Report wrong info".
@@ -155,7 +175,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-20-product-page.webp" width="620" alt="w07-20-product-page, desktop"> | <img src="img/phone/w07-20-product-page.webp" width="230" alt="w07-20-product-page, phone width"> |
 
-### Step 14
+### Step 16
 
 - **Do:** Press the shop's name under "Sold by".
 - **See:** The shop: name, branch, categories, "Verified business", status, address, products, opening hours, holidays. No phone number for a guest.
@@ -166,7 +186,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-21-shop-page.webp" width="620" alt="w07-21-shop-page, desktop"> | <img src="img/phone/w07-21-shop-page.webp" width="230" alt="w07-21-shop-page, phone width"> |
 
-### Step 15
+### Step 17
 
 - **Do:** On a phone, press "Show all days".
 - **See:** The whole week, with today in bold.
@@ -176,7 +196,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | Only a phone-width window has this. | <img src="img/phone/w07-22-shop-hours-open.webp" width="230" alt="w07-22-shop-hours-open, phone width"> |
 
-### Step 16
+### Step 18
 
 - **Do:** Search for `plumber` and open "Meena Home Plumbing".
 - **See:** "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. "Emergency service: Every day: Open 24 hours".
@@ -187,7 +207,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-30-service-page.webp" width="620" alt="w07-30-service-page, desktop"> | <img src="img/phone/w07-30-service-page.webp" width="230" alt="w07-30-service-page, phone width"> |
 
-### Step 17
+### Step 19
 
 - **Do:** Search for `scooter on rent` and open "City Bike Rentals".
 - **See:** The rental shop, with the scooter "Available now".
@@ -198,7 +218,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-31-rental-page.webp" width="620" alt="w07-31-rental-page, desktop"> | <img src="img/phone/w07-31-rental-page.webp" width="230" alt="w07-31-rental-page, phone width"> |
 
-### Step 18
+### Step 20
 
 - **Do:** Search for `house for rent` and open "Green Nest PG".
 - **See:** "Rooms", "Women only", "In Jayanagar 3rd Block. Call for the address."
@@ -209,7 +229,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-32-pg-page.webp" width="620" alt="w07-32-pg-page, desktop"> | <img src="img/phone/w07-32-pg-page.webp" width="230" alt="w07-32-pg-page, phone width"> |
 
-### Step 19
+### Step 21
 
 - **Do:** Press the room's name.
 - **See:** The room: rent for one person, "Staying here" (sharing, included, shortest stay, deposit), "Run by".
@@ -222,7 +242,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 
 ## Signing in to call
 
-### Step 20
+### Step 22
 
 - **Do:** On the results for `havells fan`, press "Sign in to call".
 - **See:** Sign-in opens over the results and names the shop.
@@ -232,7 +252,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-40-sign-in-to-call.webp" width="620" alt="w07-40-sign-in-to-call, desktop"> | <img src="img/phone/w07-40-sign-in-to-call.webp" width="230" alt="w07-40-sign-in-to-call, phone width"> |
 
-### Step 21
+### Step 23
 
 - **Do:** Type the number, tick only the first box, press "Send code".
 - **See:** "You need to be 18 or older to create an account. You can still search and browse." and "Continue browsing".
@@ -242,7 +262,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-41-sign-in-under-18.webp" width="620" alt="w07-41-sign-in-under-18, desktop"> | <img src="img/phone/w07-41-sign-in-under-18.webp" width="230" alt="w07-41-sign-in-under-18, phone width"> |
 
-### Step 22
+### Step 24
 
 - **Do:** Tick "I am 18 or older" and press "Send code".
 - **See:** The code step, still over the results.
@@ -252,7 +272,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-42-sign-in-code.webp" width="620" alt="w07-42-sign-in-code, desktop"> | <img src="img/phone/w07-42-sign-in-code.webp" width="230" alt="w07-42-sign-in-code, phone width"> |
 
-### Step 23
+### Step 25
 
 - **Do:** Type the code.
 - **See:** Signed in, on the shop's page: "Call +91 98450 12345", WhatsApp, Directions. On a phone the dialler opens.
@@ -262,7 +282,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-43-signed-in-results.webp" width="620" alt="w07-43-signed-in-results, desktop"> | <img src="img/phone/w07-43-signed-in-results.webp" width="230" alt="w07-43-signed-in-results, phone width"> |
 
-### Step 24
+### Step 26
 
 - **Do:** Open the shop's page again.
 - **See:** The same, signed in: the header says "Account".
@@ -274,7 +294,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 
 ## Reporting wrong information
 
-### Step 25
+### Step 27
 
 - **Do:** On the shop's page press "Report wrong info".
 - **See:** "What is wrong?": the phone number, the address, the opening hours, it has closed for good, this may be a fraud, something else.
@@ -284,7 +304,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-51-report-shop-form.webp" width="620" alt="w07-51-report-shop-form, desktop"> | <img src="img/phone/w07-51-report-shop-form.webp" width="230" alt="w07-51-report-shop-form, phone width"> |
 
-### Step 26
+### Step 28
 
 - **Do:** Open a product, press "Report wrong info", and press "Send report" with nothing chosen.
 - **See:** "Choose what is wrong." in red under the choices. For an item they are the price, it isn't sold here, a fraud, something else.
@@ -294,7 +314,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-52-report-nothing-chosen.webp" width="620" alt="w07-52-report-nothing-chosen, desktop"> | <img src="img/phone/w07-52-report-nothing-chosen.webp" width="230" alt="w07-52-report-nothing-chosen, phone width"> |
 
-### Step 27
+### Step 29
 
 - **Do:** Choose "The price" and type what it should be.
 - **See:** "The shop is told what is wrong, and never who said it."
@@ -304,7 +324,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-53-report-price.webp" width="620" alt="w07-53-report-price, desktop"> | <img src="img/phone/w07-53-report-price.webp" width="230" alt="w07-53-report-price, phone width"> |
 
-### Step 28
+### Step 30
 
 - **Do:** Press "Send report".
 - **See:** "Thank you. We asked the shop to check the price. If it doesn't answer in 3 days, our team looks at it."
@@ -316,7 +336,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 
 ## The account
 
-### Step 29
+### Step 31
 
 - **Do:** On the home page press "Account".
 - **See:** "Signed in as" and her number, masked; "Your data", "Sign out", "Sign out of all devices".
@@ -326,7 +346,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-60-account-menu.webp" width="620" alt="w07-60-account-menu, desktop"> | <img src="img/phone/w07-60-account-menu.webp" width="230" alt="w07-60-account-menu, phone width"> |
 
-### Step 30
+### Step 32
 
 - **Do:** Press "Your data".
 - **See:** "Download your data" and "Delete your account".
@@ -336,7 +356,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-61-account-page.webp" width="620" alt="w07-61-account-page, desktop"> | <img src="img/phone/w07-61-account-page.webp" width="230" alt="w07-61-account-page, phone width"> |
 
-### Step 31
+### Step 33
 
 - **Do:** Press "Get my data".
 - **See:** "Confirm it's you": a fresh code is sent.
@@ -346,7 +366,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-62-data-confirm.webp" width="620" alt="w07-62-data-confirm, desktop"> | <img src="img/phone/w07-62-data-confirm.webp" width="230" alt="w07-62-data-confirm, phone width"> |
 
-### Step 32
+### Step 34
 
 - **Do:** Type the code.
 - **See:** "Your file is ready until …" and Download.
@@ -356,7 +376,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-63-data-ready.webp" width="620" alt="w07-63-data-ready, desktop"> | <img src="img/phone/w07-63-data-ready.webp" width="230" alt="w07-63-data-ready, phone width"> |
 
-### Step 33
+### Step 35
 
 - **Do:** Open the home page.
 - **See:** "Your recent searches", each with an × that removes that one alone, and "Clear recent searches" for all.
@@ -366,7 +386,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-70-home-recent-searches.webp" width="620" alt="w07-70-home-recent-searches, desktop"> | <img src="img/phone/w07-70-home-recent-searches.webp" width="230" alt="w07-70-home-recent-searches, phone width"> |
 
-### Step 34
+### Step 36
 
 - **Do:** Press a recent search, open the product, press "Back to results".
 - **See:** The same list as before; the card now says "Call".
@@ -376,7 +396,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 |---|---|
 | <img src="img/desktop/w07-71-back-to-results.webp" width="620" alt="w07-71-back-to-results, desktop"> | <img src="img/phone/w07-71-back-to-results.webp" width="230" alt="w07-71-back-to-results, phone width"> |
 
-### Step 35
+### Step 37
 
 - **Do:** Press "Account", then "Sign out".
 - **See:** A guest again, on the same page. The area chosen before is forgotten, as others may use this computer: the chip says "Choose your area", or the approximate one.

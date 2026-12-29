@@ -2,7 +2,7 @@
 # The part of the developer's self-check before review that a machine can do. It lists, for the current change:
 #   - CS-31: added lines over 120 characters (C#, SQL) or 100 (TypeScript, Dart);
 #   - CS-10: source files the change made longer that are now over 400 lines;
-#   - web files of the change that Prettier would lay out differently, which CI refuses (CS-34);
+#   - web and perf files of the change that Prettier would lay out differently, which CI refuses (CS-34);
 #   - added lines holding a hidden control or bidi character (write it as an escape);
 #   - a new guest endpoint that ConsentGateTests doesn't name yet, which the integration tests refuse (lessons.md, "A new
 #     guest endpoint is named in the list of guest endpoints");
@@ -189,6 +189,17 @@ unformatted_web_files() {
 ' "$file"; done
 }
 
+# The same for perf/, where CI's perf job runs `prettier --check "perf/**/*.{js,mjs,json}"` from the root of the
+# repository (lessons.md, "Run each CI format check on the files you touched"). It borrows the web's Prettier.
+unformatted_perf_files() {
+  local prettier="$repo_root/web/node_modules/.bin/prettier"
+  [[ -x "$prettier" ]] || return 0 # unformatted_web_files has said so
+  {
+    git diff --name-only --diff-filter=AMR -z "$start" -- 'perf/*.js' 'perf/*.mjs' 'perf/*.json'
+    git ls-files --others --exclude-standard -z -- 'perf/*.js' 'perf/*.mjs' 'perf/*.json'
+  } | (xargs -0 -r "$prettier" --list-different --ignore-unknown --end-of-line auto || true)     | sed 's/$/: not formatted/'
+}
+
 # Prints "path:line: text" for each added line of the backend's own code that matches $1 (an awk pattern), unless the
 # change also touches the test named $2: that test lists every such route, and fails until a new one is in it.
 routes_not_named() {
@@ -269,11 +280,14 @@ long_lines="$(
 long_files="$(grown_long_files "$file_line_limit" '*.cs' '*.ts' '*.tsx' '*.dart')"
 hidden_characters="$(hidden_characters_added '*.cs' '*.sql' '*.ts' '*.tsx' '*.dart' '*.sh' '*.py')"
 
-unformatted="$(unformatted_web_files)"
+unformatted="$(
+  unformatted_web_files
+  unformatted_perf_files
+)"
 
 if [[ -n "$unformatted" ]]; then
   echo "$unformatted"
-  echo "self-check: $(wc -l <<<"$unformatted" | tr -d ' ') web file(s) aren't formatted; run"     "\"pnpm exec prettier --write --end-of-line auto\" on them." >&2
+  echo "self-check: $(wc -l <<<"$unformatted" | tr -d ' ') web or perf file(s) aren't formatted; run"     "\"prettier --write --end-of-line auto\" on them, web/'s from web/ and perf/'s from the root." >&2
 fi
 if [[ -n "$long_lines" ]]; then
   echo "$long_lines"
@@ -343,5 +357,5 @@ fi
 if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" || -n "$guest_routes" ]]; then
   exit 1
 fi
-echo "self-check: every web file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
+echo "self-check: every web and perf file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
   "holds a hidden character."

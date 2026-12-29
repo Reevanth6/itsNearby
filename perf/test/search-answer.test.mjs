@@ -58,7 +58,10 @@ describe("lookedAgainAsExpected (DEC-110)", () => {
   });
 
   it("is false for anything that isn't a search answer", () => {
-    assert.equal(lookedAgainAsExpected(corrected, responseWith(new SyntaxError("not JSON"))), false);
+    assert.equal(
+      lookedAgainAsExpected(corrected, responseWith(new SyntaxError("not JSON"))),
+      false,
+    );
     assert.equal(
       lookedAgainAsExpected(corrected, responseWith({ results: [{}], location: { radiusKm: 5 } })),
       false,
