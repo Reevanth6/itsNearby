@@ -64,6 +64,25 @@ public sealed partial class ClaimRetentionTests
     }
 
     [Fact]
+    public async Task A_claim_withdrawn_before_it_was_sent_in_loses_its_words_at_once_and_its_papers_that_day()
+    {
+        // DEC-100: else withdrawing would keep for a year what forgetting deletes after 90 days.
+        await using var host = new ProviderApiTestHost(database);
+        var draft = await DraftWithAPaperAsync(host, TimeSpan.FromDays(1));
+
+        var withdrawn = await host.PostAsync($"/v1/provider/claims/{draft.ClaimId}/withdraw", draft.Claimant);
+        var wordsLeft = await WordsLeftAsync(draft.ClaimId);
+        await RunRetentionAsync();
+
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+        Assert.Equal((0, "WITHDRAWN"), (wordsLeft, await StatusAsync(draft.ClaimId)));
+        Assert.NotNull(await PurgedAtAsync(draft.PaperId));
+        Assert.Single(await PurgedFilesAsync(await ClaimantOfAsync(draft.ClaimId.ToString())));
+        Assert.Equal(["CLAIM_CREATED OWNERSHIP USER", "CLAIM_WITHDRAWN OWNERSHIP USER"],
+            await AuditAboutAsync(draft.ClaimId));
+    }
+
+    [Fact]
     public async Task A_drafts_page_says_until_when_it_can_be_sent_in()
     {
         await using var host = new ProviderApiTestHost(database);
@@ -116,10 +135,11 @@ public sealed partial class ClaimRetentionTests
     [Theory]
     [InlineData("EXPIRED", true, false)] // a case says that staff had it, whatever submitted_at says
     [InlineData("EXPIRED", false, true)] // and so does submitted_at, whatever became of the case
-    [InlineData("WITHDRAWN", false, false)] // DEC-035: a year
+    [InlineData("WITHDRAWN", true, false)]
+    [InlineData("WITHDRAWN", false, true)] // DEC-035: a year, once it was sent in
     [InlineData("REJECTED", false, false)]
     [InlineData("APPROVED", false, false)]
-    public async Task Only_a_claim_that_expired_unsent_loses_its_papers_at_once(string status, bool hasCase,
+    public async Task Only_a_claim_that_closed_unsent_loses_its_papers_at_once(string status, bool hasCase,
         bool wasSubmitted)
     {
         // Security review ST-116 S-8, C-8: a row put in by hand, or half of one.

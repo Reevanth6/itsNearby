@@ -1,7 +1,7 @@
 import '../../../core/profile/public_branch.dart';
+import '../../../core/profile/shop_title.dart';
 import '../../../core/report/report.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../profile/profile_view.dart';
 
 // The words of "Report wrong info" (ST-071), the same as the web's.
 
@@ -56,7 +56,4 @@ String detailsLabel(AppLocalizations strings, ReportReason reason) => switch (re
 }
 
 /// Whose page it is, in one line: the business, then its branch when that has a name of its own.
-String shopLine(PublicBranch branch, String localeName) {
-  final names = namesOf(branch, localeName);
-  return names.businessName == names.name ? names.name : '${names.businessName} – ${names.name}';
-}
+String shopLine(PublicBranch branch, String localeName) => shopTitleOf(branch, localeName).full;

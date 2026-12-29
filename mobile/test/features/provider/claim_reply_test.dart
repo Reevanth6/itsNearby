@@ -80,6 +80,7 @@ void main() {
 
     expect(tester.widget<TextField>(_note).controller!.text, hasLength(1000));
     expect(find.text('1000 of 1000 characters'), findsOneWidget);
+    expect(find.bySemanticsLabel('1000 of 1000 characters'), findsOneWidget);
   });
 
   testWidgets('a claim answered or moved on elsewhere (422) is read again and says so', (

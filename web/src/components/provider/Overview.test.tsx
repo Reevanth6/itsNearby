@@ -166,6 +166,27 @@ describe("Overview", () => {
     );
   });
 
+  it("ST-119: leads to the location part of a shop whose place is to be confirmed", async () => {
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch({ hasHours: false, isLocationApproximate: true })],
+    });
+    await renderOverview();
+    expect(screen.getByRole("heading", { name: "Needs your attention (2)" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /^Jayanagar: confirm your shop location\./ }),
+    ).toHaveAttribute("href", "/provider/b/business-1/branches/branch-1#branch-location");
+  });
+
+  it("ST-119: asks no editor to confirm a place, as they can't open the branch", async () => {
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch({ isLocationApproximate: true })],
+    });
+    await renderOverview(aBusiness({ roles: ["CATALOG_EDITOR"], permissions: [] }));
+    expect(screen.getByRole("heading", { name: "Needs your attention (0)" })).toBeInTheDocument();
+  });
+
   it("ST-053 e1: an editor's attention rows open the catalog (S-86)", async () => {
     api.readBusinessBranches.mockResolvedValue({
       status: "found",

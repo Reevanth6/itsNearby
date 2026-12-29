@@ -24,7 +24,7 @@ void main() {
         },
       );
 
-      expect(find.text("You don't run a business on StepNear yet."), findsOneWidget);
+      expect(find.text("You don't run a business on PeekNear yet."), findsOneWidget);
       expect(find.widgetWithText(AppBar, 'Today'), findsOneWidget);
       await tester.tap(find.text('Create or claim your business'));
       await tester.pumpAndSettle();
@@ -104,7 +104,7 @@ void main() {
       isFailing = false;
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text(clock('2 hours – until 2:00 PM')), findsOneWidget);
+      expect(find.text(clock('4 hours – until 4:00 PM')), findsOneWidget);
     });
   });
 }

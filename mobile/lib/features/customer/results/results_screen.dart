@@ -20,6 +20,7 @@ import '../../account/sign_in_screen.dart';
 import '../location/location_chip.dart';
 import '../location/location_picker_screen.dart';
 import '../search/search_box_button.dart';
+import 'card_contact_runner.dart';
 import 'empty_results.dart';
 import 'filter_bar.dart';
 import 'result_skeletons.dart';
@@ -164,7 +165,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
             // In a list, as the skeletons are taller than a small screen.
             child: session is UnknownSession
                 ? ListView(children: [top, const ResultSkeletons()])
-                : _results(session, top),
+                : CardContactRunner(key: ValueKey(_query), child: _results(session, top)),
           ),
         ],
       ),

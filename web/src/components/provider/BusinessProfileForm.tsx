@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
+import { FieldError } from "@/components/FieldError";
 import type { FieldProblem } from "@/lib/auth";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
-import type { ProviderBusiness } from "@/lib/provider-api";
+import type { ProviderBusiness, ProviderRefusal } from "@/lib/provider-api";
 import {
   ANNOUNCE_FROM_SHARE,
   canEdit,
@@ -98,7 +99,7 @@ function EditableDetails({ business }: { business: ProviderBusiness }) {
   const form = useProfileForm();
   const isOnline = useIsOnline();
   const isVerified = business.verificationStatus === "VERIFIED";
-  const problems = form.refusal?.status === "invalid" ? form.refusal.fields : [];
+  const { problems } = form;
   return (
     <form
       noValidate
@@ -109,7 +110,7 @@ function EditableDetails({ business }: { business: ProviderBusiness }) {
     >
       {!isVerified && <p>{tp(locale, "wp.profile.draftNew")}</p>}
       <p role="status">{isOnline ? "" : tp(locale, "wp.common.offline")}</p>
-      <ErrorSummary problems={problems} />
+      <ErrorSummary problems={problems} refusal={form.refusal} />
       {isVerified && <p>{tp(locale, "wp.profile.renameNote")}</p>}
       <TextField field="displayName" form={form} problems={problems} />
       <TextField field="displayNameKn" form={form} problems={problems} />
@@ -134,17 +135,31 @@ function EditableDetails({ business }: { business: ProviderBusiness }) {
   );
 }
 
-/** §20 U6: after a refused save the summary takes focus and links to each field it names. */
-function ErrorSummary({ problems }: { problems: readonly FieldProblem[] }) {
+/**
+ * §20 U6: after a refused save the summary takes focus and links to each field it names. A field
+ * put right leaves it (BUG-050); the focus stays where the person types.
+ */
+function ErrorSummary(props: {
+  problems: readonly FieldProblem[];
+  refusal: ProviderRefusal | null;
+}) {
+  const { problems, refusal } = props;
   const { locale } = useProviderLocale();
   const summary = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    if (problems.length > 0) summary.current?.focus();
-  }, [problems]);
+    if (refusal !== null) summary.current?.focus();
+  }, [refusal]);
   if (problems.length === 0) return null;
   return (
-    <div ref={summary} role="alert" tabIndex={-1}>
-      <p>{tp(locale, "wp.error.summary", { count: problems.length })}</p>
+    <div
+      ref={summary}
+      role="group"
+      tabIndex={-1}
+      className="error-summary"
+      aria-labelledby={titleId}
+    >
+      <p id={titleId}>{tp(locale, "wp.error.summary", { count: problems.length })}</p>
       <ul>
         {problems.map((problem) => (
           <li key={`${problem.field}:${problem.code}`}>
@@ -185,7 +200,7 @@ function TextField({ field, form, problems, counterMaximum }: FieldProps) {
     lang: field === "displayNameKn" ? "kn" : undefined,
   };
   return (
-    <div>
+    <div className="field">
       <label htmlFor={id}>{tp(locale, LABELS[field])}</label>
       {isMultiline ? (
         <textarea {...shared} onChange={(event) => form.change(field, event.target.value)} />
@@ -199,7 +214,7 @@ function TextField({ field, form, problems, counterMaximum }: FieldProps) {
       {isMultiline && (
         <Counter id={`${id}-counter`} max={counterMaximum} count={shared.value.length} />
       )}
-      {problem && <p id={`${id}-error`}>{problemText(problem, locale)}</p>}
+      {problem && <FieldError id={`${id}-error`}>{problemText(problem, locale)}</FieldError>}
     </div>
   );
 }
@@ -215,7 +230,9 @@ function Counter({ id, max, count }: { id: string; max: number; count: number })
   const isNearLimit = count >= max * ANNOUNCE_FROM_SHARE;
   return (
     <>
-      <p id={id}>{text}</p>
+      <p id={id} className="muted">
+        {text}
+      </p>
       <p className="visually-hidden" aria-live="polite">
         {isNearLimit ? text : ""}
       </p>

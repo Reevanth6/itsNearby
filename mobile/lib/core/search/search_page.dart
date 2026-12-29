@@ -167,12 +167,8 @@ SearchPage? searchPageOf(Object? body) {
   final answer = body as Map<String, dynamic>;
   final location = answer['location'] as Map<String, dynamic>;
   final query = answer['query'] as Map<String, dynamic>;
-  final results = answer['results'] as List<dynamic>;
-  final cards = results.map(_cardOf).nonNulls.toList();
-  if (cards.length < results.length) {
-    _report('Search results left out, unexpected shape: ${results.length - cards.length}');
-    if (cards.isEmpty) return null;
-  }
+  final cards = cardsIn(answer['results'] as List<dynamic>);
+  if (cards == null) return null;
   return SearchPage(
     placeFromQuery: switch (query['interpretedLocation']) {
       {'name': final String name} => name,
@@ -195,6 +191,15 @@ SearchPage? searchPageOf(Object? body) {
         .nonNulls
         .toList(),
   );
+}
+
+/// The cards of an answer's [results]. One of another shape is left out and reported; null when
+/// every one was, so that it is never shown as "none".
+List<ResultCard>? cardsIn(List<dynamic> results) {
+  final cards = results.map(_cardOf).nonNulls.toList();
+  if (cards.length == results.length) return cards;
+  _report('Search results left out, unexpected shape: ${results.length - cards.length}');
+  return cards.isEmpty ? null : cards;
 }
 
 /// The first field of the envelope that isn't as 03 §4.7 says, or null when all are.

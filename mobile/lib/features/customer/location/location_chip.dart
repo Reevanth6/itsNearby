@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/browser.dart';
 import '../../../core/clock.dart';
 import '../../../core/location/location.dart';
-import '../../../core/location/location_api.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
 import '../../../core/look/brand_bar.dart';
@@ -13,6 +12,7 @@ import '../../../core/notice_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'location_picker_screen.dart';
 import 'origin_text.dart';
+import 'watched_origin.dart';
 
 // The DB-IP Lite licence (CC BY 4.0) asks for this link wherever the approximate area shows.
 final _dbIpPage = Uri.parse('https://db-ip.com');
@@ -26,23 +26,19 @@ typedef SearchArea = ({String text, VoidCallback? onPressed, List<Widget> notes}
 /// area the IP address is in, or "Choose your area" (owner, DEC-016). For a `build` only.
 SearchArea watchSearchArea(BuildContext context, WidgetRef ref) {
   final strings = AppLocalizations.of(context);
-  final stored = ref.watch(locationProvider).value;
   // Until the kept location is read the button can't say which source it will name.
-  if (stored == null) return (text: strings.locationBengaluru, onPressed: null, notes: const []);
+  if (ref.watch(locationProvider).value == null) {
+    return (text: strings.locationBengaluru, onPressed: null, notes: const []);
+  }
 
   void openPicker() =>
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const LocationPickerScreen()));
-  // LOC-01.7: asked only while nothing is chosen or remembered. It never fails (a failed lookup
-  // is null), so until it answers the button can't say which source it will name.
-  final approximate = needsApproximateArea(stored)
-      ? ref.watch(approximateAreaProvider(Localizations.localeOf(context).languageCode))
-      : const AsyncData<ApproximateArea?>(null);
-  if (approximate is! AsyncData<ApproximateArea?>) {
+  final origin = watchOrigin(context, ref);
+  // Nor until the approximate area is known.
+  if (origin == null) {
     return (text: strings.locationBengaluru, onPressed: openPicker, notes: const []);
   }
-
-  final origin = activeOrigin(stored, approximate.value, ref.watch(clockProvider)());
   return (
     text: originText(strings, origin),
     onPressed: openPicker,
@@ -58,13 +54,31 @@ SearchArea watchSearchArea(BuildContext context, WidgetRef ref) {
       ApproximateOrigin() => const [],
       ChosenOrigin(:final choice, :final isStale) => [
         // LOC-01.6: searching outside Bengaluru is still allowed.
-        if (choice is CurrentChoice && choice.isInServiceRegion == false)
+        if (choice is CurrentChoice && choice.isInServiceRegion == false) ...[
           NoticeText(strings.locationOutside(strings.appName), isError: false),
+          if (choice.nearestServedArea case final nearest?)
+            ..._nearestServed(ref, strings, nearest),
+        ],
         // LOC-01.8: a remembered fix is never refreshed on its own.
         if (isStale) TextButton(onPressed: openPicker, child: Text(strings.locationStale)),
       ],
     },
   );
+}
+
+/// The nearest area that is served, and one tap to search from it as if it were picked by its name
+/// (LOC-01.6, ST-119).
+List<Widget> _nearestServed(WidgetRef ref, AppLocalizations strings, ServedArea nearest) {
+  final locality = nearest.locality;
+  return [
+    NoticeText(strings.locationNearestServed(locality.name, nearest.distanceKm), isError: false),
+    TextButton(
+      onPressed: () => ref
+          .read(locationProvider.notifier)
+          .choose(LocalityChoice.from(locality, chosenAt: ref.read(clockProvider)())),
+      child: Text(strings.locationSearchNear(locality.name)),
+    ),
+  ];
 }
 
 /// SCR-MC-02 `LocationChip` under a search box: the area button, with its notes.

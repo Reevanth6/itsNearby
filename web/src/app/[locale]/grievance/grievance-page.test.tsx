@@ -5,7 +5,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import type { GrievanceReceipt, GrievanceStatus } from "@/lib/grievance-api";
 import { expectNotFound } from "@/test/expect-not-found";
 import { formatDue, problemText } from "./grievance-copy";
-import { fieldErrorsOf, GrievanceForm } from "./GrievanceForm";
+import { problemsOf, GrievanceForm } from "./GrievanceForm";
 import GrievancePage from "./page";
 import { TicketStatus } from "./TicketStatus";
 
@@ -116,23 +116,26 @@ describe("grievance form", () => {
     expect(api.raiseGrievance).not.toHaveBeenCalled();
   });
 
+  const aComplaint = {
+    category: "OTHER" as const,
+    description,
+    contactEmail: "",
+    contactPhone: "",
+    isSignedIn: false,
+  };
+
   it.each([
-    [{ contactEmail: "not-an-email" }, "Enter a valid email address."],
-    [{ contactPhone: "12345" }, "Enter a 10-digit Indian mobile number."],
-    [{}, "Give an email or a mobile number so we can reply."],
-  ])("checks the contact %j", (contact, message) => {
-    const errors = fieldErrorsOf({ category: "OTHER", description, ...contact }, false);
-    expect(errors.contact).toBe(message);
+    [{ contactEmail: "not-an-email" }, { email: "Enter a valid email address." }],
+    [{ contactPhone: "12345" }, { phone: "Enter a 10-digit Indian mobile number." }],
+    [{}, { contact: "Give an email or a mobile number so we can reply." }],
+  ])("checks the contact %j, each box for itself", (contact, problems) => {
+    expect(problemsOf({ ...aComplaint, ...contact })).toEqual(problems);
   });
 
   it("accepts a mobile number written with +91 and spaces, and a signed-in user with no contact", () => {
-    expect(
-      fieldErrorsOf({ category: "OTHER", description, contactPhone: "+91 98450 12345" }, false),
-    ).toEqual({});
-    expect(fieldErrorsOf({ category: "OTHER", description }, true)).toEqual({});
-    expect(
-      fieldErrorsOf({ category: "OTHER", description: "x".repeat(2001) }, true).description,
-    ).toBeDefined();
+    expect(problemsOf({ ...aComplaint, contactPhone: "+91 98450 12345" })).toEqual({});
+    expect(problemsOf({ ...aComplaint, isSignedIn: true })).toEqual({});
+    expect(problemsOf({ ...aComplaint, description: "x".repeat(2001) }).description).toBeDefined();
   });
 
   it("lets a signed-in user send with no contact, the account being the way to reply", async () => {

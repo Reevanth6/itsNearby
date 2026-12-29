@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import { Icon } from "@/components/Icon";
 import { profilePath } from "@/lib/branch-path";
 import { openStateText } from "@/lib/card-hours";
@@ -16,13 +15,13 @@ import {
   stockConfirmedText,
   stockText,
   stockTone,
-  type PlaceText,
 } from "@/lib/result-text";
 import type { ResultCard as Card } from "@/lib/search-answer";
 import { guestsText } from "@/lib/stay";
 import { PriceFact, StockFact } from "../OfferFacts";
 import { IsolatedList } from "../PriceLine";
 import { CardActions } from "./CardActions";
+import { ShopLine } from "./ShopLine";
 
 type ResultCardProps = {
   ref?: React.Ref<HTMLLIElement>;
@@ -153,49 +152,6 @@ function rentalWordsOf(locale: Locale, rental: CardRental, now: number) {
 
 /** The labels that say something was checked, with a tick; the others are warnings. */
 const CONFIRMED_LABELS: CopyKey[] = ["trust.providerConfirmed", "trust.verifiedProvider"];
-
-type ShopLineProps = {
-  name: string | null;
-  localityName: string | null;
-  place: PlaceText | null;
-};
-
-/**
- * "Sharma Electricals · Indiranagar · 600 m". "~2.4 km" is hidden from screen readers, which hear
- * its spoken twin instead (ST-051 UX §19), as ContactActions does with its hidden names.
- */
-function ShopLine({ name, localityName, place }: ShopLineProps) {
-  const parts = [
-    name !== null && (
-      <strong key="name">
-        <bdi>{name}</bdi>
-      </strong>
-    ),
-    localityName !== null && <bdi key="locality">{localityName}</bdi>,
-    place !== null && <Place key="place" place={place} />,
-  ].filter((part) => part !== false);
-  if (parts.length === 0) return null;
-  return (
-    <p className="result-shop">
-      {parts.map((part, index) => (
-        <Fragment key={part.key}>
-          {index > 0 && " · "}
-          {part}
-        </Fragment>
-      ))}
-    </p>
-  );
-}
-
-function Place({ place }: { place: PlaceText }) {
-  if (place.spoken === place.shown) return <span>{place.shown}</span>;
-  return (
-    <span>
-      <span aria-hidden="true">{place.shown}</span>
-      <span className="visually-hidden">{place.spoken}</span>
-    </span>
-  );
-}
 
 /** 02 §1.1's labels, as text: colour is never the only sign (UX-DS-01). */
 function trustLabelsOf(card: Card): CopyKey[] {

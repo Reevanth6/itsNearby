@@ -1,5 +1,6 @@
 import type { FieldProblem } from "@/lib/auth";
 import { tp } from "@/lib/copy-provider";
+import type { FieldProblems } from "@/lib/field-problems";
 import type { Locale } from "@/lib/i18n";
 import type { BusinessChanges, ProviderBusiness } from "@/lib/provider-api";
 
@@ -85,6 +86,19 @@ export function canEdit(business: ProviderBusiness): boolean {
 
 export function isProfileField(field: string): field is ProfileField {
   return (PROFILE_FIELDS as readonly string[]).includes(field);
+}
+
+/** What the form can tell by itself of a field the API refused, in the API's codes (BUG-050). */
+export function profileProblems(values: ProfileValues): FieldProblems {
+  const problems: FieldProblems = {};
+  for (const field of PROFILE_FIELDS) {
+    const max = MAXIMUM_LENGTH[field];
+    if (max !== null && values[field].trim().length > max) problems[field] = "too_long";
+  }
+  if (values.displayName.trim().length < MINIMUM_NAME_LENGTH) problems.displayName = "too_short";
+  const website = values.website.trim();
+  if (website !== "" && !/^https:\/\//i.test(website)) problems.website = "https_required";
+  return problems;
 }
 
 /** Of a name or a description, "invalid" means a line break or a character that can't be seen. */

@@ -187,6 +187,14 @@ describe("inputIdOf", () => {
 describe("a rental's words (ST-110)", () => {
   const context = { category: aRentalCategory(), locale: "en" as const, lastDayText: "" };
 
+  it("asks for the rent, and for the price of anything else (BUG-042)", () => {
+    const missing = { field: "priceAmount", code: "required_for_price_type" };
+
+    expect(wordsOf(missing, { ...english, category: aRentalCategory() })).toBe("Enter the rent.");
+    expect(wordsOf(missing, english)).toBe("Enter the price.");
+    expect(wordsOf(missing, { ...english, category: null })).toBe("Enter the price.");
+  });
+
   it("asks for a period, and names the shortest rental's limits", () => {
     expect(wordsOf({ field: "priceUnit", code: "required" }, context)).toBe(
       "Choose hour, day, week or month.",

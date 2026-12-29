@@ -31,7 +31,8 @@ public sealed class SearchModule : IModule
         searchOptions.EnsureValid();
         services.AddInstrumentsAtStart<SearchMetrics>();
         services.AddSingleton(queryOptions).AddSingleton(searchOptions).AddSingleton<QueryVocabularyCache>()
-            .AddSingleton<QueryInterpreter>().AddSingleton<SearchTokens>().AddSingleton<SearchRanker>()
+            .AddSingleton<QueryInterpreter>().AddSingleton<QueryReader>().AddSingleton<SearchTokens>()
+            .AddSingleton<SearchRanker>()
             .AddSingleton<SearchResults>().AddSingleton<BestEffortWriter>().AddSingleton<QueryInterpretationLog>()
             .AddSingleton<SearchCollaborators>()
             .AddSingleton<ISearchDocumentStore, PostgresSearchDocumentStore>().AddSingleton<CandidateFinder>()
@@ -50,6 +51,7 @@ public sealed class SearchModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
         SearchEndpoints.Map(app);
+        HomeEndpoints.Map(app);
         SearchAdminEndpoints.Map(app);
         SitemapPairEndpoints.Map(app);
     }

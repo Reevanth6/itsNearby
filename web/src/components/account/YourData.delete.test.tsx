@@ -62,7 +62,7 @@ describe("delete your account", () => {
     await open();
 
     const stays = screen.getByText("What stays, and for how long").closest("details");
-    expect(stays).toHaveTextContent("Papers and messages of a claim: 1 to 3 years");
+    expect(stays).toHaveTextContent("Papers and messages of a claim you submitted: 1 to 3 years");
     expect(stays).toHaveTextContent(
       "That you claimed a business, when, and the result, without your name or number",
     );

@@ -1,5 +1,12 @@
 import { isKannadaOffered, needsKannada } from "./languages";
-import { enterCode, GOOD_CODE, requestCode, ScriptedApi, signedIn } from "./scripted-api";
+import {
+  enterCode,
+  GOOD_CODE,
+  requestCode,
+  ScriptedApi,
+  signedIn,
+  untilCallCounted,
+} from "./scripted-api";
 import { expect, test, type Page } from "./watched";
 
 // ST-042 profile and result-card journeys (SCR-WC-05, ADR-12, DEC-033, UX-WEB-01/02, LOC-05.1).
@@ -99,7 +106,7 @@ test("a guest's Call signs in, comes back and calls once (ADR-12, ENG-04)", asyn
 
   await page.getByRole("link", { name: "Sign in to call Sharma Hardware" }).click();
   await requestCode(page, "9999900001");
-  await enterCode(page, GOOD_CODE);
+  await untilCallCounted(page, () => enterCode(page, GOOD_CODE));
 
   await expect(page).toHaveURL(storefrontPath);
   await expect(page.getByRole("link", { name: "Call Sharma Hardware" })).toHaveAttribute(
@@ -131,7 +138,7 @@ test("a signed-in card calls from the results with its rank (ENG-04)", async ({ 
     contactAccess: "AVAILABLE",
     primaryPhone: PHONE,
     directionsAvailable: true,
-    operationalStatus: "OPERATIONAL",
+    operationalStatus: "ACTIVE",
   };
   const api = signedInApi().on("GET /v1/search", () => ({
     status: 200,

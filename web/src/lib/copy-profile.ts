@@ -40,6 +40,9 @@ export const englishProfile = {
   "hours.opensToday": "Opens {time}",
   "hours.closedDay": "Closed",
   "hours.notProvided": "Hours not provided",
+  "hours.service": "Service hours",
+  "hours.emergency": "Emergency service",
+  "hours.everyDay": "Every day",
   "live.AVAILABLE": "Available now",
   "live.BUSY": "Busy right now",
   "live.UNAVAILABLE": "Not available right now",
@@ -55,6 +58,29 @@ export const englishProfile = {
   "category.countOther": "{count} places",
   "category.metaDescription": `{title}: places, opening hours and prices on ${BRAND_NAME}.`,
   "category.unavailable": "We couldn't load this page. Try again shortly.",
+  "category.countMore": "{count}+ places",
+  "category.summaryMore": "{count}+ places · updated {when}",
+  "category.pagedTitle": "{title}, page {page}",
+  "category.pages": "Pages",
+  "category.page": "Page {page}",
+  "category.previous": "Previous",
+  "category.next": "Next",
+  "category.goodToKnow": "Good to know",
+  "category.verifiedQuestion": "What does “Verified business” mean?",
+  "category.verifiedAnswer":
+    "We checked papers that show who runs the business. We don't check the quality of its work.",
+  "category.paidQuestion": "Can a business pay to come first?",
+  "category.paidAnswer":
+    "No. The order comes from how well it matches, how near it is and how fresh its details are. " +
+    "Payment never changes it.",
+  "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
+  "category.chargeAnswer":
+    "No. You call or visit the business and deal with it directly. " +
+    `${BRAND_NAME} takes no payment and no booking.`,
+  "category.pricesQuestion": "Are these prices final?",
+  "category.pricesAnswer":
+    "The business sets its own prices, and we show when it last confirmed them. " +
+    "Call before you go.",
   "a11y.phone": "Phone {digits}",
   "a11y.signInFirst": "sign in first",
   "a11y.contactBar": "Contact {name}",
@@ -97,6 +123,9 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "hours.opensToday": "ತೆರೆಯುವುದು: {time}",
   "hours.closedDay": "ಮುಚ್ಚಿರುತ್ತದೆ",
   "hours.notProvided": "ಸಮಯ ನೀಡಿಲ್ಲ",
+  "hours.service": englishProfile["hours.service"],
+  "hours.emergency": englishProfile["hours.emergency"],
+  "hours.everyDay": englishProfile["hours.everyDay"],
   "live.AVAILABLE": "ಈಗ ಲಭ್ಯ",
   "live.BUSY": "ಈಗ ಕಾರ್ಯನಿರತ",
   "live.UNAVAILABLE": "ಈಗ ಲಭ್ಯವಿಲ್ಲ",
@@ -112,6 +141,30 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.countOther": "{count} ಸ್ಥಳಗಳು",
   "category.metaDescription": `{title}: ಸ್ಥಳಗಳು, ತೆರೆಯುವ ಸಮಯ ಮತ್ತು ಬೆಲೆಗಳು ${BRAND_NAME} ನಲ್ಲಿ.`,
   "category.unavailable": "ಈ ಪುಟವನ್ನು ತರಲಾಗಲಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "category.countMore": "{count}+ places",
+  "category.summaryMore": "{count}+ places · updated {when}",
+  "category.pagedTitle": "{title}, page {page}",
+  "category.pages": "Pages",
+  "category.page": "Page {page}",
+  "category.previous": "Previous",
+  "category.next": "Next",
+  "category.goodToKnow": "Good to know",
+  "category.verifiedQuestion": "What does “Verified business” mean?",
+  "category.verifiedAnswer":
+    "We checked papers that show who runs the business. We don't check the quality of its work.",
+  "category.paidQuestion": "Can a business pay to come first?",
+  "category.paidAnswer":
+    "No. The order comes from how well it matches, how near it is and how fresh its details are. " +
+    "Payment never changes it.",
+  "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
+  "category.chargeAnswer":
+    "No. You call or visit the business and deal with it directly. " +
+    `${BRAND_NAME} takes no payment and no booking.`,
+  "category.pricesQuestion": "Are these prices final?",
+  "category.pricesAnswer":
+    "The business sets its own prices, and we show when it last confirmed them. " +
+    "Call before you go.",
   "a11y.phone": "ಫೋನ್ {digits}",
   "a11y.signInFirst": "ಮೊದಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "a11y.contactBar": "{name} ಸಂಪರ್ಕಿಸಿ",

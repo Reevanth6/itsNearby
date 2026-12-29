@@ -3,9 +3,9 @@
 import type { DuplicateCandidate } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
+import { waitText } from "@/lib/wait-text";
 import { useProviderLocale } from "../ProviderLocale";
 import { SupportLink } from "../ProviderParts";
-import { waitText } from "../wait-text";
 import type { ChosenBusiness } from "./Onboarding";
 
 // The businesses a check or a create found (ST-053 slice f; design §27.2, §28.3 U31, U32): each

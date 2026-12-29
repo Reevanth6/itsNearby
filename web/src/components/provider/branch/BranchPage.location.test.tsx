@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BranchDetailsPage from "@/app/(console)/provider/b/[businessId]/branches/[branchId]/page";
 import type { CallGuard } from "@/lib/auth";
 import type {
@@ -123,6 +123,21 @@ beforeEach(() => {
 });
 
 describe("the location", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  it('takes the focus when the overview\'s "confirm your shop location" led here', async () => {
+    window.location.hash = "#branch-location";
+    await renderPage();
+    expect(screen.getByRole("heading", { name: "Location" })).toHaveFocus();
+  });
+
+  it("leaves the focus alone otherwise", async () => {
+    await renderPage();
+    expect(document.body).toHaveFocus();
+  });
+
   it("shows what customers see now: the address, approximate until GPS", async () => {
     await renderPage();
     expect(screen.getByText("Saved location: 12, 4th Block")).toBeVisible();
@@ -338,6 +353,13 @@ describe("the private address", () => {
     expect(screen.getByLabelText("Pincode")).toHaveFocus();
     expect(api.updateBranch).not.toHaveBeenCalled();
     type("Pincode", "560035");
+    const line1 = "House or flat number, building and street";
+    type(line1, " ");
+    await click("Save", section("Your address"));
+    expect(screen.getByLabelText(line1)).toHaveAccessibleDescription(
+      "Enter the house or flat number, building and street.",
+    );
+    type(line1, "3rd Cross");
     await click("Save", section("Your address"));
     expect(within(section("Your address")).getByRole("alert")).toHaveTextContent(/connection/i);
   });

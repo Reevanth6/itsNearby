@@ -19,6 +19,7 @@ public sealed class LocationApiTests(PostgresFixture database)
     private const string DbIpAttribution = "IP Geolocation by DB-IP";
     private static readonly GeoPoint Koramangala = new(12.9352, 77.6245);
     private static readonly GeoPoint Mysuru = new(12.2958, 76.6394);
+    private static readonly GeoPoint Hosur = new(12.7409, 77.8253);
 
     [Theory]
     [InlineData("kormangala", "en", "Koramangala")]   // 0004's misspelling alias
@@ -104,8 +105,9 @@ public sealed class LocationApiTests(PostgresFixture database)
         var response = await factory.CreateClient().GetAsync(ReversePath(Koramangala, lang));
 
         var body = await JsonOfAsync(response);
-        Assert.Equal(["localityId", "localityName", "isInServiceRegion"],
+        Assert.Equal(["localityId", "localityName", "isInServiceRegion", "nearestServedArea"],
             body.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("nearestServedArea").ValueKind);
         Assert.Equal(KoramangalaId, body.GetProperty("localityId").GetString());
         Assert.Equal(name, body.GetProperty("localityName").GetString());
         Assert.True(body.GetProperty("isInServiceRegion").GetBoolean());
@@ -123,6 +125,56 @@ public sealed class LocationApiTests(PostgresFixture database)
         Assert.Equal(JsonValueKind.Null, body.GetProperty("localityId").ValueKind);
         Assert.Equal(JsonValueKind.Null, body.GetProperty("localityName").ValueKind);
         Assert.False(body.GetProperty("isInServiceRegion").GetBoolean());
+        // Farther than the widest search reaches (50 km): no area is near enough to name.
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("nearestServedArea").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("en", "Sarjapura")]
+    [InlineData("kn", "ಸರ್ಜಾಪುರ")]
+    public async Task Reverse_geocoding_just_outside_bengaluru_names_the_nearest_town_that_is_served(string lang,
+        string name)
+    {
+        // LOC-01.6, ST-119 slice 5: from Hosur the nearest place of any kind is a hamlet, which nobody would know.
+        await using var factory = CreateFactory();
+
+        var body = await JsonOfAsync(await factory.CreateClient().GetAsync(ReversePath(Hosur, lang)));
+
+        Assert.False(body.GetProperty("isInServiceRegion").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("localityId").ValueKind);
+        var served = body.GetProperty("nearestServedArea");
+        Assert.Equal(["locality", "distanceKm"], served.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(14, served.GetProperty("distanceKm").GetInt32());
+        var locality = served.GetProperty("locality");
+        Assert.Equal(name, locality.GetProperty("name").GetString());
+        Assert.True(locality.GetProperty("centroid").GetProperty("lat").GetDouble() > Hosur.Lat);
+        Assert.Equal(JsonValueKind.Null, locality.GetProperty("area").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_town_outside_the_region_is_not_named_as_served_even_when_it_is_nearer()
+    {
+        // The gazetteer may hold a place beyond the boundary. The test's town is deleted afterwards.
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        try
+        {
+            await connection.ExecuteAsync("""
+                INSERT INTO taxonomy.localities (id, name_en, kind, centroid)
+                VALUES (@id::uuid, 'Town over the border', 'TOWN',
+                        ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography)
+                """, new { id = PolygonTestId, lat = Hosur.Lat, lon = Hosur.Lon });
+            await using var factory = CreateFactory();
+
+            var body = await JsonOfAsync(await factory.CreateClient().GetAsync(ReversePath(Hosur, "en")));
+
+            Assert.Equal("Sarjapura", body.GetProperty("nearestServedArea").GetProperty("locality")
+                .GetProperty("name").GetString());
+        }
+        finally
+        {
+            await connection.ExecuteAsync("DELETE FROM taxonomy.localities WHERE id = @id::uuid",
+                new { id = PolygonTestId });
+        }
     }
 
     [Fact]

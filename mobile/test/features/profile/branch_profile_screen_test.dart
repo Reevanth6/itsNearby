@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalization
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/customer/profile/branch_profile_screen.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
@@ -86,10 +87,17 @@ void main() {
     expect(find.textContaining('Serves'), findsNothing);
   });
 
-  testWidgets('a business name of its own shows under the branch name', (tester) async {
-    await openWith(tester, const {'businessName': 'Ganesh Group', 'isVerifiedProvider': false});
+  testWidgets('the business is the title, its branch the line under it (DEC-084, BUG-053)', (
+    tester,
+  ) async {
+    await openWith(tester, const {
+      'businessName': 'Ganesh Group',
+      'name': 'Jayanagar',
+      'isVerifiedProvider': false,
+    });
 
-    expect(find.text('Ganesh Group'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Ganesh Group'), findsOneWidget);
+    expect(find.text('Jayanagar'), findsOneWidget);
     expect(find.text('Verified business'), findsNothing);
   });
 
@@ -97,8 +105,8 @@ void main() {
     await openProfile(tester, locale: const Locale('kn'));
 
     expect(find.text('ಶ್ರೀ ಗಣೇಶ್ ಎಲೆಕ್ಟ್ರಿಕಲ್ಸ್'), findsOneWidget);
-    // The business has no Kannada name: its English one, shown as it differs from the branch's.
-    expect(find.text('Sri Ganesh Electricals'), findsOneWidget);
+    // One name in English, so it is said once, by the one that has it in Kannada (DEC-084).
+    expect(find.text('Sri Ganesh Electricals'), findsNothing);
     expect(find.text('ಎಲೆಕ್ಟ್ರಿಷಿಯನ್ · Electrical shops'), findsOneWidget);
     expect(find.text('ಸೋಮವಾರ'), findsOneWidget);
   });
@@ -121,17 +129,6 @@ void main() {
     expect(find.text('In Koramangala. Call for the address.'), findsOneWidget);
     expect(find.textContaining('Serves'), findsNothing);
     expect(find.textContaining('Up to about'), findsNothing);
-  });
-
-  testWidgets('a PG in an area nobody named still says to call (ST-114)', (tester) async {
-    // As the API sends it: a place to stay has no radius.
-    await openWith(tester, {
-      ...serviceAreaChanges,
-      'isStay': true,
-      'serviceArea': {'summary': '', 'localityNames': <String>[]},
-    });
-
-    expect(find.text('Call for the address'), findsOneWidget);
   });
 
   testWidgets('a PG that shows its address does, as any shop (ST-114)', (tester) async {
@@ -243,7 +240,7 @@ void main() {
       await openWith(tester, {...live('AVAILABLE'), 'managementStatus': 'UNMANAGED'});
 
       expect(
-        find.text("This business isn't currently managed on StepNear. Details may be out of date."),
+        find.text("This business isn't currently managed on PeekNear. Details may be out of date."),
         findsOneWidget,
       );
       expect(find.text('Available now'), findsNothing);

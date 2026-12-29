@@ -28,7 +28,8 @@ public sealed class BranchPlaces(SearchCoverageOptions coverage)
                branch.name, branch.name_kn AS nameKn, branch.business_name AS businessName,
                branch.business_name_kn AS businessNameKn, branch.description,
                branch.verification_status = @verified AS isVerified, branch.management_status AS managementStatus,
-               branch.operational_status AS operationalStatus,
+               branch.operational_status AS operationalStatus, branch.has_hours AS hasHours,
+               branch.is_location_approximate AS isLocationApproximate,
                branch.branch_version::bigint + branch.business_version AS sourceVersion,
                region.boundary IS NULL AS isRegionMissing
         FROM provider.v_public_branches branch
@@ -81,6 +82,8 @@ public sealed record BranchDocumentRow
     public bool IsVerified { get; init; }
     public required string ManagementStatus { get; init; }
     public required string OperationalStatus { get; init; }
+    public bool HasHours { get; init; }
+    public bool IsLocationApproximate { get; init; }
     public long SourceVersion { get; init; }
     public bool IsRegionMissing { get; init; }
 }

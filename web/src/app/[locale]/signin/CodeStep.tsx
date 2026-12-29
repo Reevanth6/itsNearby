@@ -1,8 +1,8 @@
 "use client";
 
 import type { FormEvent } from "react";
+import { FieldError } from "@/components/FieldError";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
-import { NOTICE_ID, type InvalidField } from "./sign-in-errors";
 
 type CodeStepProps = {
   locale: Locale;
@@ -23,15 +23,15 @@ type CodeStepProps = {
   onResend: () => void;
   /** Only when signing in: a signed-in person's code goes to their own phone. */
   onChangeNumber?: () => void;
-  /** The control the shown error is about, if any. */
-  invalidField?: InvalidField;
+  /** What is wrong with the code, if anything is. */
+  problem?: string;
 };
 
 /** SCR-MC-18 step 2: the 6-digit code, resend, change number. */
 export function CodeStep(props: CodeStepProps) {
   const { locale, isBusy, isSpent } = props;
   const text = (key: CopyKey) => t(locale, key);
-  const isCodeInvalid = props.invalidField === "code";
+  const isCodeWrong = props.problem !== undefined;
   const resendLabel = isSpent
     ? text("signin.newCode")
     : props.resendWaitSeconds > 0
@@ -51,10 +51,13 @@ export function CodeStep(props: CodeStepProps) {
         onChange={(event) => props.onCodeChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
         inputMode="numeric"
         autoComplete="one-time-code"
-        aria-describedby={isCodeInvalid ? NOTICE_ID : undefined}
-        aria-invalid={isCodeInvalid}
+        aria-describedby={isCodeWrong ? "signin-code-error" : undefined}
+        aria-invalid={isCodeWrong}
         autoFocus
       />
+      <FieldError id="signin-code-error" isAlert>
+        {props.problem}
+      </FieldError>
       <button
         type="submit"
         disabled={isBusy || props.verifyWaitSeconds > 0 || (isSpent && !props.isVerified)}

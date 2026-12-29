@@ -4,7 +4,9 @@ import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/customer/customer_home_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/identity_api.dart';
 import '../../support/sign_in_steps.dart';
+import '../../support/test_app.dart';
 
 void main() {
   group('step 1: phone and consents (SCR-MC-18)', () {
@@ -38,6 +40,52 @@ void main() {
         findsOneWidget,
       );
       expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+    });
+
+    testWidgets('the error at the number goes once it is right, not before (BUG-068)', (
+      tester,
+    ) async {
+      await openSignIn(tester);
+      const error = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.';
+      await sendCode(tester);
+      expect(find.text(error), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '99999');
+      await tester.pump();
+      expect(find.text(error), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), testMobile);
+      await tester.pump();
+      expect(find.text(error), findsNothing);
+    });
+
+    testWidgets('the error at the Terms goes once they are accepted (BUG-068)', (tester) async {
+      await openSignIn(tester);
+      await fillPhoneStep(tester, acceptsLegal: false);
+      await sendCode(tester);
+      const error = 'Accept the Terms of Use and the Privacy Notice to continue.';
+      expect(find.text(error), findsOneWidget);
+
+      await tester.tap(find.byType(CheckboxListTile).first);
+      await tester.pump();
+      expect(find.text(error), findsNothing);
+    });
+
+    testWidgets('to a screen reader each box is itself, not the form around it (BUG-069)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await openSignIn(tester);
+      void expectOwnNode(String label) {
+        final node = tester.getSemantics(find.byType(EditableText));
+        expect(node.label, label);
+        expect(node.rect.height, lessThan(100));
+      }
+
+      expectOwnNode('Mobile number');
+      await toCodeStep(tester);
+      expectOwnNode('6-digit code');
+      handle.dispose();
     });
 
     testWidgets('the Terms and Privacy Notice must be accepted first (LEG-04)', (tester) async {
@@ -100,6 +148,27 @@ void main() {
         findsOneWidget,
       );
       expect(api.requestsTo('/v1/auth/otp/challenges'), isEmpty);
+    });
+
+    // BUG-064: a pause of 15 minutes for a mistyped number is not one for the corrected number.
+    testWidgets('codes paused hold Send code until the number is corrected', (tester) async {
+      final (:api, container: _) = await openSignIn(tester);
+      api.answers['/v1/auth/otp/challenges'] = (_) =>
+          problem(503, 'dependency_unavailable', retryAfterSeconds: 866);
+      await fillPhoneStep(tester);
+      await sendCode(tester);
+      final send = find.widgetWithText(FilledButton, 'Send code');
+      const paused = "We can't send codes right now. Try again in 15 minutes.";
+      expect(find.text(paused), findsOneWidget);
+      expect(tester.widget<FilledButton>(send).onPressed, isNull);
+      api.answers.remove('/v1/auth/otp/challenges');
+
+      await tester.enterText(find.byType(TextField), '9876500042');
+      await tester.pump();
+      expect(find.text(paused), findsNothing);
+      await sendCode(tester);
+
+      expect(find.textContaining('We sent a code to'), findsOneWidget);
     });
 
     testWidgets('Terms and Privacy open the current versions in the browser (LEG-04)', (

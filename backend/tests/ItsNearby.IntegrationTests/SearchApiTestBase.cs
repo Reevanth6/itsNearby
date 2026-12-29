@@ -20,7 +20,7 @@ public abstract class SearchApiTestBase(PostgresFixture database)
     protected const string Plumbing = "0193b000-0000-7000-8000-000000000011";
     protected const string Fans = "0193b000-0000-7000-8000-000000000021";
 
-    /// <summary>Kirana and general store: stock is fresh for 2 days, not the default 72 hours (0015).</summary>
+    /// <summary>Kirana and general store.</summary>
     protected const string Kirana = "0193b000-0000-7000-8000-000000000041";
 
     protected const string WhitefieldId = "0193a000-0000-7000-8000-000000000001";
@@ -204,7 +204,7 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         FilterCategoryIds = [],
         Filters = new SearchFilters(),
         StockWindows = new Dictionary<Guid, TimeSpan>(),
-        DefaultStockWindow = TimeSpan.FromHours(72),
+        DefaultStockWindow = TimeSpan.FromDays(1),
         Now = DateTimeOffset.UtcNow
     };
 

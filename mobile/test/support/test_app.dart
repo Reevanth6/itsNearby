@@ -40,9 +40,10 @@ class FakeResponse {
 
 /// Answers every request with a fixed status and JSON body, or with what [respond] picks for the
 /// request (a body, a [FakeResponse], or a future of either to hold the answer back), and records
-/// the requests it saw. Two lookups are the exception, though [statusCode] still applies: the
-/// location chip's approximate area always gets [approximateAreaAnswer], and a search (API-20.1)
-/// what [searchAnswer] picks; neither gets [respond] or [body].
+/// the requests it saw. Three lookups are the exception, though [statusCode] still applies: the
+/// location chip's approximate area always gets [approximateAreaAnswer], a search (API-20.1) what
+/// [searchAnswer] picks, and the home's "Nearby" what [nearbyAnswer] picks; none gets [respond] or
+/// [body].
 class FakeHttpAdapter implements HttpClientAdapter {
   FakeHttpAdapter({this.statusCode = 200, this.body = const {'items': <Object>[]}, this.respond});
 
@@ -58,6 +59,12 @@ class FakeHttpAdapter implements HttpClientAdapter {
   /// The answer to a search (ST-036): no results within 5 km, unless a test says otherwise.
   FutureOr<Object?> Function(RequestOptions request) searchAnswer = (_) => emptySearchAnswer;
 
+  /// The answer to the home's "Nearby" (API-20.5), which every home with a place asks for: no
+  /// business there, unless a test says otherwise.
+  FutureOr<Object?> Function(RequestOptions request) nearbyAnswer = (_) => const {
+    'nearby': <Object>[],
+  };
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -68,6 +75,7 @@ class FakeHttpAdapter implements HttpClientAdapter {
     final answer = switch (options.path) {
       '/v1/geocode/approximate-area' => await approximateAreaAnswer,
       '/v1/search' => await searchAnswer(options),
+      '/v1/discovery/home' => await nearbyAnswer(options),
       _ => await respond?.call(options) ?? body,
     };
     if (answer is FakeResponse) return _responseOf(answer);

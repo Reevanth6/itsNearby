@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Category, Lookup } from "@/lib/api";
 import type { Session } from "@/lib/auth";
 import type { ClaimsOutcome, CreatedBusiness, NewBusiness } from "@/lib/claims-api";
+import { fieldErrors } from "@/test/field-errors";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { BasicsStep, EMPTY_BASICS, type BasicsForm } from "./BasicsStep";
 
@@ -111,6 +112,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const categorySearch = () => screen.getByRole("searchbox");
+
 describe("BasicsStep", () => {
   it("U47: asks for the name and the main category before sending anything", async () => {
     await renderStep({ name: " M " });
@@ -120,10 +123,16 @@ describe("BasicsStep", () => {
       "Use at least 2 characters.",
     );
     expect(screen.getByLabelText("Business name")).toHaveAttribute("aria-invalid", "true");
-    const picker = screen.getByRole("group", { name: "Categories" });
-    expect(picker).toHaveAccessibleDescription(
-      "Can't find yours? Choose the closest. Choose the main category.",
+    expect(screen.getByRole("group", { name: "Categories" })).toHaveAccessibleDescription(
+      "Can't find yours? Choose the closest.",
     );
+    // At the search, which takes the focus: not every screen reader reads a group's description.
+    expect(categorySearch()).toHaveAccessibleDescription("Choose the main category.");
+
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Meera" } });
+    expect(fieldErrors()).toEqual(["Choose the main category."]);
+    await click(primaryRadio("Tailoring"));
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("AC-f2: sends the trimmed basics, empty optional ones as null, and goes on", async () => {
@@ -234,10 +243,14 @@ describe("BasicsStep", () => {
       "Use at least 2 characters.",
     );
     expect(screen.getByLabelText("Description (optional)")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("group", { name: "Categories" })).toHaveAccessibleDescription(
-      "Can't find yours? Choose the closest. Check this field.",
-    );
+    expect(categorySearch()).toHaveAccessibleDescription("Check this field.");
     expect(screen.queryByRole("alert")).toBeNull();
+
+    // BUG-050: what only the API can tell goes with the field's next edit.
+    const description = screen.getByLabelText("Description (optional)");
+    fireEvent.change(description, { target: { value: "Blouses" } });
+    expect(description).toHaveAttribute("aria-invalid", "false");
+    expect(fieldErrors()).toHaveLength(3);
   });
 
   it("ST-064: says why a category was refused as closed since it was chosen", async () => {
@@ -248,7 +261,7 @@ describe("BasicsStep", () => {
     await renderStep();
     await click(primaryRadio("Tailoring"));
     await click(button("Continue"));
-    expect(screen.getByRole("group", { name: "Categories" })).toHaveAccessibleDescription(
+    expect(categorySearch()).toHaveAccessibleDescription(
       expect.stringContaining("We can't list this kind of business yet."),
     );
     expect(screen.queryByText("Check this field.")).toBeNull();

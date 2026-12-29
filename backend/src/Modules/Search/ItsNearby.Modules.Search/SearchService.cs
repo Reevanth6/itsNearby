@@ -1,6 +1,7 @@
 using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search.Contracts;
+using ItsNearby.Modules.Trust.Contracts;
 using ItsNearby.SharedKernel;
 
 namespace ItsNearby.Modules.Search;
@@ -11,11 +12,11 @@ internal sealed record SearchScope(SearchPoint Origin, OriginSource OriginSource
 /// <summary>
 /// The Postgres search (ADR-05; 01 §3.2 steps 9–12, 07 SR-2): understand the query, settle the origin, find the radius
 /// and its candidates (<see cref="CandidateFinder"/>), rank them, give the page its branch details from the Provider
-/// module (07 SR-2 step 4, ST-040 slice 2), and answer it with a signed cursor. The page-one cache comes later
+/// module (07 SR-2 step 4, ST-040 slice 2), and answer it with a sealed cursor. The page-one cache comes later
 /// (DEC-025).
 /// </summary>
 internal sealed class SearchService(
-    QueryVocabularyCache vocabularies, SearchQueryOptions queryOptions, CandidateFinder candidates,
+    QueryVocabularyCache vocabularies, QueryReader reader, CandidateFinder candidates,
     SearchCollaborators collaborators) : ISearchService
 {
     public async Task<SearchOutcome> SearchAsync(SearchQuery query, Task<Guid?> contactViewer, CancellationToken ct)
@@ -25,7 +26,7 @@ internal sealed class SearchService(
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
         var interpretation = query.Q.Length > 0
-            ? QueryInterpreter.Interpret(query.Q, vocabulary, queryOptions, query.QueryPlace)
+            ? reader.Read(query.Q, vocabulary, query.QueryPlace)
             : null;
         if (OriginOf(query, interpretation, vocabulary) is not { } originAndSource)
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
@@ -41,7 +42,11 @@ internal sealed class SearchService(
         var scope = new SearchScope(origin, originSource, ring.RadiusKm, query.RadiusKm.HasValue);
         var ranked = collaborators.Ranker.Rank(ring.Candidates, new RankingContext(scope.RadiusKm, rankedAt,
             SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
-            vocabulary));
+            vocabulary)
+        {
+            // Between the search's own reads, so that it still holds one connection at a time (DEC-025).
+            SeriouslyReported = await collaborators.SeriousReports.SubjectsAsync(rankedAt, ct)
+        });
 
         var page = PageOf(ranked, query, cursor);
         // The caller check ran beside ranking; phones come in the cards' own round trip (architect review ST-041).
@@ -83,13 +88,14 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// 01 §3.2 step 1: a query or a category to browse is needed. A cursor that is invalid, expired or from another
-    /// search is refused, as is a guest's cursor past the guest cap (SRCH-X4: <c>401 sign_in_required</c>); and ids
-    /// the taxonomy doesn't know.
+    /// 01 §3.2 step 1: a query or a category to browse is needed, but for the home's "Nearby". A cursor that is
+    /// invalid, expired or from another search is refused, as is a guest's cursor past the guest cap (SRCH-X4:
+    /// <c>401 sign_in_required</c>); and ids the taxonomy doesn't know.
     /// </summary>
     private SearchError? RefusalOf(SearchQuery query, SearchCursor? cursor, QueryVocabulary vocabulary)
     {
-        if (query.Q.Length == 0 && query.Filters.CategoryId is null) return SearchErrors.QueryOrCategoryRequired;
+        if (query is { Q.Length: 0, Filters.CategoryId: null, IsNearby: false })
+            return SearchErrors.QueryOrCategoryRequired;
         if (query.Cursor is not null
             && (cursor is null || cursor.RequestHash != SearchTokens.RequestHashOf(query)))
             return SearchErrors.InvalidCursor;
@@ -167,7 +173,7 @@ internal sealed class SearchService(
 internal sealed record SearchCollaborators(
     SearchOptions Options, SearchTokens Tokens, SearchRanker Ranker, SearchResults Results,
     QueryInterpretationLog InterpretationLog, IClock Clock, IBranchCardSource BranchCards,
-    IOfferCardPrices OfferPrices, IRentalCardSource Rentals);
+    IOfferCardPrices OfferPrices, IRentalCardSource Rentals, ISeriousReports SeriousReports);
 
 /// <summary>Search's refusals (03 §4.2 codes).</summary>
 internal static class SearchErrors

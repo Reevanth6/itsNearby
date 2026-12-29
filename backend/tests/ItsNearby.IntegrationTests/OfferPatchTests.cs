@@ -43,7 +43,7 @@ public sealed class OfferPatchTests(PostgresFixture database) : OfferApiTestBase
         var offer = await CreatedOfferAsync(host, branch.Creator.Token, await FanAsync(branch.BranchId));
         var offerId = offer.GetProperty("id").GetGuid();
         await ExecuteAsync("""
-            UPDATE catalog.offers SET price_confirmed_at = now() - interval '40 days',
+            UPDATE catalog.offers SET price_confirmed_at = now() - interval '10 days',
               stock_confirmed_at = now() - interval '7 days' WHERE id = @offerId
             """, new { offerId });
         offer = await OfferAsync(host, branch.Creator.Token, offerId);

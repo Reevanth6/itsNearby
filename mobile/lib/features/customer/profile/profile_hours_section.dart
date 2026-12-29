@@ -5,8 +5,8 @@ import '../../../core/profile/public_branch.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'hours_text.dart';
 
-/// The week's hours and the coming holidays and special hours (SCR-MC-07, 01 §4.6), each day read
-/// as one line ("Monday, 9:00 AM – 6:00 PM").
+/// The week's hours, service and emergency hours of their own, and the coming holidays and special
+/// hours (SCR-MC-07, 01 §4.6), each day read as one line ("Monday, 9:00 AM – 6:00 PM").
 class ProfileHoursSection extends StatelessWidget {
   const ProfileHoursSection({super.key, required this.hours});
 
@@ -18,6 +18,10 @@ class ProfileHoursSection extends StatelessWidget {
     final localeName = strings.localeName;
     final theme = Theme.of(context);
     final rows = decidingRows(hours.regular);
+    List<WeeklyHours> othersOf(String scheduleKind) => [
+      for (final row in hours.regular)
+        if (row.scheduleKind == scheduleKind && !rows.contains(row)) row,
+    ];
 
     return InfoCard(
       title: strings.hoursTitle,
@@ -30,11 +34,17 @@ class ProfileHoursSection extends StatelessWidget {
               label: day.name,
               value: day.intervals.isEmpty ? strings.hoursClosedDay : day.intervals.join(', '),
             ),
+        for (final (title, others) in [
+          (strings.hoursService, othersOf(serviceSchedule)),
+          (strings.hoursEmergency, othersOf(emergencySchedule)),
+        ])
+          if (others.isNotEmpty) ...[
+            _Heading(title),
+            for (final run in dayRunsOf(weekOf(localeName, others, strings.hoursAllDay)))
+              FactLine(label: daysText(strings, run), value: run.intervals),
+          ],
         if (hours.special.isNotEmpty) ...[
-          Semantics(
-            header: true,
-            child: Text(strings.hoursSpecial, style: theme.textTheme.titleSmall),
-          ),
+          _Heading(strings.hoursSpecial),
           for (final row in hours.special)
             FactLine(
               label: specialDatesText(localeName, row),
@@ -44,4 +54,14 @@ class ProfileHoursSection extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleSmall));
 }

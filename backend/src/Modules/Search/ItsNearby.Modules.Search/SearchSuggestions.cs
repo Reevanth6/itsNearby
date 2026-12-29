@@ -25,6 +25,12 @@ public sealed record Suggestion(string Text, string Kind, Guid? Id, string Local
 public sealed record SuggestionsResponse(IReadOnlyList<Suggestion> Suggestions, Suggestion? DidYouMean)
 {
     public static readonly SuggestionsResponse None = new([], null);
+
+    /// <summary>
+    /// SRCH-03.1: the locality that a search of the text as typed starts from, named in the answer's language; null
+    /// when the text names none surely enough to be applied.
+    /// </summary>
+    public Suggestion? Place { get; init; }
 }
 
 /// <summary>The query string of <c>GET /v1/search/suggestions</c> (API-20.2, SRCH-01.2; DEC-020).</summary>
@@ -44,14 +50,14 @@ public sealed record SuggestionRequest(string Text, string Lang, Guid? UserId);
 /// the localities the place typed so far completes to; one suggestion per text, at most
 /// <see cref="SearchSuggestionOptions.MaxItems"/>. Names are in the answer's language, or in Kannada when Kannada is
 /// typed. Nothing is suggested until the text is long enough (SRCH-01.2: 2 characters or 1 Kannada grapheme cluster).
+/// Beside them, the place the search would start from, read as the search reads it (<see cref="QueryReader"/>).
 /// </summary>
 /// <remarks>
 /// Stateless, and the index is per taxonomy snapshot, so a taxonomy change shows at the next snapshot (07 §6). Guest
 /// answers depend only on the text and the language, so browsers and the CDN cache them (SearchEndpoints).
 /// </remarks>
 internal sealed class SearchSuggester(
-    QueryVocabularyCache vocabularies, RecentSearchSuggestions recents, SearchOptions options,
-    SearchQueryOptions queryOptions)
+    QueryVocabularyCache vocabularies, RecentSearchSuggestions recents, QueryReader reader, SearchOptions options)
 {
     /// <summary>How long browsers and the CDN may keep a guest's answer.</summary>
     public int CacheSeconds => options.Suggestions.CacheSeconds;
@@ -81,8 +87,18 @@ internal sealed class SearchSuggester(
             .ToList();
         suggestions.AddAll(completions);
         var didYouMean = completions.Count == 0 ? DidYouMeanOf(normalized, vocabulary, nameLang) : null;
-        return new SuggestionsResponse(suggestions.Items, didYouMean);
+        return new SuggestionsResponse(suggestions.Items, didYouMean)
+        {
+            Place = PlaceOf(request, vocabulary)
+        };
     }
+
+    /// <summary>In the page's language, whatever is typed: it is the page that names it ("In Whitefield").</summary>
+    private Suggestion? PlaceOf(SuggestionRequest request, QueryVocabulary vocabulary) =>
+        reader.Read(request.Text, vocabulary).Location is { } place
+            ? Suggestion.Of(SearchCards.NameIn(request.Lang, place.NameEn, place.NameKn), SuggestionKinds.Locality,
+                place.LocalityId)
+            : null;
 
     private bool IsLongEnough(string normalizedText)
     {
@@ -126,8 +142,8 @@ internal sealed class SearchSuggester(
     private Suggestion? DidYouMeanOf(string normalizedText, QueryVocabulary vocabulary, string nameLang)
     {
         // ST-113: "house on rent" resembles "housekeeping", and means nothing of the kind.
-        if (RentalFinder.HasRentalWord(QueryScan.Of(normalizedText, vocabulary, queryOptions))) return null;
-        var minSimilarity = queryOptions.MinSimilarity;
+        if (RentalFinder.HasRentalWord(QueryScan.Of(normalizedText, vocabulary, reader.Options))) return null;
+        var minSimilarity = reader.Options.MinSimilarity;
         const int minKeyLength = QueryScan.MinSimilarKeyLength;
         var categories = vocabulary.Categories.Match(normalizedText, minSimilarity, minKeyLength)
             .Select(match => (Target: SuggestionIndex.TargetOf(match.Payload.Category), match.Similarity));

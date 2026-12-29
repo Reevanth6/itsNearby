@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { pastTheWidth } from "./catalog-kit";
 import { isKannadaOffered, LOCALES, WIDEST_LOCALE } from "./languages";
 import { chooseKoramangala, FANS_URL } from "./results-helpers";
-import { enterCode, GOOD_CODE, requestCode, ScriptedApi } from "./scripted-api";
+import { enterCode, GOOD_CODE, requestCode, ScriptedApi, untilCallCounted } from "./scripted-api";
 import { expect, test, type Page } from "./watched";
 import { BRAND_NAME } from "../src/lib/brand";
 
@@ -177,7 +177,7 @@ test("AC-11: a guest's Call signs in and comes back here, ready to call", async 
   await page.goto(`/en${pathOf(5)}`);
   await page.getByRole("link", { name: "Sign in to call Sharma Hardware" }).click();
   await requestCode(page, "9999900001");
-  await enterCode(page, GOOD_CODE);
+  await untilCallCounted(page, () => enterCode(page, GOOD_CODE));
   await expect(page).toHaveURL(new RegExp(`/en${pathOf(5)}$`));
   await expect(page.getByRole("link", { name: "Call Sharma Hardware" })).toHaveAttribute(
     "href",

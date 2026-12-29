@@ -86,6 +86,9 @@ export const englishProvider = {
     "{branch}: not ready to publish – {count, plural, one {# item} other {# items}} missing",
   "wp.overview.attention.locationWaiting": "{branch}: waiting for our team to check the location",
   "wp.overview.attention.noHours": "{branch}: add opening hours",
+  "wp.overview.attention.confirmLocation":
+    "{branch}: confirm your shop location. Tap once when you're at the shop, " +
+    "so distances are exact",
   "wp.overview.attention.statusExpired":
     "{branch}: Not recently confirmed (last: {status}, {time})",
   "wp.today.allOffers": "See all products and services",
@@ -222,6 +225,10 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
     "– {count} ವಿಷಯ ಬಾಕಿ",
   "wp.overview.attention.locationWaiting": "{branch}: ಸ್ಥಳವನ್ನು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸಬೇಕಿದೆ",
   "wp.overview.attention.noHours": "{branch}: ತೆರೆಯುವ ಸಮಯ ಸೇರಿಸಿ",
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "wp.overview.attention.confirmLocation":
+    "{branch}: confirm your shop location. Tap once when you're at the shop, " +
+    "so distances are exact",
   "wp.overview.attention.statusExpired":
     "{branch}: ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ " + "(ಕೊನೆಯದು: {status}, {time})",
   "wp.today.allOffers": "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ನೋಡಿ",

@@ -30,6 +30,20 @@ void main() {
     expect(app.api.requestsTo(withdrawPath()), isEmpty);
   });
 
+  testWidgets('a claim never submitted: the dialog says that its files and note go (DEC-100)', (
+    tester,
+  ) async {
+    await openClaimScreen(tester, claim: claimDetailJson(status: 'DRAFT'));
+
+    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Withdraw claim'));
+
+    expect(
+      find.textContaining("We'll delete its files and your note, and this can't be undone."),
+      findsOneWidget,
+    );
+    expect(find.textContaining("We'll stop reviewing it."), findsNothing);
+  });
+
   testWidgets('a dismissed dialog sends nothing', (tester) async {
     final app = await openClaimScreen(tester);
 

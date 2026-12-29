@@ -1,4 +1,15 @@
+import 'dart:convert';
+import 'dart:io';
+
 // API-21.1's answer for the profile tests (ST-043), as the API sends it for a guest.
+
+/// What the API answered a guest, recorded by its own tests (BUG-047): "storefront", "serviceArea"
+/// or "temporarilyClosed". `flutter test` runs in `mobile/`, which the path starts from.
+Map<String, dynamic> recordedBranch(String name) {
+  final recording = File('../backend/tests/fixtures/public-branch-answers.json').readAsStringSync();
+  final {'answers': Map<String, dynamic> answers} = jsonDecode(recording) as Map<String, dynamic>;
+  return answers[name] as Map<String, dynamic>;
+}
 
 const branchId = '01938a1e-0000-7000-8000-000000000001';
 
@@ -25,7 +36,7 @@ Map<String, Object?> branchAnswer({Map<String, Object?> changes = const {}}) => 
   'isVerifiedProvider': true,
   'verifiedAt': '2026-11-02T10:00:00Z',
   'managementStatus': 'MANAGED',
-  'operationalStatus': 'OPERATIONAL',
+  'operationalStatus': 'ACTIVE',
   'ratingSummary': {'avg': null, 'count': 0, 'histogram': <int>[]},
   'media': <Object>[],
   'offersPreview': <Object>[],

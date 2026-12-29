@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import {
   buyGrant,
   enforce,
@@ -8,6 +10,7 @@ import {
   type EnforcementReason,
   type EnforcementRefusal,
 } from "@/lib/enforcement-api";
+import type { FieldProblems } from "@/lib/field-problems";
 import { randomId } from "@/lib/random-id";
 import { StaffRefusalNotice } from "../StaffRefusalNotice";
 import { FORM_COPY, REASON_LABELS, REFUSAL_TEXT, RETRY_LABELS, actionCopy } from "./labels";
@@ -18,9 +21,6 @@ import { FORM_COPY, REASON_LABELS, REFUSAL_TEXT, RETRY_LABELS, actionCopy } from
 const MIN_NOTE = 10;
 const MAX_NOTE = 1000;
 const CODE_LENGTH = 6;
-
-type Field = "reason" | "note" | "code";
-type Problem = { field: Field; text: string };
 
 type Props = {
   change: EnforcementChange;
@@ -75,6 +75,15 @@ export function EnforcementAction(props: Props) {
   );
 }
 
+type Typed = { reasonCode: string; note: string; code: string; isRetry: boolean };
+
+const problemsOf = ({ reasonCode, note, code, isRetry }: Typed): FieldProblems => ({
+  ...(reasonCode === "" && { reason: FORM_COPY.noReason }),
+  ...(note.trim().length < MIN_NOTE && { note: FORM_COPY.shortNote }),
+  // A retry after a lost answer sends what was sent: its code is spent already.
+  ...(!isRetry && code.length !== CODE_LENGTH && { code: FORM_COPY.noCode }),
+});
+
 function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   const { change, subject, returnTo, onDone, onReload, onCancel } = props;
   const ids = useId();
@@ -82,13 +91,14 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   const [reasonCode, setReasonCode] = useState("");
   const [note, setNote] = useState("");
   const [code, setCode] = useState("");
-  const [problem, setProblem] = useState<Problem | null>(null);
   const { isSending, refusal, isRetry, send, clearRefusal } = useEnforcement(change, () =>
     onDone(copy.done),
   );
+  const { form, problems, check } = useFieldProblems(
+    { reasonCode, note, code, isRetry },
+    problemsOf,
+  );
   const heading = useRef<HTMLHeadingElement>(null);
-  const reasonField = useRef<HTMLSelectElement>(null);
-  const noteField = useRef<HTMLTextAreaElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
@@ -100,39 +110,14 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
     if (CODE_REFUSALS.has(refusal)) codeField.current?.focus();
   }, [refusal]);
 
-  function refuse(next: Problem, field: HTMLElement | null) {
-    setProblem(next);
-    field?.focus();
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSending) return;
-    if (reasonCode === "") {
-      return refuse({ field: "reason", text: FORM_COPY.noReason }, reasonField.current);
-    }
-    if (note.trim().length < MIN_NOTE) {
-      return refuse({ field: "note", text: FORM_COPY.shortNote }, noteField.current);
-    }
-    // A retry after a lost answer sends what was sent: its code is spent already.
-    if (!isRetry && code.length !== CODE_LENGTH) {
-      return refuse({ field: "code", text: FORM_COPY.noCode }, codeField.current);
-    }
-    setProblem(null);
+    if (isSending || !check()) return;
     void send({ reasonCode, note }, code);
   }
 
-  function changed() {
-    setProblem(null);
-    clearRefusal();
-  }
-
-  const described = (field: Field, hint?: string) => {
-    const isWrong = problem?.field === field;
-    const by = [hint, isWrong ? `${ids}-problem` : undefined].filter(Boolean).join(" ");
-    return { "aria-invalid": isWrong, "aria-describedby": by === "" ? undefined : by };
-  };
   const isLocked = isSending || isRetry;
+  const isCodeRefused = refusal !== null && CODE_REFUSALS.has(refusal);
   return (
     <section className="enforcement-form" aria-labelledby={`${ids}-heading`}>
       <h3 id={`${ids}-heading`} ref={heading} tabIndex={-1}>
@@ -140,49 +125,56 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
         {subject !== undefined && `: ${subject}`}
       </h3>
       <p>{copy.consequence}</p>
-      <form onSubmit={submit} noValidate>
-        <label>
-          {FORM_COPY.reason}
-          <select
-            ref={reasonField}
-            value={reasonCode}
-            disabled={isLocked}
-            onChange={(event) => {
-              setReasonCode(event.target.value);
-              changed();
-            }}
-            {...described("reason")}
-          >
-            <option value="">{FORM_COPY.chooseReason}</option>
-            {copy.reasons.map((reason) => (
-              <option key={reason} value={reason}>
-                {REASON_LABELS[reason]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {FORM_COPY.note}
-          <textarea
-            ref={noteField}
-            value={note}
-            maxLength={MAX_NOTE}
-            disabled={isLocked}
-            onChange={(event) => {
-              setNote(event.target.value);
-              changed();
-            }}
-            {...described("note", `${ids}-note-hint`)}
-          />
-        </label>
-        <p id={`${ids}-note-hint`} className="muted">
-          {FORM_COPY.noteHint}
-        </p>
+      <form ref={form} onSubmit={submit} noValidate>
+        <FormField id={`${ids}-reason`} label={FORM_COPY.reason} problem={problems.reason}>
+          {(control) => (
+            <select
+              {...control}
+              value={reasonCode}
+              disabled={isLocked}
+              onChange={(event) => {
+                setReasonCode(event.target.value);
+                clearRefusal();
+              }}
+            >
+              <option value="">{FORM_COPY.chooseReason}</option>
+              {copy.reasons.map((reason) => (
+                <option key={reason} value={reason}>
+                  {REASON_LABELS[reason]}
+                </option>
+              ))}
+            </select>
+          )}
+        </FormField>
+        <FormField
+          id={`${ids}-note`}
+          label={FORM_COPY.note}
+          hint={FORM_COPY.noteHint}
+          problem={problems.note}
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              value={note}
+              maxLength={MAX_NOTE}
+              disabled={isLocked}
+              onChange={(event) => {
+                setNote(event.target.value);
+                clearRefusal();
+              }}
+            />
+          )}
+        </FormField>
         {!isRetry && (
-          <>
-            <label>
-              {FORM_COPY.code}
+          <FormField
+            id={`${ids}-code`}
+            label={FORM_COPY.code}
+            hint={FORM_COPY.codeHint}
+            problem={isCodeRefused ? REFUSAL_TEXT[refusal] : problems.code}
+          >
+            {(control) => (
               <input
+                {...control}
                 ref={codeField}
                 value={code}
                 inputMode="numeric"
@@ -190,22 +182,13 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
                 disabled={isSending}
                 onChange={(event) => {
                   setCode(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH));
-                  changed();
+                  clearRefusal();
                 }}
-                {...described("code", `${ids}-code-hint`)}
               />
-            </label>
-            <p id={`${ids}-code-hint`} className="muted">
-              {FORM_COPY.codeHint}
-            </p>
-          </>
+            )}
+          </FormField>
         )}
-        {problem !== null && (
-          <p id={`${ids}-problem`} role="alert">
-            {problem.text}
-          </p>
-        )}
-        {refusal !== null && (
+        {refusal !== null && !isCodeRefused && (
           <StaffRefusalNotice
             refusal={refusal}
             returnTo={returnTo}

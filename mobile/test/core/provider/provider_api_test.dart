@@ -54,9 +54,10 @@ void main() {
         branchJson(
           nameKn: 'ಇಂದಿರಾನಗರ',
           locationReview: {'reason': 'staff only'},
+          isLocationApproximate: true,
           liveStatus: {'status': 'BUSY', 'expiresAt': '2026-12-20T12:00:00Z', 'isCurrent': true},
         ),
-        branchJson(id: 'branch-2', localityName: null),
+        branchJson(id: 'branch-2', localityName: null, isLocationApproximate: null),
       ],
     };
 
@@ -72,6 +73,8 @@ void main() {
     expect(first.liveStatus?.isCurrent, isTrue);
     expect(branches.last.liveStatus, isNull);
     expect(branches.last.isLocationWaiting, isFalse);
+    expect(first.isLocationApproximate, isTrue);
+    expect(branches.last.isLocationApproximate, isFalse, reason: 'the API of the release before');
     expect(branches.last.localityName, isNull);
   });
 
@@ -127,15 +130,15 @@ void main() {
 
       final options = await provider.liveStatusOptions();
 
-      expect(options.durationsHours, [1, 2, 4]);
-      expect(options.defaultHours, 2);
+      expect(options.durationsHours, [1, 2, 4, 8, 12, 24]);
+      expect(options.defaultHours, 4);
       expect(options.askAfterMinutes, 15);
     });
 
     test('refuses a default that is not one of the durations', () async {
       api.answers['/v1/provider/live-status-options'] = (_) => {
         ...optionsJson,
-        'durationsHours': [1, 4],
+        'durationsHours': [1, 2],
       };
 
       await expectLater(provider.liveStatusOptions(), throwsA(isA<ApiProblem>()));

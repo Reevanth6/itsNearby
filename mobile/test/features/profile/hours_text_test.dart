@@ -101,6 +101,34 @@ void main() {
     expect(week[5].intervals, ['Open 24 hours']);
   });
 
+  test('days in a row with the same hours are one line; days without hours are left out', () {
+    List<String> lines(List<WeeklyHours> rows) => [
+      for (final run in dayRunsOf(weekOf('en', rows, 'Open 24 hours')))
+        plain('${run.first}, ${run.last}, ${run.days}: ${run.intervals}'),
+    ];
+
+    expect(lines([for (var day = 1; day <= 7; day++) row(day, '00:00', '24:00')]), [
+      'Monday, Sunday, 7: Open 24 hours',
+    ]);
+    expect(
+      lines([
+        row(1, '18:00', '20:00'),
+        row(2, '18:00', '20:00'),
+        row(2, '06:00', '09:00'),
+        row(4, '18:00', '20:00'),
+        row(6, '18:00', '20:00'),
+        row(7, '18:00', '20:00'),
+      ]),
+      [
+        'Monday, Monday, 1: 6:00 PM – 8:00 PM',
+        'Tuesday, Tuesday, 1: 6:00 AM – 9:00 AM, 6:00 PM – 8:00 PM',
+        'Thursday, Thursday, 1: 6:00 PM – 8:00 PM',
+        'Saturday, Sunday, 2: 6:00 PM – 8:00 PM',
+      ],
+    );
+    expect(lines([]), isEmpty);
+  });
+
   group('open now from the API (design §3)', () {
     test('hours not provided', () {
       expect(plain(openNowText(english, 'en', hours(openNow: null), now)), 'Hours not provided');

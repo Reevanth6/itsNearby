@@ -3,6 +3,7 @@
 import { BRAND_NAME } from "./brand";
 import { englishAccount, kannadaAccount } from "./copy-account";
 import { englishFault, kannadaFault } from "./copy-fault";
+import { englishHome, kannadaHome } from "./copy-home";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishReport, kannadaReport } from "./copy-report";
@@ -137,6 +138,8 @@ const english = {
   "location.work": "Work",
   "location.other": "Other",
   "location.outside": `${BRAND_NAME} currently covers Bengaluru.`,
+  "location.nearestServed": "The nearest area we serve is {area}, about {km} km away.",
+  "location.searchNear": "Search near {area}",
   "location.stale": "Location may have changed – update?",
   "location.picker": "Choose your area",
   "location.useCurrent": "Use current location",
@@ -187,6 +190,7 @@ const english = {
   "nav.signOutEverywhere.cancel": "Cancel",
   "nav.account": "Account",
   "nav.yourData": "Your data",
+  "nav.customerSite": "Back to customer site",
   "signin.title": "Sign in",
   "signin.toCall": "Sign in to call {name}",
   "signin.forDirections": "Sign in for directions to {name}",
@@ -218,6 +222,7 @@ const english = {
   "err.OTP_ATTEMPTS_USED": "No attempts left. Request a new code.",
   "err.OTP_RATE_LIMITED": "Too many attempts. Try again in {seconds} s.",
   "err.OTP_DELIVERY_FAILED": "Couldn't send the code. Try again shortly.",
+  "err.OTP_PAUSED": "We can't send codes right now. Try again in {time}.",
   "err.ACCOUNT_UNAVAILABLE": "This account can't sign in.",
   "err.NETWORK": `We couldn't reach ${BRAND_NAME}. Check your connection and try again.`,
   "err.GENERIC": "Something went wrong. Try again.",
@@ -225,6 +230,7 @@ const english = {
   ...englishFault,
   ...englishOffers,
   ...englishStay,
+  ...englishHome,
   ...englishReport,
   ...englishProfile,
   ...englishTrust,
@@ -354,6 +360,9 @@ const kannada: Record<CopyKey, string> = {
   "location.work": "ಕೆಲಸದ ಸ್ಥಳ",
   "location.other": "ಇತರೆ",
   "location.outside": `${BRAND_NAME} ಈಗ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.`,
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "location.nearestServed": "The nearest area we serve is {area}, about {km} km away.",
+  "location.searchNear": "Search near {area}",
   "location.stale": "ಸ್ಥಳ ಬದಲಾಗಿರಬಹುದು – ನವೀಕರಿಸುವಿರಾ?",
   "location.picker": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "location.useCurrent": "ಪ್ರಸ್ತುತ ಸ್ಥಳವನ್ನು ಬಳಸಿ",
@@ -396,7 +405,9 @@ const kannada: Record<CopyKey, string> = {
   "nav.signOutEverywhere.confirm": english["nav.signOutEverywhere.confirm"],
   "nav.signOutEverywhere.cancel": english["nav.signOutEverywhere.cancel"],
   "nav.account": "ಖಾತೆ",
+  // English until Kannada work resumes (DEC-071), as the consoles' own words are.
   "nav.yourData": english["nav.yourData"],
+  "nav.customerSite": english["nav.customerSite"],
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.toCall": "{name} ಗೆ ಕರೆ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.forDirections": "{name} ಗೆ ದಾರಿ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -430,6 +441,7 @@ const kannada: Record<CopyKey, string> = {
   "err.OTP_RATE_LIMITED": "ಹಲವು ಪ್ರಯತ್ನಗಳು. {seconds} ಸೆಕೆಂಡುಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   // English until Kannada work resumes: the Kannada line said SMS (DEC-061, DEC-071).
   "err.OTP_DELIVERY_FAILED": english["err.OTP_DELIVERY_FAILED"],
+  "err.OTP_PAUSED": english["err.OTP_PAUSED"],
   "err.ACCOUNT_UNAVAILABLE": "ಈ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಲಾಗುವುದಿಲ್ಲ.",
   "err.NETWORK": `${BRAND_NAME} ಅನ್ನು ತಲುಪಲಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.`,
   "err.GENERIC": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
@@ -437,6 +449,7 @@ const kannada: Record<CopyKey, string> = {
   ...kannadaFault,
   ...kannadaOffers,
   ...kannadaStay,
+  ...kannadaHome,
   ...kannadaReport,
   ...kannadaProfile,
   ...kannadaTrust,

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EnforcementChange } from "@/lib/enforcement-api";
 import type * as EnforcementApi from "@/lib/enforcement-api";
+import { fieldErrors } from "@/test/field-errors";
 import { EnforcementAction } from "./EnforcementAction";
 
 // ST-081 slice 3 (design §2, §7; UX-AD-03): what will happen, the reason, the note, a new code.
@@ -80,23 +81,25 @@ describe("EnforcementAction", () => {
   });
 
   it.each([
-    ["a reason", () => fireEvent.change(reasonField(), { target: { value: "" } }), reasonField],
-    ["a note", () => fireEvent.change(noteField(), { target: { value: " short " } }), noteField],
-    ["a whole code", () => fireEvent.change(codeField(), { target: { value: "12a3" } }), codeField],
-  ])("asks for %s first, on its field, and spends no code", async (_what, spoil, field) => {
-    open();
-    fill();
-    spoil();
-    await press("Suspend");
-    expect(field()).toHaveFocus();
-    expect(field()).toHaveAttribute("aria-invalid", "true");
-    expect(field()).toHaveAccessibleDescription(
-      expect.stringContaining(screen.getByRole("alert").textContent as string),
-    );
-    expect(api.buyGrant).not.toHaveBeenCalled();
-    fireEvent.change(noteField(), { target: { value: note } });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
+    ["a reason", reasonField, "", "Choose a reason."],
+    ["a note", noteField, " short ", "Say why, in at least 10 characters."],
+    ["a whole code", codeField, "12a3", "Enter the 6 digits your authenticator app shows now."],
+  ])(
+    "asks for %s first, on its field, and spends no code",
+    async (_what, field, typed, message) => {
+      open();
+      fill();
+      fireEvent.change(field(), { target: { value: typed } });
+      await press("Suspend");
+      expect(field()).toHaveFocus();
+      expect(field()).toHaveAttribute("aria-invalid", "true");
+      expect(field()).toHaveAccessibleDescription(expect.stringContaining(message));
+      expect(api.buyGrant).not.toHaveBeenCalled();
+      expect(fieldErrors()).toEqual([message]);
+      fill();
+      expect(fieldErrors()).toEqual([]);
+    },
+  );
 
   it("offers only the reasons of what it does", () => {
     open({ kind: "users", id: "user-9", action: "unlock" }, "Unlock this account");
@@ -116,11 +119,16 @@ describe("EnforcementAction", () => {
     open();
     fill();
     await press("Suspend");
-    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    // At the box and red, as a code that wasn't typed (BUG-050); the focus on the box reads it.
+    expect(fieldErrors()).toEqual([expect.stringMatching(text)]);
+    expect(codeField()).toBeInvalid();
+    expect(codeField()).toHaveAccessibleDescription(text);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(codeField()).toHaveValue("");
     expect(codeField()).toHaveFocus();
     expect(noteField()).toHaveValue(`  ${note} `);
     fireEvent.change(codeField(), { target: { value: "654321" } });
+    expect(fieldErrors()).toEqual([]);
     await press("Suspend");
     expect(api.buyGrant).toHaveBeenLastCalledWith("654321");
     expect(onDone).toHaveBeenCalledTimes(1);

@@ -96,7 +96,7 @@ void main() {
     expect(find.text('₹1,50,000'), findsOneWidget);
     expect(find.text('Confirmed 2 days ago'), findsOneWidget);
     expect(find.text('In stock · Confirmed 3 hours ago'), findsOneWidget);
-    expect(find.text('4.3 out of 5, StepNear reviews: 12'), findsOneWidget);
+    expect(find.text('4.3 out of 5, PeekNear reviews: 12'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -228,7 +228,7 @@ void main() {
     for (final notice in [
       'Near Jayanagar, from your search',
       'Showing results within 20 km — few matches nearby',
-      'StepNear currently covers Bengaluru.',
+      'PeekNear currently covers Bengaluru.',
       'Some nearby businesses may be missing.',
       'Did you mean Plumbing?',
     ]) {

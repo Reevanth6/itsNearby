@@ -45,7 +45,7 @@ bool _isSelected(WidgetTester tester, String label) =>
     tester.widget<ChoiceChip>(_chip(label)).selected;
 
 void main() {
-  testWidgets('the durations come from the server, 2 h preselected, never 24 h (AC-m2.1)', (
+  testWidgets('the durations come from the server, 4 h preselected (AC-m2.1, DEC-072)', (
     tester,
   ) async {
     final (:api, container: _) = await openStatus(
@@ -57,18 +57,21 @@ void main() {
 
     expect(find.text('Status for Indiranagar'), findsOneWidget);
     expect(find.text('For how long?'), findsOneWidget);
-    expect(_isSelected(tester, clock('2 hours – until 2:00 PM')), isTrue);
-    expect(_isSelected(tester, clock('1 hour – until 1:00 PM')), isFalse);
-    expect(_chip(clock('4 hours – until 4:00 PM')), findsOneWidget);
+    expect(_isSelected(tester, '4 hours'), isTrue);
+    expect(find.text(clock('4 hours – until 4:00 PM')), findsOneWidget);
+    expect(_isSelected(tester, '1 hour'), isFalse);
     expect(_chip(clock('Until closing (9:00 PM)')), findsOneWidget);
-    expect(find.byType(ChoiceChip), findsNWidgets(4), reason: 'no 24 h choice');
+    expect(find.byType(ChoiceChip), findsNWidgets(7), reason: 'six durations and closing');
 
-    await tester.tap(_chip(clock('4 hours – until 4:00 PM')));
+    await tester.tap(_chip('24 hours'));
+    await tester.pumpAndSettle();
+    expect(find.text(clock('24 hours – until 12:00 PM (tomorrow)')), findsOneWidget);
+    await tester.tap(_chip('2 hours'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Busy'));
     await tester.pumpAndSettle();
 
-    expect(api.requestsTo(liveStatusPath()).single.data, {'status': 'BUSY', 'durationHours': 4});
+    expect(api.requestsTo(liveStatusPath()).single.data, {'status': 'BUSY', 'durationHours': 2});
     expect(
       find.text(
         clock(
@@ -127,7 +130,7 @@ void main() {
         answers: {schedulePath(): (_) => scheduleJson(isOpenNow: false, untilClosingEndsAt: null)},
       );
 
-      expect(find.byType(ChoiceChip), findsNWidgets(3));
+      expect(find.byType(ChoiceChip), findsNWidgets(6));
       expect(
         find.text(
           "Your branch is closed now, so “Until closing” isn't available. Choose a duration.",
@@ -162,8 +165,29 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(_chip(clock('2 hours – until 2:00 PM')), findsOneWidget);
+      expect(_chip('4 hours'), findsOneWidget);
     });
+  });
+
+  testWidgets('every button is in view on a small phone, below the six lengths (BUG-041)', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await openStatus(tester);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(_chip('24 hours')).label,
+      clock('24 hours – until 12:00 PM (tomorrow)'),
+    );
+    semantics.dispose();
+    expect(
+      tester.getRect(find.widgetWithText(OutlinedButton, 'Unavailable')).bottom,
+      lessThan(640),
+    );
   });
 
   testWidgets('TalkBack reads the current line as one, and each button with its duration', (
@@ -180,11 +204,11 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel(clock('Busy. Set for 2 hours – until 2:00 PM. Current status')),
+      find.bySemanticsLabel(clock('Busy. Set for 4 hours – until 4:00 PM. Current status')),
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel(clock('Available. Set for 2 hours – until 2:00 PM')),
+      find.bySemanticsLabel(clock('Available. Set for 4 hours – until 4:00 PM')),
       findsOneWidget,
     );
     semantics.dispose();
@@ -250,7 +274,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text("Busy – 2 hours from when it's sent. Pending – will send when online"),
+      find.text("Busy – 4 hours from when it's sent. Pending – will send when online"),
       findsOneWidget,
     );
     expect(find.widgetWithText(OutlinedButton, 'Busy · Waiting to send'), findsOneWidget);

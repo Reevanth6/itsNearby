@@ -11,6 +11,9 @@ export type Locality = { id: string; name: string; centroid: Point; area: string
 /** LOC-01.7: the suburb or town nearest the visitor's IP location, never kept. */
 export type ApproximateArea = { locality: Locality; attribution: string | null };
 
+/** The suburb or town nearest to a fix outside Bengaluru, and about how far it is (ST-119). */
+export type ServedArea = { locality: Locality; distanceKm: number };
+
 /** SCR-MC-02 (LOC-01.4): a fix less accurate than this is shown as "Approximate location". */
 export const APPROXIMATE_FIX_METRES = 1_000;
 
@@ -59,6 +62,8 @@ export type Choice =
        * geocoding failed, so it is neither called outside nor saved (LOC-02.1).
        */
       isInServiceRegion: boolean | null;
+      /** Outside Bengaluru, when one is near enough; missing from a choice an older page kept. */
+      nearestServedArea?: ServedArea | null;
     })
   | (ChoiceBase & { source: "LOCALITY"; label: string })
   | (ChoiceBase & { source: "SAVED"; place: PlaceName });
@@ -113,6 +118,17 @@ export function activeOrigin(
  */
 export function needsApproximateArea(stored: StoredLocation): boolean {
   return stored.lastUsed === null;
+}
+
+/** A locality chosen by its name: in the picker, or as the served area nearest to a fix. */
+export function localityChoice(locality: Locality): Choice {
+  return {
+    source: "LOCALITY",
+    point: roundedPoint(locality.centroid),
+    localityId: locality.id,
+    label: locality.name,
+    chosenAt: new Date().toISOString(),
+  };
 }
 
 /** A saved place's or a fix's point says where the visitor is; a named area's is its centre. */
@@ -235,8 +251,9 @@ export function removePlace(id: string): void {
   update({ ...current, savedPlaces: current.savedPlaces.filter((place) => place.id !== id) });
 }
 
-/** Nothing chosen and no saved place: as on a browser never used before. */
+/** Nothing chosen and no saved place, as on a new browser; or, at a sign-out, the area alone. */
 export const forgetLocation = (): void => update(NOTHING);
+export const forgetArea = (): void => update({ ...NOTHING, savedPlaces: refresh().savedPlaces });
 
 function update(next: StoredLocation): void {
   stored = next;
@@ -320,7 +337,8 @@ function isChoice(value: unknown): value is Choice {
     case "CURRENT":
       return (
         typeof choice.isApproximate === "boolean" &&
-        (typeof choice.isInServiceRegion === "boolean" || choice.isInServiceRegion === null)
+        (typeof choice.isInServiceRegion === "boolean" || choice.isInServiceRegion === null) &&
+        isOptionalServedArea(choice.nearestServedArea)
       );
     case "LOCALITY":
       return typeof choice.label === "string";
@@ -357,6 +375,13 @@ export function isLocality(value: unknown): value is Locality {
     isPoint(locality.centroid) &&
     isOptionalText(locality.area)
   );
+}
+
+/** API-20.8's nearest area, as the API answers it; one of before ST-119 has no such field. */
+export function isOptionalServedArea(value: unknown): value is ServedArea | null | undefined {
+  if (value === undefined || value === null) return true;
+  const area = value as Record<string, unknown>;
+  return isLocality(area.locality) && Number.isFinite(area.distanceKm);
 }
 
 /** LOC-01.7: an approximate area with its credit, as the API answers it. */

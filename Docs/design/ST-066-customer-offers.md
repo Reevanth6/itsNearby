@@ -285,7 +285,7 @@ Architect, security, UX and product owner: each APPROVE WITH CHANGES, no blocker
 
 ## 13. Slice s3 as built (Android: the section, the list and the offer's page, 2026-12-27)
 
-Built before the pilot after all, in the StepNear look, from screens drawn first and approved (DEC-095). §5 holds, with
+Built before the pilot after all, in the PeekNear look, from screens drawn first and approved (DEC-095). §5 holds, with
 what came after it was written: rentals (ST-110 to ST-112), rooms in a PG (ST-114) and "Report wrong info" (ST-071).
 
 1. **The search card** names the shop, its area and the distance under the title, with the price at the end of the line;

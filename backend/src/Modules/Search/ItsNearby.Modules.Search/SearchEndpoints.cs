@@ -128,7 +128,7 @@ public static class SearchEndpoints
         Results.Ok(new SearchResponse(result.Query, result.Location, result.Results, result.NextCursor,
             services.Reader.StateOf(query), result.Meta, result.Notices));
 
-    private static IResult RefusalOf(HttpContext context, SearchError error)
+    internal static IResult RefusalOf(HttpContext context, SearchError error)
     {
         if (error.RetryAfterSeconds is { } retryAfterSeconds)
             context.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);

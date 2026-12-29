@@ -145,9 +145,9 @@ jobs:
       - name: Harness tests with coverage gate
         working-directory: perf
         run: npm run test:coverage
-      - name: k6 smoke (localities, categories, category-search, reverse-geocode, search)
+      - name: k6 smoke (localities, categories, category-search, reverse-geocode, search, discovery-home)
         env: { PERF_ENVIRONMENT: ci-github }
-        run: bash perf/run.sh localities categories category-search reverse-geocode search
+        run: bash perf/run.sh localities categories category-search reverse-geocode search discovery-home
       - name: Search-document load lock, two sessions against Postgres (ST-034)
         run: bash perf/load-lock-check.sh
       - name: Upload perf records

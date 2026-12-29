@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { newHistoryEntry } from "@/test/search-results";
 import {
   entryKeeping,
@@ -14,7 +14,10 @@ import {
 // search that has run, and a saved place's or a fix's point. How an arrival reads the mark is in
 // `results-history.arrival.test.ts`.
 
-beforeEach(() => newHistoryEntry());
+beforeEach(() => {
+  sessionStorage.clear();
+  newHistoryEntry();
+});
 
 describe("the mark of a search that has run", () => {
   it("is kept beside what the entry has, and leaves its point where it is", () => {
@@ -92,5 +95,61 @@ describe("a point kept with a history entry (DEC-026 item 7)", () => {
     expect(entryKeeping({ lat: 12.91234, lon: 77.63849 })).toEqual({
       itsnearbyOrigin: { lat: 12.912, lon: 77.638 },
     });
+  });
+});
+
+// LOC-01.8: Back can't be taken from a browser's next user, but the last one's places can.
+describe("a point kept before a sign-out", () => {
+  const point = { lat: 12.912, lon: 77.638 };
+  /** The module as a page loads it: what it remembers by itself is gone, the tab's storage isn't. */
+  async function loaded() {
+    vi.resetModules();
+    return import("./search-arrival");
+  }
+
+  it("is read no more, after a reload too, and one kept since is", async () => {
+    const page = await loaded();
+    page.keepPoint(point);
+    const before: unknown = window.history.state;
+
+    page.forgetKeptPoints();
+    expect(page.keptPoint()).toBeNull();
+    expect(page.keptEntryState()).toEqual({});
+    page.keepPoint(point);
+    expect(page.keptPoint()).toEqual(point);
+    const since: unknown = window.history.state;
+
+    const reloaded = await loaded();
+    expect(reloaded.keptPoint()).toEqual(point);
+    window.history.replaceState(before, "");
+    expect(reloaded.keptPoint()).toBeNull();
+    reloaded.forgetKeptPoints();
+    window.history.replaceState(since, "");
+    expect(reloaded.keptPoint()).toBeNull();
+  });
+
+  it("isn't read where the tab's storage is blocked, while the page lives", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const page = await loaded();
+    page.keepPoint(point);
+    expect(page.keptPoint()).toEqual(point);
+
+    page.forgetKeptPoints();
+
+    expect(page.keptPoint()).toBeNull();
+  });
+
+  it("isn't misread when the storage holds something else", async () => {
+    sessionStorage.setItem("itsnearby.signOuts", "many");
+    const page = await loaded();
+
+    page.keepPoint(point);
+
+    expect(page.keptPoint()).toEqual(point);
   });
 });

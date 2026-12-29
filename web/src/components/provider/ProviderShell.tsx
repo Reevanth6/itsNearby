@@ -2,24 +2,24 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { MyBusiness, ProviderBusiness } from "@/lib/provider-api";
 import { OfferNoticeProvider, useOfferNotice } from "./catalog/offer-notice";
 import { ConfirmSheet } from "./ConfirmSheet";
-import { branchesPath } from "./paths";
+import { branchesPath, PROVIDER_HOME_PATH } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
-import { HomeLogo, LanguageSwitch, LoadingState, PlainHeader } from "./ProviderParts";
+import { HeaderEnd, HomeLogo, LoadingState, PlainHeader } from "./ProviderParts";
 import { ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
 import { isSuspended, SuspendedNotice } from "./suspension";
 import { BusinessContext, useShellReads } from "./useProviderBusiness";
 
 // The frame of a business's pages (ST-053 slice b; design §12 "Shell", §17.3): a skip link; a
-// header with the business switcher, the role badge and the language switch; the business menu;
-// and the page. The business id lives only in the URL (AC-b2). A branch's page has its own
-// switcher (slice c1); "View public listing" comes with slice c2. The `provider` class gives every
-// control a 48 px target (U12).
+// header with the business switcher, the role badge, the language switch and the account; the
+// business menu; and the page. The business id lives only in the URL (AC-b2). A branch's page has
+// its own switcher (slice c1); "View public listing" comes with slice c2. The `provider` class
+// gives every control a 48 px target (U12).
 
 const MAIN_ID = "provider-main";
 
@@ -76,9 +76,12 @@ export function ProviderShell({
   const { business } = reads;
   if (business === null) {
     return (
-      <main id={MAIN_ID} className="provider">
-        <LoadingState onRetry={reads.reload} />
-      </main>
+      <>
+        <PlainHeader />
+        <main id={MAIN_ID} className="provider">
+          <LoadingState onRetry={reads.reload} />
+        </main>
+      </>
     );
   }
   if (business.status !== "found") {
@@ -123,10 +126,11 @@ function Header({
   businesses: MyBusiness[];
 }) {
   const { locale } = useProviderLocale();
+  const leave = useGuardedLeave();
   const role = ROLE_ORDER.find((name) => business.roles.includes(name));
   return (
     <header className="provider-header">
-      <HomeLogo />
+      <HomeLogo onClick={leave.onLink(PROVIDER_HOME_PATH)} />
       <Switcher business={business} businesses={businesses} />
       {role !== undefined && (
         <p className="provider-role">
@@ -135,7 +139,8 @@ function Header({
           })}
         </p>
       )}
-      <LanguageSwitch />
+      <HeaderEnd askFirst={(end) => leave.ask(end, "wp.offer.leave.signOutBody")} />
+      {leave.sheet}
     </header>
   );
 }
@@ -200,26 +205,34 @@ function useGuardedLeave() {
   const { locale } = useProviderLocale();
   const router = useRouter();
   const { isUnsaved, setUnsaved } = useOfferNotice();
-  const [leavingTo, setLeavingTo] = useState<string | null>(null);
-  const go = (href: string) => (isUnsaved ? setLeavingTo(href) : router.push(href));
-  const sheet = leavingTo !== null && (
+  const [waiting, setWaiting] = useState<{ leave: () => void; body: ProviderCopyKey } | null>(null);
+  const ask = (leave: () => void, body: ProviderCopyKey = "wp.offer.leave.body") =>
+    isUnsaved ? setWaiting({ leave, body }) : leave();
+  const go = (href: string) => ask(() => router.push(href));
+  /** For a link: it goes by itself while there is nothing to ask. */
+  const onLink = (href: string) => (event: MouseEvent) => {
+    if (!isUnsaved) return;
+    event.preventDefault();
+    go(href);
+  };
+  const sheet = waiting !== null && (
     <ConfirmSheet
       isOpen
       title={tp(locale, "wp.offer.leave.title")}
-      description={tp(locale, "wp.offer.leave.body")}
+      description={tp(locale, waiting.body)}
       keepLabel={tp(locale, "wp.offer.leave.keep")}
       confirmLabel={tp(locale, "wp.offer.leave.confirm")}
       canConfirm
       isSending={false}
-      onKeep={() => setLeavingTo(null)}
+      onKeep={() => setWaiting(null)}
       onConfirm={() => {
         setUnsaved(false);
-        setLeavingTo(null);
-        router.push(leavingTo);
+        setWaiting(null);
+        waiting.leave();
       }}
     />
   );
-  return { isUnsaved, go, sheet };
+  return { ask, go, onLink, sheet };
 }
 
 /** The business menu; its links go through `useGuardedLeave`. */
@@ -239,11 +252,7 @@ function BusinessMenu({ businessId, pathname }: { businessId: string; pathname: 
             <Link
               href={item.href}
               aria-current={item.href === pathname ? "page" : undefined}
-              onClick={(event) => {
-                if (!leave.isUnsaved) return;
-                event.preventDefault();
-                leave.go(item.href);
-              }}
+              onClick={leave.onLink(item.href)}
             >
               {item.label}
             </Link>

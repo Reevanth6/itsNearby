@@ -96,7 +96,11 @@ export function SearchResults({ locale, category, startSuggestions }: ResultsPro
         formId={SEARCH_FORM_ID}
         action={`/${locale}/search`}
         defaultValue={state.q}
-        onSearch={(text) => search(withNewQuery(state, text))}
+        onSearch={(text, queryPlace) =>
+          queryPlace === null
+            ? search(withNewQuery(state, text))
+            : actions.searchTypedWithoutPlace(text, visitor.origin ?? NO_ORIGIN)
+        }
         showRecentSearches={!hasSearch}
       >
         <div className="search-tools">

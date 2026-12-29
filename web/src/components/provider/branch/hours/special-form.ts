@@ -1,4 +1,5 @@
 import { CLOSED, type NewSpecialHours, type SpecialHoursRow } from "@/lib/branch-hours-api";
+import type { ProviderCopyKey } from "@/lib/copy-provider";
 
 // Holidays and special hours (ST-053 slice d; design §36.3; AC-d6, AC-d7; UX N4, N10, q12). The
 // checks mirror the API's SpecialHoursRules: a rule changed in one must be changed in the other.
@@ -23,7 +24,7 @@ export type SpecialValues = {
 };
 
 export type SpecialField = "dateFrom" | "dateTo" | "opensAt" | "closesAt" | "note";
-export type SpecialProblems = Partial<Record<SpecialField, string>>;
+export type SpecialProblems = Partial<Record<SpecialField, ProviderCopyKey>>;
 
 export const emptySpecial = (kind: string): SpecialValues => ({
   dateFrom: "",

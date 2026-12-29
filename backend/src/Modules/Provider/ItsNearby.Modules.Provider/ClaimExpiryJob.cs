@@ -6,12 +6,12 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// SM-02: claims that time closes, hourly (ARC-04.8). An information request unanswered for InfoRequestDays (14,
-/// PROVISIONAL): it is dated by its status history row, as <c>updated_at</c> can't date it (the DB-00.14 trigger moves
-/// it on any change to the claim, such as joining a conflict group). And a claim never sent in, DraftDays (90,
-/// PROVISIONAL, DEC-099) after it was started, once that day is over in India: its page names the day, not the hour.
-/// Its note goes at once, and its papers with the next daily retention. At most BatchSize claims of each per run,
-/// skipping any a claimant is answering or sending in.
+/// SM-02: claims that time closes, hourly (ARC-04.8), each once its last day is over in India, as its page names the
+/// day (<see cref="ClaimLastDay"/>). An information request unanswered for InfoRequestDays (14, PROVISIONAL), dated by
+/// its status history row, as <c>updated_at</c> can't date it (the DB-00.14 trigger moves it on any change to the
+/// claim, such as joining a conflict group). And a claim never sent in, DraftDays (90, PROVISIONAL, DEC-099) after it
+/// was started: its note goes at once, and its papers with the next daily retention. At most BatchSize claims of each
+/// per run, skipping any a claimant is answering or sending in.
 /// </summary>
 public sealed class ClaimExpiryJob(IIdGenerator ids, ClaimReviewOptions review, IAuditLog audit) : IJobHandler
 {
@@ -24,23 +24,20 @@ public sealed class ClaimExpiryJob(IIdGenerator ids, ClaimReviewOptions review, 
 
     public string JobType => JobTypeName;
 
-    // The windows are read on the database clock, as the appeal window is (ClaimAppeals.IsAppealableSql).
     public async Task HandleAsync(JobExecution job, CancellationToken ct)
     {
-        await ExpireAsync(job, new Expiry("""
+        await ExpireAsync(job, new Expiry($"""
             SELECT claim.id, claim.business_id AS businessId FROM provider.claims claim
             WHERE claim.status = 'INFO_REQUESTED'
               AND (SELECT max(history.occurred_at) FROM provider.claim_status_history history
                    WHERE history.claim_id = claim.id AND history.to_status = 'INFO_REQUESTED')
-                  < now() - make_interval(days => @days)
+                  < {ClaimLastDay.OverSinceSql}
             ORDER BY claim.id LIMIT @batchSize
             FOR UPDATE OF claim SKIP LOCKED
             """, review.InfoRequestDays, ClaimStatuses.InfoRequested, NoResponseReason), ct);
-        await ExpireAsync(job, new Expiry("""
+        await ExpireAsync(job, new Expiry($"""
             SELECT claim.id, claim.business_id AS businessId FROM provider.claims claim
-            WHERE claim.status = 'DRAFT'
-              AND claim.created_at < (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata')
-                                      - make_interval(days => @days)) AT TIME ZONE 'Asia/Kolkata'
+            WHERE claim.status = 'DRAFT' AND claim.created_at < {ClaimLastDay.OverSinceSql}
             ORDER BY claim.created_at, claim.id LIMIT @batchSize
             FOR UPDATE OF claim SKIP LOCKED
             """, review.DraftDays, ClaimStatuses.Draft, NotSentReason), ct);
@@ -57,21 +54,14 @@ public sealed class ClaimExpiryJob(IIdGenerator ids, ClaimReviewOptions review, 
         // TODO(R0, ST-053): tell the claimant the claim expired, through the outbox, once notifications exist.
         foreach (var (claimId, businessId) in expired)
         {
-            // A claim never sent in has no words but its note, and nobody will read it: it goes here (DEC-099).
-            await job.Connection.ExecuteAsync(new CommandDefinition("""
-                UPDATE provider.claims
-                SET status = 'EXPIRED', note = CASE WHEN @isNeverSent THEN NULL ELSE note END,
-                    words_deleted_at = CASE WHEN @isNeverSent THEN now() ELSE words_deleted_at END
-                WHERE id = @claimId;
+            await job.Connection.ExecuteAsync(new CommandDefinition($"""
+                UPDATE provider.claims SET status = 'EXPIRED', {ClaimRetention.ForgetUnsentSql} WHERE id = @claimId;
                 INSERT INTO provider.claim_status_history (id, claim_id, from_status, to_status, reason_code)
                 VALUES (@historyId, @claimId, @From, 'EXPIRED', @Reason);
                 UPDATE provider.verification_cases SET status = 'CLOSED', updated_at = now(), version = version + 1
                 WHERE claim_id = @claimId;
-                """, new
-            {
-                claimId, historyId = ids.NewId(), expiry.From, expiry.Reason,
-                isNeverSent = expiry.From == ClaimStatuses.Draft
-            }, job.Transaction, cancellationToken: ct));
+                """, new { claimId, historyId = ids.NewId(), expiry.From, expiry.Reason }, job.Transaction,
+                cancellationToken: ct));
             // ARC-05.1: no person moved it; a scheduled run has no correlation id, so the job is the cause.
             await audit.WriteAsync(job.Connection, job.Transaction, new AuditEntry(AuditActions.ClaimExpired,
                 AuditCategories.Ownership, AuditTargets.Claim, claimId, AuditActor.System,

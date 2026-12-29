@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../api_problem.dart';
 import '../clock.dart';
 import '../error_reporting.dart';
 import '../session.dart';
@@ -20,12 +21,16 @@ const recentSearchesShown = 5;
 
 const _historyPath = '/v1/me/search-history';
 const _storageVersion = 1;
+const _notFoundStatus = 404;
 
 class RecentSearch {
-  const RecentSearch({required this.text, required this.searchedAt});
+  const RecentSearch({required this.text, required this.searchedAt, this.id});
 
   final String text;
   final DateTime searchedAt;
+
+  /// The account's record of it (API-30.7); null for one kept on this phone.
+  final String? id;
 }
 
 /// Where a guest's recent searches are kept on this phone.
@@ -154,6 +159,25 @@ class RecentSearchesNotifier extends AsyncNotifier<List<RecentSearch>> {
     _keep(const []);
   }
 
+  /// Removes one (SCR-MC-03): from the account when it is there (API-30.7), else from this phone.
+  /// An [ApiProblem] when the account's can't be removed; the list then stays as it was.
+  Future<void> remove(RecentSearch removed) async {
+    final id = removed.id;
+    if (id == null) return _keep(_without(removed));
+    try {
+      await ref.read(sessionProvider.notifier).sendSignedIn('DELETE', '$_historyPath/$id');
+    } on ApiProblem catch (problem) {
+      // Gone already, removed on another device.
+      if (problem.status != _notFoundStatus) rethrow;
+    }
+    state = AsyncData(_without(removed));
+  }
+
+  /// The list as it is now, which may have changed while the account's was being removed.
+  List<RecentSearch> _without(RecentSearch removed) => [
+    ...?state.value?.where((recent) => recent.id != removed.id || recent.text != removed.text),
+  ];
+
   Future<List<RecentSearch>> _readGuestSearches() async {
     try {
       return decodeRecentSearches(await ref.read(recentSearchStoreProvider).read());
@@ -180,6 +204,7 @@ class RecentSearchesNotifier extends AsyncNotifier<List<RecentSearch>> {
       RecentSearch(
         text: (item as Map<String, dynamic>)['queryText'] as String,
         searchedAt: DateTime.parse(item['searchedAt'] as String),
+        id: item['id'] as String,
       ),
   ];
 

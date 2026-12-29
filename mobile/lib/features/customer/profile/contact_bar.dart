@@ -7,10 +7,10 @@ import '../../../core/look/brand_colors.dart';
 import '../../../core/profile/contact_actions.dart';
 import '../../../core/profile/contact_links.dart';
 import '../../../core/profile/public_branch.dart';
+import '../../../core/profile/shop_title.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'contact_layout.dart';
 import 'contact_runner.dart';
-import 'profile_view.dart';
 
 /// The profile's contact buttons (SCR-MC-07, design ST-043 §4), or null when it has none: a
 /// permanently closed business (DEC-034), or a signed-in answer with no well-formed phone or point.
@@ -25,7 +25,7 @@ Widget? contactBarOf(BuildContext context, WidgetRef ref, PublicBranch branch) {
       ? _signedInButtons(context, ref, strings, branch)
       : _guestButtons(context, ref, strings, branch);
   if (buttons.isEmpty) return null;
-  final name = namesOf(branch, strings.localeName).name;
+  final name = shopTitleOf(branch, strings.localeName).full;
   final colors = BrandColors.of(context);
   return Material(
     color: colors.card,

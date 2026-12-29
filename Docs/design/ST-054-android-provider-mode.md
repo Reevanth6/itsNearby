@@ -11,7 +11,7 @@ phone, an offline queue).
   - API-40.1 the caller's businesses, API-40.6b `GET /v1/provider/businesses/{id}/branches`, API-40.7 the provider
     branch read (hours, special hours from today, live status);
   - API-40.10 weekly hours (If-Match, full replace), API-40.11 special hours (add, delete), API-40.12 live status
-    (1, 2, 4 h from `Provider:LiveStatus:DurationsHours`, or `until: "CLOSING"`; set and expiry computed in SQL);
+    (1, 2, 4, 8, 12, 24 h since DEC-072, or `Provider:LiveStatus:DurationsHours`, or `until: "CLOSING"`; set and expiry computed in SQL);
   - API-40.15 operational status (owner only);
   - ST-050's claim API (API-40.18–40.23) and evidence upload (API-60.1);
   - `GET /v1/provider/branches/{id}/public-preview` (the public profile's builder).

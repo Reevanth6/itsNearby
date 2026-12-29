@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FieldError } from "@/components/FieldError";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { apiLength } from "./offer-texts";
@@ -60,11 +61,7 @@ function Under({ frame }: { frame: FieldFrame }) {
           {frame.hint}
         </span>
       )}
-      {frame.problem !== null && (
-        <span id={`${frame.id}-error`} className="offer-problem">
-          {frame.problem}
-        </span>
-      )}
+      <FieldError id={`${frame.id}-error`}>{frame.problem}</FieldError>
     </>
   );
 }

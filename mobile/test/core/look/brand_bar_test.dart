@@ -40,7 +40,7 @@ void main() {
   ) async {
     await pumpPage(tester, const Scaffold(appBar: BrandBar()));
     expect(logoFile(tester), 'assets/brand/logo.png');
-    expect(find.bySemanticsLabel('StepNear'), findsOneWidget);
+    expect(find.bySemanticsLabel('PeekNear'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await pumpPage(tester, const Scaffold(appBar: BrandBar()), brightness: Brightness.dark);

@@ -200,7 +200,7 @@ export function contactProblems(values: ContactValues, locale: Locale): Problems
   const numbers = values.phones.map(phoneNumberOf);
   numbers.forEach((number, index) => {
     if (values.phones[index].trim() === "")
-      problems[phoneField(index)] = tp(locale, "wp.error.required");
+      problems[phoneField(index)] = tp(locale, "wp.contacts.error.phoneMissing");
     else if (number === null) problems[phoneField(index)] = tp(locale, "wp.contacts.error.phone");
     else if (numbers.indexOf(number) < index)
       problems[phoneField(index)] = tp(locale, "wp.contacts.error.phoneTwice");

@@ -19,7 +19,7 @@ void main() {
     expect(find.text('Changes stay private until verification is approved.'), findsNothing);
     expect(find.text('Status for Indiranagar'), findsOneWidget);
     expect(find.text('No status set. Customers see only your hours.'), findsOneWidget);
-    expect(find.text(clock('2 hours – until 2:00 PM')), findsOneWidget);
+    expect(find.text(clock('4 hours – until 4:00 PM')), findsOneWidget);
     expect(find.text('Needs your attention (0)'), findsOneWidget);
     expect(find.text('Nothing needs your attention.'), findsOneWidget);
     // The list builds lazily; drag it, as the ListView lesson says.
@@ -89,6 +89,33 @@ void main() {
     await tester.tap(find.text('Indiranagar: not ready to publish – 1 item missing'));
     await tester.pumpAndSettle();
     expect(opened, ['$webBaseUrl/provider/b/business-1']);
+    semantics.dispose();
+  });
+
+  testWidgets('a shop placed by its typed address is confirmed on its web page (ST-119)', (
+    tester,
+  ) async {
+    const row =
+        "Indiranagar: confirm your shop location. Tap once when you're at the shop, so distances "
+        'are exact';
+    final semantics = tester.ensureSemantics();
+    final opened = mockUrlLauncher();
+    await openToday(
+      tester,
+      answers: {
+        branchesPath(): (_) => {
+          'items': [branchJson(isLocationApproximate: true)],
+        },
+      },
+    );
+
+    expect(find.text('Needs your attention (1)'), findsOneWidget);
+    await tester.ensureVisible(find.text(row));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('$row. Opens in your browser'), findsOneWidget);
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(opened, ['$webBaseUrl/provider/b/business-1/branches/branch-1#branch-location']);
     semantics.dispose();
   });
 

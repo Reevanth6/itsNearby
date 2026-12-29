@@ -43,8 +43,8 @@ which every write moves. One SQL expression, `ClaimRetention.KeepUntilSql`, give
 gauges and the data file:
 
 - `closed_at` + 1095 days for APPROVED and REVOKED, + 365 for REJECTED, WITHDRAWN and EXPIRED;
-- `closed_at` itself for a claim **closed because it was never sent in**: EXPIRED, `submitted_at IS NULL`, and no verification
-  case. All three, so a row put in by hand can't lose its papers at once;
+- `closed_at` itself for a claim **closed before it was ever sent in**: EXPIRED or WITHDRAWN (DEC-100), `submitted_at IS NULL`, and
+  no verification case. All three, so a row put in by hand can't lose its papers at once;
 - NULL for an open claim.
 
 ## 4. Closing a claim that was never sent in
@@ -134,10 +134,9 @@ No path waits for something the job holds while holding something the job waits 
 
 ## 9. Open
 
-- **For the owner:** a claim withdrawn before it was sent in, by the person or because they delete their account. DEC-035 says
-  1 year, and §3 keeps to that. Security agrees with deleting at once: staff can't open such a file, and otherwise withdrawing
-  keeps for a year what forgetting deletes after 90 days. If the owner agrees, §3's third case takes WITHDRAWN too, the
-  withdrawal clears the note as §4 does, and the withdrawal's sheet says so.
+- **Decided since (DEC-100, 2026-12-27):** a claim withdrawn before it was sent in, by the person or because they delete their account,
+  loses its note as it is withdrawn and its papers with the next daily run. DEC-035's year holds for one that was sent in.
+  `ClaimRetention.ForgetUnsentSql` is in every UPDATE that can close a DRAFT, and the withdrawal's sheet says what goes.
 - **For the lawyer (L-07):** no hold for one claim under a court order or a dispute (stop-gap in the runbook: raise the setting);
   whether the DPDP Rules' one-year minimum of May 2027 touches the shorter times; the claim's own record has no end.
 - Backups keep deleted words until they are overwritten (ST-084), as for every deletion.
@@ -170,6 +169,6 @@ pages in both languages, with an older API too.
 | A-9, S-4: stopping the audit copy undoes ST-052 S-14 | `noteId`, §2 |
 | A-10: rows missing in the table of races | §8 |
 | S-6: other texts say how long | §7 |
-| S-7: a withdrawn draft against DEC-035 | 1 year until the owner answers, §9 |
+| S-7: a withdrawn draft against DEC-035 | Asked: DEC-100, §9 |
 | S-11 to S-14 | §10, §9 |
 | The code's security review, C-1 to C-12 | `Docs/security/reviews/ST-116.md` |

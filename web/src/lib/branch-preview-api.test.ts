@@ -61,7 +61,7 @@ describe("the preview read", () => {
         contacts: [{ kind: "PHONE", value: "+919876543210", isPrimary: true }],
         hours: aPublicBody().hours,
         liveStatus: aPublicBody().liveStatus,
-        operationalStatus: "OPERATIONAL",
+        operationalStatus: "ACTIVE",
       },
     });
   });

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { currentFix, FixError, type Fix } from "@/lib/geolocation";
 import { t, type Locale } from "@/lib/i18n";
-import type { Choice, Point } from "@/lib/location";
+import type { Choice, Point, ServedArea } from "@/lib/location";
 import { reverseGeocode } from "@/lib/location-api";
 
 type FixState = "idle" | "locating" | "denied" | "failed";
@@ -57,6 +57,7 @@ export function CurrentLocation({ locale, onChoose, onUnavailable }: CurrentLoca
       localityId: region.localityId,
       isApproximate: fix.isApproximate,
       isInServiceRegion: region.isInServiceRegion,
+      nearestServedArea: region.nearestServedArea,
       chosenAt: new Date().toISOString(),
     });
   }
@@ -74,7 +75,11 @@ export function CurrentLocation({ locale, onChoose, onUnavailable }: CurrentLoca
   );
 }
 
-type Region = { localityId: string | null; isInServiceRegion: boolean | null };
+type Region = {
+  localityId: string | null;
+  isInServiceRegion: boolean | null;
+  nearestServedArea: ServedArea | null;
+};
 
 /**
  * LOC-01.6: whether the fix is inside Bengaluru. If that can't be told, the fix is still used,
@@ -85,6 +90,6 @@ async function regionOf(point: Point, locale: Locale): Promise<Region> {
     return await reverseGeocode(point, locale);
   } catch (error) {
     console.warn("Reverse geocoding failed", error);
-    return { localityId: null, isInServiceRegion: null };
+    return { localityId: null, isInServiceRegion: null, nearestServedArea: null };
   }
 }

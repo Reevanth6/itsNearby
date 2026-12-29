@@ -5,6 +5,7 @@ import '../../../core/look/brand_colors.dart';
 import '../../../core/look/info_card.dart';
 import '../../../core/look/state_label.dart';
 import '../../../core/profile/public_branch.dart';
+import '../../../core/profile/shop_title.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../offers/profile_offers.dart';
 import '../report/report_link.dart';
@@ -27,14 +28,14 @@ class ProfileView extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final localeName = strings.localeName;
     final theme = Theme.of(context);
-    final names = namesOf(branch, localeName);
+    final shop = shopTitleOf(branch, localeName);
     final description = branch.description;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        PageTitle(names.name),
-        if (names.businessName != names.name) Text(names.businessName),
+        PageTitle(shop.title),
+        if (shop.branchLine case final branchLine?) Text(branchLine),
         if (branch.categories.isNotEmpty)
           Text(
             branch.categories.map((category) => categoryName(category, localeName)).join(' · '),
@@ -104,15 +105,6 @@ class _OpenNow extends StatelessWidget {
     );
   }
 }
-
-/// The branch's and the business's names in the app's language (UX-I18N-03): Kannada when given.
-({String name, String businessName}) namesOf(PublicBranch branch, String localeName) =>
-    localeName == 'kn'
-    ? (
-        name: branch.nameKn ?? branch.name,
-        businessName: branch.businessNameKn ?? branch.businessName,
-      )
-    : (name: branch.name, businessName: branch.businessName);
 
 /// A category's name in the app's language.
 String categoryName(ProfileCategory category, String localeName) =>

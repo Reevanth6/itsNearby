@@ -185,6 +185,9 @@ InputDecorationThemeData _inputTheme(BrandColors colors, TextTheme text) {
     focusedErrorBorder: edge(colors.bad, 2),
     hintStyle: text.bodyLarge?.copyWith(color: colors.mutedInk),
     helperStyle: text.bodySmall,
+    // Flutter cuts a hint at one line unless told (BUG-060). The longest, at twice the text size on
+    // a small phone, takes about six.
+    helperMaxLines: 10,
     errorStyle: text.bodySmall?.copyWith(color: colors.bad),
   );
 }

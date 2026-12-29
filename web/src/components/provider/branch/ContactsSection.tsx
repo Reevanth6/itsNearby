@@ -33,11 +33,12 @@ export function ContactsSection(props: SectionProps) {
     section: "contacts",
     saved: contactValuesOf(props.branch),
     isSame: isSameContacts,
+    problemsOf: (typed) => contactProblems(typed, locale),
     onSaved: (answer) => props.amend({ contacts: answer.contacts, version: answer.version }),
   });
   const { values } = section;
   const save = () => {
-    if (!section.check(contactProblems(values, locale))) return;
+    if (!section.check()) return;
     const contacts = contactsOf(values);
     void section.send((guard) => setContacts(props.current(), contacts, guard));
   };
@@ -170,7 +171,7 @@ function WhatsAppChoice(props: PartProps & { describedBy: string | undefined }) 
   const { locale } = useProviderLocale();
   const id = useId();
   return (
-    <div>
+    <div className="field">
       <label htmlFor={id}>{tp(locale, "wp.contacts.whatsApp")}</label>
       <select
         id={id}

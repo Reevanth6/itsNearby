@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { LocalitySearch } from "@/components/location/LocalitySearch";
 import { RADIUS, setServiceAreas, type ServiceAreasAnswer } from "@/lib/branch-settings-api";
 import type { ProviderBranch } from "@/lib/branches-api";
@@ -44,6 +44,7 @@ export function ServiceAreaSection(props: SectionProps) {
     section: "area",
     saved: areaValuesOf(branch, locale),
     isSame: isSameArea,
+    problemsOf: (values) => areaProblems(values, branch, locale),
     onSaved: (answer) => {
       setIsTrimmed(answer.isTrimmed);
       props.amend({ serviceAreas: answer.areas, version: answer.version });
@@ -61,7 +62,7 @@ export function ServiceAreaSection(props: SectionProps) {
   };
   const save = () => {
     setIsTrimmed(false);
-    if (!section.check(areaProblems(section.values, branch, locale))) return;
+    if (!section.check()) return;
     if (hasDrawnArea(branch)) setIsConfirming(true);
     else void send();
   };
@@ -155,8 +156,7 @@ function LocalityList(props: {
 }) {
   const { locale } = useProviderLocale();
   const search = useRef<HTMLInputElement>(null);
-  const errorId = `${useId()}-error`;
-  const { localities, problem } = props;
+  const { localities } = props;
   const add = (choice: Choice) => {
     const locality = areaLocalityOf(choice);
     if (locality === null || localities.some((chosen) => chosen.id === locality.id)) return;
@@ -185,13 +185,7 @@ function LocalityList(props: {
           })}
         </ul>
       )}
-      <LocalitySearch
-        ref={search}
-        locale={locale}
-        errorId={problem === undefined ? undefined : errorId}
-        onChoose={add}
-      />
-      {problem !== undefined && <p id={errorId}>{problem}</p>}
+      <LocalitySearch ref={search} locale={locale} problem={props.problem} onChoose={add} />
     </fieldset>
   );
 }

@@ -18,8 +18,8 @@ export function absoluteUrl(path: string): string {
 
 /**
  * The canonical link of `/{locale}{path}` and its hreflang alternates: en-IN, kn-IN while Kannada
- * is offered (ST-096), and x-default (English). `path` is the page below the locale, without a
- * query.
+ * is offered (ST-096), and x-default (English). `path` is the page below the locale, with
+ * a query only when that names another page, as a category's "?page=2" does.
  */
 export function pageAlternates(locale: Locale, path: string): NonNullable<Metadata["alternates"]> {
   return {
