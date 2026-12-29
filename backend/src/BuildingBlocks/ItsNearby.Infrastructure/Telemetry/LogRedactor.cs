@@ -41,7 +41,7 @@ public static partial class LogRedactor
             result = CoordinatePairRegex().Replace(result, RoundPair);
             result = NamedCoordinateRegex().Replace(result, RoundNamed);
         }
-        if (digitCount >= PhoneDigits) result = PhoneRegex().Replace(result, MaskPhone);
+        if (digitCount >= PhoneDigits) result = MaskPhones(result);
         return result;
     }
 
@@ -151,6 +151,22 @@ public static partial class LogRedactor
     }
 
     /// <summary>
+    /// Every phone masked in the text around the ids. An id is mostly digits and hyphens, so about 1 in 30 held ten
+    /// that read as a mobile number (BUG-077). Each piece is masked by itself: a phone beside an id still goes.
+    /// </summary>
+    private static string MaskPhones(string text)
+    {
+        var masked = new StringBuilder(text.Length);
+        var pieceStart = 0;
+        foreach (Match id in IdRegex().Matches(text))
+        {
+            masked.Append(PhoneRegex().Replace(text[pieceStart..id.Index], MaskPhone)).Append(id.Value);
+            pieceStart = id.Index + id.Length;
+        }
+        return masked.Append(PhoneRegex().Replace(text[pieceStart..], MaskPhone)).ToString();
+    }
+
+    /// <summary>
     /// Ten national digits, after up to 4 more (the regex finds them in any script). With a prefix of 91, 0091 or 0
     /// the whole number is masked, landlines too; otherwise only a mobile's ten (first digit 6–9) are, and the digits
     /// before them stay, so a 10-digit count, a timestamp or a longer id keeps its value.
@@ -185,6 +201,10 @@ public static partial class LogRedactor
     // \d is any script's digit (Kannada, Devanagari, full-width); separators are spaces and hyphens.
     [GeneratedRegex(@"(?<!\d)(?:[+＋]\s?)?(?:\d[\s-]?){0,4}\d(?:[\s-]?\d){9}(?!\d)")]
     private static partial Regex PhoneRegex();
+
+    // An id in its whole shape (8-4-4-4-12) and nothing longer: a run of digits that only looks like one is masked.
+    [GeneratedRegex("(?<![0-9A-Za-z])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Za-z])")]
+    private static partial Regex IdRegex();
 
     [GeneratedRegex(@"[^\s@＠<>""',;:()\[\]]+[@＠](?<domain>[^\s@＠<>""',;:()\[\]]+\.[^\s@＠<>""',;:()\[\]]{2,})")]
     private static partial Regex EmailRegex();

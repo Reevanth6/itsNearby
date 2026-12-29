@@ -2719,6 +2719,9 @@ Remove a story's section once its items are done.
   recorded spans. The start refuses a marker the patterns would change and a `SearchText` holding the marker
   (S-26). The added cost is below a timing's noise: 4.9 µs bare against 4.6 µs watched per 152-character text with
   digits, 1,000,000 calls, Release (a throwaway timing test).
+- **An id goes through the phone mask whole (BUG-077, 2026-12-29),** in one shape only: 8-4-4-4-12 hexadecimal characters with hyphens, as
+  `Guid.ToString()` writes it. An id written without hyphens (`N`), or one that touches another letter or digit, may still be broken: about
+  1 in 30 of random ids holds ten digits that read as a mobile number. So write ids into messages in the usual shape.
 - **Canary answers (S-22, S-23, 2026-12-18).** A profile must name the branch (its `id`) and a search answer must
   hold an object naming it (`branchId`), or the surface errs ("branch not in answer"): a renamed field or a search
   text that no longer finds the branch shows as errors and pages P2, never as clean runs. Suggestions never name a
