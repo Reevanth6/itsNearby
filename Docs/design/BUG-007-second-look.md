@@ -110,6 +110,13 @@ Only a first page that found nothing pays, with one or two more searches inside 
 towards a ring, so it may look further. The `search` scenario has a shop search ("ಸೀರೆ ಅಂಗಡಿ") and none that looks again; those have a
 scenario of their own, `search-second-look`, whose worst case reads the whole ladder to 50 km in all three searches.
 
+**Measured** (2026-12-30, local, 40,000 documents): `search` p95 91.3 ms, against 91.0 and 93.5 ms on main (e026b605), with no errors
+and no fallbacks. `search-second-look`, whose every query looks again, p95 132.1 ms; its slowest kind (a shop search) 147.3 ms.
+
+**Relevance** (corpus 2e4841dce384, 268 queries): 95.9 % before (2e66a5ec), 97.8 % with the first version (883e4c96), 99.3 % as merged
+(349a3456), nDCG@10 0.765, 0.781 and 0.787. The two that fail failed before: er-033 (BUG-010, a Kannada word form) and eh-064 ("hs1200" puts
+its regulator first).
+
 ## 5. Tests
 
 - Corpus, before the code: general typos and unknown words that aren't rows of 0030, name + shop, a shop search in a sparse area, and the

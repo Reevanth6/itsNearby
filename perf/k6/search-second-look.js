@@ -2,6 +2,7 @@
 // Docs/design/BUG-007-second-look.md section 4): up to two more searches on the same connection and inside the same
 // time limit. The queries are in lib/search-queries.js.
 // Search target: p95 ≤ 500 ms (NFR-01; value in perf/gate.json).
+import { sleep } from "k6";
 import http from "k6/http";
 import { optionsFor } from "./lib/profiles.js";
 import { lookedAgainAsExpected } from "./lib/search-answer.js";
@@ -20,16 +21,20 @@ export const options = optionsFor(
 );
 
 // The first searches of an API just started can take longer to count than their 200 ms, and then nothing is searched
-// again (07 SR-7), so each query has a few tries.
+// again (07 SR-7), so each query has a few tries, a second apart.
 const maxTries = 5;
+const secondsBetweenTries = 1;
 
 function checkThatItLooksAgain(query) {
   let response;
   for (let tries = 0; tries < maxTries; tries++) {
     response = http.get(searchUrlOf(baseUrl, query, cityOrigins[0]));
     if (lookedAgainAsExpected(query, response)) return;
+    sleep(secondsBetweenTries);
   }
-  throw new Error(`"${query.q}" didn't look again as expected: ${response.status} ${response.body}`);
+  throw new Error(
+    `"${query.q}" didn't look again as expected in ${maxTries} tries: ${response.status} ${response.body}`,
+  );
 }
 
 /**
