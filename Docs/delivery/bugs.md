@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 1 | 37 |
+| S3 minor | 9 | 2 | 37 |
 | S4 cosmetic | 9 | 0 | 10 |
 
 ## Lifecycle
@@ -45,7 +45,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
-| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | FIXED | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-070-renewal` | web `e2e/leaving-page.spec.ts`, `lib/left-renewal.test.ts`, `lib/auth.test.ts` | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -257,7 +257,7 @@ Severity: S4        Status: NEW        Story: ST-024, ST-088
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out
 
-Severity: S3        Status: NEW        Story: ST-013
+Severity: S3        Status: FIXED        Story: ST-013
 
 - **IDs violated:** ID-01 (a session lasts until it ends or is ended), API-10.4
 - **Role / client:** anybody signed in / web
@@ -270,6 +270,11 @@ Severity: S3        Status: NEW        Story: ST-013
 - **For the fix:** `keepalive` on the renewal, so its answer is taken when the page has gone, or a few seconds in which the API takes the
   token just used. The second loosens a protection: security-privacy decides.
 - **Found:** 2026-12-28, while testing BUG-063
+- **Fix:** on the web only. The renewal is sent with `keepalive`, so the browser takes the new cookie after the page is left. The
+  page also notes that a renewal began; the next page waits for its answer, 3 seconds from that moment at the most, before it
+  uses the cookie. The API still takes each token once, with no grace (DEC-098 item 1).
+- **Still possible:** in a browser that ignores `keepalive` (Firefox before 133), and when the answer takes longer than 3 seconds
+  or is lost on the way.
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
 

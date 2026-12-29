@@ -123,6 +123,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "locks");
 });
@@ -429,6 +430,8 @@ describe("access token and refresh (API-10.4, DEC-009)", () => {
     expect(requestAt(1).url).toBe(`${API}/v1/auth/token/refresh`);
     expect(requestAt(1).init.credentials).toBe("include");
     expect(bodyAt(1)).toEqual({}); // no token in the body: the cookie carries it
+    // The new cookie is taken though the page is left.
+    expect(requestAt(1).init.keepalive).toBe(true);
   });
 
   it("sends one refresh for overlapping callers in a tab", async () => {
@@ -543,6 +546,28 @@ describe("restoring the session on page load", () => {
 
     expect(auth.getSession().status).toBe("signed-in");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the answer to the page before, left while renewing (BUG-070)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    localStorage.setItem("itsnearby.signedIn", "1");
+    // The page is gone before its answer comes.
+    fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
+    void auth.restoreSession();
+    await vi.advanceTimersByTimeAsync(100);
+    vi.resetModules();
+    auth = await import("./auth");
+    fetchMock.mockResolvedValueOnce(json(200, signedInBody("access-2")));
+
+    const restoring = auth.restoreSession();
+    await vi.advanceTimersByTimeAsync(2_800);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(auth.getSession().status).toBe("unknown");
+
+    await vi.advanceTimersByTimeAsync(200);
+    await restoring;
+    expect(auth.getSession().status).toBe("signed-in");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("does nothing when the session is already known", async () => {
