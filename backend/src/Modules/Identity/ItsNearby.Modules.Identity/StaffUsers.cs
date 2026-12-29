@@ -88,8 +88,15 @@ public sealed class StaffUserReader(IStaffQueries staff, IUserBusinesses busines
     private async Task<AccountLockDto?> LockOfAsync(DbScope scope, StaffUserSummary person, CancellationToken ct) =>
         person.Status != UserStatus.Locked
             ? null
-            : (await audits.LatestAsync(scope.Connection, scope.Transaction, AuditActions.UserLocked, [person.Id],
-                ct)).Select(reason => new AccountLockDto(reason.ReasonCode, reason.Note, reason.At)).FirstOrDefault();
+            : await LatestLockAsync(scope, person.Id, ct);
+
+    /// <summary>The staff's reason for the latest lock; null when none was recorded.</summary>
+    public async Task<string?> LockReasonAsync(DbScope scope, Guid userId, CancellationToken ct) =>
+        (await LatestLockAsync(scope, userId, ct))?.ReasonCode;
+
+    private async Task<AccountLockDto?> LatestLockAsync(DbScope scope, Guid userId, CancellationToken ct) =>
+        (await audits.LatestAsync(scope.Connection, scope.Transaction, AuditActions.UserLocked, [userId], ct))
+        .Select(reason => new AccountLockDto(reason.ReasonCode, reason.Note, reason.At)).FirstOrDefault();
 
     /// <summary>
     /// The verified businesses whose approved claim is this person's and that nobody owns, and this person never did:
@@ -209,7 +216,11 @@ public sealed class StaffUserWriter(StaffUserDependencies dependencies, StaffUse
             change.UserId, ActorOf(caller), recorders.Actors.CurrentCorrelationId())
         {
             ReasonCode = change.Request.ReasonCode, ReasonText = change.Request.Note!.Trim(),
-            Diff = new { from = change.Move.From, to = change.Move.To, count = ended }
+            Diff = new
+            {
+                from = change.Move.From, to = change.Move.To, count = ended,
+                proofs = change.Request.Proofs?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            }
         }, ct);
     }
 
