@@ -59,6 +59,13 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
     }
 
     /// <summary>
+    /// The place <see cref="Interpret"/> would search from, or null: its first step alone, for the suggestions, which
+    /// ask at every keystroke. The steps left out take a third to a half of the whole reading's time (ST-119).
+    /// </summary>
+    public static InterpretedLocation? PlaceIn(string raw, QueryVocabulary vocabulary, SearchQueryOptions options) =>
+        TakePlace(QueryScan.Of(QueryText.Normalize(raw), vocabulary, options), choice: null).Applied;
+
+    /// <summary>
     /// SRCH-03.1: a place at or above the threshold becomes the origin and its words, markers included, leave the
     /// keywords. Below it but above the suggestion threshold it is only offered ("Did you mean Whitefield?") and its
     /// words stay keywords, so nothing the user typed is lost (SRCH-03.2). The visitor may take the offered place,

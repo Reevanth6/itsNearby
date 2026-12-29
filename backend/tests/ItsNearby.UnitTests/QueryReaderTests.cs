@@ -50,6 +50,39 @@ public sealed class QueryReaderTests : IDisposable
     }
 
     [Theory]
+    [InlineData("plumber near whitefield", true)]
+    [InlineData("ವೈಟ್ಫೀಲ್ಡ್ ನಲ್ಲಿ ರಿಪೇರಿ", true)]
+    [InlineData("havells koramangla 12", false)] // only offered, so a search of it doesn't start there
+    [InlineData("ceiling fan", false)]
+    [InlineData("?!", false)]
+    public void The_place_alone_is_the_one_a_search_of_the_words_starts_from(string raw, bool isPlaceNamed) // SRCH-03.1
+    {
+        var reader = new QueryReader(new SearchQueryOptions(), new SearchMetrics(metrics.Factory), logger);
+
+        var place = reader.PlaceIn(raw, TestVocabulary.Prepared);
+
+        Assert.Equal(reader.Read(raw, TestVocabulary.Prepared).Location, place);
+        Assert.Equal(isPlaceNamed, place is not null);
+    }
+
+    [Fact]
+    public void Suggestions_go_on_without_a_place_that_cannot_be_read()
+    {
+        var reader = new QueryReader(new SearchQueryOptions(), new SearchMetrics(metrics.Factory), logger)
+        {
+            FindPlace = (raw, _, _) => throw new InvalidOperationException($"cannot read {raw}")
+        };
+
+        Assert.Null(reader.PlaceIn("near whitefield 9876543210", TestVocabulary.Prepared));
+
+        Assert.Equal(1, metrics.Sum(SearchMetrics.InterpretationFailures));
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal((LogLevel.Error, false), (entry.Level, entry.HasException));
+        Assert.Contains("System.InvalidOperationException", entry.Message);
+        Assert.DoesNotContain("9876543210", entry.Message);
+    }
+
+    [Theory]
     [InlineData("plumber near whitefield", "plumber whitefield")]
     [InlineData("ನಲ್ಲಿ ರಿಪೇರಿ ಹತ್ತಿರ", "ನಲ್ಲಿ ರಿಪೇರಿ")]
     [InlineData("fan fan", "fan")]
