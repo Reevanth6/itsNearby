@@ -1,5 +1,6 @@
 import type { FieldProblem } from "@/lib/api-problem";
 import type { RegularHours } from "@/lib/branch-hours-api";
+import type { FieldProblems } from "@/lib/field-problems";
 
 // The weekly grid's drafts and checks (ST-053 slice d; design §36.2; AC-d1 to AC-d5, UX M6). The
 // checks mirror the API's BranchHoursRules: a rule changed in one must be changed in the other.
@@ -26,9 +27,16 @@ export type RangeProblem =
   | { code: "overlap"; with: { dayOfWeek: number; range: Range } };
 
 /** Problems by day (0–6) and range index, as "day:range". */
-export type WeekProblems = Record<string, RangeProblem>;
+export type WeekProblems = FieldProblems<RangeProblem>;
 
 export const problemKey = (day: number, range: number) => `${day}:${range}`;
+
+/** The range a problem's key names, and its day's mode, to tell whether it was edited since. */
+export function rangeAt(week: WeekDraft, key: string): string {
+  const [day, range] = key.split(":").map(Number);
+  const { mode, ranges } = week[day!]!;
+  return JSON.stringify([mode, ranges[range!]]);
+}
 
 export const emptyRange = (): Range => ({ opensAt: "", closesAt: "" });
 

@@ -39,7 +39,7 @@ w07-50-shop-signed-in | Open the shop's page again. | The same, signed in: the h
 
 == Reporting wrong information
 w07-51-report-shop-form | On the shop's page press "Report wrong info". | "What is wrong?": the phone number, the address, the opening hours, it has closed for good, this may be a fraud, something else. |
-w07-52-report-nothing-chosen | Open a product, press "Report wrong info", and press "Send report" with nothing chosen. | "Choose what is wrong." For an item the choices are the price, it isn't sold here, a fraud, something else. | UX-04
+w07-52-report-nothing-chosen | Open a product, press "Report wrong info", and press "Send report" with nothing chosen. | "Choose what is wrong." in red under the choices. For an item they are the price, it isn't sold here, a fraud, something else. |
 w07-53-report-price | Choose "The price" and type what it should be. | "The shop is told what is wrong, and never who said it." |
 w07-54-report-sent | Press "Send report". | "Thank you. We asked the shop to check the price. If it doesn't answer in 3 days, our team looks at it." |
 

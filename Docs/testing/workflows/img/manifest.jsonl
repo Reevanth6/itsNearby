@@ -11,7 +11,7 @@
 {"id":"w01-11-terms","person":"visitor","note":"The Terms of Use","url":"/en/legal/terms","at":"2026-12-28T16:28:33.387Z"}
 {"id":"w01-12-grievance-officer","person":"visitor","note":"The Grievance Officer's page","url":"/en/legal/grievance-officer","at":"2026-12-28T16:28:35.301Z"}
 {"id":"w01-13-grievance-form","person":"visitor","note":"The grievance form","url":"/en/grievance","at":"2026-12-28T16:28:37.793Z"}
-{"id":"w01-14-grievance-errors","person":"visitor","note":"Send with nothing filled in","url":"/en/grievance","at":"2026-12-28T16:28:39.819Z"}
+{"id":"w01-14-grievance-errors","person":"visitor","note":"Send with nothing filled in","url":"/en/grievance","at":"2026-12-28T22:03:09.708Z"}
 {"id":"w01-15-grievance-sent","person":"visitor","note":"The ticket number after sending","url":"/en/grievance","at":"2026-12-28T16:56:37.102Z"}
 {"id":"w01-16-grievance-status","person":"visitor","note":"Checking the ticket","url":"/en/grievance","at":"2026-12-28T16:56:40.185Z"}
 {"id":"w01-17-not-found","person":"visitor","note":"A page that doesn't exist","url":"/en/no-such-page","at":"2026-12-28T16:28:46.605Z"}
@@ -19,10 +19,10 @@
 {"id":"w01-19-outside-bengaluru","person":"traveller","note":"Outside Bengaluru: the nearest area that is served","url":"/en","at":"2026-12-28T23:10:57.442Z"}
 {"id":"w01-20-nearest-served","person":"traveller","note":"\"Search near …\" pressed: that area is on the chip","url":"/en","at":"2026-12-28T23:10:59.169Z"}
 {"id":"w02-01-sign-in","person":"ravi","note":"The sign-in page: mobile number, the two ticks, Send code","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T16:28:53.893Z"}
-{"id":"w02-02-sign-in-empty","person":"ravi","note":"Send code with nothing filled in","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T16:28:55.122Z"}
-{"id":"w02-03-sign-in-refused","person":"ravi","note":"A number that isn't a mobile number, and no 18+ tick","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T16:28:56.409Z"}
+{"id":"w02-02-sign-in-empty","person":"ravi","note":"Send code with nothing filled in","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T22:03:31.262Z"}
+{"id":"w02-03-sign-in-refused","person":"ravi","note":"A number that isn't a mobile number, and no 18+ tick","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T22:03:32.872Z"}
 {"id":"w02-04-code","person":"ravi","note":"The code step: where it was sent, Resend with its countdown, Change number","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T16:28:58.081Z"}
-{"id":"w02-05-code-wrong","person":"ravi","note":"A wrong code says how many attempts are left","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T16:28:59.539Z"}
+{"id":"w02-05-code-wrong","person":"ravi","note":"A wrong code says how many attempts are left","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T22:28:52.834Z"}
 {"id":"w02-06-no-business","person":"ravi","note":"Signed in, with no business yet","url":"/provider","at":"2026-12-28T16:29:02.343Z"}
 {"id":"w02-10-find-empty","person":"ravi","note":"Step 1 of 3: search for the business first","url":"/provider/onboarding","at":"2026-12-28T16:29:04.484Z"}
 {"id":"w02-11-find-none","person":"ravi","note":"Nothing found: the owner can add it","url":"/provider/onboarding","at":"2026-12-28T16:29:05.903Z"}
@@ -31,8 +31,8 @@
 {"id":"w02-14-relationship-empty","person":"ravi","note":"Step 3 of 3: the relationship to the business","url":"/provider/onboarding?step=relationship","at":"2026-12-28T16:29:13.906Z"}
 {"id":"w02-15-relationship-filled","person":"ravi","note":"Step 3 filled in","url":"/provider/onboarding?step=relationship","at":"2026-12-28T16:29:15.198Z"}
 {"id":"w02-20-claim-new","person":"ravi","note":"The claim page: what is still needed, the documents, Submit and Withdraw","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:29:18.137Z"}
-{"id":"w02-21-claim-too-early","person":"ravi","note":"Submit before the documents are there: the two missing items","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:29:20.534Z"}
-{"id":"w02-22-claim-one-file","person":"ravi","note":"One document added","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:29:31.209Z"}
+{"id":"w02-21-claim-too-early","person":"ravi","note":"Submit before the documents are there: the two missing items","url":"/provider/claims/01a2beae-82b2-7aa6-87eb-b8c236f58526","at":"2026-12-28T22:04:03.654Z"}
+{"id":"w02-22-claim-one-file","person":"ravi","note":"One document added","url":"/provider/claims/01a2beae-82b2-7aa6-87eb-b8c236f58526","at":"2026-12-28T22:04:13.751Z"}
 {"id":"w02-23-claim-two-files","person":"ravi","note":"The shop photo added: nothing is missing now","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:29:36.972Z"}
 {"id":"w02-24-claim-withdraw-asks","person":"ravi","note":"Withdraw before submitting: what is deleted, and that it can't be undone","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:29:38.270Z"}
 {"id":"w02-25-claim-submitted","person":"ravi","note":"Submitted: waiting for review, usually within 3 working days","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:29:39.804Z"}
@@ -49,18 +49,18 @@
 {"id":"w03-10-queue","person":"kavya","note":"The verification queue: four claims, oldest due first","url":"/admin/verification","at":"2026-12-28T16:30:52.480Z"}
 {"id":"w03-11-queue-mine-empty","person":"kavya","note":"\"Taken by: Mine\" before any case is taken","url":"/admin/verification","at":"2026-12-28T16:30:54.549Z"}
 {"id":"w03-12-console-home","person":"kavya","note":"The console's home for staff","url":"/admin","at":"2026-12-28T16:30:56.600Z"}
-{"id":"w03-20-case","person":"kavya","note":"A case: the claim, the claimant, risk signals, evidence, history","url":"/admin/verification/01a2bd7c-6f31-7f21-89b8-820b6fbfa289","at":"2026-12-28T16:31:01.523Z"}
-{"id":"w03-21-case-file-opened","person":"kavya","note":"After Open file","url":"/admin/verification/01a2bd7c-6f31-7f21-89b8-820b6fbfa289","at":"2026-12-28T16:31:21.362Z"}
+{"id":"w03-20-case","person":"kavya","note":"A case: the claim, the claimant, risk signals, evidence, history","url":"/admin/verification/01a2beae-d871-73dd-aab9-070eefa59f05","at":"2026-12-28T22:05:32.055Z"}
+{"id":"w03-21-case-file-opened","person":"kavya","note":"After Open file","url":"/admin/verification/01a2beae-d871-73dd-aab9-070eefa59f05","at":"2026-12-28T22:05:52.323Z"}
 {"id":"w03-22-case-taken","person":"kavya","note":"The case taken: the decision form appears","url":"/admin/verification/01a2bd7c-6f31-7f21-89b8-820b6fbfa289","at":"2026-12-28T16:31:24.428Z"}
-{"id":"w03-23-decision-no-reason","person":"kavya","note":"Record decision without a reason","url":"/admin/verification/01a2bd7c-6f31-7f21-89b8-820b6fbfa289","at":"2026-12-28T16:31:27.445Z"}
-{"id":"w03-24-decision-approve","person":"kavya","note":"Approve, with a reason, a note to the claimant and the evidence marked","url":"/admin/verification/01a2bd7c-6f31-7f21-89b8-820b6fbfa289","at":"2026-12-28T16:31:30.084Z"}
+{"id":"w03-23-decision-no-reason","person":"kavya","note":"Record decision without a reason","url":"/admin/verification/01a2beae-d871-73dd-aab9-070eefa59f05","at":"2026-12-28T22:05:59.876Z"}
+{"id":"w03-24-decision-approve","person":"kavya","note":"Approve, with a reason, a note to the claimant and the evidence marked","url":"/admin/verification/01a2beae-d871-73dd-aab9-070eefa59f05","at":"2026-12-28T22:06:03.202Z"}
 {"id":"w03-25-case-approved","person":"kavya","note":"Decided: approved","url":"/admin/verification/01a2bd7c-6f31-7f21-89b8-820b6fbfa289","at":"2026-12-28T16:31:32.934Z"}
-{"id":"w03-30-decision-ask","person":"kavya","note":"Ask for more information: its own reasons, and the note is required","url":"/admin/verification/01a2bd7c-a2be-78dc-8706-5bbfd41fb506","at":"2026-12-28T16:31:37.330Z"}
-{"id":"w03-31-case-asked","person":"kavya","note":"Decided: waiting for the claimant's reply","url":"/admin/verification/01a2bd7c-a2be-78dc-8706-5bbfd41fb506","at":"2026-12-28T16:31:40.670Z"}
-{"id":"w03-40-decision-reject","person":"kavya","note":"Reject: its reasons and the note to the claimant","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:31:46.361Z"}
+{"id":"w03-30-decision-ask","person":"kavya","note":"Ask for more information: its own reasons, and the note is required","url":"/admin/verification/01a2beaf-0a16-7525-b346-cd5240c9ab6b","at":"2026-12-28T22:06:12.406Z"}
+{"id":"w03-31-case-asked","person":"kavya","note":"Decided: waiting for the claimant's reply","url":"/admin/verification/01a2beaf-0a16-7525-b346-cd5240c9ab6b","at":"2026-12-28T22:06:16.844Z"}
+{"id":"w03-40-decision-reject","person":"kavya","note":"Reject: its reasons and the note to the claimant","url":"/admin/verification/01a2beaf-37d8-7976-8580-3494a9ac94b0","at":"2026-12-28T22:06:23.409Z"}
 {"id":"w03-41-case-rejected","person":"kavya","note":"Decided: rejected","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:31:49.279Z"}
-{"id":"w03-50-escalate-empty","person":"kavya","note":"Escalate with nothing chosen","url":"/admin/verification/01a2bd7d-025d-7f4e-a779-7eb226efc210","at":"2026-12-28T16:31:53.764Z"}
-{"id":"w03-51-escalate-filled","person":"kavya","note":"Escalate: a reason and an internal note","url":"/admin/verification/01a2bd7d-025d-7f4e-a779-7eb226efc210","at":"2026-12-28T16:31:56.159Z"}
+{"id":"w03-50-escalate-empty","person":"kavya","note":"Escalate with nothing chosen","url":"/admin/verification/01a2beaf-5803-7099-90f5-50234b25af0a","at":"2026-12-28T22:06:31.431Z"}
+{"id":"w03-51-escalate-filled","person":"kavya","note":"Escalate: a reason and an internal note","url":"/admin/verification/01a2beaf-5803-7099-90f5-50234b25af0a","at":"2026-12-28T22:06:34.306Z"}
 {"id":"w03-52-case-escalated","person":"kavya","note":"After escalating: the case is in the High risk queue","url":"/admin/verification/01a2bd7d-025d-7f4e-a779-7eb226efc210","at":"2026-12-28T16:31:59.871Z"}
 {"id":"w03-53-queue-after","person":"kavya","note":"The queue after four decisions","url":"/admin/verification","at":"2026-12-28T16:32:02.642Z"}
 {"id":"w04-01-overview-approved","person":"ravi","note":"Approved: verified, but customers can't find the business without a branch","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:32:11.459Z"}
@@ -68,12 +68,12 @@
 {"id":"w04-03-business-profile","person":"ravi","note":"Business profile: name, description, website, categories, open or closed","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/profile","at":"2026-12-28T16:32:16.840Z"}
 {"id":"w04-04-branches-none","person":"ravi","note":"Branches: none yet","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches","at":"2026-12-28T16:32:18.963Z"}
 {"id":"w04-10-branch-form","person":"ravi","note":"Add branch: name, how customers reach you, address, area, pincode, location","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:21.720Z"}
-{"id":"w04-11-branch-form-errors","person":"ravi","note":"Add branch with nothing filled in","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:24.583Z"}
-{"id":"w04-12-branch-form-service","person":"ravi","note":"\"Service at the customer's place\" changes the form","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:27.231Z"}
-{"id":"w04-13-branch-area","person":"ravi","note":"Typing the area lists the matches","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:30.333Z"}
-{"id":"w04-14-branch-located","person":"ravi","note":"\"I'm at my shop now\" takes the phone's location","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:34.601Z"}
+{"id":"w04-11-branch-form-errors","person":"ravi","note":"Add branch with nothing filled in","url":"/provider/b/01a2beae-73d1-7238-9348-732def47e70b/branches/new","at":"2026-12-28T22:07:11.348Z"}
+{"id":"w04-12-branch-form-service","person":"ravi","note":"\"Service at the customer's place\" changes the form","url":"/provider/b/01a2bed3-9bd3-7009-b9b9-7014d96f3a70/branches/new","at":"2026-12-28T22:47:41.014Z"}
+{"id":"w04-13-branch-area","person":"ravi","note":"Typing the area lists the matches","url":"/provider/b/01a2beae-73d1-7238-9348-732def47e70b/branches/new","at":"2026-12-28T22:07:18.142Z"}
+{"id":"w04-14-branch-located","person":"ravi","note":"\"I'm at my shop now\" takes the phone's location","url":"/provider/b/01a2beae-73d1-7238-9348-732def47e70b/branches/new","at":"2026-12-28T22:07:22.137Z"}
 {"id":"w04-15-branch-page","person":"ravi","note":"The branch's page: name, type, location, contacts, before you publish, preview","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:32:38.963Z"}
-{"id":"w04-20-contacts-refused","person":"ravi","note":"A phone number that is too short","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:32:43.698Z"}
+{"id":"w04-20-contacts-refused","person":"ravi","note":"A phone number that is too short","url":"/provider/b/01a2beae-73d1-7238-9348-732def47e70b/branches/01a2beb1-a3a8-7cb0-8217-d62345855f5f","at":"2026-12-28T22:07:32.236Z"}
 {"id":"w04-21-publish-too-early","person":"ravi","note":"Publish while staff still check the location","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:32:48.143Z"}
 {"id":"w04-30-hours-empty","person":"ravi","note":"Hours and holidays: every day starts as Closed","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/hours","at":"2026-12-28T16:32:50.664Z"}
 {"id":"w04-31-hours-filled","person":"ravi","note":"Monday's times copied to all days, Sunday closed","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/hours","at":"2026-12-28T16:32:54.448Z"}
@@ -82,21 +82,21 @@
 {"id":"w04-41-claim-reply","person":"meena","note":"A new file added and the reply written","url":"/provider/claims/01a2bd7c-93a3-7605-a33e-6f104ea5526a","at":"2026-12-28T16:33:13.892Z"}
 {"id":"w04-42-claim-replied","person":"meena","note":"The reply sent: the claim waits for review again","url":"/provider/claims/01a2bd7c-93a3-7605-a33e-6f104ea5526a","at":"2026-12-28T16:33:16.038Z"}
 {"id":"w04-50-claim-refused","person":"imran","note":"Refused: the reason, the note and the appeal","url":"/provider/claims/01a2bd7c-b49b-791d-9762-6ee3cf3063fc","at":"2026-12-28T16:33:20.938Z"}
-{"id":"w04-51-appeal-too-short","person":"imran","note":"An appeal under 20 characters","url":"/provider/claims/01a2bd7c-b49b-791d-9762-6ee3cf3063fc","at":"2026-12-28T16:33:25.550Z"}
+{"id":"w04-51-appeal-too-short","person":"imran","note":"An appeal under 20 characters","url":"/provider/claims/01a2beaf-1d0f-71d2-ab9a-1391996ac7cb","at":"2026-12-28T22:08:16.462Z"}
 {"id":"w04-52-appeal-sent","person":"imran","note":"The appeal sent","url":"/provider/claims/01a2bd7c-b49b-791d-9762-6ee3cf3063fc","at":"2026-12-28T16:33:27.154Z"}
 {"id":"w05-01-branches-queue","person":"kavya","note":"Branches to check: shop locations and phone changes","url":"/admin/branches","at":"2026-12-28T16:33:35.612Z"}
 {"id":"w05-02-location-case","person":"kavya","note":"A location to check: current and proposed, the source, a map link, the decision","url":"/admin/branches/locations/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:33:38.151Z"}
 {"id":"w05-03-location-confirm","person":"kavya","note":"Save decision asks for a second press: Confirm","url":"/admin/branches/locations/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:33:40.423Z"}
 {"id":"w05-04-location-accepted","person":"kavya","note":"The location accepted","url":"/admin/branches/locations/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:33:43.931Z"}
-{"id":"w05-10-case-with-reply","person":"kavya","note":"The case again, with the owner's reply and the new file","url":"/admin/verification/01a2bd7c-a2be-78dc-8706-5bbfd41fb506","at":"2026-12-28T16:33:48.023Z"}
+{"id":"w05-10-case-with-reply","person":"kavya","note":"The case again, with the owner's reply and the new file","url":"/admin/verification/01a2beaf-0a16-7525-b346-cd5240c9ab6b","at":"2026-12-28T22:08:40.877Z"}
 {"id":"w05-11-case-reply-approved","person":"kavya","note":"Approved after the reply","url":"/admin/verification/01a2bd7c-a2be-78dc-8706-5bbfd41fb506","at":"2026-12-28T16:33:50.544Z"}
 {"id":"w05-20-queue-appeal","person":"kavya","note":"The queue now: an appeal and a high-risk case","url":"/admin/verification","at":"2026-12-28T16:33:53.309Z"}
 {"id":"w05-21-appeal-own-decision","person":"kavya","note":"An appeal of this moderator's own decision","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:33:56.848Z"}
 {"id":"w05-30-escalated-case","person":"arjun","note":"The escalated case for a platform admin, with the moderator's internal note","url":"/admin/verification/01a2bd7d-025d-7f4e-a779-7eb226efc210","at":"2026-12-28T16:34:10.935Z"}
 {"id":"w05-31-escalated-approved","person":"arjun","note":"The escalated case approved","url":"/admin/verification/01a2bd7d-025d-7f4e-a779-7eb226efc210","at":"2026-12-28T16:34:14.065Z"}
-{"id":"w05-40-appeal-case","person":"arjun","note":"The appeal: the owner's reason, the first decision, and the decision form","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:34:18.488Z"}
-{"id":"w05-41-appeal-uphold","person":"arjun","note":"Uphold the appeal: the claim is reviewed again","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:34:22.423Z"}
-{"id":"w05-42-appeal-upheld","person":"arjun","note":"After upholding: what the case shows","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:34:26.682Z"}
+{"id":"w05-40-appeal-case","person":"arjun","note":"The appeal: the owner's reason, the first decision, and the decision form","url":"/admin/verification/01a2beaf-37d8-7976-8580-3494a9ac94b0","at":"2026-12-28T22:09:11.959Z"}
+{"id":"w05-41-appeal-uphold","person":"arjun","note":"Uphold the appeal: the claim is reviewed again","url":"/admin/verification/01a2beaf-37d8-7976-8580-3494a9ac94b0","at":"2026-12-28T22:09:16.653Z"}
+{"id":"w05-42-appeal-upheld","person":"arjun","note":"After upholding: what the case shows","url":"/admin/verification/01a2beaf-37d8-7976-8580-3494a9ac94b0","at":"2026-12-28T22:09:21.041Z"}
 {"id":"w05-43-appeal-approved","person":"arjun","note":"Approved on the second review","url":"/admin/verification/01a2bd7c-d615-71fa-aab5-8f810cace134","at":"2026-12-28T16:34:30.599Z"}
 {"id":"w05-44-queue-empty","person":"arjun","note":"The queue with nothing left to decide","url":"/admin/verification","at":"2026-12-28T16:34:33.500Z"}
 {"id":"w06-01-branches-draft","person":"ravi","note":"Branches: one draft","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches","at":"2026-12-28T16:34:40.666Z"}
@@ -111,7 +111,7 @@
 {"id":"w06-20-catalog-empty","person":"ravi","note":"Products and services: none yet","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog","at":"2026-12-28T16:35:11.956Z"}
 {"id":"w06-21-offer-category","person":"ravi","note":"Add a product or service: the category comes first","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog/new","at":"2026-12-28T16:35:14.363Z"}
 {"id":"w06-22-offer-form","person":"ravi","note":"The form for a product: price, stock, name, description, brand and model","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog/new","at":"2026-12-28T16:35:18.069Z"}
-{"id":"w06-23-offer-form-errors","person":"ravi","note":"Save and publish with nothing filled in","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog/new","at":"2026-12-28T16:35:23.069Z"}
+{"id":"w06-23-offer-form-errors","person":"ravi","note":"Save and publish with nothing filled in","url":"/provider/b/01a2beae-73d1-7238-9348-732def47e70b/branches/01a2beb1-a3a8-7cb0-8217-d62345855f5f/catalog/new","at":"2026-12-28T22:10:22.218Z"}
 {"id":"w06-24-offer-form-filled","person":"ravi","note":"A fixed-price product filled in","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog/new","at":"2026-12-28T16:35:27.694Z"}
 {"id":"w06-25-catalog-one","person":"ravi","note":"Published: the list, with the price and stock each confirmed just now","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog","at":"2026-12-28T16:35:31.156Z"}
 {"id":"w06-30-offer-starting-price","person":"ravi","note":"A starting price with a unit: from ₹18 per metre","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog/new","at":"2026-12-28T16:35:37.924Z"}
@@ -173,7 +173,7 @@
 {"id":"w07-43-signed-in-results","person":"asha","note":"Signed in: the same results, now with Call and Directions","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:40:29.940Z"}
 {"id":"w07-50-shop-signed-in","person":"asha","note":"The shop's page signed in: Call with the number, WhatsApp, Directions","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:40:33.855Z"}
 {"id":"w07-51-report-shop-form","person":"asha","note":"Report wrong info about a shop: what can be wrong","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b/report","at":"2026-12-28T16:40:35.676Z"}
-{"id":"w07-52-report-nothing-chosen","person":"asha","note":"Send report with nothing chosen","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b/o/havells-pacer-ceiling-fan-1200-mm-01a2bd81-c5ff-719d-abb1-a811e240d312/report","at":"2026-12-28T16:40:38.960Z"}
+{"id":"w07-52-report-nothing-chosen","person":"asha","note":"Send report with nothing chosen","url":"/en/b/sri-balaji-electricals-ef47e70b-01a2beb1-a3a8-7cb0-8217-d62345855f5f/o/havells-pacer-ceiling-fan-1200-mm-01a2beb4-73db-73bf-87d1-2b2670aced50/report","at":"2026-12-28T22:15:35.388Z"}
 {"id":"w07-53-report-price","person":"asha","note":"A report about an item: the price, and what it should be","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b/o/havells-pacer-ceiling-fan-1200-mm-01a2bd81-c5ff-719d-abb1-a811e240d312/report","at":"2026-12-28T16:40:40.562Z"}
 {"id":"w07-54-report-sent","person":"asha","note":"After sending: the shop is asked first, and staff after 3 days","url":"/en/b/sri-balaji-electricals-ebdcef97-01a2bd7f-2064-7df2-b330-74b0c720c84b/o/havells-pacer-ceiling-fan-1200-mm-01a2bd81-c5ff-719d-abb1-a811e240d312/report","at":"2026-12-28T16:40:42.448Z"}
 {"id":"w07-60-account-menu","person":"asha","note":"The Account menu","url":"/en","at":"2026-12-28T21:48:01.761Z"}
@@ -188,27 +188,27 @@
 {"id":"w08-03-grievances-queue","person":"arjun","note":"Grievances","url":"/admin/grievances","at":"2026-12-28T16:56:45.432Z"}
 {"id":"w08-04-names-queue","person":"arjun","note":"Names to check","url":"/admin/business-renames","at":"2026-12-28T16:41:27.716Z"}
 {"id":"w08-05-branches-queue","person":"arjun","note":"Branches to check, with nothing waiting","url":"/admin/branches","at":"2026-12-28T16:41:30.937Z"}
-{"id":"w08-06-businesses","person":"arjun","note":"Find a business","url":"/admin/businesses","at":"2026-12-28T16:41:33.955Z"}
-{"id":"w08-07-people","person":"arjun","note":"Find a person","url":"/admin/users","at":"2026-12-28T16:41:36.702Z"}
+{"id":"w08-06-businesses","person":"arjun","note":"Find a business","url":"/admin/businesses","at":"2026-12-28T22:16:23.954Z"}
+{"id":"w08-07-people","person":"arjun","note":"Find a person","url":"/admin/users","at":"2026-12-28T22:16:27.010Z"}
 {"id":"w08-08-searches","person":"arjun","note":"Searches that found nothing","url":"/admin/zero-results","at":"2026-12-28T16:41:39.803Z"}
 {"id":"w08-10-grievance-case","person":"arjun","note":"A grievance ticket","url":"/admin/grievances/01a2bd95-1a60-7fa4-ab4f-2a7ad2347d4d","at":"2026-12-28T16:56:48.634Z"}
 {"id":"w08-20-rename-case","person":"arjun","note":"A new name to check","url":"/admin/business-renames/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:41:47.187Z"}
-{"id":"w08-30-business-found","person":"arjun","note":"Find a business: the matches","url":"/admin/businesses","at":"2026-12-28T16:41:51.165Z"}
-{"id":"w08-31-business-page","person":"arjun","note":"A business for staff","url":"/admin/businesses/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:41:54.163Z"}
-{"id":"w08-40-person-found","person":"arjun","note":"Find a person by the whole mobile number","url":"/admin/users","at":"2026-12-28T16:41:58.118Z"}
+{"id":"w08-30-business-found","person":"arjun","note":"Find a business: the matches","url":"/admin/businesses","at":"2026-12-28T22:16:42.834Z"}
+{"id":"w08-31-business-page","person":"arjun","note":"A business for staff","url":"/admin/businesses/01a2beaf-1bb0-79ff-a708-5ffb516a362a","at":"2026-12-28T22:16:45.692Z"}
+{"id":"w08-40-person-found","person":"arjun","note":"Find a person by the whole mobile number","url":"/admin/users","at":"2026-12-28T22:16:49.465Z"}
 {"id":"w08-41-person-page","person":"arjun","note":"A person for staff","url":"/admin/users/01a2bd7c-a822-77d9-864a-192afe5bd1db","at":"2026-12-28T16:42:00.458Z"}
 {"id":"w08-50-reports-with-shop","person":"arjun","note":"Reports the shop was asked to check","url":"/admin/reports","at":"2026-12-28T16:42:04.214Z"}
-{"id":"w08-51-report-case","person":"arjun","note":"A report for staff","url":"/admin/reports/01a2bd86-8a26-7f33-a15e-4465d90edaca","at":"2026-12-28T16:42:07.692Z"}
+{"id":"w08-51-report-case","person":"arjun","note":"A report for staff","url":"/admin/reports/01a2beb9-2f05-7e69-a417-784fa8afe5ed","at":"2026-12-28T22:16:58.363Z"}
 {"id":"w08-11-grievance-acknowledged","person":"arjun","note":"The ticket taken and acknowledged","url":"/admin/grievances/01a2bd95-1a60-7fa4-ab4f-2a7ad2347d4d","at":"2026-12-28T16:56:51.969Z"}
 {"id":"w08-12-grievance-decision","person":"arjun","note":"The decision: outcome, reason and a note to the complainant","url":"/admin/grievances/01a2bd95-1a60-7fa4-ab4f-2a7ad2347d4d","at":"2026-12-28T16:56:54.031Z"}
 {"id":"w08-13-grievance-resolved","person":"arjun","note":"The ticket resolved","url":"/admin/grievances/01a2bd95-1a60-7fa4-ab4f-2a7ad2347d4d","at":"2026-12-28T16:56:57.134Z"}
 {"id":"w08-21-rename-confirm","person":"arjun","note":"Approve the new name: Save decision, then Confirm","url":"/admin/business-renames/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:42:24.167Z"}
 {"id":"w08-22-rename-approved","person":"arjun","note":"The new name approved","url":"/admin/business-renames/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:42:27.656Z"}
-{"id":"w08-32-suspend-empty","person":"arjun","note":"Suspend with nothing filled in","url":"/admin/businesses/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:42:33.956Z"}
-{"id":"w08-33-suspend-filled","person":"arjun","note":"Suspend: reason, note and code","url":"/admin/businesses/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:42:37.087Z"}
-{"id":"w08-34-suspended","person":"arjun","note":"The business suspended","url":"/admin/businesses/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:42:41.645Z"}
-{"id":"w08-42-lock-filled","person":"arjun","note":"Lock this account: reason, note and code","url":"/admin/users/01a2bd88-6903-7801-b825-1eaef24687de","at":"2026-12-28T16:43:02.962Z"}
-{"id":"w08-43-locked","person":"arjun","note":"The account locked","url":"/admin/users/01a2bd88-6903-7801-b825-1eaef24687de","at":"2026-12-28T16:43:06.824Z"}
+{"id":"w08-32-suspend-empty","person":"arjun","note":"Suspend with nothing filled in","url":"/admin/businesses/01a2beaf-1bb0-79ff-a708-5ffb516a362a","at":"2026-12-28T22:17:22.431Z"}
+{"id":"w08-33-suspend-filled","person":"arjun","note":"Suspend: reason, note and code","url":"/admin/businesses/01a2beaf-1bb0-79ff-a708-5ffb516a362a","at":"2026-12-28T22:17:25.241Z"}
+{"id":"w08-34-suspended","person":"arjun","note":"The business suspended","url":"/admin/businesses/01a2beaf-1bb0-79ff-a708-5ffb516a362a","at":"2026-12-28T22:17:29.742Z"}
+{"id":"w08-42-lock-filled","person":"arjun","note":"Lock this account: reason, note and code","url":"/admin/users/01a2beba-ef28-7a7b-b2f4-346784cee345","at":"2026-12-28T22:17:37.337Z"}
+{"id":"w08-43-locked","person":"arjun","note":"The account locked","url":"/admin/users/01a2beba-ef28-7a7b-b2f4-346784cee345","at":"2026-12-28T22:17:41.187Z"}
 {"id":"w09-01-suspended-overview","person":"imran","note":"A suspended business for its owner","url":"/provider/b/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:43:16.973Z"}
 {"id":"w09-02-suspended-branch","person":"imran","note":"The branch's page while suspended","url":"/provider/b/01a2bd7c-b2ba-7456-9efd-3a673dd6824d/branches/01a2bd83-4a25-745b-85f8-f2c44d55e6fc","at":"2026-12-28T16:43:22.242Z"}
 {"id":"w09-03-suspended-catalog","person":"imran","note":"Products and services while suspended","url":"/provider/b/01a2bd7c-b2ba-7456-9efd-3a673dd6824d/branches/01a2bd83-4a25-745b-85f8-f2c44d55e6fc/catalog","at":"2026-12-28T16:43:25.164Z"}
@@ -219,10 +219,10 @@
 {"id":"w09-30-owner-report","person":"ravi","note":"The owner's overview with a customer's report to answer","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:43:46.936Z"}
 {"id":"w09-31-owner-answered","person":"ravi","note":"\"It is right\" pressed","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:43:52.328Z"}
 {"id":"w09-40-reports-after-answer","person":"arjun","note":"Reports after the shop answered","url":"/admin/reports","at":"2026-12-28T16:43:57.053Z"}
-{"id":"w09-41-lift-form","person":"arjun","note":"Lift the suspension: what it asks","url":"/admin/businesses/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:44:02.952Z"}
+{"id":"w09-41-lift-form","person":"arjun","note":"Lift the suspension: what it asks","url":"/admin/businesses/01a2beaf-1bb0-79ff-a708-5ffb516a362a","at":"2026-12-28T22:18:54.849Z"}
 {"id":"w09-42-reports-closed","person":"arjun","note":"Closed reports: how each ended","url":"/admin/reports","at":"2026-12-28T16:44:06.165Z"}
-{"id":"w09-43-suspension-lifted","person":"arjun","note":"The suspension lifted: the business is as it was","url":"/admin/businesses/01a2bd7c-b2ba-7456-9efd-3a673dd6824d","at":"2026-12-28T16:44:11.316Z"}
-{"id":"w09-44-unlock-form","person":"arjun","note":"Unlock this account: reason, note and code","url":"/admin/users/01a2bd88-6903-7801-b825-1eaef24687de","at":"2026-12-28T16:44:32.647Z"}
+{"id":"w09-43-suspension-lifted","person":"arjun","note":"The suspension lifted: the business is as it was","url":"/admin/businesses/01a2beaf-1bb0-79ff-a708-5ffb516a362a","at":"2026-12-28T22:19:03.982Z"}
+{"id":"w09-44-unlock-form","person":"arjun","note":"Unlock this account: reason, note and code","url":"/admin/users/01a2beba-ef28-7a7b-b2f4-346784cee345","at":"2026-12-28T22:19:08.379Z"}
 {"id":"w09-45-unlocked","person":"arjun","note":"The account unlocked","url":"/admin/users/01a2bd88-6903-7801-b825-1eaef24687de","at":"2026-12-28T16:44:35.900Z"}
 {"id":"w09-50-delete-what-stays","person":"asha","note":"Delete your account: what goes, and what stays for how long","url":"/en/account","at":"2026-12-28T16:44:41.414Z"}
 {"id":"w09-51-delete-confirm","person":"asha","note":"Delete my account asks to confirm","url":"/en/account","at":"2026-12-28T16:44:43.948Z"}
@@ -242,7 +242,7 @@
 {"id":"w11-60-report-fraud","person":"divya","note":"Report: this may be a fraud","url":"/en/b/city-bike-rentals-3dd6824d-01a2bd83-4a25-745b-85f8-f2c44d55e6fc/report","at":"2026-12-28T16:50:45.816Z"}
 {"id":"w11-61-report-fraud-sent","person":"divya","note":"After sending a fraud report","url":"/en/b/city-bike-rentals-3dd6824d-01a2bd83-4a25-745b-85f8-f2c44d55e6fc/report","at":"2026-12-28T16:50:47.082Z"}
 {"id":"w11-62-reports-needs-you","person":"arjun","note":"Reports: a possible fraud needs staff at once","url":"/admin/reports","at":"2026-12-28T16:50:49.516Z"}
-{"id":"w11-63-fraud-case","person":"arjun","note":"The fraud report for staff","url":"/admin/reports/01a2bd8f-c5f9-756c-bb3b-99289495c98c","at":"2026-12-28T16:50:51.649Z"}
+{"id":"w11-63-fraud-case","person":"arjun","note":"The fraud report for staff","url":"/admin/reports/01a2bec2-55c0-7242-9bec-ce8cb175bb71","at":"2026-12-28T22:25:42.297Z"}
 {"id":"w11-64-fraud-case-closed","person":"arjun","note":"The report closed by staff","url":"/admin/reports/01a2bd8f-c5f9-756c-bb3b-99289495c98c","at":"2026-12-28T16:50:56.366Z"}
 {"id":"w02-32-account-menu","person":"ravi","note":"The owner's Account menu","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:29:44.530Z"}
 {"id":"w03-13-account-menu","person":"kavya","note":"The staff member's Account menu","url":"/admin","at":"2026-12-28T16:30:57.883Z"}

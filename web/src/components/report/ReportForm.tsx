@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { FieldError } from "@/components/FieldError";
+import { useFieldProblems } from "@/components/use-field-problems";
+import type { FieldProblems } from "@/lib/field-problems";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
 import {
   FRAUD,
@@ -32,18 +35,23 @@ type ReportFormProps = {
 };
 
 type Sent = { reason: ReportReason; isShopAsked: boolean };
-type Problem = "reason" | "details" | null;
+type Typed = { reason: ReportReason | null; details: string };
+
+/** What the report lacks, as the words to say it with. */
+function problemsOf({ reason, details }: Typed): FieldProblems<CopyKey> {
+  if (reason === null) return { reason: "report.choose" };
+  const isShort = isStaffOnly(reason) && details.trim().length < MIN_DETAILS;
+  return isShort ? { details: "report.details.short" } : {};
+}
 
 export function ReportForm(props: ReportFormProps) {
   const { locale, target, choices, back } = props;
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
-  const [problem, setProblem] = useState<Problem>(null);
+  const { form, problems, check } = useFieldProblems({ reason, details }, problemsOf);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [isSending, setSending] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
-  const firstChoice = useRef<HTMLInputElement>(null);
-  const words = useRef<HTMLTextAreaElement>(null);
 
   if (sent !== null) return <Thanks locale={locale} sent={sent} back={back} />;
 
@@ -52,18 +60,8 @@ export function ReportForm(props: ReportFormProps) {
     // aria-disabled, not disabled, keeps the focus on the button while it works (WCAG 2.4.3).
     if (isSending) return;
     setRefusal(null);
-    if (reason === null) {
-      setProblem("reason");
-      firstChoice.current?.focus();
-      return;
-    }
+    if (!check() || reason === null) return;
     const text = details.trim();
-    if (isStaffOnly(reason) && text.length < MIN_DETAILS) {
-      setProblem("details");
-      words.current?.focus();
-      return;
-    }
-    setProblem(null);
     setSending(true);
     const answer = await sendReport({ ...target, reason, ...(text !== "" && { details: text }) });
     setSending(false);
@@ -71,29 +69,27 @@ export function ReportForm(props: ReportFormProps) {
     else setRefusal(refusalText(locale, answer));
   }
 
+  const wrong = {
+    "aria-invalid": problems.reason !== undefined,
+    "aria-describedby": problems.reason && "report-problem",
+  };
   return (
-    <form onSubmit={submit} noValidate className="report-form">
+    <form ref={form} onSubmit={submit} noValidate className="report-form">
       <h1 id="report-title">{t(locale, "report.title")}</h1>
       <p className="muted">
         <bdi>{props.about}</bdi>
       </p>
-      <fieldset
-        aria-labelledby="report-title"
-        aria-describedby={problem === "reason" ? "report-problem" : undefined}
-      >
-        {choices.map((choice, index) => (
+      <fieldset aria-labelledby="report-title">
+        {choices.map((choice) => (
           <div key={choice.reason}>
             <label>
               <input
-                ref={index === 0 ? firstChoice : undefined}
                 type="radio"
                 name="reason"
                 value={choice.reason}
                 checked={reason === choice.reason}
-                onChange={() => {
-                  setReason(choice.reason);
-                  setProblem(null);
-                }}
+                onChange={() => setReason(choice.reason)}
+                {...wrong}
               />
               {choice.label}
             </label>
@@ -101,18 +97,15 @@ export function ReportForm(props: ReportFormProps) {
               <Words
                 locale={locale}
                 reason={reason}
-                box={words}
                 value={details}
                 onChange={setDetails}
-                isTooShort={problem === "details"}
+                isTooShort={problems.details !== undefined}
               />
             )}
           </div>
         ))}
-        {problem === "reason" && (
-          <p id="report-problem" role="alert">
-            {t(locale, "report.choose")}
-          </p>
+        {problems.reason !== undefined && (
+          <FieldError id="report-problem">{t(locale, problems.reason)}</FieldError>
         )}
       </fieldset>
       {reason !== null && (
@@ -143,14 +136,13 @@ export function ReportForm(props: ReportFormProps) {
 type WordsProps = {
   locale: Locale;
   reason: ReportReason;
-  box: Ref<HTMLTextAreaElement>;
   value: string;
   onChange: (value: string) => void;
   isTooShort: boolean;
 };
 
 /** The words that go with a choice, under it. What was written stays when another is chosen. */
-function Words({ locale, reason, box, value, onChange, isTooShort }: WordsProps) {
+function Words({ locale, reason, value, onChange, isTooShort }: WordsProps) {
   const isPhone = reason === "WRONG_PHONE";
   return (
     <div className="report-words">
@@ -160,7 +152,6 @@ function Words({ locale, reason, box, value, onChange, isTooShort }: WordsProps)
       </p>
       <textarea
         id="report-details"
-        ref={box}
         rows={isPhone ? 1 : 3}
         maxLength={MAX_DETAILS}
         value={value}
@@ -170,9 +161,9 @@ function Words({ locale, reason, box, value, onChange, isTooShort }: WordsProps)
         aria-describedby={isTooShort ? "report-details-hint report-problem" : "report-details-hint"}
       />
       {isTooShort && (
-        <p id="report-problem" role="alert">
+        <FieldError id="report-problem">
           {format(t(locale, "report.details.short"), { min: MIN_DETAILS, max: MAX_DETAILS })}
-        </p>
+        </FieldError>
       )}
     </div>
   );

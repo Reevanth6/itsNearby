@@ -47,7 +47,9 @@ export const englishBranches = {
   "wp.branch.pincode": "Pincode",
   "wp.branch.locality": "Locality: {locality}",
   "wp.branch.changeLocality": "Change locality",
-  "wp.branch.chooseLocality": "Choose the locality.",
+  "wp.branch.chooseLocality": "Type your area, then choose it from the list.",
+  "wp.branch.error.line1": "Enter the shop number, building and street.",
+  "wp.branch.error.privateLine1": "Enter the house or flat number, building and street.",
   "wp.branch.current": "Saved location: {address}",
   "wp.branch.noLocation": "No location saved yet.",
   "wp.branch.approximate":
@@ -89,7 +91,6 @@ export const englishBranches = {
     "with what you typed, or reload to see theirs.",
   "wp.branch.pageTitle": `{branch} – {business} – ${BRAND_NAME}`,
   "wp.branch.viewPublic": "View public listing",
-  "wp.error.required": "Enter this.",
   "wp.error.pincode": "Enter a Bengaluru pincode (560xxx or 562xxx).",
   "wp.error.nameLength": "Use 2 to {max} characters.",
 } as const;
@@ -143,7 +144,9 @@ export const kannadaBranches: Record<BranchesCopyKey, string> = {
   "wp.branch.pincode": "ಪಿನ್‌ಕೋಡ್",
   "wp.branch.locality": "ಪ್ರದೇಶ: {locality}",
   "wp.branch.changeLocality": "ಪ್ರದೇಶ ಬದಲಿಸಿ",
-  "wp.branch.chooseLocality": "ಪ್ರದೇಶವನ್ನು ಆರಿಸಿ.",
+  "wp.branch.chooseLocality": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಟೈಪ್ ಮಾಡಿ, ನಂತರ ಪಟ್ಟಿಯಿಂದ ಆರಿಸಿ.",
+  "wp.branch.error.line1": "ಅಂಗಡಿ ಸಂಖ್ಯೆ, ಕಟ್ಟಡ ಮತ್ತು ರಸ್ತೆಯನ್ನು ನಮೂದಿಸಿ.",
+  "wp.branch.error.privateLine1": "ಮನೆ ಅಥವಾ ಫ್ಲ್ಯಾಟ್ ಸಂಖ್ಯೆ, ಕಟ್ಟಡ ಮತ್ತು ರಸ್ತೆಯನ್ನು ನಮೂದಿಸಿ.",
   "wp.branch.current": "ಉಳಿಸಿದ ಸ್ಥಳ: {address}",
   "wp.branch.noLocation": "ಇನ್ನೂ ಯಾವುದೇ ಸ್ಥಳ ಉಳಿಸಿಲ್ಲ.",
   "wp.branch.approximate":
@@ -190,7 +193,6 @@ export const kannadaBranches: Record<BranchesCopyKey, string> = {
     "ಟೈಪ್ ಮಾಡಿದ್ದನ್ನು ಉಳಿಸಿ, ಅಥವಾ ಅವರದನ್ನು ನೋಡಲು ಮರುಲೋಡ್ ಮಾಡಿ.",
   "wp.branch.pageTitle": `{branch} – {business} – ${BRAND_NAME}`,
   "wp.branch.viewPublic": englishBranches["wp.branch.viewPublic"],
-  "wp.error.required": "ಇದನ್ನು ನಮೂದಿಸಿ.",
   "wp.error.pincode": "ಬೆಂಗಳೂರಿನ ಪಿನ್‌ಕೋಡ್ ನಮೂದಿಸಿ (560xxx ಅಥವಾ 562xxx).",
   "wp.error.nameLength": "2 ರಿಂದ {max} ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ.",
 };

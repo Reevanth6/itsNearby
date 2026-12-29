@@ -182,6 +182,31 @@ form > .field:first-child {
 .field > .muted {
   font-size: 0.875rem;
 }
+/* What is wrong with a field (BUG-050): one look on every form, always in words, at the field. */
+.field-error {
+  display: block;
+  color: var(--error);
+  font-weight: 700;
+}
+fieldset > .field-error {
+  margin-block: 8px;
+}
+/* By the colour every box draws its edge in, so that no form's own rule for its boxes beats it. */
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea)[aria-invalid="true"] {
+  --edge: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.error-summary {
+  margin-block: 16px;
+  padding: 12px 16px;
+  border: 2px solid var(--error);
+  border-radius: 12px;
+}
+.error-summary > p {
+  margin: 0;
+  color: var(--error);
+  font-weight: 700;
+}
 ::placeholder {
   color: var(--muted);
   opacity: 1;
@@ -586,6 +611,14 @@ header.top nav button.link {
 .signin p {
   margin: 0;
 }
+/* Nearer to its own field than to the next one. */
+.signin > .field-error {
+  margin-block-start: -8px;
+}
+/* Clear of the outline round the six boxes. */
+.signin > .code-boxes + .field-error {
+  margin-block-start: 0;
+}
 /* Six boxes behind one field: each letter is as wide as a box and its gap. The field is wider than
    the boxes by the caret's room, or the sixth digit would push the first out of its box. */
 .signin input.code-boxes {
@@ -607,6 +640,7 @@ header.top nav button.link {
 .signin input.code-boxes[aria-invalid="true"] {
   outline: 2px solid var(--error);
   outline-offset: 4px;
+  box-shadow: none;
 }
 .signin-page {
   max-width: 452px;
@@ -929,16 +963,6 @@ table.report td {
   max-width: 40rem;
   padding: 1rem;
   border: 2px solid currentColor;
-}
-.enforcement-form label {
-  display: grid;
-  /* A select is as wide as its longest option unless the column may be narrower. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  margin-block: 0.75rem;
-}
-.enforcement-form label :is(select, input, textarea) {
-  width: 100%;
 }
 .enforcement-open,
 .enforcement-form :is(select, input, textarea, button) {
@@ -1305,7 +1329,7 @@ table.report td {
 .filter-form .prices input {
   width: 100%;
 }
-.filter-form .prices .error {
+.filter-form .prices .field-error {
   flex-basis: 100%;
   margin: 0;
 }
@@ -2698,14 +2722,8 @@ html:lang(kn) {
 }
 
 .offer-hint,
-.offer-problem,
 .offer-counter {
   display: block;
-}
-
-.offer-problem {
-  color: var(--error);
-  font-weight: 700;
 }
 
 .offer-picker-rows {

@@ -9,6 +9,7 @@ import {
 } from "@/lib/branch-hours-api";
 import type { BranchRefusal } from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { problemsNow, type Refusal } from "@/lib/field-problems";
 import { dayName } from "@/lib/hours-text";
 import { useProviderLocale } from "../../ProviderLocale";
 import { BranchRefusalLine } from "../BranchRefusalLine";
@@ -19,8 +20,10 @@ import {
   copyDay,
   hoursBody,
   isSameWeek,
+  rangeAt,
   weekOf,
   weekProblems,
+  type RangeProblem,
   type WeekDraft,
   type WeekProblems,
 } from "./hours-form";
@@ -58,7 +61,7 @@ export function WeekSection(props: Props) {
   const savedWeek = weekOf(props.saved, kind);
   // The draft, and the saved week it started from: stale once the saved one moved (D-A1).
   const [edit, setEdit] = useState<{ draft: WeekDraft; base: WeekDraft } | null>(null);
-  const [problems, setProblems] = useState<WeekProblems>({});
+  const [refused, setRefused] = useState<Refusal<WeekDraft, RangeProblem> | null>(null);
   const [isOtherwise, setIsOtherwise] = useState(false);
   const [refusal, setRefusal] = useState<BranchRefusal | null>(null);
   const [isSaved, setIsSaved] = useState(false);
@@ -75,6 +78,8 @@ export function WeekSection(props: Props) {
     setRefusal(null);
   }
   const week = edit?.draft ?? savedWeek;
+  // A range put right leaves the list and loses its line (BUG-050).
+  const problems = problemsNow(refused, week, weekProblems, rangeAt);
   const isStale = edit !== null && !isSameWeek(edit.base, savedWeek);
   const isSending = props.writes.sending === kind;
   const change = (next: WeekDraft) => {
@@ -86,8 +91,8 @@ export function WeekSection(props: Props) {
     setCopied({ label, before: week });
     change(copyDay(week, MONDAY, to));
   };
-  const refuse = (found: WeekProblems, otherwise: boolean) => {
-    setProblems(found);
+  const refuse = (found: WeekProblems, canRecheck: boolean, otherwise: boolean) => {
+    setRefused({ canRecheck, problems: found, values: week });
     setIsOtherwise(otherwise);
     setRefusals((count) => count + 1);
   };
@@ -95,8 +100,8 @@ export function WeekSection(props: Props) {
     setIsSaved(false);
     setRefusal(null);
     const found = weekProblems(week);
-    if (Object.keys(found).length > 0) return refuse(found, false);
-    setProblems({});
+    if (Object.keys(found).length > 0) return refuse(found, true, false);
+    setRefused(null);
     setIsOtherwise(false);
     const body = hoursBody(week, kind, props.saved);
     const outcome = await props.writes.run(kind, async (guard) => {
@@ -119,7 +124,7 @@ export function WeekSection(props: Props) {
       setIsSaved(true);
     } else if (outcome.status === "invalid" && outcome.fields.length > 0) {
       const mapped = apiProblems(outcome.fields, body.origins);
-      refuse(mapped.ranges, mapped.isOtherwise);
+      refuse(mapped.ranges, false, mapped.isOtherwise);
     } else {
       setRefusal(outcome);
     }
@@ -131,8 +136,14 @@ export function WeekSection(props: Props) {
     <section aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
       {(problemKeys.length > 0 || isOtherwise) && (
-        <div ref={summary} role="alert" tabIndex={-1} className="error-summary">
-          <p>{tp(locale, "wp.hours.fixThese")}</p>
+        <div
+          ref={summary}
+          role="group"
+          tabIndex={-1}
+          className="error-summary"
+          aria-labelledby={`${headingId}-problems`}
+        >
+          <p id={`${headingId}-problems`}>{tp(locale, "wp.hours.fixThese")}</p>
           <ul>
             {problemKeys.map((key) => (
               <li key={key}>

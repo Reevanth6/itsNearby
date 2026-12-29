@@ -7,8 +7,8 @@ import { waitText } from "@/lib/wait-text";
 /** The three requests with their own limits; a 429 holds only the one that got it. */
 export type SignInRequest = "send" | "resend" | "verify";
 
-/** The control an error is about (WCAG 3.3.1); errors about the request itself have none. */
-export type InvalidField = "mobile" | "legal" | "code";
+/** The field the API's error is about (WCAG 3.3.1); one about the request itself has none. */
+export type InvalidField = "mobile" | "code";
 
 export type Notice = {
   key: CopyKey;
@@ -29,8 +29,10 @@ export type Outcome = {
   isSpent?: boolean;
 };
 
-/** The notice paragraph; a field in error points at it with aria-describedby. */
-export const NOTICE_ID = "signin-notice";
+/** What a notice says of `field`: shown at the field, not under the button (BUG-050). */
+export function saidOf(field: InvalidField, notice: ShownNotice | null): string | undefined {
+  return notice?.field === field ? notice.text : undefined;
+}
 
 // The API locks a code after the fifth wrong try (ID-02, DB-01.1). It doesn't report the attempts
 // left (enumeration safety), so the page counts its own; ST-086 asks whether the API should.

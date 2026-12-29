@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { FieldError } from "@/components/FieldError";
+import { useFocusOnRefusal } from "@/components/use-focus-on-refusal";
 import {
   appealClaim,
   respondToClaim,
@@ -14,7 +16,6 @@ import { ConfirmSheet } from "../ConfirmSheet";
 import { describedBy } from "../described-by";
 import { namedLine } from "../named-line";
 import { useProviderLocale } from "../ProviderLocale";
-import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useIsOnline } from "../useIsOnline";
 import { appealFileIds, missingEvidence, roundFiles } from "./claim-text";
 import { ClaimsRefusalLine } from "./ClaimsRefusalLine";
@@ -56,8 +57,16 @@ export function SubmitClaim({ claim, isFilesBusy, onActed, onReload }: SendingPr
     <section aria-labelledby="claim-submit">
       <h2 id="claim-submit">{tp(locale, "wp.claim.submit")}</h2>
       {isMissingShown && missing.length > 0 && (
-        <div ref={summary} tabIndex={-1} role="alert">
-          <p>{tp(locale, "wp.claim.notSubmitted", { count: missing.length })}</p>
+        <div
+          ref={summary}
+          tabIndex={-1}
+          role="group"
+          className="error-summary"
+          aria-labelledby={`${id}-missing`}
+        >
+          <p id={`${id}-missing`}>
+            {tp(locale, "wp.claim.notSubmitted", { count: missing.length })}
+          </p>
           <ul>
             {missing.map((item) => (
               <li key={item}>{tp(locale, item)}</li>
@@ -323,7 +332,7 @@ function LimitedText({ id, label, hint, value, max, error, onChange }: TextProps
       <span id={`${id}-count`}>
         {tp(locale, "wp.claim.characters", { count: value.length, max })}
       </span>
-      {error !== null && <span id={`${id}-error`}>{error}</span>}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </p>
   );
 }

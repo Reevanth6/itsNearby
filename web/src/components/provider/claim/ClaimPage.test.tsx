@@ -4,6 +4,7 @@ import ClaimStatusPage from "@/app/(console)/provider/claims/[claimId]/page";
 import type { Session } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
 import type { AppealBody, Claim, ClaimsOutcome } from "@/lib/claims-api";
+import { fieldErrors } from "@/test/field-errors";
 import { aClaim, anEvidence } from "../claim-fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 
@@ -158,8 +159,7 @@ describe("a draft (AC-f3)", () => {
     await act(async () =>
       fireEvent.click(screen.getByRole("button", { name: "Submit for review" })),
     );
-    const summary = screen.getByRole("alert");
-    expect(summary).toHaveTextContent("Not submitted. Fix 1 item:");
+    const summary = screen.getByRole("group", { name: "Not submitted. Fix 1 item:" });
     expect(summary).toHaveTextContent("Add a photo of your shop front.");
     expect(summary).toHaveFocus();
     expect(api.submitClaim).not.toHaveBeenCalled();
@@ -408,6 +408,7 @@ describe("information requested", () => {
     expect(replyBox()).toHaveAccessibleDescription(/Write a reply\./);
     expect(api.respondToClaim).not.toHaveBeenCalled();
     fireEvent.change(replyBox(), { target: { value: "  Added the bill. " } });
+    expect(fieldErrors()).toEqual([]);
     expect(screen.getByText("18 of 1000 characters")).toBeVisible();
     api.respondToClaim.mockResolvedValue(found(aClaim({ status: "IN_REVIEW" })));
     await act(async () => fireEvent.click(send));
@@ -465,7 +466,10 @@ describe("a rejected claim (U30, DEC-059 item 2)", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send appeal" })));
     expect(reason).toHaveAccessibleDescription(/Write at least 20 characters\./);
     expect(api.appealClaim).not.toHaveBeenCalled();
+    fireEvent.change(reason, { target: { value: "Still short" } });
+    expect(fieldErrors()).toEqual(["Write at least 20 characters."]);
     fireEvent.change(reason, { target: { value: "The bill is for this shop, at its old name." } });
+    expect(fieldErrors()).toEqual([]);
     api.appealClaim.mockResolvedValue(found(aClaim({ status: "APPEALED" })));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send appeal" })));
     expect(api.appealClaim).toHaveBeenCalledWith(

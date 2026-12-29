@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { FieldError } from "@/components/FieldError";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import type { BranchDecision } from "@/lib/branch-review-api";
-import { AuditNote, MIN_NOTE, ProblemText, invalidOn, type Problem } from "./AuditNote";
+import { AuditNote, decisionProblems } from "./AuditNote";
 import {
   CLEAR_REASON_LABELS,
   FORM_COPY,
@@ -34,11 +37,7 @@ export function LocationDecisionForm({ variant, isSending, onDecide }: Props) {
   const [decision, setDecision] = useState<Choice | null>(null);
   const [reasonCode, setReasonCode] = useState("");
   const [note, setNote] = useState("");
-  const [problem, setProblem] = useState<Problem | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
-  const firstChoice = useRef<HTMLInputElement>(null);
-  const reasonField = useRef<HTMLSelectElement>(null);
-  const noteField = useRef<HTMLTextAreaElement>(null);
   // A sent decision ends the confirmation: after a refusal, the next press asks again.
   useEffect(() => {
     if (isSending) setIsConfirming(false);
@@ -46,55 +45,42 @@ export function LocationDecisionForm({ variant, isSending, onDecide }: Props) {
 
   // §31: a note is required for every REJECT and for OTHER (OTHER is a REJECT reason).
   const isNoteRequired = decision === "REJECT" || reasonCode === "OTHER";
-
-  function refuse(next: Problem, field: HTMLElement | null) {
-    setProblem(next);
-    setIsConfirming(false);
-    field?.focus();
-  }
+  const { form, problems, check } = useFieldProblems(
+    { decision, reasonCode, note, isNoteRequired },
+    decisionProblems,
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (decision === null) {
-      return refuse({ field: "decision", text: FORM_COPY.noDecision }, firstChoice.current);
-    }
-    if (reasonCode === "") {
-      return refuse({ field: "reason", text: FORM_COPY.noReason }, reasonField.current);
-    }
-    if (isNoteRequired && note.trim().length < MIN_NOTE) {
-      return refuse({ field: "note", text: FORM_COPY.shortNote }, noteField.current);
-    }
-    setProblem(null);
+    if (!check() || decision === null) return setIsConfirming(false);
     if (!isConfirming) return setIsConfirming(true);
     onDecide({ decision, reasonCode, note });
   }
 
-  // A change ends the confirmation (§29) and the message about the old input.
-  function changed() {
-    setIsConfirming(false);
-    setProblem(null);
-  }
-
+  // Any change ends the confirmation (§29).
   function choose(next: Choice) {
     setDecision(next);
     setReasonCode("");
-    changed();
+    setIsConfirming(false);
   }
 
   const confirmation = decision === "REJECT" ? copy.confirmReject : copy.confirmClear;
+  const wrong = {
+    "aria-invalid": problems.decision !== undefined,
+    "aria-describedby": problems.decision && `${ids}-decision-error`,
+  };
   return (
-    <form onSubmit={submit} noValidate>
+    <form ref={form} onSubmit={submit} noValidate>
       <fieldset>
         <legend>{FORM_COPY.legend}</legend>
         <label>
           <input
-            ref={firstChoice}
             type="radio"
             name="decision"
             value="CLEAR"
             checked={decision === "CLEAR"}
             onChange={() => choose("CLEAR")}
-            {...invalidOn(ids, problem, "decision")}
+            {...wrong}
           />
           {copy.clear}
         </label>
@@ -105,43 +91,42 @@ export function LocationDecisionForm({ variant, isSending, onDecide }: Props) {
             value="REJECT"
             checked={decision === "REJECT"}
             onChange={() => choose("REJECT")}
-            {...invalidOn(ids, problem, "decision")}
+            {...wrong}
           />
           {copy.reject}
         </label>
+        <FieldError id={`${ids}-decision-error`}>{problems.decision}</FieldError>
       </fieldset>
-      <label>
-        {FORM_COPY.reason}
-        <select
-          ref={reasonField}
-          value={reasonCode}
-          onChange={(event) => {
-            setReasonCode(event.target.value);
-            changed();
-          }}
-          {...invalidOn(ids, problem, "reason")}
-        >
-          <option value="">{FORM_COPY.chooseReason}</option>
-          {decision !== null &&
-            Object.entries(REASONS[decision]).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-        </select>
-      </label>
+      <FormField id={`${ids}-reason`} label={FORM_COPY.reason} problem={problems.reason}>
+        {(control) => (
+          <select
+            {...control}
+            value={reasonCode}
+            onChange={(event) => {
+              setReasonCode(event.target.value);
+              setIsConfirming(false);
+            }}
+          >
+            <option value="">{FORM_COPY.chooseReason}</option>
+            {decision !== null &&
+              Object.entries(REASONS[decision]).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+          </select>
+        )}
+      </FormField>
       <AuditNote
         ids={ids}
-        ref={noteField}
         isRequired={isNoteRequired}
         note={note}
-        problem={problem}
+        problem={problems.note}
         onChange={(next) => {
           setNote(next);
-          changed();
+          setIsConfirming(false);
         }}
       />
-      <ProblemText ids={ids} problem={problem} />
       <p role="status">{isConfirming ? confirmation : ""}</p>
       <button type="submit" disabled={isSending}>
         {isSending ? FORM_COPY.saving : isConfirming ? FORM_COPY.confirm : FORM_COPY.save}

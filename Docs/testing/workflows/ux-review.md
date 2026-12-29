@@ -104,7 +104,7 @@ explains. `a01-28`: a two-line button label that touches the button's edges.
 | Freshness | Confirmed now | Confirmed just now |
 | A shop's title | The business | The branch |
 | The sign-in code | Six boxes | One box |
-| An error | Under the button, far from the field | At the field, in red (better) |
+| An error | At the field, in red, since 29 December 2026 (BUG-050); it was under the button | At the field, in red |
 | How long a status lasts | Behind "For how long" | Shown (better) |
 | Nothing found | A link to the categories | "Change area" and "Browse categories" (better) |
 
@@ -128,7 +128,7 @@ and no two line up; rows touch each other.
 for all of them.
 
 <a id="ux-04"></a>
-### UX-04 · Major · Errors are easy to miss, and stay when they are put right · BUG-050
+### UX-04 · Major · Errors are easy to miss, and stay when they are put right · BUG-050 · fixed on 29 December 2026
 
 - An error is plain black text, the same as a hint: `w01-14`, `w04-11`, `w04-51`, `w07-52`, `w03-23`.
 - It stays after the field is filled in: "Use 2 to 120 characters." under a full name (`w04-13`, `w04-14`),

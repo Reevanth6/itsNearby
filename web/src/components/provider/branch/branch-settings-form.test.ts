@@ -270,7 +270,7 @@ describe("the contacts' checks and set", () => {
   it("names each phone's problem under it", () => {
     const typed = values({ phones: ["", "12345", "98765 43210", "9876543210"] });
     expect(contactProblems(typed, "en")).toEqual({
-      phone0: "Enter this.",
+      phone0: "Enter a phone number.",
       phone1: "Enter a 10-digit mobile number or a Bengaluru landline.",
       phone3: "This number is already listed.",
     });

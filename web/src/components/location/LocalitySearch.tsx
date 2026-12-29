@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { FieldError } from "@/components/FieldError";
 import { format, t, type Locale } from "@/lib/i18n";
 import { localityChoice, type Choice, type Locality } from "@/lib/location";
 import { MAX_LOCALITY_QUERY_LENGTH, searchLocalities } from "@/lib/location-api";
@@ -20,18 +21,19 @@ type LocalitySearchProps = {
   ref: React.Ref<HTMLInputElement>;
   locale: Locale;
   onChoose: (choice: Choice) => void;
-  /** A form's error about the choice (the provider's branch form, ST-053 c1): its element's id. */
-  errorId?: string;
+  /** What a form says is wrong with the choice (the provider's branch form, ST-053 c1). */
+  problem?: string;
 };
 
 /**
  * Locality search (LOC-01, API-20.7) as the visitor types; each keystroke cancels the search before
  * it. A failed search says the area can go in the search text instead (SCR-MC-02).
  */
-export function LocalitySearch({ ref, locale, onChoose, errorId }: LocalitySearchProps) {
+export function LocalitySearch({ ref, locale, onChoose, problem }: LocalitySearchProps) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const inputId = useId();
+  const errorId = `${inputId}-error`;
   const trimmed = query.trim();
   const isSearchable = trimmed.length >= MIN_QUERY_LENGTH;
 
@@ -68,10 +70,12 @@ export function LocalitySearch({ ref, locale, onChoose, errorId }: LocalitySearc
         value={query}
         maxLength={MAX_LOCALITY_QUERY_LENGTH}
         autoComplete="off"
-        aria-invalid={errorId === undefined ? undefined : true}
-        aria-describedby={errorId}
+        aria-invalid={problem === undefined ? undefined : true}
+        aria-describedby={problem === undefined ? undefined : errorId}
         onChange={(event) => setQuery(event.target.value)}
       />
+      {/* At the box, not under the matches: there can be twenty of them (BUG-050). */}
+      <FieldError id={errorId}>{problem}</FieldError>
       <p role="status" className={current?.status === "failed" ? "error" : "muted"}>
         {statusText(locale, current)}
       </p>

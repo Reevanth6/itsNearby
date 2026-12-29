@@ -29,7 +29,7 @@ w08-22-rename-approved | Press Confirm. | "Decision saved. The new name is now s
 == Suspending a business
 w08-30-business-found | Press "Businesses", type `City Bike`, press Search. | One business found. |
 w08-31-business-page | Open it. | State, shown to customers, verification, management; People; Branches; History. | BUG-062
-w08-32-suspend-empty | Press "Suspend this business", then Suspend with nothing filled in. | What suspending does, and "Choose a reason." | BUG-050
+w08-32-suspend-empty | Press "Suspend this business", then Suspend with nothing filled in. | What suspending does, and a red message under each of the three boxes: the reason, the note and the code. |
 w08-33-suspend-filled | Choose a reason, write a note for other staff, and type a new code from the authenticator app. | The form filled in. |
 w08-34-suspended | Press Suspend. | "The business is suspended. Search and its pages follow within a few minutes." | UX-52
 
