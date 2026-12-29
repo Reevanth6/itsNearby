@@ -1,15 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { RenameDecision } from "@/lib/business-rename-api";
+import type { ReviewDecision } from "@/lib/business-review-api";
 import { fieldErrors } from "@/test/field-errors";
-import { RenameDecisionForm } from "./RenameDecisionForm";
+import type { DecisionCopy } from "./copy";
+import { ReviewDecisionForm } from "./ReviewDecisionForm";
+import { RENAME_COPY } from "../renames/labels";
+import { WEBSITE_COPY } from "../websites/labels";
 
-// ST-053 slice b0b (§21.3): outcome-named choices, a staff reason, an audit note that a rejection
-// needs, and a confirm step before anything is sent.
+// ST-053 slice b0b (§21.3), ST-121: outcome-named choices, a staff reason, an audit note that a
+// rejection needs, and a confirm step before anything is sent.
 
-function renderForm(isSending = false) {
-  const onDecide = vi.fn<(decision: RenameDecision) => void>();
-  const view = render(<RenameDecisionForm isSending={isSending} onDecide={onDecide} />);
+function renderForm(copy: DecisionCopy = RENAME_COPY) {
+  const onDecide = vi.fn<(decision: ReviewDecision) => void>();
+  const view = render(<ReviewDecisionForm copy={copy} isSending={false} onDecide={onDecide} />);
   return { onDecide, ...view };
 }
 
@@ -28,7 +31,7 @@ function noteField(): HTMLElement {
   return screen.getByRole("textbox", { name: /Note for the audit log/ });
 }
 
-describe("RenameDecisionForm", () => {
+describe("ReviewDecisionForm", () => {
   it("asks for a decision first, on the first choice", () => {
     const { onDecide } = renderForm();
     save();
@@ -92,6 +95,27 @@ describe("RenameDecisionForm", () => {
     });
   });
 
+  it("offers a website's own reasons, and says what each choice does to it", () => {
+    renderForm(WEBSITE_COPY);
+    const reason = screen.getByRole("combobox", { name: "Reason" });
+    const codes = () => Array.from(reason.querySelectorAll("option"), (option) => option.value);
+    choose("Show this website to customers", "OWN_WEBSITE");
+    expect(codes()).toEqual(["", "OWN_WEBSITE", "OWN_PAGE_ELSEWHERE"]);
+    save();
+    expect(screen.getByRole("status")).toHaveTextContent("Customers will see this website");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Don't show it" }));
+    expect(codes()).toEqual([
+      "",
+      "OTHER_BUSINESS",
+      "CHAT_OR_GROUP",
+      "APP_DOWNLOAD",
+      "UNSAFE_OR_ADULT",
+      "DOES_NOT_OPEN",
+      "OTHER",
+    ]);
+  });
+
   it("a change ends the confirmation", () => {
     const { onDecide } = renderForm();
     choose("Approve the new name", "MINOR_CHANGE");
@@ -107,9 +131,9 @@ describe("RenameDecisionForm", () => {
     choose("Approve the new name", "MINOR_CHANGE");
     save();
     save("Confirm");
-    rerender(<RenameDecisionForm isSending onDecide={onDecide} />);
+    rerender(<ReviewDecisionForm copy={RENAME_COPY} isSending onDecide={onDecide} />);
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
-    rerender(<RenameDecisionForm isSending={false} onDecide={onDecide} />);
+    rerender(<ReviewDecisionForm copy={RENAME_COPY} isSending={false} onDecide={onDecide} />);
     expect(screen.getByRole("button", { name: "Save decision" })).toBeVisible();
   });
 });

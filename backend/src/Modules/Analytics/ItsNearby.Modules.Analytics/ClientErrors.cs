@@ -76,6 +76,7 @@ public static partial class ClientErrorRules
     public static readonly IReadOnlySet<string> Pages = Set(
         "/admin", "/admin/authenticator", "/admin/branches", "/admin/branches/contacts/[branchId]",
         "/admin/branches/locations/[branchId]", "/admin/business-renames", "/admin/business-renames/[businessId]",
+        "/admin/business-websites", "/admin/business-websites/[businessId]",
         "/admin/businesses", "/admin/businesses/[businessId]", "/admin/users", "/admin/users/[userId]",
         "/admin/grievances", "/admin/grievances/[grievanceId]", "/admin/reports", "/admin/reports/[caseId]",
         "/admin/verification", "/admin/verification/[caseId]",

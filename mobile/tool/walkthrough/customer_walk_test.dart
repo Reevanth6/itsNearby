@@ -97,7 +97,10 @@ void main() {
     phone.outline();
     await phone.tap(find.text('Havells Pacer ceiling fan 1200 mm'));
     await phone.tap(find.textContaining('Sri Balaji Electricals'));
-    await phone.shot('a01-25-shop-signed-in', 'The shop signed in: Call, WhatsApp, Directions');
+    await phone.shot(
+      'a01-25-shop-signed-in',
+      'The shop signed in: Call, WhatsApp, Directions, Website',
+    );
     phone.outline();
     await tester.dragUntilVisible(
       find.text('Report wrong info'),

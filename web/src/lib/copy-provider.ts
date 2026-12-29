@@ -114,6 +114,11 @@ export const englishProvider = {
   "wp.profile.renameWithdraw": "Keep the current name",
   "wp.profile.renameNote":
     "A verified business's new name is checked by our team before customers see it.",
+  "wp.profile.websitePending":
+    "Waiting for our team to check your website: {website}. Customers don't see it until then.",
+  "wp.profile.websitePendingNew":
+    "Waiting for our team to check your website: {website}. Customers see {approved} until then.",
+  "wp.profile.websiteWithdraw": "Take the link back",
   "wp.profile.claimDraft.title": "You wrote this while we checked your claim",
   "wp.profile.claimDraft.body": "Customers don't see it yet. Check it below and press Save.",
   "wp.profile.claimDraft.discard": "Use the listing's own words",
@@ -260,6 +265,9 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.profile.renameNote":
     "ಪರಿಶೀಲಿಸಿದ ವ್ಯಾಪಾರದ ಹೊಸ ಹೆಸರನ್ನು ಗ್ರಾಹಕರು " + "ನೋಡುವ ಮೊದಲು ನಮ್ಮ ತಂಡ ಪರಿಶೀಲಿಸುತ್ತದೆ.",
   // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "wp.profile.websitePending": englishProvider["wp.profile.websitePending"],
+  "wp.profile.websitePendingNew": englishProvider["wp.profile.websitePendingNew"],
+  "wp.profile.websiteWithdraw": englishProvider["wp.profile.websiteWithdraw"],
   "wp.profile.claimDraft.title": englishProvider["wp.profile.claimDraft.title"],
   "wp.profile.claimDraft.body": englishProvider["wp.profile.claimDraft.body"],
   "wp.profile.claimDraft.discard": englishProvider["wp.profile.claimDraft.discard"],

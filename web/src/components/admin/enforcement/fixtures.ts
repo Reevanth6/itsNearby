@@ -30,6 +30,7 @@ export function aStaffBusiness(overrides: Partial<StaffBusiness> = {}): StaffBus
     },
     suspension: null,
     hasRenameWaiting: false,
+    website: { current: null, previous: null, isWaiting: false },
     version: 7,
     people: [
       {

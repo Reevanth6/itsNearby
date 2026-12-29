@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadPage, openExternal } from "./navigate";
+import { loadPage, openExternal, openWithoutReferrer } from "./navigate";
 
 // ST-042 (design §4): the dialer or maps link replaces the page (jsdom follows only a hash).
 describe("leaving for another app", () => {
@@ -7,6 +7,25 @@ describe("leaving for another app", () => {
     openExternal("#dialed");
 
     expect(window.location.hash).toBe("#dialed");
+  });
+});
+
+// ST-121 (design §8): a business's website doesn't learn which page the visitor came from.
+describe("leaving for a business's website", () => {
+  it("opens it in this tab, by a link that sends no referrer", () => {
+    const pressed: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      pressed.push(this);
+    });
+
+    openWithoutReferrer("https://meera.example.in/shop");
+
+    expect(pressed.map(({ href, rel, target }) => ({ href, rel, target }))).toEqual([
+      { href: "https://meera.example.in/shop", rel: "noreferrer", target: "" },
+    ]);
+    click.mockRestore();
   });
 });
 

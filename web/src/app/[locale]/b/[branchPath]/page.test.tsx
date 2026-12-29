@@ -147,6 +147,7 @@ describe("branch profile page", () => {
       locationType: "STOREFRONT",
       isPermanentlyClosed: false,
       hasPhone: true,
+      hasWebsite: false,
       pendingAction: "directions",
     });
   });
@@ -156,6 +157,13 @@ describe("branch profile page", () => {
     await renderProfile("en");
 
     expect(contactActionsProps()).toMatchObject({ hasPhone: false });
+  });
+
+  it("tells the contact actions that a branch has a website (ST-121)", async () => {
+    getPublicBranch.mockResolvedValue({ status: "found", value: storefront({ hasWebsite: true }) });
+    await renderProfile("en");
+
+    expect(contactActionsProps()).toMatchObject({ hasWebsite: true });
   });
 
   it("tells the contact actions a branch is permanently closed (SCR-MC-07)", async () => {

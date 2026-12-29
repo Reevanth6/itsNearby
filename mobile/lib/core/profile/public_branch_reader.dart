@@ -60,6 +60,9 @@ PublicBranch publicBranchOf(Map<String, dynamic> json) {
         _knownWord(OperationalStatus.values, json, 'operationalStatus') ?? OperationalStatus.active,
     // Absent from an older API: it may have one.
     hasPhone: json['hasPhone'] != false,
+    // Absent from an older API: it has none.
+    hasWebsite: json['hasWebsite'] == true,
+    website: _websiteOf(json, isContactAvailable: isContactAvailable),
     offersPreview: offersPreviewOf(json['offersPreview']),
   );
 }
@@ -99,6 +102,21 @@ List<PublicContact> _contactsOf(Map<String, dynamic> json, {required bool isCont
   if (isContactAvailable || contacts.isEmpty) return contacts;
   _report("A guest's profile carried contacts; they are not kept");
   return const [];
+}
+
+/// The website staff approved (ST-121, DEC-107): as a contact, never in a guest's answer, and only
+/// an https page, so that a tap never opens another app.
+Uri? _websiteOf(Map<String, dynamic> json, {required bool isContactAvailable}) {
+  final sent = _optionalText(json, 'website');
+  if (sent == null) return null;
+  if (!isContactAvailable) {
+    _report("A guest's profile carried a website; it is not kept");
+    return null;
+  }
+  final website = Uri.tryParse(sent);
+  if (website != null && website.isScheme('https') && website.host.isNotEmpty) return website;
+  _report('PublicBranch.website: not an https page');
+  return null;
 }
 
 ProfileHours _hoursOf(Map<String, dynamic> json) {

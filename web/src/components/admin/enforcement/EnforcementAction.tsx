@@ -14,12 +14,13 @@ import type { FieldProblems } from "@/lib/field-problems";
 import { randomId } from "@/lib/random-id";
 import { StaffRefusalNotice } from "../StaffRefusalNotice";
 import { FORM_COPY, REASON_LABELS, REFUSAL_TEXT, RETRY_LABELS, actionCopy } from "./labels";
+import { ReasonFields, whyProblems, type StaffWhy } from "./ReasonFields";
+import { useKeptChange } from "./useKeptChange";
+import { useOpener } from "./useOpener";
 
 // One suspension, lock, or its undoing (ST-081 slice 3; design §2, §7; UX-AD-03): a button opens
 // the form, which says what will happen before it asks for the reason, the note and a new code.
 
-const MIN_NOTE = 10;
-const MAX_NOTE = 1000;
 const CODE_LENGTH = 6;
 
 type Props = {
@@ -32,18 +33,8 @@ type Props = {
 };
 
 export function EnforcementAction(props: Props) {
-  const [isOpen, setIsOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const isCancelled = useRef(false);
+  const { isOpen, opener, open, close, cancel } = useOpener();
   const copy = actionCopy(props.change);
-
-  // Cancel puts the keyboard back on the button that opened the form (WCAG 2.4.3). A change that is
-  // done doesn't: the page's own line about it takes the keyboard.
-  useEffect(() => {
-    if (!isOpen && isCancelled.current) opener.current?.focus();
-    isCancelled.current = false;
-  }, [isOpen]);
-
   if (!isOpen) {
     return (
       <button
@@ -51,7 +42,7 @@ export function EnforcementAction(props: Props) {
         type="button"
         className="enforcement-open"
         aria-label={props.subject === undefined ? undefined : `${copy.open}: ${props.subject}`}
-        onClick={() => setIsOpen(true)}
+        onClick={open}
       >
         {copy.open}
       </button>
@@ -61,25 +52,24 @@ export function EnforcementAction(props: Props) {
     <ActionForm
       {...props}
       onCancel={(isUnknown) => {
-        isCancelled.current = true;
-        setIsOpen(false);
+        cancel();
         // The change may have been made: the page is read again rather than left as it was.
         if (isUnknown) props.onReload();
       }}
       onDone={(line) => {
         // Gone before the page is read again, so nothing can be sent twice.
-        setIsOpen(false);
+        close();
         props.onDone(props.subject === undefined ? line : `${props.subject}: ${line}`);
       }}
     />
   );
 }
 
-type Typed = { reasonCode: string; note: string; code: string; isRetry: boolean };
+type Typed = StaffWhy & { code: string; isRetry: boolean };
+type Sent = { reason: EnforcementReason; grant: string; idempotencyKey: string };
 
-const problemsOf = ({ reasonCode, note, code, isRetry }: Typed): FieldProblems => ({
-  ...(reasonCode === "" && { reason: FORM_COPY.noReason }),
-  ...(note.trim().length < MIN_NOTE && { note: FORM_COPY.shortNote }),
+const problemsOf = ({ code, isRetry, ...why }: Typed): FieldProblems => ({
+  ...whyProblems(why),
   // A retry after a lost answer sends what was sent: its code is spent already.
   ...(!isRetry && code.length !== CODE_LENGTH && { code: FORM_COPY.noCode }),
 });
@@ -88,16 +78,16 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   const { change, subject, returnTo, onDone, onReload, onCancel } = props;
   const ids = useId();
   const copy = actionCopy(change);
-  const [reasonCode, setReasonCode] = useState("");
-  const [note, setNote] = useState("");
+  const [why, setWhy] = useState<StaffWhy>({ reasonCode: "", note: "" });
   const [code, setCode] = useState("");
-  const { isSending, refusal, isRetry, send, clearRefusal } = useEnforcement(change, () =>
-    onDone(copy.done),
+  const { isSending, refusal, isRetry, send, clearRefusal } = useKeptChange<
+    Sent,
+    EnforcementRefusal
+  >(
+    (sent) => enforce(change, sent.reason, sent),
+    () => onDone(copy.done),
   );
-  const { form, problems, check } = useFieldProblems(
-    { reasonCode, note, code, isRetry },
-    problemsOf,
-  );
+  const { form, problems, check } = useFieldProblems({ ...why, code, isRetry }, problemsOf);
   const heading = useRef<HTMLHeadingElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -113,10 +103,16 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSending || !check()) return;
-    void send({ reasonCode, note }, code);
+    void send(async () => {
+      const bought = await buyGrant(code);
+      if (bought.status === "refused") return bought;
+      return {
+        status: "done",
+        value: { reason: why, grant: bought.value, idempotencyKey: randomId() },
+      };
+    });
   }
 
-  const isLocked = isSending || isRetry;
   const isCodeRefused = refusal !== null && CODE_REFUSALS.has(refusal);
   return (
     <section className="enforcement-form" aria-labelledby={`${ids}-heading`}>
@@ -126,45 +122,17 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
       </h3>
       <p>{copy.consequence}</p>
       <form ref={form} onSubmit={submit} noValidate>
-        <FormField id={`${ids}-reason`} label={FORM_COPY.reason} problem={problems.reason}>
-          {(control) => (
-            <select
-              {...control}
-              value={reasonCode}
-              disabled={isLocked}
-              onChange={(event) => {
-                setReasonCode(event.target.value);
-                clearRefusal();
-              }}
-            >
-              <option value="">{FORM_COPY.chooseReason}</option>
-              {copy.reasons.map((reason) => (
-                <option key={reason} value={reason}>
-                  {REASON_LABELS[reason]}
-                </option>
-              ))}
-            </select>
-          )}
-        </FormField>
-        <FormField
-          id={`${ids}-note`}
-          label={FORM_COPY.note}
-          hint={FORM_COPY.noteHint}
-          problem={problems.note}
-        >
-          {(control) => (
-            <textarea
-              {...control}
-              value={note}
-              maxLength={MAX_NOTE}
-              disabled={isLocked}
-              onChange={(event) => {
-                setNote(event.target.value);
-                clearRefusal();
-              }}
-            />
-          )}
-        </FormField>
+        <ReasonFields
+          ids={ids}
+          why={why}
+          reasons={copy.reasons.map((reason) => [reason, REASON_LABELS[reason]] as const)}
+          problems={problems}
+          isLocked={isSending || isRetry}
+          onChange={(next) => {
+            setWhy(next);
+            clearRefusal();
+          }}
+        />
         {!isRetry && (
           <FormField
             id={`${ids}-code`}
@@ -215,56 +183,3 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
 
 /** The refusals a new code answers. */
 const CODE_REFUSALS: ReadonlySet<EnforcementRefusal> = new Set(["code-invalid", "code-again"]);
-
-type Sent = { reason: EnforcementReason; grant: string; idempotencyKey: string };
-
-/**
- * Buys a grant with the code, then spends it. When the change's answer is lost, the grant may be
- * spent and the change made: the same change, key and grant are kept, so "Try again" replays the
- * stored answer instead of failing on a used code (API-03).
- */
-function useEnforcement(change: EnforcementChange, onDone: () => void) {
-  const [isSending, setIsSending] = useState(false);
-  const [refusal, setRefusal] = useState<EnforcementRefusal | null>(null);
-  const [kept, setKept] = useState<Sent | null>(null);
-  const isMounted = useRef(true);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  async function send(reason: EnforcementReason, code: string) {
-    setIsSending(true);
-    setRefusal(null);
-    let sent = kept;
-    if (sent === null) {
-      const bought = await buyGrant(code);
-      if (!isMounted.current) return;
-      if (bought.status === "refused") return refuse(bought.refusal, null);
-      sent = { reason, grant: bought.value, idempotencyKey: randomId() };
-    }
-    const outcome = await enforce(change, sent.reason, sent);
-    if (!isMounted.current) return;
-    if (outcome.status === "refused") {
-      return refuse(outcome.refusal, outcome.refusal === "unavailable" ? sent : null);
-    }
-    setIsSending(false);
-    onDone();
-  }
-
-  function refuse(next: EnforcementRefusal, keep: Sent | null) {
-    setIsSending(false);
-    setRefusal(next);
-    setKept(keep);
-  }
-
-  return {
-    isSending,
-    refusal,
-    isRetry: kept !== null,
-    send,
-    clearRefusal: () => setRefusal(null),
-  };
-}

@@ -69,6 +69,17 @@ describe("the reads", () => {
     expect(await readBusiness("b")).toEqual({ status: "found", value: aBusiness() });
   });
 
+  it("reads a waiting website, and the link customers see until then (ST-121)", async () => {
+    for (const approved of [null, "https://old.example.in"]) {
+      const business = aBusiness({
+        website: "https://new.example.in",
+        websiteReview: { approved },
+      });
+      auth.getWithSession.mockResolvedValueOnce(json(business));
+      expect(await readBusiness("b")).toEqual({ status: "found", value: business });
+    }
+  });
+
   it("reads what the owner wrote while their claim was checked (DEC-105)", async () => {
     const business = aBusiness({ claimDraft: aClaimDraft() });
     auth.getWithSession.mockResolvedValueOnce(json(business));
@@ -117,6 +128,9 @@ describe("the reads", () => {
     ["no published count", { ...aBusiness(), publishedBranchCount: undefined }],
     ["a missing status", { ...aBusiness(), managementStatus: undefined }],
     ["a pending name of null", { ...aBusiness(), pendingName: null }],
+    ["a waiting website of null", { ...aBusiness(), websiteReview: null }],
+    ["a waiting website without the approved one", { ...aBusiness(), websiteReview: {} }],
+    ["a numeric approved website", { ...aBusiness(), websiteReview: { approved: 1 } }],
     ["a claim's draft of null", { ...aBusiness(), claimDraft: null }],
     [
       "a claim's draft without its claim",

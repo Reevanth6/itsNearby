@@ -13,9 +13,8 @@ ButtonStyle contactButtonStyle(BuildContext context) => ButtonStyle(
   ),
 );
 
-/// Contact buttons, two on the last line, the first of them taking what the second leaves: Call and
-/// Directions share one, and with WhatsApp between them Call has a line of its own. With large
-/// letters each has.
+/// Contact buttons, two on a line, the first of them taking what the second leaves: Call and
+/// Directions share one; of three, the first has a line of its own. With large letters each has.
 class ContactLayout extends StatelessWidget {
   const ContactLayout({super.key, required this.buttons});
 
@@ -25,19 +24,19 @@ class ContactLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPaired = buttons.length > 1 && hasRoomBeside(context);
-    final alone = isPaired ? buttons.sublist(0, buttons.length - 2) : buttons;
+    final isPaired = hasRoomBeside(context);
+    final alone = isPaired ? buttons.length % 2 : buttons.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: _gap,
       children: [
-        ...alone,
-        if (isPaired)
+        ...buttons.take(alone),
+        for (var first = alone; first < buttons.length; first += 2)
           Row(
             spacing: _gap,
             children: [
-              Expanded(child: buttons[buttons.length - 2]),
-              buttons.last,
+              Expanded(child: buttons[first]),
+              buttons[first + 1],
             ],
           ),
       ],
