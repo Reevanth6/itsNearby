@@ -1547,6 +1547,36 @@ table.report td {
 .start-steps p {
   margin: 0 0 8px;
 }
+/* Who can't join yet: folded, as most people can (BUG-081). */
+.not-yet {
+  max-width: 42rem;
+  margin-bottom: 24px;
+}
+.not-yet > summary {
+  min-height: 48px;
+  padding-block: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.not-yet > ul {
+  display: grid;
+  gap: 16px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.not-yet p {
+  margin: 0;
+}
+.closed-categories {
+  display: grid;
+  gap: 12px;
+}
+.who-can-join {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
 /* 48 px to press, as every way on (UX-DS-13). */
 .for-business .manage {
   display: inline-flex;

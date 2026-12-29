@@ -2,6 +2,22 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-111 Who can join is said with the reason, on the "For businesses" page and in the form   (2026-12-30)
+Status: APPROVED (by owner): item 1, and that more is said. PROVISIONAL (developer; the owner to confirm the words with the PR): items 2 to 4.
+Question: The page said that clinics can't join, while eye clinics and vets can (BUG-081). What does it say, and what does the form say to
+someone who picks a kind that can't?
+Decision:
+1. The page says "doctors' clinics".
+2. **"Who can join" on the page:** most shops and services; each kind that can't yet, with the check it waits for and who close to it can;
+   and what is never allowed (08 §5 Q1).
+3. **In the form, a search that finds a closed kind says the same for that kind,** once for the kinds that wait for one check, and leads to
+   the page. So does a search that finds nothing.
+4. Eye clinics, physiotherapists, labs, home nursing and counselling aren't named as able to join: they are open by invitation (DEC-078).
+Rationale / citations: owner, 2026-12-30: "I agree with 2nd point, also give more disclaimer what is allowed and what not if that is
+choosed". The reasons are 08 §5's rules and DEC-078's list; nothing opens or closes with this.
+Affects: SCR-WC-13, SCR-WP-03; ST-064 (a kind that opens leaves `closed-kinds.ts`, and a test asks for it); the Kannada words (ST-106).
+Revisit when: ST-064 opens a kind, or people still pick a wrong one.
+
 ## DEC-109 A stolen account is unlocked on two proofs of its owner; two more limits on staff wait   (2026-12-29)
 Status: APPROVED (by owner): items 1 and 3. PROVISIONAL (developer; the owner to confirm with the PR): item 2.
 Question: ST-081 was designed twice on 2026-12-23. The design that wasn't built had three safeguards that the owner had agreed to, and the

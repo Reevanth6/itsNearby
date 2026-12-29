@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 10 | 0 | 38 |
-| S4 cosmetic | 10 | 0 | 10 |
+| S4 cosmetic | 9 | 1 | 10 |
 
 ## Lifecycle
 
@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | NEW | none (BUG-051's page) | DEC-078, DEC-106 | 2026-12-30, web, main 2b344ef0 on a stack of its own (tester, verifying BUG-051) | | | |
+| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | FIXED | none (BUG-051's page) | DEC-078, DEC-106 | 2026-12-30, web, main 2b344ef0 on a stack of its own (tester, verifying BUG-051) | `fix/bug-081-who-can-join` | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | |
 | BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | NEW | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
@@ -146,7 +146,7 @@ Verification: <date, client, result>
 
 ### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
 
-Severity: S4        Status: NEW        Story: none (BUG-051's page)
+Severity: S4        Status: FIXED        Story: none (BUG-051's page)
 
 - **IDs violated:** DEC-078 (which kinds are closed for the pilot), DEC-106 (the page's words are true of what is built)
 - **Role / language / client:** guest / en / web
@@ -156,6 +156,9 @@ Severity: S4        Status: NEW        Story: none (BUG-051's page)
   "Eye clinics & opticians"; only "Clinics & doctors" is closed. A vet or an optician may leave after reading it.
 - **For the fix:** name the closed kind, such as "doctors' clinics". The words are the owner's to approve (DEC-106).
 - **Found:** 2026-12-30, main 2b344ef0 on a stack of its own
+- **Fix:** the page says "doctors' clinics", and under "Who can join" names each closed kind with the reason and who close to it can join, and
+  what is never allowed. The form's category search says the same for what it finds (owner, 2026-12-30, DEC-111). One list serves both, and
+  a test compares it with the migrations.
 
 ### BUG-080: A sign-out can miss a device that is renewing its session
 
