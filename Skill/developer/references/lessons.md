@@ -1963,6 +1963,11 @@ developer got wrong, and the check that would have caught it.
   ASCII form (`WebsiteLink.HostOf`), and its test has the same host in full-width letters, with an ideographic dot and with a look-alike
   letter, a user name before the host, and an IP address in more than one notation. *(ST-121, 2026-12-29, found while the link rules
   were built: the rule against chat links had compared the text as typed since DEC-032)*
+- **The tests of a changed answer are found by its address, not by the names of the changed classes.** Check: for each
+  route whose answer changes, `git grep -l "<its address>" -- backend/tests` and run every class listed; the recording of a
+  shop's answer is one of them. *(CI on ST-121 slice a, 2026-12-29: 431 integration tests chosen by class names passed, and
+  the three of `RecordedBranchAnswerTests` failed in CI, half an hour later, for the new `hasWebsite`)* Enforced by:
+  `self-check.sh`, for a shop's answer.
 - **A test that needs several states of one thing walks one thing through them.** Check: count the sign-ins of a new integration test,
   staff included: the API takes ten a minute from one address (`VerifyRequestsPerIpPerMinute`). *(ST-121, 2026-12-29: two tests failed
   with 429 on their first run)*
