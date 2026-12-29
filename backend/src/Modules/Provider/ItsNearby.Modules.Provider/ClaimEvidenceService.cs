@@ -259,6 +259,12 @@ public sealed class ClaimReviewOptions
     public int DraftDays { get; set; } = 90;
 
     /// <summary>
+    /// ST-119 design §4.6 PROVISIONAL: what an owner prepared for their listing and neither used nor threw away is
+    /// deleted 90 days after their claim was approved.
+    /// </summary>
+    public int UnusedListingDraftDays { get; set; } = 90;
+
+    /// <summary>
     /// The shortest a claim's papers and words may be kept: the guard of migration 0079 refuses to blank a younger
     /// note, so a shorter period needs a migration (security review ST-116 S-3).
     /// </summary>
@@ -284,9 +290,9 @@ public sealed class ClaimReviewOptions
         var options = new ClaimReviewOptions();
         configuration.GetSection(Section).Bind(options);
         if (options.DecisionBusinessDays <= 0 || options.AppealWindowDays <= 0 || options.InfoRequestDays <= 0
-            || options.DraftDays <= 0 || options.EvidenceViewsPerHour <= 0)
+            || options.DraftDays <= 0 || options.EvidenceViewsPerHour <= 0 || options.UnusedListingDraftDays <= 0)
             throw new InvalidOperationException($"{Section}:DecisionBusinessDays, AppealWindowDays, InfoRequestDays, "
-                + "DraftDays and EvidenceViewsPerHour must be greater than 0.");
+                + "DraftDays, EvidenceViewsPerHour and UnusedListingDraftDays must be greater than 0.");
         if (options.RejectedRetentionDays < MinimumRetentionDays || options.ApprovedRetentionDays < MinimumRetentionDays
             || options.ClosedRetentionDays < MinimumRetentionDays)
             throw new InvalidOperationException($"{Section}:RejectedRetentionDays, ApprovedRetentionDays and "

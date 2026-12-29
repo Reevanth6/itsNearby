@@ -210,13 +210,16 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
     ];
 
     /// <summary>
-    /// An existing claim and its appeal (J04; ClaimFollowUpApiTests answers, withdraws and appeals one), taking a live
-    /// status down, and what names no existing business. A new claim on a suspended listing is a 404: it isn't public.
+    /// An existing claim and its appeal (J04; ClaimFollowUpApiTests answers, withdraws and appeals one), what its
+    /// claimant prepares for the listing, which publishes nothing (ClaimListingDraftTests keeps one on a suspended
+    /// listing), taking a live status down, and what names no existing business. A new claim on a suspended listing is
+    /// a 404: it isn't public.
     /// </summary>
     private static readonly string[] OpenWrites =
     [
         "DELETE branches/{branchId:guid}/live-status",
         "DELETE claims/{claimId:guid}/evidence/{evidenceId:guid}",
+        "DELETE claims/{claimId:guid}/listing-draft",
         "POST businesses",
         "POST businesses/duplicate-check",
         "POST claims",
@@ -225,7 +228,8 @@ public sealed class SuspendedProviderWriteTests(PostgresFixture database) : Prov
         "POST claims/{claimId:guid}/respond",
         "POST claims/{claimId:guid}/submit",
         "POST claims/{claimId:guid}/withdraw",
-        "POST geo/geocode-address"
+        "POST geo/geocode-address",
+        "PUT claims/{claimId:guid}/listing-draft"
     ];
 
     /// <summary>A published branch of a managed business, one of them suspended as slice 2 will do it.</summary>

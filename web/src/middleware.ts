@@ -1,20 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isKannadaOffered } from "@/lib/offered-locales";
+import { isEnglishOnlyPath, isKannadaOffered } from "@/lib/offered-locales";
 import {
   isEvidenceViewerPath,
   isFile,
   pagePolicy,
   type HeaderSettings,
 } from "@/lib/security-headers";
-
-// The legal pages and the grievance page are English only in R0 (Kannada deferred, DEC-047 Q1).
-// Only these exact paths move: the target is fixed here, never taken from the request (architect 14).
-const ENGLISH_ONLY_PATHS = new Set([
-  "/legal/privacy",
-  "/legal/terms",
-  "/legal/grievance-officer",
-  "/grievance",
-]);
 
 const settings: HeaderSettings = {
   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
@@ -55,7 +46,8 @@ export function middleware(req: NextRequest) {
 function kannadaPath(req: NextRequest): NextResponse {
   const { pathname, search } = req.nextUrl;
   const page = pathname.slice("/kn".length);
-  const isEnglishOnly = ENGLISH_ONLY_PATHS.has(page);
+  // Only these exact paths move for good: they have no Kannada page to come back to (architect 14).
+  const isEnglishOnly = isEnglishOnlyPath(page);
   if (!isEnglishOnly && isKannadaOffered()) return asPage(req);
   return NextResponse.redirect(new URL(`/en${page}${search}`, req.url), isEnglishOnly ? 308 : 307);
 }
@@ -82,7 +74,7 @@ function asPage(req: NextRequest, insteadOf?: string): NextResponse {
 }
 
 function localeFor(req: NextRequest, pathname: string): "en" | "kn" {
-  if (ENGLISH_ONLY_PATHS.has(pathname) || !isKannadaOffered()) return "en";
+  if (isEnglishOnlyPath(pathname) || !isKannadaOffered()) return "en";
   return req.headers.get("accept-language")?.toLowerCase().startsWith("kn") ? "kn" : "en";
 }
 

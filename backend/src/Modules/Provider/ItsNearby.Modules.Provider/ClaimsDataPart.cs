@@ -7,7 +7,8 @@ namespace ItsNearby.Modules.Provider;
 /// own read, so the file can't say more about a decision than the page does (DEC-068; security review ST-115 S-6); and
 /// what the person gave us: their notes, replies, appeals and the reference number. Of a paper its kind and dates.
 /// Never our staff's notes, the risk marks, the queue or who decided (DEC-092 item 2). A closed claim says until when
-/// its words are kept, and one whose words are gone, since when (DEC-099).
+/// its words are kept, and one whose words are gone, since when (DEC-099). What they prepared for the listing is there
+/// while it is kept, whatever the claim's status (ST-119 design §4.6).
 /// </summary>
 internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor encryptor) : IPersonalDataPart
 {
@@ -39,6 +40,14 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
             JOIN provider.claims claim ON claim.id = evidence.claim_id
             WHERE claim.claimant_user_id = @UserId ORDER BY evidence.created_at DESC, evidence.id DESC
             """, person, ct)).ToLookup(paper => paper.ClaimId);
+        var listingDrafts = (await reader.ListAsync<ListingDraftRow>("claims.listingDrafts", """
+            SELECT draft.claim_id AS claimId, draft.display_name AS displayName, draft.description,
+                   draft.website_url AS website, draft.updated_at AS keptAt
+            FROM provider.claim_listing_drafts draft
+            JOIN provider.claims claim ON claim.id = draft.claim_id
+            WHERE claim.claimant_user_id = @UserId ORDER BY draft.updated_at DESC, draft.claim_id DESC
+            """, person, ct)).ToDictionary(draft => draft.ClaimId, draft => new ListingDraftInFile(draft.DisplayName,
+            draft.Description, draft.Website, draft.KeptAt));
 
         // One read per claim: at most MaximumOpenClaims are open at once, so the loop stays small.
         var inFile = new List<ClaimInFile>();
@@ -51,7 +60,8 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
                 page.DecisionReasonCode, page.DecisionNote,
                 page.InfoRequested, page.SubmitBy, page.RespondBy, page.AppealBy, page.History,
                 replies[claim.ClaimId].ToList(), appeals[claim.ClaimId].ToList(),
-                papers[claim.ClaimId].Select(paper => PaperInFileOf(paper, page.Evidence)).ToList()));
+                papers[claim.ClaimId].Select(paper => PaperInFileOf(paper, page.Evidence)).ToList(),
+                listingDrafts.GetValueOrDefault(claim.ClaimId)));
         }
         return inFile;
     }
@@ -72,7 +82,12 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
         string? DecisionReasonCode, string? DecisionNote, string? InfoRequested, DateTimeOffset? SubmitBy,
         DateTimeOffset? RespondBy, DateTimeOffset? AppealBy,
         IReadOnlyList<ClaimHistoryDto> History, IReadOnlyList<ReplyInFile> Replies,
-        IReadOnlyList<AppealInFile> Appeals, IReadOnlyList<PaperInFile> Papers);
+        IReadOnlyList<AppealInFile> Appeals, IReadOnlyList<PaperInFile> Papers, ListingDraftInFile? ListingDraft);
+
+    private sealed record ListingDraftInFile(string Name, string? Description, string? Website, DateTime KeptAt);
+
+    private sealed record ListingDraftRow(Guid ClaimId, string DisplayName, string? Description, string? Website,
+        DateTime KeptAt);
 
     private sealed record ReplyInFile(string? Note, DateTime SentAt);
 

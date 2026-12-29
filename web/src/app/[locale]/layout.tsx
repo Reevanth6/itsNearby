@@ -3,6 +3,7 @@ import { FaultWatch } from "@/components/faults/FaultWatch";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { SignInSheetHost } from "@/components/signin/SignInSheet";
+import { SiteFooter } from "@/components/SiteFooter";
 import { isLocale, t } from "@/lib/i18n";
 import { shareMetadata } from "@/lib/share-metadata";
 import { siteUrl } from "@/lib/site";
@@ -47,6 +48,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <ForgetSearches />
         <HistoryWatch />
         <SignInSheetHost locale={locale}>{children}</SignInSheetHost>
+        <SiteFooter locale={locale} />
       </body>
     </html>
   );

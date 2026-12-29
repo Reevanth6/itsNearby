@@ -233,7 +233,10 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         if (reader is null) return null;
         var canEdit = await scope.AllowsAsync(connection, transaction,
             new ScopeCheck(caller, business, null, ProviderPermissions.BusinessProfileEdit), ct);
-        return row.ToDto(RoleNamesOf(reader.Roles.Select(role => role.Role)), canEdit);
+        var claimDraft = canEdit
+            ? await ClaimListingDrafts.OfOwnerAsync(connection, transaction, caller, row.Id, ct)
+            : null;
+        return row.ToDto(RoleNamesOf(reader.Roles.Select(role => role.Role)), canEdit, claimDraft);
     }
 
     private static List<string> RoleNamesOf(IEnumerable<string> roles)

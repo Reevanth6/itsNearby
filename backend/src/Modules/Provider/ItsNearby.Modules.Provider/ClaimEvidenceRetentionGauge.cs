@@ -21,6 +21,8 @@ namespace ItsNearby.Modules.Provider;
 /// <item><see cref="OldestLateDraftSeconds"/>: a claim never sent in and not closed after its last day, which keeps
 /// both; counted from the end of that day in India, as <see cref="ClaimExpiryJob"/> does. Through
 /// <c>ix_claims_drafts</c>.</item>
+/// <item><see cref="OldestDueListingDraftSeconds"/>: what a claimant prepared for a listing, past its own time and not
+/// deleted (ST-119 design §4.6). Reads every draft: at most one per claim, and gone soon after the claim closes.</item>
 /// </list>
 /// Any past 2 days alerts (P3, <c>claim-evidence-retention-late</c>).
 /// </summary>
@@ -30,6 +32,7 @@ public sealed class ClaimEvidenceRetentionGauge(ClaimReviewOptions review) : IDa
     public const string OldestUndatedSeconds = "provider_claim_evidence_oldest_undated_seconds";
     public const string OldestDueWordsSeconds = "provider_claim_words_oldest_due_seconds";
     public const string OldestLateDraftSeconds = "provider_claim_draft_oldest_late_seconds";
+    public const string OldestDueListingDraftSeconds = "provider_claim_listing_draft_oldest_due_seconds";
 
     public string Name => "claim-evidence-retention";
 
@@ -42,7 +45,9 @@ public sealed class ClaimEvidenceRetentionGauge(ClaimReviewOptions review) : IDa
         new(OldestDueWordsSeconds, "s",
             "Age of the oldest claim words past their time and not yet deleted; 0 when none (DEC-099)."),
         new(OldestLateDraftSeconds, "s",
-            "Age past its last day of the oldest claim never sent in and not yet closed; 0 when none (DEC-099).")
+            "Age past its last day of the oldest claim never sent in and not yet closed; 0 when none (DEC-099)."),
+        new(OldestDueListingDraftSeconds, "s",
+            "Age of the oldest claimant's listing draft past its time and not yet deleted; 0 when none (ST-119).")
     ];
 
     public async Task<IReadOnlyList<GaugeReading>> ReadAsync(NpgsqlConnection connection,
@@ -69,16 +74,21 @@ public sealed class ClaimEvidenceRetentionGauge(ClaimReviewOptions review) : IDa
               (SELECT coalesce(greatest(extract(epoch FROM
                         @now - (date_trunc('day', min(claim.created_at) AT TIME ZONE 'Asia/Kolkata')
                                 + make_interval(days => @draftDays + 1)) AT TIME ZONE 'Asia/Kolkata'), 0), 0)::float8
-               FROM provider.claims claim WHERE claim.status = 'DRAFT') AS lateDraft
+               FROM provider.claims claim WHERE claim.status = 'DRAFT') AS lateDraft,
+              (SELECT coalesce(greatest(extract(epoch FROM
+                        @now - min({ClaimRetention.ListingDraftKeepUntilSql})), 0), 0)::float8
+               FROM provider.claim_listing_drafts draft
+               JOIN provider.claims claim ON claim.id = draft.claim_id) AS dueListingDraft
             """, ClaimRetention.Parameters(review, new { now, draftDays = review.DraftDays }), transaction,
             cancellationToken: ct));
         return
         [
             GaugeReading.Of(OldestDueSeconds, ages.Due), GaugeReading.Of(OldestUndatedSeconds, ages.Undated),
             GaugeReading.Of(OldestDueWordsSeconds, ages.DueWords),
-            GaugeReading.Of(OldestLateDraftSeconds, ages.LateDraft)
+            GaugeReading.Of(OldestLateDraftSeconds, ages.LateDraft),
+            GaugeReading.Of(OldestDueListingDraftSeconds, ages.DueListingDraft)
         ];
     }
 
-    private sealed record Ages(double Due, double Undated, double DueWords, double LateDraft);
+    private sealed record Ages(double Due, double Undated, double DueWords, double LateDraft, double DueListingDraft);
 }

@@ -39,8 +39,8 @@ export type GrievanceStatus = {
 };
 
 /**
- * Raise a grievance. The same `idempotencyKey` for a retry of one submission, so a request that got
- * through before the network failed doesn't make a second ticket (API-03).
+ * Raise a grievance. The same `idempotencyKey` for the same person's retry of one submission, so a
+ * request that got through before the network failed doesn't make a second ticket (API-03).
  */
 export async function raiseGrievance(
   grievance: NewGrievance,

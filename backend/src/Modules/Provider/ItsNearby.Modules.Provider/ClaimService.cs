@@ -250,10 +250,12 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             JOIN provider.claims claim ON claim.id = evidence.claim_id
             WHERE evidence.claim_id = @claimId AND claim.claimant_user_id = @caller
             ORDER BY evidence.created_at, evidence.id;
+
+            {ClaimListingDrafts.OnClaimPageSql};
             """, new
         {
             claimId, caller, appealWindowDays = review.AppealWindowDays, infoRequestDays = review.InfoRequestDays,
-            draftDays = review.DraftDays
+            draftDays = review.DraftDays, openStatuses = ClaimStatuses.Open.ToArray()
         }, transaction, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
@@ -261,13 +263,14 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         var evidence = (await reader.ReadAsync<EvidenceRow>())
             .Select(row => new ClaimEvidenceDto(row.Id, row.EvidenceType, row.Status, row.HasReference,
                 Utc(row.CreatedAt))).ToList();
+        var listingDraft = await reader.ReadSingleOrDefaultAsync<ClaimListingDrafts.OnClaimPage>();
         if (claim is null) return null;
 
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
             new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
             claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable,
             UtcOrNull(claim.SubmitBy), UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealBy),
-            claim.AppealClosedReason, history, Utc(claim.CreatedAt));
+            claim.AppealClosedReason, history, Utc(claim.CreatedAt), listingDraft?.ToDto());
     }
 
     private sealed record ClaimableBusiness(Guid Id, string Name, string VerificationStatus, string ManagementStatus,

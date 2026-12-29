@@ -158,27 +158,28 @@ for (const who of ["a guest", "a signed-in customer"])
       await expect
         .poll(async () => {
           await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-          const last = await page.locator(".report-link").boundingBox();
+          const last = await page.locator(".site-footer a").last().boundingBox();
           const over = await bar.boundingBox();
           return last!.y + last!.height <= over!.y;
         })
         .toBe(true);
       heights.push((await bar.boundingBox())!.height);
       // W1-U1: the same for a link reached by keyboard, from a page scrolled to leave it
-      // under the bar.
-      await page.evaluate(() => {
-        const link = document.querySelector<HTMLElement>(".offers-see-all")!;
-        window.scrollTo(0, 0);
-        window.scrollTo(0, link.getBoundingClientRect().bottom - window.innerHeight);
-        const before = document.createElement("button");
-        link.before(before);
-        before.focus({ preventScroll: true });
-      });
-      await page.keyboard.press("Tab");
-      const link = page.locator(".offers-see-all");
-      await expect(link).toBeFocused();
-      const [focused, over] = [await link.boundingBox(), await bar.boundingBox()];
-      expect(focused!.y + focused!.height).toBeLessThanOrEqual(over!.y);
+      // under the bar; and for the last one of the footer (BUG-052).
+      for (const target of [".offers-see-all", ".site-footer li:last-child a"]) {
+        const link = page.locator(target);
+        await link.evaluate((element) => {
+          window.scrollTo(0, 0);
+          window.scrollTo(0, element.getBoundingClientRect().bottom - window.innerHeight);
+          const before = document.createElement("button");
+          element.before(before);
+          before.focus({ preventScroll: true });
+        });
+        await page.keyboard.press("Tab");
+        await expect(link).toBeFocused();
+        const [focused, over] = [await link.boundingBox(), await bar.boundingBox()];
+        expect(focused!.y + focused!.height).toBeLessThanOrEqual(over!.y);
+      }
     }
     // The taller bar is what a fixed room would have let cover the last line.
     expect(heights[1]).toBeGreaterThan(96);

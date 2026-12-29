@@ -25,7 +25,7 @@ export default async function GrievanceOfficerPage({ params }: PageProps) {
   const officer = legal.status === "found" ? legal.value.grievanceOfficer : undefined;
 
   return (
-    <LegalDocument title="Grievance Officer" isUnversioned>
+    <LegalDocument path="/legal/grievance-officer" title="Grievance Officer" isUnversioned>
       <p>
         If you have a complaint about {BRAND_NAME}, about content on it, or about how we handle your
         personal data, you can contact our Grievance Officer.

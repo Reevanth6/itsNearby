@@ -7,7 +7,8 @@ namespace ItsNearby.Modules.Provider;
 /// <c>business.profile.edit</c> get <see cref="LegalName"/> and <see cref="PendingName"/> (security review ST-053
 /// S-12, S-19); for anyone else the keys are left out, as they are when there is no value, so the answer doesn't say
 /// which. <see cref="Permissions"/> lists the business-level permissions the caller holds (S-14); the API still
-/// decides every write.
+/// decides every write. <see cref="ClaimDraft"/> is what the caller themselves prepared while their claim was checked
+/// (PROV-02.1, ST-119 design §4.3): no other owner or editor gets it.
 /// </summary>
 public sealed record ProviderBusinessDto(
     Guid Id,
@@ -29,6 +30,7 @@ public sealed record ProviderBusinessDto(
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PendingNameDto? PendingName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClaimDraftDto? ClaimDraft,
     int Version);
 
 /// <summary>

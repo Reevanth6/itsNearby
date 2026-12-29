@@ -1,8 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Lookup } from "@/lib/api";
+import { BRAND_NAME } from "@/lib/brand";
 import type { LegalPolicies } from "@/lib/legal";
 import { expectNotFound } from "@/test/expect-not-found";
+import { GUEST, startAs } from "@/test/session-store";
 import GrievanceOfficerPage from "./grievance-officer/page";
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
@@ -13,6 +15,7 @@ vi.mock("@/lib/legal", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/legal")>()),
   getLegalPolicies,
 }));
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
 
 const legal: LegalPolicies = {
   policies: [
@@ -79,6 +82,21 @@ describe("legal pages (ST-080, LEG-04)", () => {
     expect(screen.getByText(/Grievance Officer \(to be named\)/)).toBeInTheDocument();
     expect(screen.getByText("We acknowledge your complaint within 24 hours.")).toBeInTheDocument();
     expect(screen.queryByText(/^Version/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [TermsPage, "terms"],
+    [PrivacyPage, "privacy"],
+    [GrievanceOfficerPage, "grievance-officer"],
+  ])("leads back to the site, and from Sign in back to it: %# (BUG-052)", async (Page, name) => {
+    startAs(GUEST);
+    render(await Page(props("en")));
+
+    expect(screen.getByRole("link", { name: BRAND_NAME })).toHaveAttribute("href", "/en");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/en/signin?returnTo=%2Fen%2Flegal%2F${name}`,
+    );
   });
 
   it("says the officer, and a version, are unavailable rather than inventing them", async () => {

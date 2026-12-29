@@ -16,7 +16,8 @@ namespace ItsNearby.Modules.Provider;
 /// reference is removed and <c>purged_at</c> set, the files no unpurged row holds go to Media in one
 /// ClaimEvidencePurged (Media deletes the objects), and the claim's words go (<see cref="ClaimWordsPurge"/>). Rounds
 /// repeat until nothing is due or the run's time is up, so one account with thousands of claims can't hold up the
-/// others (security review ST-116 S-5).
+/// others (security review ST-116 S-5). Last, what claimants prepared for a listing goes when its own, shorter time is
+/// over (ST-119 design §4.6).
 /// </summary>
 public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOptions review, IAuditLog audit,
     ILogger<ClaimEvidenceRetentionJob> logger) : IJobHandler
@@ -40,6 +41,9 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
 
     /// <summary>The papers, and the claims with words, that one claimant's turn takes at most.</summary>
     internal int RowsPerTurn { get; init; } = 50;
+
+    /// <summary>The listing drafts one run deletes at most; the gauge shows a backlog.</summary>
+    internal int ListingDraftsPerRun { get; init; } = 1000;
 
     /// <summary>True when an evidence row of this file was purged: Media may be deleting it.</summary>
     public static async Task<bool> IsPurgedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
@@ -75,7 +79,26 @@ public sealed class ClaimEvidenceRetentionJob(OutboxWriter outbox, ClaimReviewOp
         if (skipped.Count > 0)
             logger.LogInformation("Claim evidence retention left {SkippedClaimants} busy claimants for the next run",
                 skipped.Count);
+        await DeleteListingDraftsAsync(job, ct);
     }
+
+    /// <summary>
+    /// ST-119 design §4.6: the drafts whose time is over, the longest due first. The last step of the run, so a person
+    /// who throws theirs away meanwhile waits for the commit alone; a row they hold is skipped (BUG-022).
+    /// </summary>
+    private Task DeleteListingDraftsAsync(JobExecution job, CancellationToken ct) =>
+        job.Connection.ExecuteAsync(new CommandDefinition($"""
+            WITH due AS MATERIALIZED (
+              SELECT draft.claim_id
+              FROM provider.claim_listing_drafts draft
+              JOIN provider.claims claim ON claim.id = draft.claim_id
+              WHERE {ClaimRetention.ListingDraftKeepUntilSql} < now()
+              ORDER BY {ClaimRetention.ListingDraftKeepUntilSql}, draft.claim_id
+              LIMIT @ListingDraftsPerRun
+              FOR UPDATE OF draft SKIP LOCKED)
+            DELETE FROM provider.claim_listing_drafts draft USING due WHERE draft.claim_id = due.claim_id
+            """, ClaimRetention.Parameters(review, new { ListingDraftsPerRun }), job.Transaction,
+            cancellationToken: ct));
 
     /// <summary>Who has papers or words due, the longest due first; not who was skipped earlier in this run.</summary>
     private async Task<List<Guid>> DueClaimantsAsync(JobExecution job, List<Guid> skipped, CancellationToken ct) =>

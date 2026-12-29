@@ -354,7 +354,13 @@ describe("grievance page", () => {
       "id",
       "check-title",
     );
+    // The form knows the account is a way to reply (ST-080 design §3): the header restores it.
     await waitFor(() => expect(auth.restoreSession).toHaveBeenCalled());
+    expect(screen.getByRole("link", { name: BRAND_NAME })).toHaveAttribute("href", "/en");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/en/signin?returnTo=%2Fen%2Fgrievance",
+    );
   });
 
   it("moves the Kannada page to English (308) and 404s an unknown locale", async () => {

@@ -25,7 +25,11 @@ export default async function TermsPage({ params }: PageProps) {
   const found = legal.status === "found" ? legal.value : undefined;
 
   return (
-    <LegalDocument title="Terms of Use" policy={found && policyOf(found, "TERMS")}>
+    <LegalDocument
+      path="/legal/terms"
+      title="Terms of Use"
+      policy={found && policyOf(found, "TERMS")}
+    >
       <h2>What {BRAND_NAME} is</h2>
       <p>
         {BRAND_NAME} helps people in Bengaluru find products, shops and services near them. It is a

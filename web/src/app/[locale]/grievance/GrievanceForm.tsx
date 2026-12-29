@@ -87,7 +87,9 @@ export function GrievanceForm() {
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [sent, setSent] = useState<{ receipt: GrievanceReceipt; hasContact: boolean } | null>(null);
-  // One key per submitted body: a retry of the same one can't make a second ticket (API-03).
+  // One key per submitted body: the same person's retry of it can't make a second ticket (API-03).
+  // Sent as a guest and again once signed in, it can: the API keeps the two apart, and staff close
+  // one as a duplicate (BUG-052, security review S-2).
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
   if (sent !== null) return <Receipt receipt={sent.receipt} hasContact={sent.hasContact} />;

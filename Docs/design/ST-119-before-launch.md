@@ -14,7 +14,7 @@ and the rule on reports (§2.3) on 2026-12-28. Each slice is one PR.
 | s4b | The same on Android | ST-033 | drawings 1 to 3 |
 | s5 | The nearest area for a place outside Bengaluru; "Confirm your shop location" | ST-024, ST-051 | drawings 4 and 6 |
 | s6 | A category page's further shops, and its questions | ST-042 | drawing 5 |
-| s7 | A claimant's private draft of an existing listing | ST-050 | a look at what is built; a drawing if a screen is new |
+| s7 | A claimant's private draft of an existing listing (§4) | ST-050 | drawings 7a and 7b; security review |
 
 ## 2. Without a drawing
 
@@ -132,3 +132,79 @@ Pictures: outside the repository, on real pages of the product. The owner approv
    came from its typed address, opening that branch's location part. Built in slice 5 on the web's overview and on Android's
    Today, which opens the web page: API-40.6b answers `isLocationApproximate`. Not asked while our staff check a new place, of
    a branch customers don't see yet, or of a person who can't open the branch.
+
+## 4. A claimant's private draft of an existing listing (slice 7; PROV-02.1, INV-04, AC-PROV-02)
+
+Design, 2026-12-29. The two screens are drawn and wait for the owner's yes; the API doesn't depend on how they look.
+
+**What is missing.** Somebody who claims a listing that already exists waits up to 3 working days and can prepare nothing.
+Whoever claims their own new business already writes in a draft of their own (API-40.4), so nothing changes for them.
+
+**What it is.** The name, the description and the website the claimant would like, kept with the claim. Once the claim is
+approved, the owner finds them in the business profile's form, checks them and saves. That Save is API-40.4 as it is today: the
+new name waits for staff (DEC-055), the rest is public at once. **Approving a claim publishes nothing of it.**
+
+### 4.1 Who sees and changes it
+
+| Who | May |
+|---|---|
+| The claimant, while the claim is open (DRAFT to APPEALED) | read and change it |
+| The claimant, after a rejection they can appeal | nothing on the page; it is there again after the appeal |
+| The claimant, once approved and while they may edit the profile | read it there, use it or throw it away |
+| Staff | nothing: it isn't in the case and no count or flag names it, so nobody expects it to be judged |
+| Anyone else, customers and the search included | nothing |
+
+### 4.2 The data: `provider.claim_listing_drafts` (migration 0085, additive)
+
+One row per claim: `claim_id` (primary key and foreign key), `display_name` (2 to 120), `description` (at most 2000), `website_url`,
+and the standard columns with the touch trigger. A table of its own, not columns of `claims`: it has another reader and a shorter
+life than the claim's words, and no public view or search source reads the schema's claim tables.
+
+### 4.3 The API
+
+- **`GET /v1/provider/claims/{id}` and every other `ClaimDto`** gain `listingDraft`, left out unless the claim is open and on an
+  existing listing: `{ displayName, description, website, keptAt?, version? }`. A client shows the part exactly when the field is
+  there, so the rule lives in one place. With nothing kept it holds, to start from, only what customers can read: the listing's
+  name, and its description while the listing is public (`PUBLISHED`, not `SUSPENDED`). Never its website: no public answer has it.
+- **`PUT /v1/provider/claims/{id}/listing-draft`** `{ displayName, description?, website? }` keeps it whole. The rules and the field
+  codes are API-40.4's for these three fields, from the same functions, so what was kept can be saved later. `404` for another
+  person's claim, `422 invalid_state_transition` for a claim that takes none.
+- **Two devices:** a kept draft is replaced only at the version read (`If-Match`): none sent is `428`, an old one `412`. The first
+  one is kept without a version, and if another device kept one meanwhile, that is `428` too.
+- **`DELETE /v1/provider/claims/{id}/listing-draft`**: `204`, whether or not there was one; `404` for another person's claim. In
+  any status: these are the person's own words.
+- **API-40.4** gains `claimDraft` `{ claimId, displayName, description, website, keptAt }`, only for the claimant of the approved
+  claim, and only while they hold `business.profile.edit`. A draft without a website leaves the listing's in the form: the claimant
+  was never told that there is one. After a Save, or on "Use the listing's own words", the page deletes the
+  draft. The Save and the delete are two calls: if the second fails, the draft is offered once more and nothing is lost.
+
+### 4.4 At the same moment
+
+- The PUT locks the caller's claim row `FOR NO KEY UPDATE`, then writes the draft, in one transaction. A decision, a withdrawal and
+  the hourly expiry take that row too, so nothing is kept on a claim that has just closed, and two PUTs come one after the other.
+- It takes no other lock, so it adds no lock order. The DELETE is one statement.
+
+### 4.5 A claim that staff link to an existing listing (API-90.4b)
+
+The claimant wrote the name, description and website in a business draft of their own, which the link archives. Those words become the
+claim's draft in the link's transaction, or they would have to be typed again. The listing doesn't change (INV-04).
+
+### 4.6 How long it is kept (05 §4, OD-11; PROVISIONAL)
+
+It decides nothing, so it isn't kept as long as the claim's papers and words. The daily retention run deletes it:
+
+| The claim | Its draft goes |
+|---|---|
+| withdrawn, expired or revoked | with the next run |
+| rejected | when the time to appeal is over |
+| approved | 90 days after, if it was neither used nor thrown away (`Provider:Claims:UnusedListingDraftDays`) |
+
+Deleting the account deletes every draft of the person at once (EVT-04). The person's own file holds it (ID-05.3). The run skips a
+row that another transaction holds and takes it the next day (BUG-022). The existing alert on late deletions covers it, by a gauge of
+its own.
+
+### 4.7 Not built
+
+- The categories, the Kannada name, the legal name, photos and branches: the drawing has three fields, and which branches a claim
+  covers waits (DEC-101).
+- No audit row for a private draft, as for a business draft (ST-053 design §22.4). The Save is audited.

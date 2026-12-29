@@ -12,8 +12,8 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 11 | 5 | 30 |
-| S4 cosmetic | 8 | 4 | 6 |
+| S3 minor | 10 | 6 | 30 |
+| S4 cosmetic | 9 | 4 | 6 |
 
 ## Lifecycle
 
@@ -41,6 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | FIXED | ST-114, ST-066 | 02 §1.4 | 2026-12-29, Android, by reading and a failing test (architect review of the merge of #273) | `st-119-s4b-home-android` | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -58,7 +59,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | FIXED | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | mobile `shop_title_test.dart`, `branch_profile_screen_test.dart` (BUG-053) | |
-| BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | FIXED | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-052-legal-links` | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | FIXED | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released, PR #138 (merged) | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
@@ -139,6 +140,21 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-075: On a first visit a customer page jumps as its font arrives
+
+Severity: S4        Status: NEW        Story: ST-097
+
+- **IDs violated:** none by name: the requirements set no limit for layout shift. The usual limit is 0.1
+- **Steps:** With an empty browser cache, on a phone 390 px wide, open `/en/search?q=fan` with an area, and
+  `/en/legal/grievance-officer`.
+- **Expected:** The text keeps its place while the page finishes loading.
+- **Actual:** The page is drawn in the phone's own font first and again in Inter, whose letters are of another
+  width, so lines break elsewhere. Chromium counts a shift of 0.24 on the results page, with or without the
+  footer of BUG-052, and of 0.17 on the Grievance Officer page (0.03 without the footer, which moves with the text
+  above it). Under 0.06 on the home, shop, sign-in, account and complaint pages.
+- **Idea:** a stand-in font in `globals.css` with Inter's measures (`size-adjust`), or Inter asked for ahead.
+- **Found:** 2026-12-29, a production build of `fix/bug-052-legal-links`, desktop Chromium at a phone's width
 
 ### BUG-074: Android: an item with an endless deposit doesn't open
 
@@ -424,7 +440,7 @@ Severity: S3        Status: NEW        Story: none
 
 ### BUG-052: No customer page links to the legal pages or the complaint form
 
-Severity: S3        Status: NEW        Story: ST-080
+Severity: S3        Status: FIXED        Story: ST-080
 
 - **IDs violated:** LEG-01 (the Grievance Officer "is published … on the website", and a web "Raise a grievance"
   form), LEG-04
@@ -435,6 +451,11 @@ Severity: S3        Status: NEW        Story: ST-080
   from those pages and from "Report wrong info". The four legal pages have no header, so no way back to the site.
 - **Evidence:** `w01-01`, `w07-03`, `w07-21`, `w01-10` to `w01-13`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** every customer page ends with the four links, and the four pages have the site's header. The owner's and
+  the staff's pages have no footer. The room a shop's Call bar needs on a phone is now at the page's end, so the bar
+  doesn't cover the links. On a page where someone writes (sign-in, a complaint, "Report wrong info") the links open in a new
+  tab, and signing in from the header no longer loses what was written. Signing out empties a complaint and a report, so
+  nothing of one person is left for the next.
 
 ### BUG-053: A shop's screen is headed by the branch on Android and by the business on the web
 
