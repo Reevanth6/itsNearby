@@ -1,6 +1,7 @@
 # BUG-007, 009, 011, 012: a search that asks for a shop, and a second look when nothing is found
 
-Status: design, reviewed by the architect before the code (2026-12-29: APPROVE WITH CHANGES; all 12 findings are taken in below).
+Status: built, 2026-12-30. Reviewed by the architect before the code (2026-12-29: APPROVE WITH CHANGES; all 12 findings are taken in
+below). Changed while building: a second look makes two tries, not one (§3); what isn't part of a name (§2); a query of only a place (§2).
 Owner: "Go with 1, 2 and 3 in order. START" (2026-12-29), to the four search faults. Decision: DEC-110.
 Requirements: SRCH-01, 02, 03.2, 05; 01 §3.2 steps 5a, 6, 7; 01 §3.3; 07 SR-2, SR-5, SR-7, §4.5; NFR-01, NFR-05; D002.
 
@@ -21,10 +22,12 @@ Migration 0030 fixed the corpus's own words by listing them. This is the general
   Kannada in both scripts. Matched by exact text, as RENTAL is. The two Kannada rows stay FILLER too, so those words always leave the query.
 - **A query with a shop word outside its place asks for shops** ("medical store" too): `QueryInterpretation.AsksForShop`.
 - **The word is left out of the keywords** when other words remain and the catalog knows each of them (§3.1). "Electrical shop" searches
-  "electrical"; "Lakshmi store" keeps both words, as that is a name. Category matching still sees every word ("medical store" is the Pharmacy
-  alias), and `Normalized` keeps it, as it keeps rental words.
-- **`SearchPlan.ListsShops`** = the query asks for shops and names no brand and no model, providers may be shown, no filter is one only an
-  offer passes, and the sort isn't PRICE_LOW. Then:
+  "electrical"; "Lakshmi store" keeps both words, as that may be a name. The words of a place that was only offered, and of a rental, are no
+  part of a name. Category matching still sees every word ("medical store" is the Pharmacy alias), and `Normalized` keeps it, as it keeps
+  rental words.
+- **`SearchPlan.ListsShops`** = the query asks for shops and names no brand (so no model either), it isn't a query of only a place ("angadi in
+  Whitefield" lists what is there, as before), providers may be shown, no filter is one only an offer passes, and the sort isn't PRICE_LOW.
+  Then:
   1. A branch is a PROVIDER, never "may sell": a shop is what was asked for (01 §3.3).
   2. **Shops come first, then offers.** D002 puts a confirmed offer first because the item was asked for; here the shop was. This departs from
      D002's order (07 §4.5, 03 §4.7, 01 §3.3) for these searches alone, and DEC-110 records it. "Havells dealer" and "Samsung showroom" name
@@ -38,26 +41,33 @@ Migration 0030 fixed the corpus's own words by listing them. This is the general
 
 ## 3. A second look (BUG-009, BUG-007)
 
-When the first page of a typed search read its last ring and found **no candidate at all**, the words are changed once, by the first of these
-that changes anything, and searched once more. Never a third time.
+When the first page of a typed search read its last ring and found **no candidate at all**, other words are searched, at most two tries, until
+one finds something:
 
-1. **Correct** each word that the catalog doesn't have as typed and that misspells one it has (§3.1).
-2. **Leave the shop word out** when it was kept as part of a name ("Lakshmi store" finds "Lakshmi").
-3. **Leave out** the words the catalog doesn't know in any spelling ("cheapest"), when one it knows remains.
+1. **What may be a name is kept.** Each word is corrected that the catalog doesn't have as typed and that misspells one it has (§3.1), and a
+   shop word that was kept as part of a name is left out ("Lakshmi store" finds "Lakshmi", "Balaji electricals shop" finds "Balaji
+   Electricals"). Skipped when it changes nothing.
+2. **Only what the catalog knows is kept.** The words it doesn't know in any spelling ("cheapest", "best") are left out too, when one it knows
+   remains. The shop word stays: it says what kind of result is wanted.
+
+The review asked for one try. With one, "best electrical shop near me" stayed empty: the only try went to the name "best electrical". That is
+too common a way to ask, and the second try is made only when the first found nothing either, inside the same time.
 
 It is decided in memory: whether a document holds a word isn't asked. That costs nothing, and a word the catalog knows is never left out, so
 "dog food" with no pet shop near stays the true "nothing found", not a list of food shops.
 
 - The change is made in the query's own text and the whole of it is read anew, so its place, its rental and its shop word count as before. The
-  words of a place that was only offered are never changed. If the changed text names another place than the first, there is no second look.
+  words of a place that was only offered, and the rental words, are never changed: "saree on rent" doesn't become "saree" (RENT-10). A
+  changed text that names another place than the first is left out.
 - If the second search finds something, it is the answer, and `query.searchedFor` holds the words searched; `query.normalized` stays what was
   typed. Else the first answer stands.
 - Web and Android say it: *Nothing found for "carpentar". Showing results for "carpenter".* SRCH-03.2 forbids applying a guess silently: this is
   said aloud, and only when the answer would be empty.
 
-**Time and connections:** both looks share the search's one connection and its one `ReadTimeoutMs`, so a search still holds one connection at a
+**Time and connections:** all tries share the search's one connection and its one `ReadTimeoutMs`, so a search still holds one connection at a
 time (DEC-025) and can't take longer than before. When the time ends during the second look, the answer is the first, true, empty one, not a 503,
-and it isn't counted as a refused search. After a probe that ran out of time (07 SR-7) there is no second look.
+and it isn't counted as a refused search. After a probe that ran out of time (07 SR-7) nothing more is tried.
+`search_second_looks_total{outcome}` counts the searches that looked again: hit, miss or late.
 
 **Paging:** the cursor holds the changed text, sealed like the rest of it. Its page searches those words and nothing else, so a document or a
 word added in between can't change what the pages are of; running out of time there is a 503, as on any later page. The cursor's version goes up.
@@ -78,12 +88,13 @@ synonyms with what they stand for.
 ### 3.2 Known limits
 
 - One listing that holds the typo itself is an answer, so the correction isn't tried.
-- A misspelt word beside an unknown one is corrected only. A query with no word the catalog knows stays empty, unless a correction helps.
+- A query with no word the catalog knows stays empty, unless a correction helps.
+- "Shops in Whitefield" still needs "shops" in a document, as nothing else is left to search for.
 
 ## 4. Cost
 
-Only a first page that found nothing pays, with one more search inside the same time limit. A shop search does less work than before, as offers
-don't count towards a ring. Measured by the `search` scenario before and after.
+Only a first page that found nothing pays, with one or two more searches inside the same time limit. In a shop search offers don't count
+towards a ring, so it may look further. Measured by the `search` scenario.
 
 ## 5. Tests
 

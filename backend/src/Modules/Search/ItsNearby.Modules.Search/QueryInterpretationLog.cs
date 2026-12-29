@@ -63,6 +63,7 @@ internal sealed class QueryInterpretationLog(
             : null,
         brand = interpretation.Brand is { } brand ? new { brand.Name, brand.Confidence } : null,
         modelKeys = interpretation.ModelKeys,
+        searchedFor = interpretation.SearchedFor?.Shown,
         queryPlace = ChoiceNameOf(interpretation.PlaceChoice)
     };
 

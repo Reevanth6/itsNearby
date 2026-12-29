@@ -20,6 +20,13 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
         init;
     } = QueryInterpreter.Interpret;
 
+    /// <summary>The interpreter, for a second look. Tests make it fail.</summary>
+    internal Func<string, QueryVocabulary, SearchQueryOptions, QueryPlaceChoice?, QueryInterpretation> InterpretAgain
+    {
+        private get;
+        init;
+    } = QueryInterpreter.InterpretAgain;
+
     /// <summary>The interpreter's step for the place alone. Tests make it fail.</summary>
     internal Func<string, QueryVocabulary, SearchQueryOptions, InterpretedLocation?> FindPlace
     {
@@ -27,11 +34,40 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
         init;
     } = QueryInterpreter.PlaceIn;
 
-    public QueryInterpretation Read(string raw, QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice = null)
+    public QueryInterpretation Read(string raw, QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice = null) =>
+        OrPlainWords(raw, () => Interpret(raw, vocabulary, options, placeChoice));
+
+    /// <summary>
+    /// What to search for, one after the other, when <paramref name="typed"/> finds nothing (DEC-110), each read only
+    /// when it is asked for. A change that leaves no keyword, or names another place, is another search and is left
+    /// out.
+    /// </summary>
+    public IEnumerable<QueryInterpretation> SecondReadingsOf(QueryInterpretation typed, QueryVocabulary vocabulary,
+        QueryPlaceChoice? placeChoice) =>
+        typed.SecondLookTexts.Select(text => ReadAgain(typed, text, vocabulary, placeChoice))
+            .Where(again => again.Keywords.Count > 0 && again.Location?.LocalityId == typed.Location?.LocalityId);
+
+    /// <summary>
+    /// A second look's words, read by the same rules as the typed ones. The reading still says what was typed.
+    /// </summary>
+    public QueryInterpretation ReadAgain(QueryInterpretation typed, string secondLookText, QueryVocabulary vocabulary,
+        QueryPlaceChoice? placeChoice)
+    {
+        var again = OrPlainWords(secondLookText,
+            () => InterpretAgain(secondLookText, vocabulary, options, placeChoice));
+        return again with
+        {
+            Raw = typed.Raw,
+            Normalized = typed.Normalized,
+            SearchedFor = new SearchedWords(secondLookText, again.Normalized)
+        };
+    }
+
+    private QueryInterpretation OrPlainWords(string raw, Func<QueryInterpretation> interpret)
     {
         try
         {
-            return Interpret(raw, vocabulary, options, placeChoice);
+            return interpret();
         }
         catch (Exception exception)
         {

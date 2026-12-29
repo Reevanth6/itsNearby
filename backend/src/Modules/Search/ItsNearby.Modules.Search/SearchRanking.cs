@@ -45,6 +45,9 @@ internal sealed record RankingContext(
     /// <summary>What is under a serious report (<see cref="ISeriousReports"/>), by branch or offer id.</summary>
     public IReadOnlySet<Guid> SeriouslyReported { get; init; } = ImmutableHashSet<Guid>.Empty;
 
+    /// <summary>Shops are asked for (<see cref="SearchPlan.ListsShops"/>).</summary>
+    public bool ListsShops { get; init; }
+
     /// <summary>A report on a shop counts for its items too; one on an item, for that item alone.</summary>
     public bool IsSeriouslyReported(SearchCandidate candidate) =>
         SeriouslyReported.Contains(candidate.Id) || SeriouslyReported.Contains(candidate.BranchId);
@@ -52,19 +55,26 @@ internal sealed record RankingContext(
 
 /// <summary>
 /// Ranking (07 §4.5, 01 §3.3/§3.6, D002): each candidate gets its kind (the tier), its features and score, and a
-/// deterministic position: tier, then the sort's value, score descending, distance, branch id, document id.
+/// deterministic position: tier, then the sort's value, score descending, distance, branch id, document id. When shops
+/// are asked for, they are the first tier, and offers the second (DEC-110).
 /// </summary>
 internal sealed class SearchRanker(SearchOptions options)
 {
+    /// <summary>Before every <see cref="ResultKind"/>'s own.</summary>
+    private const int ShopsFirstTier = -1;
+
     public IReadOnlyList<RankedResult> Rank(IReadOnlyList<SearchCandidate> candidates, RankingContext context)
     {
-        var branchesWithOffers = candidates.Where(candidate => candidate.DocKind == DocKinds.Offer)
+        // A branch with a matching offer on the list is not also shown as one that "may sell" it; and when shops are
+        // asked for, a shop on the list is not shown again for each of its offers.
+        var repeatedKind = context.ListsShops ? ResultKind.ExactOffer : ResultKind.PotentialSeller;
+        var shownDocKind = context.ListsShops ? DocKinds.Branch : DocKinds.Offer;
+        var shownBranches = candidates.Where(candidate => candidate.DocKind == shownDocKind)
             .Select(candidate => candidate.BranchId).ToHashSet();
         return candidates
-            .Select(candidate => (Candidate: candidate, Kind: KindOf(candidate, context.IsProductSearch)))
-            // A branch with a matching offer on the list is not also shown as one that "may sell" it.
-            .Where(entry => entry.Kind != ResultKind.PotentialSeller
-                || !branchesWithOffers.Contains(entry.Candidate.BranchId))
+            .Select(candidate => (Candidate: candidate,
+                Kind: KindOf(candidate, context.IsProductSearch && !context.ListsShops)))
+            .Where(entry => entry.Kind != repeatedKind || !shownBranches.Contains(entry.Candidate.BranchId))
             .Where(entry => context.ResultKinds.Count == 0 || context.ResultKinds.Contains(entry.Kind))
             .Select(entry => RankedResultOf(entry.Candidate, entry.Kind, context))
             .OrderBy(result => result.Position)
@@ -104,10 +114,14 @@ internal sealed class SearchRanker(SearchOptions options)
             Math.Clamp(candidate.MatchScore, 0, 1), GeoOf(candidate, context.RadiusKm),
             FreshnessOf(candidate, context), TrustOf(candidate, context), QualityOf(candidate));
         var score = features.ScoreWith(options.Weights);
-        var position = new ResultPosition((int)kind, SortValueOf(candidate, context.Sort), score,
+        var position = new ResultPosition(TierOf(kind, context), SortValueOf(candidate, context.Sort), score,
             candidate.DistanceKm ?? 0, candidate.BranchId, candidate.Id);
         return new RankedResult(candidate, kind, features, score, position);
     }
+
+    /// <summary>D002, but for a search that asks for shops (DEC-110).</summary>
+    private static int TierOf(ResultKind kind, RankingContext context) =>
+        context.ListsShops && kind == ResultKind.Provider ? ShopsFirstTier : (int)kind;
 
     /// <summary>
     /// 07 §4.5 f_geo: a storefront within the radius 1 − distance/radius; a service area covering the origin 0.8 plus

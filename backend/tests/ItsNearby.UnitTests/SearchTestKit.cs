@@ -23,6 +23,10 @@ internal static class SearchTestKit
         return options;
     }
 
+    /// <summary>For a test that isn't about the time limits: a busy machine doesn't reach these.</summary>
+    public static SearchOptions PatientOptions() => Options(options =>
+        (options.ConnectionWaitMs, options.ProbeTimeoutMs, options.ReadTimeoutMs) = (60_000, 60_000, 60_001));
+
     public static SearchCandidate Offer(Guid? branchId = null, double? distanceKm = 1, double matchScore = 1) => new()
     {
         Id = Guid.CreateVersion7(),
@@ -63,6 +67,9 @@ internal static class SearchTestKit
 
     /// <summary>A search as JSON: records compare lists by reference, so searches read back compare this way.</summary>
     public static string Json(SearchQuery? query) => JsonSerializer.Serialize(query);
+
+    /// <summary>For a search whose words have nothing better to search for.</summary>
+    public static readonly IReadOnlyList<SearchLook> NoSecondLook = [];
 
     public static SearchTokens Tokens(SettableClock? clock = null, SearchOptions? options = null) =>
         new(options ?? Options(), clock ?? new SettableClock());

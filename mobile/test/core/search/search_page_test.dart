@@ -141,6 +141,18 @@ void main() {
     expect(page.cards[2].disclaimer, 'Product availability not confirmed');
   });
 
+  test('reads the other words the results are for, beside the typed ones (DEC-110)', () {
+    OtherWords? otherWordsOf(Map<String, Object?> query) =>
+        searchPageOf(_answer(query: query))!.otherWords;
+
+    final words = otherWordsOf({'raw': 'carpentar', 'searchedFor': 'carpenter'})!;
+    expect((words.typed, words.shown), ('carpentar', 'carpenter'));
+    expect(otherWordsOf({'raw': 'carpenter'}), isNull);
+    expect(otherWordsOf({'raw': 'carpenter', 'searchedFor': ''}), isNull);
+    expect(otherWordsOf({'raw': 'carpenter', 'searchedFor': 7}), isNull);
+    expect(otherWordsOf({'searchedFor': 'carpenter'}), isNull);
+  });
+
   test('an answer without a place, "Did you mean" or a wider radius has none', () {
     final page = searchPageOf(_answer(changes: {'nextCursor': null}))!;
 

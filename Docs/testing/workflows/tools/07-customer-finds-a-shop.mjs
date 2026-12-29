@@ -98,6 +98,11 @@ await part(3, asha, async () => {
   await take("13-results-place-in-query", "A place in the search: \"Near Jayanagar, from your search\"", { maxScreens: 2.6 });
   await search("xyzzy gadget");
   await take("14-results-none", "Nothing found within 50 km");
+  await search("best plumber");
+  await asha.getByText("Showing results for “plumber”").waitFor({ timeout: 15000 });
+  await take("15-results-other-words", "Nothing found for the typed words: other words were searched, and the page says so", { maxScreens: 2.6 });
+  await search("electrical shop");
+  await take("16-results-shop", "A search for a shop: the shop itself, not its products", { maxScreens: 2.6 });
 });
 
 await part(4, asha, async () => {

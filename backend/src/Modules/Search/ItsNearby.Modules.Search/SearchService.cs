@@ -25,25 +25,32 @@ internal sealed class SearchService(
         var cursor = query.Cursor is { } token ? collaborators.Tokens.ReadCursor(token) : null;
         if (RefusalOf(query, cursor, vocabulary) is { } refusal) return SearchOutcome.Refused(refusal);
 
-        var interpretation = query.Q.Length > 0
-            ? reader.Read(query.Q, vocabulary, query.QueryPlace)
-            : null;
-        if (OriginOf(query, interpretation, vocabulary) is not { } originAndSource)
+        var typed = ReadingOf(query, cursor, vocabulary);
+        if (OriginOf(query, typed, vocabulary) is not { } originAndSource)
             return SearchOutcome.Refused(SearchErrors.OriginRequired);
 
         var (origin, originSource) = originAndSource;
         // One moment for the filters and the cards, so every card a filter let through shows what it passed.
         var now = collaborators.Clock.UtcNow;
         var rankedAt = cursor?.RankedAt ?? now;
-        var plan = SearchPlanner.PlanOf(interpretation, query, origin, vocabulary, now);
-        if (await candidates.FindAsync(plan, cursor?.RadiusKm ?? FixedRadiusOf(query), ct) is not { } ring)
+        SearchLook LookFor(QueryInterpretation? words) =>
+            new(words, SearchPlanner.PlanOf(words, query, origin, vocabulary, now));
+        // A later page is of what the first one searched for: it never looks again (DEC-110).
+        var secondLooks = cursor is null && typed is not null
+            ? reader.SecondReadingsOf(typed, vocabulary, query.QueryPlace).Select(LookFor)
+            : [];
+        var firstLook = LookFor(typed);
+        if (await candidates.FindAsync(firstLook.Plan, cursor?.RadiusKm ?? FixedRadiusOf(query), secondLooks, ct)
+            is not { } ring)
             return SearchOutcome.Refused(SearchErrors.TooBusy(collaborators.Options.BusyRetryAfterSeconds));
 
+        var (interpretation, plan) = ring.SecondLook ?? firstLook;
         var scope = new SearchScope(origin, originSource, ring.RadiusKm, query.RadiusKm.HasValue);
         var ranked = collaborators.Ranker.Rank(ring.Candidates, new RankingContext(scope.RadiusKm, rankedAt,
             SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
             vocabulary)
         {
+            ListsShops = plan.ListsShops,
             // Between the search's own reads, so that it still holds one connection at a time (DEC-025).
             SeriouslyReported = await collaborators.SeriousReports.SubjectsAsync(rankedAt, ct)
         });
@@ -55,8 +62,13 @@ internal sealed class SearchService(
             await CardDetailsOfAsync(page.Results, query.Lang, now, mayViewContacts, ct);
         var result = collaborators.Results.ResultOf(new SearchAnswer(query, interpretation, scope,
             ShownResults(page.Results, branches), branches,
-            page.NextCursor is null ? null : collaborators.Tokens.WriteCursor(SearchTokens.RequestHashOf(query),
-                scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount), mayViewContacts)
+            page.NextCursor is null
+                ? null
+                : collaborators.Tokens.WriteCursor(new SearchCursor(SearchTokens.RequestHashOf(query),
+                    scope.RadiusKm, rankedAt, page.NextCursor, page.ReturnedCount)
+                {
+                    SecondLookText = interpretation?.SearchedFor?.Text
+                }), mayViewContacts)
         {
             OfferPrices = offerPrices,
             Rentals = rentals
@@ -64,6 +76,19 @@ internal sealed class SearchService(
         if (cursor is null && interpretation is not null && !query.IsCanary)
             await collaborators.InterpretationLog.MaybeRecordAsync(interpretation, ranked, scope.RadiusKm, ct);
         return SearchOutcome.Of(result);
+    }
+
+    /// <summary>
+    /// The query's words; on a later page of a second look, the ones its first page searched for (DEC-110). Null for a
+    /// browse.
+    /// </summary>
+    private QueryInterpretation? ReadingOf(SearchQuery query, SearchCursor? cursor, QueryVocabulary vocabulary)
+    {
+        if (query.Q.Length == 0) return null;
+        var typed = reader.Read(query.Q, vocabulary, query.QueryPlace);
+        return cursor?.SecondLookText is { } text
+            ? reader.ReadAgain(typed, text, vocabulary, query.QueryPlace)
+            : typed;
     }
 
     /// <summary>

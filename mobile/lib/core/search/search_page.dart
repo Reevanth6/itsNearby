@@ -130,17 +130,29 @@ class RentalSearch {
   final String? category;
 }
 
+/// DEC-110: what was [typed] found nothing, so the API searched for [shown] and found these.
+class OtherWords {
+  const OtherWords({required this.typed, required this.shown});
+
+  final String typed;
+  final String shown;
+}
+
 class SearchPage {
   const SearchPage({
     required this.radiusKm,
     required this.cards,
     required this.nextCursor,
     required this.notices,
+    this.otherWords,
     this.placeFromQuery,
     this.didYouMean,
     this.rental,
     this.radiusExpandedFromKm,
   });
+
+  /// Null when the results are for what was typed.
+  final OtherWords? otherWords;
 
   /// A place named in the query, applied as the origin (SRCH-03.1).
   final String? placeFromQuery;
@@ -170,6 +182,11 @@ SearchPage? searchPageOf(Object? body) {
   final cards = cardsIn(answer['results'] as List<dynamic>);
   if (cards == null) return null;
   return SearchPage(
+    otherWords: switch (query) {
+      {'raw': final String typed, 'searchedFor': final String shown} when shown.isNotEmpty =>
+        OtherWords(typed: typed, shown: shown),
+      _ => null,
+    },
     placeFromQuery: switch (query['interpretedLocation']) {
       {'name': final String name} => name,
       _ => null,

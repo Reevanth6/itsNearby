@@ -30,12 +30,23 @@ public sealed class SearchTokensTests
         var tokens = Tokens(clock);
         var requestHash = SearchTokens.RequestHashOf(Query);
 
-        var cursor = tokens.ReadCursor(tokens.WriteCursor(requestHash, 10, Now, After, 20));
+        var cursor = tokens.ReadCursor(tokens.WriteCursor(new SearchCursor(requestHash, 10, Now, After, 20)));
 
         Assert.NotNull(cursor);
         Assert.Equal((requestHash, 10, Now, After, 20), (cursor.RequestHash, cursor.RadiusKm, cursor.RankedAt,
             cursor.After, cursor.ReturnedCount));
         Assert.Equal(Now.AddMinutes(30), cursor.ExpiresAt);
+    }
+
+    [Fact]
+    public void A_cursor_keeps_the_words_of_a_second_look() // DEC-110
+    {
+        var tokens = Tokens(clock);
+        var cursor = new SearchCursor("hash", 10, Now, After, 20);
+
+        Assert.Equal("plumber", tokens.ReadCursor(tokens.WriteCursor(cursor with { SecondLookText = "plumber" }))
+            ?.SecondLookText);
+        Assert.Null(tokens.ReadCursor(tokens.WriteCursor(cursor))?.SecondLookText);
     }
 
     [Fact]
@@ -53,7 +64,7 @@ public sealed class SearchTokensTests
     public void A_token_expires_after_its_lifetime()
     {
         var tokens = Tokens(clock);
-        var cursor = tokens.WriteCursor("hash", 5, Now, After, 20);
+        var cursor = tokens.WriteCursor(new SearchCursor("hash", 5, Now, After, 20));
         var state = tokens.WriteState(Query);
 
         clock.UtcNow = Now.AddMinutes(29);
@@ -70,7 +81,7 @@ public sealed class SearchTokensTests
     {
         // 07 SR-5: a client can't move its cursor past the guest cap or change the radius by editing it.
         var tokens = Tokens(clock);
-        var sealedCursor = Base64Url.DecodeFromChars(tokens.WriteCursor("hash", 5, Now, After, 20));
+        var sealedCursor = Base64Url.DecodeFromChars(tokens.WriteCursor(new SearchCursor("hash", 5, Now, After, 20)));
 
         Assert.All(Enumerable.Range(0, sealedCursor.Length), position =>
         {
@@ -86,14 +97,14 @@ public sealed class SearchTokensTests
     {
         // DEC-104 item 2: an exact score tells whether a shop is under a serious report, which nobody is told.
         var tokens = Tokens(clock);
-        var cursor = tokens.WriteCursor("hash", 5, Now, After, 20);
+        var cursor = tokens.WriteCursor(new SearchCursor("hash", 5, Now, After, 20));
 
         foreach (var token in new[] { cursor, tokens.WriteState(Query with { Cursor = cursor }) })
         {
             var readable = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(token));
             Assert.All(["score", "0.82", "hash", "ceiling"], part => Assert.DoesNotContain(part, readable));
         }
-        Assert.NotEqual(cursor, tokens.WriteCursor("hash", 5, Now, After, 20));
+        Assert.NotEqual(cursor, tokens.WriteCursor(new SearchCursor("hash", 5, Now, After, 20)));
     }
 
     [Theory]
@@ -115,7 +126,7 @@ public sealed class SearchTokensTests
     {
         var tokens = Tokens(clock);
 
-        Assert.Null(tokens.ReadState(tokens.WriteCursor("hash", 5, Now, After, 20)));
+        Assert.Null(tokens.ReadState(tokens.WriteCursor(new SearchCursor("hash", 5, Now, After, 20))));
         Assert.Null(tokens.ReadCursor(tokens.WriteState(Query)));
     }
 
@@ -124,7 +135,7 @@ public sealed class SearchTokensTests
     {
         var other = Tokens(clock, Options(change => change.StateSigningKey = new string('k', 40)));
 
-        Assert.Null(Tokens(clock).ReadCursor(other.WriteCursor("hash", 5, Now, After, 20)));
+        Assert.Null(Tokens(clock).ReadCursor(other.WriteCursor(new SearchCursor("hash", 5, Now, After, 20))));
     }
 
     [Fact]

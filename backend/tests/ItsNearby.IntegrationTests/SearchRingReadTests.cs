@@ -12,11 +12,14 @@ namespace ItsNearby.IntegrationTests;
 public sealed class SearchRingReadTests(PostgresFixture database) : SearchApiTestBase(database)
 {
     [Theory]
-    [InlineData(5, 5, 3)]
-    [InlineData(10, 9, 6)]
-    [InlineData(20, 13, 9)]
-    public async Task The_relevant_candidates_of_a_ring_are_what_the_probe_counts(int radiusKm, int expectedFirstParty,
-        int expectedExact)
+    [InlineData(5, false, 5, 3)]
+    [InlineData(10, false, 9, 6)]
+    [InlineData(20, false, 13, 9)]
+    [InlineData(5, true, 2, 2)] // DEC-110: when shops are asked for, only they count
+    [InlineData(10, true, 3, 3)]
+    [InlineData(20, true, 4, 4)]
+    public async Task The_relevant_candidates_of_a_ring_are_what_the_probe_counts(int radiusKm, bool asksForShop,
+        int expectedFirstParty, int expectedExact)
     {
         // "ceiling fan" with Kirana understood at 0.6. In each ring: a shop and an offer by title (1), an offer by its
         // text (0.8) and one by a similar title (0.6), and one by category alone (0.48: under 0.5, so never counted).
@@ -43,7 +46,8 @@ public sealed class SearchRingReadTests(PostgresFixture database) : SearchApiTes
         {
             Keywords = [["ceiling"], ["fan"]],
             TypedKeywords = ["ceiling", "fan"],
-            Categories = [new PlannedCategory(Guid.Parse(Kirana), 0.6)]
+            Categories = [new PlannedCategory(Guid.Parse(Kirana), 0.6)],
+            AsksForShop = asksForShop
         };
         // Caps past every count, so the probe's SQL counts all of them.
         var options = new SearchOptions { Expansion = new SearchExpansion { MinCount = 100, MinExact = 100 } };
@@ -53,8 +57,28 @@ public sealed class SearchRingReadTests(PostgresFixture database) : SearchApiTes
         var probed = await reader.CountRingsAsync([radiusKm], CancellationToken.None);
 
         Assert.Equal(new RingCount(radiusKm, expectedFirstParty, expectedExact), Assert.Single(probed));
-        Assert.Equal(probed[0], RingCount.Of(ring, options.Expansion.MinRelevance));
+        Assert.Equal(probed[0], RingCount.Of(ring, options.Expansion.MinRelevance, plan.ListsShops));
         Assert.True(ring.Candidates.Count > expectedFirstParty, "The irrelevant offers are candidates too.");
+    }
+
+    [Theory]
+    [InlineData(false, DocKinds.Offer)]
+    [InlineData(true, DocKinds.Branch)]
+    public async Task What_is_asked_for_is_what_a_cut_ring_keeps(bool asksForShop, string keptKind) // DEC-110
+    {
+        await SeedAsync([OfferAt(1), OfferAt(2)],
+            [BranchAt(3, "Ceiling fans", Fans), BranchAt(4, "Ceiling fans", Fans)]);
+        var plan = PlanOfOnlyAPlace() with
+        {
+            Keywords = [["ceiling"], ["fan"]],
+            TypedKeywords = ["ceiling", "fan"],
+            AsksForShop = asksForShop
+        };
+        await using var reader = await OpenReaderAsync(plan, new SearchOptions { RankCandidateLimit = 2 });
+
+        var candidates = await reader.FindCandidatesAsync(5, CancellationToken.None);
+
+        Assert.Equal([keptKind, keptKind], candidates.Select(candidate => candidate.DocKind));
     }
 
     [Fact]

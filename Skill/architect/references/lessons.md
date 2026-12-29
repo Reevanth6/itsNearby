@@ -46,3 +46,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **What a library does with its state is read or tried before it is a finding.** Check: a finding that rests on how a provider, a
   hook or a cache behaves names the library's line or a test that shows it; else it is a question. *(ST-119 s4b, 2026-12-29: "the
   cards disappear on every pull", while Riverpod keeps the earlier data through `invalidate`)*
+- **A design review runs the commonest inputs through each limit it asks for.** Check: for "at most once", "the first that applies" and the
+  like, the review names three everyday inputs and what each would get. *(BUG-009's design, 2026-12-29: the review asked for one change of
+  words; "best electrical shop near me" needs two, seen only while building)*

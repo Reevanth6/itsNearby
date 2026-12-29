@@ -149,6 +149,17 @@ public sealed class ZeroResultLogTests
     }
 
     [Fact]
+    public async Task A_search_answered_with_other_words_is_counted_as_the_typed_ones_found_nothing() // DEC-110
+    {
+        var nothing = Nothing(SearchTestKit.Origin, normalized: "plumbar");
+
+        await RecordAsync(new SearchParameters { Q = "plumbar" }, "plumbar",
+            nothing with { Query = nothing.Query with { SearchedFor = "plumber" }, NextCursor = "next" });
+
+        Assert.Equal(1, connections.OpenCount);
+    }
+
+    [Fact]
     public async Task A_search_narrowed_by_filters_or_a_radius_is_counted_with_their_names_only()
     {
         // DEC-020 item 7: "verified plumbers" or "something cheaper" that nobody offers tells ops whom to recruit or

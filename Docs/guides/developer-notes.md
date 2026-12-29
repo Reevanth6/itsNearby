@@ -1219,6 +1219,23 @@ Remove a story's section once its items are done.
   chosen (`withCategory`); the edit form keeps a saved one, because clearing it there would change which item it is.
 - The periods a rent can be in are the category's own (`rental_min_period`'s values): a PG has none by the hour.
 
+### Shop words, and the second look of a search that finds nothing (BUG-007, 009, 011, 012, DEC-110, 2026-12-30)
+
+- **"Shop", "store" and the like are rows** (`search_synonyms.kind = SHOP`, migration 0088), read by `ShopWordFinder`. "Angadi" and "ಅಂಗಡಿ" are
+  FILLER rows too, so they never become keywords. A new word for a shop is a row, not code.
+- **`CatalogWords` decides what a word is**, from the names and aliases of categories, what they rent out, and the synonyms. It is built with
+  the vocabulary, so a new alias changes three things: which shop word is part of a name, what a misspelt word becomes, and which words a
+  second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere.
+- **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
+  another connection there (DEC-025).
+- **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
+  keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
+  answers 400 `invalid_cursor` during a rolling deploy, as with every version before.
+- **The groups are drawn in the order the API sends them.** Web had its own fixed order until now; Android never did.
+- **Test data for a second look:** a branch's document also holds its category's name and aliases ("Kirana & general store" puts "store" in it),
+  and a title that only resembles the typo already matches ("carpentar" finds "Carpenter works"). Put the word in the description, in a
+  category without it, or the first look finds the document and the second never runs.
+
 ### ST-113 rental words in search (DEC-090, 2026-12-25)
 
 - **"Bike on rent" is read by `RentalFinder`** from two lists in the taxonomy (migration 0073): rental words
@@ -3824,9 +3841,8 @@ Remove a story's section once its items are done.
   reader (launch item A6).
   - A query of only "ಅಂಗಡಿ" or "angadi" is now empty and finds nothing, as "near me" alone does; before, it found
     the documents whose Kannada name holds "ಅಂಗಡಿ".
-  - Still failing, all ranking: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" (offers first, D002's tiers), "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a
-    supermarket ungraded above the fruit shop) and "electrical shop" (English "shop" is still required; it is in
-    category aliases such as "medical shop", so it isn't a filler).
+  - Still failing then, all ranking: "grocery store", "ದಿನಸಿ ಅಂಗಡಿ" and "electrical shop" (BUG-011 and BUG-012, since fixed: DEC-110), and
+    "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a supermarket ungraded above the fruit shop).
   - Recorded on 4377407 (`perf/relevance/history`). Search speed unchanged: `search` smoke p95 72.7 ms against 73.6
     ms for main (16f5b4b) in the same session, with the rows and the migration's journal row deleted for main's run
     (`--control` swaps only the code, and the rows were already in the local database).

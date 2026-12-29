@@ -1988,3 +1988,13 @@ developer got wrong, and the check that would have caught it.
 - **When one design replaces another, each finding of the old one's reviews is taken, answered or filed.** Check: before the old one is
   dropped, list its findings beside the new design, each with where it went. *(ST-081, 2026-12-29: the first design's fix for BUG-080
   and three staff safeguards stayed on one laptop for six days)*
+- **A rule for a query is tried on the ways people really ask, not only on the reported one.** Check: before the code, write what each step of
+  the rule makes of the thing alone, "best … near me", "… shop near me", a shop's name, a brand, a place and a rental; each becomes a test.
+  *(BUG-009 and BUG-012, 2026-12-30: the reviewed design changed the words once, and "best electrical shop near me" would have stayed
+  empty; a rental's "scoter on rent" would have lost its "on rent")*
+- **A test of a fallback proves that the first way failed.** Check: the same test, with the fallback off, finds nothing; for a search, look at
+  what else is in the document: its category's name and aliases, and a title that resembles the word. *(BUG-007 and BUG-012, 2026-12-30: two
+  tests' shops were found by the first look, through "Carpenter works" and "Kirana & general store")*
+- **A test that isn't about a time limit runs with one it can't reach.** Check: for each new test through code with a `…TimeoutMs`, its options
+  set the limit to a minute (`SearchTestKit.PatientOptions`); one that is about the limit leaves what must end in time a second or more.
+  *(BUG-011, 2026-12-30: on a busy laptop the probe's real 200 ms ran out, and a test of the shops' order read a 10 km ring for 50)*

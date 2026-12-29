@@ -104,7 +104,8 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
             DidYouMeanOf(interpretation, vocabulary, lang),
             interpretation.IsUncertain)
         {
-            Rental = interpretation.Rental is { } rental ? rental.IsHome ? RentalKinds.Home : RentalKinds.Item : null
+            Rental = interpretation.Rental is { } rental ? rental.IsHome ? RentalKinds.Home : RentalKinds.Item : null,
+            SearchedFor = interpretation.SearchedFor?.Shown
         };
     }
 

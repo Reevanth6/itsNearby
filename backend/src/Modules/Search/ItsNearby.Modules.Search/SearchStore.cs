@@ -48,6 +48,16 @@ internal sealed record SearchPlan
     /// </summary>
     public IReadOnlyList<string> ModelPrefixes { get; init; } = [];
 
+    /// <summary>The query asks for shops, and for no brand's or model's (<see cref="SearchPlanner"/>).</summary>
+    public bool AsksForShop { get; init; }
+
+    /// <summary>
+    /// Shops are listed, and before what they sell (DEC-110; design Docs/design/BUG-007-second-look.md §2): they are
+    /// asked for, and may be shown. "Angadi in Whitefield" is a query of only a place: it lists what is there.
+    /// </summary>
+    public bool ListsShops => AsksForShop && !IsPlaceBrowse && IncludesBranches
+        && (Filters.ResultKinds.Count == 0 || Filters.ResultKinds.Contains(ResultKind.Provider));
+
     /// <summary>The exact-model path runs: the query names a model, and offers may be shown.</summary>
     public bool HasModelSearch => ModelPrefixes.Count > 0 && IncludesOffers;
 
@@ -75,16 +85,20 @@ internal sealed record SearchPlan
 /// <summary>
 /// One ring of the ladder (07 SR-2): its radius and its counts of relevant first-party matches and exact offers. A
 /// ring is enough when either count reaches its minimum (<see cref="SearchExpansion.IsEnough"/>); its other count may
-/// then be less than the ring holds.
+/// then be less than the ring holds. When shops are asked for, both counts are the shops' alone (DEC-110): a few of
+/// them are as good an answer as a few exact offers are to a search for a thing.
 /// </summary>
 internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount)
 {
     /// <summary>The counts among the candidates read: the ring's own unless they were cut.</summary>
-    public static RingCount Of(SearchRing ring, double minRelevance)
+    public static RingCount Of(SearchRing ring, double minRelevance, bool listsShops)
     {
         var relevant = ring.Candidates.Where(candidate => candidate.MatchScore >= minRelevance).ToList();
-        return new RingCount(ring.RadiusKm, relevant.Count,
-            relevant.Count(candidate => candidate.DocKind == DocKinds.Offer));
+        var offerCount = relevant.Count(candidate => candidate.DocKind == DocKinds.Offer);
+        var shopCount = relevant.Count - offerCount;
+        return listsShops
+            ? new RingCount(ring.RadiusKm, shopCount, shopCount)
+            : new RingCount(ring.RadiusKm, relevant.Count, offerCount);
     }
 }
 
@@ -148,6 +162,11 @@ internal interface ISearchDocumentStore
 /// <summary>One search's reads (07 SR-2), one after another.</summary>
 internal interface ISearchDocumentReader : IAsyncDisposable
 {
+    /// <summary>
+    /// The same search's reader for other words (DEC-110), over this one's connection: disposing this one ends both.
+    /// </summary>
+    ISearchDocumentReader For(SearchPlan otherPlan);
+
     /// <summary>The best <see cref="SearchOptions.RankCandidateLimit"/> matches within the radius, by match.</summary>
     Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct);
 
@@ -188,6 +207,9 @@ internal sealed class PostgresSearchDocumentReader(
     private static readonly JsonSerializerOptions KeywordJson = new(JsonSerializerDefaults.Web);
 
     public ValueTask DisposeAsync() => connection.DisposeAsync();
+
+    public ISearchDocumentReader For(SearchPlan otherPlan) =>
+        new PostgresSearchDocumentReader(connection, otherPlan, options);
 
     public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct)
     {
@@ -274,6 +296,7 @@ internal sealed class PostgresSearchDocumentReader(
             isBrowse = plan.IsBrowse,
             filterCategoryIds = plan.FilterCategoryIds.ToArray(),
             includesOffers = plan.IncludesOffers,
+            listsShops = plan.ListsShops,
             includesBranches = plan.IncludesBranches,
             priceTypes = filters.PriceTypes.ToArray(),
             minPrice = filters.MinPrice,
