@@ -1418,6 +1418,11 @@ Remove a story's section once its items are done.
 - **The logo and the icons are made from the web's files** by `Docs/marketing/brand/render-icons.cjs`; run it again when the
   logo changes.
 
+### BUG-081 who can join (`fix/bug-081-who-can-join`, 2026-12-30, DEC-111)
+
+- **A migration that opens or closes a kind of business changes `web/src/lib/closed-kinds.ts` too,** and its words in `copy-closed-kinds.ts`.
+  `closed-kinds.test.ts` fails on any new migration that names `is_closed_to_businesses` until then. The API alone decides what is closed.
+
 ### ST-122 a stolen account opens only for its owner (`st-122-owner-proofs`, 2026-12-29, DEC-109)
 
 - **The reason of the latest lock decides** (`EnforcementRules.Opens`), read from the audit log under the user's row lock. A new lock reason

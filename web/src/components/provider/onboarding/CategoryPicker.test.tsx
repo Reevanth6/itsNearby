@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Category, Lookup } from "@/lib/api";
@@ -113,6 +113,42 @@ describe("CategoryPicker after the UX review (U53)", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1);
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     expect(screen.getByRole("radio", { name: "Main category: Tailoring" })).toBeVisible();
+  });
+
+  it("BUG-081: says why, and who can join, once for each check that is missing", async () => {
+    const closed = (slug: string, name: string) => ({
+      ...tailoring(name),
+      id: slug,
+      slug,
+      isClosedToBusinesses: true,
+    });
+    taxonomy.getCategories.mockResolvedValue({
+      status: "found",
+      value: [
+        closed("clinics-doctors", "Clinics & doctors"),
+        closed("home-made-food-tiffin", "Home-made food & tiffin services"),
+        closed("dentist", "Dentist"),
+      ],
+    });
+    await renderPicker();
+
+    const said = within(screen.getAllByRole("status").at(-1)!);
+    expect(said.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Clinics & doctors · Dentist: We can't list this kind of business yet. We can't check a " +
+        "medical registration yet. Medicine shops, opticians and vets can join.",
+      "Home-made food & tiffin services: We can't list this kind of business yet. We can't check " +
+        "a food licence (FSSAI) yet. Restaurants, bakeries and caterers can join.",
+    ]);
+    const more = said.getByRole("link", { name: "See who can join (opens in a new tab)" });
+    expect(more).toHaveAttribute("href", "/en/for-business#who-can-join");
+    expect(more).toHaveAttribute("target", "_blank");
+  });
+
+  it("BUG-081: a search that finds nothing leads to who can join as well", async () => {
+    taxonomy.getCategories.mockReset().mockResolvedValue({ status: "found", value: [] });
+    await renderPicker();
+    expect(screen.getByText("No category matches. Try another word.")).toBeVisible();
+    expect(screen.getByRole("link", { name: /See who can join/ })).toBeVisible();
   });
 
   it("ST-064: a category closed after it was chosen stays chosen", async () => {

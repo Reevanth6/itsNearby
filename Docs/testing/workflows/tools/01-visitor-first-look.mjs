@@ -91,7 +91,9 @@ await steps(page, async () => {
   await page.goto(`${SITE}/en`);
   await page.getByRole("link", { name: "For businesses" }).click();
   await page.waitForURL(/\/for-business$/);
-  await shot(page, "w01-18-for-businesses", "\"For businesses\" as a visitor: what a listing is, and how to start");
+  await shot(page, "w01-18-for-businesses", "\"For businesses\" as a visitor: what a listing is, and how to start", {
+    maxScreens: 5,
+  });
 });
 
 // 9. Someone in Hosur, a town outside Bengaluru.
