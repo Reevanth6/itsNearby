@@ -35,8 +35,9 @@ Affects: ST-122, ST-081; API-90.15 (`proofs`, `OWNER_CONFIRMED`, 409 `proofs_req
 Revisit when: a third admin joins, a stolen account's owner can't bring two proofs, or an account locked for this opens as a mistake.
 
 ## DEC-108 Who may send a photo of their tools in place of the shop front   (2026-12-29)
-Status: PROVISIONAL (by developer, ST-120). The owner gave the word to merge on 2026-12-29 and was told the rule that evening;
-it isn't confirmed in words yet.
+Status: APPROVED (by owner, 2026-12-30): item 1, "Sure" to the question whether anyone without a shop may, and not only who works from
+home; item 5, "Yes to both", asked by itself the same day. Items 2 to 4 are how it is kept to them (developer, with the security
+review).
 Question: DEC-106 lets someone who works from home send a photo of their tools, or of them at work. Who exactly may, and how do we know?
 Most new businesses have no address yet when they are claimed.
 Decision:

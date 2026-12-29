@@ -1,7 +1,7 @@
 # ST-120 A photo from someone who has no shop: design
 
-Status: 2026-12-29, built. The owner decided that it is built (DEC-106 item 2); who may send one, and what staff are told, is DEC-108
-(provisional), which the owner confirms with the PR and the words of §4.
+Status: 2026-12-29, built. The owner decided that it is built (DEC-106 item 2), and on 2026-12-30 that anyone without a shop may send
+one, and that a first shop added after the approval needs no photo (DEC-108 items 1 and 5).
 Requirements: PROV-02.2, PROV-02.3, API-40.19, API-40.20, API-40.21, 03 §3.2 (`claim_evidence.evidence_type`), SCR-MP-03,
 SCR-WC-13, LOC-05 (a home address stays private), S-8 of ST-052 (a photo's location is a signal, never proof).
 Security review: `Docs/security/reviews/ST-120.md`.
@@ -82,7 +82,7 @@ try again; reading works in both, as the kind is passed through. An older page s
 ## 6. Not in this change
 
 - **After the approval an owner can add a first shop without a photo of it.** Until now every approved claim had come with a photo of a
-  shop front. Accepted for the launch (DEC-108 item 5, for the owner to confirm): a verified owner can add another branch without a
+  shop front. Accepted for the launch (DEC-108 item 5, the owner's word of 2026-12-30): a verified owner can add another branch without a
   photo today as well, and customers can report a wrong address.
 - "It has no shop location", said to a verified person who has no shop: BUG-079.
 - What the utility bill's label calls "the shop's address" (OD-09).
