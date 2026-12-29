@@ -1900,6 +1900,10 @@ developer got wrong, and the check that would have caught it.
 - **A pattern whose match is read as a number says how many digits it takes.** Check: beside each `int.parse` or `Number` of a
   match, the pattern has no `*` or `+` on its digits, and a test sends a number of 22 digits. *(architect hook on the merge of
   #273, 2026-12-29: BUG-074, a deposit of 20 digits stopped the item's page in the app)*
+- **A `bool?` that was checked for null is read with `.Value`, not asked `is false`.** Check: the coverage of the changed files is
+  measured before the push (`dotnet test --collect:"XPlat Code Coverage"` with the tests that reach them), and no new line has a
+  branch below 100 %. *(CI of #281, 2026-12-29: `is false` asks for a value once more, a branch nothing can take; every test passed
+  and the gate stopped at 8,563 of 8,564)*
 - **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
   `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
   "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*

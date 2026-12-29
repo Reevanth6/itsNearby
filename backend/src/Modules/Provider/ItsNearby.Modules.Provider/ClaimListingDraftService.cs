@@ -36,7 +36,7 @@ public sealed class ClaimListingDraftService(IDbConnectionFactory database)
             """, new { mine.ClaimId, mine.Claimant, openStatuses = ClaimStatuses.Open.ToArray() }, transaction,
             cancellationToken: ct));
         if (takesDraft is null) return Result<ListingDraftDto>.Fail(ProviderErrors.NotFound);
-        if (takesDraft is false) return Result<ListingDraftDto>.Fail(ProviderErrors.InvalidTransition);
+        if (!takesDraft.Value) return Result<ListingDraftDto>.Fail(ProviderErrors.InvalidTransition);
 
         var kept = await StoreAsync(connection, transaction, mine.ClaimId, version, words.Value, ct);
         if (kept is null)
