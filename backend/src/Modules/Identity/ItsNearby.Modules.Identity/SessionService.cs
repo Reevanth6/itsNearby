@@ -36,6 +36,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
+        await LockUserOfAsync(scope, refreshToken, ct);
         var session = await FindByRefreshTokenAsync(scope, refreshToken, ct);
         var now = clock.UtcNow;
         if (session is null) return Outcome<SignedIn>.Fail(IdentityErrors.SessionInvalid);
@@ -66,21 +67,22 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
     }
 
     /// <summary>
-    /// API-10.5: revokes this session, or every active session of the user. Ending every session needs a live one:
-    /// an access token outlives its session by up to 15 minutes, and a session the person has just removed must
-    /// not sign their other devices out (security scan 2026-12-26). Ending one's own dead session changes nothing.
+    /// API-10.5: signs this device out, or every device of the user. A device is its refresh family: a refresh may have
+    /// ended the caller's own session and gone on with the next one (BUG-080). Ending every device needs a device
+    /// that is still signed in: an access token outlives its session by up to 15 minutes, and a device the person has
+    /// just removed must not sign their others out (security scan 2026-12-26). It may end itself: nothing changes.
     /// </summary>
     public async Task<Outcome<bool>> LogoutAsync(SignedInSession caller, bool isAllDevices, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
-        if (isAllDevices && await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
-            return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
-        var whereClause = isAllDevices ? "user_id = @userId" : "id = @sessionId AND user_id = @userId";
+        await UserAccounts.LockAsync(scope, caller.UserId, ct);
+        var familyId = await SignedInFamilyOfAsync(scope, caller, ct);
+        if (isAllDevices && familyId is null) return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
+        var whereClause = isAllDevices ? "user_id = @userId" : "refresh_family_id = @familyId AND user_id = @userId";
         await RevokeAsync(scope, whereClause,
-            new { userId = caller.UserId, sessionId = caller.SessionId, now = clock.UtcNow, reason = LogoutReason },
-            ct);
+            new { userId = caller.UserId, familyId, now = clock.UtcNow, reason = LogoutReason }, ct);
         await transaction.CommitAsync(ct);
         return Outcome<bool>.Ok(true);
     }
@@ -125,7 +127,8 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         await using var connection = await database.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
-        if (await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
+        await UserAccounts.LockAsync(scope, caller.UserId, ct);
+        if (await SignedInFamilyOfAsync(scope, caller, ct) is null)
             return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
         var revoked = await RevokeAsync(scope, "refresh_family_id = @refreshFamilyId AND user_id = @userId",
             new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = RemoteSignOutReason }, ct);
@@ -181,6 +184,33 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             await UserAccounts.MeAsync(scope.Connection, scope.Transaction, seed.User, onboarding, ct),
             seed.IsNewUser);
     }
+
+    /// <summary>
+    /// The refresh family of the caller's session while the device is signed in: a refresh since then doesn't matter,
+    /// as the family's newer session is live. Null once the family has ended, for another user's session and for an
+    /// account that isn't active.
+    /// </summary>
+    private static Task<Guid?> SignedInFamilyOfAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
+        scope.Connection.ExecuteScalarAsync<Guid?>(new CommandDefinition("""
+            SELECT live.refresh_family_id
+            FROM identity.sessions own JOIN identity.sessions live ON live.refresh_family_id = own.refresh_family_id
+              JOIN identity.users u ON u.id = own.user_id
+            WHERE own.id = @SessionId AND own.user_id = @UserId AND live.revoked_at IS NULL AND u.status = @active
+            """, new { caller.SessionId, caller.UserId, active = UserStatus.Active }, scope.Transaction,
+            cancellationToken: ct));
+
+    /// <summary>
+    /// Holds the row of the token's user before the session is read, so a refresh and whatever ends the user's
+    /// sessions come one after the other (BUG-080): a sign-out can't miss the session that a refresh is adding, and a
+    /// refresh reads the status a lock left. No row for an unknown token.
+    /// </summary>
+    private static Task LockUserOfAsync(DbScope scope, string refreshToken, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition("""
+            SELECT 1 FROM identity.users
+            WHERE id = (SELECT user_id FROM identity.sessions WHERE refresh_token_hash = @refreshHash)
+            FOR NO KEY UPDATE
+            """, new { refreshHash = SecretHasher.HashToken(refreshToken) }, scope.Transaction,
+            cancellationToken: ct));
 
     /// <summary>
     /// The token's session, locked, with its family's start for the 90-day cap (ID-X1). Every row stores that start,
