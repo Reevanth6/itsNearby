@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { fieldErrors } from "@/test/field-errors";
 import { DecisionForm } from "./DecisionForm";
 import { aCase } from "./fixtures";
 
@@ -25,7 +26,7 @@ describe("DecisionForm", () => {
   it("asks for a reason first", () => {
     const onDecide = renderForm();
     record();
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a reason.");
+    expect(fieldErrors()).toEqual(["Choose a reason."]);
     expect(screen.getByLabelText("Reason")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Reason")).toHaveAccessibleDescription("Choose a reason.");
     expect(onDecide).not.toHaveBeenCalled();
@@ -49,7 +50,7 @@ describe("DecisionForm", () => {
       internalNote: "Checked GSTIN",
       evidenceDecisions: [{ evidenceId: "evidence-1", status: "ACCEPTED" }],
     });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("needs a note the claimant can act on when rejecting", () => {
@@ -61,7 +62,7 @@ describe("DecisionForm", () => {
       target: { value: "Too short" },
     });
     record();
-    expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
+    expect(fieldErrors()).toEqual([expect.stringContaining("at least 10 characters")]);
     expect(screen.getByLabelText(/Note to the claimant/)).toHaveAccessibleDescription(
       /The claimant sees this note\. .*at least 10 characters/,
     );
@@ -70,6 +71,7 @@ describe("DecisionForm", () => {
     fireEvent.change(screen.getByLabelText(/Note to the claimant/), {
       target: { value: "The name on the bill differs." },
     });
+    expect(fieldErrors()).toEqual([]);
     record();
     expect(onDecide).toHaveBeenCalledWith(
       expect.objectContaining({ decision: "REJECT", reasonCode: "MISMATCH" }),

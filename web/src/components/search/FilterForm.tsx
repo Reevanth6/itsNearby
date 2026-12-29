@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { FieldError } from "@/components/FieldError";
 import { format, t, type Locale } from "@/lib/i18n";
 import {
   EMPTY_SEARCH,
@@ -48,6 +49,11 @@ export function FilterForm({ locale, state, onChange }: FilterProps) {
   const [isPriceInvalid, setPriceInvalid] = useState(false);
   const errorId = useId();
 
+  /** The message goes as soon as the prices can be used (BUG-050). */
+  function recheck(event: FormEvent<HTMLFormElement>) {
+    if (isPriceInvalid) setPriceInvalid(filtersOf(new FormData(event.currentTarget)) === null);
+  }
+
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next = filtersOf(new FormData(event.currentTarget));
@@ -82,7 +88,7 @@ export function FilterForm({ locale, state, onChange }: FilterProps) {
   );
 
   return (
-    <form className="filter-form" onSubmit={apply}>
+    <form className="filter-form" onSubmit={apply} onChange={recheck}>
       <Group title={t(locale, "results.radius")} className="pills">
         {[null, ...RADII_KM].map((radiusKm) =>
           choice(
@@ -108,9 +114,9 @@ export function FilterForm({ locale, state, onChange }: FilterProps) {
         {priceField("minPrice", state.minPriceInr)}
         {priceField("maxPrice", state.maxPriceInr)}
         {isPriceInvalid && (
-          <p id={errorId} role="alert" className="error">
+          <FieldError id={errorId} isAlert>
             {t(locale, "results.priceInvalid")}
-          </p>
+          </FieldError>
         )}
       </Group>
       <Group title={t(locale, "results.priceType")}>

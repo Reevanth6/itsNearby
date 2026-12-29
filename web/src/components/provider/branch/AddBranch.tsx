@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useFieldProblems } from "@/components/use-field-problems";
 import {
   CREATE_BRANCH_PERMISSION,
   createBranch,
@@ -24,13 +25,11 @@ import { usePageTitle } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName } from "../ProviderShell";
 import { isSuspended } from "../suspension";
-import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useBusiness } from "../useProviderBusiness";
 import { AddressFields } from "./AddressFields";
 import {
   addressProblems,
   EMPTY_ADDRESS,
-  hasProblems,
   hasPublicPoint,
   nameProblems,
   privateAddressOf,
@@ -87,27 +86,22 @@ function NewBranchForm({ businessId, primaryCategoryId }: NewBranchProps) {
   const isStayBusiness = useIsStay(primaryCategoryId);
   const router = useRouter();
   const writes = useBranchWrites();
-  const { form, refused } = useFocusOnRefusal();
   const [names, setNames] = useState<NameValues>({ name: "", nameKn: "" });
   const [locationType, setLocationType] = useState(STOREFRONT);
   // A PG isn't offered "both"; chosen before its category was read, the choice stays in sight.
   const isStay = isStayBusiness && locationType !== HYBRID;
   // Security S-61: a private address typed under "Service area only" never becomes a shop's
   // public one, so each kind keeps its own; storefront and hybrid share the public one.
-  const [addresses, setAddresses] = useState({ shop: EMPTY_ADDRESS, home: EMPTY_ADDRESS });
-  const kind = hasPublicPoint(locationType) ? "shop" : "home";
+  const [addresses, setAddresses] = useState({ shop: EMPTY_ADDRESS, private: EMPTY_ADDRESS });
+  const kind = hasPublicPoint(locationType) ? "shop" : "private";
   const address = addresses[kind];
   const setAddress = (next: AddressValues) => setAddresses((all) => ({ ...all, [kind]: next }));
-  const [problems, setProblems] = useState<Problems>({});
+  const { form, problems, check, refuseUnseen } = useFieldProblems(
+    { ...names, ...address },
+    (typed) => ({ ...nameProblems(typed, locale), ...addressProblems(typed, kind, locale) }),
+  );
   const [refusal, setRefusal] = useState<BranchRefusal | null>(null);
   const attempt = useRef<{ body: string; key: string } | null>(null);
-
-  const check = (): boolean => {
-    const found = { ...nameProblems(names, locale), ...addressProblems(address, locale) };
-    setProblems(found);
-    if (hasProblems(found)) refused();
-    return !hasProblems(found);
-  };
 
   const create = async (place: PlaceInput) => {
     setRefusal(null);
@@ -130,8 +124,7 @@ function NewBranchForm({ businessId, primaryCategoryId }: NewBranchProps) {
     if (outcome.status === "found") {
       router.push(branchPath(businessId, outcome.value.id));
     } else if (outcome.status === "invalid" && outcome.fields.length > 0) {
-      setProblems(serverProblems(outcome.fields, locale));
-      refused();
+      refuseUnseen(serverProblems(outcome.fields, locale));
     } else if (!hasPublicPoint(locationType)) {
       // A shop's refusal is said by its location part, beside its button.
       setRefusal(outcome);

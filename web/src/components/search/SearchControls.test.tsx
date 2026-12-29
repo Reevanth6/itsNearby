@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_SEARCH, type SearchState } from "@/lib/search-url";
+import { fieldErrors } from "@/test/field-errors";
 import { ActiveFilters, FilterButton, FilterSide, QuickFilters } from "./SearchControls";
 
 // ST-097b, ST-035 (LOC-03, SRCH-08, 01 §3.5, DEC-082): every control is another search.
@@ -112,6 +113,23 @@ describe("the filters", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Enter whole rupees up to 1 crore");
     expect(screen.getByRole("textbox", { name: "From" })).toBeInvalid();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("take a price's message away as soon as it can be used (BUG-050)", () => {
+    render(side(fan));
+    type("From", "900");
+    type("To", "100");
+    apply();
+
+    type("To", "800");
+    expect(fieldErrors()).toEqual([expect.stringContaining("Enter whole rupees up to 1 crore")]);
+    type("To", "1000");
+    expect(fieldErrors()).toEqual([]);
+    expect(screen.getByRole("textbox", { name: "From" })).toBeValid();
+    // Wrong again: quiet until the next press.
+    type("To", "100");
+    expect(fieldErrors()).toEqual([]);
     expect(onChange).not.toHaveBeenCalled();
   });
 

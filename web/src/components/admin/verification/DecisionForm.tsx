@@ -1,6 +1,9 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
+import type { FieldProblems } from "@/lib/field-problems";
 import type { CaseEvidence, Decision } from "@/lib/verification-api";
 import { EVIDENCE_TYPE_LABELS, labelOf } from "./labels";
 
@@ -73,7 +76,15 @@ export const MIN_NOTE = 10;
 export const MAX_NOTE = 1000;
 export const MAX_INTERNAL_NOTE = 2000;
 
-type Problem = { field: "reason" | "note"; text: string };
+type Typed = { needsNote: boolean; reasonCode: string; note: string };
+
+const problemsOf = ({ needsNote, reasonCode, note }: Typed): FieldProblems => ({
+  ...(reasonCode === "" && { reason: "Choose a reason." }),
+  ...(needsNote &&
+    note.trim().length < MIN_NOTE && {
+      note: `Tell the claimant why, in at least ${MIN_NOTE} characters.`,
+    }),
+});
 
 type Props = {
   isAppeal: boolean;
@@ -90,30 +101,15 @@ export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props)
   const [note, setNote] = useState("");
   const [internalNote, setInternalNote] = useState("");
   const [evidenceStatuses, setEvidenceStatuses] = useState<Record<string, string>>({});
-  const [problem, setProblem] = useState<Problem | null>(null);
   const choice = DECISIONS[decision];
-
-  // The error is tied to the field it is about (WCAG 3.3.1), with any hint the field already has.
-  function problemOn(field: Problem["field"], hint?: string) {
-    const isWrong = problem?.field === field;
-    const describedBy = [hint, isWrong ? `${ids}-problem` : undefined].filter(Boolean).join(" ");
-    return {
-      "aria-invalid": isWrong,
-      "aria-describedby": describedBy === "" ? undefined : describedBy,
-    };
-  }
+  const { form, problems, check } = useFieldProblems(
+    { needsNote: choice.needsNote, reasonCode, note },
+    problemsOf,
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const noteLength = note.trim().length;
-    if (reasonCode === "") return setProblem({ field: "reason", text: "Choose a reason." });
-    if (choice.needsNote && noteLength < MIN_NOTE) {
-      return setProblem({
-        field: "note",
-        text: `Tell the claimant why, in at least ${MIN_NOTE} characters.`,
-      });
-    }
-    setProblem(null);
+    if (!check()) return;
     onDecide({
       decision,
       reasonCode,
@@ -126,7 +122,7 @@ export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props)
   }
 
   return (
-    <form onSubmit={submit}>
+    <form ref={form} onSubmit={submit}>
       <fieldset>
         <legend>Decision</legend>
         {decisions.map((code) => (
@@ -145,41 +141,50 @@ export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props)
           </label>
         ))}
       </fieldset>
-      <label>
-        Reason
-        <select
-          value={reasonCode}
-          onChange={(event) => setReasonCode(event.target.value)}
-          {...problemOn("reason")}
-        >
-          <option value="">Choose a reason</option>
-          {choice.reasons.map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Note to the claimant{choice.needsNote ? " (required)" : " (optional)"}
-        <textarea
-          value={note}
-          maxLength={MAX_NOTE}
-          onChange={(event) => setNote(event.target.value)}
-          {...problemOn("note", `${ids}-note-hint`)}
-        />
-      </label>
-      <p id={`${ids}-note-hint`} className="muted">
-        The claimant sees this note.
-      </p>
-      <label>
-        Internal note (staff only, never shown to the claimant)
-        <textarea
-          value={internalNote}
-          maxLength={MAX_INTERNAL_NOTE}
-          onChange={(event) => setInternalNote(event.target.value)}
-        />
-      </label>
+      <FormField id={`${ids}-reason`} label="Reason" problem={problems.reason}>
+        {(control) => (
+          <select
+            {...control}
+            value={reasonCode}
+            onChange={(event) => setReasonCode(event.target.value)}
+          >
+            <option value="">Choose a reason</option>
+            {choice.reasons.map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </FormField>
+      <FormField
+        id={`${ids}-note`}
+        label={`Note to the claimant ${choice.needsNote ? "(required)" : "(optional)"}`}
+        hint="The claimant sees this note."
+        problem={problems.note}
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            value={note}
+            maxLength={MAX_NOTE}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        )}
+      </FormField>
+      <FormField
+        id={`${ids}-internal`}
+        label="Internal note (staff only, never shown to the claimant)"
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            value={internalNote}
+            maxLength={MAX_INTERNAL_NOTE}
+            onChange={(event) => setInternalNote(event.target.value)}
+          />
+        )}
+      </FormField>
       {evidence.length > 0 && (
         <fieldset>
           <legend>Evidence (optional)</legend>
@@ -202,11 +207,6 @@ export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props)
             </label>
           ))}
         </fieldset>
-      )}
-      {problem !== null && (
-        <p id={`${ids}-problem`} role="alert">
-          {problem.text}
-        </p>
       )}
       <button type="submit" disabled={isSending}>
         {isSending ? "Sending…" : "Record decision"}

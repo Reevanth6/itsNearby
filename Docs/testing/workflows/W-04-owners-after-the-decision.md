@@ -38,7 +38,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 - **Do:** Press "Go to your business", then "Business profile".
 - **See:** Name, description, website; categories (changed only through support); "Is your business open?"
 - **Address:** `/provider/b/{id}/profile` · **As:** ravi · **Picture:** `w04-03-business-profile`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md), [UX-43](ux-review.md#ux-43)
+- **Known problems:** [UX-43](ux-review.md#ux-43)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -62,7 +62,6 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 - **Do:** Press "Add branch".
 - **See:** Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at my shop now – use my location".
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-10-branch-form`
-- **Known problems:** [UX-03](ux-review.md#ux-03), [BUG-049](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -71,9 +70,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 6
 
 - **Do:** Press "Add branch" with nothing filled in.
-- **See:** A message under each box that needs filling.
+- **See:** A red message under each box that needs filling.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-11-branch-form-errors`
-- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -92,9 +90,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 8
 
 - **Do:** Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area".
-- **See:** Matching areas, each a button. The earlier messages are still there.
+- **See:** Matching areas, each a button. Only what is still missing has a message: the area and the pincode.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-13-branch-area`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -103,9 +100,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 9
 
 - **Do:** Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location".
-- **See:** "Locality: Jayanagar 4th Block" and "Accurate to about 12 m".
+- **See:** "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-14-branch-located`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -116,7 +112,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 - **Do:** Press "Add branch".
 - **See:** The branch's page: Name, Type, Location ("Waiting for our team to check this location"), Contacts, Before you publish, What customers will see, QR standee, Hide or archive.
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w04-15-branch-page`
-- **Known problems:** [UX-35](ux-review.md#ux-35), [BUG-049](../../delivery/bugs.md)
+- **Known problems:** [UX-35](ux-review.md#ux-35)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -152,7 +148,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 - **Do:** Press "Hours and holidays".
 - **See:** Each day with Closed, Set times, Open 24 hours; every day starts as Closed. Under it, holidays and special hours.
 - **Address:** `/provider/b/{id}/branches/{id}/hours` · **As:** ravi · **Picture:** `w04-30-hours-empty`
-- **Known problems:** [UX-36](ux-review.md#ux-36), [BUG-049](../../delivery/bugs.md)
+- **Known problems:** [UX-36](ux-review.md#ux-36)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -228,9 +224,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 20
 
 - **Do:** Write `Please check.` and press "Send appeal".
-- **See:** "Write at least 20 characters."
+- **See:** "Write at least 20 characters." in red under the box.
 - **Address:** `/provider/claims/{id}` · **As:** imran · **Picture:** `w04-51-appeal-too-short`
-- **Known problems:** [UX-04](ux-review.md#ux-04)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

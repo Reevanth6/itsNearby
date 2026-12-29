@@ -83,15 +83,17 @@ describe("RelationshipStep", () => {
     expect(onChange).toHaveBeenCalled();
   });
 
-  it("U44: asks for the relationship before sending, said with the group", async () => {
+  it("U44: asks for the relationship before sending, said with each choice", async () => {
     await renderStep();
-    const group = screen.getByRole("group", { name: "How are you related to this business?" });
-    expect(group).not.toHaveAttribute("aria-describedby");
+    expect(owner()).not.toHaveAttribute("aria-describedby");
     await click(start());
     expect(api.createClaim).not.toHaveBeenCalled();
-    expect(group).toHaveAccessibleDescription("Choose one.");
+    expect(owner()).toHaveFocus();
+    for (const choice of screen.getAllByRole("radio"))
+      expect(choice).toHaveAccessibleDescription("Choose one.");
     await click(owner());
-    expect(group).not.toHaveAttribute("aria-describedby");
+    expect(owner()).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText("Choose one.")).toBeNull();
   });
 
   it("AC-f1: starts the claim with the trimmed note and opens its page", async () => {

@@ -5,6 +5,7 @@ export type {
   APIRequestContext,
   APIResponse,
   BrowserContext,
+  Locator,
   Page,
   Request,
   Route,

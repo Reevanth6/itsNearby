@@ -16,20 +16,20 @@ w08-07-people | Press "People". | "Find a person" by the whole mobile number: "E
 w08-08-searches | Press "Searches". | "Searches that found nothing", counted without who searched. |
 
 == A grievance
-w08-10-grievance-case | Press "Grievances" and open the ticket. | The complaint, the contact (masked), the two dates, "Take the ticket", Acknowledge, and the decision. | UX-03, BUG-049, UX-48
+w08-10-grievance-case | Press "Grievances" and open the ticket. | The complaint, the contact (masked), the two dates, "Take the ticket", Acknowledge, and the decision. | UX-48
 w08-11-grievance-acknowledged | Press Acknowledge. | Status "Acknowledged". |
-w08-12-grievance-decision | Choose Resolved, reason "Resolved another way", and write a note to the complainant. | The decision filled in. | BUG-049
+w08-12-grievance-decision | Choose Resolved, reason "Resolved another way", and write a note to the complainant. | The decision filled in.
 w08-13-grievance-resolved | Press "Save the decision". | Status "Resolved", with the decision and its note. |
 
 == A new name
 w08-20-rename-case | Press "Names" and open the new name. | What customers see now, what the owner asked for, and the decision. |
-w08-21-rename-confirm | Choose "Approve the new name", reason "The new name matches the business", press "Save decision". | "Customers will see the new name straight away … Press Confirm to save." | UX-47, BUG-049
+w08-21-rename-confirm | Choose "Approve the new name", reason "The new name matches the business", press "Save decision". | "Customers will see the new name straight away … Press Confirm to save." | UX-47
 w08-22-rename-approved | Press Confirm. | "Decision saved. The new name is now shown." |
 
 == Suspending a business
 w08-30-business-found | Press "Businesses", type `City Bike`, press Search. | One business found. |
 w08-31-business-page | Open it. | State, shown to customers, verification, management; People; Branches; History. | BUG-062
-w08-32-suspend-empty | Press "Suspend this business", then Suspend with nothing filled in. | What suspending does, and "Choose a reason." | BUG-050
+w08-32-suspend-empty | Press "Suspend this business", then Suspend with nothing filled in. | What suspending does, and a red message under each of the three boxes: the reason, the note and the code. |
 w08-33-suspend-filled | Choose a reason, write a note for other staff, and type a new code from the authenticator app. | The form filled in. |
 w08-34-suspended | Press Suspend. | "The business is suspended. Search and its pages follow within a few minutes." | UX-52
 

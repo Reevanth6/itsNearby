@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { FieldError } from "@/components/FieldError";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { useSession } from "@/lib/auth";
+import type { FieldProblems } from "@/lib/field-problems";
 import {
   GRIEVANCE_CATEGORIES,
   MAX_DESCRIPTION_LENGTH,
@@ -14,40 +18,35 @@ import {
 import { randomId } from "@/lib/random-id";
 import { CATEGORY_LABELS, formatDue, problemText } from "./grievance-copy";
 
-type FieldErrors = Partial<Record<"category" | "description" | "contact", string>>;
+type Typed = {
+  category: GrievanceCategory | "";
+  description: string;
+  contactEmail: string;
+  contactPhone: string;
+  isSignedIn: boolean;
+};
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^(?:\+?91)?[6-9]\d{9}$/;
-/** The control to move focus to for each field's error, in the order the form shows them. */
-const FIRST_CONTROL = {
-  category: "grievance-category",
-  description: "grievance-description",
-  contact: "grievance-email",
-} as const;
 
-/** The same checks as the API's, so most mistakes show at once, on their own field. */
-export function fieldErrorsOf(grievance: NewGrievance | null, isSignedIn: boolean): FieldErrors {
-  const errors: FieldErrors = {};
-  if (grievance === null) return { category: "Choose what your complaint is about." };
-  const description = grievance.description.trim();
-  if (description.length < MIN_DESCRIPTION_LENGTH || description.length > MAX_DESCRIPTION_LENGTH) {
-    errors.description = `Describe the problem in ${MIN_DESCRIPTION_LENGTH} to ${MAX_DESCRIPTION_LENGTH} characters.`;
+/** The same checks as the API's, so every mistake shows at once, at its own field. */
+export function problemsOf(typed: Typed): FieldProblems {
+  const problems: FieldProblems = {};
+  if (typed.category === "") problems.category = "Choose what your complaint is about.";
+  const { length } = typed.description.trim();
+  if (length < MIN_DESCRIPTION_LENGTH || length > MAX_DESCRIPTION_LENGTH) {
+    problems.description =
+      `Describe the problem in ${MIN_DESCRIPTION_LENGTH} to ` +
+      `${MAX_DESCRIPTION_LENGTH} characters.`;
   }
-  const email = grievance.contactEmail ?? "";
-  const phone = (grievance.contactPhone ?? "").replace(/[\s()-]/g, "");
-  if (email !== "" && !EMAIL_PATTERN.test(email)) errors.contact = "Enter a valid email address.";
-  else if (phone !== "" && !PHONE_PATTERN.test(phone))
-    errors.contact = "Enter a 10-digit Indian mobile number.";
-  else if (!isSignedIn && email === "" && phone === "") {
-    errors.contact = "Give an email or a mobile number so we can reply.";
-  }
-  return errors;
-}
-
-/** Ids a control is described by: its hint, then its error when it has one. */
-function describedBy(...ids: (string | false)[]): string | undefined {
-  const present = ids.filter((id): id is string => id !== false);
-  return present.length === 0 ? undefined : present.join(" ");
+  const email = typed.contactEmail.trim();
+  const phone = typed.contactPhone.replace(/[\s()-]/g, "");
+  if (email !== "" && !EMAIL_PATTERN.test(email)) problems.email = "Enter a valid email address.";
+  if (phone !== "" && !PHONE_PATTERN.test(phone))
+    problems.phone = "Enter a 10-digit Indian mobile number.";
+  if (!typed.isSignedIn && email === "" && phone === "")
+    problems.contact = "Give an email or a mobile number so we can reply.";
+  return problems;
 }
 
 function Receipt({ receipt, hasContact }: { receipt: GrievanceReceipt; hasContact: boolean }) {
@@ -81,7 +80,10 @@ export function GrievanceForm() {
   const [description, setDescription] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const { form, problems, check } = useFieldProblems(
+    { category, description, contactEmail, contactPhone, isSignedIn },
+    problemsOf,
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [sent, setSent] = useState<{ receipt: GrievanceReceipt; hasContact: boolean } | null>(null);
@@ -94,27 +96,14 @@ export function GrievanceForm() {
     event.preventDefault();
     // aria-disabled, not disabled, keeps focus on the button while it works (WCAG 2.4.3).
     if (isBusy) return;
-    const grievance: NewGrievance | null =
-      category === ""
-        ? null
-        : {
-            category,
-            description: description.trim(),
-            ...(contactEmail.trim() === "" ? {} : { contactEmail: contactEmail.trim() }),
-            ...(contactPhone.trim() === "" ? {} : { contactPhone: contactPhone.trim() }),
-          };
-    const found = fieldErrorsOf(grievance, isSignedIn);
-    setErrors(found);
     setProblem(null);
-    const firstInvalid = (Object.keys(FIRST_CONTROL) as (keyof FieldErrors)[]).find(
-      (field) => found[field] !== undefined,
-    );
-    if (firstInvalid !== undefined) {
-      // The error is read out with the control it is about (WCAG 3.3.1).
-      document.getElementById(FIRST_CONTROL[firstInvalid])?.focus();
-      return;
-    }
-    await send(grievance as NewGrievance); // no category is always an error above
+    if (!check() || category === "") return;
+    await send({
+      category,
+      description: description.trim(),
+      ...(contactEmail.trim() === "" ? {} : { contactEmail: contactEmail.trim() }),
+      ...(contactPhone.trim() === "" ? {} : { contactPhone: contactPhone.trim() }),
+    });
   }
 
   async function send(grievance: NewGrievance) {
@@ -135,49 +124,54 @@ export function GrievanceForm() {
     }
   }
 
-  const contactError = errors.contact !== undefined && "grievance-contact-error";
+  // With neither given, both boxes are named by the group's message.
+  const noContact = problems.contact !== undefined && {
+    "aria-invalid": true,
+    "aria-describedby": "grievance-contact-error",
+  };
+  const written = `${description.length} of ${MAX_DESCRIPTION_LENGTH} characters.`;
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="raise-title">
+    <form
+      ref={form}
+      className="complaint-form"
+      onSubmit={submit}
+      noValidate
+      aria-labelledby="raise-title"
+    >
       <h2 id="raise-title">Raise a grievance</h2>
-      <label htmlFor="grievance-category">What is it about?</label>
-      <select
-        id="grievance-category"
-        value={category}
-        onChange={(event) => setCategory(event.target.value as GrievanceCategory | "")}
-        aria-invalid={errors.category !== undefined}
-        aria-describedby={describedBy(errors.category !== undefined && "grievance-category-error")}
-      >
-        <option value="">Choose one</option>
-        {GRIEVANCE_CATEGORIES.map((value) => (
-          <option key={value} value={value}>
-            {CATEGORY_LABELS[value]}
-          </option>
-        ))}
-      </select>
-      {errors.category === undefined ? null : (
-        <p id="grievance-category-error">{errors.category}</p>
-      )}
-
-      <label htmlFor="grievance-description">What happened?</label>
-      <textarea
-        id="grievance-description"
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-        maxLength={MAX_DESCRIPTION_LENGTH}
-        rows={6}
-        aria-invalid={errors.description !== undefined}
-        aria-describedby={describedBy(
-          "grievance-description-hint",
-          errors.description !== undefined && "grievance-description-error",
+      <FormField id="grievance-category" label="What is it about?" problem={problems.category}>
+        {(control) => (
+          <select
+            {...control}
+            value={category}
+            onChange={(event) => setCategory(event.target.value as GrievanceCategory | "")}
+          >
+            <option value="">Choose one</option>
+            {GRIEVANCE_CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {CATEGORY_LABELS[value]}
+              </option>
+            ))}
+          </select>
         )}
-      />
-      <p id="grievance-description-hint">
-        Name the listing or page if there is one. {description.length} of {MAX_DESCRIPTION_LENGTH}{" "}
-        characters.
-      </p>
-      {errors.description === undefined ? null : (
-        <p id="grievance-description-error">{errors.description}</p>
-      )}
+      </FormField>
+
+      <FormField
+        id="grievance-description"
+        label="What happened?"
+        hint={`Name the listing or page if there is one. ${written}`}
+        problem={problems.description}
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            rows={6}
+          />
+        )}
+      </FormField>
 
       <fieldset aria-describedby="grievance-contact-hint">
         <legend>How can we reply?</legend>
@@ -186,28 +180,32 @@ export function GrievanceForm() {
             ? "We can reply through your account. You may also give an email or a mobile number."
             : "Give an email, a mobile number or both."}
         </p>
-        <label htmlFor="grievance-email">Email</label>
-        <input
-          id="grievance-email"
-          type="email"
-          autoComplete="email"
-          value={contactEmail}
-          onChange={(event) => setContactEmail(event.target.value)}
-          aria-invalid={errors.contact !== undefined}
-          aria-describedby={describedBy(contactError)}
-        />
-        <label htmlFor="grievance-phone">Mobile number</label>
-        <input
-          id="grievance-phone"
-          type="tel"
-          autoComplete="tel-national"
-          inputMode="tel"
-          value={contactPhone}
-          onChange={(event) => setContactPhone(event.target.value)}
-          aria-invalid={errors.contact !== undefined}
-          aria-describedby={describedBy(contactError)}
-        />
-        {errors.contact === undefined ? null : <p id="grievance-contact-error">{errors.contact}</p>}
+        <FormField id="grievance-email" label="Email" problem={problems.email}>
+          {(control) => (
+            <input
+              {...control}
+              {...noContact}
+              type="email"
+              autoComplete="email"
+              value={contactEmail}
+              onChange={(event) => setContactEmail(event.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField id="grievance-phone" label="Mobile number" problem={problems.phone}>
+          {(control) => (
+            <input
+              {...control}
+              {...noContact}
+              type="tel"
+              autoComplete="tel-national"
+              inputMode="tel"
+              value={contactPhone}
+              onChange={(event) => setContactPhone(event.target.value)}
+            />
+          )}
+        </FormField>
+        <FieldError id="grievance-contact-error">{problems.contact}</FieldError>
       </fieldset>
 
       <button type="submit" aria-disabled={isBusy}>

@@ -10,6 +10,7 @@ import type {
   ProviderBusiness,
   ProviderOutcome,
 } from "@/lib/provider-api";
+import { fieldErrors } from "@/test/field-errors";
 import { aBusiness } from "./fixtures";
 import { OperationalStatusForm } from "./OperationalStatusForm";
 import { ProviderLocaleProvider } from "./ProviderLocale";
@@ -219,11 +220,49 @@ describe("a temporary closure", () => {
     const date = screen.getByLabelText("Reopens on (optional)");
     expect(date).toHaveAttribute("min", "2026-12-20");
     expect(date).toHaveAttribute("aria-invalid", "false");
+    fireEvent.change(date, { target: { value: "2026-12-20" } });
     await save();
+    expect(api.setOperationalStatus).toHaveBeenCalledOnce();
     expect(date).toHaveAttribute("aria-invalid", "true");
     expect(date).toHaveAccessibleDescription("Choose today or a later date.");
+    // Save lost the focus while it was sending; on the date, its message is heard (WCAG 4.1.3).
+    expect(date).toHaveFocus();
     expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.change(date, { target: { value: "2026-12-21" } });
+    expect(date).toHaveAttribute("aria-invalid", "false");
     vi.useRealTimers();
+  });
+
+  it("checks the date itself, in the page's words and not the browser's (BUG-050)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-19T20:00:00Z"));
+    await renderForm();
+    pick("Temporarily closed");
+    pick("Holiday");
+    const date = screen.getByLabelText("Reopens on (optional)");
+    expect(date.closest("form")).toHaveAttribute("novalidate");
+    fireEvent.change(date, { target: { value: "2026-12-19" } });
+    await save();
+    expect(fieldErrors()).toEqual(["Choose today or a later date."]);
+    expect(date).toHaveFocus();
+    fireEvent.change(date, { target: { value: "2026-12-20" } });
+    expect(fieldErrors()).toEqual([]);
+    expect(api.setOperationalStatus).not.toHaveBeenCalled();
+    await save();
+    expect(api.setOperationalStatus.mock.calls[0]![1]).toMatchObject({ reopensOn: "2026-12-20" });
+    vi.useRealTimers();
+  });
+
+  it("doesn't leave a half-typed date out without a word", async () => {
+    await renderForm();
+    pick("Temporarily closed");
+    pick("Holiday");
+    const date = screen.getByLabelText("Reopens on (optional)");
+    // As a browser has it for "29-12-yyyy": no value, and what is typed can't be read.
+    Object.defineProperty(date, "validity", { value: { badInput: true }, configurable: true });
+    await save();
+    expect(fieldErrors()).toEqual(["Choose today or a later date."]);
+    expect(api.setOperationalStatus).not.toHaveBeenCalled();
   });
 
   it("says a refused field it can't point at as the general line, never as nothing", async () => {

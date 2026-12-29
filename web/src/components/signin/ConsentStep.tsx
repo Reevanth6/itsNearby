@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ConsentBoxes, NO_CONSENTS, UnderAgeNotice } from "@/app/[locale]/signin/ConsentBoxes";
-import { NOTICE_ID } from "@/app/[locale]/signin/sign-in-errors";
+import {
+  ConsentBoxes,
+  NO_CONSENTS,
+  UnderAgeNotice,
+  type Consents,
+} from "@/app/[locale]/signin/ConsentBoxes";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { ApiError } from "@/lib/auth";
+import type { FieldProblems } from "@/lib/field-problems";
 import { t, type CopyKey, type Locale } from "@/lib/i18n";
 import { recordRequiredConsents } from "@/lib/required-consents";
 
@@ -16,12 +22,16 @@ type ConsentStepProps = {
   onBrowse?: () => void;
 };
 
+const problemsOf = ({ acceptsLegal }: Consents): FieldProblems<CopyKey> =>
+  acceptsLegal ? {} : { legal: "signin.consent.legalRequired" };
+
 /**
  * The consents again, for someone who is signed in: the terms changed since they accepted them, or
  * the sign-in ended before they were recorded (BUG-038, ID-02.0, DEC-006). The boxes are step 1's.
  */
 export function ConsentStep({ locale, userId, onGiven, onBrowse }: ConsentStepProps) {
   const [consents, setConsents] = useState(NO_CONSENTS);
+  const { form, problems, check } = useFieldProblems(consents, problemsOf);
   const [problem, setProblem] = useState<CopyKey | null>(null);
   const [isUnderAgeNoticeShown, setIsUnderAgeNoticeShown] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -32,7 +42,7 @@ export function ConsentStep({ locale, userId, onGiven, onBrowse }: ConsentStepPr
     event.preventDefault();
     setProblem(null);
     setIsUnderAgeNoticeShown(false);
-    if (!consents.acceptsLegal) return setProblem("signin.consent.legalRequired");
+    if (!check()) return;
     if (!consents.isAdult) return setIsUnderAgeNoticeShown(true);
     const { signal } = (sending.current = new AbortController());
     setIsBusy(true);
@@ -49,13 +59,13 @@ export function ConsentStep({ locale, userId, onGiven, onBrowse }: ConsentStepPr
 
   return (
     <>
-      <form className="signin" onSubmit={(event) => void goOn(event)} noValidate>
+      <form ref={form} className="signin" onSubmit={(event) => void goOn(event)} noValidate>
         <p>{t(locale, "account.terms.body")}</p>
         <ConsentBoxes
           locale={locale}
           consents={consents}
           onChange={setConsents}
-          isLegalInvalid={problem === "signin.consent.legalRequired"}
+          legalProblem={problems.legal && t(locale, problems.legal)}
         />
         <button type="submit" disabled={isBusy}>
           {t(locale, "account.terms.continue")}
@@ -63,7 +73,7 @@ export function ConsentStep({ locale, userId, onGiven, onBrowse }: ConsentStepPr
       </form>
       {isUnderAgeNoticeShown && <UnderAgeNotice locale={locale} onBrowse={onBrowse} />}
       {problem !== null && (
-        <p id={NOTICE_ID} role="alert" className="error">
+        <p role="alert" className="error">
           {t(locale, problem)}
         </p>
       )}

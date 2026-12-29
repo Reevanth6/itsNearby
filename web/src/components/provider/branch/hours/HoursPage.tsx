@@ -94,17 +94,19 @@ function HoursDetails({ schedule, summary, branches, reads }: Gated) {
             onReload={reads.reload}
           />
         ))}
-        {SCHEDULE_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            onClick={() =>
-              setKinds(SCHEDULE_KINDS.filter((shown) => shown === kind || kinds.includes(shown)))
-            }
-          >
-            {tp(locale, ADD_KIND[kind]!)}
-          </button>
-        ))}
+        <div className="hours-copy hours-kinds">
+          {SCHEDULE_KINDS.filter((kind) => !kinds.includes(kind)).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() =>
+                setKinds(SCHEDULE_KINDS.filter((shown) => shown === kind || kinds.includes(shown)))
+              }
+            >
+              {tp(locale, ADD_KIND[kind]!)}
+            </button>
+          ))}
+        </div>
         <section aria-labelledby="special">
           <h2 id="special">{tp(locale, "wp.special.title")}</h2>
           <SpecialList
