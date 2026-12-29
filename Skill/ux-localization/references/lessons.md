@@ -10,3 +10,5 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **What differs from the other client is checked against the requirement before it is called a defect.** Check: read the
   requirement's line and each client's design. *(the same review: a guest's "Directions", live status while closed and the
   widened-search note were noted as wrong and are as written; they went into the review as advice, not as bugs)*
+- **An example in a sentence is as true as a rule.** Check: for each "such as", look each example up in the data it comes from, by the word a
+  person would search, and read what else has that word. *(BUG-081, 2026-12-30: "clinics can't join yet", while eye clinics and vets could)*

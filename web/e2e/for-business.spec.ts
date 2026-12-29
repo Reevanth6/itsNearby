@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { pastTheWidth } from "./catalog-kit";
 import { enterCode, GOOD_CODE, requestCode, ScriptedApi } from "./scripted-api";
 import { expect, test } from "./watched";
@@ -47,6 +48,23 @@ test("BUG-051: everything fits a small phone, and can be pressed", async ({ page
   await expect.poll(() => pastTheWidth(page)).toEqual([]);
   for (const link of await page.getByRole("main").getByRole("link").all())
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+});
+
+test("BUG-081: says who can't join yet and why, for who asks, and fits a small phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`${PAGE}#who-can-join`);
+  await expect(page.getByRole("heading", { name: "Who can join", exact: true })).toBeInViewport();
+  const reason = page.getByText(/We can't check a medical registration yet/);
+  await expect(reason).toBeHidden();
+
+  await page.getByText("Who can't join yet, and why").click();
+
+  await expect(reason).toBeVisible();
+  await expect.poll(() => pastTheWidth(page)).toEqual([]);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
 });
 
 test("BUG-051: search engines may list it, under its own title", async ({ page, request }) => {

@@ -81,3 +81,9 @@ Not said, as it isn't built or isn't sure: reviews, visitor numbers, the Android
 
 Left as it was, for later: the link that a signed-in person has the focus on is drawn anew when the session becomes known (as every
 `SignInLink`).
+
+## 7. Who can join (BUG-081, 2026-12-30, DEC-111)
+
+Under the steps, a section "Who can join": most kinds; "Who can't join yet, and why", folded, as it is long and about few people; and what is
+never allowed. The words of each closed kind are `copy-closed-kinds.ts`, which the form's category search uses too. It reads without
+scripts, as the fold is the browser's own.

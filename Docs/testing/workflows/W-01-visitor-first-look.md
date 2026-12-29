@@ -228,7 +228,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 20
 
 - **Do:** Press "For businesses" in the header.
-- **See:** "List your shop or service for free": for businesses in Bengaluru, four promises, four steps to start with the documents we take, and "List your business".
+- **See:** "List your shop or service for free": for businesses in Bengaluru, four promises, four steps to start with the documents we take, who can join and who can't yet, and "List your business".
 - **Address:** `/en/for-business` · **As:** visitor · **Picture:** `w01-18-for-businesses`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
