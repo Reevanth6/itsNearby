@@ -17,7 +17,9 @@
 #   - for the author to confirm, not a failure: a change to the Search module with no new speed record (lessons.md, "A step
 #     that runs for every request");
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
-#     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting").
+#     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting");
+#   - for the author to confirm, not a failure: a change to what a shop's page answers, while its recording that the
+#     clients' tests read didn't change (lessons.md, "The tests of a changed answer").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
 # review round isn't spent on these. It only reads.
 #
@@ -324,6 +326,9 @@ if [[ -n "$unmeasured" ]]; then
 fi
 if [[ -n "$(changed_files 'backend/src/Modules/Search/*.cs')" && -z "$(changed_files 'perf/history/*.json')" ]]; then
   echo "self-check: the change touches the Search module and has no new record in perf/history; run perf/run.sh with"     "--control for the paths it changes, or say in the PR why none is needed (not counted as a failure)." >&2
+fi
+if [[ -n "$(changed_files 'backend/src/*/PublicProfiles.cs')"   && -z "$(changed_files 'backend/tests/fixtures/public-branch-answers.json')" ]]; then
+  echo "self-check: PublicProfiles.cs changed and public-branch-answers.json didn't; run RecordedBranchAnswerTests and"     "record the answers again if it fails (not counted as a failure)." >&2
 fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then

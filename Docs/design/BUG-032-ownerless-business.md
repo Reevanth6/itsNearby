@@ -86,7 +86,9 @@ owner typed every value, `verified_at` is never written, and by `AccountClosed` 
 V2-LIF-02.2 keeps a contact only "if independently valid", and none can be shown to be. The page then has no Call button; it
 still gives its address and Directions. The next owner enters their own.
 
-**Kept:** the public name, description, website, photos and offers of a business with a public shop (DEC-089, D036). The write
+**The website goes too** (DEC-107 item 7, ST-121): it may be the person's own page, as a number may be their own.
+
+**Kept:** the public name, description, photos and offers of a business with a public shop (DEC-089, D036). The write
 rules already refuse phone numbers, email addresses and messaging links in the texts. The Privacy Notice must say so, and that a
 grievance is the way to have one removed (C5).
 

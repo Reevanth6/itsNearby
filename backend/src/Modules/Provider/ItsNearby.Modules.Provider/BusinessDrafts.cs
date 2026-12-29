@@ -76,11 +76,16 @@ public static class BusinessFieldRules
     public const int MaximumLegalNameLength = 200;
     public const int MaximumDescriptionLength = 2000;
 
-    /// <summary>The fields to store, or the first problem found, naming its field in <c>errors[]</c>.</summary>
-    public static Result<BusinessFields> Check(BusinessFields fields, SearchVocabulary vocabulary)
+    /// <summary>
+    /// The fields to store, or the first problem found, naming its field in <c>errors[]</c>. A website that stays
+    /// <paramref name="keptWebsite"/> isn't checked again: one from before a rule would stop every other edit, and
+    /// customers see none that breaks a rule, as its approval checks it (ST-121 design §4).
+    /// </summary>
+    public static Result<BusinessFields> Check(BusinessFields fields, SearchVocabulary vocabulary,
+        string? keptWebsite = null)
     {
         var problem = NameProblem(fields) ?? TextProblem(fields) ?? CategoryProblem(fields, vocabulary)
-            ?? WebsiteProblem(fields.Website);
+            ?? (Blank(fields.Website) == keptWebsite ? null : WebsiteProblem(fields.Website));
         if (problem is not null) return Result<BusinessFields>.Fail(problem);
 
         var categoryIds = fields.CategoryIds.Append(fields.PrimaryCategoryId).Distinct().ToList();
@@ -165,14 +170,8 @@ public static class BusinessFieldRules
                 "Every category must be one of the published categories.");
     }
 
-    private static Error? WebsiteProblem(string? website)
-    {
-        if (Blank(website) is not { } text) return null;
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-            || text.Any(char.IsWhiteSpace))
-            return Invalid("website", ProviderFieldCodes.HttpsRequired, "website must be an https:// address.");
-        return ContactText.IsMessagingLink(uri) ? ProviderErrors.ContactDetails("website") : null;
-    }
+    private static Error? WebsiteProblem(string? website) =>
+        Blank(website) is { } link ? WebsiteLink.ProblemOf(link) : null;
 
     private static Error Invalid(string field, string code, string message) =>
         ProviderErrors.FieldValidation(field, code, message);

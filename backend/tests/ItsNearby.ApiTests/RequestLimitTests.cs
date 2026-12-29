@@ -174,6 +174,8 @@ public sealed class RequestLimitTests
                 "/v1/admin/branch-locations/{branchId:guid}",
                 "/v1/admin/business-renames",
                 "/v1/admin/business-renames/{businessId:guid}",
+                "/v1/admin/business-websites",
+                "/v1/admin/business-websites/{businessId:guid}",
                 "/v1/admin/businesses",
                 "/v1/admin/businesses/{id:guid}",
                 "/v1/admin/grievances",

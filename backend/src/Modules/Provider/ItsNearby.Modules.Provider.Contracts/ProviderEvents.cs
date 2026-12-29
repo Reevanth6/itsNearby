@@ -83,6 +83,13 @@ public static class ProviderEvents
     /// <c>BranchLocationReviewDecided</c>.
     /// </summary>
     public const string BusinessRenameDecided = "BusinessRenameDecided";
+
+    /// <summary>
+    /// Staff approved or refused the link a verified business asked for, or stopped showing an approved one (ST-121,
+    /// DEC-107): ST-070 tells the owner, handling each of <see cref="BusinessWebsiteOutcomes"/>. No consumer until
+    /// then, as <see cref="BusinessRenameDecided"/>; customers' pages follow <see cref="BranchUpdated"/>.
+    /// </summary>
+    public const string BusinessWebsiteDecided = "BusinessWebsiteDecided";
 }
 
 /// <summary>
@@ -130,6 +137,28 @@ public static class BusinessRenameOutcomes
 
     /// <summary>The reason code of <see cref="Drop"/>.</summary>
     public const string NotVerifiedReason = "NOT_VERIFIED";
+}
+
+/// <summary>
+/// BusinessWebsiteDecided: the business, the decision (one of <see cref="BusinessWebsiteOutcomes"/>) and the staff
+/// member's reason code; never a link, the staff note or who asked (ARC-09.1).
+/// </summary>
+public sealed record BusinessWebsiteDecidedPayload(Guid BusinessId, string Decision, string ReasonCode);
+
+/// <summary>
+/// The three values of <see cref="BusinessWebsiteDecidedPayload.Decision"/>: a consumer handles each one, and treats
+/// any other as a fault, never as one of these.
+/// </summary>
+public static class BusinessWebsiteOutcomes
+{
+    /// <summary>Customers see the link that was asked for.</summary>
+    public const string Approve = "APPROVE";
+
+    /// <summary>The link that was asked for is dropped; customers see what they saw before.</summary>
+    public const string Reject = "REJECT";
+
+    /// <summary>Customers no longer see the link that was approved.</summary>
+    public const string Remove = "REMOVE";
 }
 
 /// <summary>

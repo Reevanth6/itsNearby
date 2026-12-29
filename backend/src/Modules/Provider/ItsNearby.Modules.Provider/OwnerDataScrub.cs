@@ -6,8 +6,9 @@ namespace ItsNearby.Modules.Provider;
 /// <summary>
 /// AC-ID-05.a (BUG-032 design §4): what a business still holds of an owner whose account is gone. Used for a business
 /// that lost its last owner and for the drafts an account leaves behind, on every branch, archived ones too. Nothing
-/// says whether a number is the person's own or the shop's, so every contact goes (V2-LIF-02.2). A rename or a location
-/// that waits for staff goes too: a reclaim would bring it back to the staff lists.
+/// says whether a number is the person's own or the shop's, so every contact goes (V2-LIF-02.2), and so does the
+/// website, which may be their own page on another site (ST-121 design §6). A rename or a location that waits for staff
+/// goes too: a reclaim would bring it back to the staff lists.
 /// The caller holds the business rows, and has made them UNMANAGED or archived first: only then may the numbers in
 /// the change history be emptied (migration 0072).
 /// </summary>
@@ -18,7 +19,9 @@ public static class OwnerDataScrub
         SET legal_name = NULL,
             previous_display_name = NULL, previous_display_name_kn = NULL, previous_name_replaced_at = NULL,
             pending_display_name = NULL, pending_display_name_kn = NULL, name_review_since = NULL,
-            name_review_requested_by = NULL
+            name_review_requested_by = NULL,
+            website_url = NULL, approved_website_url = NULL, website_asked_at = NULL, website_asked_by = NULL,
+            previous_website_url = NULL, previous_website_ended_at = NULL
         WHERE id = ANY(@ids);
 
         UPDATE provider.branches

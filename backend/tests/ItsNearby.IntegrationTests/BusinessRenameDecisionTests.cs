@@ -35,7 +35,7 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
         Assert.Equal(before + 1, events.Count);
         Assert.Equal(["business"], events[^1].ChangedFields);
         Assert.Empty(await EventsAsync(draftId));
-        var audit = Assert.Single(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"));
+        var audit = Assert.Single(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"));
         Assert.Equal(("MODERATION", "BUSINESS", waiting.BusinessId, moderator.UserId, "MODERATOR", "MINOR_CHANGE"),
             (audit.Category, audit.TargetType, audit.BusinessId, audit.ActorId, audit.ActorRole, audit.ReasonCode));
         Assert.Equal("{\"fields\": [\"DISPLAY_NAME\", \"DISPLAY_NAME_KN\"]}", audit.Diff);
@@ -75,7 +75,7 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
         var names = await NamesAsync(waiting.BusinessId);
         Assert.Equal(("Meera Designs", NewNameKn, NewName, NewNameKn),
             (names.DisplayName, names.DisplayNameKn, names.PreviousDisplayName, names.PreviousDisplayNameKn));
-        var second = (await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"))[^1];
+        var second = (await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"))[^1];
         Assert.Equal(("PLATFORM_ADMIN", "{\"fields\": [\"DISPLAY_NAME\"]}"), (second.ActorRole, second.Diff));
     }
 
@@ -94,7 +94,7 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
 
         var names = await NamesAsync(ready.BusinessId);
         Assert.Equal((NewNameKn, null), (names.DisplayNameKn, names.PreviousDisplayNameKn));
-        var audit = Assert.Single(await RenameAuditsAsync(ready.BusinessId, "BUSINESS_RENAME_APPROVED"));
+        var audit = Assert.Single(await BusinessAuditsAsync(ready.BusinessId, "BUSINESS_RENAME_APPROVED"));
         Assert.Equal("{\"fields\": [\"DISPLAY_NAME_KN\"]}", audit.Diff);
     }
 
@@ -115,7 +115,7 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
         Assert.Equal((waiting.PublicName, null, null), (names.DisplayName, names.PreviousDisplayName,
             names.PreviousNameReplacedAt));
         Assert.Equal(before, (await EventsAsync(waiting.Ready.BranchId)).Count);
-        var audit = Assert.Single(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_REJECTED"));
+        var audit = Assert.Single(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_REJECTED"));
         Assert.Equal(("MODERATION", "IMPERSONATION", MaskedNote), (audit.Category, audit.ReasonCode,
             audit.ReasonText));
         var decided = Assert.Single(await DecidedEventsAsync(waiting.BusinessId));
@@ -176,7 +176,7 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
             Approve(waiting.RequestedAt.AddTicks(-10))), HttpStatusCode.Conflict, "conflict");
 
         Assert.Equal(before, await NamesAsync(waiting.BusinessId));
-        Assert.Empty(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"));
+        Assert.Empty(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"));
         Assert.Empty(await DecidedEventsAsync(waiting.BusinessId));
     }
 
@@ -199,21 +199,21 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
         await AssertProblemAsync(await DecideAsync(host, withRole.Token, waiting.BusinessId,
             Approve(waiting.RequestedAt)), HttpStatusCode.Forbidden, "conflict_of_interest");
         Assert.Equal(NewName, (await NamesAsync(waiting.BusinessId)).PendingDisplayName);
-        Assert.Empty(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_DROPPED"));
+        Assert.Empty(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_DROPPED"));
         await AssertProblemAsync(await DecideAsync(host, moderator.Token, waiting.BusinessId,
             Reject(waiting.RequestedAt)), HttpStatusCode.Conflict, "rename_dropped");
 
         var names = await NamesAsync(waiting.BusinessId);
         Assert.True(names.IsClear);
         Assert.Equal((waiting.PublicName, null), (names.DisplayName, names.PreviousDisplayName));
-        var dropped = Assert.Single(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_DROPPED"));
+        var dropped = Assert.Single(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_DROPPED"));
         Assert.Equal(("MODERATION", "BUSINESS", moderator.UserId, "MODERATOR", "NOT_VERIFIED", null),
             (dropped.Category, dropped.TargetType, dropped.ActorId, dropped.ActorRole, dropped.ReasonCode,
                 dropped.ReasonText));
         Assert.Equal("{\"fields\": [\"DISPLAY_NAME\", \"DISPLAY_NAME_KN\"]}", dropped.Diff);
         foreach (var action in new[] { "BUSINESS_RENAME_APPROVED", "BUSINESS_RENAME_REJECTED",
                      "BUSINESS_RENAME_WITHDRAWN" })
-            Assert.Empty(await RenameAuditsAsync(waiting.BusinessId, action));
+            Assert.Empty(await BusinessAuditsAsync(waiting.BusinessId, action));
         var decided = Assert.Single(await DecidedEventsAsync(waiting.BusinessId));
         Assert.Equal(new Dictionary<string, string>
         {
@@ -298,7 +298,7 @@ public sealed class BusinessRenameDecisionTests(PostgresFixture database) : Busi
             Approve(waiting.RequestedAt), key));
 
         Assert.Equal(first, replay);
-        Assert.Single(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"));
+        Assert.Single(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_APPROVED"));
         Assert.Single(await DecidedEventsAsync(waiting.BusinessId));
     }
 }

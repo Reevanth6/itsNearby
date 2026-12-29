@@ -1,6 +1,4 @@
 using System.Net;
-using Dapper;
-using Npgsql;
 
 namespace ItsNearby.IntegrationTests;
 
@@ -86,10 +84,6 @@ public sealed class BusinessRenameRaceTests(PostgresFixture database) : Business
         await AssertProblemAsync(await reject, HttpStatusCode.NotFound, "not_found");
         Assert.Equal(NewName, (await NamesAsync(waiting.BusinessId)).DisplayName);
         Assert.Single(await DecidedEventsAsync(waiting.BusinessId));
-        Assert.Empty(await RenameAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_REJECTED"));
+        Assert.Empty(await BusinessAuditsAsync(waiting.BusinessId, "BUSINESS_RENAME_REJECTED"));
     }
-
-    private static Task LockBusinessAsync(NpgsqlConnection holder, NpgsqlTransaction holding, Guid businessId) =>
-        holder.ExecuteAsync("SELECT 1 FROM provider.businesses WHERE id = @businessId FOR UPDATE", new { businessId },
-            holding);
 }

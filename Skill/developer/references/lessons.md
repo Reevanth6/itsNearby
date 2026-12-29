@@ -564,8 +564,10 @@ developer got wrong, and the check that would have caught it.
   slice 4b, 2026-12-17: `MaxBranchesPerBusiness` had to stay under `MaxDocumentsPerEvent`, and only comments said so)*
 - **A rule a later story must follow is a test, not a comment.** Check: grep the diff's comments for "must", "a
   later story" and "keep"; each rule there gets a test that fails when the next writer breaks it, such as an
-  architecture test that lists the files writing a table. *(architect review of ST-051 slice 4b, 2026-12-17: 0054
-  relied on every writer of `business_categories` also updating the business row, and only its comment said so)*
+  architecture test that lists the files writing a table, and a line in that story's backlog row. *(architect review of
+  ST-051 slice 4b, 2026-12-17: 0054 relied on every writer of `business_categories` also updating the business row, and
+  only its comment said so; architect hook on ST-121, 2026-12-29: 0058 and 0086 asked it of whoever takes VERIFIED away,
+  now `BusinessVerificationWritesTests`)*
 - **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. A test that adds rows or statistics for itself alone
@@ -1403,9 +1405,12 @@ developer got wrong, and the check that would have caught it.
   goes back, returns and finds the text. *(same review, A-UX1)*
 - **Breaks are tried with the shared script, never with one written for the day.** Check: `break-check.py` with a list of
   breaks: it starts from a clean run, reads the exit code, one run at a time, and puts the file back with a fresh time.
+  In the list, break a condition with one that is false when it runs (`x && id == Guid.Empty`), since `if (false)` isn't built;
+  and name Vitest's files by plain text, since a pattern matches none and the other files pass.
   Enforced by: `Skill/developer/scripts/break-check.py`. *(ST-041, 2026-12-13: a stale build hid a break; ST-093 slice a,
   2026-12-23, and ST-088 b, 2026-12-24: a failing baseline made breaks look caught; BUG-027, 2026-12-24, and ST-119,
-  2026-12-28: a run that stopped left its break behind; ST-119: lines cut short made caught breaks look survived)*
+  2026-12-28: a run that stopped left its break behind; ST-119: lines cut short made caught breaks look survived; ST-121,
+  2026-12-29: three breaks weren't built and four survived tests that never ran)*
 - **A rule for one screen holds on every screen that does the same thing.** Check: when a diff stops an action in some
   state (a failed read, files on their way), grep the providers it reads for every other screen that acts from them,
   and test each. *(architect hook on ST-093 slice a, 395e50e1: the claim screen held sending after a failed read, the
@@ -1969,6 +1974,18 @@ developer got wrong, and the check that would have caught it.
   comment that asks callers for "the same function" is the sign to keep it in a ref, which an effect of its own writes, never the
   drawing itself. *(architect hook on BUG-052, 2026-12-29: a sheet would have closed and opened again under whoever typed in it;
   then the ref was written while drawing)*
+- **An address is judged by the host a browser opens, not by the one that was typed.** Check: each list or pattern of hosts compares the
+  ASCII form (`WebsiteLink.HostOf`), and its test has the same host in full-width letters, with an ideographic dot and with a look-alike
+  letter, a user name before the host, and an IP address in more than one notation. *(ST-121, 2026-12-29, found while the link rules
+  were built: the rule against chat links had compared the text as typed since DEC-032)*
+- **The tests of a changed answer are found by its address, not by the names of the changed classes.** Check: for each
+  route whose answer changes, `git grep -l "<its address>" -- backend/tests` and run every class listed; the recording of a
+  shop's answer is one of them. *(CI on ST-121 slice a, 2026-12-29: 431 integration tests chosen by class names passed, and
+  the three of `RecordedBranchAnswerTests` failed in CI, half an hour later, for the new `hasWebsite`)* Enforced by:
+  `self-check.sh`, for a shop's answer.
+- **A test that needs several states of one thing walks one thing through them.** Check: count the sign-ins of a new integration test,
+  staff included: the API takes ten a minute from one address (`VerifyRequestsPerIpPerMinute`). *(ST-121, 2026-12-29: two tests failed
+  with 429 on their first run)*
 - **A check made when something is sent has an "after".** Check: for each rule a submission checks, list what can still change its answer until
   somebody decides, and after that (another endpoint, a link by staff, the approval itself); a test makes the change after the submission. "Staff
   see it" names the screen and the words on it. *(security review of ST-120, 2026-12-29, S-1, and UX-4: a shop could be added after a claim was

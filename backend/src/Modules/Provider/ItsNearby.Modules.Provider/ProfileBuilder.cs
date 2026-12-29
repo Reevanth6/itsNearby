@@ -44,7 +44,9 @@ public static class ProfileBuilder
                 : null,
             new RatingSummary(null, 0, NoRatings), [], offersPreview, LastUpdatedAt(rows))
         {
-            IsStay = isStay
+            IsStay = isStay,
+            HasWebsite = branch.Website is not null,
+            Website = rows.Contacts is null ? null : branch.Website
         };
     }
 

@@ -57,7 +57,10 @@ public sealed class ProviderModule : IModule
             .AddSingleton<BusinessProfileDependencies>().AddSingleton<BusinessProfileService>()
             // ST-053 slice b0b: the staff review of renames (design §21.3, DEC-055).
             .AddSingleton<BusinessRenameQueue>().AddSingleton<BusinessRenameDependencies>()
-            .AddSingleton<BusinessRenameDecider>()
+            .AddSingleton<BusinessRenameDecider>().AddSingleton<StaffActors>()
+            // ST-121: the staff review of businesses' links (DEC-107).
+            .AddSingleton<BusinessWebsiteQueue>().AddSingleton<BusinessWebsiteDependencies>()
+            .AddSingleton<BusinessWebsiteDecider>()
             // ST-081 slice 2: staff suspend and reinstate (API-90.14).
             .AddSingleton<BusinessParties>()
             .AddSingleton<IBusinessParties>(services => services.GetRequiredService<BusinessParties>())
@@ -125,6 +128,7 @@ public sealed class ProviderModule : IModule
         AdminVerificationEndpoints.Map(app);
         AdminBranchReviewEndpoints.Map(app);
         AdminBusinessRenameEndpoints.Map(app);
+        AdminBusinessWebsiteEndpoints.Map(app);
         AdminEnforcementEndpoints.Map(app);
         SitemapBranchEndpoints.Map(app);
     }

@@ -77,7 +77,7 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
         ("provider.branch_live_status", "set_by", WhoOfTheBusiness),
         ("provider.branch_location_changes", "actor_user_id", WhoOfTheBusiness),
         ("provider.business_status_history", "actor_user_id", WhoOfTheBusiness),
-        ("provider.businesses", "name_review_requested_by", WhoOfTheBusiness),
+        ("provider.businesses", "name_review_requested_by website_asked_by", WhoOfTheBusiness),
         ("provider.claim_status_history", "actor_user_id", WhoOfTheBusiness),
         ("provider.live_status_history", "set_by", WhoOfTheBusiness),
         ("platform.outbox_events", "actor_user_id", WhoOfTheBusiness),

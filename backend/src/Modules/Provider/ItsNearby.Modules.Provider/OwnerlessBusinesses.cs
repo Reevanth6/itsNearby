@@ -58,10 +58,11 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
     private async Task<OwnerlessBusiness?> LockOwnerlessAsync(LeavingOwner leaving, Guid businessId,
         CancellationToken ct)
     {
-        const string managed = """
+        const string managed = $"""
             SELECT id, publication_status AS publicationStatus, operational_status AS operationalStatus,
-                   pending_display_name IS NOT NULL AS hasWaitingName
-            FROM provider.businesses
+                   pending_display_name IS NOT NULL AS hasWaitingName,
+                   ({BusinessWebsites.WaitsSql}) AS hasWaitingWebsite
+            FROM provider.businesses business
             WHERE id = @businessId AND verification_status = 'VERIFIED' AND management_status = 'MANAGED'
               AND archived_at IS NULL
             """;
@@ -157,6 +158,8 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
             await WriteAuditAsync(leaving, business.Id, AuditActions.BusinessArchived, null, ct);
         if (business.HasWaitingName)
             await WriteAuditAsync(leaving, business.Id, AuditActions.BusinessRenameDropped, null, ct);
+        if (business.HasWaitingWebsite)
+            await WriteAuditAsync(leaving, business.Id, AuditActions.BusinessWebsiteDropped, null, ct);
         foreach (var branch in archivedBranches)
             await audit.WriteAsync(leaving.Delivery.Connection, leaving.Delivery.Transaction, new AuditEntry(
                 AuditActions.BranchArchived, AuditCategories.Ownership, AuditTargets.Branch, branch.Id, leaving.Actor,
@@ -188,7 +191,7 @@ public sealed class OwnerlessBusinesses(IIdGenerator ids, IClock clock, IAuditLo
     }
 
     private sealed record OwnerlessBusiness(Guid Id, string PublicationStatus, string OperationalStatus,
-        bool HasWaitingName)
+        bool HasWaitingName, bool HasWaitingWebsite)
     {
         /// <summary>By the rule the "delete my account" page tells the owner of (ST-115 design §3.2).</summary>
         public bool IsRemoved => AccountClosurePreview.OutcomeWithoutOwner(PublicationStatus, OperationalStatus)

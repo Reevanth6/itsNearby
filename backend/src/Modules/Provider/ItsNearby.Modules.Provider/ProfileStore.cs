@@ -24,7 +24,8 @@ public sealed class ProfileStore(IDbConnectionFactory database)
                public_address_text AS publicAddressText, is_location_approximate AS isLocationApproximate,
                locality_id AS localityId, verification_status AS verificationStatus, verified_at AS verifiedAt,
                operational_status AS operationalStatus, management_status AS managementStatus,
-               data_stale_since AS dataStaleSince, greatest(branch_updated_at, business_updated_at) AS updatedAt
+               data_stale_since AS dataStaleSince, greatest(branch_updated_at, business_updated_at) AS updatedAt,
+               website
         FROM provider.v_public_branches WHERE branch_id = @branchId;
 
         SELECT category_id AS categoryId, is_primary AS isPrimary FROM provider.business_categories
@@ -35,7 +36,7 @@ public sealed class ProfileStore(IDbConnectionFactory database)
     /// The preview's branch (ST-053 design §14, architect F9, security review ST-053 S-4): the view's columns and its
     /// LOC-05 rules (no point or address for a <c>SERVICE_AREA_ONLY</c> branch), over a branch of any status. Whether
     /// it or its business is archived is the caller's permission check (<see cref="BranchAccess"/>), made in the
-    /// same snapshot. Keep it in step with <c>v_public_branches</c> (0054): <c>BranchPreviewApiTests</c> compare a
+    /// same snapshot. Keep it in step with <c>v_public_branches</c> (0086): <c>BranchPreviewApiTests</c> compare a
     /// published branch's preview with its API-21.1 answer.
     /// </summary>
     private const string PreviewBranchSql = """
@@ -53,7 +54,8 @@ public sealed class ProfileStore(IDbConnectionFactory database)
                branch.locality_id AS localityId, business.verification_status AS verificationStatus,
                business.verified_at AS verifiedAt, business.operational_status AS operationalStatus,
                business.management_status AS managementStatus, branch.data_stale_since AS dataStaleSince,
-               greatest(branch.updated_at, business.updated_at) AS updatedAt
+               greatest(branch.updated_at, business.updated_at) AS updatedAt,
+               business.approved_website_url AS website
         FROM provider.branches branch
         JOIN provider.businesses business ON business.id = branch.business_id
         WHERE branch.id = @branchId;
