@@ -114,9 +114,8 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 12
 
 - **Do:** Press the shop's name.
-- **See:** The shop: its status and address, products. The large title is the branch's name.
+- **See:** The shop: its status and address, products. The business's name is the title, with the branch under it.
 - **Picture:** `a01-15-shop`
-- **Known problems:** [BUG-053](../../delivery/bugs.md)
 
 <img src="img/android/a01-15-shop.webp" width="300" alt="a01-15-shop">
 
@@ -244,7 +243,6 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** Press the PG.
 - **See:** "Rooms", "In Jayanagar 3rd Block. Call for the address."
 - **Picture:** `a01-34-pg-shop`
-- **Known problems:** [BUG-053](../../delivery/bugs.md)
 
 <img src="img/android/a01-34-pg-shop.webp" width="300" alt="a01-34-pg-shop">
 

@@ -42,20 +42,25 @@ class _CodeStepState extends State<CodeStep> {
         children: [
           Text(strings.codeSentTo(flow.challenge!.maskedPhone)),
           const SizedBox(height: 16),
-          TextField(
-            controller: _code,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            // Android and iOS offer a code they saw above the keyboard (SCR-MC-18 autofill).
-            autofillHints: const [AutofillHints.oneTimeCode],
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(_codeLength),
-            ],
-            decoration: InputDecoration(
-              labelText: strings.codeLabel,
-              error: codeError == null ? null : NoticeText(codeError),
-              border: const OutlineInputBorder(),
+          // A node of its own: without it the box takes the whole form's size, and the line above
+          // it as its name (BUG-069).
+          Semantics(
+            container: true,
+            child: TextField(
+              controller: _code,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              // Android and iOS offer a code they saw above the keyboard (SCR-MC-18 autofill).
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(_codeLength),
+              ],
+              decoration: InputDecoration(
+                labelText: strings.codeLabel,
+                error: codeError == null ? null : NoticeText(codeError),
+                border: const OutlineInputBorder(),
+              ),
             ),
           ),
           const SizedBox(height: 16),

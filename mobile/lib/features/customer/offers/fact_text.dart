@@ -15,6 +15,18 @@ final _rupees = NumberFormat('#,##,##0.##', 'en_IN');
 
 String rupees(num amountInr) => _rupees.format(amountInr);
 
+/// Only an amount: "10000", "₹ 10000", or grouped, "1,50,000". "1,0,0,0" is left as typed, and so
+/// is one of more than 12 digits: past 19 it isn't a whole number any more (BUG-074). The web's
+/// `BARE_AMOUNT` (rental-text.ts) is the same.
+final _bareAmount = RegExp(r'^₹?\s*(\d{1,9}|\d{1,3}(?:,\d{2}){0,3},\d{3}|\d{1,3}(?:,\d{3}){1,3})$');
+
+/// A deposit is the provider's own text ("One month's rent"). One that is only an amount is written
+/// as every other price is, "₹10,000" (BUG-059), as on the web.
+String depositText(String deposit) {
+  final amount = _bareAmount.firstMatch(deposit.trim())?.group(1);
+  return amount == null ? deposit : '₹${rupees(int.parse(amount.replaceAll(',', '')))}';
+}
+
 /// 01 §5.2: "from", "per hour" and the unit ("₹400 / day", 08 G-1) are said, and a quote never
 /// shows a number.
 String priceText(AppLocalizations strings, CardPrice price) {
