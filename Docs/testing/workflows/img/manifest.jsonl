@@ -15,15 +15,15 @@
 {"id":"w01-15-grievance-sent","person":"visitor","note":"The ticket number after sending","url":"/en/grievance","at":"2026-12-29T02:06:33.670Z"}
 {"id":"w01-16-grievance-status","person":"visitor","note":"Checking the ticket","url":"/en/grievance","at":"2026-12-29T02:06:37.155Z"}
 {"id":"w01-17-not-found","person":"visitor","note":"A page that doesn't exist","url":"/en/no-such-page","at":"2026-12-29T02:06:39.304Z"}
-{"id":"w01-18-for-businesses","person":"visitor","note":"\"For businesses\" as a visitor","url":"/provider","at":"2026-12-28T16:28:48.397Z"}
+{"id":"w01-18-for-businesses","person":"visitor","note":"\"For businesses\" as a visitor: what a listing is, and how to start","url":"/en/for-business","at":"2026-12-29T10:33:11.529Z"}
 {"id":"w01-19-outside-bengaluru","person":"traveller","note":"Outside Bengaluru: the nearest area that is served","url":"/en","at":"2026-12-29T04:59:32.726Z"}
 {"id":"w01-20-nearest-served","person":"traveller","note":"\"Search near …\" pressed: that area is on the chip","url":"/en","at":"2026-12-29T04:59:34.890Z"}
-{"id":"w02-01-sign-in","person":"ravi","note":"The sign-in page: mobile number, the two ticks, Send code","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-29T02:06:47.425Z"}
-{"id":"w02-02-sign-in-empty","person":"ravi","note":"Send code with nothing filled in","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-29T02:06:48.748Z"}
-{"id":"w02-03-sign-in-refused","person":"ravi","note":"A number that isn't a mobile number, and no 18+ tick","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-29T02:06:50.121Z"}
-{"id":"w02-04-code","person":"ravi","note":"The code step: where it was sent, Resend with its countdown, Change number","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-29T02:06:52.327Z"}
-{"id":"w02-05-code-wrong","person":"ravi","note":"A wrong code says how many attempts are left","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-29T02:06:53.779Z"}
-{"id":"w02-06-no-business","person":"ravi","note":"Signed in, with no business yet","url":"/provider","at":"2026-12-28T16:29:02.343Z"}
+{"id":"w02-01-sign-in","person":"ravi","note":"Sign-in opens over the page: mobile number, the two ticks, Send code","url":"/en/for-business","at":"2026-12-29T10:33:21.715Z"}
+{"id":"w02-02-sign-in-empty","person":"ravi","note":"Send code with nothing filled in","url":"/en/for-business","at":"2026-12-29T10:33:23.048Z"}
+{"id":"w02-03-sign-in-refused","person":"ravi","note":"A number that isn't a mobile number, and no 18+ tick","url":"/en/for-business","at":"2026-12-29T10:33:24.483Z"}
+{"id":"w02-04-code","person":"ravi","note":"The code step: where it was sent, Resend with its countdown, Change number","url":"/en/for-business","at":"2026-12-29T10:33:26.147Z"}
+{"id":"w02-05-code-wrong","person":"ravi","note":"A wrong code says how many attempts are left","url":"/en/for-business","at":"2026-12-29T10:33:27.765Z"}
+{"id":"w02-06-no-business","person":"ravi","note":"Signed in, with no business yet","url":"/provider","at":"2026-12-29T10:33:31.179Z"}
 {"id":"w02-10-find-empty","person":"ravi","note":"Step 1 of 3: search for the business first","url":"/provider/onboarding","at":"2026-12-28T16:29:04.484Z"}
 {"id":"w02-11-find-none","person":"ravi","note":"Nothing found: the owner can add it","url":"/provider/onboarding","at":"2026-12-28T16:29:05.903Z"}
 {"id":"w02-12-basics-empty","person":"ravi","note":"Step 2 of 3: every category is listed under the search","url":"/provider/onboarding?step=basics","at":"2026-12-28T16:29:08.105Z"}
