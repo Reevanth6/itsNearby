@@ -98,7 +98,6 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
             decoration: InputDecoration(
               labelText: strings.mpSpecialNote,
               helperText: strings.mpSpecialNoteHint,
-              helperMaxLines: 3,
               errorText: problemOf(SpecialField.note),
               errorMaxLines: 3,
             ),

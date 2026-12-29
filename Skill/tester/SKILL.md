@@ -127,6 +127,21 @@ Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mista
 - a test you automated was flaky, or could not fail;
 - the owner corrects you.
 
+## Runs still owed
+
+Read this at the start of a session. Do what the machine allows, and delete an entry once its result is recorded.
+
+- **The Android app's start, with the CPU free (owner, 2026-12-29).** On 2026-12-28 the app showed "isn't responding" three
+  times on the emulator, each soon after it was started, with the laptop's CPU at or near 100 %. Twice the test script had
+  pressed a key before the app had a window. The third time Android had waited 20 s for the location plugin's service
+  (`GeolocatorLocationService`). Whether the app or the laptop is at fault isn't known.
+  - **When:** no other session is building or testing, and the CPU is under about 30 % before you start.
+  - **How:** build and run as `Docs/guides/developer-notes.md` section 1 says. Force-stop and start the app 10 times. Each
+    time wait for the home screen, press nothing, and write down how long it took. Then
+    `adb logcat -d -b events | grep am_anr`.
+  - **Then:** a freeze of `app.itsnearby.itsnearby` is a bug for the tracker, with that line. None in 10 starts: say so in
+    `references/test-cases/android-device-run-2026-12-28.md`. A real phone is still to be tried either way.
+
 ## Project-specific rules (owner refinements)
 
 <!-- Add your rules here. They take precedence over everything above. -->

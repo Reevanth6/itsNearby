@@ -50,7 +50,7 @@ and legal buttons, Call, Directions and the bin are boxes. Widget tests draw ico
 they pass. Checked in the test bundle's font list, not on a phone.
 
 <a id="ux-53"></a>
-### UX-53 · Major · The shop's screen is headed by the branch's name · BUG-053
+### UX-53 · Major · The shop's screen is headed by the branch's name · BUG-053 · Fixed 2026-12-28
 
 `a01-15`, `a01-25`, `a01-34`. The large title is "Jayanagar" and the business, "Sri Balaji Electricals &
 Lights", is the small line under it. The web has it the other way round (`w07-21`). A customer reads the
@@ -87,7 +87,7 @@ first. The status card is narrower than the screen with empty space at its foot.
 and "2 hours – until 1:04 AM" below read as two end times. A long business name is cut.
 
 <a id="ux-58"></a>
-### UX-58 · Polish · Small things on the owner's Android screens · BUG-060
+### UX-58 · Polish · Small things on the owner's Android screens · BUG-060 (fixed 2026-12-28)
 
 `a02-34`: the appeal's hint is cut, "Someone who didn't make this decision will r…" (BUG-060).
 `a02-22`: "Choose a file" and "Take a photo" touch. `a02-33`: the history's marks look like buttons to
@@ -297,7 +297,7 @@ there is no live status (`w07-31`). WhatsApp has no picture beside Call and Dire
 On a phone the signed-in bar is two rows, an eighth of the screen (`w07-50`).
 
 <a id="ux-25"></a>
-### UX-25 · Polish · A room's page · BUG-059
+### UX-25 · Polish · A room's page · BUG-059 (fixed 2026-12-28)
 
 `w07-33`. "Deposit 10000" beside "₹9,500 / month" (BUG-059). A loose line "Service details: Confirmed now".
 
