@@ -196,7 +196,8 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
             FROM identity.sessions own JOIN identity.sessions live ON live.refresh_family_id = own.refresh_family_id
               JOIN identity.users u ON u.id = own.user_id
             WHERE own.id = @SessionId AND own.user_id = @UserId AND live.revoked_at IS NULL AND u.status = @active
-            """, new { caller.SessionId, caller.UserId, active = UserStatus.Active }, scope.Transaction, cancellationToken: ct));
+            """, new { caller.SessionId, caller.UserId, active = UserStatus.Active }, scope.Transaction,
+            cancellationToken: ct));
 
     /// <summary>
     /// Holds the row of the token's user before the session is read, so a refresh and whatever ends the user's
