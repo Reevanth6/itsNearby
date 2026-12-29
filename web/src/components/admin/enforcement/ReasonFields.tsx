@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { FormField } from "@/components/FormField";
 import type { FieldProblems } from "@/lib/field-problems";
 import { FORM_COPY } from "./labels";
@@ -21,10 +22,13 @@ type Props = {
   reasons: ReadonlyArray<readonly [code: string, label: string]>;
   problems: FieldProblems;
   isLocked: boolean;
+  /** What the chosen reason asks for besides, between it and the note. */
+  children?: ReactNode;
   onChange: (why: StaffWhy) => void;
 };
 
-export function ReasonFields({ ids, why, reasons, problems, isLocked, onChange }: Props) {
+export function ReasonFields(props: Props) {
+  const { ids, why, reasons, problems, isLocked, children, onChange } = props;
   return (
     <>
       <FormField id={`${ids}-reason`} label={FORM_COPY.reason} problem={problems.reason}>
@@ -44,6 +48,7 @@ export function ReasonFields({ ids, why, reasons, problems, isLocked, onChange }
           </select>
         )}
       </FormField>
+      {children}
       <FormField
         id={`${ids}-note`}
         label={FORM_COPY.note}

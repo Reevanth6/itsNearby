@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 9 | 3 | 36 |
+| S3 minor | 9 | 2 | 37 |
 | S4 cosmetic | 9 | 0 | 10 |
 
 ## Lifecycle
@@ -41,7 +41,6 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | FIXED | ST-010, ST-081 | ID-X1, DB-01.2, API-10.5, CS-46 | 2026-12-29, by reading and failing tests (developer, comparing ST-081's first design with what was built) | `fix/bug-080-sign-out` | `IntegrationTests/SessionRaceTests` | |
 | BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | FIXED | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | `fix/bug-077-ids-in-logs` | `UnitTests/LogRedactorTests` (BUG-077) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
@@ -67,6 +66,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | ST-010, ST-081 | `fix/bug-080-sign-out` (merged) | `IntegrationTests/SessionRaceTests` | 2026-12-30 (tester, API and web of main 9e23e5df on a stack of its own, and the same checks on f8c08d35, before the fix: one device, all devices and another device signed out as it renewed are out, where each stayed in before; in 60 races with nothing held none stayed in, before all 60; two browsers, 10 times of 10; the other devices stay; a deletion beside a renewal goes through, before it deadlocked) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
 | BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | ST-114, ST-066 | `st-119-s4b-home-android` (merged) | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: a room whose stored deposit is "1,000,000,000,000,000,000,000" opens and shows it as stored, with no error in the log; the same on the web. An owner can't type it any more: the form takes a number that long for a phone number, so it was put in the database) |
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | ST-014 | `fix/bug-053-059-060-068-069` (merged) | mobile `phone_step_test.dart` (BUG-069) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: in the accessibility tree the number box and the code box are 996 x 145 px, each with its own name only. TalkBack itself wasn't tried) |
@@ -145,7 +145,7 @@ Verification: <date, client, result>
 
 ### BUG-080: A sign-out can miss a device that is renewing its session
 
-Severity: S3        Status: FIXED        Story: ST-010, ST-081
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010, ST-081
 
 - **IDs violated:** ID-X1, DB-01.2, API-10.5; CS-46 (two requests at once)
 - **Role / client:** anyone signed in; the API, so every client

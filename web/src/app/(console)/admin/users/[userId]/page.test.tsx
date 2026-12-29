@@ -119,6 +119,24 @@ describe("StaffUserPage", () => {
     expect(screen.getByRole("status")).toHaveTextContent("This page now shows how things are.");
   });
 
+  it.each([
+    [
+      "was in someone else's hands",
+      "ACCOUNT_COMPROMISED",
+      "The owner has shown it is their account",
+    ],
+    ["has no recorded reason", null, "The problem is solved"],
+  ])("opens an account that %s for its own reasons (ST-122)", async (_what, reasonCode, first) => {
+    const lock = reasonCode && { reasonCode, note: null, at: "2026-12-29T06:00:00Z" };
+    api.readStaffUser.mockResolvedValue({
+      status: "done",
+      value: aStaffUser({ status: "LOCKED", lock: lock || null }),
+    });
+    await renderPage();
+    await press("Unlock this account");
+    expect(screen.getAllByRole("option")[1]).toHaveTextContent(first);
+  });
+
   it("offers no change on a deleted account", async () => {
     api.readStaffUser.mockResolvedValue({
       status: "done",

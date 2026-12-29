@@ -100,7 +100,16 @@ function Person({
       {(isLocked || user.status === "ACTIVE") && (
         <EnforcementAction
           key={user.status}
-          change={{ kind: "users", id: user.id, action: isLocked ? "unlock" : "lock" }}
+          change={
+            isLocked
+              ? {
+                  kind: "users",
+                  id: user.id,
+                  action: "unlock",
+                  lockReason: user.lock?.reasonCode ?? null,
+                }
+              : { kind: "users", id: user.id, action: "lock" }
+          }
           returnTo={pagePath}
           onDone={(line) => {
             say(line);
