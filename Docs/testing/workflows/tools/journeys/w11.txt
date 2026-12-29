@@ -42,6 +42,12 @@ w11-62-reports-needs-you | As Arjun, press "Reports". | "Needs you (1)": the rep
 w11-63-fraud-case | Open it. | "Only you see it: the shop isn't told", and the date to look at it by. |
 w11-64-fraud-case-closed | Choose "Nothing is wrong", write a note for staff, press "Close the report". | The report closed, with how it ended. |
 
+== A website that turned bad
+w11-65-website-card | As Arjun, press "Businesses", type `Sri Balaji`, press Search and open the shop. | "Website": what customers see now, the address it opens, and "Stop showing it". |
+w11-66-stop-showing | Press "Stop showing it", choose "Unsafe, or meant for adults" and write a note for other staff. | "Customers stop seeing this link straight away. The shop itself stays." No authenticator code is asked for, and a moderator can do it too. |
+w11-67-website-gone | Press "Stop showing it" in the form. | "Customers no longer see the website. The shop itself stays." The card says "No website" and, under "Before that", the last link and until when. |
+w11-68-shop-without-website | As a signed-in customer, open the shop's page. | Call, WhatsApp and Directions, and no "Website". A guest's page follows within 5 minutes. |
+
 == Signing out on a shared device
 w11-70-owner-signed-out | As Ravi, on the overview press "Account", then "Sign out". | "Sign in to manage your business", and "Back to customer site" where the account was. Nothing of the business is left, here or in another tab. |
 w11-71-staff-signed-out | As Arjun, on the grievances press "Account", then "Sign out". | "Sign in to handle grievances." Nothing of the list is left. |

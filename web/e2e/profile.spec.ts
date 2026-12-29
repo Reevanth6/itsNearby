@@ -28,6 +28,8 @@ const storefrontForUser = {
   contacts: [{ kind: "PHONE", value: PHONE, isPrimary: true }],
   contactAccess: "AVAILABLE",
   directionsAvailable: true,
+  hasWebsite: true,
+  website: "https://sharma.example.in/shop",
 };
 
 /** The sign-in API, the contact read and the click events (204), as the browser calls them. */
@@ -120,6 +122,35 @@ test("a guest's Call signs in, comes back and calls once (ADR-12, ENG-04)", asyn
     branchId: storefrontId,
     kind: "CALL",
   });
+});
+
+test("a guest's Website signs in and opens it once, untold of us (ST-121)", async ({ page }) => {
+  const api = signedInApi();
+  await api.attach(page);
+  const visits: (string | undefined)[] = [];
+  await page.route("https://sharma.example.in/**", async (route) => {
+    visits.push((await route.request().allHeaders()).referer);
+    await route.fulfill({ contentType: "text/html", body: "<h1>The shop's own page</h1>" });
+  });
+  await page.goto(storefrontPath);
+  await expect(page.getByText("sharma.example.in")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Website Sharma Hardware, sign in first" }).click();
+  await requestCode(page, "9999900001");
+  await enterCode(page, GOOD_CODE);
+
+  await expect(page.getByRole("heading", { name: "The shop's own page" })).toBeVisible();
+  expect(visits).toEqual([undefined]);
+  expect(api.callsTo("POST", "/v1/events/contact-click")).toEqual([]);
+
+  // Back on the profile, the website isn't opened again.
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Website Sharma Hardware" })).toHaveAttribute(
+    "href",
+    "https://sharma.example.in/shop",
+  );
+  await expect(page).toHaveURL(storefrontPath);
+  expect(visits).toHaveLength(1);
 });
 
 test("a signed-in card calls from the results with its rank (ENG-04)", async ({ page }) => {

@@ -59,7 +59,7 @@ What the people on the other side of a staff decision see; the owner's answer to
 ### Step 5
 
 - **Do:** Open the shop's own address.
-- **See:** Taken 90 seconds after the suspension, the picture still shows the shop: a guest's page is kept for up to 5 minutes (DEC-041). After that expect "We can't find this page".
+- **See:** Taken 90 seconds after the suspension, the picture still shows the shop: a guest's page is kept for up to 5 minutes (DEC-041). After that it says "This listing is no longer available".
 - **Address:** `/en/b/city-bike-rentals-{id}` · **As:** guest · **Picture:** `w09-11-suspended-shop-page`
 - **Known problems:** [UX-30](ux-review.md#ux-30)
 

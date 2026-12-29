@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aRename } from "@/components/admin/renames/fixtures";
 import { ApiError } from "@/lib/auth";
-import { decideRename, findRename, listRenames, renameRefusalOf } from "./business-rename-api";
+import { decideRename, findRename, listRenames, RENAME_CONFLICTS } from "./business-rename-api";
+import { reviewRefusalOf } from "./business-review-api";
 
 // ST-053 slice b0b (§21.3): the console's client for the staff review of renames.
 
@@ -130,17 +131,20 @@ describe("the decision", () => {
   });
 });
 
-describe("renameRefusalOf", () => {
-  it("reads 409 as changed, except rename_dropped, which reads as not-found", () => {
-    expect(renameRefusalOf(new ApiError(409, "conflict", null))).toBe("changed");
-    expect(renameRefusalOf(new ApiError(409, "rename_dropped", null))).toBe("not-found");
+describe("the refusals", () => {
+  const refusalOf = (error: unknown) => reviewRefusalOf(error, RENAME_CONFLICTS);
+
+  it("reads 409 as changed, except rename_dropped, which reads as not-found", async () => {
+    expect(refusalOf(new ApiError(409, "conflict", null))).toBe("changed");
+    auth.getWithSession.mockRejectedValue(new ApiError(409, "rename_dropped", null));
+    expect(await findRename("a")).toEqual({ status: "refused", refusal: "not-found" });
+    // A code of a name's review says nothing of a website's.
+    expect(reviewRefusalOf(new ApiError(409, "rename_dropped", null))).toBe("changed");
   });
 
   it("reads the rest as the branch checks do", () => {
-    expect(renameRefusalOf(new ApiError(403, "conflict_of_interest", null))).toBe(
-      "conflict-of-interest",
-    );
-    expect(renameRefusalOf(new ApiError(404, "not_found", null))).toBe("not-found");
-    expect(renameRefusalOf(new Error("network"))).toBe("unavailable");
+    expect(refusalOf(new ApiError(403, "conflict_of_interest", null))).toBe("conflict-of-interest");
+    expect(refusalOf(new ApiError(404, "not_found", null))).toBe("not-found");
+    expect(refusalOf(new Error("network"))).toBe("unavailable");
   });
 });

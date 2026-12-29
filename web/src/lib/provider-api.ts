@@ -31,6 +31,12 @@ export type PendingName = {
 };
 
 /**
+ * ST-121 (DEC-107): the business's `website` waits for staff, sent only to an editor. `approved` is
+ * what customers see meanwhile, null for none.
+ */
+export type WebsiteReview = { approved: string | null };
+
+/**
  * DEC-105: what the owner wrote while their claim was checked, sent only to them. Null words are
  * ones they wrote none of, not ones to take off the listing.
  */
@@ -63,6 +69,7 @@ export type ProviderBusiness = {
   roles: string[];
   permissions: string[];
   pendingName?: PendingName;
+  websiteReview?: WebsiteReview;
   claimDraft?: ClaimDraft;
   version: number;
 };
@@ -258,6 +265,10 @@ function isPendingName(value: unknown): boolean {
   );
 }
 
+function isWebsiteReview(value: unknown): boolean {
+  return value === undefined || (isObject(value) && isTextOrNull(value.approved));
+}
+
 function isClaimDraft(value: unknown): boolean {
   return (
     value === undefined ||
@@ -280,6 +291,7 @@ function isProviderBusiness(value: unknown): value is ProviderBusiness {
     typeof value.publishedBranchCount === "number" &&
     typeof value.version === "number" &&
     isPendingName(value.pendingName) &&
+    isWebsiteReview(value.websiteReview) &&
     isClaimDraft(value.claimDraft)
   );
 }

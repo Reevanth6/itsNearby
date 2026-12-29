@@ -5,6 +5,8 @@ import {
   aStaffBusiness,
   aSuspendedBusiness,
 } from "@/components/admin/enforcement/fixtures";
+import { aStaffWebsite } from "@/components/admin/websites/fixtures";
+import type * as WebsiteApi from "@/lib/business-website-api";
 import type * as EnforcementApi from "@/lib/enforcement-api";
 import StaffBusinessPage from "./page";
 
@@ -27,6 +29,10 @@ const api = vi.hoisted(() => ({
   enforce: vi.fn<typeof EnforcementApi.enforce>(),
 }));
 vi.mock("@/lib/enforcement-api", () => api);
+const websites = vi.hoisted(() => ({
+  stopShowingWebsite: vi.fn<typeof WebsiteApi.stopShowingWebsite>(),
+}));
+vi.mock("@/lib/business-website-api", () => websites);
 
 beforeEach(() => {
   auth.session = { status: "signed-in", user: { id: "staff-1" } };
@@ -249,8 +255,46 @@ describe("StaffBusinessPage", () => {
     expect(section("People").getByRole("listitem")).toHaveTextContent("+91XXXXXX3210, owner");
   });
 
+  it("lets a Moderator take the website away, and shows it as the one before", async () => {
+    // ST-121 design §5: a decision on a link is the Moderator's too, and needs no new code.
+    api.mayActAsPlatformAdmin.mockResolvedValue(false);
+    const shown = aStaffWebsite();
+    api.readStaffBusiness.mockResolvedValueOnce({
+      status: "done",
+      value: aStaffBusiness({ website: shown }),
+    });
+    const previous = { url: shown.current!.url, endedAt: "2026-12-29T06:00:00Z" };
+    api.readStaffBusiness.mockResolvedValue({
+      status: "done",
+      value: aStaffBusiness({ website: { ...shown, current: null, previous } }),
+    });
+    websites.stopShowingWebsite.mockResolvedValue({
+      status: "done",
+      value: { businessId: "business-1", version: 8 },
+    });
+    await renderPage();
+    await press("Stop showing it");
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "UNSAFE_OR_ADULT" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Note/ }), {
+      target: { value: "The browser warns of it." },
+    });
+    await press("Stop showing it");
+    expect(websites.stopShowingWebsite.mock.calls[0].slice(0, 2)).toEqual([
+      "business-1",
+      {
+        website: previous.url,
+        reasonCode: "UNSAFE_OR_ADULT",
+        note: "The browser warns of it.",
+      },
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent("Customers no longer see the website.");
+    expect(screen.getByRole("status")).toHaveFocus();
+    expect(section("Website").getByText(/^https:.*, until 29 Dec 2026/)).toBeVisible();
+    expect(section("Website").queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("offers no change on an archived business, and says what is missing", async () => {
-    const business = aStaffBusiness({ people: [], branches: [] });
+    const business = aStaffBusiness({ people: [], branches: [], website: aStaffWebsite() });
     api.readStaffBusiness.mockResolvedValue({
       status: "done",
       value: { ...business, statuses: { ...business.statuses, isArchived: true } },

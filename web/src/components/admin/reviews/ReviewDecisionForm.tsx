@@ -4,30 +4,29 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { FieldError } from "@/components/FieldError";
 import { FormField } from "@/components/FormField";
 import { useFieldProblems } from "@/components/use-field-problems";
-import type { RenameDecision } from "@/lib/business-rename-api";
-import { APPROVE_REASON_LABELS, RENAME_COPY, REJECT_REASON_LABELS } from "./labels";
+import type { ReviewDecision } from "@/lib/business-review-api";
+import type { DecisionCopy } from "./copy";
 import { AuditNote, decisionProblems } from "../branches/AuditNote";
 import { FORM_COPY } from "../branches/labels";
 
-// A waiting rename's decision (ST-053 slice b0b, §21.3), as the branch checks decide (slice 5,
-// §29): the choices are named by what they do, and the first press only says what will happen,
-// since neither can be undone from the console. The API checks every rule again.
+// The decision on a waiting name (ST-053 slice b0b, §21.3) or website (ST-121), as the branch
+// checks decide (slice 5, §29): the choices are named by what they do, and the first press only
+// says what will happen, since the owner's request is gone after either. The API checks every rule
+// again.
 
-type Choice = RenameDecision["decision"];
+type Choice = ReviewDecision["decision"];
 
-const REASONS: Readonly<Record<Choice, Readonly<Record<string, string>>>> = {
-  APPROVE: APPROVE_REASON_LABELS,
-  REJECT: REJECT_REASON_LABELS,
+type Props = {
+  copy: DecisionCopy;
+  isSending: boolean;
+  onDecide: (decision: ReviewDecision) => void;
 };
 
-const CHOICES: ReadonlyArray<{ value: Choice; label: string }> = [
-  { value: "APPROVE", label: RENAME_COPY.approve },
-  { value: "REJECT", label: RENAME_COPY.reject },
-];
-
-type Props = { isSending: boolean; onDecide: (decision: RenameDecision) => void };
-
-export function RenameDecisionForm({ isSending, onDecide }: Props) {
+export function ReviewDecisionForm({ copy, isSending, onDecide }: Props) {
+  const choices: ReadonlyArray<{ value: Choice; label: string }> = [
+    { value: "APPROVE", label: copy.approve },
+    { value: "REJECT", label: copy.reject },
+  ];
   const ids = useId();
   const [decision, setDecision] = useState<Choice | null>(null);
   const [reasonCode, setReasonCode] = useState("");
@@ -59,8 +58,7 @@ export function RenameDecisionForm({ isSending, onDecide }: Props) {
     setIsConfirming(false);
   }
 
-  const confirmation =
-    decision === "REJECT" ? RENAME_COPY.confirmReject : RENAME_COPY.confirmApprove;
+  const confirmation = decision === "REJECT" ? copy.confirmReject : copy.confirmApprove;
   const wrong = {
     "aria-invalid": problems.decision !== undefined,
     "aria-describedby": problems.decision && `${ids}-decision-error`,
@@ -69,7 +67,7 @@ export function RenameDecisionForm({ isSending, onDecide }: Props) {
     <form ref={form} onSubmit={submit} noValidate>
       <fieldset>
         <legend>{FORM_COPY.legend}</legend>
-        {CHOICES.map((choice) => (
+        {choices.map((choice) => (
           <label key={choice.value}>
             <input
               type="radio"
@@ -96,7 +94,7 @@ export function RenameDecisionForm({ isSending, onDecide }: Props) {
           >
             <option value="">{FORM_COPY.chooseReason}</option>
             {decision !== null &&
-              Object.entries(REASONS[decision]).map(([code, label]) => (
+              Object.entries(copy.reasons[decision]).map(([code, label]) => (
                 <option key={code} value={code}>
                   {label}
                 </option>

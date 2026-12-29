@@ -8,8 +8,9 @@ import '../../account/sign_in_screen.dart';
 
 const _snackBarDuration = Duration(seconds: 4);
 
-/// A tap that needs the branch as the API answers a signed-in user: a guest's Call or Directions
-/// on the profile or a card, and a card's Directions, whose point only the profile carries.
+/// A tap that needs the branch as the API answers a signed-in user: a guest's Call, Directions or
+/// Website on the profile, their Call or Directions on a card, and a card's Directions, whose point
+/// only the profile carries.
 ///
 /// Sign-in first when needed (ADR-12 return to action), then the branch is read again, now with
 /// its contacts and point, and the action opens. Nothing opens when the user left sign-in, left the
@@ -46,6 +47,8 @@ Future<void> runContactAfterSignIn(
       _say(messenger, strings.profileNoPhone);
     case ContactOutcome.noDirections:
       _say(messenger, strings.profileNoDirections);
+    case ContactOutcome.noWebsite:
+      _say(messenger, strings.profileNoWebsite);
     case ContactOutcome.opened || ContactOutcome.notOpened:
       break;
   }

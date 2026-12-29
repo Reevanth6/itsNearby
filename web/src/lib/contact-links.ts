@@ -1,5 +1,6 @@
 import { telHref, whatsAppHref } from "@/lib/phone";
 import type { PublicBranch } from "@/lib/profile-api";
+import { websiteHrefOf } from "@/lib/website-link";
 
 // What a signed-in user's profile actions link to (ST-042 design §4, ADR-12, ADR-13.3), from the
 // answer the browser reads with the session. Links are built only from well-formed values (security
@@ -10,6 +11,8 @@ export type ContactLinks = {
   call: { phone: string; href: string } | null;
   whatsAppHref: string | null;
   directionsHref: string | null;
+  /** The website staff approved (ST-121). */
+  websiteHref: string | null;
 };
 
 /**
@@ -19,7 +22,7 @@ export type ContactLinks = {
 export function contactLinksOf(
   branch: Pick<
     PublicBranch,
-    "contacts" | "directionsAvailable" | "locationType" | "publicLocation"
+    "contacts" | "directionsAvailable" | "locationType" | "publicLocation" | "website"
   >,
 ): ContactLinks {
   const calls = branch.contacts
@@ -41,6 +44,7 @@ export function contactLinksOf(
     call: primary ? { phone: primary.phone, href: primary.href } : null,
     whatsAppHref: whatsApp ?? null,
     directionsHref: directionsHrefOf(branch),
+    websiteHref: websiteHrefOf(branch.website),
   };
 }
 

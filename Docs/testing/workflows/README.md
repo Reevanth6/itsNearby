@@ -13,9 +13,10 @@ Use it to:
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
 The pictures were taken on 28 December 2026, on a stack of its own with a new database: the web's with BUG-049's fix, the
-Android app's with those of BUG-047 and BUG-048. The web's forms and their messages were taken again on 29 December with
-BUG-050's fix, and the business profile once more with ST-119's pages. The app's show the product's earlier name,
-StepNear: PeekNear came later on the 28th (DEC-103).
+Android app's with those of BUG-047 and BUG-048. Taken again on 29 December: the web's forms and their messages with
+BUG-050's fix, the business profile with ST-119's pages, and with ST-121 (a shop's website) every staff page, W-06's
+business profile once more and the Android customer's journey, A-01. The first two pictures of A-02 still show the
+product's earlier name, StepNear: PeekNear came later on the 28th (DEC-103).
 
 ## The journeys
 
@@ -29,11 +30,11 @@ Run and read them in this order: each one uses what the one before left behind.
 | [W-03](W-03-staff-verify-claims.md) | Staff verify the claims | Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands. | 26 |
 | [W-04](W-04-owners-after-the-decision.md) | Owners after the decision | Ravi (approved), Meena (asked for more), Imran (refused). | 21 |
 | [W-05](W-05-staff-follow-up.md) | Staff follow up | Kavya (moderator) and Arjun (platform admin, mobile 99999 00032). | 15 |
-| [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 49 |
+| [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 50 |
 | [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 35 |
-| [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 26 |
+| [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 31 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
-| [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun. | 25 |
+| [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun. | 29 |
 | [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 33 |
 | [A-02](A-02-android-owner.md) | Android: an owner | Ravi (verified owner), Nisha (asked for more information), Farid (refused). | 17 |
 <!-- journeys:end -->
@@ -87,8 +88,10 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/admin/branches/locations/{id}` | w05-02, w05-03, w05-04 |
 | `/admin/business-renames` | w08-04 |
 | `/admin/business-renames/{id}` | w08-20, w08-21, w08-22 |
+| `/admin/business-websites` | w08-09 |
+| `/admin/business-websites/{id}` | w08-60, w08-61, w08-62 |
 | `/admin/businesses` | w08-06, w08-30 |
-| `/admin/businesses/{id}` | w08-31, w08-32, w08-33, w08-34, w09-41, w09-43 |
+| `/admin/businesses/{id}` | w08-31, w08-32, w08-33, w08-34, w09-41, w09-43, w11-65, w11-66, w11-67 |
 | `/admin/grievances` | w08-03, w11-71 |
 | `/admin/grievances/{id}` | w08-10, w08-11, w08-12, w08-13 |
 | `/admin/reports` | w08-02, w08-50, w09-40, w09-42, w11-62 |
@@ -107,7 +110,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/en/b/green-nest-pg-{id}/o/double-sharing-room-with-food-{id}` | w07-33 |
 | `/en/b/meena-home-plumbing-{id}` | w07-30 |
 | `/en/b/sagar-book-centre-{id}` | w11-26 |
-| `/en/b/sri-balaji-electricals-{id}` | w06-04, w07-21, w07-22, w07-43, w07-50, w11-31 |
+| `/en/b/sri-balaji-electricals-{id}` | w06-04, w07-21, w07-22, w07-43, w07-50, w08-63, w11-31, w11-68 |
 | `/en/b/sri-balaji-electricals-{id}/o/havells-pacer-ceiling-fan-1200-mm-{id}` | w07-20 |
 | `/en/b/sri-balaji-electricals-{id}/o/havells-pacer-ceiling-fan-1200-mm-{id}/report` | w07-52, w07-53, w07-54 |
 | `/en/b/sri-balaji-electricals-{id}/offers` | w11-03 |
@@ -134,7 +137,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/provider/b/{id}/branches/{id}/standee` | w06-50, w06-51 |
 | `/provider/b/{id}/branches/{id}/status` | w06-12, w06-13, w06-14 |
 | `/provider/b/{id}/branches/new` | w04-10, w04-11, w04-12, w04-13, w04-14, w06-70, w06-90, w06-91 |
-| `/provider/b/{id}/profile` | w04-03, w06-60, w06-61, w06-62, w11-27, w11-28, w11-30 |
+| `/provider/b/{id}/profile` | w04-03, w06-60, w06-61, w06-62, w06-63, w11-27, w11-28, w11-30 |
 | `/provider/claims/{id}` | w02-20, w02-21, w02-22, w02-23, w02-24, w02-25, w04-02, w04-40, w04-41, w04-42, w04-50, w04-51, w04-52, w11-20, w11-21, w11-23, w11-24, w11-25, w02-40 |
 | `/provider/onboarding` | w02-10, w02-11, w02-12, w02-13, w02-14, w02-15, w11-10, w11-22 |
 <!-- screens:end -->
@@ -157,6 +160,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] A service apartment or guest house, whose deposit is "Paid to the host" (BUG-042's fix)
 - [ ] The pages when the API is down, and "Search is busy. Try again"
 - [ ] WhatsApp and Directions actually opening their apps (needs a phone)
+- [ ] A guest who presses "Website", signs in and lands on the site (the browser tests do it with a made-up site)
 
 **Owner**
 
@@ -168,12 +172,14 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] Service hours beside opening hours; special hours that aren't "Closed"
 - [ ] A price "per hour" and "Price on enquiry"; pausing and deleting an item; "Still correct"
 - [ ] Marking the business permanently closed (the question is pictured, the answer isn't)
+- [ ] A new website while customers still see the approved one; "Take the link back"; an emptied website, which goes at once
 - [ ] A phone change that staff must check (the change in W-11 wasn't held), and "No longer kept" for its numbers after 90 days
 - [ ] On Android: sending a reply or an appeal with a photo taken by the camera
 
 **Staff**
 
 - [ ] Removing a flagged location; keeping the current name; denying an appeal; rejecting a grievance
+- [ ] A website that isn't shown ("Don't show it"), and one the owner changed while staff looked at it
 - [ ] Suspending one branch only; "We acted: suspended or hidden" on a report
 - [ ] The appeal of a claim that the admin refused themselves: no "Take case", and why (BUG-040's fix)
 - [ ] A case whose notes and messages were deleted, 1 or 3 years after it closed ("Notes and messages: Deleted on …")
