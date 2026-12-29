@@ -3,8 +3,8 @@
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
-Status: APPROVED (by owner, 2026-12-29): items 3 and 4 with the drawings ("Yes to all"); items 5 to 7, which came from the design's
-review, with the drawing of "Stop showing it" ("Yes to all 3").
+Status: APPROVED (by owner, 2026-12-29): items 1 and 2 as asked for; items 3 and 4 with the drawings ("Yes to all"); items 5 to 7, which
+came from the design's review, with the drawing of "Stop showing it" ("Yes to all 3").
 Question: A business's website is asked for and kept, but no customer sees it (left open by DEC-105). Show it, or stop asking?
 Decision:
 1. **A "Website" button stands beside Call and Directions.** A guest is asked to sign in first, as for Call (ADR-12).
@@ -58,7 +58,8 @@ Revisit when: owners ask for more fields, or the lawyer answers on L-07.
 Whether customers see a business's website, left open here, is answered by DEC-107.
 
 ## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
-Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 and 4.
+Status: APPROVED (by owner): items 1 and 2 on 2026-12-28, item 4 on 2026-12-29 ("yes"), and item 3 on 2026-12-29 for now ("agree for
+now").
 Question: ST-119 (DEC-102) needs new screens, and 01 §3.6 lets "open high-severity reports" lower a listing. How do they look, and how is
 a false report kept from sinking a rival?
 Decision:
