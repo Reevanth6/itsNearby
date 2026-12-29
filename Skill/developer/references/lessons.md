@@ -1911,3 +1911,7 @@ developer got wrong, and the check that would have caught it.
   file that draws what it finds, exported from there or passed in by the caller; its test draws the real component, not a copy of its
   classes. *(architect hook on BUG-052, 2026-12-29: the sheet that a data export and the consents use too looked for the header's
   account button by its class)*
+- **An effect that opens, starts or connects something doesn't depend on a function from its caller.** Check: for each function
+  among an effect's dependencies, a test draws the component again with a new one and looks that nothing closed or began anew; a
+  comment that asks callers for "the same function" is the sign to keep it in a ref. *(architect hook on BUG-052, 2026-12-29: a
+  sheet would have closed and opened again under whoever typed in it)*

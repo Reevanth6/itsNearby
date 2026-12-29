@@ -19,10 +19,12 @@ const forOnePerson = () =>
     );
 
 describe("isWritingPage (BUG-052)", () => {
-  it.each(locales)("knows each page in %s whose form is for one person", (locale) => {
-    const pages = forOnePerson();
-    expect(pages.toSorted()).toEqual(["b/x/o/x/report", "b/x/report", "grievance"]);
-    for (const page of pages) expect(isWritingPage(`/${locale}/${page}`), page).toBe(true);
+  it("is asked of the pages whose form is for one person", () => {
+    expect(forOnePerson().toSorted()).toEqual(["b/x/o/x/report", "b/x/report", "grievance"]);
+  });
+
+  it.each(forOnePerson())("knows %s, in each language", (page) => {
+    for (const locale of locales) expect(isWritingPage(`/${locale}/${page}`), locale).toBe(true);
   });
 
   it("knows sign-in, and no other page", () => {

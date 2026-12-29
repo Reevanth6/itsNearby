@@ -1,11 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { closeDialogs, openDialogs } from "@/test/consents";
 import { Sheet } from "./Sheet";
 
 // WCAG 2.4.3: where the focus goes when a sheet closes.
 beforeEach(openDialogs);
-afterEach(closeDialogs);
+afterEach(() => {
+  cleanup();
+  closeDialogs();
+});
 
 const page = (has: { opener?: boolean; sheet?: boolean }, instead?: () => HTMLElement | null) => (
   <>
@@ -34,4 +37,13 @@ it.each([
   rerender(page({ opener: isThere }));
 
   expect(expected()).toHaveFocus();
+});
+
+it("the focus stays where it is in the sheet when the page draws again, and names another", () => {
+  const { rerender } = render(page({ opener: true, sheet: true }, () => account()));
+  button("Close").focus();
+
+  rerender(page({ opener: true, sheet: true }, () => account()));
+
+  expect(button("Close")).toHaveFocus();
 });

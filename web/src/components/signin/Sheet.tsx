@@ -8,7 +8,7 @@ type SheetProps = {
   title: string;
   closeLabel: string;
   onClose: () => void;
-  /** Finds what takes the focus when the opener has gone. The same function at each render. */
+  /** Finds what takes the focus when the opener has gone. */
   insteadOfOpener?: () => HTMLElement | null;
   children: ReactNode;
 };
@@ -21,6 +21,9 @@ type SheetProps = {
 export function Sheet({ title, closeLabel, onClose, insteadOfOpener, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // Read when it closes. As a dependency, a new function at a render would close and open it again.
+  const instead = useRef(insteadOfOpener);
+  instead.current = insteadOfOpener;
   useEffect(() => {
     // Rendered with the effect's component, so the ref is set.
     const element = dialog.current as HTMLDialogElement;
@@ -30,9 +33,9 @@ export function Sheet({ title, closeLabel, onClose, insteadOfOpener, children }:
     return () => {
       element.close();
       // By hand: React has taken the dialog out by now, so the browser no longer does it.
-      (opener.isConnected ? opener : insteadOfOpener?.())?.focus();
+      (opener.isConnected ? opener : instead.current?.())?.focus();
     };
-  }, [insteadOfOpener]);
+  }, []);
 
   return (
     <dialog
