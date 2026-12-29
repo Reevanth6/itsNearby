@@ -396,6 +396,10 @@ developer got wrong, and the check that would have caught it.
   officer page and the Terms promised to tell complainants the outcome and the reason, which only ST-070 will send;
   UX review of ST-053 slice b, 2026-12-19, U7, U9, U14: copy sent providers to an app flow not built, promised typed
   text survives a sign-in that drops it, and said verification shows the listing)*
+- **A sentence that speaks to everybody is true for each kind of reader.** Check: for each sentence of a page that invites people,
+  go through the kinds that read it (a shop, a home that customers visit, who goes to customers; outside Bengaluru; a kind of
+  business that can't join) and name in the sentence the condition it needs. *(UX review of BUG-051, 2026-12-29: "Work from home?
+  Your address stays private" also to those whose address is shown; "customers can find you" to a business outside Bengaluru)*
 - **A form's errors move focus, and a result that replaces the form takes it.** Check: after a failed submit, focus
   is on the first invalid control, and its error is in that control's `aria-describedby` (not only a fieldset's).
   After a success that removes the form, focus is on the new heading (`tabIndex={-1}`). A test asserts `toHaveFocus`.
@@ -1353,7 +1357,13 @@ developer got wrong, and the check that would have caught it.
   *(security review of ST-053 e3b, S-116, and UX review, E3b-UX-m5)*
 - **A new control on a crowded row, or a new box, gets the Kannada 200 % e2e.** Check: each diff that adds a
   control to a list row or a new section adds or extends a 360 px, Kannada, 200 % text e2e that finds nothing past
-  the width. *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m6)*
+  the width. *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m6; UX review of BUG-051, 2026-12-29: a new page had 320 px alone)*
+  Enforced by: `CUSTOMER_PAGES` in `web/e2e/accessibility.spec.ts`, for each customer page on it.
+- **Words that stand in for another language are marked as their own.** Check: for each copy whose Kannada is the English text, the
+  page puts `lang="en"` around it, and a test compares the two and fails once the Kannada is there. *(architect hook on BUG-051,
+  2026-12-29; earlier W-UX9 of ST-093, still open)*
+- **A list without markers says `role="list"`.** Check: for each `list-style: none` in the diff, the `ul` or `ol` it reaches has
+  the role, as Safari takes it away with the markers; a numbered list needs it most. *(same review of BUG-051)*
 - **A partial update over the current record carries only what belongs to the new identity.** Check: in a merge
   of sent fields over the current row (`DraftTarget`), each field tied to the old identity (a barcode, an external
   id) is not carried when the identity changes, and an integration test changes the identity and reads the field.

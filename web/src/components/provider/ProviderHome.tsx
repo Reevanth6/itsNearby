@@ -89,7 +89,12 @@ function Heading({ hasBusinesses }: { hasBusinesses: boolean }) {
   return (
     <>
       <h1>{heading}</h1>
-      {!hasBusinesses && <p>{tp(locale, "wp.overview.noBusinessBody")}</p>}
+      {!hasBusinesses && (
+        <p>
+          {tp(locale, "wp.overview.noBusinessBody")}{" "}
+          <Link href={`/${locale}/for-business`}>{tp(locale, "wp.overview.noBusinessMore")}</Link>
+        </p>
+      )}
       <p>
         <Link href={ONBOARDING_PATH}>
           {tp(locale, hasBusinesses ? "wp.home.addAnother" : "wp.overview.noBusiness")}

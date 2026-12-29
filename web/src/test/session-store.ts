@@ -36,6 +36,7 @@ export const auth = {
       },
       () => session,
     ),
+  getSession: () => session,
   restoreSession: vi.fn(() => Promise.resolve()),
   /** A guest at once, whatever the API says later. */
   signOut: vi.fn((_options?: { allDevices?: boolean }) => {

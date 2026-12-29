@@ -64,12 +64,3 @@ test("unsupported locale returns 404", async ({ page }) => {
 
   expect(response?.status()).toBe(404);
 });
-
-test("provider console is in English and reachable from the home", async ({ page }) => {
-  await page.goto("/en");
-
-  await page.getByRole("link", { name: "For businesses" }).click();
-
-  await expect(page).toHaveURL(/\/provider$/);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-});

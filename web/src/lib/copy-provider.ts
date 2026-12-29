@@ -72,6 +72,7 @@ export const englishProvider = {
   "wp.shell.overview": "Overview",
   "wp.overview.noBusiness": "Create or claim your business",
   "wp.overview.noBusinessBody": `You don't run a business on ${BRAND_NAME} yet.`,
+  "wp.overview.noBusinessMore": "What a free listing gives you",
   "wp.overview.verification.title": "Verification",
   "wp.overview.verification.UNVERIFIED": "Not submitted for verification yet.",
   "wp.overview.verification.PENDING": "Being checked. This usually takes up to 3 working days.",
@@ -210,6 +211,7 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.shell.overview": "ಸಾರಾಂಶ",
   "wp.overview.noBusiness": "ನಿಮ್ಮ ವ್ಯಾಪಾರವನ್ನು ಸೇರಿಸಿ ಅಥವಾ ಹಕ್ಕು ಸಾಧಿಸಿ",
   "wp.overview.noBusinessBody": `${BRAND_NAME} ನಲ್ಲಿ ನೀವು ಇನ್ನೂ ಯಾವುದೇ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತಿಲ್ಲ.`,
+  "wp.overview.noBusinessMore": "ಉಚಿತ ಪಟ್ಟಿಯಿಂದ ನಿಮಗೆ ಏನು ಸಿಗುತ್ತದೆ",
   "wp.overview.verification.title": "ಪರಿಶೀಲನೆ",
   "wp.overview.verification.UNVERIFIED": "ಇನ್ನೂ ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿಲ್ಲ.",
   "wp.overview.verification.PENDING":

@@ -84,24 +84,38 @@ const STATES = [
   { name: "the read-only view", path: EDIT_PATH, change: SUSPENDED, shows: "main dl" },
 ];
 
+/** Every customer page that needs no shop: a new one goes here. */
+const CUSTOMER_PAGES = [
+  "",
+  "/categories",
+  "/search",
+  "/signin",
+  "/legal/privacy",
+  "/legal/terms",
+  "/legal/grievance-officer",
+  "/grievance",
+  "/for-business",
+];
+
 for (const locale of LOCALES) {
   test.describe(`axe, in ${locale}`, () => {
-    for (const path of [
-      "",
-      "/categories",
-      "/search",
-      "/signin",
-      "/legal/privacy",
-      "/legal/terms",
-      "/legal/grievance-officer",
-      "/grievance",
-    ])
+    for (const path of CUSTOMER_PAGES) {
       test(`the customer page /${locale}${path}`, async ({ page }) => {
         const response = await page.goto(`/${locale}${path}`);
         expect(response?.status()).toBe(200);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectAccessible(page);
       });
+
+      // WCAG 1.4.4: large text wraps, and nothing is pushed past the edge of a phone.
+      test(`the customer page /${locale}${path} at 200 % text`, async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 740 });
+        await page.goto(`/${locale}${path}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+        await expect.poll(() => pastTheWidth(page)).toEqual([]);
+      });
+    }
 
     for (const { name, path, change, shows } of STATES)
       test(name, async ({ context }) => {

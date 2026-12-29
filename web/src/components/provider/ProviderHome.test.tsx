@@ -103,6 +103,11 @@ describe("ProviderHome", () => {
     ).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
     expect(document.title).toBe(`Create or claim your business – ${BRAND_NAME}`);
+    // BUG-051: "For businesses" led them here, so the page that explains it is one press on.
+    expect(screen.getByRole("link", { name: "What a free listing gives you" })).toHaveAttribute(
+      "href",
+      "/en/for-business",
+    );
   });
 
   it("AC-b2: with one business, goes straight to it by its URL", async () => {

@@ -2,6 +2,7 @@
 // API error codes. Kannada strings are drafts until the native-speaker review (02 §2.1, NFR-11).
 import { BRAND_NAME } from "./brand";
 import { englishAccount, kannadaAccount } from "./copy-account";
+import { englishBusiness, kannadaBusiness } from "./copy-business";
 import { englishFault, kannadaFault } from "./copy-fault";
 import { englishHome, kannadaHome } from "./copy-home";
 import { englishOffers, kannadaOffers } from "./copy-offers";
@@ -231,6 +232,7 @@ const english = {
   ...englishSite,
   ...englishStay,
   ...englishHome,
+  ...englishBusiness,
   ...englishReport,
   ...englishProfile,
   ...englishTrust,
@@ -449,6 +451,7 @@ const kannada: Record<CopyKey, string> = {
   ...kannadaSite,
   ...kannadaStay,
   ...kannadaHome,
+  ...kannadaBusiness,
   ...kannadaReport,
   ...kannadaProfile,
   ...kannadaTrust,

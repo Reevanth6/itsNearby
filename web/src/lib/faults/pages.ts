@@ -46,6 +46,7 @@ export const PAGES = [
   "/[locale]/c/[categorySlug]",
   "/[locale]/c/[categorySlug]/[localitySlug]",
   "/[locale]/categories",
+  "/[locale]/for-business",
   "/[locale]/grievance",
   "/[locale]/legal/grievance-officer",
   "/[locale]/legal/privacy",

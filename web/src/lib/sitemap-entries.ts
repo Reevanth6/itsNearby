@@ -5,10 +5,11 @@ import { guestRead } from "@/lib/server-api";
 import { isSlug } from "@/lib/slug";
 import { isUuid } from "@/lib/uuid";
 
-// The pages the sitemap lists (ST-042 design §7, UX-WEB-01/02, DEC-041, DEC-042): the home, each
-// public branch's profile (a permanently closed one only while it is still indexable), each
-// counted category × locality pair, and the city page of each category that has one. A category
-// with no counted pair is left out: its city page has under 3 places, so it is noindex.
+// The pages the sitemap lists (ST-042 design §7, UX-WEB-01/02, DEC-041, DEC-042): the home, the
+// page for businesses (BUG-051), each public branch's profile (a permanently closed one only while
+// it is still indexable), each counted category × locality pair, and the city page of each category
+// that has one. A category with no counted pair is left out: its city page has under 3 places, so
+// it is noindex.
 
 /** A page below the locale ("" for the home, "/c/plumbing", "/b/sharma-hardware-…"). */
 export type SitemapEntry = { path: string; lastModified?: string };
@@ -40,6 +41,7 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
   const now = new Date();
   return [
     { path: "" },
+    { path: "/for-business" },
     ...categories.map((slug) => ({ path: `/c/${slug}` })),
     ...pairs.value.map((pair) => ({ path: `/c/${pair.categorySlug}/${pair.localitySlug}` })),
     ...branches

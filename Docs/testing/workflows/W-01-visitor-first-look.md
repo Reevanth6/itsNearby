@@ -223,12 +223,13 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-17-not-found.webp" width="620" alt="w01-17-not-found, desktop"> | <img src="img/phone/w01-17-not-found.webp" width="230" alt="w01-17-not-found, phone width"> |
 
+## For a shop or a service
+
 ### Step 20
 
 - **Do:** Press "For businesses" in the header.
-- **See:** One link: "Sign in to manage your business".
-- **Address:** `/provider` · **As:** visitor · **Picture:** `w01-18-for-businesses`
-- **Known problems:** [UX-15](ux-review.md#ux-15), [BUG-051](../../delivery/bugs.md)
+- **See:** "List your shop or service for free": for businesses in Bengaluru, four promises, four steps to start with the documents we take, and "List your business".
+- **Address:** `/en/for-business` · **As:** visitor · **Picture:** `w01-18-for-businesses`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

@@ -15,6 +15,21 @@ Rationale / citations: owner, 2026-12-29 (option 1 of three, then item 2); API-2
 Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Built by ST-121.
 Revisit when: staff can't keep up with the links, or owners ask for more than one.
 
+## DEC-106 The "For businesses" page, and the photo of someone who works from home   (2026-12-29)
+Status: APPROVED (by owner)
+Question: "For businesses" led a visitor to one line (BUG-051). What does the page say? And every claim needs a photo of a shop front
+(API-40.20): what does a tradesperson send who works from home and has none?
+Decision:
+1. **The page is approved as drawn, with its words** (`Docs/design/BUG-051-for-business.md`): free, direct, fair, private; four steps to
+   start; the documents we take. The UX and copy review then corrected some sentences (its §6), which the owner sees before the merge.
+2. **Someone who works from home may send, in place of the shop front, a photo of their tools or of them at work.** The document is
+   still needed.
+3. **It is built as a change of its own** (ST-120), not with the page. Until then the page says what is asked today.
+Rationale / citations: owner, 2026-12-29: "1 yes, 2 agree". SCR-WC-13, ENT-01, D010; PROV-02.2 (the list of evidence is provisional,
+OD-09, A-02), DEC-032, LOC-05 (a home address stays private).
+Affects: 02 §4 (`/for-business`); API-40.20 and `claim_evidence.evidence_type` (03 §3.2) with ST-120.
+Revisit when: the first claims from people who work at home show whether staff can decide on such a photo.
+
 ## DEC-105 What a claimant may prepare for an existing listing, and how long it is kept   (2026-12-29)
 Status: APPROVED (by owner, 2026-12-29): item 2 and the 90 days of item 5 with "Merge 281", after being told that it confirms both; the
 rest with the two drawings of ST-119 slice 7 ("Yes to all").

@@ -15,6 +15,7 @@ const LEGAL = [
 const PAGES = [
   "/en",
   "/en/categories",
+  "/en/for-business",
   "/en/search",
   "/en/search?q=plumber",
   "/en/c/plumbers/jayanagar",

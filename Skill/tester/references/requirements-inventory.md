@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**627 requirements; 255 tracked in the coverage map; 230 passing.**
+**628 requirements; 262 tracked in the coverage map; 237 passing.**
 
 
 ## ReqSec/00
@@ -121,12 +121,12 @@ at the start of every session (tester SKILL.md, project rules).
 | SRCH-X1 | 3.1 Requirements | Public search MUST NOT return unpublished, draft, suspended, archived, or expired offers/branches. Index updat… | BUILT | AUTO_PASS |
 | SRCH-X2 | 3.1 Requirements | Degradation: parser failure → keyword search; third-party adapter failure/rate limit → first-party only with n… | - | NOT TRACKED |
 | SRCH-X3 | 3.1 Requirements | Pagination: cursor-based, page size default 20, max 50. Clients use **infinite scroll**: the next page is pref… | PARTIAL | AUTO_PASS |
-| SRCH-X4 | 3.1 Requirements | Anti-scraping depth caps (approved 2026-11-27): **guests 10 pages (200 results)**, after which the list shows … | PARTIAL | AUTO_PASS |
+| SRCH-X4 | 3.1 Requirements | Anti-scraping depth caps (approved 2026-11-27): **guests 10 pages (200 results)**, after which the list shows … | BUILT | AUTO_PASS |
 | PROV-01.1 | 4.2 Create or claim (PROV-01) | Create flow first runs duplicate detection: normalized phone (E.164) exact; name trigram ≥ 0.6 within 200 m; a… | PARTIAL | AUTO_PASS |
 | PROV-01.2 | 4.2 Create or claim (PROV-01) | Claim is available on UNCLAIMED listings and on third-party-linked listings; VERIFIED listings route to owners… | PARTIAL | AUTO_PASS |
 | PROV-01.3 | 4.2 Create or claim (PROV-01) | One active claim per user per business; max PROVISIONAL 3 concurrent open claims per user. | PARTIAL | AUTO_PASS |
 | PROV-01.4 | 4.2 Create or claim (PROV-01) | Branch association: claimant selects which existing branches the claim covers, or adds new branches as drafts. | - | NOT TRACKED |
-| PROV-02.1 | 4.3 Claim / verification state machine ( | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV… | - | NOT TRACKED |
+| PROV-02.1 | 4.3 Claim / verification state machine ( | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV… | PARTIAL | AUTO_PASS |
 | PROV-02.2 | 4.3 Claim / verification state machine ( | Evidence types (PROVISIONAL OD-09/A-02): phone OTP to the listing's public phone number (strong signal but not… | - | NOT TRACKED |
 | PROV-02.3 | 4.3 Claim / verification state machine ( | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encr… | PARTIAL | AUTO_PASS |
 | PROV-03.1 | 4.3 Claim / verification state machine ( | Rejection requires reason code (`INSUFFICIENT_EVIDENCE`, `MISMATCH`, `SUSPECTED_FRAUD`, `DUPLICATE`, `OTHER`) … | BUILT | AUTO_PASS |
@@ -139,7 +139,7 @@ at the start of every session (tester SKILL.md, project rules).
 | CAT-03 | 5.1 Model | Manual entry and templates; templates never assert price or stock. | - | NOT TRACKED |
 | CAT-04 | 5.1 Model | CSV/XLSX import with validation, mapping, duplicate detection, preview. | NOT_BUILT | NONE |
 | CAT-05 | 5.1 Model | Async, idempotent, permission-scoped, recoverable imports. | NOT_BUILT | NONE |
-| CAT-06 | 5.1 Model | Independent confirmation timestamps for price, stock, service details, live status. | PARTIAL | AUTO_PASS |
+| CAT-06 | 5.1 Model | Independent confirmation timestamps for price, stock, service details, live status. | BUILT | AUTO_PASS |
 | CAT-07 | 5.1 Model | Category freshness rules, reminders, one-tap reconfirm, offer expiry. | NOT_BUILT | NONE |
 | IMG-01 | 6. Media & AI (IMG) | Provider originals and licensed template images with provenance (`source PROVIDER | NOT_BUILT | NONE |
 | IMG-01.1 | 6. Media & AI (IMG) | Provider uploads require rights attestation checkbox ("I own or have rights to this image"). | - | NOT TRACKED |
@@ -208,16 +208,16 @@ at the start of every session (tester SKILL.md, project rules).
 | UX-INV-10 | 0.2 Non-negotiable UX invariants | Ownership transfer on the normal path completes only with recorded approval from the existing verified owner. … | - | NOT TRACKED |
 | UX-INV-11 | 0.2 Non-negotiable UX invariants | The client never enforces permissions by itself. A hidden button is a convenience only, and every action must … | - | NOT TRACKED |
 | UX-INV-12 | 0.2 Non-negotiable UX invariants | No continuous background location tracking. Location is read only during a foreground action the user started. | - | NOT TRACKED |
-| CAT-01.1 | SCR-MP-05 Catalog list (branch) | Edits apply only to the selected branch. Copying to other branches is an explicit action ("Copy to branches…")… | - | NOT TRACKED |
+| CAT-01.1 | SCR-MP-05 Catalog list (branch) | Edits apply only to the selected branch. Copying to other branches is an explicit action ("Copy to branches…")… | BUILT | AUTO_PASS |
 | SCR-WC-01 | 7. Next.js customer web | MC-03 | BUILT | AUTO_PASS |
 | SCR-WC-02 | 7. Next.js customer web | MC-05 | BUILT | AUTO_PASS |
-| SCR-WC-05 | 7. Next.js customer web | MC-07 | - | NOT TRACKED |
+| SCR-WC-05 | 7. Next.js customer web | MC-07 | PARTIAL | AUTO_PASS |
 | SCR-WC-06 | 7. Next.js customer web | MC-09 | - | NOT TRACKED |
-| SCR-WC-07 | 7. Next.js customer web | MC-08 | - | NOT TRACKED |
+| SCR-WC-07 | 7. Next.js customer web | MC-08 | BUILT | AUTO_PASS |
 | SCR-WC-08 | 7. Next.js customer web | MC-11 | - | NOT TRACKED |
 | SCR-WC-09 | 7. Next.js customer web | MC-13/14/15–17 | - | NOT TRACKED |
 | SCR-WC-12 | 7. Next.js customer web | MC-18 | BUILT | AUTO_PASS |
-| SCR-WC-13 | 7. Next.js customer web | — | - | NOT TRACKED |
+| SCR-WC-13 | 7. Next.js customer web | — | BUILT | AUTO_PASS |
 | SCR-WC-14 | 7. Next.js customer web | — | - | NOT TRACKED |
 | WP-22 | SCR-WP-22..25 V2 billing (feature flag ` | Balances separated: Purchased (never expires), Promotional (with each lot's expiry date), Reserved, Available.… | - | NOT TRACKED |
 | WP-23 | SCR-WP-22..25 V2 billing (feature flag ` | Feature list with unit price/version, usage history by feature, monthly cap setting | - | NOT TRACKED |
@@ -365,7 +365,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-20.1 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search` | BUILT | AUTO_PASS |
 | API-20.2 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search/suggestions` | BUILT | AUTO_PASS |
 | API-20.4 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/search/filters` | - | NOT TRACKED |
-| API-20.5 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/discovery/home` | - | NOT TRACKED |
+| API-20.5 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/discovery/home` | BUILT | AUTO_PASS |
 | API-20.6 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/categories` | BUILT | AUTO_PASS |
 | API-20.7 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/localities` | BUILT | AUTO_PASS |
 | API-20.8 | 4.7 Location & discovery — `/v1/search`, | `GET /v1/geocode/reverse` | BUILT | AUTO_PASS |
@@ -373,13 +373,13 @@ at the start of every session (tester SKILL.md, project rules).
 | SRCH-05.1 | 4.7 Location & discovery — `/v1/search`, | POTENTIAL_SELLER cards never contain `price`, `stock`, `model`, or `availabilityConfirmed=true`. Contract test… | BUILT | AUTO_PASS |
 | LOC-03.1 | 4.7 Location & discovery — `/v1/search`, | Given fewer than 10 first-party results with relevance ≥ 0.5 and fewer than 3 exact offers within 5 km (Build … | BUILT | AUTO_PASS |
 | SRCH-06.1 | 4.7 Location & discovery — `/v1/search`, | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so returning from a profile or… | BUILT | AUTO_PASS |
-| API-21.1 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}` | PARTIAL | AUTO_PASS |
-| API-21.2 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}/offers` | PARTIAL | AUTO_PASS |
-| API-21.3 | 4.8 Public business/branch profiles | `GET /v1/offers/{offerId}` | PARTIAL | AUTO_PASS |
+| API-21.1 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}` | BUILT | AUTO_PASS |
+| API-21.2 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}/offers` | BUILT | AUTO_PASS |
+| API-21.3 | 4.8 Public business/branch profiles | `GET /v1/offers/{offerId}` | BUILT | AUTO_PASS |
 | API-21.4 | 4.8 Public business/branch profiles | `GET /v1/businesses/{businessId}` | PARTIAL | AUTO_PASS |
 | API-21.5 | 4.8 Public business/branch profiles | `GET /v1/branches/{branchId}/reviews` | - | NOT TRACKED |
 | API-21.0 | 4.8 Public business/branch profiles | Contact visibility (ADR-12) | PARTIAL | AUTO_PASS |
-| API-21.6 | 4.8 Public business/branch profiles | `POST /v1/events/contact-click` | BUILT | AUTO_PASS |
+| API-21.6 | 4.8 Public business/branch profiles | `POST /v1/events/contact-click` | PARTIAL | AUTO_PASS |
 | API-21.7 | 4.8 Public business/branch profiles | `POST /v1/analytics/events` | - | NOT TRACKED |
 | API-30.1 | 4.9 Engagement — `/v1/me/...` | `GET /v1/me/locations` | - | NOT TRACKED |
 | API-30.2 | 4.9 Engagement — `/v1/me/...` | `POST /v1/me/locations` | - | NOT TRACKED |
@@ -414,6 +414,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-40.19b | 4.10 Provider — businesses, branches, cl | `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}` | BUILT | AUTO_PASS |
 | API-40.20 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/claims/{id}/submit`, `/withdraw` | PARTIAL | AUTO_PASS |
 | API-40.21 | 4.10 Provider — businesses, branches, cl | `GET /v1/provider/claims`, `GET /v1/provider/claims/{id}` | PARTIAL | AUTO_PASS |
+| API-40.21b | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/claims/{id}/listing-draft`, `DELETE …/listing-draft` | PARTIAL | AUTO_PASS |
 | API-40.22 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/claims/{id}/respond` | PARTIAL | AUTO_PASS |
 | API-40.23 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/claims/{id}/appeals` | PARTIAL | AUTO_PASS |
 | API-50.1 | 4.11 Catalog — `/v1/provider/...`, `/v1/ | `GET /v1/catalog/templates` | - | NOT TRACKED |
@@ -491,7 +492,7 @@ at the start of every session (tester SKILL.md, project rules).
 | V2-REF-02.1 | 4.16 V2 endpoints (flag-gated) | Given refund RESERVED on lot C, When a premium op attempts to use lot C credits, Then those credits are unavai… | - | NOT TRACKED |
 | V2-BIL-03.1 | 4.16 V2 endpoints (flag-gated) | Given overdue invoice, Then `restriction_status=PREMIUM_RESTRICTED_OVERDUE` blocks only premium ops; branch re… | - | NOT TRACKED |
 | V2-LIF-01.1 | 4.16 V2 endpoints (flag-gated) | Given last OWNER closes account, Then business `management_status=UNMANAGED`, `operational_status` unchanged, … | BUILT | AUTO_PASS |
-| V2-LIF-03.1 | 4.16 V2 endpoints (flag-gated) | Given UNMANAGED business, Then search `price.freshness=STALE` label "Historical price", stock and live status … | BUILT | AUTO_PASS |
+| V2-LIF-03.1 | 4.16 V2 endpoints (flag-gated) | Given UNMANAGED business, Then search `price.freshness=STALE` label "Historical price", stock and live status … | PARTIAL | AUTO_PASS |
 | V2-LIF-04.1 | 4.16 V2 endpoints (flag-gated) | Given reclaim approved, Then stock/live claims stay suppressed until new manager confirms them (confirmations … | - | NOT TRACKED |
 | V2-OWN-02.1 | 4.16 V2 endpoints (flag-gated) | Given transfer EXPIRED or REJECTED, Then role_assignments identical to before (snapshot test). | - | NOT TRACKED |
 | V2-OWN-04.1 | 4.16 V2 endpoints (flag-gated) | Given risk flags (new account < 7 d, recent phone change, multiple open requests, owner reported compromise — … | - | NOT TRACKED |
@@ -643,7 +644,7 @@ at the start of every session (tester SKILL.md, project rules).
 | NFR-08 | 1. Non-functional requirements (expanded | TLS, secrets, encryption, least privilege, OTP limits, scanning | PARTIAL | AUTO_PASS |
 | NFR-09 | 1. Non-functional requirements (expanded | logs, traces, metrics, cost | BUILT | AUTO_PASS |
 | NFR-10 | 1. Non-functional requirements (expanded | CI/CD, tests, reversible migrations, flags | BUILT | AUTO_PASS |
-| NFR-11 | 1. Non-functional requirements (expanded | WCAG-aligned, Kannada | PARTIAL | AUTO_PASS |
+| NFR-11 | 1. Non-functional requirements (expanded | WCAG-aligned, Kannada | BUILT | AUTO_PASS |
 | NFR-12 | 1. Non-functional requirements (expanded | budgets & quotas | - | NOT TRACKED |
 | NFR-13 | 1. Non-functional requirements (expanded | load test vs assumptions | - | NOT TRACKED |
 | NFR-14 | 1. Non-functional requirements (expanded | DPDP, retention, consent | - | NOT TRACKED |
