@@ -60,3 +60,18 @@ passing: every screen was in English.
 
 **"StepNear isn't responding"** came twice, when the script pressed a key before the app had a window. Google's own apps did
 the same on this loaded laptop, so it isn't filed as a bug; watch the start on a real phone.
+
+## Third run, 2026-12-29: the fixed bugs of the app
+
+**App and API:** `main` at 3025c59a, the same emulator, a new stack with W-01 to W-06 and W-10.
+
+| Case | Covers | Result |
+|---|---|---|
+| TC-D-029 The number's and the Terms' errors go when each is put right | BUG-068, NFR-11 | PASS |
+| TC-D-030 The number and code boxes are as large as drawn in the accessibility tree | BUG-069, NFR-11 | PASS |
+| TC-D-031 Codes paused for a number: said so, held, and free for another number | BUG-064, DEC-005 | PASS, with the two failed sends written to the database |
+| TC-D-032 The business is the title of a shop's and a PG's page | BUG-053, DEC-084 | PASS |
+| TC-D-033 A room's and a rental's deposit read as money; an endless one is left as stored | BUG-059, BUG-074 | PASS |
+| TC-D-034 The appeal's hint is read to its end, also at 200 % text | BUG-060 | PASS |
+
+"Sign in to call" was slow here: the dialler opened well after the code was accepted, on a laptop at full load. Watch it on a real phone.

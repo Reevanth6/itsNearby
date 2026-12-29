@@ -146,7 +146,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] More than one page of results; the 200-result limit for a guest
 - [ ] A category with more than 20 shops: "Next", "Page 2", "Previous" (the walkthrough has fewer shops)
 - [ ] "Resend code", "Change number", a code that has run out, five wrong codes
-- [ ] Codes paused after two failed sends to a number: "We can't send codes right now. Try again in …" (BUG-064's fix; needs a sender that fails)
+- [x] Codes paused after two failed sends to a number: "We can't send codes right now. Try again in …" (BUG-064's fix; seen on the web and Android, 2026-12-29)
 - [ ] "Sign out of all devices"
 - [ ] Agreeing again after new Terms (BUG-038's fix)
 - [ ] "Ask again" for a data file that takes longer than a minute (BUG-036's fix)
