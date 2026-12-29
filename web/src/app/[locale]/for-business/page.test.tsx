@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BRAND_NAME } from "@/lib/brand";
+import { englishBusiness, kannadaBusiness } from "@/lib/copy-business";
 import { expectNotFound } from "@/test/expect-not-found";
 import { GUEST, startAs } from "@/test/session-store";
 import ForBusiness, { generateMetadata } from "./page";
@@ -106,6 +107,16 @@ describe("the page for businesses", () => {
       description: expect.stringContaining("call you themselves"),
       alternates: { canonical: "/en/for-business" },
     });
+  });
+
+  // Fails once the page has Kannada words: then take the mark away, in the page and here (ST-106).
+  it("WCAG 3.1.2: marks its words as English on the Kannada page too", async () => {
+    render(await ForBusiness(props("kn")));
+
+    expect(kannadaBusiness).toEqual(englishBusiness);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(screen.getByRole("banner").closest("[lang]")).toBeNull();
   });
 
   it("isn't there in a language the site doesn't have", async () => {

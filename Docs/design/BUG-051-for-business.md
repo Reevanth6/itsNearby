@@ -55,6 +55,8 @@ Not said, as it isn't built or isn't sure: reviews, visitor numbers, the Android
 
 ## 4. What else changes with it
 
+- While English stands in for Kannada, the page's words are marked as English on `/kn` as well (WCAG 3.1.2). It isn't on the list
+  of English-only pages (`isEnglishOnlyPath`), as those move for good and this one gets its Kannada with ST-106.
 - Search engines may list the page: its own title and description, canonical and language links, and a line in the sitemap.
 - `/for-business` without a language leads to it (the middleware's list).
 - The page joins the list of pages that a fault can name, on the web and in the API (`ClientErrorRules.Pages`).

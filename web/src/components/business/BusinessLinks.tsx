@@ -14,7 +14,7 @@ const ONBOARDING = "/provider/onboarding";
 
 /**
  * "For businesses", and "Claim it" on a shop's page: to the page that says what a listing is, or
- * for a signed-in person to their business, which an owner opens every day.
+ * for a signed-in person, owner or not, to `/provider`, where an owner starts each day.
  */
 export function ForBusinessesLink({ locale, children }: { locale: Locale; children: ReactNode }) {
   const isSignedIn = useSession().user !== null;

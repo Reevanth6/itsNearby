@@ -1358,6 +1358,9 @@ developer got wrong, and the check that would have caught it.
   control to a list row or a new section adds or extends a 360 px, Kannada, 200 % text e2e that finds nothing past
   the width. *(UX review of ST-053 e3b, 2026-12-22, E3b-UX-m6; UX review of BUG-051, 2026-12-29: a new page had 320 px alone)*
   Enforced by: `CUSTOMER_PAGES` in `web/e2e/accessibility.spec.ts`, for each customer page on it.
+- **Words that stand in for another language are marked as their own.** Check: for each copy whose Kannada is the English text, the
+  page puts `lang="en"` around it, and a test compares the two and fails once the Kannada is there. *(architect hook on BUG-051,
+  2026-12-29; earlier W-UX9 of ST-093, still open)*
 - **A list without markers says `role="list"`.** Check: for each `list-style: none` in the diff, the `ul` or `ol` it reaches has
   the role, as Safari takes it away with the markers; a numbered list needs it most. *(same review of BUG-051)*
 - **A partial update over the current record carries only what belongs to the new identity.** Check: in a merge

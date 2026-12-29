@@ -25,39 +25,42 @@ export default async function ForBusiness({ params }: ForBusinessProps) {
     <main className="for-business">
       <SiteHeader locale={locale} path={PATH} />
 
-      <h1>{t(locale, "business.title")}</h1>
-      <p className="lead">{t(locale, "business.intro")}</p>
-      <p>
-        <StartListing locale={locale} />
-      </p>
-      <Link href="/provider" className="manage">
-        {t(locale, "business.manage")}
-      </Link>
+      {/* WCAG 3.1.2: English stands in for the Kannada words, so it is marked (until ST-106). */}
+      <div lang="en">
+        <h1>{t(locale, "business.title")}</h1>
+        <p className="lead">{t(locale, "business.intro")}</p>
+        <p>
+          <StartListing locale={locale} />
+        </p>
+        <Link href="/provider" className="manage">
+          {t(locale, "business.manage")}
+        </Link>
 
-      <h2>{t(locale, "business.what")}</h2>
-      {/* Safari takes the list role away with the markers. */}
-      <ul className="promises" role="list">
-        {PROMISES.map((promise) => (
-          <li key={promise} className="card-section">
-            <h3>{t(locale, `business.${promise}.title`)}</h3>
-            <p>{t(locale, `business.${promise}.body`)}</p>
-          </li>
-        ))}
-      </ul>
+        <h2>{t(locale, "business.what")}</h2>
+        {/* Safari takes the list role away with the markers. */}
+        <ul className="promises" role="list">
+          {PROMISES.map((promise) => (
+            <li key={promise} className="card-section">
+              <h3>{t(locale, `business.${promise}.title`)}</h3>
+              <p>{t(locale, `business.${promise}.body`)}</p>
+            </li>
+          ))}
+        </ul>
 
-      <h2>{t(locale, "business.how")}</h2>
-      <ol className="start-steps" role="list">
-        {STEPS.map((step) => (
-          <li key={step}>
-            <h3>{t(locale, `business.${step}.title`)}</h3>
-            <p>{t(locale, `business.${step}.body`)}</p>
-            {step === "step3" && <p className="muted">{t(locale, "business.step3.documents")}</p>}
-          </li>
-        ))}
-      </ol>
-      <p>
-        <StartListing locale={locale} />
-      </p>
+        <h2>{t(locale, "business.how")}</h2>
+        <ol className="start-steps" role="list">
+          {STEPS.map((step) => (
+            <li key={step}>
+              <h3>{t(locale, `business.${step}.title`)}</h3>
+              <p>{t(locale, `business.${step}.body`)}</p>
+              {step === "step3" && <p className="muted">{t(locale, "business.step3.documents")}</p>}
+            </li>
+          ))}
+        </ol>
+        <p>
+          <StartListing locale={locale} />
+        </p>
+      </div>
     </main>
   );
 }
