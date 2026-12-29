@@ -69,6 +69,7 @@ export default async function BranchProfile({ params, searchParams }: ProfilePag
             locationType={branch.locationType}
             isPermanentlyClosed={branch.operationalStatus === "PERMANENTLY_CLOSED"}
             hasPhone={branch.hasPhone !== false}
+            hasWebsite={branch.hasWebsite === true}
             pendingAction={action}
           />
         }

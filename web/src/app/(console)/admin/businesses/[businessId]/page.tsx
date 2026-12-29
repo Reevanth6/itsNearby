@@ -28,7 +28,8 @@ import {
   useMayActAsPlatformAdmin,
   useStaffRead,
 } from "@/components/admin/enforcement/useStaffRead";
-import { renamePath } from "@/components/admin/renames/labels";
+import { RENAMES_PATH } from "@/components/admin/renames/labels";
+import { itemPathOf } from "@/components/admin/reviews/copy";
 import {
   readStaffBusiness,
   type BusinessStatuses,
@@ -120,7 +121,7 @@ function Business({
       )}
       {business.hasRenameWaiting && (
         <p>
-          <Link href={renamePath(business.id)}>{BUSINESS_COPY.renameWaiting}</Link>
+          <Link href={itemPathOf(RENAMES_PATH, business.id)}>{BUSINESS_COPY.renameWaiting}</Link>
         </p>
       )}
       {may === false && <p>{BUSINESS_COPY.adminOnly}</p>}

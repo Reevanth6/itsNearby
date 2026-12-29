@@ -7,7 +7,7 @@ import { takeChosenAction } from "@/lib/chosen-action";
 import { sendContactClick, type ContactKind } from "@/lib/contact-click";
 import type { ContactLinks } from "@/lib/contact-links";
 import { format, t, type Locale } from "@/lib/i18n";
-import { openExternal } from "@/lib/navigate";
+import { openExternal, openWithoutReferrer } from "@/lib/navigate";
 import { displayPhone, spokenPhone } from "@/lib/phone";
 import type { ProfileAction } from "@/lib/profile-action";
 import type { LocationType } from "@/lib/profile-api";
@@ -25,15 +25,20 @@ export type ContactActionsProps = {
   isPermanentlyClosed: boolean;
   /** Whether a guest who signs in finds a number (BUG-035). */
   hasPhone: boolean;
+  /**
+   * Whether a guest who signs in finds a website (ST-121). Left out on an item's page, which shows
+   * the bar without the shop's website, to a signed-in visitor too.
+   */
+  hasWebsite?: boolean;
   /** The action a guest chose before signing in (`?action=`), run once when the contacts arrive. */
   pendingAction: ProfileAction | null;
 };
 
 /**
- * Call, WhatsApp and Directions on the profile (ST-042 design §4, ADR-12, ID-01.1, DEC-033). Guests
- * get sign-in links that come back with the action; signed-in users get the phone and links from
- * their own read. Actions are links, not buttons, since they navigate (UX review §13); each tap is
- * counted (ENG-04).
+ * Call, WhatsApp, Directions and Website on the profile (ST-042 design §4, ADR-12, ID-01.1,
+ * DEC-033, ST-121). Guests get sign-in links that come back with the action; signed-in users get
+ * the phone and links from their own read. Actions are links, not buttons, since they navigate (UX
+ * review §13); each tap is counted (ENG-04), but for the website's.
  */
 export function ContactActions(props: ContactActionsProps) {
   // A closed branch reads no contacts and runs no pending action (SCR-MC-07, DEC-034).
@@ -48,8 +53,9 @@ export function ContactActions(props: ContactActionsProps) {
   // The banner says calls and directions are off (SCR-MC-07; DEC-034 keeps the data, the page hides
   // the buttons).
   if (props.isPermanentlyClosed) return null;
-  // Nothing to sign in for: no number (BUG-035), and a service area has no Directions.
-  const isEmptyForGuests = !props.hasPhone && props.locationType === "SERVICE_AREA_ONLY";
+  // Nothing to sign in for: no number (BUG-035), no website, and a service area has no Directions.
+  const isEmptyForGuests =
+    !props.hasPhone && !props.hasWebsite && props.locationType === "SERVICE_AREA_ONLY";
   if (contacts.status === "sign-in" && isEmptyForGuests) return null;
 
   const label = format(t(props.locale, "a11y.contactBar"), { name: props.name });
@@ -76,7 +82,8 @@ export function ContactActions(props: ContactActionsProps) {
   );
 }
 
-function GuestActions({ locale, name, returnPath, locationType, hasPhone }: ContactActionsProps) {
+function GuestActions(props: ContactActionsProps) {
+  const { locale, name, returnPath, locationType, hasPhone } = props;
   return (
     <>
       {hasPhone && (
@@ -110,17 +117,28 @@ function GuestActions({ locale, name, returnPath, locationType, hasPhone }: Cont
           </span>
         </SignInLink>
       )}
+      {props.hasWebsite && (
+        <SignInLink
+          locale={locale}
+          className="action"
+          returnTo={`${returnPath}?action=website`}
+          title={format(t(locale, "signin.forWebsite"), { name })}
+        >
+          <Icon name="globe" />
+          <span>
+            {t(locale, "common.action.website")}{" "}
+            <span className="visually-hidden">
+              {name}, {t(locale, "a11y.signInFirst")}
+            </span>
+          </span>
+        </SignInLink>
+      )}
     </>
   );
 }
 
-function SignedInActions({
-  locale,
-  branchId,
-  name,
-  pendingAction,
-  links,
-}: ContactActionsProps & { links: ContactLinks }) {
+function SignedInActions(props: ContactActionsProps & { links: ContactLinks }) {
+  const { locale, branchId, name, pendingAction, links } = props;
   const tap = (kind: ContactKind) => () => sendContactClick(branchId, kind);
   return (
     <>
@@ -166,7 +184,35 @@ function SignedInActions({
           </span>
         </a>
       )}
+      {props.hasWebsite !== undefined && (
+        <WebsiteAction
+          locale={locale}
+          name={name}
+          href={links.websiteHref}
+          isAwaited={pendingAction === "website"}
+        />
+      )}
     </>
+  );
+}
+
+/** The website staff approved, by the visitor's own read; no tap is counted (ST-121 design §10). */
+function WebsiteAction(props: {
+  locale: Locale;
+  name: string;
+  href: string | null;
+  /** The visitor pressed Website before signing in: if it has gone since, the page says so. */
+  isAwaited: boolean;
+}) {
+  const { locale, name, href, isAwaited } = props;
+  if (href === null) return isAwaited ? <p>{t(locale, "profile.noWebsite")}</p> : null;
+  return (
+    <a className="action" href={href} target="_blank" rel="noopener noreferrer">
+      <Icon name="globe" />
+      <span>
+        {t(locale, "common.action.website")} <span className="visually-hidden">{name}</span>
+      </span>
+    </a>
   );
 }
 
@@ -176,7 +222,7 @@ function SignedInActions({
  * of the URL so a reload or Back doesn't call again (design §4, §8).
  */
 function usePendingAction(
-  { branchId, pendingAction }: ContactActionsProps,
+  { branchId, hasWebsite, pendingAction }: ContactActionsProps,
   links: ContactLinks | null,
 ): void {
   const hasRun = useRef(false);
@@ -189,9 +235,15 @@ function usePendingAction(
     window.history.replaceState(window.history.state, "", url);
     // Only an action tapped in this tab runs: an address alone, passed around, calls nobody.
     if (!takeChosenAction(url.pathname, pendingAction)) return;
+    if (pendingAction === "website") {
+      if (hasWebsite !== undefined && links.websiteHref !== null) {
+        openWithoutReferrer(links.websiteHref);
+      }
+      return;
+    }
     const target = pendingAction === "call" ? (links.call?.href ?? null) : links.directionsHref;
     if (target === null) return;
     sendContactClick(branchId, pendingAction === "call" ? "CALL" : "DIRECTIONS");
     openExternal(target);
-  }, [branchId, pendingAction, links]);
+  }, [branchId, hasWebsite, pendingAction, links]);
 }

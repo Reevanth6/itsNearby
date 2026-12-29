@@ -36,6 +36,10 @@ export type PublicBranch = {
   contactAccess: "AVAILABLE" | "SIGN_IN_REQUIRED";
   /** Whether there is a number to sign in for (BUG-035); absent (an older API): there may be. */
   hasPhone?: boolean;
+  /** Whether there is a website to sign in for (ST-121); absent (an older API): there is none. */
+  hasWebsite?: boolean;
+  /** The website staff approved: only for a signed-in visitor, as `contacts` (API-21.0). */
+  website?: string;
   directionsAvailable: boolean;
   hours: {
     regular: WeeklyHours[];

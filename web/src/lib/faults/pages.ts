@@ -10,6 +10,8 @@ export const PAGES = [
   "/admin/branches/locations/[branchId]",
   "/admin/business-renames",
   "/admin/business-renames/[businessId]",
+  "/admin/business-websites",
+  "/admin/business-websites/[businessId]",
   "/admin/businesses",
   "/admin/businesses/[businessId]",
   "/admin/grievances",
