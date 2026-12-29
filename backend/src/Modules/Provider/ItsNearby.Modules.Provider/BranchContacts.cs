@@ -47,6 +47,9 @@ public sealed class BranchContactOptions
     /// <summary>The guard of migration 0082 refuses to blank a number sooner.</summary>
     private const int ShortestPreviousPhonesKeptDays = 30;
 
+    /// <summary>A year: 05 §4 says 90 days, so more is a mistyped value that nobody would notice.</summary>
+    private const int LongestPreviousPhonesKeptDays = 365;
+
     public static BranchContactOptions From(IConfiguration configuration)
     {
         var options = new BranchContactOptions();
@@ -61,9 +64,10 @@ public sealed class BranchContactOptions
         if (PhoneChangesPer30Days <= 0 || ChangeWindowDays <= 0)
             throw new InvalidOperationException(
                 $"{Section}: PhoneChangesPer30Days and ChangeWindowDays must be positive.");
-        if (PreviousPhonesKeptDays < ShortestPreviousPhonesKeptDays)
+        if (PreviousPhonesKeptDays is < ShortestPreviousPhonesKeptDays or > LongestPreviousPhonesKeptDays)
             throw new InvalidOperationException(
-                $"{Section}: PreviousPhonesKeptDays must be at least {ShortestPreviousPhonesKeptDays}.");
+                $"{Section}: PreviousPhonesKeptDays must be from {ShortestPreviousPhonesKeptDays} to " +
+                $"{LongestPreviousPhonesKeptDays}.");
     }
 }
 

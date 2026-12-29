@@ -17,7 +17,16 @@ public sealed class LocalityDirectory(IDbConnectionFactory database)
     /// <summary>OD-02: the service region whose boundary decides LOC-01.6 and LOC-01.7.</summary>
     public const string ServiceRegionCode = ServiceRegions.Bengaluru;
 
-    /// <summary>DEC-014: the broad kinds an approximate (IP-based) point is named by.</summary>
+    /// <summary>
+    /// A served area farther away than the widest search reaches is no help to name (ST-119 slice 5): Mysuru's nearest
+    /// is 109 km away.
+    /// </summary>
+    private const int ServedAreaWithinMeters = 50_000;
+
+    /// <summary>
+    /// DEC-014: the broad kinds an approximate (IP-based) point is named by, and a point outside the region is led to:
+    /// the nearest place of any kind to Hosur is a hamlet.
+    /// </summary>
     private static readonly string[] BroadAreaKinds = ["SUBURB", "TOWN"];
 
     // ADR-13: a locality whose polygon covers the point wins; the gazetteer has centroids only so far (DEC-014),
@@ -70,6 +79,52 @@ public sealed class LocalityDirectory(IDbConnectionFactory database)
             },
             cancellationToken: ct));
         return new NearestLocality(row.IsInServiceRegion, row.ToItem());
+    }
+
+    // Inside the region only: the gazetteer may hold a place beyond its boundary, which isn't served.
+    private const string NearestServedSql = """
+        WITH origin AS (SELECT ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography AS point)
+        SELECT l.id, CASE WHEN @lang = 'kn' AND l.name_kn IS NOT NULL THEN l.name_kn ELSE l.name_en END AS name,
+               ST_Y(l.centroid::geometry) AS lat, ST_X(l.centroid::geometry) AS lon, l.slug::text AS slug,
+               ST_Distance(l.centroid, (SELECT point FROM origin)) AS distanceMeters
+        FROM taxonomy.localities l
+        WHERE l.kind = ANY (@kinds::text[])
+          AND ST_DWithin(l.centroid, (SELECT point FROM origin), @withinMeters)
+          AND EXISTS (SELECT 1 FROM taxonomy.service_regions service_region
+                      WHERE service_region.code = @region AND ST_Covers(service_region.boundary, l.centroid))
+        ORDER BY l.centroid <-> (SELECT point FROM origin)
+        LIMIT 1
+        """;
+
+    /// <summary>
+    /// LOC-01.6: the suburb or town of the service region nearest to <paramref name="point"/>, a point outside it; null
+    /// when none is within the widest search.
+    /// </summary>
+    public async Task<NearestServedArea?> FindNearestServedAreaAsync(Coordinates point, string lang,
+        CancellationToken ct)
+    {
+        await using var connection = await database.OpenAsync(ct);
+        var row = await connection.QuerySingleOrDefaultAsync<ServedAreaRow>(new CommandDefinition(NearestServedSql,
+            new
+            {
+                lat = point.Lat,
+                lon = point.Lon,
+                lang,
+                region = ServiceRegionCode,
+                kinds = BroadAreaKinds,
+                withinMeters = ServedAreaWithinMeters
+            },
+            cancellationToken: ct));
+        return row?.ToArea();
+    }
+
+    private sealed record ServedAreaRow(Guid Id, string Name, double Lat, double Lon, string Slug,
+        double DistanceMeters)
+    {
+        /// <summary>A suburb or town has no area of its own (DEC-014). "About 0 km" would say nothing.</summary>
+        public NearestServedArea ToArea() =>
+            new(new LocalityItem(Id, Name, new Coordinates(Lat, Lon), Area: null, Slug),
+                Math.Max(1, (int)Math.Round(DistanceMeters / 1000)));
     }
 
     /// <summary>

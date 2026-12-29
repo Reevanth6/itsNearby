@@ -4302,6 +4302,8 @@ Remove a story's section once its items are done.
   rollback, an Android update) never deletes the places the other allowed (review 3).
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
+- A fix outside Bengaluru is kept with `nearestServedArea` (ST-119 slice 5), named in the language it was taken in, as a
+  locality chosen by name is. It may be missing: from the API of the release before, and from what an older page kept.
 - Both clients check the shape of every location answer (localities, reverse geocode, approximate area) and
   treat an odd one as a failure (CS-17). On Android a body that isn't a JSON object fails inside Dio's typed
   `get<Map<String, dynamic>>` as a `DioException`, which isn't reported (the API has its own telemetry); only an

@@ -7,7 +7,9 @@ import {
   chip,
   home,
   hsrLayout,
+  nearSarjapura,
   remember,
+  remembered,
   renderChip,
   richmondTown,
   searchOrigin,
@@ -213,6 +215,36 @@ describe("a place remembered from an earlier visit (LOC-01.8)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       `${BRAND_NAME} currently covers Bengaluru.`,
     );
+  });
+
+  it("leads from a place outside Bengaluru to the nearest area it serves (ST-119)", async () => {
+    remember(fixFrom(1, { isInServiceRegion: false, nearestServedArea: nearSarjapura }));
+    await renderChip();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `${BRAND_NAME} currently covers Bengaluru.` +
+        "The nearest area we serve is Sarjapura, about 14 km away.",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Search near Sarjapura" }));
+
+    // As if it had been picked by name: rounded, and with the search in the address (LOC-01.9).
+    expect(remembered().lastUsed).toMatchObject({ source: "LOCALITY", label: "Sarjapura" });
+    expect(searchOrigin()).toEqual({ lat: "12.861", lon: "77.786" });
+    expect(chip()).toHaveAccessibleName("Sarjapura, search location");
+    expect(chip()).toHaveFocus();
+    expect(screen.queryByText(/nearest area we serve/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["none is near enough", { nearestServedArea: null }],
+    ["an older page kept the fix", {}],
+  ])("names no area when %s", async (_case, changes) => {
+    remember(fixFrom(1, { isInServiceRegion: false, ...changes }));
+
+    await renderChip();
+
+    expect(screen.getByRole("status")).toHaveTextContent(/covers Bengaluru\.$/);
+    expect(screen.queryByRole("button", { name: /^Search near/ })).not.toBeInTheDocument();
   });
 
   it.each([

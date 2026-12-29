@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { CallGuard } from "@/lib/auth";
 import {
   DRAFT,
@@ -9,6 +10,7 @@ import {
   type ShopLocationInput,
 } from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { BRANCH_LOCATION_ID } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { AddressFields } from "./AddressFields";
 import {
@@ -86,6 +88,12 @@ export function TypeSection({ branch }: { branch: ProviderBranch }) {
 export function LocationSection(props: SectionProps) {
   const { locale } = useProviderLocale();
   const section = useAddressSection(props, "location");
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The overview's "confirm your shop location" leads here (ST-119 slice 5). The browser looks for
+  // the part when the page opens, and the branch is read after that.
+  useEffect(() => {
+    if (window.location.hash === `#${BRANCH_LOCATION_ID}`) heading.current?.focus();
+  }, []);
   const save = (location: ShopLocationInput) => {
     const { locality, pincode } = section.values;
     const changes = {
@@ -96,8 +104,10 @@ export function LocationSection(props: SectionProps) {
     return section.send((guard) => props.update(changes, guard));
   };
   return (
-    <section aria-labelledby="branch-location">
-      <h2 id="branch-location">{tp(locale, "wp.branch.locationTitle")}</h2>
+    <section aria-labelledby={BRANCH_LOCATION_ID}>
+      <h2 id={BRANCH_LOCATION_ID} ref={heading} tabIndex={-1}>
+        {tp(locale, "wp.branch.locationTitle")}
+      </h2>
       <SavedLocation branch={props.branch} />
       <form ref={section.form} noValidate onSubmit={(event) => event.preventDefault()}>
         <StaleLine isStale={section.isStale} />

@@ -54,9 +54,10 @@ void main() {
         branchJson(
           nameKn: 'ಇಂದಿರಾನಗರ',
           locationReview: {'reason': 'staff only'},
+          isLocationApproximate: true,
           liveStatus: {'status': 'BUSY', 'expiresAt': '2026-12-20T12:00:00Z', 'isCurrent': true},
         ),
-        branchJson(id: 'branch-2', localityName: null),
+        branchJson(id: 'branch-2', localityName: null, isLocationApproximate: null),
       ],
     };
 
@@ -72,6 +73,8 @@ void main() {
     expect(first.liveStatus?.isCurrent, isTrue);
     expect(branches.last.liveStatus, isNull);
     expect(branches.last.isLocationWaiting, isFalse);
+    expect(first.isLocationApproximate, isTrue);
+    expect(branches.last.isLocationApproximate, isFalse, reason: 'the API of the release before');
     expect(branches.last.localityName, isNull);
   });
 

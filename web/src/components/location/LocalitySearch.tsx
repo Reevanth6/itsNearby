@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { format, t, type Locale } from "@/lib/i18n";
-import { roundedPoint, type Choice, type Locality } from "@/lib/location";
+import { localityChoice, type Choice, type Locality } from "@/lib/location";
 import { MAX_LOCALITY_QUERY_LENGTH, searchLocalities } from "@/lib/location-api";
 
 /** UX `SearchBar` rules: suggestions from 2 characters, 250 ms after the last keystroke. */
@@ -107,14 +107,4 @@ function statusText(locale: Locale, result: SearchResult | null): string {
   if (result.status === "failed") return t(locale, "location.searchFailed");
   const key = result.localities.length > 0 ? "location.matching" : "location.noMatch";
   return format(t(locale, key), { q: result.query });
-}
-
-function localityChoice(locality: Locality): Choice {
-  return {
-    source: "LOCALITY",
-    point: roundedPoint(locality.centroid),
-    localityId: locality.id,
-    label: locality.name,
-    chosenAt: new Date().toISOString(),
-  };
 }

@@ -170,6 +170,19 @@ void main() {
     phone.outline();
   });
 
+  testWidgets('a guest outside Bengaluru', (tester) async {
+    // Hosur, a town near enough that an area of the city is named.
+    final phone = Phone(tester, latitude: 12.7409, longitude: 77.8253);
+    await phone.start();
+    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.textContaining('current location'));
+    await phone.shot('a01-38-outside-bengaluru', 'Outside Bengaluru: the nearest area served');
+    phone.outline();
+    await phone.tap(find.textContaining('Search near'));
+    await phone.shot('a01-39-nearest-served', '"Search near …" pressed: that area is chosen');
+    phone.outline();
+  });
+
   testWidgets('the legal screen', (tester) async {
     final phone = Phone(tester);
     await phone.start();

@@ -138,6 +138,8 @@ const english = {
   "location.work": "Work",
   "location.other": "Other",
   "location.outside": `${BRAND_NAME} currently covers Bengaluru.`,
+  "location.nearestServed": "The nearest area we serve is {area}, about {km} km away.",
+  "location.searchNear": "Search near {area}",
   "location.stale": "Location may have changed – update?",
   "location.picker": "Choose your area",
   "location.useCurrent": "Use current location",
@@ -358,6 +360,9 @@ const kannada: Record<CopyKey, string> = {
   "location.work": "ಕೆಲಸದ ಸ್ಥಳ",
   "location.other": "ಇತರೆ",
   "location.outside": `${BRAND_NAME} ಈಗ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.`,
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "location.nearestServed": "The nearest area we serve is {area}, about {km} km away.",
+  "location.searchNear": "Search near {area}",
   "location.stale": "ಸ್ಥಳ ಬದಲಾಗಿರಬಹುದು – ನವೀಕರಿಸುವಿರಾ?",
   "location.picker": "ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "location.useCurrent": "ಪ್ರಸ್ತುತ ಸ್ಥಳವನ್ನು ಬಳಸಿ",

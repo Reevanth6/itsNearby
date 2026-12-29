@@ -113,6 +113,8 @@ Pictures: outside the repository, on real pages of the product. The owner approv
 4. **Outside Bengaluru** (LOC-01.6): "The nearest area we serve is {area}, about {km} km away" and "Search near {area}".
    Only a town or a suburb is named: measured from Hosur, the nearest place of any kind is a hamlet (Billapura, 11.5 km),
    and the nearest town is Sarjapura (13.9 km). Only within 50 km, the widest search: Mysuru's nearest is 109 km away.
+   Built in slice 5: API-20.8 answers the area as `nearestServedArea`, kept with the fix on the device, so that the notice is
+   there again on the next visit. The tap is the same choice as picking the area by its name.
 5. **Category pages** (02 §7): "Previous", "Page 2", "Next" as links with `?page=`, each page canonical to itself; four
    questions with answers that are true today. Built in slice 6:
    - 20 places a page, one per branch over all the pages, and at most 10 pages: a guest's search ends at 200 results
@@ -127,4 +129,6 @@ Pictures: outside the repository, on real pages of the product. The owner approv
    - No structured data for the questions: Google stopped showing FAQ results on 7 May 2026 and took the
      documentation away in June.
 6. **"Confirm your shop location"** (ADR-13 safeguard 3): a row in the owner's list for each published branch whose place
-   came from its typed address, opening that branch's location part.
+   came from its typed address, opening that branch's location part. Built in slice 5 on the web's overview and on Android's
+   Today, which opens the web page: API-40.6b answers `isLocationApproximate`. Not asked while our staff check a new place, of
+   a branch customers don't see yet, or of a person who can't open the branch.

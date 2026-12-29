@@ -39,6 +39,7 @@ BranchSummary branch({
   List<String> publishBlockers = const [],
   bool hasHours = true,
   bool isLocationWaiting = false,
+  bool isLocationApproximate = false,
   BranchLiveStatus? liveStatus,
   String liveStatusTag = 'none',
 }) => BranchSummary(
@@ -50,6 +51,7 @@ BranchSummary branch({
   publishBlockers: publishBlockers,
   hasHours: hasHours,
   isLocationWaiting: isLocationWaiting,
+  isLocationApproximate: isLocationApproximate,
   liveStatus: liveStatus,
   liveStatusTag: liveStatusTag,
 );
@@ -81,6 +83,7 @@ Map<String, Object?> branchJson({
   List<String> publishBlockers = const [],
   bool hasHours = true,
   Object? locationReview,
+  bool? isLocationApproximate = false,
   Map<String, Object?>? liveStatus,
   String liveStatusTag = 'none',
 }) => {
@@ -92,6 +95,7 @@ Map<String, Object?> branchJson({
   'publishBlockers': publishBlockers,
   'hasHours': hasHours,
   'locationReview': locationReview,
+  'isLocationApproximate': ?isLocationApproximate,
   'liveStatus': liveStatus,
   'liveStatusTag': liveStatusTag,
 };

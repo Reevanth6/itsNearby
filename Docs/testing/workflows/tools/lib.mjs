@@ -20,6 +20,9 @@ export const STATE = path.resolve(process.env.WALK_STATE ?? path.join(here, ".st
 // Jayanagar 4th Block, where the walkthrough's shops are.
 export const JAYANAGAR = { latitude: 12.9299, longitude: 77.5826, accuracy: 12 };
 
+// A town outside Bengaluru, near enough that an area of the city is named.
+export const HOSUR = { latitude: 12.7409, longitude: 77.8253, accuracy: 12 };
+
 // Both widths are drawn in one browser, by resizing the window, so a step that changes data is done once
 // and seen twice. The phone width is Chromium at 412 px, not a phone: no touch, and no on-screen keyboard.
 export const DESKTOP = { width: 1280, height: 800 };

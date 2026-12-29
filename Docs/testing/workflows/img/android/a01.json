@@ -120,6 +120,14 @@
   "note": "The home with the recent searches"
  },
  {
+  "id": "a01-38-outside-bengaluru",
+  "note": "Outside Bengaluru: the nearest area served"
+ },
+ {
+  "id": "a01-39-nearest-served",
+  "note": "\"Search near …\" pressed: that area is chosen"
+ },
+ {
   "id": "a01-40-legal",
   "note": "Legal: the Terms, the Privacy Notice, the Grievance Officer"
  }

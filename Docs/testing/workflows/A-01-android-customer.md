@@ -274,9 +274,27 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-37-home-recent-searches.webp" width="300" alt="a01-37-home-recent-searches">
 
-## Legal
+## Outside Bengaluru
 
 ### Step 31
+
+- **Do:** In a town near Bengaluru, such as Hosur, press the area and "Use current location".
+- **See:** "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …".
+- **Picture:** `a01-38-outside-bengaluru`
+
+<img src="img/android/a01-38-outside-bengaluru.webp" width="300" alt="a01-38-outside-bengaluru">
+
+### Step 32
+
+- **Do:** Press "Search near …".
+- **See:** The area is chosen as if it had been picked, and the notice is gone.
+- **Picture:** `a01-39-nearest-served`
+
+<img src="img/android/a01-39-nearest-served.webp" width="300" alt="a01-39-nearest-served">
+
+## Legal
+
+### Step 33
 
 - **Do:** On the home screen press the shield.
 - **See:** Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser.

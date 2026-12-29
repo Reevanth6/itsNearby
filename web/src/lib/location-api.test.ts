@@ -87,11 +87,25 @@ describe("location API from the browser (ST-024)", () => {
     expect(requested().init.credentials).toBeUndefined();
   });
 
-  it("answers a fix outside Bengaluru with no locality, keeping only the known fields (LOC-01.6)", async () => {
-    const outside = { localityId: null, localityName: null, isInServiceRegion: false };
-    fetchMock.mockResolvedValue(json(200, { ...outside, distanceKm: 12 }));
+  const outside = { localityId: null, localityName: null, isInServiceRegion: false };
 
-    expect(await reverseGeocode({ lat: 12.3, lon: 76.6 }, "en")).toStrictEqual(outside);
+  it("answers a fix outside Bengaluru with no locality, keeping only the known fields (LOC-01.6)", async () => {
+    const nearestServedArea = { locality: koramangala, distanceKm: 14 };
+    fetchMock.mockResolvedValue(json(200, { ...outside, nearestServedArea, distanceKm: 12 }));
+
+    expect(await reverseGeocode({ lat: 12.3, lon: 76.6 }, "en")).toStrictEqual({
+      ...outside,
+      nearestServedArea,
+    });
+  });
+
+  it.each([
+    ["none is near enough", { ...outside, nearestServedArea: null }],
+    ["the API is of the release before", outside],
+  ])("answers no nearest area when %s (ST-119)", async (_, answer) => {
+    fetchMock.mockResolvedValue(json(200, answer));
+
+    expect((await reverseGeocode({ lat: 12.3, lon: 76.6 }, "en")).nearestServedArea).toBeNull();
   });
 
   it.each([
@@ -101,6 +115,11 @@ describe("location API from the browser (ST-024)", () => {
       { localityId: 7, localityName: null, isInServiceRegion: true },
     ],
     ["no locality name", { localityId: null, isInServiceRegion: false }],
+    ["a nearest area without its locality", { ...outside, nearestServedArea: { distanceKm: 14 } }],
+    [
+      "a distance that isn't a number",
+      { ...outside, nearestServedArea: { locality: koramangala, distanceKm: "14" } },
+    ],
     ["JSON null", null],
   ])(
     "fails a reverse geocode answered with %s, so the region is unknown (CS-17)",
@@ -120,6 +139,7 @@ describe("location API from the browser (ST-024)", () => {
       localityId: koramangala.id,
       localityName: "Koramangala",
       isInServiceRegion: true,
+      nearestServedArea: null,
     };
     fetchMock.mockResolvedValue(json(200, answer));
 
