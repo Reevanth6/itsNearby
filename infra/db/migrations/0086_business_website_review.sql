@@ -11,7 +11,8 @@
 -- A link waits while the business is VERIFIED and not archived and the link asked for isn't the approved one: that is
 -- BusinessWebsites.WaitsSql and the index's condition below, word for word. No column says so, so a later write that
 -- takes VERIFIED away (PROV-03.4's re-verification, a staff revoke) should also put website_url back to the approved
--- link, or the next owner's verification makes the last one's link wait. A reclaim does so itself (DecisionWrites).
+-- link, or the next verification makes the old link wait. A reclaim does so itself (DecisionWrites), the last owner's
+-- leaving empties it (OwnerDataScrub), and BusinessVerificationWritesTests fails for a new writer until it is checked.
 -- Runs before the API that reads v_public_branches.website; the previous API and worker run on it unchanged.
 
 ALTER TABLE provider.businesses

@@ -9,7 +9,7 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>What <see cref="BusinessWebsiteDecider"/> needs besides its database (CS-13).</summary>
 public sealed record BusinessWebsiteDependencies(BusinessParties Parties, StaffActors Actors,
-    OperationalStatusRecorders Recorders, BranchEventWriter BranchEvents, IClock Clock);
+    OperationalStatusRecorders Recorders, BranchEventWriter BranchEvents);
 
 /// <summary>What a staff member asks of a business's website: who, which business, and the request.</summary>
 public sealed record BusinessWebsiteCommand<TRequest>(Guid Caller, Guid BusinessId, TRequest Request);
@@ -40,7 +40,7 @@ public sealed class BusinessWebsiteDecider(IDbConnectionFactory database, Busine
         UPDATE provider.businesses
         SET previous_website_url = coalesce(approved_website_url, previous_website_url),
             previous_website_ended_at =
-              CASE WHEN approved_website_url IS NULL THEN previous_website_ended_at ELSE @now END,
+              CASE WHEN approved_website_url IS NULL THEN previous_website_ended_at ELSE now() END,
             approved_website_url = website_url, website_asked_at = NULL, website_asked_by = NULL
         WHERE id = @BusinessId
         RETURNING version
@@ -56,7 +56,7 @@ public sealed class BusinessWebsiteDecider(IDbConnectionFactory database, Busine
     // Another link the owner asked for meanwhile goes on waiting.
     private const string RemoveSql = """
         UPDATE provider.businesses
-        SET previous_website_url = approved_website_url, previous_website_ended_at = @now,
+        SET previous_website_url = approved_website_url, previous_website_ended_at = now(),
             website_url = CASE WHEN website_url <> approved_website_url THEN website_url END,
             approved_website_url = NULL
         WHERE id = @BusinessId
@@ -129,7 +129,7 @@ public sealed class BusinessWebsiteDecider(IDbConnectionFactory database, Busine
     {
         var (connection, transaction, caller, businessId) = write;
         var version = await connection.QuerySingleAsync<int>(new CommandDefinition(change.Sql,
-            new { write.BusinessId, now = dependencies.Clock.UtcNow }, transaction, cancellationToken: ct));
+            new { write.BusinessId }, transaction, cancellationToken: ct));
         if (change.IsPublic)
             await dependencies.BranchEvents.WritePublishedBranchesAsync(connection, transaction, businessId, caller,
                 ct);

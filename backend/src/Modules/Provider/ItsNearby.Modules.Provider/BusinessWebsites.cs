@@ -110,8 +110,8 @@ public static class BusinessWebsiteErrors
     /// 01 "Platform staff vs business roles", J10, by ST-081's wide rule (<see cref="BusinessParties"/>).
     /// </summary>
     public static readonly Error ConflictOfInterest = new(VerificationErrors.ConflictOfInterestCode,
-        "You hold or held a role on this business, created it, claimed it or asked for this link, so another staff "
-        + "member must decide.", StatusCodes.Status403Forbidden);
+        "You hold or held a role on this business, created it, claimed it or asked for a link that waits, so another "
+        + "staff member must decide.", StatusCodes.Status403Forbidden);
 
     public static readonly Error Changed = new(ErrorCodes.Conflict,
         "The website changed since you read it. Open it again to see the one there is now.",

@@ -49,7 +49,7 @@ public sealed record PublicBranchDto(
 
     /// <summary>
     /// The business has a website that staff approved (ST-121, DEC-107): anyone is told that there is one to sign in
-    /// for, as <see cref="HasPhone"/>, never which.
+    /// for, as <see cref="HasPhone"/>, never which. Always sent, as <see cref="HasPhone"/> is.
     /// </summary>
     public bool HasWebsite { get; init; }
 

@@ -557,8 +557,10 @@ developer got wrong, and the check that would have caught it.
   slice 4b, 2026-12-17: `MaxBranchesPerBusiness` had to stay under `MaxDocumentsPerEvent`, and only comments said so)*
 - **A rule a later story must follow is a test, not a comment.** Check: grep the diff's comments for "must", "a
   later story" and "keep"; each rule there gets a test that fails when the next writer breaks it, such as an
-  architecture test that lists the files writing a table. *(architect review of ST-051 slice 4b, 2026-12-17: 0054
-  relied on every writer of `business_categories` also updating the business row, and only its comment said so)*
+  architecture test that lists the files writing a table, and a line in that story's backlog row. *(architect review of
+  ST-051 slice 4b, 2026-12-17: 0054 relied on every writer of `business_categories` also updating the business row, and
+  only its comment said so; architect hook on ST-121, 2026-12-29: 0058 and 0086 asked it of whoever takes VERIFIED away,
+  now `BusinessVerificationWritesTests`)*
 - **Test cleanup removes every row the code under test writes.** Check: for a test base's cleanup, follow the code
   under test into every table it writes, its state and bookkeeping tables included, and delete from each; a row left
   in the shared database changes what the next run sees. A test that adds rows or statistics for itself alone
