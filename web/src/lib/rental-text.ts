@@ -29,8 +29,11 @@ export function rentalStateText(
   return format(t(locale, `offer.availability.${state}`), { date });
 }
 
-/** Only an amount: "10000", "₹ 10000", or grouped, "1,50,000". "1,0,0,0" is left as typed. */
-const BARE_AMOUNT = /^₹?\s*(\d{1,9}|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)$/;
+/**
+ * Only an amount: "10000", "₹ 10000", or grouped, "1,50,000". "1,0,0,0" is left as typed, and so is
+ * one of more than 12 digits (BUG-074). The app's `_bareAmount` (fact_text.dart) is the same.
+ */
+const BARE_AMOUNT = /^₹?\s*(\d{1,9}|\d{1,3}(?:,\d{2}){0,3},\d{3}|\d{1,3}(?:,\d{3}){1,3})$/;
 
 /**
  * A deposit is the provider's own text ("One month's rent"). One that is only an amount is written

@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 13 | 9 | 23 |
+| S3 minor | 13 | 10 | 23 |
 | S4 cosmetic | 8 | 5 | 5 |
 
 ## Lifecycle
@@ -37,6 +37,7 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | FIXED | ST-114, ST-066 | 02 §1.4 | 2026-12-29, Android, by reading and a failing test (architect review of the merge of #273) | `st-119-s4b-home-android` | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-072 | After a reload, Back to the search results now and then forgets the area they were for, and the place in the list | S3 | FIXED | ST-035 | AC-SRCH-06, SRCH-06, DEC-026 | 2026-12-28, web, main dfd544e4 (developer, during BUG-063) | `fix/bug-072-back-after-reload` | web `components/search/HistoryWatch.test.tsx`; `e2e/results.spec.ts` (race 12) | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -134,6 +135,20 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-074: Android: an item with an endless deposit doesn't open
+
+Severity: S3        Status: FIXED        Story: ST-114, ST-066
+
+- **IDs violated:** 02 §1.4 (a screen shows its content or says what is wrong)
+- **Role / client:** guest and signed in / Android; the web showed a wrong amount, as it can't count that far either
+- **Steps:** 1. As an owner, type "1,000,000,000,000,000,000,000" as a room's deposit. 2. Open the room in the app.
+- **Expected:** The deposit as it was typed.
+- **Actual:** `FormatException: Positive input exceeds the limit of integer` while the page is drawn.
+- **Cause:** BUG-059's fix reads a deposit that is only an amount as a whole number, and its pattern took any number of groups.
+- **Evidence:** `offer_text_test.dart`, which failed so before the fix. Not tried on a phone.
+- **Found:** 2026-12-29, by the architect review of the merge of #273
+- **Fix:** on both clients an amount of more than 12 digits is left as typed.
 
 ### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
 

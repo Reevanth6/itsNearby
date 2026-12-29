@@ -38,6 +38,18 @@ void main() {
     expect({for (final typed in written.keys) typed: depositText(typed)}, written);
   });
 
+  test('an amount too long to be a deposit is left as typed (BUG-074)', () {
+    const written = {
+      '1,00,00,00,000': '₹1,00,00,00,000',
+      '1,000,000,000': '₹1,00,00,00,000',
+      '1,00,00,00,00,000': '1,00,00,00,00,000',
+      '1,000,000,000,000': '1,000,000,000,000',
+      // Past what a whole number can hold: reading it as one stopped the item's page.
+      '1,000,000,000,000,000,000,000': '1,000,000,000,000,000,000,000',
+    };
+    expect({for (final typed in written.keys) typed: depositText(typed)}, written);
+  });
+
   setUpAll(initializeDateFormatting);
 
   test(
