@@ -36,8 +36,8 @@ Revisit when: a third admin joins, a stolen account's owner can't bring two proo
 
 ## DEC-108 Who may send a photo of their tools in place of the shop front   (2026-12-29)
 Status: APPROVED (by owner, 2026-12-30): item 1, "Sure" to the question whether anyone without a shop may, and not only who works from
-home. Items 2 to 4 are how it is kept to them (developer, with the security review). Item 5 is PROVISIONAL: the owner was told on
-2026-12-29 and gave the word to merge, but hasn't confirmed it in words.
+home; item 5, "Yes to both", asked by itself the same day. Items 2 to 4 are how it is kept to them (developer, with the security
+review).
 Question: DEC-106 lets someone who works from home send a photo of their tools, or of them at work. Who exactly may, and how do we know?
 Most new businesses have no address yet when they are claimed.
 Decision:
