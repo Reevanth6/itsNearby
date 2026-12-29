@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError } from "@/components/FieldError";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { clockText, dayName } from "@/lib/hours-text";
 import type { Locale } from "@/lib/i18n";
@@ -148,9 +149,7 @@ function RangeRow(props: RangeProps) {
       />
       {isComplete && <p className="hours-echo">{rangeText(locale, range)}</p>}
       {problem !== undefined && (
-        <p id={errorId} className="field-error">
-          {problemText(locale, problem)}
-        </p>
+        <FieldError id={errorId}>{problemText(locale, problem)}</FieldError>
       )}
       <button type="button" disabled={props.isDisabled} onClick={props.onRemove}>
         {isComplete

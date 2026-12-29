@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { LinkCandidate } from "@/lib/verification-api";
+import { fieldErrors } from "@/test/field-errors";
 import { EscalateForm, LinkForm } from "./CaseActions";
 
 // AD-03 (DEC-045, ST-052 design §27–§30): Escalate and Link to existing listing, each with an
@@ -32,16 +33,21 @@ describe("EscalateForm", () => {
     const onEscalate = vi.fn();
     render(<EscalateForm isSending={false} onEscalate={onEscalate} />);
     press("Escalate");
+    expect(fieldErrors()).toEqual([
+      "Choose a reason.",
+      expect.stringContaining("at least 10 characters"),
+    ]);
     expect(screen.getByLabelText("Escalation reason")).toHaveAccessibleDescription(
       "Choose a reason.",
     );
     fireEvent.change(screen.getByLabelText("Escalation reason"), { target: { value: "OTHER" } });
+    expect(fieldErrors()).toEqual([expect.stringContaining("at least 10 characters")]);
     press("Escalate");
     expect(screen.getByLabelText("Why escalate (required)")).toHaveAttribute(
       "aria-invalid",
       "true",
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
+    expect(fieldErrors()).toEqual([expect.stringContaining("at least 10 characters")]);
     expect(onEscalate).not.toHaveBeenCalled();
   });
 
@@ -60,7 +66,7 @@ describe("EscalateForm", () => {
       reasonCode: "EVIDENCE_UNCLEAR",
       note: "The photo is blurred.",
     });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("can't be sent twice while sending", () => {
@@ -96,11 +102,16 @@ describe("LinkForm", () => {
   it("asks for a listing, then a note", () => {
     const onLink = renderLink();
     press("Link the claim");
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a listing.");
-    expect(screen.getByRole("group")).toHaveAccessibleDescription("Choose a listing.");
+    expect(fieldErrors()).toEqual([
+      "Choose a listing.",
+      expect.stringContaining("at least 10 characters"),
+    ]);
+    // On each choice: a phone's screen reader doesn't read a group's description (BUG-050).
+    for (const listing of screen.getAllByRole("radio"))
+      expect(listing).toHaveAccessibleDescription("Choose a listing.");
     fireEvent.click(screen.getByLabelText(/Lakshmi Stores \(possible match\)/));
     press("Link the claim");
-    expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
+    expect(fieldErrors()).toEqual([expect.stringContaining("at least 10 characters")]);
     expect(onLink).not.toHaveBeenCalled();
   });
 

@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
+import { fieldErrors } from "@/test/field-errors";
 import {
   errorAlert,
   button,
@@ -73,6 +74,35 @@ describe("step 2: the code", () => {
       "Enter the 6-digit code.",
     );
     expect(auth.verifyCode).not.toHaveBeenCalled();
+
+    // It is said at the boxes until there are six digits (BUG-050).
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "1234" } });
+    expect(fieldErrors()).toEqual(["Enter the 6-digit code."]);
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "123456" } });
+    expect(fieldErrors()).toEqual([]);
+  });
+
+  it("takes a wrong code's message away when another is typed (BUG-050)", async () => {
+    auth.verifyCode.mockRejectedValueOnce(new ApiError(401, "otp_invalid", null));
+    await reachCodeStep();
+    await submitCode("000000");
+    expect(fieldErrors()).toEqual(["Incorrect code. 4 attempts left."]);
+
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "0" } });
+    expect(fieldErrors()).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says a number refused for a new code under the button, as its field is gone", async () => {
+    auth.verifyCode.mockRejectedValueOnce(new ApiError(401, "otp_expired", null));
+    await reachCodeStep();
+    await submitCode("123456");
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(400, "validation_failed", null));
+
+    await click("Get a new code");
+
+    expect(errorAlert()).toHaveTextContent("Enter a 10-digit Indian mobile number");
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("counts the attempts left, then asks for a new code after the fifth wrong one", async () => {

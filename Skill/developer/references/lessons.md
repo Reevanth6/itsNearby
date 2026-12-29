@@ -843,10 +843,11 @@ developer got wrong, and the check that would have caught it.
   signed-in person between the click and the send and sees nothing sent. *(security review of ST-053 slice f,
   S-48, 2026-12-20: only the upload chain had the guard, so a create during a token refresh could land in another
   person's account)*
-- **A fallback path frees what it adds, like the main path.** Check: for each `addEventListener` in a polyfill or
-  fallback branch, a test spies `removeEventListener` on a long-lived target and sees it called once the result
-  settles. *(architect hook review of ST-053 slice f 5d777f1f, 2026-12-20: `firstSignal`'s fallback left one
-  listener per call on the page's signal)*
+- **Every path frees what it adds, a fallback and an effect's cleanup too.** Check: `git diff | grep addEventListener`;
+  for each hit a test spies `addEventListener` and `removeEventListener` on the target and finds nothing left once the
+  result settles or the component goes. `{ once: true }` frees it only if the event comes. *(architect hook review of
+  ST-053 slice f 5d777f1f, 2026-12-20: `firstSignal`'s fallback left one listener per call on the page's signal; again,
+  architect hook on BUG-050 fbd47c9f, 2026-12-29: `readOut`'s cleanup took its line away and left the listener)*
 - **A dialog closes on success, not on any ending.** Check: for each `.then(() => close())` after an action, a
   test makes the action refuse and sees the dialog still open, with the refusal inside it. *(architect hook
   review of ST-053 slice f 5d777f1f, 2026-12-20: the withdraw sheet closed on a refusal, leaving the line behind
@@ -1231,7 +1232,9 @@ developer got wrong, and the check that would have caught it.
   hint or problem is in the input's `<label>`, its `aria-describedby`, or each radio's and checkbox's own
   `aria-describedby`, never only beside it or on the fieldset; the test asserts `toHaveAccessibleName` or
   `toHaveAccessibleDescription` on the control the summary focuses. *(UX review of ST-053 e2, 2026-12-22, B4 to
-  B6: a number's unit, a search row's cluster and a radio group's problem were drawn but not read)*
+  B6: a number's unit, a search row's cluster and a radio group's problem were drawn but not read; UX review of
+  BUG-050, 2026-12-29, F-1: again, on five forms' choices. `e2e/form-errors.spec.ts` now fails for a control that is
+  marked wrong and names no message itself)*
 - **The copy keys a plan lists are built, or dropped by a decision.** Check: grep the plan's copy table for each
   key (`wp.…`) and find it in `lib/copy-*.ts`; a key not built is named in the as-built section with why. *(UX
   review of ST-053 e2, 2026-12-22, B1, B12, B14, B19: §41.9's `summary.entry`, `attr.withUnit`, `stock.choose`
@@ -1837,6 +1840,27 @@ developer got wrong, and the check that would have caught it.
   phone), counts ticks as well as boxes and every kind of card (`section`, `form`) as a neighbour, and measures at 320 px too.
   *(same review, F-2, F-4 and F-7: the areas found and a second phone's "Remove" touched, and the test had looked at the form as it
   opens; "Acknowledge" touched the card under it, a `form`)*
+- **"Every form" is a list, not a feeling.** Check: before a change says it reached every one of a kind, `git grep` the
+  kind (`<form`, `className="error"`) and go through the hits; each one is done, or named as the exception in the same
+  sentence. *(UX review of BUG-050, 2026-12-29, F-3 and F-6: the filters, a saved place, the authenticator's set-up and
+  the closure's date still had the old messages)*
+- **A box that changes while the person types isn't an alert.** Check: for each `role="alert"` whose words follow the
+  fields, type in a field and see whether the words change; a list of problems is a named group that takes the focus.
+  *(same review, F-4: two summaries got shorter with each field put right)*
+- **An answer that comes after the button was disabled finds the focus gone.** Check: where a button is `disabled` while it
+  sends, the test of a refused answer asserts `toHaveFocus()` on the field it is about, or finds the words in an alert.
+  *(same review, F-2: the date the API refused was drawn and not heard)*
+- **One field's problem looks the same whoever found it.** Check: for each field the page checks, list what the API can
+  refuse about it too; both are said at the field. *(same review, F-5: a wrong authenticator code was plain text under the
+  form, a missing one red at its box)*
+- **A message calls the field what its label calls it, in both languages.** Check: read each message under its label;
+  the words for the thing are the label's. `git grep` the label's key: a field with two labels (a shop's address, a
+  person's own) needs the message under each. *(same review, F-7 and F-8: "ಸಂಖ್ಯೆ" alone reads as a phone number, and
+  "Choose the locality" stood under "Search for an area"; the fix then asked a home for its shop number, found by looking
+  at picture w04-12)*
+- **A flag is named for what the code does with it, not for who sets it first.** Check: read each caller's value against the
+  flag's name; a caller for whom the name is untrue means the name is wrong. *(architect hook on BUG-050 fbd47c9f,
+  2026-12-29: a half-typed date, found by the page, was sent as `isFromApi: true`; it is `canRecheck: false` now)*
 - **A test that measures a page names what is wrong, also when a part it measures from is missing.** Check: take one label and one
   hint out of the page and read what the test says; a `TypeError` from inside `page.evaluate` names no field. *(architect hook on
   BUG-049, 2026-12-29: `labels![0]!` and `getElementById(id)!` in the layout test)*

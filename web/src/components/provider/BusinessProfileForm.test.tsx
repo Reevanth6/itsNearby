@@ -9,6 +9,7 @@ import type {
   ProviderOutcome,
   ProviderRefusal,
 } from "@/lib/provider-api";
+import { fieldErrors } from "@/test/field-errors";
 import { BusinessProfileForm } from "./BusinessProfileForm";
 import { aBusiness } from "./fixtures";
 import { ProviderLocaleProvider } from "./ProviderLocale";
@@ -213,9 +214,12 @@ describe("refusals", () => {
     await renderForm();
     type("Website (starts with https://)", "http://meera.in");
     await save();
-    const summary = screen.getByRole("alert");
+    // A named group, read once by its focus: an alert is read again each time it gets shorter.
+    const summary = screen.getByRole("group", {
+      name: "Your changes weren't saved. Fix 2 fields:",
+    });
     expect(summary).toHaveFocus();
-    expect(summary).toHaveTextContent("Your changes weren't saved. Fix 2 fields:");
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(within(summary).getByRole("link")).toHaveAttribute("href", "#profile-website");
     expect(within(summary).getByRole("link")).toHaveTextContent(
       "Website (starts with https://): Enter a web address that starts with https://",
@@ -227,6 +231,14 @@ describe("refusals", () => {
     expect(website).toHaveValue("http://meera.in");
     expect(field("Description")).toHaveAttribute("aria-invalid", "false");
     expect(field("Description")).toHaveAttribute("aria-describedby", "profile-description-counter");
+
+    // BUG-050: the message stays while the address is wrong, and goes when it is right.
+    type("Website (starts with https://)", "http://meera.example");
+    expect(fieldErrors()).toEqual(["Enter a web address that starts with https://"]);
+    type("Website (starts with https://)", "https://meera.in");
+    expect(fieldErrors()).toEqual([]);
+    expect(website).toHaveAttribute("aria-invalid", "false");
+    expect(within(summary).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("says a refusal that names no field as a general one", async () => {

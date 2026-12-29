@@ -1228,6 +1228,24 @@ Remove a story's section once its items are done.
   has no rule: the label sits on the box's line. `web/e2e/form-layout.spec.ts` measures ten forms at both widths and at
   320 px, their buttons too; add a new form there. The boxes fill the grid by themselves: a `width: 100%` on them hides
   that the column must be `minmax(0, 1fr)`, or a select's longest option widens the page.
+- **A form's messages are `useFieldProblems`, `FormField` and `FieldError`** (`web/src/components`; BUG-050, 2026-12-29).
+  The form gives its values and one pure function from them to `{field: message}`; `check()` on a press answers whether
+  to send, and `refuseUnseen()` takes what that function can't see in the values: what the API said (a phone number in a
+  name), or a half-typed date, whose value is empty. After a refused press a message shows only for the fields that
+  press refused: it says what is wrong now and goes when the field is right, an unseen one when the field is edited. A
+  field that turns wrong later stays quiet until the next press.
+  - The focus goes to the first `aria-invalid` field, so a message needs no `role="alert"`; when the focus was there
+    already (Enter in the box) `useFocusOnRefusal` reads the message out. `isAlert` is for a message that comes
+    without the focus: the API's answer about a code or a number, the filters' price.
+  - Each radio of a group names the group's message in its own `aria-describedby`, and the `fieldset` doesn't: Chromium
+    gives a radio no description from its fieldset. The browser test finds a control that is marked wrong and names nothing.
+  - A box that lists the problems (`.error-summary`) is a named `role="group"` that takes the focus, never an alert: it gets
+    shorter as the fields are put right, and an alert would be read out again over the typing.
+  - A wrong box's edge is red through `--edge`, the colour every box draws its edge in: `border-color` lost to
+    `.signin input`, a later rule of the same weight.
+  - In a test, `fieldErrors()` (`@/test/field-errors`) is every message on the page. A new form goes into
+    `web/e2e/form-errors.spec.ts` as well as `form-layout.spec.ts`.
+  - The staff's report of searches answers a wrong pair of dates where its table would be, not at the dates.
 - **A `fieldset` without a class is a group's box** in an owner's, a staff's and the complaint form. One with a class gets
   nothing from that rule and brings its whole look (`.hours-day`, `.availability`, `.offer-group`).
 - **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
@@ -2053,8 +2071,8 @@ Remove a story's section once its items are done.
     `claims-api.ts` requires one (S-48); a component gets it from `useCallGuard()`, which aborts on unmount.
   - **API-60.1's key is made once per picked file** (`UploadRequest.ticketKey`), so a retry after a lost answer
     reuses it; only an expired ticket or a 403 asks with a new one (S-51).
-  - **A refused send focuses the form's first `aria-invalid` field** (`use-focus-on-refusal.ts`, U51); a new form
-    marks its fields with `aria-invalid` and puts the error in the field's description (`described-by.ts`).
+  - **A refused send focuses the form's first `aria-invalid` field** (`components/use-focus-on-refusal.ts`, U51); a new
+    form gets it from `useFieldProblems` (BUG-050, under ST-097 above).
   - **A name someone typed, inside our copy, goes through `namedLine`** (`named-line.tsx`): a `<bdi>`, `lang="kn"`
     for Kannada script (U57). The copy key must have a `{business}` slot.
   - **The upload is an XHR PUT, not `fetch`**, for progress. It can't refuse a redirect, so `connect-src` stops a

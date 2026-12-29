@@ -163,9 +163,8 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 14
 
 - **Do:** Press Send with nothing filled in.
-- **See:** "Choose what your complaint is about." under the first box.
+- **See:** A red message under each thing that is missing: what it is about, what happened, and how we can reply.
 - **Address:** `/en/grievance` · **As:** visitor · **Picture:** `w01-14-grievance-errors`
-- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

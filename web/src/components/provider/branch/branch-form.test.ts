@@ -5,7 +5,6 @@ import {
   addressTextOf,
   addressValuesOf,
   EMPTY_ADDRESS,
-  hasProblems,
   hasPublicPoint,
   isSameAddress,
   locationRefusalLine,
@@ -144,29 +143,26 @@ describe("the branch forms' checks", () => {
   });
 
   it("wants line 1, short lines, a Bengaluru pincode and a locality", () => {
-    expect(addressProblems(shop, "en")).toEqual({});
-    expect(addressProblems(EMPTY_ADDRESS, "en")).toEqual({
-      line1: "Enter this.",
+    expect(addressProblems(shop, "shop", "en")).toEqual({});
+    expect(addressProblems(EMPTY_ADDRESS, "shop", "en")).toEqual({
+      line1: "Enter the shop number, building and street.",
       pincode: "Enter a Bengaluru pincode (560xxx or 562xxx).",
-      locality: "Choose the locality.",
+      locality: "Type your area, then choose it from the list.",
     });
     const long = "x".repeat(121);
-    expect(addressProblems({ ...shop, line1: long, line2: long, landmark: long }, "en")).toEqual({
+    const tooLong = { ...shop, line1: long, line2: long, landmark: long };
+    expect(addressProblems(tooLong, "shop", "en")).toEqual({
       line1: "Use at most 120 characters.",
       line2: "Use at most 120 characters.",
       landmark: "Use at most 120 characters.",
     });
     for (const pincode of ["562001", "560000"]) {
-      expect(addressProblems({ ...shop, pincode }, "en")).toEqual({});
+      expect(addressProblems({ ...shop, pincode }, "shop", "en")).toEqual({});
     }
     for (const pincode of ["561001", "56001", "5600111", "abcdef"]) {
-      expect(addressProblems({ ...shop, pincode }, "en"), pincode).toHaveProperty("pincode");
+      const problems = addressProblems({ ...shop, pincode }, "shop", "en");
+      expect(problems, pincode).toHaveProperty("pincode");
     }
-  });
-
-  it("says whether there are problems", () => {
-    expect(hasProblems({})).toBe(false);
-    expect(hasProblems({ name: "x" })).toBe(true);
   });
 
   it("puts the API's field errors under the form's fields", () => {

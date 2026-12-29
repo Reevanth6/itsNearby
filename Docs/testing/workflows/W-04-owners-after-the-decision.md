@@ -70,9 +70,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 6
 
 - **Do:** Press "Add branch" with nothing filled in.
-- **See:** A message under each box that needs filling.
+- **See:** A red message under each box that needs filling.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-11-branch-form-errors`
-- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -91,9 +90,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 8
 
 - **Do:** Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area".
-- **See:** Matching areas, each a button. The earlier messages are still there.
+- **See:** Matching areas, each a button. Only what is still missing has a message: the area and the pincode.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-13-branch-area`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -102,9 +100,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 9
 
 - **Do:** Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location".
-- **See:** "Locality: Jayanagar 4th Block" and "Accurate to about 12 m".
+- **See:** "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-14-branch-located`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -227,9 +224,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 20
 
 - **Do:** Write `Please check.` and press "Send appeal".
-- **See:** "Write at least 20 characters."
+- **See:** "Write at least 20 characters." in red under the box.
 - **Address:** `/provider/claims/{id}` · **As:** imran · **Picture:** `w04-51-appeal-too-short`
-- **Known problems:** [UX-04](ux-review.md#ux-04)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

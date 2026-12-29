@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { aBusiness } from "./fixtures";
-import { canEdit, changesOf, keptEdits, problemText, valuesOf, withdrawal } from "./profile-form";
+import {
+  canEdit,
+  changesOf,
+  keptEdits,
+  problemText,
+  profileProblems,
+  valuesOf,
+  withdrawal,
+} from "./profile-form";
 
 // ST-053 slice b (§17.3, §20 U6, §21.4; AC-b5–AC-b7): what the profile form edits and sends.
 
@@ -76,6 +84,22 @@ describe("canEdit", () => {
     [aBusiness({ operationalStatus: "PERMANENTLY_CLOSED" }), false],
   ])("AC-b9: decides from the permission and the state (%#)", (business, expected) => {
     expect(canEdit(business)).toBe(expected);
+  });
+});
+
+describe("profileProblems", () => {
+  const start = valuesOf(aBusiness());
+
+  it.each([
+    [{}, {}],
+    [{ website: "HTTPS://meera.in" }, {}],
+    [{ website: "http://meera.in" }, { website: "https_required" }],
+    [{ displayName: " M " }, { displayName: "too_short" }],
+    [{ displayNameKn: "ಮ".repeat(120), description: "x".repeat(2000) }, {}],
+    [{ displayNameKn: "ಮ".repeat(121) }, { displayNameKn: "too_long" }],
+    [{ description: "x".repeat(2001) }, { description: "too_long" }],
+  ])("BUG-050: tells by itself what is wrong with %j", (typed, problems) => {
+    expect(profileProblems({ ...start, ...typed })).toEqual(problems);
   });
 });
 
