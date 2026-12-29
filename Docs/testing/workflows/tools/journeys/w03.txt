@@ -30,7 +30,7 @@ w03-24-decision-approve | Choose Approve, reason "Documents verified", write a n
 w03-25-case-approved | Press "Record decision". | Status "Decided"; history ends "in review to approved"; "The decision was saved." | UX-07, UX-08
 
 == Asking for more
-w03-30-decision-ask | Open "Meena Home Plumbing", take it, choose "Ask for more information", reason "More evidence needed", and write what is needed. | The note to the claimant is now required. |
+w03-30-decision-ask | Open "Meena Home Plumbing", take it, choose "Ask for more information", reason "More evidence needed", and write what is needed. | Under Evidence, "Work photo (the claimant said they have no shop)". The note to the claimant is now required. |
 w03-31-case-asked | Press "Record decision". | Status "Waiting on claimant". | UX-45
 
 == Refusing

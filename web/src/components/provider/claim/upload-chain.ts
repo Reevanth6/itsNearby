@@ -3,6 +3,7 @@ import {
   completeUpload,
   configuredUploadOrigin,
   createUpload,
+  isPhotoKind,
   fileProblem,
   putFile,
   readMedia,
@@ -66,8 +67,6 @@ export const POLL_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 export const POLL_EVERY_MS = 5_000;
 export const POLL_LIMIT_MS = 120_000;
 
-const STOREFRONT_PHOTO = "STOREFRONT_PHOTO";
-
 /** The whole chain for a picked file. */
 export async function uploadEvidence(
   request: UploadRequest,
@@ -99,7 +98,7 @@ export async function resumeEvidence(
 
 function pickedProblem(problem: "too-big" | "wrong-type", evidenceType: string): UploadProblem {
   if (problem === "too-big") return "tooBig";
-  return evidenceType === STOREFRONT_PHOTO ? "wrongTypePhoto" : "wrongType";
+  return isPhotoKind(evidenceType) ? "wrongTypePhoto" : "wrongType";
 }
 
 /**

@@ -138,6 +138,7 @@ describe("the checks before anything is sent (S-35)", () => {
     ["a file over 10 MB", request({ file: pdf(10 * 1024 * 1024 + 1) }), "tooBig"],
     ["a document of another type", request({ file: pdf(3, "text/plain") }), "wrongType"],
     ["a PDF as the shop photo", request({ evidenceType: "STOREFRONT_PHOTO" }), "wrongTypePhoto"],
+    ["a PDF as the work photo", request({ evidenceType: "WORK_PHOTO" }), "wrongTypePhoto"],
   ])("refuses %s, asking the API nothing", async (_, picked, problem) => {
     expect(await uploadEvidence(picked, context())).toEqual({ kind: "problem", problem });
     expect(media.createUpload).not.toHaveBeenCalled();

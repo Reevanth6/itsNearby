@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StartListing } from "@/components/business/BusinessLinks";
 import { SiteHeader } from "@/components/SiteHeader";
+import { CLOSED_KINDS, WHO_CAN_JOIN } from "@/lib/closed-kinds";
+import { tp } from "@/lib/copy-provider";
 import { isLocale, t } from "@/lib/i18n";
 import { shareMetadata } from "@/lib/share-metadata";
 import { pageAlternates, siteUrl } from "@/lib/site";
@@ -57,6 +59,26 @@ export default async function ForBusiness({ params }: ForBusinessProps) {
             </li>
           ))}
         </ol>
+
+        <h2 id={WHO_CAN_JOIN}>{t(locale, "business.who")}</h2>
+        <p>{t(locale, "business.who.can")}</p>
+        <details className="card-section not-yet">
+          <summary>{t(locale, "business.who.notYet")}</summary>
+          <ul role="list">
+            {/* In English as the whole page, until its Kannada is there (ST-106). */}
+            {CLOSED_KINDS.map(({ code }) => (
+              <li key={code}>
+                <h3>{tp("en", `wp.closed.${code}.names`)}</h3>
+                <p>
+                  {tp("en", `wp.closed.${code}.why`)} {tp("en", `wp.closed.${code}.instead`)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <p>{t(locale, "business.who.notYet.body")}</p>
+        </details>
+        <h3>{t(locale, "business.who.never")}</h3>
+        <p>{t(locale, "business.who.never.body")}</p>
         <p>
           <StartListing locale={locale} />
         </p>

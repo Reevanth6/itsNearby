@@ -49,6 +49,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         var businessId = claim.BusinessId;
         if (!EvidenceRules.IsOpenRound(claim.Status, claim.IsAppealable))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.InvalidTransition);
+        if (request.EvidenceType == EvidenceTypes.WorkPhoto && claim.NeedsShopPhoto)
+            return Result<ClaimEvidenceDto>.Fail(ProviderErrors.WorkPhotoNotTaken);
         if (await ClaimEvidenceRetentionJob.IsPurgedAsync(connection, transaction, asset.Id, ct))
             return Result<ClaimEvidenceDto>.Fail(ProviderErrors.EvidenceNotReady);
         var target = new AttachTarget(claimId, asset.Id, claim.RoundStartedAt);
@@ -86,7 +88,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     /// <summary>
     /// A storefront photo's geotag band (ST-052 slice 4, design §19 step 3): the scan's band only when it was measured
-    /// against this claim's business, so a photo uploaded naming another business shows nothing misleading.
+    /// against this claim's business, so a photo uploaded naming another business shows nothing misleading. A work
+    /// photo gets none: it would speak of someone's home (ST-120 design §3).
     /// </summary>
     private static string? GeotagBandOf(string evidenceType, MediaAssetSummary asset, Guid businessId)
     {
@@ -112,8 +115,9 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         await ProviderLocks.LockClaimantAsync(connection, transaction, caller, ct);
         await ProviderLocks.LockBusinessAsync(connection, transaction, businessId, ct);
 
-        var claim = await connection.QuerySingleAsync<SubmittedClaim>(new CommandDefinition("""
-            SELECT status, claim_type AS claimType FROM provider.claims WHERE id = @claimId FOR UPDATE
+        var claim = await connection.QuerySingleAsync<SubmittedClaim>(new CommandDefinition($"""
+            SELECT claim.status, claim.claim_type AS claimType, {EvidenceRules.NeedsShopPhotoSql} AS needsShopPhoto
+            FROM provider.claims claim WHERE claim.id = @claimId FOR UPDATE
             """, new { claimId }, transaction, cancellationToken: ct));
         if (!ClaimStateMachine.CanMove(claim.Status, ClaimStatuses.Submitted, ClaimActor.Claimant))
             return Result<ClaimDto>.Fail(ProviderErrors.InvalidTransition);
@@ -123,7 +127,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         var attachedTypes = (await connection.QueryAsync<string>(new CommandDefinition(
             "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @claimId",
             new { claimId }, transaction, cancellationToken: ct))).ToList();
-        if (!EvidenceRules.AreMetBy(attachedTypes)) return Result<ClaimDto>.Fail(ProviderErrors.EvidenceRequired);
+        if (!EvidenceRules.AreMetBy(attachedTypes, claim.NeedsShopPhoto))
+            return Result<ClaimDto>.Fail(ProviderErrors.EvidenceRequired);
 
         var scope = new SubmitScope(connection, transaction, caller, claimId, businessId);
         var (conflictGroupId, queue) = await ClaimRouting.RouteAsync(
@@ -167,13 +172,15 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     /// <summary>
     /// The claim, locked after the claimant (the order of every claim path), with what decides whether a file may
-    /// join it: its status, whether it can still be appealed, and when its current round began (ST-093).
+    /// join it: its status, whether it can still be appealed, when its current round began (ST-093), and whether it
+    /// takes no photo but the shop front's (ST-120).
     /// </summary>
     private Task<EditableClaim?> LockEditableClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid caller, Guid claimId, CancellationToken ct) =>
         connection.QuerySingleOrDefaultAsync<EditableClaim?>(new CommandDefinition($"""
             SELECT claim.status, claim.business_id AS businessId, {ClaimAppeals.IsAppealableSql} AS isAppealable,
-                   {EvidenceRules.RoundStartedAtSql} AS roundStartedAt
+                   {EvidenceRules.RoundStartedAtSql} AS roundStartedAt,
+                   {EvidenceRules.NeedsShopPhotoSql} AS needsShopPhoto
             FROM provider.claims claim
             WHERE claim.id = @claimId AND claim.claimant_user_id = @caller
             FOR UPDATE OF claim
@@ -232,11 +239,12 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
     private sealed record SubmitScope(NpgsqlConnection Connection, NpgsqlTransaction Transaction, Guid Caller,
         Guid ClaimId, Guid BusinessId);
 
-    private sealed record EditableClaim(string Status, Guid BusinessId, bool IsAppealable, DateTime? RoundStartedAt);
+    private sealed record EditableClaim(string Status, Guid BusinessId, bool IsAppealable, DateTime? RoundStartedAt,
+        bool NeedsShopPhoto);
 
     private sealed record AttachTarget(Guid ClaimId, Guid MediaId, DateTime? RoundStartedAt);
 
-    private sealed record SubmittedClaim(string Status, string ClaimType);
+    private sealed record SubmittedClaim(string Status, string ClaimType, bool NeedsShopPhoto);
 
     private sealed record AttachedCount(long InRound, long SameFile);
 }

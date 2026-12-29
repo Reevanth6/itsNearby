@@ -52,7 +52,7 @@ class AddEvidence extends ConsumerStatefulWidget {
 class _AddEvidenceState extends ConsumerState<AddEvidence> {
   late final EvidenceUploads _uploads;
   final _gstin = TextEditingController();
-  String? _evidenceType;
+  String? _pickedType;
   var _isAttested = false;
   var _hasTried = false;
   var _isReReading = false;
@@ -125,7 +125,11 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
     widget.onBusy(_isOnItsWay);
   }
 
-  bool get _isPhoto => _evidenceType == storefrontPhotoType;
+  /// A kind that the claim takes no more, once it is read again, is no choice (ST-120).
+  String? get _evidenceType =>
+      widget.claim.attachableTypes.contains(_pickedType) ? _pickedType : null;
+
+  bool get _isPhoto => isPhotoKind(_evidenceType ?? '');
 
   String get _reference => _gstin.text.trim().toUpperCase();
 
@@ -174,10 +178,9 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
       chosen: _evidenceType,
       errorText: _hasTried && _evidenceType == null ? strings.mpClaimFileTypeRequired : null,
       isEnabled: !_uploads.isBusy,
-      onChosen: (type) => setState(() => _evidenceType = type),
+      onChosen: (type) => setState(() => _pickedType = type),
     ),
-    if (_evidenceType != null)
-      Text(_isPhoto ? strings.mpClaimFileHintPhoto : strings.mpClaimFileHintDocument),
+    if (_evidenceType != null) Text(_hint(strings)),
     if (_evidenceType == _gstCertificateType)
       TextField(
         controller: _gstin,
@@ -205,7 +208,14 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
     _UploadProgress(uploads: _uploads, onCancel: _uploads.cancel),
   ];
 
-  /// A storefront photo offers the camera first: its geotag is evidence (design §9.8 step 2).
+  /// What the file must be; a work photo is asked for without other people or the home (ST-120).
+  String _hint(AppLocalizations strings) => switch (_evidenceType) {
+    workPhotoType => strings.mpClaimFileHintWorkPhoto,
+    _ when _isPhoto => strings.mpClaimFileHintPhoto,
+    _ => strings.mpClaimFileHintDocument,
+  };
+
+  /// A photo offers the camera first; a storefront's geotag is evidence (design §9.8 step 2).
   List<Widget> _sourceButtons(AppLocalizations strings) {
     final sources = _isPhoto
         ? const [EvidenceSource.camera, EvidenceSource.photos]
@@ -258,7 +268,7 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
     switch (end) {
       case UploadAdded():
         setState(() {
-          _evidenceType = null;
+          _pickedType = null;
           _isAttested = false;
           _hasTried = false;
           _gstin.clear();

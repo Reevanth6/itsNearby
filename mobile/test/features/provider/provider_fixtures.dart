@@ -216,6 +216,7 @@ Map<String, Object?> claimDetailJson({
   String? respondBy,
   String? appealBy,
   String? appealClosedReason,
+  List<String> photos = const ['STOREFRONT_PHOTO'],
 }) => {
   'id': id,
   'status': status,
@@ -227,10 +228,7 @@ Map<String, Object?> claimDetailJson({
       'kind': 'DOCUMENT',
       'anyOf': ['GST_CERTIFICATE', 'SHOP_ESTABLISHMENT_LICENSE', 'UTILITY_BILL'],
     },
-    {
-      'kind': 'PRESENCE',
-      'anyOf': ['STOREFRONT_PHOTO'],
-    },
+    {'kind': 'PRESENCE', 'anyOf': photos},
   ],
   'evidence': evidence,
   'decisionReasonCode': decisionReasonCode,

@@ -138,16 +138,44 @@ public sealed record ClaimSummaryDto(Guid Id, string Status, string ClaimType, C
 
 /// <summary>
 /// The evidence a submission needs (API-40.20 default, A-02/OD-09 PROVISIONAL, DEC-032): one document and one
-/// storefront photo. The business-phone OTP joins the second group with ST-051.
+/// storefront photo, or a work photo while the business has no shop (DEC-106, DEC-108). The business-phone OTP joins
+/// the second group with ST-051.
 /// </summary>
 public static class EvidenceRules
 {
-    public static readonly IReadOnlyList<RequiredEvidenceDto> Required =
-    [
-        new("DOCUMENT",
-            ["GST_CERTIFICATE", "SHOP_ESTABLISHMENT_LICENSE", "UTILITY_BILL", "TRADE_LICENSE", "UDYAM_REGISTRATION"]),
-        new("PRESENCE", ["STOREFRONT_PHOTO"])
-    ];
+    private static readonly RequiredEvidenceDto Document = new("DOCUMENT",
+        ["GST_CERTIFICATE", "SHOP_ESTABLISHMENT_LICENSE", "UTILITY_BILL", "TRADE_LICENSE", "UDYAM_REGISTRATION"]);
+
+    private static readonly IReadOnlyList<RequiredEvidenceDto> RequiredOfAShop =
+        [Document, new("PRESENCE", [EvidenceTypes.StorefrontPhoto])];
+
+    private static readonly IReadOnlyList<RequiredEvidenceDto> RequiredWithoutAShop =
+        [Document, new("PRESENCE", [EvidenceTypes.StorefrontPhoto, EvidenceTypes.WorkPhoto])];
+
+    /// <summary>
+    /// What a claim needs. A photo of tools shows nothing about a shop, so it can't stand in for the photo of one
+    /// that is on record (ST-120 design §2): <paramref name="needsShopPhoto"/> is <see cref="NeedsShopPhotoSql"/>'s
+    /// answer.
+    /// </summary>
+    public static IReadOnlyList<RequiredEvidenceDto> RequiredFor(bool needsShopPhoto) =>
+        needsShopPhoto ? RequiredOfAShop : RequiredWithoutAShop;
+
+    /// <summary>
+    /// ST-120 (DEC-108): true when the claimed business has a branch customers can visit, a draft included, an
+    /// archived one not. Reads the alias <c>claim</c>.
+    /// </summary>
+    public const string HasShopSql = """
+        EXISTS (SELECT 1 FROM provider.branches shop
+                WHERE shop.business_id = claim.business_id AND shop.location_type <> 'SERVICE_AREA_ONLY'
+                  AND shop.status <> 'ARCHIVED')
+        """;
+
+    /// <summary>
+    /// ST-120: true when only a storefront photo will do. Also for every VERIFIED business, whose claims can't win any
+    /// more (D038): a rival whose old claim is still readable would learn from it when the owner prepares a shop
+    /// (security review ST-120 S-2). Reads the alias <c>claim</c>.
+    /// </summary>
+    public const string NeedsShopPhotoSql = $"({HasShopSql} OR {ClaimAppeals.BusinessVerifiedSql})";
 
     /// <summary>
     /// At most this many evidence items in one submission (PROV-02.3): a draft's, a reply's since its information
@@ -192,8 +220,8 @@ public static class EvidenceRules
         || (status == ClaimStatuses.Rejected && isAppealable);
 
     /// <summary>True when the attached types hold one of each required group (API-40.20).</summary>
-    public static bool AreMetBy(IReadOnlyCollection<string> attachedTypes) =>
-        Required.All(group => group.AnyOf.Any(attachedTypes.Contains));
+    public static bool AreMetBy(IReadOnlyCollection<string> attachedTypes, bool needsShopPhoto) =>
+        RequiredFor(needsShopPhoto).All(group => group.AnyOf.Any(attachedTypes.Contains));
 }
 
 /// <summary>Evidence types a claimant attaches today (03 §3.2 <c>claim_evidence.evidence_type</c>).</summary>
@@ -202,16 +230,19 @@ public static class EvidenceTypes
     public const string GstCertificate = "GST_CERTIFICATE";
     public const string StorefrontPhoto = "STOREFRONT_PHOTO";
 
+    /// <summary>ST-120 (DEC-106): the claimant's tools, or them at work, from someone who has no shop.</summary>
+    public const string WorkPhoto = "WORK_PHOTO";
+
     /// <summary>
     /// Each one is a file. BUSINESS_PHONE_OTP waits for branch phones (ST-051) and OTHER for the moderator's request
     /// (slice 3), so neither is accepted yet.
     /// </summary>
     public static readonly IReadOnlySet<string> Attachable = new HashSet<string>(
-        EvidenceRules.Required.SelectMany(group => group.AnyOf));
+        EvidenceRules.RequiredFor(needsShopPhoto: false).SelectMany(group => group.AnyOf));
 
-    /// <summary>A storefront photo must be a photo; documents may also be PDFs.</summary>
+    /// <summary>A photo must be a photo; documents may also be PDFs.</summary>
     public static bool AcceptsMimeType(string evidenceType, string mimeType) =>
-        evidenceType != StorefrontPhoto || mimeType.StartsWith("image/", StringComparison.Ordinal);
+        evidenceType is not (StorefrontPhoto or WorkPhoto) || mimeType.StartsWith("image/", StringComparison.Ordinal);
 }
 
 /// <summary>API-40.19 request. A reference is a GSTIN, given only with a GST certificate.</summary>

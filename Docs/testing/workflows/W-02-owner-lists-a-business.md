@@ -4,7 +4,7 @@
 
 An owner signs in for the first time, adds the business in three steps, uploads proof and sends the claim for review.
 
-- **Who:** Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi.
+- **Who:** Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi, but for one of Meena's.
 - **Before:** W-01. Nobody has an account yet.
 - **Script that takes the pictures:** `Docs/testing/workflows/tools/02-owner-lists-a-business.mjs`
 
@@ -126,7 +126,6 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press Continue.
 - **See:** Step 3 of 3, "Your relationship": own it, or run it for the owner; a note for the team.
 - **Address:** `/provider/onboarding?step=relationship` · **As:** ravi · **Picture:** `w02-14-relationship-empty`
-- **Known problems:** [BUG-061](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -149,7 +148,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press "Start verification".
 - **See:** The claim page: "Status: Not submitted yet", what is still needed, "Submit it by …" (90 days from now) and what is deleted after it, "Your documents", Submit for review, Withdraw claim, "What happened".
 - **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-20-claim-new`
-- **Known problems:** [UX-32](ux-review.md#ux-32), [BUG-061](../../delivery/bugs.md)
+- **Known problems:** [UX-32](ux-review.md#ux-32)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -158,7 +157,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 ### Step 14
 
 - **Do:** Press "Submit for review" before adding any file.
-- **See:** "Not submitted. Fix 2 items": a document and a photo of the shop front.
+- **See:** "Not submitted. Fix 2 items": a document, and a photo of the shop front or, for someone who has no shop, of the tools or of them at work.
 - **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w02-21-claim-too-early`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
@@ -240,3 +239,15 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
 | <img src="img/desktop/w02-32-account-menu.webp" width="620" alt="w02-32-account-menu, desktop"> | <img src="img/phone/w02-32-account-menu.webp" width="230" alt="w02-32-account-menu, phone width"> |
+
+## Someone who has no shop
+
+### Step 22
+
+- **Do:** As Meena, a plumber who works from home and goes to customers, come to the claim page the same way and choose "Photo of your tools, or of you at work".
+- **See:** "JPG or PNG, up to 10 MB. Leave out other people, and anything that shows where you or a customer lives." The document is still needed.
+- **Address:** `/provider/claims/{id}` · **As:** meena · **Picture:** `w02-40-work-photo`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w02-40-work-photo.webp" width="620" alt="w02-40-work-photo, desktop"> | <img src="img/phone/w02-40-work-photo.webp" width="230" alt="w02-40-work-photo, phone width"> |

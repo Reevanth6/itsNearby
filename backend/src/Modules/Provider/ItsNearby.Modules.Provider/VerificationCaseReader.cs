@@ -77,6 +77,12 @@ public static class RiskSignals
     public const string EarlierRejection = "EARLIER_REJECTION";
     public const string GeotagFar = "GEOTAG_FAR";
 
+    /// <summary>
+    /// ST-120 (security review S-1): customers can visit the business, and no photo of its front was ever sent: the
+    /// claimant sent a work photo, and a shop came after it, or by a link to a listing.
+    /// </summary>
+    public const string ShopWithoutPhoto = "SHOP_WITHOUT_PHOTO";
+
     public static readonly TimeSpan DraftWindow = TimeSpan.FromHours(24);
     public static readonly TimeSpan NewAccountWindow = TimeSpan.FromDays(7);
 }
@@ -144,6 +150,8 @@ public sealed class VerificationCaseReader(IDbConnectionFactory database, IStaff
         if (core.DuplicateAcknowledgedAt is not null) signals.Add(RiskSignals.DuplicateDismissed);
         if (otherClaims.Any(claim => claim.Status == ClaimStatuses.Rejected)) signals.Add(RiskSignals.EarlierRejection);
         if (evidence.Any(item => item.GeotagBand == GeotagBandCodes.BeyondFar)) signals.Add(RiskSignals.GeotagFar);
+        if (core.HasShop && evidence.All(item => item.EvidenceType != EvidenceTypes.StorefrontPhoto))
+            signals.Add(RiskSignals.ShopWithoutPhoto);
         return signals;
     }
 }
@@ -156,7 +164,7 @@ internal sealed record CaseCore(Guid CaseId, string Queue, string CaseStatus, Da
     Guid? ConflictGroupId, Guid BusinessId, string BusinessName, string VerificationStatus,
     string PublicationStatus, string ManagementStatus, Guid? BusinessCreatedBy, DateTime BusinessCreatedAt,
     DateTime? DuplicateAcknowledgedAt, string? EscalationReason, DateTime? EscalatedAt, DateTime? LinkedAt,
-    Guid? LinkedBy, Guid? DecidedBy)
+    Guid? LinkedBy, Guid? DecidedBy, bool HasShop)
 {
     public DateTimeOffset SubmittedAtUtc => Utc(SubmittedAt);
     public DateTimeOffset BusinessCreatedAtUtc => Utc(BusinessCreatedAt);
@@ -192,7 +200,7 @@ internal sealed record ConflictRow(Guid ClaimId, Guid ClaimantId, string Status,
 internal static class CaseCoreReads
 {
     public static Task<CaseCore?> FindAsync(NpgsqlConnection connection, Guid caseId, CancellationToken ct) =>
-        connection.QuerySingleOrDefaultAsync<CaseCore>(new CommandDefinition("""
+        connection.QuerySingleOrDefaultAsync<CaseCore>(new CommandDefinition($"""
             SELECT review.id AS caseId, review.queue, review.status AS caseStatus, review.sla_due_at AS slaDueAt,
                    review.assigned_to AS assignedTo, claim.id AS claimId, claim.claim_type AS claimType,
                    claim.relationship, claim.status AS claimStatus, claim.note, claim.submitted_at AS submittedAt,
@@ -207,7 +215,8 @@ internal static class CaseCoreReads
                    business.created_at AS businessCreatedAt,
                    business.duplicate_acknowledged_at AS duplicateAcknowledgedAt,
                    review.escalation_reason AS escalationReason, review.escalated_at AS escalatedAt,
-                   review.linked_at AS linkedAt, review.linked_by AS linkedBy, claim.decided_by AS decidedBy
+                   review.linked_at AS linkedAt, review.linked_by AS linkedBy, claim.decided_by AS decidedBy,
+                   {EvidenceRules.HasShopSql} AS hasShop
             FROM provider.verification_cases review
             JOIN provider.claims claim ON claim.id = review.claim_id
             JOIN provider.businesses business ON business.id = claim.business_id

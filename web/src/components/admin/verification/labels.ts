@@ -50,6 +50,7 @@ export const EVIDENCE_TYPE_LABELS: Readonly<Record<string, string>> = {
   TRADE_LICENSE: "Trade licence",
   UDYAM_REGISTRATION: "Udyam registration",
   STOREFRONT_PHOTO: "Storefront photo",
+  WORK_PHOTO: "Work photo (the claimant said they have no shop)",
   BUSINESS_PHONE_OTP: "Business phone code",
   OTHER: "Other",
 };
@@ -62,6 +63,7 @@ export const RISK_LABELS: Readonly<Record<string, string>> = {
   DUPLICATE_DISMISSED: "Duplicate warning dismissed",
   EARLIER_REJECTION: "An earlier claim was rejected",
   GEOTAG_FAR: "Storefront photo taken over 1 km away",
+  SHOP_WITHOUT_PHOTO: "Customers can visit this business, but no photo of its front was sent",
 };
 
 /**

@@ -233,7 +233,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
                    CASE WHEN claim.status = 'INFO_REQUESTED' THEN
                      (SELECT max(history.occurred_at) FROM provider.claim_status_history history
                       WHERE history.claim_id = claim.id AND history.to_status = 'INFO_REQUESTED')
-                     + make_interval(days => @infoRequestDays) END AS respondBy
+                     + make_interval(days => @infoRequestDays) END AS respondBy,
+                   {EvidenceRules.NeedsShopPhotoSql} AS needsShopPhoto
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.id = @claimId AND claim.claimant_user_id = @caller;
@@ -267,7 +268,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         if (claim is null) return null;
 
         return new ClaimDto(claim.Id, claim.Status, claim.ClaimType, claim.Relationship,
-            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.Required, evidence,
+            new ClaimTargetDto(claim.BusinessId, claim.BusinessName), EvidenceRules.RequiredFor(claim.NeedsShopPhoto),
+            evidence,
             claim.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, claim.Appealable,
             UtcOrNull(claim.SubmitBy), UtcOrNull(claim.RespondBy), UtcOrNull(claim.AppealBy),
             claim.AppealClosedReason, history, Utc(claim.CreatedAt), listingDraft?.ToDto());
@@ -279,7 +281,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     private sealed record ClaimRow(Guid Id, string Status, string ClaimType, string Relationship, Guid BusinessId,
         string BusinessName, string? DecisionReasonCode, DateTime CreatedAt, string? DecisionNote,
         string? InfoRequested, bool Appealable, DateTime? AppealBy, string? AppealClosedReason, DateTime? SubmitBy,
-        DateTime? RespondBy);
+        DateTime? RespondBy, bool NeedsShopPhoto);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
         DateTime CreatedAt, bool Appealable);

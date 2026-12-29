@@ -6,7 +6,7 @@ import { FieldError } from "@/components/FieldError";
 import { useFieldProblems } from "@/components/use-field-problems";
 import type { Claim } from "@/lib/claims-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
-import { acceptedTypes } from "@/lib/evidence-upload";
+import { acceptedTypes, isPhotoKind, WORK_PHOTO } from "@/lib/evidence-upload";
 import type { FieldProblems } from "@/lib/field-problems";
 import type { Locale } from "@/lib/i18n";
 import { randomId } from "@/lib/random-id";
@@ -29,12 +29,17 @@ import {
 /** API-40.19's GSTIN (`Gstin.cs`), checked here first so the person can fix it before uploading. */
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const GST_CERTIFICATE = "GST_CERTIFICATE";
-const STOREFRONT_PHOTO = "STOREFRONT_PHOTO";
 
 type Phase =
   | { kind: "idle" }
   | { kind: "running"; stage: UploadStage; percent: number }
   | { kind: "ended"; end: UploadEnd };
+
+/** What the file must be; a work photo is asked for without other people or the home (ST-120). */
+function fileHintOf(evidenceType: string): ProviderCopyKey {
+  if (evidenceType === WORK_PHOTO) return "wp.upload.fileHint.workPhoto";
+  return isPhotoKind(evidenceType) ? "wp.upload.fileHint.photo" : "wp.upload.fileHint.document";
+}
 
 type Props = {
   claim: Claim;
@@ -56,7 +61,7 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
   const task = useRef<AbortController | null>(null);
   // The request a Retry or Refresh sends again; dropped once it is added or cancelled (S-34).
   const lastRequest = useRef<UploadRequest | null>(null);
-  const [evidenceType, setEvidenceType] = useState<string | null>(null);
+  const [pickedType, setPickedType] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [gstin, setGstin] = useState("");
   const [isAttested, setIsAttested] = useState(false);
@@ -65,6 +70,9 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   useEffect(() => () => task.current?.abort(), []);
 
+  // A kind that the claim takes no more, once it is read again, is no choice (ST-120).
+  const types = attachableTypes(claim);
+  const evidenceType = types.find((type) => type === pickedType) ?? null;
   const userId = session.user?.id ?? "";
   const typed = { type: evidenceType, file, gstin, attest: isAttested };
   const { form, problems, check } = useFieldProblems(typed, problemsOf);
@@ -158,7 +166,7 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
       >
         <fieldset>
           <legend>{tp(locale, "wp.upload.typeLegend")}</legend>
-          {attachableTypes(claim).map((type) => (
+          {types.map((type) => (
             <label key={type}>
               <input
                 type="radio"
@@ -166,7 +174,7 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
                 value={type}
                 checked={evidenceType === type}
                 {...wrong("type")}
-                onChange={() => setEvidenceType(type)}
+                onChange={() => setPickedType(type)}
               />
               {evidenceTypeText(type, locale)}
             </label>
@@ -175,14 +183,7 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
         </fieldset>
         <p>
           <label htmlFor={`${id}-file`}>{tp(locale, "wp.upload.file")}</label>
-          <span id={`${id}-file-hint`}>
-            {tp(
-              locale,
-              evidenceType === STOREFRONT_PHOTO
-                ? "wp.upload.fileHint.photo"
-                : "wp.upload.fileHint.document",
-            )}
-          </span>
+          <span id={`${id}-file-hint`}>{tp(locale, fileHintOf(evidenceType ?? ""))}</span>
           <input
             key={fileInputKey}
             id={`${id}-file`}
