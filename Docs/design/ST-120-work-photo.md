@@ -1,7 +1,7 @@
 # ST-120 A photo from someone who has no shop: design
 
-Status: 2026-12-29, built. The owner decided that it is built (DEC-106 item 2); who may send one, and what staff are told, is DEC-108
-(provisional), which the owner confirms with the PR and the words of §4.
+Status: 2026-12-29, built. The owner decided that it is built (DEC-106 item 2), and on 2026-12-30 that anyone without a shop may send
+one (DEC-108 item 1). DEC-108 item 5 is still for the owner to confirm.
 Requirements: PROV-02.2, PROV-02.3, API-40.19, API-40.20, API-40.21, 03 §3.2 (`claim_evidence.evidence_type`), SCR-MP-03,
 SCR-WC-13, LOC-05 (a home address stays private), S-8 of ST-052 (a photo's location is a signal, never proof).
 Security review: `Docs/security/reviews/ST-120.md`.
