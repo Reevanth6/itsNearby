@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aBusiness } from "./fixtures";
+import { aBusiness, aClaimDraft } from "./fixtures";
 import {
   canEdit,
   changesOf,
@@ -8,6 +8,7 @@ import {
   profileProblems,
   valuesOf,
   withdrawal,
+  withDraft,
 } from "./profile-form";
 
 // ST-053 slice b (§17.3, §20 U6, §21.4; AC-b5–AC-b7): what the profile form edits and sends.
@@ -17,6 +18,26 @@ const pendingName = {
   displayNameKn: null,
   requestedAt: "2026-12-01T00:00:00Z",
 };
+
+describe("withDraft", () => {
+  const listing = valuesOf(aBusiness({ displayNameKn: "ಮೀರಾ", website: "https://meera.in" }));
+
+  it("DEC-105: puts the claimant's words over the listing's", () => {
+    const draft = aClaimDraft({ website: "https://boutique.in" });
+    expect(withDraft(listing, draft)).toEqual({
+      displayName: "Meera Boutique",
+      displayNameKn: "ಮೀರಾ",
+      description: "Blouses, alterations and pickup",
+      website: "https://boutique.in",
+    });
+  });
+
+  it("keeps the listing's where they wrote none, and all of it without a draft", () => {
+    const nameAlone = aClaimDraft({ description: null, website: null });
+    expect(withDraft(listing, nameAlone)).toEqual({ ...listing, displayName: "Meera Boutique" });
+    expect(withDraft(listing, null)).toBe(listing);
+  });
+});
 
 describe("valuesOf", () => {
   it("starts from the business, with empty text for what it lacks", () => {

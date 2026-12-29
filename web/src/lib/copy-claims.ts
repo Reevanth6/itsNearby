@@ -133,6 +133,12 @@ export const englishClaims = {
   "wp.claim.needDocument": "Add at least one document.",
   "wp.claim.needPhoto": "Add a photo of your shop front.",
   "wp.claim.submit": "Submit for review",
+  "wp.claim.draft.title": "Get your listing ready",
+  "wp.claim.draft.body":
+    "Customers go on seeing the listing as it is. What you write here is yours alone: once " +
+    "you're verified, you check it and publish it.",
+  "wp.claim.draft.keep": "Keep for later",
+  "wp.claim.draft.kept": "Kept on {date}",
   "wp.claim.notSubmitted": "Not submitted. Fix {count, plural, one {# item} other {# items}}:",
   "wp.claim.sent": "Sent",
   "wp.claim.withdrawn": "Claim withdrawn",
@@ -358,6 +364,11 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.needDocument": "ಕನಿಷ್ಠ ಒಂದು ದಾಖಲೆ ಸೇರಿಸಿ.",
   "wp.claim.needPhoto": "ನಿಮ್ಮ ಅಂಗಡಿಯ ಮುಂಭಾಗದ ಫೋಟೋ ಸೇರಿಸಿ.",
   "wp.claim.submit": "ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಿ",
+  // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "wp.claim.draft.title": englishClaims["wp.claim.draft.title"],
+  "wp.claim.draft.body": englishClaims["wp.claim.draft.body"],
+  "wp.claim.draft.keep": englishClaims["wp.claim.draft.keep"],
+  "wp.claim.draft.kept": englishClaims["wp.claim.draft.kept"],
   "wp.claim.notSubmitted": "ಸಲ್ಲಿಸಲಾಗಿಲ್ಲ. {count} ವಿಷಯಗಳನ್ನು ಸರಿಪಡಿಸಿ:",
   "wp.claim.sent": "ಕಳುಹಿಸಲಾಗಿದೆ",
   "wp.claim.withdrawn": "ಕ್ಲೇಮ್ ಹಿಂಪಡೆಯಲಾಗಿದೆ",

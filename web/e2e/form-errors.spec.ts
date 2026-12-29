@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { BUSINESS_ID, pastTheWidth } from "./catalog-kit";
-import { BRANCH, misplaced, signedInBrowser } from "./form-kit";
+import { BRANCH, CLAIM, misplaced, signedInBrowser } from "./form-kit";
 import { ScriptedApi } from "./scripted-api";
 import { expect, test, type Locator, type Page } from "./watched";
 
@@ -97,6 +97,21 @@ const FORMS: Form[] = [
     send: "Send report",
     says: ["Say what happened, in 10 to 500 characters."],
     correct: (form) => form.getByLabel("What happened?").fill("They took money and never came."),
+  },
+  {
+    name: "what a claimant prepares",
+    path: CLAIM,
+    within: "main form",
+    open: async (page) => {
+      await page.getByLabel("Business name").fill("L");
+      await page.getByLabel("Website (starts with https://)").fill("lakshmi.in");
+    },
+    send: "Keep for later",
+    says: ["Use at least 2 characters.", "Enter a web address that starts with https://"],
+    correct: async (form) => {
+      await form.getByLabel("Business name").fill("Lakshmi Stores");
+      await form.getByLabel("Website (starts with https://)").fill("https://lakshmi.in");
+    },
   },
   {
     name: "a new branch",

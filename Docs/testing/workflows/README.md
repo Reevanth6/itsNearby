@@ -14,7 +14,8 @@ Use it to:
 
 The pictures were taken on 28 December 2026, on a stack of its own with a new database: the web's with BUG-049's fix, the
 Android app's with those of BUG-047 and BUG-048. The web's forms and their messages were taken again on 29 December with
-BUG-050's fix. The app's show the product's earlier name, StepNear: PeekNear came later on the 28th (DEC-103).
+BUG-050's fix, and the business profile once more with ST-119's pages. The app's show the product's earlier name,
+StepNear: PeekNear came later on the 28th (DEC-103).
 
 ## The journeys
 
@@ -32,7 +33,7 @@ Run and read them in this order: each one uses what the one before left behind.
 | [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 35 |
 | [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 26 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
-| [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun. | 18 |
+| [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun. | 25 |
 | [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 33 |
 | [A-02](A-02-android-owner.md) | Android: an owner | Ravi (verified owner), Nisha (asked for more information), Farid (refused). | 16 |
 <!-- journeys:end -->
@@ -53,6 +54,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | Lakshmi | 99999 00024 | Owns **Green Nest PG**, a PG for women. Her claim is escalated to a platform admin |
 | Nisha | 99999 00025 | Owns **Nisha Tailors**. Her claim stays open for the Android app, and is withdrawn in W-11 |
 | Farid | 99999 00026 | Owns **Farid Mobile Care**. His claim stays refused for the Android app |
+| Suresh | 99999 00027 | Owns **Sagar Book Centre**, which was listed before he came. Claims it in W-11 and prepares what it should say |
 | Kavya | 99999 00031 | Staff: moderator |
 | Arjun | 99999 00032 | Staff: platform admin |
 | — | 99999 00041 | Someone who makes false claims: their account is locked in W-08 |
@@ -104,6 +106,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/en/b/green-nest-pg-{id}` | w07-32 |
 | `/en/b/green-nest-pg-{id}/o/double-sharing-room-with-food-{id}` | w07-33 |
 | `/en/b/meena-home-plumbing-{id}` | w07-30 |
+| `/en/b/sagar-book-centre-{id}` | w11-26 |
 | `/en/b/sri-balaji-electricals-{id}` | w06-04, w07-21, w07-22, w07-43, w07-50, w11-31 |
 | `/en/b/sri-balaji-electricals-{id}/o/havells-pacer-ceiling-fan-1200-mm-{id}` | w07-20 |
 | `/en/b/sri-balaji-electricals-{id}/o/havells-pacer-ceiling-fan-1200-mm-{id}/report` | w07-52, w07-53, w07-54 |
@@ -130,9 +133,9 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/provider/b/{id}/branches/{id}/standee` | w06-50, w06-51 |
 | `/provider/b/{id}/branches/{id}/status` | w06-12, w06-13, w06-14 |
 | `/provider/b/{id}/branches/new` | w04-10, w04-11, w04-12, w04-13, w04-14, w06-70, w06-90, w06-91 |
-| `/provider/b/{id}/profile` | w04-03, w06-60, w06-61, w06-62, w11-30 |
-| `/provider/claims/{id}` | w02-20, w02-21, w02-22, w02-23, w02-24, w02-25, w04-02, w04-40, w04-41, w04-42, w04-50, w04-51, w04-52, w11-20, w11-21 |
-| `/provider/onboarding` | w02-10, w02-11, w02-12, w02-13, w02-14, w02-15, w11-10 |
+| `/provider/b/{id}/profile` | w04-03, w06-60, w06-61, w06-62, w11-27, w11-28, w11-30 |
+| `/provider/claims/{id}` | w02-20, w02-21, w02-22, w02-23, w02-24, w02-25, w04-02, w04-40, w04-41, w04-42, w04-50, w04-51, w04-52, w11-20, w11-21, w11-23, w11-24, w11-25 |
+| `/provider/onboarding` | w02-10, w02-11, w02-12, w02-13, w02-14, w02-15, w11-10, w11-22 |
 <!-- screens:end -->
 
 ## Not walked yet
@@ -156,7 +159,8 @@ These exist in the product and have no step here. Test them by hand until a scri
 
 **Owner**
 
-- [ ] Claiming a listing that has no owner yet (needs imported listings, ST-083)
+- [ ] Claiming a listing that a real import made (ST-083): W-11 claims one that a small SQL file made
+- [ ] "Use the listing's own words" pressed; the words kept on two devices, and "Reload the latest"
 - [ ] A claim closed by time: never submitted for 90 days, or no reply for 14 ("Closed – we didn't hear from you in time")
 - [ ] A branch of the kind "Both"; a second branch; archiving a branch for good
 - [ ] A shop placed by its typed address: "confirm your shop location" on the overview and on the app's Today, and the location part it opens (a local stack's stand-in for the address lookup finds no whole address)

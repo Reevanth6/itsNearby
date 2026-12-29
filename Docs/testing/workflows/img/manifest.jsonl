@@ -65,7 +65,7 @@
 {"id":"w03-53-queue-after","person":"kavya","note":"The queue after four decisions","url":"/admin/verification","at":"2026-12-28T16:32:02.642Z"}
 {"id":"w04-01-overview-approved","person":"ravi","note":"Approved: verified, but customers can't find the business without a branch","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:32:11.459Z"}
 {"id":"w04-02-claim-approved","person":"ravi","note":"The claim after approval, with the reviewer's note","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:32:13.188Z"}
-{"id":"w04-03-business-profile","person":"ravi","note":"Business profile: name, description, website, categories, open or closed","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/profile","at":"2026-12-28T16:32:16.840Z"}
+{"id":"w04-03-business-profile","person":"ravi","note":"Business profile: name, description, website, categories, open or closed","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:01:22.580Z"}
 {"id":"w04-04-branches-none","person":"ravi","note":"Branches: none yet","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches","at":"2026-12-28T16:32:18.963Z"}
 {"id":"w04-10-branch-form","person":"ravi","note":"Add branch: name, how customers reach you, address, area, pincode, location","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:21.720Z"}
 {"id":"w04-11-branch-form-errors","person":"ravi","note":"Add branch with nothing filled in","url":"/provider/b/01a2beae-73d1-7238-9348-732def47e70b/branches/new","at":"2026-12-28T22:07:11.348Z"}
@@ -123,9 +123,9 @@
 {"id":"w06-42-offer-edit","person":"ravi","note":"The item's own page, opened at its price","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/catalog/01a2bd81-c5ff-719d-abb1-a811e240d312","at":"2026-12-28T16:35:59.308Z"}
 {"id":"w06-50-standee-a5","person":"ravi","note":"The QR standee, A5 for the counter","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/standee","at":"2026-12-28T16:36:03.997Z"}
 {"id":"w06-51-standee-a4","person":"ravi","note":"The QR standee, A4 for the wall","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/standee","at":"2026-12-28T16:36:06.410Z"}
-{"id":"w06-60-rename-waiting","person":"ravi","note":"A verified business's new name waits for staff","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/profile","at":"2026-12-28T16:36:11.390Z"}
-{"id":"w06-61-temporarily-closed","person":"ravi","note":"\"Temporarily closed\" chosen, before saving","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/profile","at":"2026-12-28T16:36:14.855Z"}
-{"id":"w06-62-permanently-closed-confirm","person":"ravi","note":"\"Permanently closed\" asks before it saves","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/profile","at":"2026-12-28T16:36:17.267Z"}
+{"id":"w06-60-rename-waiting","person":"ravi","note":"A verified business's new name waits for staff","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:04:37.906Z"}
+{"id":"w06-61-temporarily-closed","person":"ravi","note":"\"Temporarily closed\" chosen, before saving","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:04:41.222Z"}
+{"id":"w06-62-permanently-closed-confirm","person":"ravi","note":"\"Permanently closed\" asks before it saves","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:04:43.272Z"}
 {"id":"w06-70-service-branch-form","person":"meena","note":"A home-visit branch: the address is private, customers see the areas served","url":"/provider/b/01a2bd7c-92e2-70a3-b892-065ccd0c961b/branches/new","at":"2026-12-28T16:36:23.190Z"}
 {"id":"w06-71-service-branch-page","person":"meena","note":"The home-visit branch's page: areas served and the private address","url":"/provider/b/01a2bd7c-92e2-70a3-b892-065ccd0c961b/branches/01a2bd82-9cbc-7026-aa85-9a51654f90a6","at":"2026-12-28T16:36:27.936Z"}
 {"id":"w06-72-service-areas-saved","person":"meena","note":"Areas served: the locality and 8 km around it","url":"/provider/b/01a2bd7c-92e2-70a3-b892-065ccd0c961b/branches/01a2bd82-9cbc-7026-aa85-9a51654f90a6","at":"2026-12-28T16:36:34.207Z"}
@@ -234,7 +234,14 @@
 {"id":"w11-10-find-found","person":"divya","note":"The search finds a business that already has a verified owner","url":"/provider/onboarding","at":"2026-12-28T16:45:27.309Z"}
 {"id":"w11-20-withdraw-confirm","person":"nisha","note":"Withdraw claim asks first","url":"/provider/claims/01a2bd8a-6703-7c8a-a6c1-4cab268e1d65","at":"2026-12-28T16:45:31.360Z"}
 {"id":"w11-21-withdrawn","person":"nisha","note":"The claim withdrawn","url":"/provider/claims/01a2bd8a-6703-7c8a-a6c1-4cab268e1d65","at":"2026-12-28T16:45:35.176Z"}
-{"id":"w11-30-temporarily-closed-saved","person":"ravi","note":"Temporarily closed for a holiday, saved","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/profile","at":"2026-12-28T16:45:40.811Z"}
+{"id":"w11-22-find-claimable","person":"suresh","note":"The search finds a listing nobody owns yet: Claim this","url":"/provider/onboarding","at":"2026-12-29T08:13:12.367Z"}
+{"id":"w11-23-listing-ready-empty","person":"suresh","note":"Get your listing ready: the listing's own words","url":"/provider/claims/01a2c0dc-4c08-76e0-a403-05b54c7c322a","at":"2026-12-29T08:13:15.151Z"}
+{"id":"w11-24-listing-ready-kept","person":"suresh","note":"The words kept for later","url":"/provider/claims/01a2c0dc-4c08-76e0-a403-05b54c7c322a","at":"2026-12-29T08:13:18.167Z"}
+{"id":"w11-25-listing-ready-submitted","person":"suresh","note":"Submitted: the words can still be changed","url":"/provider/claims/01a2c0dc-4c08-76e0-a403-05b54c7c322a","at":"2026-12-29T08:13:23.284Z"}
+{"id":"w11-26-customers-see-the-listing","person":"guest","note":"Customers see the listing as it was","url":"/en/b/sagar-book-centre-00000001-01a2c000-0000-7000-8000-000000000002","at":"2026-12-29T08:13:25.817Z"}
+{"id":"w11-27-kept-words-offered","person":"suresh","note":"Approved: the kept words wait in the profile's form","url":"/provider/b/01a2c000-0000-7000-8000-000000000001/profile","at":"2026-12-29T08:13:32.817Z"}
+{"id":"w11-28-kept-words-saved","person":"suresh","note":"Saved: the words are the listing's now","url":"/provider/b/01a2c000-0000-7000-8000-000000000001/profile","at":"2026-12-29T08:13:35.265Z"}
+{"id":"w11-30-temporarily-closed-saved","person":"ravi","note":"Temporarily closed for a holiday, saved","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:13:40.949Z"}
 {"id":"w11-31-temporarily-closed-customer","person":"divya","note":"A temporarily closed shop for a customer","url":"/en/b/sri-balaji-electricals-c9eb18ed-01a2bf90-4ee9-7dd4-a930-b4faf93ccbbe","at":"2026-12-29T02:22:55.400Z"}
 {"id":"w11-40-hide-dialog","person":"ravi","note":"Hide from customers asks why","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:50:30.318Z"}
 {"id":"w11-41-branch-hidden","person":"ravi","note":"The branch hidden: what its page says now","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b","at":"2026-12-28T16:50:36.465Z"}

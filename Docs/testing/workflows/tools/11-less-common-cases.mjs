@@ -1,11 +1,13 @@
-// Journey W-11: what the main journeys don't reach (run after 10, on their data). The category pages search
-// engines land on, a shop's full list, claiming a business that is already listed and withdrawing the claim,
+// Journey W-11: what the main journeys don't reach (run after 10, on their data, and after
+// stack/listing-without-owner.sql). The category pages search engines land on, a shop's full list, claiming a
+// business that is already listed and withdrawing the claim, getting a listing ready while staff check the claim,
 // a shop that closes for a while or is hidden, a changed phone number that staff check, and a fraud report.
 import fs from "node:fs";
 import path from "node:path";
 import { PEOPLE, SHOPS } from "./cast.mjs";
-import { OUT, SITE, done, note, open, openAs, part, shot, signIn } from "./lib.mjs";
-import { staffPage } from "./staff.mjs";
+import { OUT, SITE, done, note, open, openAs, part, sampleFiles, shot, signIn } from "./lib.mjs";
+import { addProof } from "./owner.mjs";
+import { decide, openCase, staffPage } from "./staff.mjs";
 
 /** Where an earlier journey's step was taken, from the list of steps. */
 function addressOf(id) {
@@ -58,8 +60,74 @@ await part(3, nisha, async () => {
   await note(nisha, "w11-21");
 });
 
-const ravi = await openAs("ravi", PEOPLE.ravi.phone, "/provider");
 const arjun = await open("arjun");
+const suresh = await openAs("suresh", PEOPLE.suresh.phone, "/provider");
+await part(4, suresh, async () => {
+  // A shop that was listed before its owner came (stack/listing-without-owner.sql stands in for an import).
+  await suresh.goto(`${SITE}/provider/onboarding`);
+  await suresh.getByLabel("Business name").waitFor();
+  await suresh.getByLabel("Business name").fill("Sagar Book Centre");
+  await suresh.getByRole("button", { name: "Search", exact: true }).click();
+  await suresh.getByText("Is it one of these?").waitFor({ timeout: 15000 });
+  await shot(suresh, "w11-22-find-claimable", "The search finds a listing nobody owns yet: Claim this");
+  await suresh.getByRole("button", { name: "Claim Sagar Book Centre" }).click();
+  await suresh.getByRole("radio", { name: "I own this business" }).check();
+  await suresh.getByRole("button", { name: "Start verification" }).click();
+  await suresh.waitForURL(/\/provider\/claims\//, { timeout: 20000 });
+
+  // What he would like it to say, kept with his claim.
+  await suresh.getByRole("heading", { name: "Get your listing ready" }).waitFor();
+  await shot(suresh, "w11-23-listing-ready-empty", "Get your listing ready: the listing's own words", { maxScreens: 3.4 });
+  await note(suresh, "w11-23");
+  await suresh
+    .getByLabel("Description")
+    .fill("School books, second-hand books and stationery. We cover books while you wait.");
+  await suresh.getByRole("button", { name: "Keep for later" }).click();
+  await suresh.getByText(/^Kept on /).waitFor({ timeout: 15000 });
+  await shot(suresh, "w11-24-listing-ready-kept", "The words kept for later", { maxScreens: 3.4 });
+
+  const files = await sampleFiles(suresh);
+  await addProof(suresh, "Trade licence", files.licence, 1);
+  await addProof(suresh, /Photo of your shop front/, files.photo, 2);
+  await suresh.getByRole("button", { name: "Submit for review" }).click();
+  await suresh.getByText("Status: Submitted – waiting for review").waitFor({ timeout: 20000 });
+  await shot(suresh, "w11-25-listing-ready-submitted", "Submitted: the words can still be changed", { maxScreens: 3.4 });
+
+  // Customers go on seeing the listing's own words.
+  await guest.goto(`${SITE}/en/b/sagar-book-centre-00000001-01a2c000-0000-7000-8000-000000000002`);
+  await guest.getByRole("heading", { level: 1, name: "Sagar Book Centre" }).waitFor();
+  await guest.getByText("Books and stationery.", { exact: true }).first().waitFor();
+  await shot(guest, "w11-26-customers-see-the-listing", "Customers see the listing as it was", { maxScreens: 3 });
+});
+
+await part(5, arjun, async () => {
+  await openCase(arjun, "Sagar Book Centre");
+  await decide(arjun, "Approve", "Documents verified");
+  await arjun.getByRole("button", { name: "Record decision" }).click();
+  await arjun.getByText("The decision was saved.").waitFor({ timeout: 15000 });
+});
+
+await part(6, suresh, async () => {
+  // The worker makes him the owner a moment after the decision.
+  await suresh.goto(`${SITE}/provider`);
+  const profile = suresh.getByRole("link", { name: "Business profile" });
+  for (let attempt = 0; attempt < 10 && !(await profile.isVisible()); attempt++) {
+    await suresh.waitForTimeout(2000);
+    await suresh.reload({ waitUntil: "networkidle" });
+  }
+  await profile.click();
+  await suresh.getByRole("heading", { name: "You wrote this while we checked your claim" }).waitFor({ timeout: 15000 });
+  await shot(suresh, "w11-27-kept-words-offered", "Approved: the kept words wait in the profile's form", { maxScreens: 3 });
+  await note(suresh, "w11-27");
+  await suresh.getByRole("form", { name: "Business profile" }).getByRole("button", { name: "Save", exact: true }).click();
+  await suresh.getByText("Saved", { exact: true }).first().waitFor({ timeout: 15000 });
+  await suresh
+    .getByRole("heading", { name: "You wrote this while we checked your claim" })
+    .waitFor({ state: "detached", timeout: 15000 });
+  await shot(suresh, "w11-28-kept-words-saved", "Saved: the words are the listing's now", { maxScreens: 3 });
+});
+
+const ravi = await openAs("ravi", PEOPLE.ravi.phone, "/provider");
 let branch = "";
 
 /** Opens Ravi's branch page and returns its address. */
@@ -85,7 +153,7 @@ async function untilCustomersSee(page, address, text) {
   console.log(`  customers saw it after ${Math.round((Date.now() - started) / 1000)} s`);
 }
 
-await part(4, ravi, async () => {
+await part(7, ravi, async () => {
   // Closed for a while: the owner says why, and what a customer then sees.
   await ravi.goto(`${SITE}/provider`);
   await ravi.getByRole("heading", { name: "Overview" }).waitFor();
@@ -103,7 +171,7 @@ await part(4, ravi, async () => {
   await ravi.getByRole("status").filter({ hasText: "Saved" }).first().waitFor({ timeout: 15000 });
 });
 
-await part(5, ravi, async () => {
+await part(8, ravi, async () => {
   // Hidden from customers, and published again.
   branch = await openBranch();
   await ravi.getByRole("button", { name: "Hide from customers" }).click();
@@ -119,7 +187,7 @@ await part(5, ravi, async () => {
   await note(ravi, "w11-42");
 });
 
-await part(6, ravi, async () => {
+await part(9, ravi, async () => {
   // A new phone number on a published branch.
   branch ||= await openBranch();
   await ravi.goto(`${SITE}${branch}`);
@@ -131,7 +199,7 @@ await part(6, ravi, async () => {
   await shot(ravi, "w11-50-phone-changed", "A new phone number saved on a published branch", { maxScreens: 5 });
 });
 
-await part(7, divya, async () => {
+await part(10, divya, async () => {
   // A possible fraud goes straight to staff, not to the shop.
   await divya.goto(`${SITE}${addressOf("w07-31-rental-page")}`);
   await divya.getByRole("heading", { level: 1 }).waitFor();
@@ -149,7 +217,7 @@ await part(7, divya, async () => {
   await note(divya, "w11-61");
 });
 
-await part(8, arjun, async () => {
+await part(11, arjun, async () => {
   await staffPage(arjun, "/admin/reports");
   await arjun.getByRole("heading", { name: "Reports" }).waitFor();
   await shot(arjun, "w11-62-reports-needs-you", "Reports: a possible fraud needs staff at once");
@@ -164,7 +232,7 @@ await part(8, arjun, async () => {
 });
 
 // Last, as nobody goes on from these sign-ins.
-await part(9, ravi, async () => {
+await part(12, ravi, async () => {
   await ravi.goto(`${SITE}/provider`);
   await ravi.getByRole("heading", { name: "Overview" }).waitFor();
   await signOut(ravi);
@@ -172,7 +240,7 @@ await part(9, ravi, async () => {
   await shot(ravi, "w11-70-owner-signed-out", "An owner signed out: nothing of the business is left");
 });
 
-await part(10, arjun, async () => {
+await part(13, arjun, async () => {
   await staffPage(arjun, "/admin/grievances");
   await arjun.getByRole("heading", { name: "Grievances" }).waitFor();
   await signOut(arjun);

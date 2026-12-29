@@ -1,4 +1,4 @@
-import type { BranchSummary, MyBusiness, ProviderBusiness } from "@/lib/provider-api";
+import type { BranchSummary, ClaimDraft, MyBusiness, ProviderBusiness } from "@/lib/provider-api";
 
 // Test data for the provider dashboard (ST-053 slice b): an owner's verified, open business.
 
@@ -22,6 +22,18 @@ export function aBusiness(overrides: Partial<ProviderBusiness> = {}): ProviderBu
     roles: ["OWNER"],
     permissions: ["business.profile.edit", "branch.create"],
     version: 4,
+    ...overrides,
+  };
+}
+
+/** What the owner wrote while their claim was checked (DEC-105). */
+export function aClaimDraft(overrides: Partial<ClaimDraft> = {}): ClaimDraft {
+  return {
+    claimId: "claim-1",
+    displayName: "Meera Boutique",
+    description: "Blouses, alterations and pickup",
+    website: null,
+    keptAt: "2026-12-28T05:40:00Z",
     ...overrides,
   };
 }

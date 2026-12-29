@@ -7,6 +7,15 @@ import {
 } from "@/lib/auth";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 import { CONSENTS_FIRST, isConsentRequired } from "@/lib/missing-consents";
+import {
+  isCandidateList,
+  isCandidates,
+  isClaim,
+  isClaimList,
+  isCreatedBusiness,
+  isEvidence,
+  isListingDraft,
+} from "./claim-shapes";
 
 // The calls of onboarding and the claim page (ST-053 slice f; design §27.1, §28.1 A7, §30 item 3):
 // API-40.2, API-40.3, API-40.18 to API-40.23. Their refusals keep the API's code, and a create's
@@ -42,6 +51,19 @@ export type ClaimEvidence = {
   createdAt: string;
 };
 
+/** What a listing says that its claimant may prepare (API-40.21b, DEC-105). */
+export type ListingWords = {
+  displayName: string;
+  description: string | null;
+  website: string | null;
+};
+
+/**
+ * The claimant's private draft of the listing they claim. With nothing kept yet, the words that
+ * customers read, to start from, and neither `keptAt` nor `version`.
+ */
+export type ListingDraft = ListingWords & { keptAt?: string; version?: number };
+
 /** API-40.21 ClaimDto: never a file, a reviewer or another claimant. */
 export type Claim = {
   id: string;
@@ -62,6 +84,8 @@ export type Claim = {
   appealClosedReason: string | null;
   history: { status: string; at: string }[];
   createdAt: string;
+  /** There exactly while the claim takes a draft; the page works no rule out for itself. */
+  listingDraft?: ListingDraft;
 };
 
 /** API-40.21's item; `appealable` from the read's own rule (§33.1), false from the previous API. */
@@ -212,13 +236,42 @@ export function removeEvidence(
   evidenceId: string,
   guard: CallGuard,
 ): Promise<ClaimsOutcome<true>> {
+  // A repeat after a lost answer is 404: the file is gone either way (§28.1).
+  return remove(`${claimPath(claimId)}/evidence/${encodeURIComponent(evidenceId)}`, guard);
+}
+
+/**
+ * API-40.21b: keeps the draft whole, at the `version` read (null: none was kept). Kept on another
+ * device meanwhile, it is refused (412, or 428 for a first one).
+ */
+export function keepListingDraft(
+  claimId: string,
+  words: ListingWords,
+  version: number | null,
+  guard: CallGuard,
+): Promise<ClaimsOutcome<ListingDraft>> {
+  return attempt(async () => {
+    const headers = version === null ? undefined : { "If-Match": `"${version}"` };
+    const path = `${claimPath(claimId)}/listing-draft`;
+    const response = await sendWithSession(path, "PUT", words, headers, guard);
+    return shaped(await response.json(), isListingDraft);
+  });
+}
+
+/** API-40.21b: 204 whether or not one was kept; a claim that is gone took its draft along. */
+export function deleteListingDraft(
+  claimId: string,
+  guard: CallGuard,
+): Promise<ClaimsOutcome<true>> {
+  return remove(`${claimPath(claimId)}/listing-draft`, guard);
+}
+
+/** Only 204 and 404 count as removed; a 403 is a refusal (security S-49). */
+function remove(path: string, guard: CallGuard): Promise<ClaimsOutcome<true>> {
   return attempt(async () => {
     try {
-      const path = `${claimPath(claimId)}/evidence/${encodeURIComponent(evidenceId)}`;
       await sendWithSession(path, "DELETE", undefined, undefined, guard);
     } catch (error) {
-      // A repeat after a lost answer is 404: the file is gone either way (§28.1). Only 204 and
-      // 404 count as removed; a 403 is a refusal (security S-49).
       if (!(error instanceof ApiError && error.status === 404)) throw error;
     }
     return true as const;
@@ -241,6 +294,9 @@ export function claimsRefusalOf(error: unknown): ClaimsRefusal {
       return { status: "not-found" };
     case 409:
       return conflictOf(error);
+    case 412:
+    case 428:
+      return { status: "refused", code: error.code };
     case 413:
       return { status: "too-large" };
     case 415:
@@ -308,99 +364,4 @@ export function shaped<T>(body: unknown, isExpected: (value: unknown) => value i
 // Only the fields the page shows leave this file: never a score or a locality (U32).
 function candidateOf(candidate: DuplicateCandidate): DuplicateCandidate {
   return { businessId: candidate.businessId, name: candidate.name, claimable: candidate.claimable };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-const isText = (value: unknown): value is string => typeof value === "string";
-const isTextOrNull = (value: unknown): boolean => value === null || isText(value);
-const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
-const isListOf = (value: unknown, isItem: (item: unknown) => boolean): boolean =>
-  Array.isArray(value) && value.every(isItem);
-
-function hasTexts(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  return keys.every((key) => isText(value[key]));
-}
-
-function isCandidate(value: unknown): value is DuplicateCandidate {
-  return (
-    isObject(value) &&
-    hasTexts(value, ["businessId", "name"]) &&
-    typeof value.claimable === "boolean"
-  );
-}
-
-function isCandidates(value: unknown): value is DuplicateCandidate[] {
-  return isListOf(value, isCandidate);
-}
-
-function isCandidateList(value: unknown): value is { candidates: DuplicateCandidate[] } {
-  return isObject(value) && isCandidates(value.candidates);
-}
-
-function isCreatedBusiness(value: unknown): value is CreatedBusiness {
-  return isObject(value) && hasTexts(value, ["id", "displayName"]);
-}
-
-function isTarget(value: unknown): boolean {
-  return isObject(value) && hasTexts(value, ["businessId", "name"]);
-}
-
-function isEvidence(value: unknown): value is ClaimEvidence {
-  return (
-    isObject(value) &&
-    hasTexts(value, ["id", "evidenceType", "status", "createdAt"]) &&
-    typeof value.hasReference === "boolean"
-  );
-}
-
-function isRequirement(value: unknown): boolean {
-  return isObject(value) && isText(value.kind) && isTexts(value.anyOf);
-}
-
-function isHistoryItem(value: unknown): boolean {
-  return isObject(value) && hasTexts(value, ["status", "at"]);
-}
-
-function isSummary(value: unknown): value is ClaimSummary {
-  return (
-    isObject(value) &&
-    hasTexts(value, ["id", "status", "claimType", "createdAt"]) &&
-    isTarget(value.target) &&
-    (value.appealable === undefined || typeof value.appealable === "boolean")
-  );
-}
-
-function isClaimList(value: unknown): value is { items: ClaimSummary[] } {
-  return isObject(value) && isListOf(value.items, isSummary);
-}
-
-const OPTIONAL_CLAIM_TEXTS = [
-  "decisionReasonCode",
-  "decisionNote",
-  "infoRequested",
-  "respondBy",
-  "appealBy",
-  "appealClosedReason",
-] as const;
-
-function isClaim(value: unknown): value is Claim {
-  return (
-    isSummary(value) &&
-    isText((value as Record<string, unknown>).relationship) &&
-    isClaimDetail(value as Record<string, unknown>)
-  );
-}
-
-function isClaimDetail(value: Record<string, unknown>): boolean {
-  return (
-    isListOf(value.requiredEvidence, isRequirement) &&
-    isListOf(value.evidence, isEvidence) &&
-    isListOf(value.history, isHistoryItem) &&
-    OPTIONAL_CLAIM_TEXTS.every((key) => isTextOrNull(value[key])) &&
-    (value.submitBy === undefined || isTextOrNull(value.submitBy)) &&
-    typeof value.appealable === "boolean"
-  );
 }

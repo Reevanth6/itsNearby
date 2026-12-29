@@ -10,7 +10,13 @@ import { useCallGuard } from "../use-call-guard";
 // refusal kept for the form to explain, and an answer that comes back after the view went (a
 // sign-out, another person, another claim) dropped, so it never shows on the next person's page.
 
-export function useClaimAction(onActed: (next: Claim) => void) {
+const nothing = () => {};
+
+/** `onRefused` hears why it wasn't done once the form can be typed in again. */
+export function useClaimAction<T = Claim>(
+  onActed: (next: T) => void,
+  onRefused: (refusal: ClaimsRefusal) => void = nothing,
+) {
   const [isSending, setIsSending] = useState(false);
   const [refusal, setRefusal] = useState<ClaimsRefusal | null>(null);
   const isMounted = useRef(true);
@@ -25,9 +31,7 @@ export function useClaimAction(onActed: (next: Claim) => void) {
 
   const guard = useCallGuard();
   /** Sends once at a time; true when the action was done, so a sheet can close on that alone. */
-  const run = async (
-    call: (guard: CallGuard) => Promise<ClaimsOutcome<Claim>>,
-  ): Promise<boolean> => {
+  const run = async (call: (guard: CallGuard) => Promise<ClaimsOutcome<T>>): Promise<boolean> => {
     if (isRunning.current) return false;
     isRunning.current = true;
     setIsSending(true);
@@ -41,6 +45,7 @@ export function useClaimAction(onActed: (next: Claim) => void) {
       return true;
     }
     setRefusal(outcome);
+    onRefused(outcome);
     return false;
   };
   return { isSending, refusal, run, clear: () => setRefusal(null) };

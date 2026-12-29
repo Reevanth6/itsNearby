@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aBranch, aBusiness, aMyBusiness } from "@/components/provider/fixtures";
+import { aBranch, aBusiness, aClaimDraft, aMyBusiness } from "@/components/provider/fixtures";
 import { ApiError } from "@/lib/auth";
 import { CONSENTS_FIRST } from "./missing-consents";
 import {
@@ -69,6 +69,12 @@ describe("the reads", () => {
     expect(await readBusiness("b")).toEqual({ status: "found", value: aBusiness() });
   });
 
+  it("reads what the owner wrote while their claim was checked (DEC-105)", async () => {
+    const business = aBusiness({ claimDraft: aClaimDraft() });
+    auth.getWithSession.mockResolvedValueOnce(json(business));
+    expect(await readBusiness("b")).toEqual({ status: "found", value: business });
+  });
+
   it("reads the branches in the page's language", async () => {
     const branches = [
       aBranch(),
@@ -111,6 +117,19 @@ describe("the reads", () => {
     ["no published count", { ...aBusiness(), publishedBranchCount: undefined }],
     ["a missing status", { ...aBusiness(), managementStatus: undefined }],
     ["a pending name of null", { ...aBusiness(), pendingName: null }],
+    ["a claim's draft of null", { ...aBusiness(), claimDraft: null }],
+    [
+      "a claim's draft without its claim",
+      { ...aBusiness(), claimDraft: { ...aClaimDraft(), claimId: undefined } },
+    ],
+    [
+      "a numeric description in a claim's draft",
+      { ...aBusiness(), claimDraft: { ...aClaimDraft(), description: 1 } },
+    ],
+    [
+      "a numeric website in a claim's draft",
+      { ...aBusiness(), claimDraft: { ...aClaimDraft(), website: 1 } },
+    ],
     [
       "a pending name without a date",
       { ...aBusiness(), pendingName: { displayName: "M", displayNameKn: null } },

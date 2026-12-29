@@ -39,9 +39,11 @@ describe("useClaimAction", () => {
 
   it("keeps a refusal for the form, and clears it on the next try", async () => {
     const onActed = vi.fn();
-    const { result } = renderHook(() => useClaimAction(onActed));
+    const onRefused = vi.fn();
+    const { result } = renderHook(() => useClaimAction(onActed, onRefused));
     await act(async () => result.current.run(() => Promise.resolve({ status: "offline" })));
     expect(result.current.refusal).toEqual({ status: "offline" });
+    expect(onRefused).toHaveBeenCalledExactlyOnceWith({ status: "offline" });
     const answer = pending();
     await act(async () => void result.current.run(() => answer.promise));
     expect(result.current.refusal).toBeNull();

@@ -1,9 +1,9 @@
 title: W-11 · Less common cases
 file: W-11-less-common-cases
-who: A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun.
-before: W-10 and the Android journeys: this journey withdraws the claim the app's A-02 needs, so it runs last.
+who: A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun.
+before: W-10 and the Android journeys: this journey withdraws the claim the app's A-02 needs, so it runs last. A listing without an owner, from `tools/stack/listing-without-owner.sql`: it stands in for an import (ST-083).
 script: 11-less-common-cases.mjs
-about: What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
+about: What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a listing that was there before its owner came, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
 
 == Pages a search engine lands on
 w11-01-category-page | Open `/en/c/plumbing`. | "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. Under them "Good to know": four questions, the first two answered, the others open with a tap. | UX-60
@@ -16,6 +16,15 @@ w11-10-find-found | As Divya, press "For businesses", "Create or claim your busi
 == Withdrawing a claim
 w11-20-withdraw-confirm | As Nisha, open the claim and press "Withdraw claim". | "Withdraw your claim for Nisha Tailors? We'll stop reviewing it. Your business stays as it is, and you can start a new claim later." |
 w11-21-withdrawn | Press Withdraw. | "Status: Withdrawn by you". |
+
+== A listing that was there before its owner came
+w11-22-find-claimable | As Suresh, press "For businesses", "Create or claim your business", type `Sagar Book Centre`, press Search. | "Is it one of these?" with "Claim this" beside the listing. |
+w11-23-listing-ready-empty | Press "Claim this", choose "I own this business", press "Start verification". | The claim's page. Under Submit: "Get your listing ready", with the listing's own name and description to start from. |
+w11-24-listing-ready-kept | Write a new description and press "Keep for later". | "Kept on" with the date and time. It goes away as soon as you type again. |
+w11-25-listing-ready-submitted | Add a document and a photo of the shop front, press "Submit for review". | "Status: Submitted – waiting for review". What he wrote is still there and can still be changed. |
+w11-26-customers-see-the-listing | As a guest, open the shop's page. | The listing as it was: "Books and stationery." and "This business isn't currently managed on PeekNear." |
+w11-27-kept-words-offered | Arjun approves the claim. As Suresh, press "Business profile". | "You wrote this while we checked your claim": his words stand in the form below. "Use the listing's own words" would throw them away. |
+w11-28-kept-words-saved | Press Save. | "Saved", and the card above the form is gone: customers see his description from now on. |
 
 == Closed for a while, and hidden
 w11-30-temporarily-closed-saved | As Ravi, press "Business profile", choose "Temporarily closed", reason "Holiday", press "Save business status". | Saved: the button goes pale. |
