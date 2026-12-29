@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 11 | 0 | 37 |
+| S3 minor | 11 | 0 | 38 |
 | S4 cosmetic | 10 | 0 | 10 |
 
 ## Lifecycle
@@ -67,6 +67,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | ST-010, ST-081 | `fix/bug-080-sign-out` (merged) | `IntegrationTests/SessionRaceTests` | 2026-12-30 (tester, API and web of main 9e23e5df on a stack of its own, and the same checks on f8c08d35, before the fix: one device, all devices and another device signed out as it renewed are out, where each stayed in before; in 60 races with nothing held none stayed in, before all 60; two browsers, 10 times of 10; the other devices stay; a deletion beside a renewal goes through, before it deadlocked) |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-29 (tester, main cbf389f6 with ST-120's branch on a stack of its own, at 1280 and 390 px: "For businesses" opens the page with the free tier's and the ranking's words; "List your business" asks to sign in over the page and goes on to the first step; a signed-in person goes to their business; the address without a language leads to it. English only, as offered) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
 | BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | ST-114, ST-066 | `st-119-s4b-home-android` (merged) | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: a room whose stored deposit is "1,000,000,000,000,000,000,000" opens and shows it as stored, with no error in the log; the same on the web. An owner can't type it any more: the form takes a number that long for a phone number, so it was put in the database) |
@@ -143,6 +144,23 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-080: A sign-out can miss a device that is renewing its session
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010, ST-081
+
+- **IDs violated:** ID-X1, DB-01.2, API-10.5; CS-46 (two requests at once)
+- **Role / client:** anyone signed in; the API, so every client
+- **Steps:** 1. A device renews its session. 2. At that moment the person signs it out, or all their devices.
+- **Expected:** The device is signed out.
+- **Actual:** The sign-out ended the session it saw and missed the one the renewal was adding, so the device stayed signed in. The same for
+  one device ended from the list, and when a used renewal token came back. Without any timing: a sign-out with the access token from
+  before the last renewal left that device's session live, and "all devices" answered 401.
+- **Cause:** a renewal and a sign-out locked no row in common that covers a session still being added, and a sign-out looked for the
+  token's own session, not for the device's.
+- **Fix:** both take the user's row first, so they come one after the other, and a device is its whole refresh family. This is also the
+  order in which a deletion takes them, so it no longer deadlocks with a renewal.
+- **Found:** 2026-12-29. The first design of ST-081 had this fix (its finding S-1); the design that was built instead left it out.
 
 ### BUG-079: "It has no shop location", said to someone who has no shop
 

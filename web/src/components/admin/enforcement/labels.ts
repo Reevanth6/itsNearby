@@ -28,6 +28,7 @@ export const REASON_LABELS: Readonly<Record<string, string>> = {
   ACCOUNT_COMPROMISED: "Someone else is using the account",
   RESOLVED: "The problem is solved",
   MISTAKE: "It was a mistake",
+  OWNER_CONFIRMED: "The owner has shown it is their account",
   OTHER: "Other",
 };
 
@@ -41,6 +42,22 @@ const AGAINST = [
   "OTHER",
 ] as const;
 const LIFTING = ["RESOLVED", "MISTAKE", "OTHER"] as const;
+
+export const ACCOUNT_COMPROMISED = "ACCOUNT_COMPROMISED";
+export const OWNER_CONFIRMED = "OWNER_CONFIRMED";
+
+/** The API's own rule (ST-122, DEC-109), so staff aren't offered a reason it refuses. */
+const OPENS_A_STOLEN_ACCOUNT = [OWNER_CONFIRMED, "MISTAKE"] as const;
+
+export const MIN_PROOFS = 2;
+
+/** What shows whose an account is; a code or a call to its number shows nothing. */
+export const PROOF_LABELS = {
+  OPERATOR_CONFIRMED:
+    "The phone company confirmed in writing that the number is back with its owner",
+  KNOWN_CONTACT: "They answered on a contact we had before the lock, other than this number",
+  CLAIM_EVIDENCE: "They showed the papers their business was approved on, and the names match",
+} as const;
 
 export const STATUS_LABELS: Readonly<Record<string, string>> = {
   ACTIVE: "Active",
@@ -179,7 +196,10 @@ const ACTIONS: Readonly<Record<ActionKey, ActionCopy>> = {
 };
 
 export function actionCopy(change: EnforcementChange): ActionCopy {
-  return ACTIONS[`${change.kind}.${change.action}` as ActionKey];
+  const copy = ACTIONS[`${change.kind}.${change.action}` as ActionKey];
+  return change.action === "unlock" && change.lockReason === ACCOUNT_COMPROMISED
+    ? { ...copy, reasons: OPENS_A_STOLEN_ACCOUNT }
+    : copy;
 }
 
 export const FORM_COPY = {
@@ -189,6 +209,11 @@ export const FORM_COPY = {
   note: "Note for other staff (required)",
   noteHint: "Say why, for whoever looks at this next. Kept for 3 years: no names or phone numbers.",
   shortNote: "Say why, in at least 10 characters.",
+  proofs: "What shows that it is their account? Choose at least two.",
+  proofsHint:
+    "Whoever holds the number can sign in once you unlock. A thief may hold it now, so a code or " +
+    "a call to it proves nothing. Never keep a copy of a document.",
+  fewProofs: "Choose at least two. With fewer, the account stays locked.",
   code: "Code from your authenticator app",
   codeHint: "Each change needs a new code. If you just used one, wait for the next.",
   noCode: "Enter the 6 digits your authenticator app shows now.",
@@ -274,6 +299,9 @@ export const REFUSAL_TEXT: Readonly<Record<EnforcementRefusal, string>> = {
   "code-locked":
     "Too many wrong codes. Wait 15 minutes, or ask another admin to make this change now.",
   "code-again": "That confirmation ran out. Enter a new code.",
+  "proofs-required":
+    "Someone else was using this account. Reload the page, then unlock it with two proofs of its " +
+    "owner, or as a mistake.",
   "rate-limited": "That's the most searches you can make in an hour. Try again later.",
   unavailable: "The service isn't answering. Try again in a moment.",
 };
@@ -281,4 +309,5 @@ export const REFUSAL_TEXT: Readonly<Record<EnforcementRefusal, string>> = {
 export const RETRY_LABELS: Readonly<Partial<Record<EnforcementRefusal, string>>> = {
   unavailable: "Try again",
   changed: "Reload",
+  "proofs-required": "Reload",
 };

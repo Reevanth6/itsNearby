@@ -262,6 +262,39 @@ test("an admin finds a person, with the number in no address", async ({ context 
   );
 });
 
+// ST-122, DEC-109: a thief who holds the number passes a code or a call: neither opens it.
+test("an account someone else was using opens with two proofs of its owner", async ({
+  context,
+}) => {
+  const api = await asAdmin(context);
+  const lock = { reasonCode: "ACCOUNT_COMPROMISED", note: NOTE, at: "2026-12-23T06:00:00Z" };
+  api
+    .on(`GET /v1/admin/users/${PERSON_ID}`, ok({ ...person, status: "LOCKED", lock }))
+    .on(`POST /v1/admin/users/${PERSON_ID}/unlock`, ok({ id: PERSON_ID, status: "ACTIVE" }));
+  const page = await context.newPage();
+  await page.goto(`/admin/users/${PERSON_ID}`);
+  await page.getByRole("button", { name: "Unlock this account" }).click();
+  await page.getByLabel("Reason").selectOption("OWNER_CONFIRMED");
+  await page.getByLabel("Note for other staff (required)").fill("The phone company wrote back.");
+  await page.getByLabel("Code from your authenticator app").fill("123456");
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(page.getByText("Choose at least two. With fewer")).toBeVisible();
+  await expectSound(page);
+
+  await page.getByRole("checkbox", { name: /phone company/ }).check();
+  await page.getByRole("checkbox", { name: /papers their business/ }).check();
+  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "The account is unlocked." }),
+  ).toBeFocused();
+  const [sent] = api.callsTo("POST", `/v1/admin/users/${PERSON_ID}/unlock`);
+  expect(sent.body).toEqual({
+    reasonCode: "OWNER_CONFIRMED",
+    note: "The phone company wrote back.",
+    proofs: ["OPERATOR_CONFIRMED", "CLAIM_EVIDENCE"],
+  });
+});
+
 test("the owner of a suspended business reads their pages and can change nothing", async ({
   context,
 }) => {

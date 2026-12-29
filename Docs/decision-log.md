@@ -2,8 +2,25 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-109 A stolen account is unlocked on two proofs of its owner; two more limits on staff wait   (2026-12-29)
+Status: APPROVED (by owner): items 1 and 3. PROVISIONAL (developer; the owner to confirm with the PR): item 2.
+Question: ST-081 was designed twice on 2026-12-23. The design that wasn't built had three safeguards that the owner had agreed to, and the
+built one (DEC-076) doesn't have them. Which are built, and when?
+Decision:
+1. **Before the launch (ST-122): an account locked because someone else was using it opens only on two of three proofs:** the phone
+   company's written confirmation that the number is back with its owner; an answer on a contact we had before the lock, other than
+   that number; the papers its claim was approved on. Never on a code or a call to the number: after a SIM swap a thief passes both.
+2. "It was a mistake" still opens it without proofs, for a wrong lock. The proofs are recorded as codes, never a document or a copy.
+3. **Later, with the rest of ST-081:** an appeal decided by a different admin than the one who acted, and at most 10 suspensions and
+   locks a day for each admin, with alerts. The pilot has one or two admins.
+Rationale / citations: owner, 2026-12-23: "Agree to all", on the first design; and 2026-12-29: "Agree to all", on building the proofs before
+the launch and leaving the other two. OPS-01.3, API-90.15, DEC-076.
+Affects: ST-122, ST-081; API-90.15 (`proofs`, `OWNER_CONFIRMED`, 409 `proofs_required`) for ST-086; the runbook `account-unlock.md`.
+Revisit when: a third admin joins, a stolen account's owner can't bring two proofs, or an account locked for this opens as a mistake.
+
 ## DEC-108 Who may send a photo of their tools in place of the shop front   (2026-12-29)
-Status: PROVISIONAL (by developer, ST-120; the owner confirms it with the pull request)
+Status: PROVISIONAL (by developer, ST-120). The owner gave the word to merge on 2026-12-29 and was told the rule that evening;
+it isn't confirmed in words yet.
 Question: DEC-106 lets someone who works from home send a photo of their tools, or of them at work. Who exactly may, and how do we know?
 Most new businesses have no address yet when they are claimed.
 Decision:
@@ -25,8 +42,8 @@ ST-120.
 Revisit when: OD-09 settles the list of evidence, or businesses approved with a work photo turn out to have shops nobody has seen.
 
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
-Status: APPROVED (by owner, 2026-12-29): items 3 and 4 with the drawings ("Yes to all"); items 5 to 7, which came from the design's
-review, with the drawing of "Stop showing it" ("Yes to all 3").
+Status: APPROVED (by owner, 2026-12-29): items 1 and 2 as asked for; items 3 and 4 with the drawings ("Yes to all"); items 5 to 7, which
+came from the design's review, with the drawing of "Stop showing it" ("Yes to all 3").
 Question: A business's website is asked for and kept, but no customer sees it (left open by DEC-105). Show it, or stop asking?
 Decision:
 1. **A "Website" button stands beside Call and Directions.** A guest is asked to sign in first, as for Call (ADR-12).
@@ -81,7 +98,8 @@ Revisit when: owners ask for more fields, or the lawyer answers on L-07.
 Whether customers see a business's website, left open here, is answered by DEC-107.
 
 ## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
-Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 and 4.
+Status: APPROVED (by owner): items 1 and 2 on 2026-12-28, item 4 on 2026-12-29 ("yes"), and item 3 on 2026-12-29 for now ("agree for
+now").
 Question: ST-119 (DEC-102) needs new screens, and 01 §3.6 lets "open high-severity reports" lower a listing. How do they look, and how is
 a false report kept from sinking a rival?
 Decision:

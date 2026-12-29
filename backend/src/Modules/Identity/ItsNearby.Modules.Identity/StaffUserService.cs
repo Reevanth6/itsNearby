@@ -65,10 +65,10 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
         CancellationToken ct) => ChangeAsync(admin, new AccountChange(userId, AccountMove.Unlock, request), ct);
 
     /// <summary>
-    /// The user row is held <c>FOR NO KEY UPDATE</c>, then the sessions: a refresh holds its session and needs only
-    /// <c>KEY SHARE</c> on the user, so the two can't deadlock (CS-45). The sessions are ended in a later statement
-    /// than the lock, so a sign-in that came first is seen. No version is asked, on unlock too: signing in raises it
-    /// even for a locked account, so the person could keep an admin at 412 (D-4).
+    /// The user row is held <c>FOR NO KEY UPDATE</c>, then the sessions, in the order a refresh takes them, so the
+    /// two can't deadlock (CS-45) and a refresh that waited finds the account locked (BUG-080). The sessions are
+    /// ended in a later statement than the lock, so a sign-in that came first is seen. No version is asked, on unlock
+    /// too: signing in raises it even for a locked account, so the person could keep an admin at 412 (D-4).
     /// </summary>
     private async Task<Outcome<UserStatusDto>> ChangeAsync(EnforcingAdmin admin, AccountChange change,
         CancellationToken ct)
@@ -88,6 +88,10 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
         if (await reader.IsTiedAsync(scope, admin.UserId, change.UserId, ct))
             return Outcome<UserStatusDto>.Fail(IdentityErrors.UserConflictOfInterest);
         if (status != change.Move.From) return Outcome<UserStatusDto>.Fail(change.Move.WrongState);
+        // The user row is held, so the lock this reads is the one being opened.
+        if (change.Move == AccountMove.Unlock && !EnforcementRules.Opens(
+                await reader.LockReasonAsync(scope, change.UserId, ct), change.Request.ReasonCode))
+            return Outcome<UserStatusDto>.Fail(IdentityErrors.OwnershipProofsRequired);
         await writer.MoveAsync(scope, admin.UserId, change, ct);
         // A claim approved just before the lock left the business with no owner (design §6): the unlock mends it. The
         // user row is held, so the grant's own consumer comes wholly before or after this.
@@ -106,7 +110,7 @@ public sealed record AccountMove(string From, string To, IReadOnlySet<string> Re
         EnforcementRules.SuspendReasons, AuditActions.UserLocked, IdentityErrors.UserNotActive);
 
     public static readonly AccountMove Unlock = new(UserStatus.Locked, UserStatus.Active,
-        EnforcementRules.ReinstateReasons, AuditActions.UserUnlocked, IdentityErrors.UserNotLocked);
+        EnforcementRules.UnlockReasons, AuditActions.UserUnlocked, IdentityErrors.UserNotLocked);
 }
 
 public sealed record AccountChange(Guid UserId, AccountMove Move, EnforcementRequest Request);

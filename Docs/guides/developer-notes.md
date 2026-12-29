@@ -1418,6 +1418,12 @@ Remove a story's section once its items are done.
 - **The logo and the icons are made from the web's files** by `Docs/marketing/brand/render-icons.cjs`; run it again when the
   logo changes.
 
+### ST-122 a stolen account opens only for its owner (`st-122-owner-proofs`, 2026-12-29, DEC-109)
+
+- **The reason of the latest lock decides** (`EnforcementRules.Opens`), read from the audit log under the user's row lock. A new lock reason
+  opens for any unlock reason until it is named there; the console's `OPENS_A_STOLEN_ACCOUNT` mirrors the rule.
+- **The proofs are codes in the audit row's diff.** A new diff property is added to `AuditDiff.AllowedProperties` first.
+
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 
 ### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)
@@ -1453,8 +1459,10 @@ Remove a story's section once its items are done.
 - **The console's form keeps its code's grant and key after a lost answer** (`useEnforcement`), so "Try again" replays the change:
   the code is spent, and a new one would only fail.
 - **The scripted API of the e2e answers 401 to what a test didn't script,** which signs the page out: script each read.
-- **Follow-up:** `DeletionProcessing` takes the user row `FOR UPDATE` and then deletes sessions, while a refresh holds the
-  session and needs the user row for its foreign key: they can deadlock. `FOR NO KEY UPDATE` avoids it.
+- **Whatever adds or ends a user's sessions takes the user's row first** (`UserAccounts.LockAsync`), then the sessions (BUG-080,
+  2026-12-29): a refresh, every sign-out, a lock, an unlock and a deletion. Otherwise an `UPDATE` of the live sessions misses the
+  one a refresh is adding. A device is its refresh family: the caller's own session may have been renewed a moment ago.
+  `SessionRaceTests` hold a row with `RowGate`, which other race tests may use.
 
 ### ST-094 real sign-in codes (slice 1 on `st-094-otp-sender`, 2026-12-23)
 

@@ -37,6 +37,15 @@ public sealed class UserAccounts(IIdGenerator ids, IClock clock, OutboxWriter ou
             transaction, cancellationToken: ct));
 
     /// <summary>
+    /// Holds the user's row until the transaction ends: whatever adds or ends sessions beside others takes it before
+    /// the sessions' rows (BUG-080, CS-45). <c>NO KEY</c>, so rows that only refer to the user can still be added.
+    /// </summary>
+    public static Task LockAsync(DbScope scope, Guid userId, CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition(
+            "SELECT 1 FROM identity.users WHERE id = @userId FOR NO KEY UPDATE", new { userId }, scope.Transaction,
+            cancellationToken: ct));
+
+    /// <summary>
     /// MeDto (API-10.7): the user's active role assignments (03 §3.1). Staff roles come from the ops grant until
     /// invitations (DEC-020, ST-102); business roles arrive with provider claims (ST-050), and only those give
     /// provider access (ARC-07.7: the mode switch).

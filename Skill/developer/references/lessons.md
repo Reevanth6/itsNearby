@@ -1996,3 +1996,10 @@ developer got wrong, and the check that would have caught it.
 - **A refusal because the record changed says so by its code, and the choice it refused is dropped.** Check: for each new refusal, follow what the web
   and the app do with its code when the page was opened before the change; a test makes the change while the form is open. *(UX review of ST-120,
   2026-12-29, UX-7 and UX-8, security review S-8: a 400 told people to try again, and the kind no longer offered stayed chosen)*
+- **An `UPDATE` of "all the live rows" misses the row that another transaction is adding.** Check: for each statement that ends, counts or
+  limits all the rows of an owner, name the request that adds one, and see both lock the owner's row first; a race test holds a row
+  until both wait. Then go through every endpoint that asks the same thing first. *(BUG-080, 2026-12-29: a sign-out missed the
+  session a renewal was adding; the architect hook found the third endpoint, which still looked for the token's own session)*
+- **When one design replaces another, each finding of the old one's reviews is taken, answered or filed.** Check: before the old one is
+  dropped, list its findings beside the new design, each with where it went. *(ST-081, 2026-12-29: the first design's fix for BUG-080
+  and three staff safeguards stayed on one laptop for six days)*
