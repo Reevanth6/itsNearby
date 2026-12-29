@@ -202,12 +202,14 @@ Every commit that touches code is reviewed again (`.githooks/pre-commit`), so ea
 
 ## Working order (owner rule, 2026-11-28)
 
-1. Take the **first `TODO` story** in the backlog (in order) and set it `IN_PROGRESS`.
+1. Take the **first `TODO` or `PAUSED` story** in the backlog (in order) whose next part can be built now, and set it
+   `IN_PROGRESS`. `IN_PROGRESS` means a session is on it: when you leave a story unfinished, set it `PAUSED`, or `BLOCKED` when it
+   waits for an account, a provider, the lawyer or the owner, and say in its row what is next (owner, 2026-12-29).
 2. Create branch `st-<nnn>-<slug>` from `main`.
 3. Build it to the Definition of Done.
 4. **The story's final PR moves its row to `IN_TEST`** (owner, 2026-12-25), in the same commit as its last code, when no
    development is left and nothing blocks it. A story with a slice, a platform or a decision still to come stays
-   `IN_PROGRESS` (or `BLOCKED`, with the reason), and its row says what is left.
+   `IN_PROGRESS` while you go on with it (else `PAUSED`, or `BLOCKED` with the reason), and its row says what is left.
 5. Open a PR; CI must be green.
 6. Merge, and move to the next story: no later commit is needed for the last one's state.
 
