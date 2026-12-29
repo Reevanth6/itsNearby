@@ -1,4 +1,4 @@
-import { getWithSession, getSession, sendWithSession } from "@/lib/auth";
+import { ApiError, getWithSession, getSession, sendWithSession } from "@/lib/auth";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 
 // Recent searches (ENG-02, DEC-020, SCR-MC-03/04). A guest's stay on this device, in versioned
@@ -15,10 +15,15 @@ const STORAGE_KEY = "itsnearby.recentSearches";
 const STORAGE_VERSION = 1;
 const HISTORY_PATH = "/v1/me/search-history";
 
-export type RecentSearch = { text: string; searchedAt: string };
+export type RecentSearch = {
+  text: string;
+  searchedAt: string;
+  /** The account's entry; a guest's has none, as the device keeps one per text. */
+  id?: string;
+};
 
 /** An item of API-30.7's answer, as far as the recents read it. */
-type HistoryItem = { queryText: string; searchedAt: string };
+type HistoryItem = { id: string; queryText: string; searchedAt: string };
 
 /** A guest's recent searches, newest first; none when storage is blocked or holds anything else. */
 export function guestRecentSearches(): RecentSearch[] {
@@ -45,14 +50,7 @@ export function guestRecentSearches(): RecentSearch[] {
 export function rememberGuestSearch(text: string, now: Date = new Date()): void {
   const searched = singleSpaced(text);
   if (searched === "") return;
-  const others = guestRecentSearches().filter(
-    (recent) => recent.text.toLocaleLowerCase() !== searched.toLocaleLowerCase(),
-  );
-  const items = [{ text: searched, searchedAt: now.toISOString() }, ...others].slice(
-    0,
-    MAX_GUEST_RECENT_SEARCHES,
-  );
-  write(JSON.stringify({ version: STORAGE_VERSION, items }));
+  keep([{ text: searched, searchedAt: now.toISOString() }, ...guestSearchesBut(searched)]);
 }
 
 export function clearGuestRecentSearches(): void {
@@ -83,7 +81,7 @@ export async function recentSearches(): Promise<RecentSearch[]> {
     reportUnreadable("search");
     return [];
   }
-  return body.items.map((item) => ({ text: item.queryText, searchedAt: item.searchedAt }));
+  return body.items.map(({ id, queryText, searchedAt }) => ({ id, text: queryText, searchedAt }));
 }
 
 /** Clears the account's history when signed in (API-30.7 DELETE), else this device's. */
@@ -93,6 +91,25 @@ export async function clearRecentSearches(): Promise<void> {
     return;
   }
   await sendWithSession(HISTORY_PATH, "DELETE");
+}
+
+/**
+ * Removes one (SCR-MC-03): the account's entry (API-30.7 DELETE), else this device's. An entry the
+ * account no longer has was removed elsewhere, which is what was asked for.
+ */
+export async function removeRecentSearch({ id, text }: RecentSearch): Promise<void> {
+  if (id === undefined) return keep(guestSearchesBut(text));
+  try {
+    await sendWithSession(`${HISTORY_PATH}/${id}`, "DELETE");
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error;
+  }
+}
+
+/** This device's, read again, without this text whatever its case. */
+function guestSearchesBut(text: string): RecentSearch[] {
+  const folded = text.toLocaleLowerCase();
+  return guestRecentSearches().filter((recent) => recent.text.toLocaleLowerCase() !== folded);
 }
 
 export function singleSpaced(text: string): string {
@@ -125,14 +142,16 @@ function isHistoryItem(value: unknown): value is HistoryItem {
   return (
     typeof item === "object" &&
     item !== null &&
+    typeof item.id === "string" &&
     typeof item.queryText === "string" &&
     typeof item.searchedAt === "string"
   );
 }
 
-function write(value: string): void {
+function keep(searches: readonly RecentSearch[]): void {
+  const items = searches.slice(0, MAX_GUEST_RECENT_SEARCHES);
   try {
-    localStorage.setItem(STORAGE_KEY, value);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, items }));
   } catch (error) {
     console.warn("Recent searches could not be kept on this device", error);
   }

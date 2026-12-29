@@ -23,17 +23,17 @@ Run and read them in this order: each one uses what the one before left behind.
 <!-- journeys:start -->
 | Journey | What it covers | Who | Steps |
 |---|---|---|---|
-| [W-01](W-01-visitor-first-look.md) | A visitor's first look | A visitor, not signed in. No account is needed. | 18 |
+| [W-01](W-01-visitor-first-look.md) | A visitor's first look | A visitor, not signed in. No account is needed. | 20 |
 | [W-02](W-02-owner-lists-a-business.md) | An owner lists a business | Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi. | 21 |
 | [W-03](W-03-staff-verify-claims.md) | Staff verify the claims | Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands. | 26 |
 | [W-04](W-04-owners-after-the-decision.md) | Owners after the decision | Ravi (approved), Meena (asked for more), Imran (refused). | 21 |
 | [W-05](W-05-staff-follow-up.md) | Staff follow up | Kavya (moderator) and Arjun (platform admin, mobile 99999 00032). | 15 |
 | [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 49 |
-| [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 34 |
+| [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 35 |
 | [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 26 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
 | [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun. | 18 |
-| [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 29 |
+| [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 33 |
 | [A-02](A-02-android-owner.md) | Android: an owner | Ravi (verified owner), Nisha (asked for more information), Farid (refused). | 16 |
 <!-- journeys:end -->
 
@@ -96,7 +96,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/admin/verification` | w03-02, w03-03, w03-04, w03-10, w03-11, w03-53, w05-20, w05-44 |
 | `/admin/verification/{id}` | w03-20, w03-21, w03-22, w03-23, w03-24, w03-25, w03-30, w03-31, w03-40, w03-41, w03-50, w03-51, w03-52, w05-10, w05-11, w05-21, w05-30, w05-31, w05-40, w05-41, w05-42, w05-43 |
 | `/admin/zero-results` | w08-08 |
-| `/en` | w01-01, w01-02, w01-03, w01-04, w01-08, w07-01, w07-02, w07-60, w07-70 |
+| `/en` | w01-01, w01-02, w01-03, w01-04, w01-08, w01-19, w01-20, w07-01, w07-02, w07-07, w07-60, w07-70 |
 | `/en/account` | w07-61, w07-62, w07-63, w09-50, w09-51, w09-52 |
 | `/en/account/deleted` | w09-53 |
 | `/en/b/city-bike-rentals-{id}` | w07-31, w09-11 |
@@ -159,6 +159,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] Claiming a listing that has no owner yet (needs imported listings, ST-083)
 - [ ] A claim closed by time: never submitted for 90 days, or no reply for 14 ("Closed – we didn't hear from you in time")
 - [ ] A branch of the kind "Both"; a second branch; archiving a branch for good
+- [ ] A shop placed by its typed address: "confirm your shop location" on the overview and on the app's Today, and the location part it opens (a local stack's stand-in for the address lookup finds no whole address)
 - [ ] Service hours beside opening hours; special hours that aren't "Closed"
 - [ ] A price "per hour" and "Price on enquiry"; pausing and deleting an item; "Still correct"
 - [ ] Marking the business permanently closed (the question is pictured, the answer isn't)

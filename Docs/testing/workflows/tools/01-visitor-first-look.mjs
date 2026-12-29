@@ -1,6 +1,6 @@
 // Journey W-01: a first-time visitor on a platform with no shops yet (run first, on an empty database).
 // Home, choosing an area, categories, an empty search, the legal pages, a grievance, and a wrong address.
-import { SITE, done, note, open, shot, steps } from "./lib.mjs";
+import { HOSUR, SITE, done, note, open, shot, steps } from "./lib.mjs";
 
 const page = await open("visitor", { fresh: true, geolocation: null });
 
@@ -90,6 +90,21 @@ await steps(page, async () => {
   // 8. The business side, before signing in.
   await page.goto(`${SITE}/provider`);
   await shot(page, "w01-18-for-businesses", "\"For businesses\" as a visitor");
+});
+
+// 9. Someone in Hosur, a town outside Bengaluru.
+const traveller = await open("traveller", { fresh: true, geolocation: HOSUR });
+
+await steps(traveller, async () => {
+  await traveller.goto(`${SITE}/en`);
+  await traveller.getByRole("button", { name: /Approximate area|Choose your area/ }).first().click();
+  await traveller.getByRole("button", { name: "Use current location" }).click();
+  await traveller.getByText(/The nearest area we serve is/).waitFor({ timeout: 15000 });
+  await shot(traveller, "w01-19-outside-bengaluru", "Outside Bengaluru: the nearest area that is served");
+  await note(traveller, "w01-19");
+  await traveller.getByRole("button", { name: /^Search near / }).click();
+  await traveller.getByText(/The nearest area we serve is/).waitFor({ state: "detached" });
+  await shot(traveller, "w01-20-nearest-served", "\"Search near …\" pressed: that area is on the chip");
 });
 
 await done();

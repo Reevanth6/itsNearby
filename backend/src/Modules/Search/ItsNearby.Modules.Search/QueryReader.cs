@@ -10,6 +10,9 @@ namespace ItsNearby.Modules.Search;
 /// </summary>
 internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metrics, ILogger<QueryReader> logger)
 {
+    /// <summary>What words are read by; the suggestions guess a misspelling by the same.</summary>
+    public SearchQueryOptions Options => options;
+
     /// <summary>The interpreter. Tests make it fail.</summary>
     internal Func<string, QueryVocabulary, SearchQueryOptions, QueryPlaceChoice?, QueryInterpretation> Interpret
     {
@@ -17,7 +20,7 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
         init;
     } = QueryInterpreter.Interpret;
 
-    public QueryInterpretation Read(string raw, QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice)
+    public QueryInterpretation Read(string raw, QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice = null)
     {
         try
         {

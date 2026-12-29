@@ -31,6 +31,16 @@ describe("depositText (BUG-059)", () => {
     ["1,0,0,0", "1,0,0,0"],
     ["10,00,0", "10,00,0"],
   ])("%s reads %s", (typed, text) => expect(depositText(typed)).toBe(text));
+
+  it.each([
+    ["1,00,00,00,000", "₹1,00,00,00,000"],
+    ["1,000,000,000", "₹1,00,00,00,000"],
+    ["1,00,00,00,00,000", "1,00,00,00,00,000"],
+    ["1,000,000,000,000", "1,000,000,000,000"],
+    ["1,000,000,000,000,000,000,000", "1,000,000,000,000,000,000,000"],
+  ])("too long to be a deposit, %s reads %s (BUG-074)", (typed, text) =>
+    expect(depositText(typed)).toBe(text),
+  );
 });
 
 describe("rentalTimeText", () => {

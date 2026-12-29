@@ -150,6 +150,39 @@ void main() {
     await phone.shot('a01-35-results-none', 'Nothing found');
   });
 
+  testWidgets('a guest names a place while typing, and comes back to the home', (tester) async {
+    final phone = Phone(tester);
+    await phone.start();
+    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.textContaining('current location'));
+    await phone.tap(find.text('Search a product, service or shop'));
+    await phone.type(find.byType(TextField), 'havells fan');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await phone.settle();
+    await phone.tap(find.text('havells fan'));
+    await phone.type(find.byType(TextField), 'plumber in jp nagar');
+    await phone.shot('a01-36-typed-place', 'While typing: the place the words name');
+    phone.outline();
+    await phone.tap(find.text('Use my location instead'));
+    tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((route) => route.isFirst);
+    await phone.settle();
+    await phone.shot('a01-37-home-recent-searches', 'The home with the recent searches');
+    phone.outline();
+  });
+
+  testWidgets('a guest outside Bengaluru', (tester) async {
+    // Hosur, a town near enough that an area of the city is named.
+    final phone = Phone(tester, latitude: 12.7409, longitude: 77.8253);
+    await phone.start();
+    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.textContaining('current location'));
+    await phone.shot('a01-38-outside-bengaluru', 'Outside Bengaluru: the nearest area served');
+    phone.outline();
+    await phone.tap(find.textContaining('Search near'));
+    await phone.shot('a01-39-nearest-served', '"Search near …" pressed: that area is chosen');
+    phone.outline();
+  });
+
   testWidgets('the legal screen', (tester) async {
     final phone = Phone(tester);
     await phone.start();

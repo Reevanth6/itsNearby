@@ -88,6 +88,31 @@ void main() {
     expect(items.every((item) => item.branch == all), isTrue);
   });
 
+  group('the place to confirm at the shop (ADR-13 safeguard 3, ST-119)', () {
+    final typed = branch(id: 'typed', isLocationApproximate: true);
+
+    test('comes after what else needs doing', () {
+      final noHours = branch(id: 'no-hours', hasHours: false);
+
+      final items = attentionOf([typed, noHours]);
+
+      expect(items.map((item) => item.runtimeType), [NoHours, LocationToConfirm]);
+      expect(items.last.branch, typed);
+    });
+
+    test('is asked for only once customers see the shop and no new place is being checked', () {
+      final others = [
+        branch(),
+        branch(status: 'DRAFT', isLocationApproximate: true),
+        branch(isLocationApproximate: true, isLocationWaiting: true),
+      ];
+
+      final items = attentionOf(others);
+
+      expect(items.map((item) => item.runtimeType), [LocationWaiting]);
+    });
+  });
+
   group('the live status at a moment (INV-06, AC-m1.6)', () {
     final now = DateTime.utc(2026, 12, 20, 12);
 

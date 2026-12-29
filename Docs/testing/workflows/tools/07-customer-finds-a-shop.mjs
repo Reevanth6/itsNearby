@@ -81,6 +81,11 @@ await part(2, asha, async () => {
 });
 
 await part(3, asha, async () => {
+  // A place among the typed words is named under the box before the search.
+  await asha.goto(`${SITE}/en`);
+  await asha.getByRole("combobox", { name: /Search a product/ }).fill("wire in jayanagar");
+  await asha.getByRole("button", { name: "Use my location instead" }).waitFor({ timeout: 15000 });
+  await take("07-typed-place", "While typing: the place the search would start from", { viewportOnly: true });
   // Other kinds of results.
   await asha.goto(`${SITE}/en`);
   await search("plumber");

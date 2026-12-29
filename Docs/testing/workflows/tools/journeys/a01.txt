@@ -7,9 +7,9 @@ client: android
 about: The customer's path in the Android app. The pictures are drawn by the app's own code in Flutter's test engine at a phone's size, against the same API as the web journeys.
 
 == Start and categories
-a01-01-home | Open the app. | Search box, the area chip ("Approximate area: … · Change" from the network), eight category tiles, "Sign in". | UX-54
+a01-01-home | Open the app. | Search box, the area chip ("Approximate area: … · Change" from the network), "Nearby" with verified businesses of that area (or a line that says there are none yet), eight category tiles, "Sign in". | UX-54
 a01-02-area-picker | Press the area chip. | "Choose your area": "Use current location" and "Search for an area". |
-a01-03-area-current | Press "Use current location" and allow it. | Home again; the chip says "Current location". | UX-16
+a01-03-area-current | Press "Use current location" and allow it. | Home again; the chip says "Current location", and "Nearby" shows the verified businesses around it. | UX-16
 a01-04-all-categories | Press "All categories". | Every group, and a box to search them. |
 a01-05-category-group | Press "Home services". | The group's categories. |
 a01-06-category-results | Press "Plumbing". | Results for the category: distance chips, Filters, the service and the business. | UX-55, UX-18
@@ -45,6 +45,14 @@ a01-32-results-rental | Search for `scooter on rent`. | "₹450 / day", "Availab
 a01-33-results-pg | Search for `pg`. | The room: "Women only", "Call for the address". | UX-26
 a01-34-pg-shop | Press the PG. | "Rooms", "In Jayanagar 3rd Block. Call for the address." |
 a01-35-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" with "Change area" and "Browse categories". |
+
+== A place in the words, and the recent searches
+a01-36-typed-place | Press the search box and type `plumber in jp nagar`. | "In JP Nagar" with "Use my location instead" above the suggestions: the search would start there. |
+a01-37-home-recent-searches | Press "Use my location instead", then go back to the home screen. | "Your recent searches" with the two searches, each with an × that removes it, and "Clear recent searches". |
+
+== Outside Bengaluru
+a01-38-outside-bengaluru | In a town near Bengaluru, such as Hosur, press the area and "Use current location". | "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …". |
+a01-39-nearest-served | Press "Search near …". | The area is chosen as if it had been picked, and the notice is gone. |
 
 == Legal
 a01-40-legal | On the home screen press the shield. | Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser. |

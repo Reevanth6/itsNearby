@@ -200,8 +200,35 @@ void main() {
 
       expect(app.chipText, 'Current location · last used');
       expect(find.text('PeekNear currently covers Bengaluru.'), findsOneWidget);
+      expect(find.textContaining('nearest area we serve'), findsNothing, reason: 'none is near');
     },
   );
+
+  testWidgets('leads from a place outside Bengaluru to the nearest area it serves (ST-119)', (
+    tester,
+  ) async {
+    final app = await LocationApp.open(
+      tester,
+      kept: keptLocation(
+        lastUsed: fixHoursAgo(
+          1,
+          isInServiceRegion: false,
+          nearestServedArea: ServedArea.tryParse(nearSarjapuraJson),
+        ),
+      ),
+    );
+    const nearest = 'The nearest area we serve is Sarjapura, about 14 km away.';
+    expect(find.text(nearest), findsOneWidget);
+
+    await app.tap(find.widgetWithText(TextButton, 'Search near Sarjapura'));
+
+    expect(app.chipText, 'Sarjapura');
+    expect(find.text(nearest), findsNothing);
+    final kept = app.kept.lastUsed! as LocalityChoice;
+    expect((kept.label, kept.localityId), ('Sarjapura', 'loc-7'));
+    expect(kept.point, const GeoPoint(12.861, 77.786), reason: 'rounded, as every point kept');
+    expect(kept.chosenAt, locationNow);
+  });
 
   testWidgets('says nothing about the region of a fix it could not check', (tester) async {
     await LocationApp.open(

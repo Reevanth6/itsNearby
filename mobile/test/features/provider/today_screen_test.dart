@@ -92,6 +92,33 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a shop placed by its typed address is confirmed on its web page (ST-119)', (
+    tester,
+  ) async {
+    const row =
+        "Indiranagar: confirm your shop location. Tap once when you're at the shop, so distances "
+        'are exact';
+    final semantics = tester.ensureSemantics();
+    final opened = mockUrlLauncher();
+    await openToday(
+      tester,
+      answers: {
+        branchesPath(): (_) => {
+          'items': [branchJson(isLocationApproximate: true)],
+        },
+      },
+    );
+
+    expect(find.text('Needs your attention (1)'), findsOneWidget);
+    await tester.ensureVisible(find.text(row));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('$row. Opens in your browser'), findsOneWidget);
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+    expect(opened, ['$webBaseUrl/provider/b/business-1/branches/branch-1#branch-location']);
+    semantics.dispose();
+  });
+
   testWidgets('a branch manager with no branch is told so (web emptyManager)', (tester) async {
     await openToday(
       tester,

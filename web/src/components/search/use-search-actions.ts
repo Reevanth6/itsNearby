@@ -9,6 +9,7 @@ import type { DidYouMean } from "@/lib/search-answer";
 import {
   QUERY_PLACE_OFF,
   withArea,
+  withNewQuery,
   withOfferedCategory,
   writeSearchState,
   type SearchState,
@@ -32,6 +33,8 @@ export type SearchActions = {
   searchFromOwn: (origin: Origin) => void;
   /** "Use my location instead" (SRCH-03.1): the same words, without the place they name. */
   searchWithoutQueryPlace: (origin: Origin) => void;
+  /** The same for words just typed in the box, which are a new search. */
+  searchTypedWithoutPlace: (text: string, origin: Origin) => void;
   searchOffered: (offered: DidYouMean) => void;
   /** The search "Did you mean" offers, for its link. */
   offeredSearch: (offered: DidYouMean) => SearchState;
@@ -101,6 +104,8 @@ export function useSearchActions(input: SearchActionsInput): SearchActions {
     searchFromOwn: (origin) => searchFromOwn(origin),
     searchWithoutQueryPlace: (origin) =>
       searchFromOwn(origin, { ...state, queryPlace: QUERY_PLACE_OFF }),
+    searchTypedWithoutPlace: (text, origin) =>
+      searchFromOwn(origin, { ...withNewQuery(state, text), queryPlace: QUERY_PLACE_OFF }),
     searchOffered,
     offeredSearch,
   };

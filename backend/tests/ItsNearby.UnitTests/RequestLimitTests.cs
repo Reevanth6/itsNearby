@@ -19,6 +19,7 @@ public sealed class RequestLimitTests
     [InlineData("/v1/media/uploads", RequestLimitKind.SignedIn)]
     [InlineData("/v1/mexico", RequestLimitKind.Guest)] // begins like one, and isn't
     [InlineData("/v1/search", RequestLimitKind.Guest)] // shops' phones: by address, signed in or not (05 T-06)
+    [InlineData("/v1/discovery/home", RequestLimitKind.Guest)]
     [InlineData("/v1/branches/0193b000-0000-7000-8000-0000000000bb", RequestLimitKind.Guest)]
     [InlineData("/v1/auth/otp/challenges", RequestLimitKind.Guest)]
     [InlineData("/v1/auth/token/refresh", RequestLimitKind.Refresh)]

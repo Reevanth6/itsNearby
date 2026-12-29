@@ -183,6 +183,8 @@ export const LIST_COPY = {
 
 export const NONE = "None";
 export const NOT_MEASURED = "Not measured";
+/** A phone change is recorded only when there was a number: none means it was blanked (05 §4). */
+export const NO_LONGER_KEPT = "No longer kept";
 
 /** What each refusal means on a branch page (§29), and what staff can do. */
 export const BRANCH_REFUSAL_TEXT: Readonly<Record<BranchRefusal, string>> = {

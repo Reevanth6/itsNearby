@@ -10,7 +10,8 @@ and the rule on reports (§2.3) on 2026-12-28. Each slice is one PR.
 | s1 | A plain keyword search when reading the words fails; how complete a listing is, in the ranking | ST-032 | relevance check |
 | s2 | Open serious reports, in the ranking | ST-032, ST-071 | speed run; security review |
 | s3 | Finding a double by its address and phones, for staff | ST-050, ST-052 | security review (S-3 of ST-050) |
-| s4 | "Nearby" on the home; removing one recent search; the place shown while typing | ST-033 | drawings 1 to 3; speed run |
+| s4a | "Nearby" on the home; removing one recent search; the place shown while typing: the API and the web | ST-033 | drawings 1 to 3; speed run |
+| s4b | The same on Android | ST-033 | drawings 1 to 3 |
 | s5 | The nearest area for a place outside Bengaluru; "Confirm your shop location" | ST-024, ST-051 | drawings 4 and 6 |
 | s6 | A category page's further shops, and its questions | ST-042 | drawing 5 |
 | s7 | A claimant's private draft of an existing listing | ST-050 | a look at what is built; a drawing if a screen is new |
@@ -105,13 +106,15 @@ Pictures: outside the repository, on real pages of the product. The owner approv
 1. **Home, "Nearby"** (ENG-01, SCR-MC-03): up to 10 verified shops near the chosen place in a row that scrolls sideways,
    between the recent searches and the categories. Ordered as the search orders them, never by plan. With none:
    "We're still adding verified businesses near {locality}. Search to see more listings." Nothing before a place is
-   chosen, or when the answer fails.
+   chosen, or when the answer fails. On Android a card says nothing of opening hours: the app's result cards don't either.
 2. **One recent search** (SCR-MC-03): an × on each, 48 px to touch; the focus goes to the next one.
 3. **While typing** (SRCH-03.1): "In {place} · Use my location instead" under the box, outside the list, so that a
    screen reader's list holds suggestions only.
 4. **Outside Bengaluru** (LOC-01.6): "The nearest area we serve is {area}, about {km} km away" and "Search near {area}".
    Only a town or a suburb is named: measured from Hosur, the nearest place of any kind is a hamlet (Billapura, 11.5 km),
    and the nearest town is Sarjapura (13.9 km). Only within 50 km, the widest search: Mysuru's nearest is 109 km away.
+   Built in slice 5: API-20.8 answers the area as `nearestServedArea`, kept with the fix on the device, so that the notice is
+   there again on the next visit. The tap is the same choice as picking the area by its name.
 5. **Category pages** (02 §7): "Previous", "Page 2", "Next" as links with `?page=`, each page canonical to itself; four
    questions with answers that are true today. Built in slice 6:
    - 20 places a page, one per branch over all the pages, and at most 10 pages: a guest's search ends at 200 results
@@ -119,9 +122,13 @@ Pictures: outside the repository, on real pages of the product. The owner approv
      further pages say the same count, though they have read more.
    - A further page reads the search's 4 answers by their cursors, as **one** entry of the 5-minute cache under the first
      answer's address. A cursor is new with every answer, so as a key each would be an entry that is never thrown away.
+     So a category, or a category in an area, has at most two entries in a language: the first answer's, and the further
+     pages' together. The second holds up to 200 results; its size isn't measured.
    - `?page=1` is the plain page. A number that no page has, or a page past the last place, is a 404; a number above 10
      is refused before anything is read.
    - No structured data for the questions: Google stopped showing FAQ results on 7 May 2026 and took the
      documentation away in June.
 6. **"Confirm your shop location"** (ADR-13 safeguard 3): a row in the owner's list for each published branch whose place
-   came from its typed address, opening that branch's location part.
+   came from its typed address, opening that branch's location part. Built in slice 5 on the web's overview and on Android's
+   Today, which opens the web page: API-40.6b answers `isLocationApproximate`. Not asked while our staff check a new place, of
+   a branch customers don't see yet, or of a person who can't open the branch.

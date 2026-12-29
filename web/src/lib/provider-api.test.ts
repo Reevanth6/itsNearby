@@ -77,6 +77,7 @@ describe("the reads", () => {
         nameKn: "ಜಯನಗರ",
         locationReview: { reason: "MOVED_FAR" },
         liveStatus: { status: "OPEN", expiresAt: "2026-12-01T00:00:00Z", isCurrent: false },
+        isLocationApproximate: true,
       }),
     ];
     auth.getWithSession.mockResolvedValue(json({ items: branches }));
@@ -137,6 +138,7 @@ describe("the reads", () => {
     ["a review of another shape", { items: [{ ...aBranch(), locationReview: "MOVED" }] }],
     ["a review without a reason", { items: [{ ...aBranch(), locationReview: {} }] }],
     ["a live status of another shape", { items: [{ ...aBranch(), liveStatus: "OPEN" }] }],
+    ["an approximate place of null", { items: [{ ...aBranch(), isLocationApproximate: null }] }],
     [
       "a live status without its flag",
       { items: [{ ...aBranch(), liveStatus: { status: "OPEN", expiresAt: "t" } }] },

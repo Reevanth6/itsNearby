@@ -110,10 +110,13 @@ internal sealed class SearchResults(SearchOptions options, IFeatureFlags flags)
 
     private static QuerySummary BrowseSummaryOf(SearchQuery query, QueryVocabulary vocabulary)
     {
-        // A browse has a category: the API refuses an empty query without one.
-        var browsed = vocabulary.CategoriesById[query.Filters.CategoryId.GetValueOrDefault()];
+        // Only the home's "Nearby" browses without a category: the search refuses any other empty query without one.
+        var browsed = query.Filters.CategoryId is { } categoryId ? vocabulary.CategoriesById[categoryId] : null;
         return new QuerySummary("", "", null, SearchCards.IntentName(QueryIntent.CategoryBrowse), 1, null,
-            new InterpretedCategoryName(browsed.Id, SearchCards.NameOf(browsed, query.Lang), 1), null, null, false);
+            browsed is null
+                ? null
+                : new InterpretedCategoryName(browsed.Id, SearchCards.NameOf(browsed, query.Lang), 1),
+            null, null, false);
     }
 
     private static DidYouMean? DidYouMeanOf(QueryInterpretation interpretation, QueryVocabulary vocabulary,

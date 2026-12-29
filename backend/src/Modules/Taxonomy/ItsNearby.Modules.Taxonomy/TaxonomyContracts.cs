@@ -79,9 +79,16 @@ public sealed record LocalityItem(Guid Id, string Name, Coordinates Centroid, st
 /// <summary>
 /// API-20.8 answer; the point is not echoed (03 §4.7). <c>IsInServiceRegion</c> (DEC-014, additive) says whether the
 /// point is inside the Bengaluru service region. Outside it there is no locality, and clients show "itsNearby
-/// currently covers Bengaluru" (LOC-01.6).
+/// currently covers Bengaluru" (LOC-01.6) with <c>NearestServedArea</c>, when there is one (ST-119 slice 5, additive).
 /// </summary>
-public sealed record ReverseGeocodeResponse(Guid? LocalityId, string? LocalityName, bool IsInServiceRegion);
+public sealed record ReverseGeocodeResponse(Guid? LocalityId, string? LocalityName, bool IsInServiceRegion,
+    NearestServedArea? NearestServedArea);
+
+/// <summary>
+/// The suburb or town of the service region nearest to a point outside it, and about how far away it is, in whole
+/// kilometres (LOC-01.6). A client can search from it as from any locality the visitor picks.
+/// </summary>
+public sealed record NearestServedArea(LocalityItem Locality, int DistanceKm);
 
 /// <summary>
 /// LOC-01.7 approximate area (DEC-014): the suburb or town nearest the request's IP location, or null when it is

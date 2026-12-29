@@ -30,8 +30,13 @@ final localitiesProvider = FutureProvider.autoDispose.family<List<Locality>, Loc
 });
 
 /// API-20.8: which locality a rounded fix is in, and whether it is inside Bengaluru (LOC-01.6);
-/// both null when the lookup failed and the region is unknown.
-typedef ReverseGeocoded = ({String? localityId, bool? isInServiceRegion});
+/// both null when the lookup failed and the region is unknown. Outside it, the nearest area that is
+/// served, when one is near enough (ST-119).
+typedef ReverseGeocoded = ({
+  String? localityId,
+  bool? isInServiceRegion,
+  ServedArea? nearestServedArea,
+});
 
 Future<ReverseGeocoded> reverseGeocode(
   Dio dio,
@@ -56,9 +61,18 @@ ReverseGeocoded _reverseGeocodedOf(Map<String, dynamic>? answer) => switch (answ
     'localityName': String? _,
     'isInServiceRegion': final bool isInServiceRegion,
   } =>
-    (localityId: localityId, isInServiceRegion: isInServiceRegion),
+    (
+      localityId: localityId,
+      isInServiceRegion: isInServiceRegion,
+      nearestServedArea: _servedAreaOf(answer['nearestServedArea']),
+    ),
   _ => throw FormatException('Not a reverse geocode answer', answer),
 };
+
+/// Null when none is near enough, and from the API of the release before, which has no such field.
+ServedArea? _servedAreaOf(Object? area) => area == null
+    ? null
+    : ServedArea.tryParse(area) ?? (throw FormatException('Not a served area', area));
 
 /// GET /v1/geocode/approximate-area (LOC-01.7, owner DEC-016): the area the phone's IP address is
 /// in, asked only while the user has chosen nothing, and never kept. Null when the IP is outside

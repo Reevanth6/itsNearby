@@ -6,10 +6,14 @@ script: 01-visitor-first-look.mjs
 about: The first minutes of someone who has never seen the site: the home page, choosing an area, the categories, a search that finds nothing, the legal pages, a complaint, and a wrong address.
 
 == Home and the area
-w01-01-home | Open the site's address (`/`). | The home page: logo, "For businesses", Sign in, the area chip, the search box, eight category tiles and, at the foot of this and every customer page, four links: Terms of Use, Privacy Notice, Grievance Officer, "Raise or check a grievance". The chip says "Choose your area" or an area guessed from the network. | UX-13
+w01-01-home | Open the site's address (`/`). | The home page: logo, "For businesses", Sign in, the area chip, the search box, eight category tiles and, at the foot of this and every customer page, four links: Terms of Use, Privacy Notice, Grievance Officer, "Raise or check a grievance". The chip says "Choose your area" or an area guessed from the network. With an area, "Nearby" says that verified businesses are still being added there. | UX-13
 w01-02-area-picker | Press the area chip. | The area picker opens under the chip: "Use current location" and "Search for an area". | UX-16
 w01-03-area-matches | Type `Jaya` in "Search for an area". | Matching areas are listed under the box. | UX-16
-w01-04-area-chosen | Press "Jayanagar 4th Block". | The picker closes and the chip says "Jayanagar 4th Block". | UX-16
+w01-04-area-chosen | Press "Jayanagar 4th Block". | The picker closes and the chip says "Jayanagar 4th Block". "Nearby" now speaks of that area: "We're still adding verified businesses near Jayanagar 4th Block." | UX-16
+
+== Outside Bengaluru
+w01-19-outside-bengaluru | In a town near Bengaluru, such as Hosur, press the area chip and "Use current location". | "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …". Searching from where you are still works. |
+w01-20-nearest-served | Press "Search near …". | The chip names that area, as if it had been picked, and the notice is gone. |
 
 == Categories
 w01-05-cluster | Press the "Home services" tile. | One group's categories, each a link. |

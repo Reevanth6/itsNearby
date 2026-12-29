@@ -27,7 +27,8 @@ public static class LocationEndpoints
     }
 
     /// <summary>
-    /// API-20.8: the locality a device point is in or nearest to, inside the service region (LOC-01.6).
+    /// API-20.8: the locality a device point is in or nearest to, inside the service region (LOC-01.6); outside it,
+    /// the nearest area that is served.
     /// </summary>
     private static async Task<IResult> ReverseGeocodeAsync(double? lat, double? lon, string? lang,
         HttpContext context, LocalityDirectory localities)
@@ -35,10 +36,14 @@ public static class LocationEndpoints
         if (lat is not (>= -90 and <= 90) || lon is not (>= -180 and <= 180))
             return Problems.ToResult(context, LocationErrors.PointOutOfRange);
 
-        var nearest = await localities.FindNearestAsync(new Coordinates(lat.Value, lon.Value), Locale(lang),
-            isBroadAreaOnly: false, context.RequestAborted);
+        var point = new Coordinates(lat.Value, lon.Value);
+        var nearest = await localities.FindNearestAsync(point, Locale(lang), isBroadAreaOnly: false,
+            context.RequestAborted);
+        var served = nearest.IsInServiceRegion
+            ? null
+            : await localities.FindNearestServedAreaAsync(point, Locale(lang), context.RequestAborted);
         return Results.Ok(new ReverseGeocodeResponse(nearest.Locality?.Id, nearest.Locality?.Name,
-            nearest.IsInServiceRegion));
+            nearest.IsInServiceRegion, served));
     }
 
     /// <summary>

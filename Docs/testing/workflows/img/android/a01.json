@@ -112,6 +112,22 @@
   "note": "Nothing found"
  },
  {
+  "id": "a01-36-typed-place",
+  "note": "While typing: the place the words name"
+ },
+ {
+  "id": "a01-37-home-recent-searches",
+  "note": "The home with the recent searches"
+ },
+ {
+  "id": "a01-38-outside-bengaluru",
+  "note": "Outside Bengaluru: the nearest area served"
+ },
+ {
+  "id": "a01-39-nearest-served",
+  "note": "\"Search near …\" pressed: that area is chosen"
+ },
+ {
   "id": "a01-40-legal",
   "note": "Legal: the Terms, the Privacy Notice, the Grievance Officer"
  }

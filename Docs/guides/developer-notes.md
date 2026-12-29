@@ -721,6 +721,20 @@ scan, 2026-12-26)
 - pg_trgm's threshold is set for the whole transaction. `AddressMatches` lowers it to 0.4, so `DuplicateFinder` sets its
   own 0.6 after calling it. A new query that uses `%` in the same transaction must set the one it needs.
 
+**The home's "Nearby" is a search** (ST-119 slice 4a, API-20.5, 2026-12-28)
+- `GET /v1/discovery/home` runs `SearchService` with `SearchQuery.IsNearby`: no words, no category, verified businesses only, the
+  radius of `Search:Nearby` as if a person had chosen it, so it never widens. `IsNearby` is set by `ReadNearby` alone; the search's
+  own endpoint has no parameter for it and still asks for words or a category.
+- It passes no contact viewer, so a card never holds a phone number, and `contactAccess` says "sign in" to everyone: a client must
+  not show that field on the home.
+- Every opening of the home is now one search in the database. If searches queue up, look at this one first (`Search:Nearby`).
+- The more of the listings are verified, the more it costs. Measured by hand on 5 lakh synthetic listings on the
+  laptop (2026-12-29, 200 requests, one at a time and then five at once): p95 206 and 350 ms with 30 % of them verified, 33 and
+  67 ms with 110 verified shops, 18 and 40 ms with none; a search of only a place, beside it, 79 to 88 and 155 to 197 ms. CI
+  measures 40,000 listings on each change of the search (`perf/k6/discovery-home.js`). Its radius is fixed, so it never probes and
+  has no fallback to count.
+- A browser test that lists every request of the home sees `/v1/discovery/home` too, once the visitor's place is known.
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
@@ -4323,6 +4337,8 @@ Remove a story's section once its items are done.
   rollback, an Android update) never deletes the places the other allowed (review 3).
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
+- A fix outside Bengaluru is kept with `nearestServedArea` (ST-119 slice 5), named in the language it was taken in, as a
+  locality chosen by name is. It may be missing: from the API of the release before, and from what an older page kept.
 - Both clients check the shape of every location answer (localities, reverse geocode, approximate area) and
   treat an odd one as a failure (CS-17). On Android a body that isn't a JSON object fails inside Dio's typed
   `get<Map<String, dynamic>>` as a `DioException`, which isn't reported (the API has its own telemetry); only an

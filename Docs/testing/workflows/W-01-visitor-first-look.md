@@ -15,7 +15,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 1
 
 - **Do:** Open the site's address (`/`).
-- **See:** The home page: logo, "For businesses", Sign in, the area chip, the search box, eight category tiles and, at the foot of this and every customer page, four links: Terms of Use, Privacy Notice, Grievance Officer, "Raise or check a grievance". The chip says "Choose your area" or an area guessed from the network.
+- **See:** The home page: logo, "For businesses", Sign in, the area chip, the search box, eight category tiles and, at the foot of this and every customer page, four links: Terms of Use, Privacy Notice, Grievance Officer, "Raise or check a grievance". The chip says "Choose your area" or an area guessed from the network. With an area, "Nearby" says that verified businesses are still being added there.
 - **Address:** `/en` · **As:** visitor · **Picture:** `w01-01-home`
 - **Known problems:** [UX-13](ux-review.md#ux-13)
 
@@ -48,7 +48,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 ### Step 4
 
 - **Do:** Press "Jayanagar 4th Block".
-- **See:** The picker closes and the chip says "Jayanagar 4th Block".
+- **See:** The picker closes and the chip says "Jayanagar 4th Block". "Nearby" now speaks of that area: "We're still adding verified businesses near Jayanagar 4th Block."
 - **Address:** `/en` · **As:** visitor · **Picture:** `w01-04-area-chosen`
 - **Known problems:** [UX-16](ux-review.md#ux-16)
 
@@ -56,9 +56,31 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-04-area-chosen.webp" width="620" alt="w01-04-area-chosen, desktop"> | <img src="img/phone/w01-04-area-chosen.webp" width="230" alt="w01-04-area-chosen, phone width"> |
 
-## Categories
+## Outside Bengaluru
 
 ### Step 5
+
+- **Do:** In a town near Bengaluru, such as Hosur, press the area chip and "Use current location".
+- **See:** "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …". Searching from where you are still works.
+- **Address:** `/en` · **As:** traveller · **Picture:** `w01-19-outside-bengaluru`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w01-19-outside-bengaluru.webp" width="620" alt="w01-19-outside-bengaluru, desktop"> | <img src="img/phone/w01-19-outside-bengaluru.webp" width="230" alt="w01-19-outside-bengaluru, phone width"> |
+
+### Step 6
+
+- **Do:** Press "Search near …".
+- **See:** The chip names that area, as if it had been picked, and the notice is gone.
+- **Address:** `/en` · **As:** traveller · **Picture:** `w01-20-nearest-served`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w01-20-nearest-served.webp" width="620" alt="w01-20-nearest-served, desktop"> | <img src="img/phone/w01-20-nearest-served.webp" width="230" alt="w01-20-nearest-served, phone width"> |
+
+## Categories
+
+### Step 7
 
 - **Do:** Press the "Home services" tile.
 - **See:** One group's categories, each a link.
@@ -68,7 +90,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-05-cluster.webp" width="620" alt="w01-05-cluster, desktop"> | <img src="img/phone/w01-05-cluster.webp" width="230" alt="w01-05-cluster, phone width"> |
 
-### Step 6
+### Step 8
 
 - **Do:** Go back and press "All categories".
 - **See:** Every group with its categories, and a box to search them.
@@ -78,7 +100,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-06-all-categories.webp" width="620" alt="w01-06-all-categories, desktop"> | <img src="img/phone/w01-06-all-categories.webp" width="230" alt="w01-06-all-categories, phone width"> |
 
-### Step 7
+### Step 9
 
 - **Do:** Open "Home services", then "Carpentry".
 - **See:** The results page for a category with no business yet: "No matches within 10 km", "Widen search to 20 km" and "Browse categories".
@@ -91,7 +113,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ## A search that finds nothing
 
-### Step 8
+### Step 10
 
 - **Do:** On the home page type `fan` in the search box.
 - **See:** Suggestions open under the box, in groups: Categories, Products, Places.
@@ -102,7 +124,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-08-suggestions.webp" width="620" alt="w01-08-suggestions, desktop"> | <img src="img/phone/w01-08-suggestions.webp" width="230" alt="w01-08-suggestions, phone width"> |
 
-### Step 9
+### Step 11
 
 - **Do:** Change it to `havells fan` and press Search.
 - **See:** "No matches within 50 km", with what to try next.
@@ -115,7 +137,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ## The legal pages
 
-### Step 10
+### Step 12
 
 - **Do:** Press "Privacy Notice" at the foot of the page.
 - **See:** The Privacy Notice, marked "Draft: legal review pending". The logo leads back to the home page.
@@ -125,7 +147,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-10-privacy.webp" width="620" alt="w01-10-privacy, desktop"> | <img src="img/phone/w01-10-privacy.webp" width="230" alt="w01-10-privacy, phone width"> |
 
-### Step 11
+### Step 13
 
 - **Do:** Press "Terms of Use" at the foot of the page.
 - **See:** The Terms of Use, marked as a draft.
@@ -135,7 +157,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-11-terms.webp" width="620" alt="w01-11-terms, desktop"> | <img src="img/phone/w01-11-terms.webp" width="230" alt="w01-11-terms, phone width"> |
 
-### Step 12
+### Step 14
 
 - **Do:** Press "Grievance Officer" at the foot of the page.
 - **See:** Who to complain to and by when they answer. The officer's name is still "To be appointed".
@@ -147,7 +169,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ## A complaint
 
-### Step 13
+### Step 15
 
 - **Do:** Press "Raise or check a grievance" at the foot of the page.
 - **See:** Two forms on one page: "Raise a grievance" and "Check a ticket".
@@ -157,7 +179,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-13-grievance-form.webp" width="620" alt="w01-13-grievance-form, desktop"> | <img src="img/phone/w01-13-grievance-form.webp" width="230" alt="w01-13-grievance-form, phone width"> |
 
-### Step 14
+### Step 16
 
 - **Do:** Press Send with nothing filled in.
 - **See:** A red message under each thing that is missing: what it is about, what happened, and how we can reply.
@@ -167,7 +189,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-14-grievance-errors.webp" width="620" alt="w01-14-grievance-errors, desktop"> | <img src="img/phone/w01-14-grievance-errors.webp" width="230" alt="w01-14-grievance-errors, phone width"> |
 
-### Step 15
+### Step 17
 
 - **Do:** Choose "Something else", write what happened, give an email, press Send.
 - **See:** "We have your complaint", a ticket number such as `GRV-8F8X3YVK`, and the two dates by which it is acknowledged and resolved.
@@ -178,7 +200,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-15-grievance-sent.webp" width="620" alt="w01-15-grievance-sent, desktop"> | <img src="img/phone/w01-15-grievance-sent.webp" width="230" alt="w01-15-grievance-sent, phone width"> |
 
-### Step 16
+### Step 18
 
 - **Do:** Type the ticket number and the same email under "Check a ticket", press Check.
 - **See:** The ticket's status, what it is about, and the date an answer is due.
@@ -191,7 +213,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 
 ## Wrong addresses
 
-### Step 17
+### Step 19
 
 - **Do:** Open an address that doesn't exist, such as `/en/nothing-here`.
 - **See:** "We can't find this page" with a link to search.
@@ -201,7 +223,7 @@ The first minutes of someone who has never seen the site: the home page, choosin
 |---|---|
 | <img src="img/desktop/w01-17-not-found.webp" width="620" alt="w01-17-not-found, desktop"> | <img src="img/phone/w01-17-not-found.webp" width="230" alt="w01-17-not-found, phone width"> |
 
-### Step 18
+### Step 20
 
 - **Do:** Press "For businesses" in the header.
 - **See:** One link: "Sign in to manage your business".

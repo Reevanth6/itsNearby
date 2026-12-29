@@ -5,16 +5,19 @@ import '../../../core/search/recent_searches.dart';
 import '../../../core/search/search_suggestions.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'typed_place.dart';
 
 /// What the search screen lists under the input (SCR-MC-04): the recent searches while it is
-/// empty, else the suggestions for its text in their groups, "Did you mean" first. A guest's
-/// matching recents on this phone show at once; the API's suggestions once typing pauses.
+/// empty, else the suggestions for its text in their groups, after the place it names
+/// (SRCH-03.1) and "Did you mean". A guest's matching recents on this phone show at once; the API's
+/// suggestions once typing pauses.
 class SuggestionList extends ConsumerWidget {
   const SuggestionList({
     super.key,
     required this.typed,
     required this.asked,
     required this.onChoose,
+    required this.onUseMyLocation,
   });
 
   /// The text in the input, trimmed.
@@ -25,12 +28,17 @@ class SuggestionList extends ConsumerWidget {
 
   final ValueChanged<String> onChoose;
 
+  /// Searches what is typed from the chip's area, not from the place it names.
+  final VoidCallback onUseMyLocation;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final listed = _listed(context, ref).inGroupOrder();
     final didYouMean = listed.didYouMean;
+    final place = listed.place;
     return ListView(
       children: [
+        if (place != null) TypedPlace(place: place, onUseMyLocation: onUseMyLocation),
         if (didYouMean != null) _DidYouMean(suggestion: didYouMean, onChoose: onChoose),
         for (final kind in SuggestionKind.values)
           ..._group(context, kind, [

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import type { Locale } from "@/lib/i18n";
-import type { ApproximateArea, Choice, Locality, SavedPlace } from "@/lib/location";
+import type { ApproximateArea, Choice, Locality, SavedPlace, ServedArea } from "@/lib/location";
 
 // Shared by the location chip and picker tests (ST-024). The tests mock `@/lib/location-api` and
 // `@/lib/geolocation`; the store (`@/lib/location`) is real, over jsdom's storage.
@@ -30,6 +30,17 @@ export const richmondTown: ApproximateArea = {
     area: null,
   },
   attribution: "IP Geolocation by DB-IP",
+};
+
+/** What API-20.8 answers for a fix in Hosur, outside Bengaluru (ST-119 slice 5). */
+export const nearSarjapura: ServedArea = {
+  locality: {
+    id: "0193a000-0000-7000-8000-000000000077",
+    name: "Sarjapura",
+    centroid: { lat: 12.860_64, lon: 77.785_93 },
+    area: null,
+  },
+  distanceKm: 14,
 };
 
 export const hsrLayout: Choice = {
@@ -68,10 +79,14 @@ export function remembered(): { lastUsed: Choice | null; savedPlaces: SavedPlace
 export async function renderChip(locale: Locale = "en") {
   vi.resetModules();
   const { LocationChip } = await import("@/components/location/LocationChip");
+  const { useOrigin } = await import("@/components/location/use-origin");
+  function OwnChip() {
+    return <LocationChip locale={locale} visitor={useOrigin(locale)} formId="site-search" />;
+  }
   return render(
     <>
       <form id="site-search" role="search" />
-      <LocationChip locale={locale} formId="site-search" />
+      <OwnChip />
     </>,
   );
 }

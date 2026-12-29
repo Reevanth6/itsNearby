@@ -101,12 +101,14 @@ void main() {
           _parsed('Plumbing', SuggestionKind.category),
         ],
         didYouMean: _parsed('plumber', SuggestionKind.category),
+        place: _parsed('Whitefield', SuggestionKind.locality),
       );
 
       final merged = withRecentSearches(answer, [Suggestion.recent('plumber  NEAR me')]);
 
       expect(_texts(merged.suggestions), ['plumber  NEAR me', 'Plumbing']);
       expect(merged.didYouMean?.text, 'plumber');
+      expect(merged.place?.text, 'Whitefield');
     });
 
     test('has at most 8 (SRCH-01.2)', () {
@@ -134,6 +136,7 @@ void main() {
           _parsed('Painting', SuggestionKind.category),
         ],
         didYouMean: _parsed('plumber', SuggestionKind.category),
+        place: _parsed('Whitefield', SuggestionKind.locality),
       );
 
       final ordered = answer.inGroupOrder();
@@ -146,6 +149,7 @@ void main() {
         'Jayanagar',
       ]);
       expect(ordered.didYouMean?.text, 'plumber');
+      expect(ordered.place?.text, 'Whitefield');
     });
   });
 

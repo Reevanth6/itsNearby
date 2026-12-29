@@ -4,10 +4,12 @@ import type { Locale } from "@/lib/i18n";
 import {
   isApproximateArea,
   isLocality,
+  isOptionalServedArea,
   isOptionalText,
   type ApproximateArea,
   type Locality,
   type Point,
+  type ServedArea,
 } from "@/lib/location";
 import { queryString } from "@/lib/query";
 import { firstSignal, timeoutSignal } from "@/lib/timeout";
@@ -20,7 +22,13 @@ export type ReverseGeocode = {
   localityId: string | null;
   localityName: string | null;
   isInServiceRegion: boolean;
+  /** Outside Bengaluru, the nearest area that is served, when one is near enough (ST-119). */
+  nearestServedArea: ServedArea | null;
 };
+
+/** The API of the release before leaves the nearest area out. */
+type ReverseGeocodeAnswer = Omit<ReverseGeocode, "nearestServedArea"> &
+  Partial<Pick<ReverseGeocode, "nearestServedArea">>;
 
 /** API-20.7 refuses a longer `q`, as API-20.6 does (MAX_CATEGORY_QUERY_LENGTH): UTF-16 code units. */
 export const MAX_LOCALITY_QUERY_LENGTH = 60;
@@ -59,16 +67,17 @@ export async function reverseGeocode(point: Point, locale: Locale): Promise<Reve
   if (!isReverseGeocode(answer)) {
     throw new Error("/v1/geocode/reverse answered an unexpected shape");
   }
-  const { localityId, localityName, isInServiceRegion } = answer;
-  return { localityId, localityName, isInServiceRegion };
+  const { localityId, localityName, isInServiceRegion, nearestServedArea = null } = answer;
+  return { localityId, localityName, isInServiceRegion, nearestServedArea };
 }
 
-function isReverseGeocode(value: unknown): value is ReverseGeocode {
+function isReverseGeocode(value: unknown): value is ReverseGeocodeAnswer {
   const answer = value as Record<string, unknown> | null;
   return (
     isOptionalText(answer?.localityId) &&
     isOptionalText(answer.localityName) &&
-    typeof answer.isInServiceRegion === "boolean"
+    typeof answer.isInServiceRegion === "boolean" &&
+    isOptionalServedArea(answer.nearestServedArea)
   );
 }
 

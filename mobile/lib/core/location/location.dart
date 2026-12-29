@@ -63,6 +63,39 @@ class Locality {
   final String? area;
 }
 
+/// The suburb or town nearest to a fix outside Bengaluru, and about how far it is (ST-119).
+class ServedArea {
+  const ServedArea({required this.locality, required this.distanceKm});
+
+  final Locality locality;
+  final int distanceKm;
+
+  /// As the API answers it and the phone keeps it; null when it doesn't fit.
+  static ServedArea? tryParse(Object? json) {
+    if (json case {
+      'locality': {
+        'id': final String id,
+        'name': final String name,
+        'centroid': final Object? centroid,
+      },
+      'distanceKm': final int distanceKm,
+    }) {
+      final point = GeoPoint.tryParse(centroid);
+      if (point == null) return null;
+      return ServedArea(
+        locality: Locality(id: id, name: name, centroid: point),
+        distanceKm: distanceKm,
+      );
+    }
+    return null;
+  }
+
+  Map<String, Object?> toJson() => {
+    'locality': {'id': locality.id, 'name': locality.name, 'centroid': locality.centroid.toJson()},
+    'distanceKm': distanceKm,
+  };
+}
+
 /// LOC-02.1 `label` (API-30.1, `engagement.saved_locations.label`).
 enum SavedLocationLabel { home, work, other }
 
@@ -126,6 +159,7 @@ sealed class Choice {
           chosenAt: chosenAt,
           isApproximate: isApproximate,
           isInServiceRegion: isInServiceRegion,
+          nearestServedArea: ServedArea.tryParse(json['nearestServedArea']),
         ),
       {'source': 'LOCALITY', 'label': final String label} => LocalityChoice(
         point: point,
@@ -176,6 +210,7 @@ class CurrentChoice extends Choice {
     required super.chosenAt,
     required this.isApproximate,
     required this.isInServiceRegion,
+    this.nearestServedArea,
   });
 
   /// The fix was less accurate than 1 km.
@@ -185,12 +220,16 @@ class CurrentChoice extends Choice {
   /// geocoding failed, so it is neither called outside nor saved (LOC-02.1).
   final bool? isInServiceRegion;
 
+  /// Outside Bengaluru, the nearest area that is served, when one is near enough (ST-119).
+  final ServedArea? nearestServedArea;
+
   @override
   Map<String, Object?> toJson() => {
     'source': 'CURRENT',
     ...super.toJson(),
     'isApproximate': isApproximate,
     'isInServiceRegion': isInServiceRegion,
+    'nearestServedArea': nearestServedArea?.toJson(),
   };
 }
 

@@ -5,6 +5,7 @@
     "search-signed-in": 500,
     "search-filters": 500,
     "search-availability": 500,
+    "discovery-home": 500,
     "suggestions": 150,
     "suggestions-signed-in": 150,
     "default": 300

@@ -227,6 +227,17 @@ void main() {
       },
     );
 
+    test('lose the one removed, on this phone', () async {
+      final store = FakeRecentSearchStore.holding(['plumber', 'electrician']);
+      final container = await _guest(store);
+
+      await _recents(container).remove(container.read(recentSearchListProvider).first);
+      await pumpEventQueue();
+
+      expect(_texts(container.read(recentSearchListProvider)), ['electrician']);
+      expect(store.texts, ['electrician']);
+    });
+
     test('are cleared from this phone', () async {
       final store = FakeRecentSearchStore.holding(['plumber']);
       final container = await _guest(store);
@@ -250,8 +261,8 @@ void main() {
           ? const FakeResponse(204)
           : {
               'items': [
-                {'queryText': 'plumber near me', 'searchedAt': '2026-12-08T09:00:00Z'},
-                {'queryText': 'ನಲ್ಲಿ ರಿಪೇರಿ', 'searchedAt': '2026-12-07T09:00:00Z'},
+                {'id': 'h-1', 'queryText': 'plumber near me', 'searchedAt': '2026-12-08T09:00:00Z'},
+                {'id': 'h-2', 'queryText': 'ನಲ್ಲಿ ರಿಪೇರಿ', 'searchedAt': '2026-12-07T09:00:00Z'},
               ],
             };
       // A guest's searches left on this phone: not the account's (merging them is ST-072).
@@ -301,6 +312,51 @@ void main() {
 
       expect(store.writes, isEmpty);
       expect(_texts(container.read(recentSearchListProvider)), ['plumber near me', 'ನಲ್ಲಿ ರಿಪೇರಿ']);
+    });
+
+    test('lose the one removed, on the server', () async {
+      final recents = await container.read(recentSearchesProvider.future);
+      api.answers['$_historyPath/h-1'] = (_) => const FakeResponse(204);
+
+      await _recents(container).remove(recents.first);
+
+      final request = api.requestsTo('$_historyPath/h-1').single;
+      expect(request.method, 'DELETE');
+      expect(request.headers['Authorization'], 'Bearer access-for-refresh-1');
+      expect(_texts(container.read(recentSearchListProvider)), ['ನಲ್ಲಿ ರಿಪೇರಿ']);
+      expect(store.writes, isEmpty);
+    });
+
+    test('lose one that another device removed first', () async {
+      final recents = await container.read(recentSearchesProvider.future);
+      api.answers['$_historyPath/h-1'] = (_) => problem(404, 'not_found');
+
+      await _recents(container).remove(recents.first);
+
+      expect(_texts(container.read(recentSearchListProvider)), ['ನಲ್ಲಿ ರಿಪೇರಿ']);
+    });
+
+    test('keep one the server fails to remove, and the caller hears why', () async {
+      final recents = await container.read(recentSearchesProvider.future);
+      api.answers['$_historyPath/h-1'] = (_) => problem(503, 'unavailable');
+
+      await expectLater(_recents(container).remove(recents.first), throwsA(isA<ApiProblem>()));
+
+      expect(container.read(recentSearchListProvider), hasLength(2));
+    });
+
+    test('removed at the same moment both go, whichever answer comes first', () async {
+      final recents = await container.read(recentSearchesProvider.future);
+      final held = Completer<Object?>();
+      api.answers['$_historyPath/h-1'] = (_) => held.future;
+      api.answers['$_historyPath/h-2'] = (_) => const FakeResponse(204);
+
+      final first = _recents(container).remove(recents.first);
+      await _recents(container).remove(recents.last);
+      held.complete(const FakeResponse(204));
+      await first;
+
+      expect(container.read(recentSearchListProvider), isEmpty);
     });
 
     test('are cleared on the server', () async {

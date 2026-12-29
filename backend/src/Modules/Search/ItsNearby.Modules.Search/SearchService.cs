@@ -88,13 +88,14 @@ internal sealed class SearchService(
     }
 
     /// <summary>
-    /// 01 §3.2 step 1: a query or a category to browse is needed. A cursor that is invalid, expired or from another
-    /// search is refused, as is a guest's cursor past the guest cap (SRCH-X4: <c>401 sign_in_required</c>); and ids
-    /// the taxonomy doesn't know.
+    /// 01 §3.2 step 1: a query or a category to browse is needed, but for the home's "Nearby". A cursor that is
+    /// invalid, expired or from another search is refused, as is a guest's cursor past the guest cap (SRCH-X4:
+    /// <c>401 sign_in_required</c>); and ids the taxonomy doesn't know.
     /// </summary>
     private SearchError? RefusalOf(SearchQuery query, SearchCursor? cursor, QueryVocabulary vocabulary)
     {
-        if (query.Q.Length == 0 && query.Filters.CategoryId is null) return SearchErrors.QueryOrCategoryRequired;
+        if (query is { Q.Length: 0, Filters.CategoryId: null, IsNearby: false })
+            return SearchErrors.QueryOrCategoryRequired;
         if (query.Cursor is not null
             && (cursor is null || cursor.RequestHash != SearchTokens.RequestHashOf(query)))
             return SearchErrors.InvalidCursor;
