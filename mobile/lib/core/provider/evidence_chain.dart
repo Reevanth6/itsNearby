@@ -101,6 +101,13 @@ const pollLimit = Duration(minutes: 2);
 
 const storefrontPhotoType = 'STOREFRONT_PHOTO';
 
+/// ST-120 (DEC-108): their tools, or them at work, from someone who has no shop.
+const workPhotoType = 'WORK_PHOTO';
+
+/// True for a kind of evidence that is a photo; the others are documents, PDFs too.
+bool isPhotoKind(String evidenceType) =>
+    evidenceType == storefrontPhotoType || evidenceType == workPhotoType;
+
 const _unauthorizedStatus = 401;
 const _notFoundStatus = 404;
 const _conflictStatus = 409;
@@ -182,13 +189,15 @@ class EvidenceChain {
       throw _refused(UploadProblem.blocked);
     }
     if (original == null || original.isEmpty) throw _refused(UploadProblem.tooBig);
-    final isPhoto = request.evidenceType == storefrontPhotoType;
     final kind = fileKindOf(original);
-    if (kind == null || (isPhoto && kind == EvidenceFileKind.pdf)) {
+    if (kind == null || (isPhotoKind(request.evidenceType) && kind == EvidenceFileKind.pdf)) {
       throw _refused(_wrongTypeFor(request.evidenceType));
     }
-    // A storefront photo keeps its geotag: it is evidence (PROV-02.2, S-8).
-    final bytes = isPhoto ? original : withoutLocation(original, kind);
+    // A storefront photo keeps its geotag: it is evidence (PROV-02.2, S-8). A work photo's would
+    // say where someone lives, so it goes, as a document's does (ST-120).
+    final bytes = request.evidenceType == storefrontPhotoType
+        ? original
+        : withoutLocation(original, kind);
     // A file that can't be walked to its end: the server's scan would block it too.
     if (bytes == null) throw _refused(UploadProblem.blocked);
     _checkGuard();
@@ -344,9 +353,9 @@ class _Ended implements Exception {
 
 _Ended _refused(UploadProblem problem) => _Ended(UploadRefused(problem));
 
-/// A storefront photo is only JPG or PNG, and says so (ST-053 §28.5).
+/// A photo is only JPG or PNG, and says so (ST-053 §28.5).
 UploadProblem _wrongTypeFor(String evidenceType) =>
-    evidenceType == storefrontPhotoType ? UploadProblem.wrongTypePhoto : UploadProblem.wrongType;
+    isPhotoKind(evidenceType) ? UploadProblem.wrongTypePhoto : UploadProblem.wrongType;
 
 /// Waits [delay], or ends early when [cancelToken] is cancelled; leaves no timer behind.
 Future<void> cancellableWait(Duration delay, CancelToken cancelToken) {

@@ -34,6 +34,29 @@ the launch and leaving the other two. OPS-01.3, API-90.15, DEC-076.
 Affects: ST-122, ST-081; API-90.15 (`proofs`, `OWNER_CONFIRMED`, 409 `proofs_required`) for ST-086; the runbook `account-unlock.md`.
 Revisit when: a third admin joins, a stolen account's owner can't bring two proofs, or an account locked for this opens as a mistake.
 
+## DEC-108 Who may send a photo of their tools in place of the shop front   (2026-12-29)
+Status: PROVISIONAL (by developer, ST-120). The owner gave the word to merge on 2026-12-29 and was told the rule that evening;
+it isn't confirmed in words yet.
+Question: DEC-106 lets someone who works from home send a photo of their tools, or of them at work. Who exactly may, and how do we know?
+Most new businesses have no address yet when they are claimed.
+Decision:
+1. **Anyone who has no shop may.** That is wider than DEC-106's words: a plumber who only goes to customers has no shop front either.
+   Choosing that photo is how they say so, and no other question is asked. Staff read beside the file "Work photo (the claimant said they
+   have no shop)".
+2. **It isn't taken where a shop is on record:** a branch that customers can visit, a draft of one included, an archived one not. There
+   the photo of the shop front is needed as before. Nor for a business that is verified already.
+3. The document is needed in every case.
+4. **Staff are told when a shop came later.** A shop can be added while they decide, or the claim linked to a listing that has one. The
+   case then says "Customers can visit this business, but no photo of its front was sent", and they can ask for it.
+5. **After the approval, a first shop can be added without a photo of it.** Accepted for the launch: a verified owner can add another
+   branch without a photo today as well, and customers can report a wrong address.
+Rationale / citations: DEC-106 item 2. Without item 2 a photo of any toolbox would do to claim someone else's shop, where today a photo
+of that shop is needed (PROV-02, D016). Items 4 and 5: security review of ST-120, S-1. LOC-05: the form asks to leave out what shows a
+home, and the photo's location isn't kept.
+Affects: PROV-02.2; API-40.19, API-40.20, API-40.21, API-90.2; `claim_evidence.evidence_type` (03 §3.2); SCR-MP-03, SCR-WC-13. Built by
+ST-120.
+Revisit when: OD-09 settles the list of evidence, or businesses approved with a work photo turn out to have shops nobody has seen.
+
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
 Status: APPROVED (by owner, 2026-12-29): items 1 and 2 as asked for; items 3 and 4 with the drawings ("Yes to all"); items 5 to 7, which
 came from the design's review, with the drawing of "Stop showing it" ("Yes to all 3").
@@ -62,7 +85,8 @@ Decision:
    start; the documents we take. The UX and copy review then corrected some sentences (its §6), which the owner sees before the merge.
 2. **Someone who works from home may send, in place of the shop front, a photo of their tools or of them at work.** The document is
    still needed.
-3. **It is built as a change of its own** (ST-120), not with the page. Until then the page says what is asked today.
+3. **It is built as a change of its own** (ST-120), not with the page. Until then the page says what is asked today. Who may send one,
+   and it is more people than those who work from home: DEC-108.
 Rationale / citations: owner, 2026-12-29: "1 yes, 2 agree". SCR-WC-13, ENT-01, D010; PROV-02.2 (the list of evidence is provisional,
 OD-09, A-02), DEC-032, LOC-05 (a home address stays private).
 Affects: 02 §4 (`/for-business`); API-40.20 and `claim_evidence.evidence_type` (03 §3.2) with ST-120.

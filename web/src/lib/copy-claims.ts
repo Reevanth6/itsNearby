@@ -101,6 +101,11 @@ export const englishClaims = {
   "wp.claim.evidence.title": "Your documents",
   "wp.claim.evidence.need":
     "Add one document from the list and one photo of your shop front. You can add up to 5 files.",
+  // ST-120 (DEC-106, DEC-108): while the business has no shop on record.
+  "wp.claim.evidence.needOrWork":
+    "Add one document from the list and one photo of your shop front. If you have no shop, for " +
+    "example because you work from home or go to your customers, add a photo of your tools or of " +
+    "you at work instead. You can add up to 5 files.",
   "wp.claim.evidence.stillNeeded": "Still needed: {items}",
   "wp.claim.evidence.count": "{count} of 5 files",
   "wp.claim.evidence.none": "No files added yet.",
@@ -126,12 +131,20 @@ export const englishClaims = {
   "wp.claim.evidence.UDYAM_REGISTRATION": "Udyam registration certificate",
   "wp.claim.evidence.STOREFRONT_PHOTO":
     "Photo of your shop front (with the name board, if you have one)",
+  "wp.claim.evidence.WORK_PHOTO":
+    "Photo of your tools, or of you at work (only if you have no shop)",
   "wp.claim.evidenceStatus.SUBMITTED": "Added",
   "wp.claim.evidenceStatus.ACCEPTED": "Accepted",
   "wp.claim.evidenceStatus.INSUFFICIENT": "Not enough on its own",
   "wp.claim.evidenceStatus.REJECTED": "Not accepted",
   "wp.claim.needDocument": "Add at least one document.",
   "wp.claim.needPhoto": "Add a photo of your shop front.",
+  "wp.claim.needPhotoOrWork":
+    "Add a photo of your shop front. If you have no shop, add one of your tools or of you at work.",
+  // A shop was added, or the claim linked to a business with one, after the work photo was sent.
+  "wp.claim.needPhotoNotWork":
+    "A photo of your tools or of you at work isn't enough for a business that customers can " +
+    "visit. Add a photo of its front, from the street.",
   "wp.claim.submit": "Submit for review",
   "wp.claim.draft.title": "Get your listing ready",
   "wp.claim.draft.body":
@@ -185,12 +198,16 @@ export const englishClaims = {
   "wp.upload.fileRequired": "Choose a file.",
   "wp.upload.fileHint.document": "PDF, JPG or PNG, up to 10 MB.",
   "wp.upload.fileHint.photo": "JPG or PNG, up to 10 MB.",
+  "wp.upload.fileHint.workPhoto":
+    "JPG or PNG, up to 10 MB. Leave out other people, and anything that shows where you or a " +
+    "customer lives.",
   "wp.upload.gstin": "GSTIN (optional)",
   "wp.upload.gstinHint": "15 letters and digits, as on the certificate.",
   "wp.upload.gstinInvalid": "Check the GSTIN: 15 letters and digits, as on the certificate.",
   "wp.upload.privacy":
-    "Only our verification team sees these files. If a photo has a location, we check it against " +
-    "your shop's location, then remove it from the file. We keep a claim's files and messages " +
+    "Only our verification team sees these files. If a photo of your shop front has a location, " +
+    "we check it against your shop's location. We remove the location from every photo. " +
+    "We keep a claim's files and messages " +
     "for 1 year after it is turned down, withdrawn or closed without a reply, and for 3 years " +
     "after it is approved or the verification is withdrawn. If you withdraw a claim before you " +
     "submit it, or don't submit it within 90 days, its files are deleted. A file you remove, or " +
@@ -344,6 +361,11 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.evidence.full":
     "ಒಂದು ಕ್ಲೇಮ್‌ನಲ್ಲಿ ಗರಿಷ್ಠ 5 ಫೈಲ್‌ಗಳು. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆಯಿರಿ.",
   // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
+  "wp.claim.evidence.needOrWork": englishClaims["wp.claim.evidence.needOrWork"],
+  "wp.claim.evidence.WORK_PHOTO": englishClaims["wp.claim.evidence.WORK_PHOTO"],
+  "wp.claim.needPhotoOrWork": englishClaims["wp.claim.needPhotoOrWork"],
+  "wp.claim.needPhotoNotWork": englishClaims["wp.claim.needPhotoNotWork"],
+  "wp.upload.fileHint.workPhoto": englishClaims["wp.upload.fileHint.workPhoto"],
   "wp.claim.evidence.countNew": englishClaims["wp.claim.evidence.countNew"],
   "wp.claim.evidence.fullReply": englishClaims["wp.claim.evidence.fullReply"],
   "wp.claim.evidence.fullAppeal": englishClaims["wp.claim.evidence.fullAppeal"],
@@ -423,8 +445,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.upload.gstinHint": "ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿರುವಂತೆ 15 ಅಕ್ಷರ ಮತ್ತು ಅಂಕೆಗಳು.",
   "wp.upload.gstinInvalid": "ಜಿಎಸ್‌ಟಿಐಎನ್ ಪರಿಶೀಲಿಸಿ: ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿರುವಂತೆ 15 ಅಕ್ಷರ ಮತ್ತು ಅಂಕೆಗಳು.",
   "wp.upload.privacy":
-    "ಈ ಫೈಲ್‌ಗಳನ್ನು ನಮ್ಮ ಪರಿಶೀಲನಾ ತಂಡ ಮಾತ್ರ ನೋಡುತ್ತದೆ. ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ ಮಾಹಿತಿ ಇದ್ದರೆ, ಅದನ್ನು " +
-    "ನಿಮ್ಮ ಅಂಗಡಿಯ ಸ್ಥಳದೊಂದಿಗೆ ಹೋಲಿಸಿ, ನಂತರ ಫೈಲ್‌ನಿಂದ ತೆಗೆಯುತ್ತೇವೆ. ಕ್ಲೇಮ್ ಅನುಮೋದನೆ ಆಗದಿದ್ದರೆ, " +
+    "ಈ ಫೈಲ್‌ಗಳನ್ನು ನಮ್ಮ ಪರಿಶೀಲನಾ ತಂಡ ಮಾತ್ರ ನೋಡುತ್ತದೆ. ನಿಮ್ಮ ಅಂಗಡಿಯ ಮುಂಭಾಗದ ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ " +
+    "ಮಾಹಿತಿ ಇದ್ದರೆ, ಅದನ್ನು ನಿಮ್ಮ ಅಂಗಡಿಯ ಸ್ಥಳದೊಂದಿಗೆ ಹೋಲಿಸುತ್ತೇವೆ. " +
+    "ಪ್ರತಿ ಫೋಟೋದಿಂದ ಸ್ಥಳದ ಮಾಹಿತಿಯನ್ನು ತೆಗೆಯುತ್ತೇವೆ. ಕ್ಲೇಮ್ ಅನುಮೋದನೆ ಆಗದಿದ್ದರೆ, " +
     "ನೀವು ಹಿಂಪಡೆದರೆ ಅಥವಾ ನಿಮ್ಮ ಉತ್ತರವಿಲ್ಲದೆ ಮುಚ್ಚಿದರೆ ಅದರ ಫೈಲ್‌ಗಳು ಮತ್ತು ಸಂದೇಶಗಳನ್ನು 1 ವರ್ಷ, " +
     "ಅನುಮೋದನೆಯಾದರೆ ಅಥವಾ ಪರಿಶೀಲನೆ ಹಿಂಪಡೆದರೆ 3 ವರ್ಷ ಇಟ್ಟುಕೊಳ್ಳುತ್ತೇವೆ. " +
     "ಸಲ್ಲಿಸುವ ಮೊದಲೇ ನೀವು ಕ್ಲೇಮ್ ಹಿಂಪಡೆದರೆ, ಅಥವಾ 90 ದಿನಗಳಲ್ಲಿ ಸಲ್ಲಿಸದಿದ್ದರೆ, ಅದರ ಫೈಲ್‌ಗಳನ್ನು " +

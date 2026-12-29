@@ -61,6 +61,16 @@ void main() {
       expect(harness.store.sent.single, original);
     });
 
+    test('a work photo leaves its geotag behind: it would show a home (ST-120)', () async {
+      final original = standardJpeg();
+      expect(containsBytes(original, harness.latitude), isTrue);
+
+      await harness.chain.upload(harness.request(evidenceType: workPhotoType, bytes: original));
+
+      expect(containsBytes(harness.store.sent.single, harness.latitude), isFalse);
+      expect(harness.api.attached.single.$2, 'WORK_PHOTO');
+    });
+
     test('a PDF goes as it is, with its GSTIN', () async {
       await harness.chain.upload(
         harness.request(
@@ -129,12 +139,15 @@ void main() {
         ) as UploadRefused).problem,
         UploadProblem.wrongTypePhoto,
       );
-      expect(
-        (await harness.chain.upload(
-          harness.request(evidenceType: storefrontPhotoType, bytes: harness.pdf),
-        ) as UploadRefused).problem,
-        UploadProblem.wrongTypePhoto,
-      );
+      for (final photo in [storefrontPhotoType, workPhotoType]) {
+        expect(
+          (await harness.chain.upload(
+            harness.request(evidenceType: photo, bytes: harness.pdf),
+          ) as UploadRefused).problem,
+          UploadProblem.wrongTypePhoto,
+          reason: photo,
+        );
+      }
       expect(harness.api.calls, isEmpty);
     });
 

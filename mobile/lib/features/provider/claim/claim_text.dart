@@ -54,6 +54,7 @@ String evidenceTypeText(AppLocalizations strings, String evidenceType) => switch
   'TRADE_LICENSE' => strings.mpClaimEvidenceTradeLicense,
   'UDYAM_REGISTRATION' => strings.mpClaimEvidenceUdyamRegistration,
   'STOREFRONT_PHOTO' => strings.mpClaimEvidenceStorefrontPhoto,
+  'WORK_PHOTO' => strings.mpClaimEvidenceWorkPhoto,
   _ => evidenceType,
 };
 

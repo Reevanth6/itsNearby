@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**628 requirements; 262 tracked in the coverage map; 237 passing.**
+**628 requirements; 263 tracked in the coverage map; 238 passing.**
 
 
 ## ReqSec/00
@@ -127,8 +127,8 @@ at the start of every session (tester SKILL.md, project rules).
 | PROV-01.3 | 4.2 Create or claim (PROV-01) | One active claim per user per business; max PROVISIONAL 3 concurrent open claims per user. | PARTIAL | AUTO_PASS |
 | PROV-01.4 | 4.2 Create or claim (PROV-01) | Branch association: claimant selects which existing branches the claim covers, or adds new branches as drafts. | - | NOT TRACKED |
 | PROV-02.1 | 4.3 Claim / verification state machine ( | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV… | BUILT | AUTO_PASS |
-| PROV-02.2 | 4.3 Claim / verification state machine ( | Evidence types (PROVISIONAL OD-09/A-02): phone OTP to the listing's public phone number (strong signal but not… | - | NOT TRACKED |
-| PROV-02.3 | 4.3 Claim / verification state machine ( | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encr… | PARTIAL | AUTO_PASS |
+| PROV-02.2 | 4.3 Claim / verification state machine ( | Evidence types (PROVISIONAL OD-09/A-02): phone OTP to the listing's public phone number (strong signal but not… | BUILT | AUTO_PASS |
+| PROV-02.3 | 4.3 Claim / verification state machine ( | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encr… | BUILT | AUTO_PASS |
 | PROV-03.1 | 4.3 Claim / verification state machine ( | Rejection requires reason code (`INSUFFICIENT_EVIDENCE`, `MISMATCH`, `SUSPECTED_FRAUD`, `DUPLICATE`, `OTHER`) … | BUILT | AUTO_PASS |
 | PROV-03.2 | 4.3 Claim / verification state machine ( | Appeal allowed once per rejection within PROVISIONAL 30 days; reviewed by a different moderator; original list… | PARTIAL | AUTO_PASS |
 | PROV-03.3 | 4.3 Claim / verification state machine ( | Conflicting claims (≥ 2 open on same business) → CONFLICT_REVIEW; no claim auto-approved; already VERIFIED own… | PARTIAL | AUTO_PASS |

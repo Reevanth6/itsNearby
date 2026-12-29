@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/features/provider/claim/evidence_picker.dart';
+import 'package:itsnearby/features/provider/today/today_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'claim_evidence_support.dart';
@@ -8,6 +9,8 @@ import 'provider_fixtures.dart';
 
 // SCR-MP-03's "Add more evidence" on an INFO_REQUESTED claim (ST-054 m3b; PO AC-m3.2; UX SCR-MP-03
 // m3; design §9.8; security S-32): the form, and the file that reaches the claim.
+
+const workPhotoLabel = 'Photo of your tools, or of you at work (only if you have no shop)';
 
 void main() {
   testWidgets('a file reaches the claim, and the claim is read again (AC-m3.2)', (tester) async {
@@ -114,6 +117,49 @@ void main() {
     expect(opened.picker.asked, [EvidenceSource.photos]);
     expect(line('Use a JPG or PNG photo.'), findsOneWidget);
     expect(opened.app.api.requestsTo(uploadsPath), isEmpty);
+  });
+
+  testWidgets('a work photo is offered where the claim takes one, without other people or the home '
+      '(ST-120)', (tester) async {
+    final opened = await openEvidence(tester, photos: ['STOREFRONT_PHOTO', 'WORK_PHOTO']);
+    await fillForm(tester, type: workPhotoLabel);
+
+    expect(
+      line(
+        'JPG or PNG, up to 10 MB. Leave out other people, and anything that shows where you or a '
+        'customer lives.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(OutlinedButton, 'Choose a photo'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Choose a file'), findsNothing);
+    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Take a photo'));
+
+    // The PDF fixture isn't a photo: refused on the phone.
+    expect(opened.picker.asked, [EvidenceSource.camera]);
+    expect(line('Use a JPG or PNG photo.'), findsOneWidget);
+  });
+
+  testWidgets('a work photo chosen before the shop was added is no choice any more (DEC-108)', (
+    tester,
+  ) async {
+    final opened = await openEvidence(tester, photos: ['STOREFRONT_PHOTO', 'WORK_PHOTO']);
+    await fillForm(tester, type: workPhotoLabel);
+    opened.app.api.answers[claimPath()] = (_) => claimDetailJson(status: 'INFO_REQUESTED');
+    opened.app.container.invalidate(claimProvider('claim-1'));
+    await tester.pumpAndSettle();
+
+    await chooseFile(tester);
+
+    expect(line(workPhotoLabel), findsNothing);
+    expect(line('Choose what the file is.'), findsOneWidget);
+    expect(opened.picker.asked, isEmpty);
+  });
+
+  testWidgets('a claim on a shop takes no work photo (DEC-108)', (tester) async {
+    await openEvidence(tester);
+
+    expect(line(workPhotoLabel), findsNothing);
   });
 
   testWidgets('a document offers the files first, then the camera', (tester) async {

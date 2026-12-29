@@ -521,7 +521,7 @@ Provider mode is optimised for frequent, quick upkeep tasks (status, reconfirmat
 | Service area | Required for Service-area/Hybrid: choose localities (multi-select) or a radius from a public base locality (2–25 km, Build default (provisional)) |
 | Public phone | Required, E.164 +91 mobile or landline, with an optional OTP check of the phone number (Build default (provisional): verify the mobile by OTP, landlines by moderator) |
 | WhatsApp/alt phone | Optional |
-| Evidence | Required for claim/verification: one or more files (PDF/JPG/PNG ≤10 MB, max 5). The accepted evidence types list is pending OD-09/A-02. Build default (provisional): GST certificate, shop & establishment licence, utility bill + storefront photo, or trade licence |
+| Evidence | Required for claim/verification: one or more files (PDF/JPG/PNG ≤10 MB, max 5). The accepted evidence types list is pending OD-09/A-02. Build default (provisional): GST certificate, shop & establishment licence, utility bill + storefront photo, or trade licence. Someone who has no shop sends a photo of their tools, or of them at work, in place of the storefront photo (DEC-106, DEC-108) |
 
 - **Behaviour:** the draft autosaves every step server-side as a private draft (and locally when offline). Submitting creates a ClaimCase. Rejection shows the reason codes and the Appeal action (PROV-03).
 - **States:** a claim closed because another claim was approved (`CONFLICT_RESOLVED`) → "This business has been verified for someone else, so this claim was closed. If you run it, contact support." (no claimant details are revealed; while claims are open nothing says another exists; DEC-059).
@@ -832,7 +832,7 @@ Global rules:
 | Live status max duration | 24 h | OD-07 |
 | Alert TTL / max alerts | 30 days / 20 | OD-07 |
 | Stock status set | In stock, Limited, Out of stock, Made to order | OD-07 |
-| Evidence types | GST, S&E licence, utility bill + storefront photo, trade licence | OD-09, A-02 |
+| Evidence types | GST, S&E licence, utility bill + storefront photo (without a shop: a work photo, DEC-108), trade licence | OD-09, A-02 |
 | Appeal window | 30 days | OD-09 |
 | Staff invite expiry | 7 days | — |
 | Ownership approval window | 7 days, never auto-approves | V2 open items |

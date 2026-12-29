@@ -110,7 +110,11 @@ describe("the page for businesses", () => {
     render(await ForBusiness(props("en")));
 
     const steps = partOf("Show that you run it");
-    expect(steps.getByText(/one document and one photo of your shop front/)).toBeVisible();
+    expect(steps.getByText(/one document and one photo of your shop front/)).toHaveTextContent(
+      // DEC-106 item 2.
+      "If you have no shop, for example because you work from home or go to your customers, " +
+        "send a photo of your tools or of you at work instead.",
+    );
     for (const paper of [/GST/, /shop and establishment/, /trade licence/, /Udyam/, /water bill/])
       expect(steps.getByText(paper)).toBeVisible();
   });

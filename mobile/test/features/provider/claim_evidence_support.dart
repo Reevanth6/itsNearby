@@ -54,11 +54,13 @@ Map<String, Object?> ticketJson() => {
   },
 };
 
-/// SCR-MP-03 on an INFO_REQUESTED claim holding [evidence], or as [answer] gives it, with the
-/// media calls answered as a file that reaches the claim, unless [answers] says otherwise.
+/// SCR-MP-03 on an INFO_REQUESTED claim holding [evidence] and taking [photos], or as [answer]
+/// gives it, with the media calls answered as a file that reaches the claim, unless [answers] says
+/// otherwise.
 Future<EvidenceApp> openEvidence(
   WidgetTester tester, {
   List<Map<String, Object?>> evidence = const [],
+  List<String> photos = const ['STOREFRONT_PHOTO'],
   FutureOr<Object?> Function(RequestOptions request)? answer,
   Map<String, FutureOr<Object?> Function(RequestOptions request)> answers = const {},
 }) async {
@@ -66,7 +68,7 @@ Future<EvidenceApp> openEvidence(
   final store = FakeStore();
   final app = await openClaimScreen(
     tester,
-    claim: claimDetailJson(status: 'INFO_REQUESTED', evidence: evidence),
+    claim: claimDetailJson(status: 'INFO_REQUESTED', evidence: evidence, photos: photos),
     answer: answer,
     answers: {
       uploadsPath: (_) => ticketJson(),
