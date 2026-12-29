@@ -32,6 +32,8 @@ public sealed class SecondLookTests : IDisposable
     [InlineData("lakshmi plumbar store", "lakshmi plumber store: lakshmi plumber", "plumber store: plumber store")]
     [InlineData("plumbar nearvy", "plumber nearby: plumber")] // a corrected word is never left out
     [InlineData("xyzabc saree rent", "saree rent: saree rent")] // nor is "rent"
+    [InlineData("lakshmi saree store rent", "lakshmi saree store rent: lakshmi saree rent",
+        "saree store rent: saree store rent")]
     public void What_may_be_a_name_is_searched_first_and_then_only_the_words_the_catalog_knows(string query,
         params string[] tries)
     {
