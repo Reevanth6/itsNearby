@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Summary
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-29
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 11 | 0 | 38 |
-| S4 cosmetic | 10 | 0 | 10 |
+| S4 cosmetic | 11 | 0 | 10 |
 
 ## Lifecycle
 
@@ -41,6 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | NEW | none (BUG-051's page) | DEC-078, DEC-106 | 2026-12-30, web, main 2b344ef0 on a stack of its own (tester, verifying BUG-051) | | | |
 | BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | NEW | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | | | |
 | BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | NEW | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | | | |
 | BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | NEW | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | | | |
@@ -67,8 +68,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-30 (tester, main 2b344ef0 on a stack of its own: "For businesses" opens the page from seven kinds of page, without scripts too, at 320, 412 and 1280 px; a new owner went from it through the sign-in to a claim sent in, with one document and one photo; an owner still gets their business; "Claim it" leads there; its promises hold, but for BUG-081. English only, as offered) |
 | BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | ST-010, ST-081 | `fix/bug-080-sign-out` (merged) | `IntegrationTests/SessionRaceTests` | 2026-12-30 (tester, API and web of main 9e23e5df on a stack of its own, and the same checks on f8c08d35, before the fix: one device, all devices and another device signed out as it renewed are out, where each stayed in before; in 60 races with nothing held none stayed in, before all 60; two browsers, 10 times of 10; the other devices stay; a deletion beside a renewal goes through, before it deadlocked) |
-| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-29 (tester, main cbf389f6 with ST-120's branch on a stack of its own, at 1280 and 390 px: "For businesses" opens the page with the free tier's and the ranking's words; "List your business" asks to sign in over the page and goes on to the first step; a signed-in person goes to their business; the address without a language leads to it. English only, as offered) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
 | BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | ST-114, ST-066 | `st-119-s4b-home-android` (merged) | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: a room whose stored deposit is "1,000,000,000,000,000,000,000" opens and shows it as stored, with no error in the log; the same on the web. An owner can't type it any more: the form takes a number that long for a phone number, so it was put in the database) |
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | ST-014 | `fix/bug-053-059-060-068-069` (merged) | mobile `phone_step_test.dart` (BUG-069) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: in the accessibility tree the number box and the code box are 996 x 145 px, each with its own name only. TalkBack itself wasn't tried) |
@@ -144,6 +145,19 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
+
+Severity: S4        Status: NEW        Story: none (BUG-051's page)
+
+- **IDs violated:** DEC-078 (which kinds are closed for the pilot), DEC-106 (the page's words are true of what is built)
+- **Role / language / client:** guest / en / web
+- **Steps:** 1. Open `/en/for-business` and read step 2. 2. Sign in, add a business, and find the category "clinic".
+- **Expected:** The page names only kinds that can't join.
+- **Actual:** "Some kinds of business can't join yet, such as clinics, home tutors and home-made food." The form offers "Veterinary clinics" and
+  "Eye clinics & opticians"; only "Clinics & doctors" is closed. A vet or an optician may leave after reading it.
+- **For the fix:** name the closed kind, such as "doctors' clinics". The words are the owner's to approve (DEC-106).
+- **Found:** 2026-12-30, main 2b344ef0 on a stack of its own
 
 ### BUG-080: A sign-out can miss a device that is renewing its session
 
@@ -489,7 +503,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051,
 
 ### BUG-051: The "For business" page isn't built
 
-Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: none
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: none
 
 - **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
   plans never affect search ranking (D010), and links to sign-in → onboarding"
