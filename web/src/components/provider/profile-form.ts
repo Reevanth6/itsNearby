@@ -2,7 +2,7 @@ import type { FieldProblem } from "@/lib/auth";
 import { tp } from "@/lib/copy-provider";
 import type { FieldProblems } from "@/lib/field-problems";
 import type { Locale } from "@/lib/i18n";
-import type { BusinessChanges, ProviderBusiness } from "@/lib/provider-api";
+import type { BusinessChanges, ClaimDraft, ProviderBusiness } from "@/lib/provider-api";
 
 // What the business profile form edits and sends (ST-053 slice b; design §17.3, §20 U6, §21.4;
 // AC-b5, AC-b7). The limits are API-40.3's (`BusinessFieldRules`); the API checks them again.
@@ -48,6 +48,20 @@ export function valuesOf(business: ProviderBusiness): ProfileValues {
   };
 }
 
+/**
+ * The listing's values with what the owner wrote while their claim was checked (DEC-105). Words
+ * they wrote none of stay the listing's: they may never have been told that there are any.
+ */
+export function withDraft(values: ProfileValues, draft: ClaimDraft | null): ProfileValues {
+  if (draft === null) return values;
+  return {
+    ...values,
+    displayName: draft.displayName,
+    description: draft.description ?? values.description,
+    website: draft.website ?? values.website,
+  };
+}
+
 /** Only what changed: an empty text clears its field, and an unsent one is kept (API-40.4). */
 export function changesOf(start: ProfileValues, now: ProfileValues): BusinessChanges {
   const changes: BusinessChanges = {};
@@ -82,6 +96,11 @@ export function canEdit(business: ProviderBusiness): boolean {
     business.operationalStatus !== "SUSPENDED" &&
     business.operationalStatus !== "PERMANENTLY_CLOSED"
   );
+}
+
+/** What `problemsNow` gives by field, as the list that the fields and the summary read. */
+export function problemList(problems: FieldProblems): FieldProblem[] {
+  return Object.entries(problems).map(([field, code]) => ({ field, code: code! }));
 }
 
 export function isProfileField(field: string): field is ProfileField {

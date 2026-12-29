@@ -136,7 +136,7 @@ Pictures: outside the repository, on real pages of the product. The owner approv
 
 ## 4. A claimant's private draft of an existing listing (slice 7; PROV-02.1, INV-04, AC-PROV-02)
 
-Design, 2026-12-29. The two screens are drawn and wait for the owner's yes; the API doesn't depend on how they look.
+Design, 2026-12-29. The owner approved the drawings of the two screens the same day; §4.8 says how the pages behave.
 
 **What is missing.** Somebody who claims a listing that already exists waits up to 3 working days and can prepare nothing.
 Whoever claims their own new business already writes in a draft of their own (API-40.4), so nothing changes for them.
@@ -175,8 +175,8 @@ life than the claim's words, and no public view or search source reads the schem
 - **`DELETE /v1/provider/claims/{id}/listing-draft`**: `204`, whether or not there was one; `404` for another person's claim. In
   any status: these are the person's own words.
 - **API-40.4** gains `claimDraft` `{ claimId, displayName, description, website, keptAt }`, only for the claimant of the approved
-  claim, and only while they hold `business.profile.edit`. A draft without a website leaves the listing's in the form: the claimant
-  was never told that there is one. After a Save, or on "Use the listing's own words", the page deletes the
+  claim, and only while they hold `business.profile.edit`. A draft without a description or a website leaves the listing's in the
+  form: the claimant was never told that there is a website, nor what a hidden listing says. After a Save, or on "Use the listing's own words", the page deletes the
   draft. The Save and the delete are two calls: if the second fails, the draft is offered once more and nothing is lost.
 
 ### 4.4 At the same moment
@@ -209,3 +209,15 @@ its own.
 - The categories, the Kannada name, the legal name, photos and branches: the drawing has three fields, and which branches a claim
   covers waits (DEC-101).
 - No audit row for a private draft, as for a business draft (ST-053 design §22.4). The Save is audited.
+
+### 4.8 The two web pages
+
+- **The claim's page, "Get your listing ready"** (SCR-WP-03): the three fields of the profile's form, from the same component and with the
+  same checks, and "Keep for later". It stands after Submit or Reply and before Withdraw, in every status of an open claim. "Kept on …"
+  shows only while the fields hold what was kept.
+- **What is typed stays** while the page reads its claim again (after a file, or after Submit). What another device kept is shown when
+  nothing is typed here. After a `412` or `428` the page offers "Reload the latest", and only that press replaces what is typed.
+- **The business profile, "You wrote this while we checked your claim"** (SCR-WP-04): the words stand in the form already, and nothing is
+  sent before the Save. After it the page deletes the draft without waiting. "Use the listing's own words" deletes it first, and keeps a
+  Kannada name typed meanwhile, which the draft doesn't have. A draft that says what the listing says isn't offered.
+- Android has neither: a claimant there sees the claim as before, and the kept words wait on the web.

@@ -1,5 +1,5 @@
 import { BUSINESS_ID, pastTheWidth } from "./catalog-kit";
-import { BRANCH, misplaced, signedInBrowser } from "./form-kit";
+import { BRANCH, CLAIM, misplaced, signedInBrowser } from "./form-kit";
 import { expect, test, type Page } from "./watched";
 
 // BUG-049: a form's field is its name, its box and its hint, one under the other; the boxes of a
@@ -51,6 +51,7 @@ const FORMS: Form[] = [
     boxes: 5,
     open: (page) => page.getByRole("radio", { name: "Temporarily closed" }).check(),
   },
+  { name: "what a claimant prepares", path: CLAIM, boxes: 3 },
   {
     name: "a new branch",
     path: `/provider/b/${BUSINESS_ID}/branches/new`,

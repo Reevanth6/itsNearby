@@ -7,11 +7,14 @@ import { updateBusiness, type BusinessChanges, type ProviderRefusal } from "@/li
 import {
   changesOf,
   keptEdits,
+  problemList,
   profileProblems,
   valuesOf,
+  withDraft,
   withdrawal,
   type ProfileValues,
 } from "./profile-form";
+import { useClaimDraft, type ClaimDraftState } from "./useClaimDraft";
 import { useBusiness } from "./useProviderBusiness";
 
 // The business profile form's state (ST-053 slice b; design §17.3, §21.4; AC-b5–AC-b7): what is
@@ -27,6 +30,9 @@ export type ProfileForm = {
   /** The fields the API refused, until each is put right (BUG-050). */
   problems: FieldProblem[];
   isSaved: boolean;
+  claimDraft: ClaimDraftState & { isOffered: boolean };
+  /** Throws the draft away and puts the listing's own words back; whether that was done. */
+  takeListingWords: () => Promise<boolean>;
   save: () => void;
   withdrawRename: () => void;
   reloadLatest: () => void;
@@ -35,7 +41,8 @@ export type ProfileForm = {
 export function useProfileForm(): ProfileForm {
   const { business, replace, reload } = useBusiness();
   const [start, setStart] = useState(() => valuesOf(business));
-  const [values, setValues] = useState(start);
+  const claimDraft = useClaimDraft(business.claimDraft);
+  const [values, setValues] = useState(() => withDraft(start, claimDraft.words));
   const [isSending, setIsSending] = useState(false);
   const [refusal, setRefusal] = useState<ProviderRefusal | null>(null);
   const [refused, setRefused] = useState<Refusal<ProfileValues> | null>(null);
@@ -49,7 +56,7 @@ export function useProfileForm(): ProfileForm {
     };
   }, []);
 
-  const send = (changes: BusinessChanges) => {
+  const send = (changes: BusinessChanges, onSaved?: () => void) => {
     setIsSending(true);
     setRefusal(null);
     setRefused(null);
@@ -70,6 +77,7 @@ export function useProfileForm(): ProfileForm {
       setValues((typed) => keptEdits(typed, saved, changes));
       setIsSaved(true);
       replace(outcome.value);
+      onSaved?.();
     });
   };
 
@@ -82,11 +90,20 @@ export function useProfileForm(): ProfileForm {
       setValues((current) => ({ ...current, [field]: value }));
     },
     hasChanges: Object.keys(changes).length > 0,
-    isSending,
+    isSending: isSending || claimDraft.isDeleting,
     refusal,
-    problems: Object.entries(problems).map(([field, code]) => ({ field, code: code! })),
+    problems: problemList(problems),
     isSaved,
-    save: () => send(changes),
+    claimDraft: {
+      ...claimDraft,
+      isOffered: Object.keys(changesOf(start, withDraft(start, claimDraft.words))).length > 0,
+    },
+    takeListingWords: async () => {
+      const isGone = await claimDraft.throwAway();
+      if (isGone) setValues((typed) => ({ ...start, displayNameKn: typed.displayNameKn }));
+      return isGone;
+    },
+    save: () => send(changes, claimDraft.used),
     withdrawRename: () => send(withdrawal(business)),
     reloadLatest: reload,
   };

@@ -18,6 +18,7 @@ import {
 } from "./claim-text";
 import { AppealForm, ReplyForm, SubmitClaim, WithdrawClaim } from "./ClaimForms";
 import { EvidenceSection } from "./EvidenceSection";
+import { ListingDraftForm } from "./ListingDraftForm";
 
 // What each claim state says and lets the person do (ST-053 slice f; design §27.2, §28.3 U30,
 // U35–U38; DEC-059 items 2 and 3; AC-f3, AC-f4).
@@ -147,12 +148,22 @@ export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
   const withdraw = WITHDRAWABLE_STATUSES.has(claim.status) ? (
     <WithdrawClaim claim={claim} onActed={onActed} onReload={onReload} />
   ) : null;
+  // Its key keeps what is typed there while the claim goes from one status to the next.
+  const listingDraft = claim.listingDraft && (
+    <ListingDraftForm
+      key="listing-draft"
+      claimId={claim.id}
+      draft={claim.listingDraft}
+      onReload={onReload}
+    />
+  );
   switch (claim.status) {
     case "DRAFT":
       return (
         <>
           {files}
           <SubmitClaim {...sending} />
+          {listingDraft}
           {withdraw}
         </>
       );
@@ -162,6 +173,7 @@ export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
           <TeamNote note={claim.infoRequested} />
           {files}
           <ReplyForm {...sending} />
+          {listingDraft}
           {withdraw}
         </>
       );
@@ -182,6 +194,7 @@ export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
       return (
         <>
           {files}
+          {listingDraft}
           {withdraw}
         </>
       );

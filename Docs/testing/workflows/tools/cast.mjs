@@ -7,6 +7,7 @@ export const PEOPLE = {
   lakshmi: { phone: "9999900024", is: "owner of Green Nest PG" },
   nisha: { phone: "9999900025", is: "owner of Nisha Tailors, asked for more information (for the Android app)" },
   farid: { phone: "9999900026", is: "owner of Farid Mobile Care, refused (for the Android app)" },
+  suresh: { phone: "9999900027", is: "owner of Sagar Book Centre, which was listed before he came" },
   divya: { phone: "9999900012", is: "a customer on the Android app" },
   kavya: { phone: "9999900031", is: "staff, a moderator" },
   arjun: { phone: "9999900032", is: "staff, a platform admin" },
