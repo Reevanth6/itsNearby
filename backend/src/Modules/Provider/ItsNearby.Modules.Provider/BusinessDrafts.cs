@@ -95,6 +95,20 @@ public static class BusinessFieldRules
         });
     }
 
+    /// <summary>
+    /// The same rules for the three fields a claimant may prepare (ST-119 design §4.3), so that what is kept can be
+    /// saved later.
+    /// </summary>
+    public static Result<ListingWords> CheckWords(ListingWords words)
+    {
+        var fields = new BusinessFields(words.DisplayName, null, null, Guid.Empty, [], words.Description,
+            words.Website);
+        return (NameProblem(fields) ?? TextProblem(fields) ?? WebsiteProblem(fields.Website)) is { } problem
+            ? Result<ListingWords>.Fail(problem)
+            : Result<ListingWords>.Ok(new ListingWords(words.DisplayName.Trim(), Blank(words.Description),
+                Blank(words.Website)));
+    }
+
     private static Error? NameProblem(BusinessFields fields)
     {
         var length = fields.DisplayName.Trim().Length;

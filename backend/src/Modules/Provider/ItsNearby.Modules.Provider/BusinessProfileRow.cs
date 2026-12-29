@@ -90,11 +90,12 @@ internal sealed record BusinessProfileRow
 
     /// <summary>
     /// The answer for a caller with <paramref name="roles"/>; the legal name, the waiting rename and the permission
-    /// only for one who may edit (security review ST-053 S-12, S-14, S-19).
+    /// only for one who may edit (security review ST-053 S-12, S-14, S-19), as <paramref name="claimDraft"/> was read
+    /// only for them.
     /// </summary>
-    public ProviderBusinessDto ToDto(IReadOnlyList<string> roles, bool canEdit) => new(Id, DisplayName, DisplayNameKn,
-        canEdit ? LegalName : null, PrimaryCategoryId, CategoryIds, Description, Website, VerificationStatus,
-        PublicationStatus, ManagementStatus, OperationalStatus, OperationalReasonCode,
+    public ProviderBusinessDto ToDto(IReadOnlyList<string> roles, bool canEdit, ClaimDraftDto? claimDraft) => new(
+        Id, DisplayName, DisplayNameKn, canEdit ? LegalName : null, PrimaryCategoryId, CategoryIds, Description,
+        Website, VerificationStatus, PublicationStatus, ManagementStatus, OperationalStatus, OperationalReasonCode,
         ReopensOn, BranchCount, PublishedBranchCount, roles,
         canEdit ? [ProviderPermissions.BusinessProfileEdit] : [],
         // ck_business_name_review_together sets the time whenever a name waits.
@@ -102,5 +103,5 @@ internal sealed record BusinessProfileRow
             ? new PendingNameDto(waiting.DisplayName, waiting.DisplayNameKn,
                 new DateTimeOffset(DateTime.SpecifyKind(NameReviewSince.GetValueOrDefault(), DateTimeKind.Utc)))
             : null,
-        Version);
+        claimDraft, Version);
 }

@@ -113,6 +113,7 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
         var now = scope.Dependencies.Clock.UtcNow.UtcDateTime;
         var claimType = await ClaimTypeOfAsync(ct);
         await MoveClaimAsync(claimType, now, ct);
+        await KeepWordsAsync(ct);
         // S-2, S-12: routing sees a phone OTP only while it still counts (PhoneOtpProof).
         var attachedTypes = (await scope.Connection.QueryAsync<string>(new CommandDefinition(
             "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @ClaimId",
@@ -167,6 +168,17 @@ internal sealed class LinkWrites(CaseActionScope scope, ActionCase locked, Guid 
             historyId = scope.Dependencies.Ids.NewId(), reason = CaseActions.LinkedToExisting,
             notMeasured = GeotagBandCodes.NotMeasured
         }, scope.Transaction, cancellationToken: ct));
+
+    /// <summary>
+    /// PROV-02.1 (ST-119 design §4.5): what the claimant wrote in their own draft becomes their private draft of the
+    /// listing, or they would write it again. A claim on an own draft can't hold one before this. The listing itself
+    /// doesn't change (INV-04).
+    /// </summary>
+    private Task KeepWordsAsync(CancellationToken ct) =>
+        scope.Connection.ExecuteAsync(new CommandDefinition("""
+            INSERT INTO provider.claim_listing_drafts (claim_id, display_name, description, website_url)
+            SELECT @ClaimId, display_name, description, website_url FROM provider.businesses WHERE id = @BusinessId
+            """, new { locked.ClaimId, locked.BusinessId }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>Back in a queue, open and unassigned; the due date is kept; S-11 remembers who linked it.</summary>
     private Task MoveCaseAsync(string queue, Guid? conflictGroupId, DateTime now, CancellationToken ct) =>

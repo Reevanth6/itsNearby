@@ -141,6 +141,8 @@ internal static class ProfileSeed
           SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claim_status_history WHERE claim_id IN (
           SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
+        DELETE FROM provider.claim_listing_drafts WHERE claim_id IN (
+          SELECT id FROM provider.claims WHERE business_id::text LIKE '0194c040-%');
         DELETE FROM provider.claims WHERE business_id::text LIKE '0194c040-%';
         """;
 

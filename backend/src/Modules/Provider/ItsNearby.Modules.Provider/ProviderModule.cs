@@ -26,6 +26,7 @@ public sealed class ProviderModule : IModule
             .AddFieldEncryptor(configuration)
             .AddSingleton(ClaimReviewOptions.From(configuration)).AddSingleton<ClaimEvidenceDependencies>()
             .AddSingleton<ClaimFollowUpService>().AddSingleton<ClaimAudit>().AddSingleton<ClaimEvidenceRemoval>()
+            .AddSingleton<ClaimListingDraftService>() // ST-119: PROV-02.1
             .AddSingleton<SitemapBranchStore>()
             .AddSingleton<VerificationQueue>().AddSingleton<VerificationCaseReader>()
             .AddSingleton<EvidenceViewerDependencies>().AddSingleton<EvidenceViewer>()

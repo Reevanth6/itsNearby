@@ -55,6 +55,18 @@ internal static class ClaimRetention
                 ('WITHDRAWN', @closedDays), ('EXPIRED', @closedDays)) AS period(status, days)
         """;
 
+    /// <summary>
+    /// The time a claimant's draft of a listing is kept until (ST-119 design §4.6), NULL while the claim is open. It
+    /// decides nothing, so it goes sooner than the claim's words: at once, or once the last day to appeal is over, or
+    /// when the owner has left it unused. Reads <c>@appealWindowDays</c> and <c>@unusedListingDraftDays</c>.
+    /// </summary>
+    public const string ListingDraftKeepUntilSql = """
+        CASE claim.status
+          WHEN 'APPROVED' THEN claim.closed_at + make_interval(days => @unusedListingDraftDays)
+          WHEN 'REJECTED' THEN claim.closed_at + make_interval(days => @appealWindowDays + 1)
+          ELSE claim.closed_at END
+        """;
+
     /// <summary>The periods these parts read, and what else a query takes.</summary>
     public static DynamicParameters Parameters(ClaimReviewOptions review, object? others = null)
     {
@@ -62,6 +74,8 @@ internal static class ClaimRetention
         parameters.Add("rejectedDays", review.RejectedRetentionDays);
         parameters.Add("approvedDays", review.ApprovedRetentionDays);
         parameters.Add("closedDays", review.ClosedRetentionDays);
+        parameters.Add("appealWindowDays", review.AppealWindowDays);
+        parameters.Add("unusedListingDraftDays", review.UnusedListingDraftDays);
         return parameters;
     }
 }

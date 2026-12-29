@@ -1903,6 +1903,13 @@ developer got wrong, and the check that would have caught it.
 - **A pattern whose match is read as a number says how many digits it takes.** Check: beside each `int.parse` or `Number` of a
   match, the pattern has no `*` or `+` on its digits, and a test sends a number of 22 digits. *(architect hook on the merge of
   #273, 2026-12-29: BUG-074, a deposit of 20 digits stopped the item's page in the app)*
+- **A setting added to a check of several settings has a test that sets each of them wrong, not only the new one.** Check: every name
+  in the condition is in a test that expects the refusal. *(CI of #281, 2026-12-29: no test set `EvidenceViewsPerHour` to 0; it stood
+  last, where the gap didn't show, until a new setting was added after it)*
+- **The line behind a failed coverage gate is read in CI's report, never guessed.** Check: `gh run download <run> -n backend-coverage`,
+  then the lines of `Cobertura.xml` whose `condition-coverage` isn't 100 %; the fix is measured on that line, in Release as CI builds.
+  *(CI of #281, 2026-12-29: the gate names no line; a likely one was changed, and the next run of half an hour failed at the same
+  place)*
 - **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
   `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
   "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*

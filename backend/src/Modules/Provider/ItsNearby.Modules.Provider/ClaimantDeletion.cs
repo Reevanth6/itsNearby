@@ -14,10 +14,11 @@ namespace ItsNearby.Modules.Provider;
 /// its papers with the next daily run (DEC-100), and the drafts they created that no one verified are archived.
 /// Evidence is kept by the claim retention of OD-11, not the account's 30 days: a decided claim records why ownership
 /// was given. It runs again on AccountClosed, published once the user's sessions are deleted, to catch a claim made in
-/// between (security review ST-050 S-10). Both events carry userId and requestId (03 §5), read here alike. Under the
-/// claimant lock, so no claim is created or attached meanwhile; claim rows are locked in id order (CS-45). The user's
-/// address look-up counts (ST-051) are deleted too: they hold the user's id and nothing else needs them. A redelivery
-/// finds nothing open and changes nothing.
+/// between (security review ST-050 S-10). What they prepared for a listing decided nothing, so it goes at once,
+/// whatever the claim's status (ST-119 design §4.6). Both events carry userId and requestId (03 §5), read here alike.
+/// Under the claimant lock, so no claim is created or attached meanwhile; claim rows are locked in id order (CS-45).
+/// The user's address look-up counts (ST-051) are deleted too: they hold the user's id and nothing else needs them. A
+/// redelivery finds nothing open and changes nothing.
 /// </summary>
 public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEventConsumer
 {
@@ -70,6 +71,10 @@ public sealed class ClaimantDeletion(IIdGenerator ids, IAuditLog audit) : IEvent
                 Diff = new { from = claim.Status, to = ClaimStatuses.Withdrawn }
             }, ct);
         }
+        await connection.ExecuteAsync(new CommandDefinition("""
+            DELETE FROM provider.claim_listing_drafts draft USING provider.claims claim
+            WHERE claim.id = draft.claim_id AND claim.claimant_user_id = @userId
+            """, new { userId }, delivery.Transaction, cancellationToken: ct));
         // A draft is never public (PROV-01); one that no claim verified has no owner but its creator. It is the
         // creator rule's draft (S-13, security code review C-4): a business ever VERIFIED, or REVOKED since, is no
         // longer the creator's to archive. The businesses trigger (DB-00.14) sets updated_at and bumps version, so an

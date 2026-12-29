@@ -380,7 +380,7 @@ Home contains: search box, location chip, category shortcuts (admin-curated, pri
 
 | Rule | Detail |
 |---|---|
-| PROV-02.1 | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV-04). |
+| PROV-02.1 | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV-04). For an existing listing: its name, description and website; the approval publishes nothing, the owner checks them and saves (DEC-105). |
 | PROV-02.2 | Evidence types (PROVISIONAL OD-09/A-02): phone OTP to the listing's public phone number (strong signal but not sufficient alone if number is a personal mobile of ex-employee — V2 edge case), GST certificate, shop & establishment licence, utility bill, trade licence, storefront photo with signage + geotag, professional ID for service providers. Minimum: one document + one of (phone match, storefront photo). |
 | PROV-02.3 | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encrypted, access logged; retention PROVISIONAL 1 year after a rejection, a withdrawal or an expiry, 3 years after an approval (OD-11, DEC-035), and the claim's words with them; a claim never submitted is closed after 90 days and loses both (DEC-099), as does one withdrawn before it was submitted (DEC-100). |
 | PROV-03.1 | Rejection requires reason code (`INSUFFICIENT_EVIDENCE`, `MISMATCH`, `SUSPECTED_FRAUD`, `DUPLICATE`, `OTHER`) + note visible to claimant (no internal fraud signals disclosed). |

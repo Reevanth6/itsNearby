@@ -51,6 +51,7 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
             "businesses"),
         ("provider.claim_appeals", "appellant_user_id reason", "claims"),
         ("provider.claim_evidence", "reference_ciphertext", "claims"),
+        ("provider.claim_listing_drafts", "description display_name", "claims"),
         ("provider.claim_responses", "note responder_user_id", "claims"),
         ("provider.claims", "claimant_user_id decision_note note", "claims"),
         ("support.grievances", "contact_email_enc contact_phone_enc description_enc outcome_note_enc user_id",

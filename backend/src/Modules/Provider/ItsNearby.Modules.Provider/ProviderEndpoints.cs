@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 namespace ItsNearby.Modules.Provider;
 
 /// <summary>
-/// The signed-in provider endpoints of ST-050 (API-40.1–40.4, 40.18, 40.19, 40.20, 40.21). The fallback
+/// The signed-in provider endpoints of ST-050 (API-40.1–40.4, 40.18 to 40.21b). The fallback
 /// policy requires a signed-in user with current consents; each handler then checks the specific business or claim
 /// (API-04.2). Every answer holds the caller's own data, so none is stored by a browser or proxy.
 /// </summary>
@@ -20,6 +20,7 @@ public static class ProviderEndpoints
         MapClaims(provider);
         MapClaimEvidence(provider);
         MapClaimFollowUps(provider);
+        MapClaimListingDrafts(provider);
     }
 
     private static void MapBusinesses(RouteGroupBuilder provider)
@@ -126,6 +127,28 @@ public static class ProviderEndpoints
             .WithName("AppealClaim").RequireIdempotencyKey().Produces<ClaimDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    /// <summary>API-40.21b (ST-119 design §4.3): the claimant's private draft of the listing they claim.</summary>
+    private static void MapClaimListingDrafts(RouteGroupBuilder provider)
+    {
+        provider.MapPut("/claims/{claimId:guid}/listing-draft", async (Guid claimId, KeepListingDraftRequest request,
+                HttpContext context, ClaimListingDraftService drafts) =>
+                Respond(context, await drafts.KeepAsync(new ClaimantsClaim(Caller(context), claimId),
+                    VersionOf(context.Request.Headers.IfMatch.ToString()), request, context.RequestAborted),
+                    Results.Ok))
+            .WithName("KeepClaimListingDraft").Produces<ListingDraftDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+
+        provider.MapDelete("/claims/{claimId:guid}/listing-draft", async (Guid claimId, HttpContext context,
+                ClaimListingDraftService drafts) =>
+                Respond(context, await drafts.DeleteAsync(new ClaimantsClaim(Caller(context), claimId),
+                    context.RequestAborted), _ => Results.NoContent()))
+            .WithName("DeleteClaimListingDraft").Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     // The limit is per user and only this check's, so it is taken here.
