@@ -27,7 +27,7 @@ w07-22-shop-hours-open | On a phone, press "Show all days". | The whole week, wi
 w07-30-service-page | Search for `plumber` and open "Meena Home Plumbing". | "Serves: Jayanagar 9th Block. Up to about 8 km away": no address and no Directions. "Emergency service: Every day: Open 24 hours". | UX-24
 w07-31-rental-page | Search for `scooter on rent` and open "City Bike Rentals". | The rental shop, with the scooter "Available now". | UX-24
 w07-32-pg-page | Search for `house for rent` and open "Green Nest PG". | "Rooms", "Women only", "In Jayanagar 3rd Block. Call for the address." | UX-24, UX-26
-w07-33-room-page | Press the room's name. | The room: rent for one person, "Staying here" (sharing, included, shortest stay, deposit), "Run by". | UX-25, BUG-059
+w07-33-room-page | Press the room's name. | The room: rent for one person, "Staying here" (sharing, included, shortest stay, deposit), "Run by". | UX-25
 
 == Signing in to call
 w07-40-sign-in-to-call | On the results for `havells fan`, press "Sign in to call". | Sign-in opens over the results and names the shop. |

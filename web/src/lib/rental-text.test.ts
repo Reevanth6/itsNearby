@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { rentalAsksText, rentalStateText, rentalTimeText, rentalTone } from "./rental-text";
+import {
+  depositText,
+  rentalAsksText,
+  rentalStateText,
+  rentalTimeText,
+  rentalTone,
+} from "./rental-text";
 
 // ST-112 (RENT-06, DEC-088): a rental's words, the same on its page, a card and its shop's list.
 
@@ -10,6 +16,22 @@ const availability = {
   confirmedAt: null,
   currentUntil: null,
 };
+
+describe("depositText (BUG-059)", () => {
+  it.each([
+    ["10000", "₹10,000"],
+    ["150000", "₹1,50,000"],
+    ["10,000", "₹10,000"],
+    [" ₹ 2000 ", "₹2,000"],
+    ["₹2,000, returned the same day", "₹2,000, returned the same day"],
+    ["One month's rent", "One month's rent"],
+    ["2 months", "2 months"],
+    ["1,50,000", "₹1,50,000"],
+    ["150,000", "₹1,50,000"],
+    ["1,0,0,0", "1,0,0,0"],
+    ["10,00,0", "10,00,0"],
+  ])("%s reads %s", (typed, text) => expect(depositText(typed)).toBe(text));
+});
 
 describe("rentalTimeText", () => {
   it("counts hours, days, weeks and months in the reader's language", () => {

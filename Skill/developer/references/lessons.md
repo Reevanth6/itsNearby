@@ -1877,3 +1877,9 @@ developer got wrong, and the check that would have caught it.
 - **A measure marked "provisional" is a setting, or the design says why it isn't.** Check: grep the diff for "provisional";
   each hit is bound from configuration, or names the design section that keeps it in code. *(architect hook on ST-119 s3,
   2026-12-28: how alike two addresses are)*
+- **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
+  hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
+  deposit with misplaced commas would have been shown as another amount)*
+- **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
+  `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
+  "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*
