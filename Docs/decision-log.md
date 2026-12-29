@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the drawing): items 3 and 4.
+Question: A business's website is asked for and kept, but no customer sees it (left open by DEC-105). Show it, or stop asking?
+Decision:
+1. **A "Website" button stands beside Call and Directions.** A guest is asked to sign in first, as for Call (ADR-12).
+2. **Staff approve the link before anyone sees it** (owner: "Needs staff approval before publishing this link").
+3. **A changed link waits again,** and the approved one stays until then, as a new name does (DEC-055). The owner can take a waiting link
+   back.
+4. **A link saved before this is built waits for staff too.**
+Rationale / citations: owner, 2026-12-29 (option 1 of three, then item 2); API-21.1, DEC-055, DEC-056, ADR-12.
+Affects: API-21.1, API-40.4, the staff console, the web and the Android profile. Not built: it gets its story once the owner has approved
+the drawing.
+Revisit when: staff can't keep up with the links, or owners ask for more than one.
+
 ## DEC-106 The "For businesses" page, and the photo of someone who works from home   (2026-12-29)
 Status: APPROVED (by owner)
 Question: "For businesses" led a visitor to one line (BUG-051). What does the page say? And every claim needs a photo of a shop front
@@ -18,7 +32,8 @@ Affects: 02 §4 (`/for-business`); API-40.20 and `claim_evidence.evidence_type` 
 Revisit when: the first claims from people who work at home show whether staff can decide on such a photo.
 
 ## DEC-105 What a claimant may prepare for an existing listing, and how long it is kept   (2026-12-29)
-Status: PROVISIONAL (developer; owner to confirm with the two drawings of ST-119 slice 7)
+Status: APPROVED (by owner, 2026-12-29): item 2, and the 90 days of item 5 ("Merge 281", after being told that it confirms both).
+PROVISIONAL (developer; owner to confirm with the two drawings of ST-119 slice 7): the rest.
 Question: PROV-02.1 lets a claimant write a private draft of a listing that already exists, while staff check their claim. What is in it,
 who sees it, what publishes it, and when does it go?
 Decision:
@@ -35,8 +50,7 @@ Decision:
 Rationale / citations: PROV-02.1, INV-04, AC-PROV-02, DEC-102 (built before the launch), DEC-055, 05 §4 (keep no longer than needed), OD-11.
 Affects: API-40.4, API-40.21, API-40.21b; 05 §4; the privacy notice and the lawyer's pack (L-07).
 Revisit when: owners ask for more fields, or the lawyer answers on L-07.
-Open for the owner: a business's website is asked for and kept, but no customer sees it on any page: API-21.1 doesn't have it, and the
-reviews of ST-040 left it out for that. Show it, or stop asking for it?
+Whether customers see a business's website, left open here, is answered by DEC-107.
 
 ## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
 Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 and 4.

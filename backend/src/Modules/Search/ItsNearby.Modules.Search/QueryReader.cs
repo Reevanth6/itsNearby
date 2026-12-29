@@ -20,6 +20,13 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
         init;
     } = QueryInterpreter.Interpret;
 
+    /// <summary>The interpreter's step for the place alone. Tests make it fail.</summary>
+    internal Func<string, QueryVocabulary, SearchQueryOptions, InterpretedLocation?> FindPlace
+    {
+        private get;
+        init;
+    } = QueryInterpreter.PlaceIn;
+
     public QueryInterpretation Read(string raw, QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice = null)
     {
         try
@@ -33,6 +40,26 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
             logger.LogError("Reading a search's words failed with {ExceptionType}; searching them as plain keywords. "
                 + "{StackTrace}", exception.GetType().FullName, exception.StackTrace);
             return PlainWordsOf(raw);
+        }
+    }
+
+    /// <summary>
+    /// The place a search of these words would start from; null when they name none or can't be read. A failure counts
+    /// as an unread query, as in <see cref="Read"/>: it is the same interpreter that failed, so one alert covers both.
+    /// </summary>
+    public InterpretedLocation? PlaceIn(string raw, QueryVocabulary vocabulary)
+    {
+        try
+        {
+            return FindPlace(raw, vocabulary, options);
+        }
+        catch (Exception exception)
+        {
+            metrics.RecordUnreadQuery();
+            // Its type and stack only, as above (ARC-09.1).
+            logger.LogError("Reading the place in a search's words failed with {ExceptionType}; suggesting without it. "
+                + "{StackTrace}", exception.GetType().FullName, exception.StackTrace);
+            return null;
         }
     }
 

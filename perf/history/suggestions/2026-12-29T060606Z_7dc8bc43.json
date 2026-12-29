@@ -1,0 +1,70 @@
+{
+  "scenario": "suggestions",
+  "profile": "smoke",
+  "date": "2026-12-29T06:06:06.000Z",
+  "gitSha": "7dc8bc43",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 5,
+    "searchDocuments": 40000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 2.2,
+    "p95": 14,
+    "p99": 33.4
+  },
+  "rps": 1050.2,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 0.1,
+    "api": 2.3
+  },
+  "role": "change",
+  "session": "control-34e651cc-20261229T054832Z",
+  "byQueryKind": {
+    "en": {
+      "p95": 13.1
+    },
+    "kn": {
+      "p95": 13.3
+    },
+    "locality": {
+      "p95": 14.7
+    },
+    "transliterated": {
+      "p95": 15.3
+    },
+    "typo": {
+      "p95": 14.4
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": 6.65,
+    "changePercent": 110.52631578947367,
+    "runs": [
+      {
+        "gitSha": "34e651cc",
+        "date": "2026-12-29T06:01:38.000Z",
+        "p95": 7.1
+      },
+      {
+        "gitSha": "34e651cc",
+        "date": "2026-12-29T06:10:00.000Z",
+        "p95": 6.2
+      }
+    ]
+  },
+  "reasons": [
+    "p95 regressed +110.5% against the median of 2 control runs"
+  ],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": []
+  }
+}

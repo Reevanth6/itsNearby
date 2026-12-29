@@ -95,7 +95,7 @@ internal sealed class SearchSuggester(
 
     /// <summary>In the page's language, whatever is typed: it is the page that names it ("In Whitefield").</summary>
     private Suggestion? PlaceOf(SuggestionRequest request, QueryVocabulary vocabulary) =>
-        reader.Read(request.Text, vocabulary).Location is { } place
+        reader.PlaceIn(request.Text, vocabulary) is { } place
             ? Suggestion.Of(SearchCards.NameIn(request.Lang, place.NameEn, place.NameKn), SuggestionKinds.Locality,
                 place.LocalityId)
             : null;

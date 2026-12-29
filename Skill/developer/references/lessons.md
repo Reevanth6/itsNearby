@@ -524,7 +524,8 @@ developer got wrong, and the check that would have caught it.
 - **A step that runs for every request, span or log record is a hot-path change.** Check: the change records what
   the step costs, set against the NFR budget: a perf run when the perf setup runs the step, otherwise a timing of the
   step itself in the design. *(architect review of ST-082 slice 3, 2026-12-18: span redaction was added to every span
-  with no measurement; perf runs keep tracing off, so only a timing of the step shows its cost)*
+  with no measurement; perf runs keep tracing off, so only a timing of the step shows its cost; ST-119 slice 4a, 2026-12-28: every
+  keystroke's suggestions read the whole query, unmeasured until another session asked, so the self-check now asks for a record)*
 - **Every process that can stop has a rule that fires on no data.** Check: for each process that exports metrics, at
   least one rule on a series only it exports has `noDataState: Alerting`; a rule on a counter's increase reads a
   stopped exporter as no data, not as zero. *(architect review of ST-082 slice 3, 2026-12-18: every worker rule read
@@ -1669,7 +1670,8 @@ developer got wrong, and the check that would have caught it.
   tests with coverage, then `python Skill/developer/scripts/uncovered-branches.py`, which lists every branch of the changed
   files that they don't take. *(ST-114, 2026-12-26: the full gate, 1 h 10 min, failed on one `?? []` in
   `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
-  cut its list with `head`; again in ST-115 the same day, on `error.TargetSite?.` and a new setting whose check had no test.
+  cut its list with `head`; again in ST-115 the same day, on `error.TargetSite?.` and a new setting whose check had no test;
+  again in #281, 2026-12-29, so the self-check now says when the change's files weren't measured, and the gate names the line.
   A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
@@ -1922,10 +1924,16 @@ developer got wrong, and the check that would have caught it.
 - **A setting added to a check of several settings has a test that sets each of them wrong, not only the new one.** Check: every name
   in the condition is in a test that expects the refusal. *(CI of #281, 2026-12-29: no test set `EvidenceViewsPerHour` to 0; it stood
   last, where the gap didn't show, until a new setting was added after it)*
-- **The line behind a failed coverage gate is read in CI's report, never guessed.** Check: `gh run download <run> -n backend-coverage`,
-  then the lines of `Cobertura.xml` whose `condition-coverage` isn't 100 %; the fix is measured on that line, in Release as CI builds.
-  *(CI of #281, 2026-12-29: the gate names no line; a likely one was changed, and the next run of half an hour failed at the same
-  place)*
+- **The line behind a failed coverage gate is read, never guessed.** Check: the gate's log lists each line that isn't fully covered;
+  the fix is measured on that line, in Release as CI builds. *(CI of #281, 2026-12-29: the gate named no line then; a likely one was
+  changed, and the next run of half an hour failed at the same place)*
+- **After one PR of a stack merges, main is merged into the next branch, even when git finds no conflict.** Check: `git merge-base --all
+  origin/main <branch>` prints one commit. *(ST-119's stack, 2026-12-29: with two of them GitHub reported a conflict that the local
+  merge didn't have)*
+- **A slowdown is told apart from a busy computer by a figure that the load can't move.** Check: beside p95, compare the CPU time per
+  request, and time the new step in one process, the old and the new code taking turns; a control session whose two runs differ by
+  half is run again. *(ST-119, 2026-12-29: two sessions beside other test suites had controls of 10.1 and 4.9 ms; the hook found the
+  CPU per request up in both, which my note had put down to the load)*
 - **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
   `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
   "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*

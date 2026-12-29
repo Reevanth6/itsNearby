@@ -83,6 +83,14 @@ try {
     Write-Host "Branches covered: $coveredBranches / $validBranches (gate $BranchThresholdPercent %)"
 
     if (($isLineBelowGate -or $isBranchBelowGate) -and -not $ReportOnly) {
+        # Every line that isn't fully covered, by name, so that nobody has to guess it (ST-119).
+        $mergedReport.SelectNodes('//class/lines/line') | ForEach-Object {
+            $condition = $_.GetAttribute('condition-coverage')
+            if ($_.GetAttribute('hits') -eq '0' -or ($condition -and -not $condition.StartsWith('100%'))) {
+                $file = $_.ParentNode.ParentNode.GetAttribute('filename') -replace '^.*[\\/]backend[\\/]', 'backend/'
+                "  ${file}:$($_.GetAttribute('number')) run $($_.GetAttribute('hits')) times $condition"
+            }
+        } | Sort-Object -Unique | Write-Host
         Write-Host 'Coverage gate FAILED. See backend/artifacts/coverage/report/index.html'
         exit 1
     }
