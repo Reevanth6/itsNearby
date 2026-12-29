@@ -214,7 +214,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 - **Do:** Press the room's name.
 - **See:** The room: rent for one person, "Staying here" (sharing, included, shortest stay, deposit), "Run by".
 - **Address:** `/en/b/green-nest-pg-{id}/o/double-sharing-room-with-food-{id}` · **As:** asha · **Picture:** `w07-33-room-page`
-- **Known problems:** [UX-25](ux-review.md#ux-25), [BUG-059](../../delivery/bugs.md)
+- **Known problems:** [UX-25](ux-review.md#ux-25)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

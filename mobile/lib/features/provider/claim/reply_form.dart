@@ -79,16 +79,20 @@ class _ReplyFormState extends ConsumerState<ReplyForm> {
           decoration: InputDecoration(
             labelText: strings.mpClaimReply,
             helperText: strings.mpClaimReplyHint,
-            helperMaxLines: 3,
             errorText: _hasTried && _isEmpty ? strings.mpClaimReplyRequired : null,
           ),
-          buildCounter: (
-            context, {
-            required currentLength,
-            required isFocused,
-            required maxLength,
-          }) => Text(strings.mpClaimCharacters(currentLength, maxLength!)),
+          // On a line of its own below: beside the hint it leaves no room for it in large
+          // text (BUG-060).
+          buildCounter: (_, {required currentLength, required isFocused, required maxLength}) =>
+              null,
           onChanged: (_) => setState(() => _result = ''),
+        ),
+        Semantics(
+          container: true,
+          child: Text(
+            strings.mpClaimCharacters(_note.text.characters.length, replyMaxLength),
+            textAlign: TextAlign.end,
+          ),
         ),
         Semantics(container: true, liveRegion: true, child: Text(_result)),
         FilledButton(

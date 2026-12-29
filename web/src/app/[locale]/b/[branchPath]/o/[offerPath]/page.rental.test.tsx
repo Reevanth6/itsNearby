@@ -123,6 +123,7 @@ describe("a rental (ST-110, RENT-02)", () => {
   it.each([
     ["only a shortest rental", { rental_min: 1, rental_min_period: "MONTH" }, "1 month"],
     ["only a deposit", { rental_deposit: "None" }, "None"],
+    ["a deposit typed as a number (BUG-059)", { rental_deposit: "10000" }, "₹10,000"],
     ["only something to bring", { rental_bring: "A helmet" }, "A helmet"],
     ["only a paper", { rental_address_proof: true }, "Address proof"],
   ])("draws %s", async (_, attributes, text) => {

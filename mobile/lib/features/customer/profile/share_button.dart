@@ -8,6 +8,7 @@ import '../../../core/error_reporting.dart';
 import '../../../core/offers/public_offer.dart';
 import '../../../core/profile/public_branch.dart';
 import '../../../core/profile/share_text.dart';
+import '../../../core/profile/shop_title.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'profile_view.dart';
 
@@ -34,7 +35,7 @@ Widget? shareButtonOf(
       ? shareTextOf(
           origin: origin,
           languageCode: languageCode,
-          name: namesOf(branch, languageCode).name,
+          name: shopTitleOf(branch, languageCode).full,
           slug: branch.slug,
           id: branch.id,
           category: category == null ? null : categoryName(category, languageCode),

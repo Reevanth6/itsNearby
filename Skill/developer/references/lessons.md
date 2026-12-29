@@ -1897,3 +1897,12 @@ developer got wrong, and the check that would have caught it.
 - **A script that can do more changes the comments of the files it sources, too.** Check: after a change of a script's settings,
   grep every file it sources for what the setting was, and the usage text of each script that shares them. *(architect hook on
   5322716d, 2026-12-29: `stack.sh` still said that the project's name is fixed)*
+- **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
+  hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
+  deposit with misplaced commas would have been shown as another amount)*
+- **A pattern whose match is read as a number says how many digits it takes.** Check: beside each `int.parse` or `Number` of a
+  match, the pattern has no `*` or `+` on its digits, and a test sends a number of 22 digits. *(architect hook on the merge of
+  #273, 2026-12-29: BUG-074, a deposit of 20 digits stopped the item's page in the app)*
+- **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
+  `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
+  "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*

@@ -95,6 +95,7 @@ class SignInFlow extends ChangeNotifier {
 
   void setAcceptsLegal(bool acceptsLegal) {
     _acceptsLegal = acceptsLegal;
+    if (acceptsLegal) _clearNoticeFor(InvalidField.legal);
     _changed();
   }
 
@@ -104,10 +105,15 @@ class SignInFlow extends ChangeNotifier {
   }
 
   /// Another number was typed: a wait for the last one isn't its wait (BUG-064). The API still has
-  /// its own limits.
-  void changeMobile() {
+  /// its own limits. The error at the box goes once [mobile] is right (BUG-068).
+  void changeMobile(String mobile) {
+    if (_mobilePattern.hasMatch(mobile)) _clearNoticeFor(InvalidField.mobile);
     countdowns.holdFor(SignInRequest.send, Duration.zero);
     _changed();
+  }
+
+  void _clearNoticeFor(InvalidField field) {
+    if (_notice?.field == field) _notice = null;
   }
 
   /// "Send code" for a 10-digit mobile number, with the message in [languageCode].

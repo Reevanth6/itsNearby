@@ -97,19 +97,23 @@ class _AppealScreenState extends ConsumerState<AppealScreen> {
             decoration: InputDecoration(
               labelText: strings.mpClaimAppealReason,
               helperText: strings.mpClaimAppealHint,
-              helperMaxLines: 3,
               errorText: _hasTried && _isShort ? strings.mpClaimAppealTooShort : null,
             ),
-            buildCounter: (
-              context, {
-              required currentLength,
-              required isFocused,
-              required maxLength,
-            }) => Text(strings.mpClaimCharacters(currentLength, maxLength!)),
+            // On a line of its own below: beside the hint it leaves no room for it in large
+            // text (BUG-060).
+            buildCounter: (_, {required currentLength, required isFocused, required maxLength}) =>
+                null,
             onChanged: (reason) {
               widget.onReasonChanged(reason);
               setState(() => _result = '');
             },
+          ),
+          Semantics(
+            container: true,
+            child: Text(
+              strings.mpClaimCharacters(_reason.text.characters.length, appealMaxLength),
+              textAlign: TextAlign.end,
+            ),
           ),
           const SizedBox(height: 8),
           Text(strings.mpClaimAppealFiles(files.length)),

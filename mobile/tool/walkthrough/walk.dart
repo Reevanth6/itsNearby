@@ -128,6 +128,10 @@ class Phone {
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_keystore, null),
     );
+    // Signing in to call opens the dialler (BUG-047): here a stand-in says that it opened.
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_launcher, (_) async => true);
+    addTearDown(() => messenger.setMockMethodCallHandler(_launcher, null));
     container = ProviderContainer(
       overrides: [
         dioProvider.overrideWithValue(
@@ -147,6 +151,7 @@ class Phone {
     addTearDown(() => http.close(force: true));
   }
 
+  static const _launcher = MethodChannel('plugins.flutter.io/url_launcher');
   static const _keystore = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
 
   final WidgetTester tester;

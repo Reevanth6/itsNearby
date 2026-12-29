@@ -108,7 +108,7 @@ class RentalTermsCard extends StatelessWidget {
         if (terms.minimum case final minimum?)
           _Term(isStay ? strings.offerStayMinimum : strings.offerRentalMinimum, [minimum]),
         if (terms.deposit case final deposit?)
-          _Term(strings.offerRentalDeposit, [deposit], note: note),
+          _Term(strings.offerRentalDeposit, [depositText(deposit)], note: note),
         if (terms.bring.isNotEmpty) _Term(strings.offerRentalBring, terms.bring),
       ],
     );
