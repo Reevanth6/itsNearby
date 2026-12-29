@@ -109,7 +109,8 @@ Pictures: outside the repository, on real pages of the product. The owner approv
    chosen, or when the answer fails. On Android a card says nothing of opening hours: the app's result cards don't either.
 2. **One recent search** (SCR-MC-03): an × on each, 48 px to touch; the focus goes to the next one.
 3. **While typing** (SRCH-03.1): "In {place} · Use my location instead" under the box, outside the list, so that a
-   screen reader's list holds suggestions only.
+   screen reader's list holds suggestions only. The API reads only the place of the words for it (`QueryReader.PlaceIn`), about
+   0.2 ms at each keystroke (`perf/history/suggestions`, 2026-12-29).
 4. **Outside Bengaluru** (LOC-01.6): "The nearest area we serve is {area}, about {km} km away" and "Search near {area}".
    Only a town or a suburb is named: measured from Hosur, the nearest place of any kind is a hamlet (Billapura, 11.5 km),
    and the nearest town is Sarjapura (13.9 km). Only within 50 km, the widest search: Mysuru's nearest is 109 km away.

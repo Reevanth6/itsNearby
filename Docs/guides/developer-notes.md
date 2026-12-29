@@ -714,6 +714,14 @@ scan, 2026-12-26)
   look for `search_interpretation_failures_total` or "Reading a search's words failed" in the API log. The log holds the
   exception's type and stack, not its message, which may repeat what the person typed.
 
+**The suggestions read only the place in the words** (ST-119, SRCH-03.1, NFR-13, 2026-12-29)
+- `QueryReader.PlaceIn` is `QueryInterpreter`'s first step alone, as the suggestions ask at every keystroke. A new step that comes
+  before the place in `Interpret` belongs in `PlaceIn` too; `QueryReaderTests` compares the two.
+- It costs about 0.2 ms of the API's CPU for a word or two, and more the longer the text: 7 ms for a sentence of 62 letters, 10 ms for
+  200 letters (timed alone on the laptop). p95 of the suggestions on a quiet laptop: 4.4 ms for guests and 14.7 ms signed in, as before
+  slice 4a (`perf/history`, session of 06:36Z). The two sessions before it that day ran beside other test suites, and their p95 says
+  nothing about the code.
+
 **A draft's phones and address are compared for staff only** (ST-119 slice 3, PROV-01.1, 2026-12-28)
 - `DuplicateQuery.DraftId` makes `DuplicateFinder` compare a draft's own public phones and addresses too. Only
   `LinkCandidates` sets it, for the staff case page. Never set it for an answer to the claimant: it would tell them which

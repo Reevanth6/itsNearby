@@ -12,6 +12,10 @@
 #     id or `created_at` doesn't order the rows of one save");
 #   - for the author to confirm, not a failure: a story whose branch this is and whose backlog row isn't IN_TEST yet
 #     (SKILL.md, "Working order" step 4);
+#   - for the author to confirm, not a failure: backend files changed after the last test run with coverage, whose untaken
+#     branches CI's gate would find half an hour later (lessons.md, "Every `??`, `?.` and `is null`");
+#   - for the author to confirm, not a failure: a change to the Search module with no new speed record (lessons.md, "A step
+#     that runs for every request");
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
 #     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
@@ -231,6 +235,21 @@ orders_by_time_and_id() {
   '
 }
 
+# The files of the change under $@ (pathspecs), new ones too; a deleted one is left out.
+changed_files() {
+  git diff --name-only --diff-filter=AMR "$start" -- "$@"
+  git ls-files --others --exclude-standard -- "$@"
+}
+
+# Prints each backend file of the change that no coverage report is newer than.
+unmeasured_backend_files() {
+  local reports=backend/artifacts/coverage/raw file
+  changed_files 'backend/src/*.cs' | while IFS= read -r file; do
+    if [[ -d "$reports" && -n "$(find "$reports" -name '*.xml' -newer "$file" -print -quit)" ]]; then continue; fi
+    echo "$file"
+  done
+}
+
 # "ST-111 is IN_PROGRESS" for a branch st-111-…, unless the row has moved on; nothing on another branch.
 state_of_this_story() {
   local branch story state
@@ -298,6 +317,13 @@ if [[ -n "$time_orders" ]]; then
   echo "$time_orders"
   echo "self-check: $(wc -l <<<"$time_orders" | tr -d ' ') added order(s) by a time and then an id; confirm that no two of" \
     "these rows are written in one transaction, or order by a position (not counted as a failure)." >&2
+fi
+unmeasured="$(unmeasured_backend_files)"
+if [[ -n "$unmeasured" ]]; then
+  echo "self-check: $(wc -l <<<"$unmeasured" | tr -d ' ') backend file(s) changed after the last test run with coverage; run the"     "change's tests with it, then Skill/developer/scripts/uncovered-branches.py (not counted as a failure)." >&2
+fi
+if [[ -n "$(changed_files 'backend/src/Modules/Search/*.cs')" && -z "$(changed_files 'perf/history/*.json')" ]]; then
+  echo "self-check: the change touches the Search module and has no new record in perf/history; run perf/run.sh with"     "--control for the paths it changes, or say in the PR why none is needed (not counted as a failure)." >&2
 fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then
