@@ -1047,7 +1047,9 @@ scan, 2026-12-26)
   session at a second use, so the renewal is sent with `keepalive` and noted while it runs (`lib/left-renewal.ts`,
   `itsnearby.renewalBegan`). A page that finds another page's note waits until 3 s after that renewal began, inside
   `oneTabAtATime`, before it uses the cookie: the lock is no help, as a page that is left gives it back at once. Whatever new
-  call uses the cookie goes through `oneTabAtATime`, and one that changes it needs `keepalive` too.
+  call uses the cookie goes through `oneTabAtATime`, and one that changes it needs `keepalive` too. The 3 s are a judgement, not
+  a measurement: a person whose renewal was lost on the way waits that long at the next page, and one whose answer takes longer
+  still has to sign in again. Tried in Chromium only; Safari and Firefox are for the tester before the launch.
 - A test of this can't use `page.route`: a scripted answer goes to the page that is gone. `e2e/leaving-page.spec.ts` runs an API
   of its own with a real cookie.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
