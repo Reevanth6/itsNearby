@@ -60,7 +60,8 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
 
     /// <summary>
     /// The place <see cref="Interpret"/> would search from, or null: its first step alone, for the suggestions, which
-    /// ask at every keystroke. The steps left out take a third to a half of the whole reading's time (ST-119).
+    /// ask at every keystroke (their speed: perf/history/suggestions). A step put before the place in
+    /// <see cref="Interpret"/> belongs here too; QueryReaderTests compares the two.
     /// </summary>
     public static InterpretedLocation? PlaceIn(string raw, QueryVocabulary vocabulary, SearchQueryOptions options) =>
         TakePlace(QueryScan.Of(QueryText.Normalize(raw), vocabulary, options), choice: null).Applied;

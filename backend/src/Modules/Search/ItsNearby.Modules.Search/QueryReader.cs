@@ -43,7 +43,10 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
         }
     }
 
-    /// <summary>The place a search of these words would start from; null when they name none or can't be read.</summary>
+    /// <summary>
+    /// The place a search of these words would start from; null when they name none or can't be read. A failure counts
+    /// as an unread query, as in <see cref="Read"/>: it is the same interpreter that failed, so one alert covers both.
+    /// </summary>
     public InterpretedLocation? PlaceIn(string raw, QueryVocabulary vocabulary)
     {
         try
