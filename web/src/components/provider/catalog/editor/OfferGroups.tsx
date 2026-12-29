@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldError } from "@/components/FieldError";
 import { tp } from "@/lib/copy-provider";
 import { STOCK_CHOICES } from "@/lib/offers-api";
 import { isStayCategory } from "@/lib/stay";
@@ -210,11 +211,7 @@ export function MoreGroup(props: PartProps & { firstDay: string; lastDay: string
             {tp(locale, "wp.offer.edit.validUntil.ended", { date: endedOn })}
           </span>
         )}
-        {until.problem !== null && (
-          <span id={`${until.id}-error`} className="offer-problem">
-            {until.problem}
-          </span>
-        )}
+        <FieldError id={`${until.id}-error`}>{until.problem}</FieldError>
         {draft.validUntil >= props.firstDay && until.problem === null && (
           <span className="offer-hint">
             {tp(locale, "wp.offer.validUntilChosen", {

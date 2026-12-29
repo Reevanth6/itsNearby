@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { useSession } from "@/lib/auth";
+import type { FieldProblems } from "@/lib/field-problems";
 import { checkGrievance, type GrievanceStatus } from "@/lib/grievance-api";
 import { CATEGORY_LABELS, STATUS_LABELS, formatDue, lookupProblemText } from "./grievance-copy";
 
@@ -11,6 +14,13 @@ const NOT_FOUND =
   "We couldn't find a ticket with that number and contact. Check both and try again.";
 const NUMBER_MISSING = "Enter your ticket number.";
 const CONTACT_MISSING = "Enter the email or mobile number you gave.";
+
+type Typed = { ticketNumber: string; contact: string; isSignedIn: boolean };
+
+const problemsOf = ({ ticketNumber, contact, isSignedIn }: Typed): FieldProblems => ({
+  ...(ticketNumber.trim() === "" && { ticketNumber: NUMBER_MISSING }),
+  ...(!isSignedIn && contact.trim() === "" && { contact: CONTACT_MISSING }),
+});
 
 function StatusOf({ ticket }: { ticket: GrievanceStatus }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -54,10 +64,10 @@ export function TicketStatus() {
   const isSignedIn = useSession().status === "signed-in";
   const [ticketNumber, setTicketNumber] = useState("");
   const [contact, setContact] = useState("");
-  const [missing, setMissing] = useState<{ number: boolean; contact: boolean }>({
-    number: false,
-    contact: false,
-  });
+  const { form, problems, check } = useFieldProblems(
+    { ticketNumber, contact, isSignedIn },
+    problemsOf,
+  );
   const [ticket, setTicket] = useState<GrievanceStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -67,13 +77,7 @@ export function TicketStatus() {
     if (isBusy) return;
     setTicket(null);
     setProblem(null);
-    const isNumberMissing = ticketNumber.trim() === "";
-    const isContactMissing = !isSignedIn && contact.trim() === "";
-    setMissing({ number: isNumberMissing, contact: isContactMissing });
-    if (isNumberMissing || isContactMissing) {
-      document.getElementById(isNumberMissing ? "ticket-number" : "ticket-contact")?.focus();
-      return;
-    }
+    if (!check()) return;
     setIsBusy(true);
     try {
       setTicket(await checkGrievance(ticketNumber, contact));
@@ -86,39 +90,41 @@ export function TicketStatus() {
 
   return (
     <>
-      <form className="complaint-form" onSubmit={lookUp} noValidate aria-labelledby="check-title">
+      <form
+        ref={form}
+        className="complaint-form"
+        onSubmit={lookUp}
+        noValidate
+        aria-labelledby="check-title"
+      >
         {/* The Android Legal screen links to #check-title (mobile legal_screen.dart): keep the id. */}
         <h2 id="check-title">Check a ticket</h2>
-        <div className="field">
-          <label htmlFor="ticket-number">Ticket number</label>
-          <input
-            id="ticket-number"
-            autoComplete="off"
-            autoCapitalize="characters"
-            placeholder="GRV-…"
-            value={ticketNumber}
-            onChange={(event) => setTicketNumber(event.target.value)}
-            aria-invalid={missing.number}
-            aria-describedby={missing.number ? "ticket-number-error" : undefined}
-          />
-          {missing.number ? <p id="ticket-number-error">{NUMBER_MISSING}</p> : null}
-        </div>
-        <div className="field">
-          <label htmlFor="ticket-contact">
-            {isSignedIn
-              ? "Email or mobile number you gave (optional)"
-              : "Email or mobile number you gave"}
-          </label>
-          <input
-            id="ticket-contact"
-            autoComplete="off"
-            value={contact}
-            onChange={(event) => setContact(event.target.value)}
-            aria-invalid={missing.contact}
-            aria-describedby={missing.contact ? "ticket-contact-error" : undefined}
-          />
-          {missing.contact ? <p id="ticket-contact-error">{CONTACT_MISSING}</p> : null}
-        </div>
+        <FormField id="ticket-number" label="Ticket number" problem={problems.ticketNumber}>
+          {(control) => (
+            <input
+              {...control}
+              autoComplete="off"
+              autoCapitalize="characters"
+              placeholder="GRV-…"
+              value={ticketNumber}
+              onChange={(event) => setTicketNumber(event.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField
+          id="ticket-contact"
+          label={`Email or mobile number you gave${isSignedIn ? " (optional)" : ""}`}
+          problem={problems.contact}
+        >
+          {(control) => (
+            <input
+              {...control}
+              autoComplete="off"
+              value={contact}
+              onChange={(event) => setContact(event.target.value)}
+            />
+          )}
+        </FormField>
         <button type="submit" aria-disabled={isBusy}>
           {isBusy ? "Checking…" : "Check"}
         </button>

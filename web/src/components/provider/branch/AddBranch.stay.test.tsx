@@ -57,13 +57,18 @@ vi.mock("@/lib/shop-fix", async (importOriginal) => ({
 }));
 // The customer site's search has its own tests; here it is a choice of one locality.
 vi.mock("@/components/location/LocalitySearch", () => ({
-  LocalitySearch: (props: { errorId?: string; onChoose: (choice: unknown) => void }) => (
+  LocalitySearch: (props: { problem?: string; onChoose: (choice: unknown) => void }) => (
     <>
       <input
         aria-label="Locality search"
-        aria-invalid={props.errorId === undefined ? undefined : true}
-        aria-describedby={props.errorId}
+        aria-invalid={props.problem === undefined ? undefined : true}
+        aria-describedby={props.problem === undefined ? undefined : "locality-error"}
       />
+      {props.problem !== undefined && (
+        <span id="locality-error" className="field-error">
+          {props.problem}
+        </span>
+      )}
       <button
         type="button"
         onClick={() =>

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aStaffUser } from "@/components/admin/enforcement/fixtures";
 import type * as EnforcementApi from "@/lib/enforcement-api";
+import { fieldErrors } from "@/test/field-errors";
 import FindPersonPage from "./page";
 
 // ST-081 slice 3 (design §3, §7; API-90.15): an admin finds a person by their whole number.
@@ -60,8 +61,8 @@ describe("FindPersonPage", () => {
       expect(field()).toHaveFocus();
       expect(field()).toHaveAccessibleDescription(/Enter a 10-digit Indian mobile number\./);
       expect(api.findUser).not.toHaveBeenCalled();
-      fireEvent.change(field(), { target: { value: "9" } });
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      fireEvent.change(field(), { target: { value: "9876543210" } });
+      expect(fieldErrors()).toEqual([]);
     },
   );
 

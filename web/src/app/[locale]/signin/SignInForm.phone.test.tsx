@@ -2,6 +2,8 @@ import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
+import { t } from "@/lib/i18n";
+import { fieldErrors } from "@/test/field-errors";
 import {
   errorAlert,
   button,
@@ -76,9 +78,9 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(errorAlert()).toHaveTextContent(
+    expect(fieldErrors()).toEqual([
       "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
-    );
+    ]);
     // The error is tied to the field for screen readers.
     const field = screen.getByLabelText("Mobile number");
     expect(field).toHaveAttribute("aria-invalid", "true");
@@ -94,10 +96,40 @@ describe("step 1: phone and consents", () => {
 
     await click("Send code");
 
-    expect(errorAlert()).toHaveTextContent(
-      "Accept the Terms of Use and the Privacy Notice to continue.",
-    );
+    expect(fieldErrors()).toEqual(["Accept the Terms of Use and the Privacy Notice to continue."]);
     expect(auth.startChallenge).not.toHaveBeenCalled();
+  });
+
+  it("says both at once, each at its field until that field is right (BUG-050)", async () => {
+    renderForm();
+    fillPhone("999", { legal: false });
+    await click("Send code");
+    const mobile = screen.getByLabelText("Mobile number");
+    const [wrongNumber, terms] = [
+      t("en", "signin.phone.invalid"),
+      t("en", "signin.consent.legalRequired"),
+    ];
+    expect(fieldErrors()).toEqual([wrongNumber, terms]);
+    expect(mobile).toHaveFocus();
+
+    fireEvent.change(mobile, { target: { value: "99999" } });
+    expect(fieldErrors()).toEqual([wrongNumber, terms]);
+    fireEvent.change(mobile, { target: { value: MOBILE } });
+    expect(fieldErrors()).toEqual([terms]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Terms of Use/ }));
+    expect(fieldErrors()).toEqual([]);
+  });
+
+  it("says the API's refusal of the number at once, until the number is another", async () => {
+    auth.startChallenge.mockRejectedValueOnce(new ApiError(400, "validation_failed", null));
+    renderForm();
+    fillPhone(MOBILE);
+    await click("Send code");
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(fieldErrors());
+    expect(fieldErrors()).toEqual([t("en", "signin.phone.invalid")]);
+
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9876500042" } });
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("points only the control in error at the message (WCAG 3.3.1)", async () => {
@@ -291,9 +323,10 @@ describe("step 1: phone and consents", () => {
 
     await click("ಕೋಡ್ ಕಳುಹಿಸಿ");
 
-    expect(errorAlert()).toHaveTextContent(
+    expect(fieldErrors()).toEqual([
       "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಆರಂಭವಾಗುವ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
-    );
+      t("kn", "signin.consent.legalRequired"),
+    ]);
     expect(screen.getByRole("link", { name: "ಬಳಕೆಯ ನಿಯಮಗಳು" })).toHaveAttribute(
       "href",
       "/kn/legal/terms",

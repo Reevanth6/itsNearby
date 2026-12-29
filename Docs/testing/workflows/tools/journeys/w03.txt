@@ -25,7 +25,7 @@ w03-13-account-menu | Press "Account". It is on every staff page, under the logo
 w03-20-case | Open "Sri Balaji Electricals". | The case: queue, status, due date, the claim, the claimant (number masked), risk signals, evidence, history, "Take the case", "Escalate to a platform admin". | UX-08, UX-06
 w03-21-case-file-opened | Press "Open file" beside the trade licence. | The file opens on the page under a watermark with the staff member's id and the time. The capture browser can't draw a PDF, so the frame is blank here: on a real browser check that the document shows. | UX-45
 w03-22-case-taken | Press "Take case". | "Taken by: You", and the decision form: Approve, Reject, Ask for more information; reason; notes; evidence. | UX-45
-w03-23-decision-no-reason | Press "Record decision" without a reason. | "Choose a reason." | UX-04, BUG-050
+w03-23-decision-no-reason | Press "Record decision" without a reason. | "Choose a reason." in red under the box. |
 w03-24-decision-approve | Choose Approve, reason "Documents verified", write a note to the claimant, mark the evidence Accepted. | The form filled in. |
 w03-25-case-approved | Press "Record decision". | Status "Decided"; history ends "in review to approved"; "The decision was saved." | UX-07, UX-08
 
@@ -38,7 +38,7 @@ w03-40-decision-reject | Open "City Bike Rentals", take it, choose Reject, reaso
 w03-41-case-rejected | Press "Record decision". | Status "Decided"; history ends "in review to rejected". | UX-08
 
 == Escalating
-w03-50-escalate-empty | Open "Green Nest PG" and press Escalate with nothing chosen. | "Choose a reason." | BUG-050
-w03-51-escalate-filled | Choose "Policy question" and write why. | The form filled in. The old "Choose a reason." is still on screen. | BUG-050
+w03-50-escalate-empty | Open "Green Nest PG" and press Escalate with nothing chosen. | "Choose a reason." and "Say why, in at least 10 characters.", each under its box. |
+w03-51-escalate-filled | Choose "Policy question" and write why. | The form filled in, and both messages gone. |
 w03-52-case-escalated | Press Escalate. | The case is in the "High risk" queue: "Only a Platform Admin takes and decides cases in this queue". |
 w03-53-queue-after | Press "Back to the queue". | One case left, in High risk. | UX-51

@@ -195,9 +195,8 @@ Every list of the staff console, then four pieces of work: a grievance, a new bu
 ### Step 18
 
 - **Do:** Press "Suspend this business", then Suspend with nothing filled in.
-- **See:** What suspending does, and "Choose a reason."
+- **See:** What suspending does, and a red message under each of the three boxes: the reason, the note and the code.
 - **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w08-32-suspend-empty`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

@@ -338,6 +338,13 @@ describe("the private address", () => {
     expect(screen.getByLabelText("Pincode")).toHaveFocus();
     expect(api.updateBranch).not.toHaveBeenCalled();
     type("Pincode", "560035");
+    const line1 = "House or flat number, building and street";
+    type(line1, " ");
+    await click("Save", section("Your address"));
+    expect(screen.getByLabelText(line1)).toHaveAccessibleDescription(
+      "Enter the house or flat number, building and street.",
+    );
+    type(line1, "3rd Cross");
     await click("Save", section("Your address"));
     expect(within(section("Your address")).getByRole("alert")).toHaveTextContent(/connection/i);
   });

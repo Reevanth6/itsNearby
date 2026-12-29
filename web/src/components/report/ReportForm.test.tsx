@@ -83,7 +83,9 @@ describe("the report", () => {
     show();
     await send();
     expect(api.sendReport).not.toHaveBeenCalled();
-    expect(screen.getByRole("group")).toHaveAccessibleDescription("Choose what is wrong.");
+    // On each choice: a phone's screen reader doesn't read a group's description (BUG-050).
+    for (const choice of screen.getAllByRole("radio"))
+      expect(choice).toHaveAccessibleDescription("Choose what is wrong.");
     expect(screen.getByLabelText("The phone number")).toHaveFocus();
     choose("The opening hours");
     expect(screen.queryByRole("alert")).toBeNull();

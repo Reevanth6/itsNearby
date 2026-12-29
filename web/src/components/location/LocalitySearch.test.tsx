@@ -9,15 +9,17 @@ import { LocalitySearch } from "./LocalitySearch";
 vi.mock("@/lib/location-api", () => ({ MAX_LOCALITY_QUERY_LENGTH: 60, searchLocalities: vi.fn() }));
 
 describe("LocalitySearch", () => {
-  it("is marked invalid and described by a form's error, and is not otherwise", () => {
+  it("says a form's problem right under its box, marked and described, and not otherwise", () => {
     const view = render(<LocalitySearch ref={null} locale="en" onChoose={vi.fn()} />);
     const search = screen.getByRole("searchbox", { name: "Search for an area" });
     expect(search).not.toHaveAttribute("aria-invalid");
     expect(search).not.toHaveAttribute("aria-describedby");
     view.rerender(
-      <LocalitySearch ref={null} locale="en" onChoose={vi.fn()} errorId="locality-error" />,
+      <LocalitySearch ref={null} locale="en" onChoose={vi.fn()} problem="Choose the locality." />,
     );
     expect(search).toHaveAttribute("aria-invalid", "true");
-    expect(search).toHaveAttribute("aria-describedby", "locality-error");
+    expect(search).toHaveAccessibleDescription("Choose the locality.");
+    // Before the status line and the matches, which can be twenty (BUG-050).
+    expect(search.nextElementSibling).toHaveTextContent("Choose the locality.");
   });
 });

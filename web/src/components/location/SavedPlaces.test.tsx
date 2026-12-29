@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fix } from "@/lib/geolocation";
 import type { SavedPlace } from "@/lib/location";
+import { fieldErrors } from "@/test/field-errors";
 import {
   chip,
   home,
@@ -94,10 +95,16 @@ describe("saved places (LOC-02, guests)", () => {
     await openWithKoramangalaChosen();
 
     save("Other", "  ");
-    expect(screen.getByText("Enter a name for this place.")).toHaveClass("error");
-    expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
+    const nameBox = screen.getByRole("textbox", { name: "Name" });
+    expect(fieldErrors()).toEqual(["Enter a name for this place."]);
+    expect(nameBox).toBeInvalid();
+    expect(nameBox).toHaveAccessibleDescription("Enter a name for this place.");
+    expect(nameBox).toHaveFocus();
+    fireEvent.change(nameBox, { target: { value: "G" } });
+    expect(fieldErrors()).toEqual([]);
 
     save("Other", " Gym ");
+    expect(fieldErrors()).toEqual([]);
     expect(screen.getByText("Saved “Gym”.")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "false");
@@ -111,7 +118,10 @@ describe("saved places (LOC-02, guests)", () => {
 
     save("Other", "gym");
 
-    expect(screen.getByText("You already have a place called “gym”.")).toHaveClass("error");
+    expect(fieldErrors()).toEqual(["You already have a place called “gym”."]);
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "gym 2" } });
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("keeps at most 10 places", async () => {
@@ -122,7 +132,7 @@ describe("saved places (LOC-02, guests)", () => {
 
     expect(
       screen.getByText("You can save up to 10 places. Remove one to add another."),
-    ).toBeVisible();
+    ).toHaveClass("error");
   });
 
   it("checks the limit against what storage holds now, not the list shown (CS-47)", async () => {

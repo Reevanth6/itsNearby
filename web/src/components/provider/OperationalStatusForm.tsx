@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import type { FieldProblems } from "@/lib/field-problems";
 import { t, type Locale } from "@/lib/i18n";
 import {
   setOperationalStatus,
@@ -32,8 +35,6 @@ const REASONS: Readonly<Record<Choice, readonly string[]>> = {
 };
 
 const NO_FIELDS: ProviderRefusal = { status: "invalid", fields: [] };
-
-const REOPENS_ON_ID = "reopens-on";
 
 /** What customers will see, counted over the branches they can see (U13). */
 function closeSheetBody(publishedBranchCount: number, locale: Locale): string {
@@ -103,6 +104,15 @@ export function OperationalStatusForm() {
   );
 }
 
+type Typed = { status: Choice; reopensOn: string };
+
+const DATE_PROBLEM: FieldProblems<ProviderCopyKey> = { reopensOn: "wp.error.reopensOnPast" };
+
+const problemsOf = ({ status, reopensOn }: Typed): FieldProblems<ProviderCopyKey> =>
+  status === "TEMPORARILY_CLOSED" && reopensOn !== "" && reopensOn < todayInIndia()
+    ? DATE_PROBLEM
+    : {};
+
 type ChoiceProps = {
   business: ProviderBusiness;
   current: Choice;
@@ -113,15 +123,15 @@ type ChoiceProps = {
 function StatusChoice({ business, current, onSaving, onSaved }: ChoiceProps) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
-  const state = useStatusSave(business, { onSaving, onSaved });
-  const isDateRefused =
-    state.refusal?.status === "invalid" &&
-    state.refusal.fields.some((problem) => problem.field === "reopensOn");
   const [choice, setChoice] = useState<Choice>(current);
   const [reason, setReason] = useState<string | null>(
     current === "ACTIVE" ? null : business.operationalReasonCode,
   );
   const [reopensOn, setReopensOn] = useState(business.reopensOn ?? "");
+  const dateInput = useRef<HTMLInputElement>(null);
+  const fields = useFieldProblems({ status: choice, reopensOn }, problemsOf);
+  const refuseDate = () => fields.refuseUnseen(DATE_PROBLEM);
+  const state = useStatusSave(business, { onSaving, onSaved, onDateRefused: refuseDate });
   const [isConfirming, setIsConfirming] = useState(false);
   const pick = (next: Choice) => {
     setChoice(next);
@@ -131,6 +141,12 @@ function StatusChoice({ business, current, onSaving, onSaved }: ChoiceProps) {
     status: choice,
     reasonCode: choice === "ACTIVE" ? "REOPENED" : (reason ?? ""),
     reopensOn: choice === "TEMPORARILY_CLOSED" && reopensOn !== "" ? reopensOn : null,
+  };
+  const submit = () => {
+    if (choice === "PERMANENTLY_CLOSED") return setIsConfirming(true);
+    // A half-typed date reads as none, and would be left out without a word.
+    if (dateInput.current?.validity.badInput) return refuseDate();
+    if (fields.check()) state.save(change);
   };
   const isUnchanged =
     choice === current &&
@@ -143,10 +159,11 @@ function StatusChoice({ business, current, onSaving, onSaved }: ChoiceProps) {
     (choice !== "TEMPORARILY_CLOSED" || reason !== null);
   return (
     <form
+      ref={fields.form}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (choice === "PERMANENTLY_CLOSED") setIsConfirming(true);
-        else state.save(change);
+        submit();
       }}
     >
       <fieldset>
@@ -173,30 +190,29 @@ function StatusChoice({ business, current, onSaving, onSaved }: ChoiceProps) {
             onChange={setReason}
             legendKey="wp.profile.state.reasonLegend"
           />
-          <div className="field">
-            <label htmlFor={REOPENS_ON_ID}>{tp(locale, "wp.profile.state.reopensOn")}</label>
-            <input
-              id={REOPENS_ON_ID}
-              type="date"
-              min={todayInIndia()}
-              value={reopensOn}
-              aria-invalid={isDateRefused}
-              aria-describedby={isDateRefused ? `${REOPENS_ON_ID}-error` : undefined}
-              onChange={(event) => setReopensOn(event.target.value)}
-            />
-            {isDateRefused && (
-              <p id={`${REOPENS_ON_ID}-error`}>{tp(locale, "wp.error.reopensOnPast")}</p>
+          <FormField
+            id="reopens-on"
+            label={tp(locale, "wp.profile.state.reopensOn")}
+            problem={fields.problems.reopensOn && tp(locale, fields.problems.reopensOn)}
+          >
+            {(control) => (
+              <input
+                {...control}
+                ref={dateInput}
+                type="date"
+                min={todayInIndia()}
+                value={reopensOn}
+                onChange={(event) => setReopensOn(event.target.value)}
+              />
             )}
-          </div>
+          </FormField>
         </>
       )}
       <p role="status">{isOnline ? "" : tp(locale, "wp.common.offline")}</p>
       {/* A refused date is said under the date (U20); a 400 about anything else this form can't
           point at reads as the general line, never as nothing (security review of slice b). */}
       <SaveRefusal
-        refusal={
-          state.refusal?.status === "invalid" ? (isDateRefused ? null : NO_FIELDS) : state.refusal
-        }
+        refusal={state.refusal?.status === "invalid" ? NO_FIELDS : state.refusal}
         onReload={state.reloadLatest}
       />
       <button type="submit" disabled={!canSave} aria-busy={state.isSending}>
@@ -257,10 +273,13 @@ function ReasonGroup({ choice, reason, onChange, legendKey }: ReasonProps) {
   );
 }
 
+const isAboutDate = (refusal: ProviderRefusal): boolean =>
+  refusal.status === "invalid" && refusal.fields.some(({ field }) => field === "reopensOn");
+
 /** One API-40.15 save at a time; an answer for a page that has gone is dropped (§18 F7). */
 function useStatusSave(
   business: ProviderBusiness,
-  events: { onSaving: () => void; onSaved: () => void },
+  events: { onSaving: () => void; onSaved: () => void; onDateRefused: () => void },
 ) {
   const { replace, reload } = useBusiness();
   const [isSending, setIsSending] = useState(false);
@@ -281,7 +300,8 @@ function useStatusSave(
       setIsSending(false);
       onDone?.();
       if (outcome.status !== "found") {
-        setRefusal(outcome);
+        if (isAboutDate(outcome)) events.onDateRefused();
+        else setRefusal(outcome);
         return;
       }
       const saved = outcome.value;

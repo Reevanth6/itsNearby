@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type CallGuard } from "@/lib/auth";
+import { t } from "@/lib/i18n";
 import { consentsGiven, notingMissingConsents } from "@/lib/missing-consents";
 import { closeDialogs, consents, openDialogs, refuse, signedIn } from "@/test/consents";
+import { fieldErrors } from "@/test/field-errors";
 import { ConsentsSheetHost } from "./ConsentsSheetHost";
 
 // BUG-038 (ID-02.0, DEC-006, LEG-04): new Terms came while an owner or a member of staff was signed
@@ -177,7 +179,7 @@ describe("the step", () => {
 
     await goOn();
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Accept the Terms of Use");
+    expect(fieldErrors()).toEqual([t("en", "signin.consent.legalRequired")]);
     expect(terms()).toBeInvalid();
     expect(terms()).toHaveAccessibleDescription(/Accept the Terms of Use/);
     expect(auth.getWithSession).not.toHaveBeenCalled();
@@ -199,9 +201,10 @@ describe("the step", () => {
   it("says one thing at a time", async () => {
     auth.sendWithSession.mockRejectedValue(new Error("a bug"));
     await goOn();
-    expect(screen.getByRole("alert")).toHaveTextContent("Accept the Terms of Use");
+    expect(fieldErrors()).toEqual([t("en", "signin.consent.legalRequired")]);
 
     fireEvent.click(terms());
+    expect(fieldErrors()).toEqual([]);
     await goOn();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("You need to be 18 or older");

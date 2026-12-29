@@ -177,9 +177,8 @@ The staff console from the outside in: as a visitor, as someone without the role
 ### Step 16
 
 - **Do:** Press "Record decision" without a reason.
-- **See:** "Choose a reason."
+- **See:** "Choose a reason." in red under the box.
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-23-decision-no-reason`
-- **Known problems:** [UX-04](ux-review.md#ux-04), [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -257,9 +256,8 @@ The staff console from the outside in: as a visitor, as someone without the role
 ### Step 23
 
 - **Do:** Open "Green Nest PG" and press Escalate with nothing chosen.
-- **See:** "Choose a reason."
+- **See:** "Choose a reason." and "Say why, in at least 10 characters.", each under its box.
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-50-escalate-empty`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -268,9 +266,8 @@ The staff console from the outside in: as a visitor, as someone without the role
 ### Step 24
 
 - **Do:** Choose "Policy question" and write why.
-- **See:** The form filled in. The old "Choose a reason." is still on screen.
+- **See:** The form filled in, and both messages gone.
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-51-escalate-filled`
-- **Known problems:** [BUG-050](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

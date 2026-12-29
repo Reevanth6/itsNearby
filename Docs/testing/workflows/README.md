@@ -13,8 +13,8 @@ Use it to:
   [`Docs/delivery/bugs.md`](../../delivery/bugs.md).
 
 The pictures were taken on 28 December 2026, on a stack of its own with a new database: the web's with BUG-049's fix, the
-Android app's with those of BUG-047 and BUG-048. The app's show the product's earlier name, StepNear: PeekNear came later
-that day (DEC-103).
+Android app's with those of BUG-047 and BUG-048. The web's forms and their messages were taken again on 29 December with
+BUG-050's fix. The app's show the product's earlier name, StepNear: PeekNear came later on the 28th (DEC-103).
 
 ## The journeys
 

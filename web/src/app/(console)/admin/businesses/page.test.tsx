@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aStaffBusiness } from "@/components/admin/enforcement/fixtures";
 import type * as EnforcementApi from "@/lib/enforcement-api";
+import { fieldErrors } from "@/test/field-errors";
 import FindBusinessPage from "./page";
 
 // ST-081 slice 3 (design §3, §7; security S-13): staff find a business by name or id.
@@ -93,12 +94,12 @@ describe("FindBusinessPage", () => {
   ])("sends nothing for %s, and says why on the field", async (text, message) => {
     render(<FindBusinessPage />);
     await search(text);
-    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(fieldErrors()).toEqual([expect.stringMatching(message)]);
     expect(field()).toHaveFocus();
     expect(field()).toHaveAccessibleDescription(message);
     expect(api.findBusinesses).not.toHaveBeenCalled();
     fireEvent.change(field(), { target: { value: "meera" } });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("offers the person search to a Platform Admin alone", async () => {
