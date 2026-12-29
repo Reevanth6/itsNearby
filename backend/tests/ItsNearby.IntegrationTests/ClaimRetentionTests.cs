@@ -253,8 +253,8 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
             Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(Settings((setting, "364"))));
             Assert.NotNull(ClaimReviewOptions.From(Settings((setting, "365"))));
         });
-        Assert.All(["DraftDays", "UnusedListingDraftDays"], setting => Assert.Throws<InvalidOperationException>(() =>
-            ClaimReviewOptions.From(Settings((setting, "0")))));
+        Assert.All(["DraftDays", "EvidenceViewsPerHour", "UnusedListingDraftDays"], setting =>
+            Assert.Throws<InvalidOperationException>(() => ClaimReviewOptions.From(Settings((setting, "0")))));
     }
 
     private sealed record ClosedClaim(string AccessToken, Guid ClaimantId, string ClaimId, Guid EvidenceId,
