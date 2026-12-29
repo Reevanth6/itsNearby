@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 9 | 2 | 36 |
+| S3 minor | 9 | 3 | 36 |
 | S4 cosmetic | 9 | 0 | 10 |
 
 ## Lifecycle
@@ -41,6 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | FIXED | ST-010, ST-081 | ID-X1, DB-01.2, API-10.5, CS-46 | 2026-12-29, by reading and failing tests (developer, comparing ST-081's first design with what was built) | `fix/bug-080-sign-out` | `IntegrationTests/SessionRaceTests` | |
 | BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | FIXED | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | `fix/bug-077-ids-in-logs` | `UnitTests/LogRedactorTests` (BUG-077) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
@@ -141,6 +142,23 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-080: A sign-out can miss a device that is renewing its session
+
+Severity: S3        Status: FIXED        Story: ST-010, ST-081
+
+- **IDs violated:** ID-X1, DB-01.2, API-10.5; CS-46 (two requests at once)
+- **Role / client:** anyone signed in; the API, so every client
+- **Steps:** 1. A device renews its session. 2. At that moment the person signs it out, or all their devices.
+- **Expected:** The device is signed out.
+- **Actual:** The sign-out ended the session it saw and missed the one the renewal was adding, so the device stayed signed in. The same for
+  one device ended from the list, and when a used renewal token came back. Without any timing: a sign-out with the access token from
+  before the last renewal left that device's session live, and "all devices" answered 401.
+- **Cause:** a renewal and a sign-out locked no row in common that covers a session still being added, and a sign-out looked for the
+  token's own session, not for the device's.
+- **Fix:** both take the user's row first, so they come one after the other, and a device is its whole refresh family. This is also the
+  order in which a deletion takes them, so it no longer deadlocks with a renewal.
+- **Found:** 2026-12-29. The first design of ST-081 had this fix (its finding S-1); the design that was built instead left it out.
 
 ### BUG-077: The phone mask breaks random ids
 
