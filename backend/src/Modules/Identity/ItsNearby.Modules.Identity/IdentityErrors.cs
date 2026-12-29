@@ -94,8 +94,11 @@ public static class IdentityErrors
     public static readonly Error UserNotLocked =
         new(ErrorCodes.InvalidStateTransition, "This account isn't locked.", 422);
 
+    /// <summary>The staff console matches on it (<c>enforcement-api.ts</c>).</summary>
+    public const string ProofsRequiredCode = "proofs_required";
+
     /// <summary>DEC-109: this account was locked because someone else was using it.</summary>
-    public static readonly Error OwnershipProofsRequired = new("proofs_required",
+    public static readonly Error OwnershipProofsRequired = new(ProofsRequiredCode,
         "Someone else was using this account. Unlock it with two proofs of its owner, or as a mistaken lock.", 409);
 
     public const string StaffFactorRequiredCode = "staff_factor_required";

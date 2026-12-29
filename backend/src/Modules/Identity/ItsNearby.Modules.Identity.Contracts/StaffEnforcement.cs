@@ -51,7 +51,9 @@ public static class EnforcementRules
     public static readonly IReadOnlySet<string> ReinstateReasons =
         new HashSet<string>(StringComparer.Ordinal) { "RESOLVED", Mistake, "OTHER" };
 
-    /// <summary>To unlock a person.</summary>
+    /// <summary>
+    /// To unlock a person. An owner may be confirmed whatever the lock was for; <see cref="Opens"/> says when they must.
+    /// </summary>
     public static readonly IReadOnlySet<string> UnlockReasons =
         new HashSet<string>(ReinstateReasons, StringComparer.Ordinal) { OwnerConfirmed };
 
