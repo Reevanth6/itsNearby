@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 11 | 1 | 36 |
+| S3 minor | 11 | 0 | 37 |
 | S4 cosmetic | 10 | 0 | 10 |
 
 ## Lifecycle
@@ -55,7 +55,6 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | FIXED | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-051-for-business` | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -68,6 +67,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-29 (tester, main cbf389f6 with ST-120's branch on a stack of its own, at 1280 and 390 px: "For businesses" opens the page with the free tier's and the ranking's words; "List your business" asks to sign in over the page and goes on to the first step; a signed-in person goes to their business; the address without a language leads to it. English only, as offered) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
 | BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | ST-114, ST-066 | `st-119-s4b-home-android` (merged) | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: a room whose stored deposit is "1,000,000,000,000,000,000,000" opens and shows it as stored, with no error in the log; the same on the web. An owner can't type it any more: the form takes a number that long for a phone number, so it was put in the database) |
 | BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | ST-014 | `fix/bug-053-059-060-068-069` (merged) | mobile `phone_step_test.dart` (BUG-069) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: in the accessibility tree the number box and the code box are 996 x 145 px, each with its own name only. TalkBack itself wasn't tried) |
@@ -471,7 +471,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051,
 
 ### BUG-051: The "For business" page isn't built
 
-Severity: S3        Status: FIXED        Story: none
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: none
 
 - **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
   plans never affect search ranking (D010), and links to sign-in → onboarding"

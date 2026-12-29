@@ -31,6 +31,9 @@ shows where they live.
 | Submit (API-40.20) | the same again, so a shop added since the attach counts (`422 evidence_required`) |
 | The case (API-90.2) | the signal `SHOP_WITHOUT_PHOTO`: there is a shop, and no storefront photo among the evidence |
 
+The check at the attach is an early answer, not the guard: a first branch made at that very moment can let a work photo in. The submission
+asks again. A branch and a submission take different locks, so one made at the moment of the submission is caught by the signal only.
+
 **A shop can come after the submission.** Whoever made a draft can add its first branch while staff decide, and staff can link the claim
 to a listing that has a shop. The submission's check can't see either, so the case tells whoever decides: "Customers can visit this
 business, but no photo of its front was sent". They can ask for the photo, and the reply then takes a storefront photo only. It is a

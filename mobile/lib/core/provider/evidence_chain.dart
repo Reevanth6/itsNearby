@@ -101,7 +101,7 @@ const pollLimit = Duration(minutes: 2);
 
 const storefrontPhotoType = 'STOREFRONT_PHOTO';
 
-/// ST-120 (DEC-106): their tools, or them at work, from someone who works from home.
+/// ST-120 (DEC-108): their tools, or them at work, from someone who has no shop.
 const workPhotoType = 'WORK_PHOTO';
 
 /// True for a kind of evidence that is a photo; the others are documents, PDFs too.

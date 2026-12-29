@@ -23,11 +23,12 @@ a02-08-special-form | Press "Add a holiday or special hours". | From, To, what c
 == A claim that needs more
 a02-20-today-claim-open | Sign in as Nisha and switch to business mode. | "Verification: We need more information" with Reply, and "Needs your attention (1)". |
 a02-21-claim-more-info | Press Reply. | The claim: status, "Reply by …", the message from the team, "Add more evidence". | UX-58
-a02-22-claim-more-info-lower | Scroll down. | "Choose a file", "Take a photo", "Your reply", "Send to our team", "Withdraw claim". |
+a02-22-claim-more-info-lower | Scroll down. | "Choose a file", "Take a photo", "Your reply", "Send to our team". |
+a02-23-claim-work-photo | Choose "Photo of your tools, or of you at work (only if you have no shop)": for someone who works from home or goes to customers. | What to leave out of the photo (other people, and anything that shows where you or a customer lives), and "Take a photo" first. "Withdraw claim" is at the foot. |
 
 == A refused claim
 a02-30-today-claim-refused | Sign in as Farid and switch to business mode. | "Verification: Not approved." with "See details"; "Needs your attention (0)". | UX-34
 a02-31-claim-refused | Press "See details". | "Status: Not approved", why, "You can appeal until …", the message from the team. |
-a02-32-claim-refused-lower | Scroll down. | "Write your appeal", "Your documents", "What happened". | UX-58
+a02-32-claim-refused-lower | Scroll down. | "Write your appeal", "Your documents". | UX-58
 a02-33-claim-appeal | Scroll to the foot. | The whole history, newest first. |
 a02-34-appeal-form | Press "Write your appeal". | "Send appeal": why we should look again (20 to 2000 characters), and "Send appeal". |

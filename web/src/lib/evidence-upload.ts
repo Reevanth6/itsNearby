@@ -13,7 +13,7 @@ export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
 const PHOTO_TYPES = ["image/jpeg", "image/png"] as const;
 const STOREFRONT_PHOTO = "STOREFRONT_PHOTO";
-/** ST-120 (DEC-106): their tools, or them at work, from someone who works from home. */
+/** ST-120 (DEC-108): their tools, or them at work, from someone who has no shop. */
 export const WORK_PHOTO = "WORK_PHOTO";
 
 /** True for a kind of evidence that is a photo; the others are documents, PDFs too. */

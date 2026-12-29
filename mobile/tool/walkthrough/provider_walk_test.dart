@@ -75,6 +75,16 @@ void main() {
       'a02-22-claim-more-info-lower',
       'The claim, further down: the files and the reply',
     );
+    await tester.dragUntilVisible(
+      find.textContaining('Photo of your tools'),
+      find.byType(Scrollable).first,
+      const Offset(0, 200),
+    );
+    await phone.tap(find.textContaining('Photo of your tools'));
+    await phone.shot(
+      'a02-23-claim-work-photo',
+      'For someone who has no shop: a photo of the tools, or of them at work',
+    );
   });
 
   testWidgets('a refused owner appeals on the phone', (tester) async {
