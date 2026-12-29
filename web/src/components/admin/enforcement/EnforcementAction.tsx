@@ -13,7 +13,16 @@ import {
 import type { FieldProblems } from "@/lib/field-problems";
 import { randomId } from "@/lib/random-id";
 import { StaffRefusalNotice } from "../StaffRefusalNotice";
-import { FORM_COPY, REASON_LABELS, REFUSAL_TEXT, RETRY_LABELS, actionCopy } from "./labels";
+import {
+  FORM_COPY,
+  MIN_PROOFS,
+  OWNER_CONFIRMED,
+  REASON_LABELS,
+  REFUSAL_TEXT,
+  RETRY_LABELS,
+  actionCopy,
+} from "./labels";
+import { ProofChoices } from "./ProofChoices";
 import { ReasonFields, whyProblems, type StaffWhy } from "./ReasonFields";
 import { useKeptChange } from "./useKeptChange";
 import { useOpener } from "./useOpener";
@@ -65,11 +74,13 @@ export function EnforcementAction(props: Props) {
   );
 }
 
-type Typed = StaffWhy & { code: string; isRetry: boolean };
+type Typed = StaffWhy & { proofs: readonly string[]; code: string; isRetry: boolean };
 type Sent = { reason: EnforcementReason; grant: string; idempotencyKey: string };
 
-const problemsOf = ({ code, isRetry, ...why }: Typed): FieldProblems => ({
+const problemsOf = ({ proofs, code, isRetry, ...why }: Typed): FieldProblems => ({
   ...whyProblems(why),
+  ...(why.reasonCode === OWNER_CONFIRMED &&
+    proofs.length < MIN_PROOFS && { proofs: FORM_COPY.fewProofs }),
   // A retry after a lost answer sends what was sent: its code is spent already.
   ...(!isRetry && code.length !== CODE_LENGTH && { code: FORM_COPY.noCode }),
 });
@@ -79,6 +90,7 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   const ids = useId();
   const copy = actionCopy(change);
   const [why, setWhy] = useState<StaffWhy>({ reasonCode: "", note: "" });
+  const [proofs, setProofs] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const { isSending, refusal, isRetry, send, clearRefusal } = useKeptChange<
     Sent,
@@ -87,7 +99,7 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
     (sent) => enforce(change, sent.reason, sent),
     () => onDone(copy.done),
   );
-  const { form, problems, check } = useFieldProblems({ ...why, code, isRetry }, problemsOf);
+  const { form, problems, check } = useFieldProblems({ ...why, proofs, code, isRetry }, problemsOf);
   const heading = useRef<HTMLHeadingElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -103,12 +115,13 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSending || !check()) return;
+    const reason = why.reasonCode === OWNER_CONFIRMED ? { ...why, proofs } : why;
     void send(async () => {
       const bought = await buyGrant(code);
       if (bought.status === "refused") return bought;
       return {
         status: "done",
-        value: { reason: why, grant: bought.value, idempotencyKey: randomId() },
+        value: { reason, grant: bought.value, idempotencyKey: randomId() },
       };
     });
   }
@@ -132,7 +145,20 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
             setWhy(next);
             clearRefusal();
           }}
-        />
+        >
+          {why.reasonCode === OWNER_CONFIRMED && (
+            <ProofChoices
+              id={`${ids}-proofs`}
+              chosen={proofs}
+              isDisabled={isSending || isRetry}
+              problem={problems.proofs}
+              onChange={(next) => {
+                setProofs(next);
+                clearRefusal();
+              }}
+            />
+          )}
+        </ReasonFields>
         {!isRetry && (
           <FormField
             id={`${ids}-code`}
@@ -162,7 +188,7 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
             returnTo={returnTo}
             texts={isRetry ? { ...REFUSAL_TEXT, unavailable: FORM_COPY.lost } : REFUSAL_TEXT}
             // "Try again" is the form's own button, which sends the same change again.
-            retryLabels={refusal === "changed" ? RETRY_LABELS : {}}
+            retryLabels={RELOAD_REFUSALS.has(refusal) ? RETRY_LABELS : {}}
             onRetry={() => {
               clearRefusal();
               onReload();
@@ -183,3 +209,6 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
 
 /** The refusals a new code answers. */
 const CODE_REFUSALS: ReadonlySet<EnforcementRefusal> = new Set(["code-invalid", "code-again"]);
+
+/** The refusals that a page read again answers. */
+const RELOAD_REFUSALS: ReadonlySet<EnforcementRefusal> = new Set(["changed", "proofs-required"]);

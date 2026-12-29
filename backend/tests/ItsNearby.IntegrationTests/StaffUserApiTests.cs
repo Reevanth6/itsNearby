@@ -174,7 +174,8 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
 
         // D-3: a session a refresh committed beside the lock is dead now, and must not come back with the unlock.
         await AddSessionAsync(userId);
-        await OkAsync(await steps.ChangeAsync(admin, "users", userId, "unlock", "RESOLVED"));
+        await OkAsync(await steps.ChangeAsync(admin, "users", userId, "unlock", "OWNER_CONFIRMED",
+            proofs: ["KNOWN_CONTACT", "CLAIM_EVIDENCE"]));
         Assert.Equal(0, await ScalarAsync<int>(
             "SELECT count(*)::int FROM identity.sessions WHERE user_id = @id AND revoked_at IS NULL", userId));
         host.Auth.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -183,7 +184,7 @@ public sealed class StaffUserApiTests(PostgresFixture database) : ProviderDashbo
         var audits = await AuditRowsAsync("USER_LOCKED", userId);
         Assert.Equal(("SECURITY", "ACCOUNT_COMPROMISED"),
             (Assert.Single(audits).Category, audits[0].ReasonCode));
-        Assert.Equal("RESOLVED", Assert.Single(await AuditRowsAsync("USER_UNLOCKED", userId)).ReasonCode);
+        Assert.Equal("OWNER_CONFIRMED", Assert.Single(await AuditRowsAsync("USER_UNLOCKED", userId)).ReasonCode);
     }
 
     [Fact]

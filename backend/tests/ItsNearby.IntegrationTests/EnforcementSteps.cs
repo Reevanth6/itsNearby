@@ -29,17 +29,17 @@ internal sealed class EnforcementSteps(ProviderApiTestHost host, PostgresFixture
 
     /// <summary>A change with a grant of its own: <c>/v1/admin/{kind}/{id}/{action}</c>.</summary>
     public async Task<HttpResponseMessage> ChangeAsync(StaffMember admin, string kind, Guid id, string action,
-        string reasonCode, int? version = null) =>
-        await SendAsync(admin, $"{kind}/{id}/{action}", reasonCode, await GrantAsync(admin), version);
+        string reasonCode, int? version = null, string[]? proofs = null) =>
+        await SendAsync(admin, $"{kind}/{id}/{action}", reasonCode, await GrantAsync(admin), version, proofs: proofs);
 
     /// <summary>A change with the grant given, or none.</summary>
     public Task<HttpResponseMessage> SendAsync(StaffMember admin, string change, string reasonCode, string? grant,
-        int? version = null, string? key = null)
+        int? version = null, string? key = null, string[]? proofs = null)
     {
         var headers = new Dictionary<string, string> { ["Idempotency-Key"] = key ?? Guid.NewGuid().ToString() };
         if (grant is not null) headers["X-Step-Up-Token"] = grant;
         if (version is not null) headers["If-Match"] = $"\"{version}\"";
-        return host.SendAsync(HttpMethod.Post, $"/v1/admin/{change}", admin.Token, new { reasonCode, note = Note },
-            headers);
+        return host.SendAsync(HttpMethod.Post, $"/v1/admin/{change}", admin.Token,
+            new { reasonCode, note = Note, proofs }, headers);
     }
 }

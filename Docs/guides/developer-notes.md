@@ -1404,6 +1404,12 @@ Remove a story's section once its items are done.
 - **The logo and the icons are made from the web's files** by `Docs/marketing/brand/render-icons.cjs`; run it again when the
   logo changes.
 
+### ST-122 a stolen account opens only for its owner (`st-122-owner-proofs`, 2026-12-29, DEC-109)
+
+- **The reason of the latest lock decides** (`EnforcementRules.Opens`), read from the audit log under the user's row lock. A new lock reason
+  opens for any unlock reason until it is named there; the console's `OPENS_A_STOLEN_ACCOUNT` mirrors the rule.
+- **The proofs are codes in the audit row's diff.** A new diff property is added to `AuditDiff.AllowedProperties` first.
+
 ### ST-081 find and suspend (all three slices built, 2026-12-23)
 
 ### ST-064 category rules (DEC-078; slice 0 on `st-064-category-rules`, 2026-12-23)

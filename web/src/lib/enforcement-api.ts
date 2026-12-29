@@ -91,9 +91,12 @@ export type StaffUser = {
 export type EnforcementChange =
   | { kind: "businesses" | "branches"; id: string; action: "suspend" }
   | { kind: "businesses" | "branches"; id: string; action: "reinstate"; version: number }
-  | { kind: "users"; id: string; action: "lock" | "unlock" };
+  | { kind: "users"; id: string; action: "lock" }
+  // Why it was locked decides how it opens (ST-122).
+  | { kind: "users"; id: string; action: "unlock"; lockReason: string | null };
 
-export type EnforcementReason = { reasonCode: string; note: string };
+/** `proofs` go with OWNER_CONFIRMED alone: what showed whose the account is. */
+export type EnforcementReason = { reasonCode: string; note: string; proofs?: string[] };
 
 export type EnforcementRefusal =
   | "signed-out"
@@ -107,6 +110,7 @@ export type EnforcementRefusal =
   | "code-invalid"
   | "code-locked"
   | "code-again"
+  | "proofs-required"
   | "rate-limited"
   | "unavailable";
 
@@ -162,7 +166,7 @@ export function enforce(
     const response = await sendWithSession(
       `${ADMIN}/${change.kind}/${encodeURIComponent(change.id)}/${change.action}`,
       "POST",
-      { reasonCode: reason.reasonCode, note: reason.note.trim() },
+      { ...reason, note: reason.note.trim() },
       {
         "Idempotency-Key": sent.idempotencyKey,
         "X-Step-Up-Token": sent.grant,
@@ -215,6 +219,7 @@ const CODE_REFUSALS: Readonly<Record<string, EnforcementRefusal>> = {
   step_up_required: "code-again",
   totp_invalid: "code-invalid",
   totp_locked: "code-locked",
+  proofs_required: "proofs-required",
 };
 
 const STATUS_REFUSALS: Readonly<Record<number, EnforcementRefusal>> = {
