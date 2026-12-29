@@ -131,6 +131,26 @@ public sealed class ShopSearchTests(PostgresFixture database) : SearchApiTestBas
             .Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task The_words_of_categories_that_name_nothing_are_only_these()
+    {
+        // They are compared by sound, so a new filler, rental or shop word may hide a category's own word: it would
+        // then be in this list, and searches would leave that word out.
+        await using var factory = Api();
+        var vocabulary = await factory.Services.GetRequiredService<ISearchVocabularySource>()
+            .GetAsync(CancellationToken.None);
+        var words = new CatalogWords(vocabulary);
+
+        var hidden = vocabulary.Categories
+            .SelectMany(category => category.Aliases.Select(alias => alias.Text)
+                .Concat([category.NameEn, category.NameKn ?? ""]))
+            .SelectMany(term => QueryText.Normalize(term).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Where(words.IsCommon).Distinct().Order(StringComparer.Ordinal);
+
+        Assert.Equal("and angadi at dealer for hire on rent rental rentals shop shops showroom store stores ಅಂಗಡಿ",
+            string.Join(' ', hidden));
+    }
+
     private static string? SearchedForOf(JsonElement page) =>
         page.GetProperty("query").TryGetProperty("searchedFor", out var words) ? words.GetString() : null;
 }

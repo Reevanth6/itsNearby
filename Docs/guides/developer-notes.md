@@ -1229,7 +1229,8 @@ Remove a story's section once its items are done.
 - **`CatalogWords` decides what a word is**, from the names and aliases of categories, what they rent out, and the synonyms. It is built with
   the vocabulary, so a new alias changes three things: which shop word is part of a name, what a misspelt word becomes, and which words a
   second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere, unless it is a filler, a
-  shop word, a rental word or one of `JoiningWords`.
+  shop word, a rental word or one of `JoiningWords`. A new word of those kinds hides every category word that sounds the same: when it does,
+  `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these` fails and shows it.
 - **To try a query for the second look, take one that names no category.** One that does ("best plumber", "plumbar", which is an alias too)
   finds the category's shops at the first look, whatever its other words.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open

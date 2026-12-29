@@ -2009,3 +2009,5 @@ developer got wrong, and the check that would have caught it.
 - **A migration that adds rows of a new kind says what the running release makes of them.** Check: read the reader of that table on
   `origin/main` (what it leaves out, what it does with the rest) and write the answer in the migration. *(architect hook on BUG-012,
   2026-12-30: 0088 said it of the Kannada shop words and not of the English ones)*
+- **A count made both in SQL and in C# words its condition the same way.** Check: put the two side by side and name a row that one takes and
+  the other leaves, a new kind of row included. *(architect hook on BUG-012, 2026-12-30: "a branch" in C# and "not an offer" in SQL)*

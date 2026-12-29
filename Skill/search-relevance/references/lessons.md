@@ -19,3 +19,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   reported query still failing, and `bugs.md` already said FIXED)*
 - **A spelling rule is tried on words that are right as typed, too.** Check: run it over the words of the seed's documents, and count those it
   changes for the worse. *(BUG-007, 2026-12-30: "emulsion" became "emission", so "asian paints emulsion urgent" stayed empty)*
+- **A list of words to ignore is checked against the catalog's own words, by sound.** Check: name every category word that the list hides,
+  and see that each names nothing. *(architect hook on BUG-009, 2026-12-30: a new filler could have hidden a real category word without a
+  word)* Enforced by: `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these`.
