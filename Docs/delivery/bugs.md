@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 6 | 30 |
+| S3 minor | 9 | 7 | 30 |
 | S4 cosmetic | 9 | 4 | 6 |
 
 ## Lifecycle
@@ -60,7 +60,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | FIXED | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | mobile `shop_title_test.dart`, `branch_profile_screen_test.dart` (BUG-053) | |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | FIXED | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-052-legal-links` | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | |
-| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | FIXED | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-051-for-business` | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | FIXED | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released, PR #138 (merged) | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | FIXED | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 (merged) | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
@@ -427,7 +427,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051,
 
 ### BUG-051: The "For business" page isn't built
 
-Severity: S3        Status: NEW        Story: none
+Severity: S3        Status: FIXED        Story: none
 
 - **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
   plans never affect search ranking (D010), and links to sign-in → onboarding"
@@ -437,6 +437,9 @@ Severity: S3        Status: NEW        Story: none
   this page". No story in the backlog names the page.
 - **Evidence:** `w01-18`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** the page `/{language}/for-business` (design `Docs/design/BUG-051-for-business.md`, approved by the owner, DEC-106).
+  "For businesses" and "Claim it" on a shop's page lead a visitor to it, and a signed-in person to their business as before.
+  "List your business" asks to sign in over the page and goes on to the first step.
 
 ### BUG-052: No customer page links to the legal pages or the complaint form
 

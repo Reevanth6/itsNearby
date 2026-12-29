@@ -12,29 +12,37 @@ const ravi = await open("ravi", { fresh: !only });
 if (!only) await steps(ravi, async () => {
   const take = (id, text, options) => shot(ravi, `w02-${id}`, text, options);
 
-  // 1. From "For businesses" to the sign-in page.
+  // 1. From "For businesses" to signing in, over the page that says what a listing is.
+  const inSheet = { viewportOnly: true };
   await ravi.goto(`${SITE}/en`);
   await ravi.getByRole("link", { name: "For businesses" }).click();
-  await ravi.getByRole("link", { name: "Sign in to manage your business" }).click();
+  await ravi.getByRole("link", { name: "List your business", exact: true }).first().click();
   await ravi.getByLabel("Mobile number").waitFor();
-  await take("01-sign-in", "The sign-in page: mobile number, the two ticks, Send code");
+  await take("01-sign-in", "Sign-in opens over the page: mobile number, the two ticks, Send code", inSheet);
 
   // 2. What sign-in refuses.
   await ravi.getByRole("button", { name: "Send code" }).click();
-  await take("02-sign-in-empty", "Send code with nothing filled in");
+  await take("02-sign-in-empty", "Send code with nothing filled in", inSheet);
   await ravi.getByLabel("Mobile number").fill("12345");
   await ravi.getByRole("checkbox", { name: /Terms of Use/ }).check();
   await ravi.getByRole("button", { name: "Send code" }).click();
-  await take("03-sign-in-refused", "A number that isn't a mobile number, and no 18+ tick");
+  await take("03-sign-in-refused", "A number that isn't a mobile number, and no 18+ tick", inSheet);
 
   // 3. The code.
   await askForCode(ravi, PEOPLE.ravi.phone);
-  await take("04-code", "The code step: where it was sent, Resend with its countdown, Change number");
+  await take("04-code", "The code step: where it was sent, Resend with its countdown, Change number", inSheet);
   await ravi.getByLabel("6-digit code").fill("000000");
   await ravi.getByRole("button", { name: "Verify and sign in" }).click();
   await ravi.getByRole("alert").filter({ hasText: /Incorrect code/ }).waitFor();
-  await take("05-code-wrong", "A wrong code says how many attempts are left");
+  await take("05-code-wrong", "A wrong code says how many attempts are left", inSheet);
   await giveCode(ravi, PEOPLE.ravi.phone);
+  await ravi.waitForURL(/\/provider\/onboarding$/);
+  await ravi.getByRole("heading", { name: "Find your business" }).waitFor();
+
+  // Signed in, "For businesses" leads to the person's own businesses.
+  await ravi.goto(`${SITE}/en`);
+  await ravi.getByRole("button", { name: "Account" }).waitFor();
+  await ravi.getByRole("link", { name: "For businesses" }).click();
   await ravi.waitForURL(/\/provider$/);
   await ravi.getByRole("heading", { name: "Create or claim your business" }).waitFor();
   await take("06-no-business", "Signed in, with no business yet");

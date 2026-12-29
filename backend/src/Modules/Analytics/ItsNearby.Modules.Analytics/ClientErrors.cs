@@ -91,8 +91,9 @@ public static partial class ClientErrorRules
         "/[locale]/b/[branchPath]", "/[locale]/b/[branchPath]/o/[offerPath]",
         "/[locale]/b/[branchPath]/o/[offerPath]/report", "/[locale]/b/[branchPath]/report",
         "/[locale]/b/[branchPath]/offers", "/[locale]/c/[categorySlug]", "/[locale]/c/[categorySlug]/[localitySlug]",
-        "/[locale]/categories", "/[locale]/grievance", "/[locale]/legal/grievance-officer", "/[locale]/legal/privacy",
-        "/[locale]/legal/terms", "/[locale]/search", "/[locale]/signin");
+        "/[locale]/categories", "/[locale]/for-business", "/[locale]/grievance",
+        "/[locale]/legal/grievance-officer", "/[locale]/legal/privacy", "/[locale]/legal/terms", "/[locale]/search",
+        "/[locale]/signin");
 
     /// <summary>The field that breaks a rule, or null. Only its name is ever logged, never what it held.</summary>
     public static string? ProblemOf(ClientErrorRequest report)

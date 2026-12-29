@@ -50,6 +50,7 @@ describe("the sitemap's pages", () => {
 
     expect(await sitemapEntries()).toEqual([
       { path: "" },
+      { path: "/for-business" },
       { path: "/c/fans" },
       { path: "/c/plumbing" },
       { path: "/c/plumbing/jayanagar" },

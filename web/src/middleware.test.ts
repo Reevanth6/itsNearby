@@ -40,6 +40,7 @@ describe("locale redirect middleware (ARC-07.1)", () => {
     ["/search", "kn", "/kn/search"],
     ["/b/ravi-plumbing", "en", "/en/b/ravi-plumbing"],
     ["/signin", "kn", "/kn/signin"],
+    ["/for-business", "en", "/en/for-business"],
   ])("redirects %s (Accept-Language %j) to %s", (path, acceptLanguage, expectedPath) => {
     const response = middleware(requestFor(path, acceptLanguage));
 

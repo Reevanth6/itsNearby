@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ForBusinessesLink } from "@/components/business/BusinessLinks";
 import { Icon } from "@/components/Icon";
 import { t, type Locale } from "@/lib/i18n";
 import { categoryName, isBusinessClosed, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
@@ -64,8 +64,8 @@ export function ProfileView({ locale, branch, actions, offers }: ProfileViewProp
           {offers}
           {isUnmanaged && (
             <p>
-              {/* PROV-01: the claim starts in the provider area. */}
-              <Link href="/provider">{t(locale, "profile.claim")}</Link>
+              {/* PROV-01: how a claim goes, and where it starts. */}
+              <ForBusinessesLink locale={locale}>{t(locale, "profile.claim")}</ForBusinessesLink>
             </p>
           )}
         </div>

@@ -34,7 +34,7 @@ A message may be used only when its proof is released: check the story's status 
 | Nobody can pay to appear above you | D010 |
 | Customers call you directly. No commission, nobody in between | D001 |
 | Keep prices and stock right from your phone | CAT-06, CAT-07; check the one-tap confirmation story |
-| Work from home? Your address stays private | D008, LOC-05 |
+| Work from home and visit customers? Your address stays private | D008, LOC-05. Never without "visit customers": a home that customers come to shows its address (BUG-051) |
 | Use it in Kannada | D013 |
 | See how many people viewed your page and tapped Call | ANA-01, once its release is out. "Tapped Call", never "called" |
 | Verified by checking, not by paying | D004, D016 |

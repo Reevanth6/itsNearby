@@ -220,11 +220,12 @@ officer to be published on the website. **Better:** a footer on every customer p
 **Now:** that footer, and the site's header on the four pages.
 
 <a id="ux-15"></a>
-### UX-15 · Major · "For businesses" leads to one line · BUG-051
+### UX-15 · Major · "For businesses" leads to one line · BUG-051 · Fixed 2026-12-29
 
 `w01-18`. A shop owner who presses it sees "Sign in to manage your business" and nothing else. The
 requirements name a "For business" page (SCR-WC-13, `/for-business`): the free listing, that paying never
 changes the order of results, and what is needed to verify. It isn't built and no story has it.
+**Now:** that page, with one button, "List your business", which asks to sign in over the page and goes on to the first step.
 
 <a id="ux-16"></a>
 ### UX-16 · Minor · The area

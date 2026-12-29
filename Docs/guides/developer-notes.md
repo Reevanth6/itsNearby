@@ -1096,6 +1096,19 @@ scan, 2026-12-26)
 
 Remove a story's section once its items are done.
 
+### BUG-051 the page for businesses (2026-12-29; design `Docs/design/BUG-051-for-business.md`)
+
+- **Its sentences are promises, and other work can make them untrue.** `web/src/lib/copy-business.ts` says that a listing is free
+  for up to 5 branches, that no payment changes the order of results, that nobody takes a commission, that a code comes by
+  WhatsApp, which documents a claim needs, how long the check takes, and which kinds of business can't join (DEC-078). A change to
+  any of these changes the page in the same PR. Next: ST-120 (the photo of someone who works from home), and the paid plans of V2.
+- **"For businesses" is `ForBusinessesLink`,** which leads a guest to the page and a signed-in person to `/provider`. Use it on the
+  customer site in place of a link to `/provider`: until the session is known it is a guest's link.
+- **A new customer page with an address of its own** goes into `PATH_WITHOUT_LANGUAGE` (`middleware.ts`), into
+  `sitemap-entries.ts` when search engines may list it, into `CUSTOMER_PAGES` of `accessibility.spec.ts` (axe, and 200 % text)
+  and into the pages of `legal-links.spec.ts`. No test asks for these four. The two lists of pages for error reports (ST-088,
+  below) have one.
+
 ### BUG-052 the footer of the customer pages (2026-12-29)
 
 - **`SiteFooter` is in the customer pages' root layout,** after `main`: a new customer page has it without doing anything.

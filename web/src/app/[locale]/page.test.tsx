@@ -74,7 +74,10 @@ describe("customer home (SCR-WC, D009)", () => {
     // WCAG 2.1 AA 3.1.2: the English label on a Kannada page is marked as English.
     expect(languageSwitch).toHaveAttribute("lang", "en");
     expect(languageSwitch).toHaveAttribute("hreflang", "en");
-    expect(screen.getByRole("link", { name: "ವ್ಯಾಪಾರಗಳಿಗಾಗಿ" })).toHaveAttribute("href", "/provider");
+    expect(screen.getByRole("link", { name: "ವ್ಯಾಪಾರಗಳಿಗಾಗಿ" })).toHaveAttribute(
+      "href",
+      "/kn/for-business",
+    );
     expect(screen.getByRole("link", { name: BRAND_NAME })).toHaveAttribute("href", "/kn");
     expect(getClusters).toHaveBeenCalledWith("kn", { shortcuts: true });
   });
