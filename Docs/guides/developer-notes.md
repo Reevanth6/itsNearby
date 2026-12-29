@@ -324,7 +324,10 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
 - Don't edit `.cs` files while the gate runs: each test project builds in turn, so projects run different line
   layouts of the same file and the merged report shows covered lines as missed (ST-031 lost a 9-minute run to a
   comment rewrap). Rerun on a settled tree. The full gate took 9 minutes then, with 453 integration tests, and 19 and
-  26 minutes on a busy laptop on 2026-12-10, with 597.
+  26 minutes on a busy laptop on 2026-12-10, with 597. With 2,276 it takes about 2 hours here (25 minutes on GitHub), and a
+  project says nothing until it ends: a silent hour isn't a hang. A background command ends at 2 hours at most, so run the
+  integration tests in three parts by the first letter of the class, with one results folder, and merge the reports after the
+  last (2026-12-29: two whole runs were cut off).
 - An `await using` followed by a `return`, both inside a `try` block, leaves the block's closing brace uncovered
   whatever the tests do: coverage expects a step there that only a path without a `return` would take. Move that part
   into its own method, as `CandidateFinder.FindWithinLimitsAsync` does (ST-034, 2026-12-10: 4,934 of 4,935 lines).
