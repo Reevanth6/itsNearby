@@ -1,4 +1,5 @@
-import type { Ref } from "react";
+import { FormField } from "@/components/FormField";
+import type { FieldProblems } from "@/lib/field-problems";
 import { FORM_COPY } from "./labels";
 
 // The staff note of a branch decision (ST-051 slice 5; §29, S-16). It goes to the audit log
@@ -7,58 +8,47 @@ import { FORM_COPY } from "./labels";
 export const MIN_NOTE = 10;
 export const MAX_NOTE = 500;
 
-export type Problem = { field: "decision" | "reason" | "note"; text: string };
+type Decision = {
+  decision: string | null;
+  reasonCode: string;
+  note: string;
+  isNoteRequired: boolean;
+};
+
+/** What a branch's or a new name's decision lacks; its reasons come with the decision. */
+export function decisionProblems(typed: Decision): FieldProblems {
+  if (typed.decision === null) return { decision: FORM_COPY.noDecision };
+  return {
+    ...(typed.reasonCode === "" && { reason: FORM_COPY.noReason }),
+    ...(typed.isNoteRequired &&
+      typed.note.trim().length < MIN_NOTE && { note: FORM_COPY.shortNote }),
+  };
+}
 
 type Props = {
   ids: string;
-  ref?: Ref<HTMLTextAreaElement>;
   isRequired: boolean;
   note: string;
-  problem: Problem | null;
+  problem?: string;
   onChange: (note: string) => void;
 };
 
-export function AuditNote({ ids, ref, isRequired, note, problem, onChange }: Props) {
+export function AuditNote({ ids, isRequired, note, problem, onChange }: Props) {
   return (
-    <div className="field">
-      <label htmlFor={`${ids}-note`}>
-        {FORM_COPY.note} {isRequired ? "(required)" : "(optional)"}
-      </label>
-      <textarea
-        id={`${ids}-note`}
-        ref={ref}
-        value={note}
-        maxLength={MAX_NOTE}
-        onChange={(event) => onChange(event.target.value)}
-        {...invalidOn(ids, problem, "note", `${ids}-note-hint`)}
-      />
-      <p id={`${ids}-note-hint`} className="muted">
-        {FORM_COPY.noteHint}
-      </p>
-    </div>
+    <FormField
+      id={`${ids}-note`}
+      label={`${FORM_COPY.note} ${isRequired ? "(required)" : "(optional)"}`}
+      hint={FORM_COPY.noteHint}
+      problem={problem}
+    >
+      {(control) => (
+        <textarea
+          {...control}
+          value={note}
+          maxLength={MAX_NOTE}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </FormField>
   );
-}
-
-export function ProblemText({ ids, problem }: { ids: string; problem: Problem | null }) {
-  if (problem === null) return null;
-  return (
-    <p id={`${ids}-problem`} role="alert">
-      {problem.text}
-    </p>
-  );
-}
-
-/** The error is tied to the field it is about (WCAG 3.3.1), with any hint the field already has. */
-export function invalidOn(
-  ids: string,
-  problem: Problem | null,
-  field: Problem["field"],
-  hint?: string,
-) {
-  const isWrong = problem?.field === field;
-  const describedBy = [hint, isWrong ? `${ids}-problem` : undefined].filter(Boolean).join(" ");
-  return {
-    "aria-invalid": isWrong,
-    "aria-describedby": describedBy === "" ? undefined : describedBy,
-  };
 }

@@ -5,6 +5,7 @@ import type { BranchSchedule, HoursAnswer, RegularHours } from "@/lib/branch-hou
 import type { BranchOutcome } from "@/lib/branches-api";
 import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
+import { fieldErrors } from "@/test/field-errors";
 import { aSchedule, hours } from "./hours-fixtures";
 import { HoursPage } from "./HoursPage";
 import { aBranch, aBusiness } from "../../fixtures";
@@ -170,13 +171,17 @@ describe("copying Monday", () => {
   });
 });
 
+/** Not an alert, which is read again each time a line leaves it (BUG-050). */
+const problemSummary = () =>
+  within(region()).getByRole("group", { name: "Fix these before saving:" });
+
 describe("the page's checks", () => {
   it("AC-d3: sends nothing with a range unfinished, and the summary takes the focus", async () => {
     await renderPage();
     await choose("Wednesday", "Set times");
     await click("Save Opening hours");
     expect(api.setHours).not.toHaveBeenCalled();
-    const summary = within(region()).getByRole("alert");
+    const summary = problemSummary();
     expect(summary).toHaveFocus();
     const link = within(summary).getByRole("link", {
       name: "Wednesday: Choose both an opening and a closing time.",
@@ -187,6 +192,15 @@ describe("the page's checks", () => {
     expect(opens).toHaveAttribute("aria-invalid", "true");
     expect(opens).toHaveAccessibleDescription("Choose both an opening and a closing time.");
     expect(within(range("Monday", 1)).getByLabelText("Opens")).not.toHaveAttribute("aria-invalid");
+
+    // BUG-050: the message and its line in the summary go when both times are there.
+    fireEvent.change(opens, { target: { value: "09:00" } });
+    expect(fieldErrors()).toEqual(["Choose both an opening and a closing time."]);
+    fireEvent.change(within(range("Wednesday", 1)).getByLabelText("Closes"), {
+      target: { value: "18:00" },
+    });
+    expect(fieldErrors()).toEqual([]);
+    expect(summary).not.toBeInTheDocument();
   });
 
   it("AC-d3: names the range another overlaps", async () => {
@@ -250,7 +264,7 @@ describe("saving a kind's week", () => {
       ],
     });
     await click("Save Opening hours");
-    const summary = within(region()).getByRole("alert");
+    const summary = problemSummary();
     expect(summary).toHaveFocus();
     expect(within(range("Monday", 1)).getByText("These hours overlap other hours.")).toBeVisible();
     expect(

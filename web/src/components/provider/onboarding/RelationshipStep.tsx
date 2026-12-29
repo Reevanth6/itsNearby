@@ -2,14 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { FieldError } from "@/components/FieldError";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { createClaim, type Claim, type ClaimsOutcome } from "@/lib/claims-api";
-import { tp } from "@/lib/copy-provider";
+import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import type { FieldProblems } from "@/lib/field-problems";
 import { ClaimsRefusalLine, type CodeLine } from "../claim/ClaimsRefusalLine";
 import { useAttemptKey } from "../claim/useClaimAction";
 import { claimPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { useCallGuard } from "../use-call-guard";
-import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useIsOnline } from "../useIsOnline";
 import type { ChosenBusiness } from "./Onboarding";
 
@@ -29,6 +31,9 @@ const CLAIM_CODES: Readonly<Record<string, CodeLine>> = {
 
 type Props = { business: ChosenBusiness; onChange: () => void };
 
+const problemsOf = (typed: { relationship: string | null }): FieldProblems<ProviderCopyKey> =>
+  typed.relationship === null ? { relationship: "wp.onb.rel.required" } : {};
+
 export function RelationshipStep({ business, onChange }: Props) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
@@ -36,7 +41,6 @@ export function RelationshipStep({ business, onChange }: Props) {
   const id = useId();
   const [relationship, setRelationship] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [isChecked, setIsChecked] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [refusal, setRefusal] = useState<Exclude<ClaimsOutcome<Claim>, { status: "found" }> | null>(
     null,
@@ -57,15 +61,10 @@ export function RelationshipStep({ business, onChange }: Props) {
     };
   }, []);
 
-  const focus = useFocusOnRefusal();
+  const { form, problems, check } = useFieldProblems({ relationship }, problemsOf);
   const guard = useCallGuard();
   const start = async () => {
-    setIsChecked(true);
-    if (relationship === null) {
-      focus.refused();
-      return;
-    }
-    if (isRunning.current) return;
+    if (!check() || isRunning.current) return;
     isRunning.current = true;
     setIsSending(true);
     setRefusal(null);
@@ -77,11 +76,11 @@ export function RelationshipStep({ business, onChange }: Props) {
     else setRefusal(outcome);
   };
 
-  const isMissing = isChecked && relationship === null;
+  const isMissing = problems.relationship !== undefined;
   const claiming = tp(locale, "wp.onb.rel.claiming", { business: business.name });
   return (
     <form
-      ref={focus.form}
+      ref={form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -94,7 +93,7 @@ export function RelationshipStep({ business, onChange }: Props) {
           {tp(locale, "wp.onb.rel.change")}
         </button>
       </p>
-      <fieldset aria-describedby={isMissing ? `${id}-error` : undefined}>
+      <fieldset>
         <legend>{tp(locale, "wp.onb.rel.legend")}</legend>
         {RELATIONSHIPS.map((value) => (
           <label key={value}>
@@ -103,13 +102,16 @@ export function RelationshipStep({ business, onChange }: Props) {
               name={`${id}-relationship`}
               value={value}
               checked={relationship === value}
+              aria-describedby={isMissing ? `${id}-error` : undefined}
               aria-invalid={isMissing}
               onChange={() => setRelationship(value)}
             />
             {tp(locale, `wp.onb.rel.${value}`)}
           </label>
         ))}
-        {isMissing && <span id={`${id}-error`}>{tp(locale, "wp.onb.rel.required")}</span>}
+        <FieldError id={`${id}-error`}>
+          {problems.relationship && tp(locale, problems.relationship)}
+        </FieldError>
       </fieldset>
       <p>
         <label htmlFor={`${id}-note`}>{tp(locale, "wp.onb.rel.note")}</label>

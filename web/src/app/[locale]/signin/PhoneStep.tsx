@@ -1,12 +1,13 @@
 "use client";
 
-import type { FormEvent } from "react";
+import type { FormEvent, Ref } from "react";
+import { FieldError } from "@/components/FieldError";
 import { t, type CopyKey, type Locale } from "@/lib/i18n";
 import { ConsentBoxes, UnderAgeNotice, type Consents } from "./ConsentBoxes";
-import { NOTICE_ID, type InvalidField } from "./sign-in-errors";
 
 type PhoneStepProps = {
   locale: Locale;
+  form: Ref<HTMLFormElement>;
   mobile: string;
   onMobileChange: (mobile: string) => void;
   consents: Consents;
@@ -14,8 +15,11 @@ type PhoneStepProps = {
   isBusy: boolean;
   waitSeconds: number;
   onSend: (event: FormEvent) => void;
-  /** The control the shown error is about, if any. */
-  invalidField?: InvalidField;
+  /** What is wrong with the number and with the consents, if anything is. */
+  mobileProblem?: string;
+  legalProblem?: string;
+  /** What the API said of the number, read out at once: the focus stays on the button. */
+  mobileRefusal?: string;
   /** LEG-02: the user didn't confirm 18 or older, so they stay a guest. */
   isUnderAgeNoticeShown: boolean;
   onBrowse?: () => void;
@@ -25,11 +29,12 @@ type PhoneStepProps = {
 export function PhoneStep(props: PhoneStepProps) {
   const { locale } = props;
   const text = (key: CopyKey) => t(locale, key);
-  const isMobileInvalid = props.invalidField === "mobile";
+  const mobileProblem = props.mobileProblem ?? props.mobileRefusal;
+  const isMobileWrong = mobileProblem !== undefined;
 
   return (
     <>
-      <form className="signin" onSubmit={props.onSend} noValidate>
+      <form ref={props.form} className="signin" onSubmit={props.onSend} noValidate>
         <p>{text("signin.intro")}</p>
         <label htmlFor="signin-mobile">{text("signin.phone.label")}</label>
         <div className="phone">
@@ -45,15 +50,20 @@ export function PhoneStep(props: PhoneStepProps) {
             }
             inputMode="numeric"
             autoComplete="tel-national"
-            aria-describedby={isMobileInvalid ? `signin-country ${NOTICE_ID}` : "signin-country"}
-            aria-invalid={isMobileInvalid}
+            aria-describedby={
+              isMobileWrong ? "signin-country signin-mobile-error" : "signin-country"
+            }
+            aria-invalid={isMobileWrong}
           />
         </div>
+        <FieldError id="signin-mobile-error" isAlert={props.mobileProblem === undefined}>
+          {mobileProblem}
+        </FieldError>
         <ConsentBoxes
           locale={locale}
           consents={props.consents}
           onChange={props.onConsentsChange}
-          isLegalInvalid={props.invalidField === "legal"}
+          legalProblem={props.legalProblem}
         />
         <button type="submit" disabled={props.isBusy || props.waitSeconds > 0}>
           {text("signin.sendCode")}

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { FieldError } from "@/components/FieldError";
 import { t, type CopyKey, type Locale } from "@/lib/i18n";
-import { NOTICE_ID } from "./sign-in-errors";
 
 /** What the user ticked (LEG-02, LEG-04); recorded as consents once they are signed in. */
 export type Consents = { acceptsLegal: boolean; isAdult: boolean };
@@ -14,12 +14,13 @@ type ConsentBoxesProps = {
   locale: Locale;
   consents: Consents;
   onChange: (consents: Consents) => void;
-  /** The shown error is about the Terms and the Privacy Notice. */
-  isLegalInvalid: boolean;
+  /** What is wrong with the Terms and the Privacy Notice, if anything is. */
+  legalProblem?: string;
 };
 
 /** SCR-MC-18: Terms and Privacy Notice, and 18 or older. */
-export function ConsentBoxes({ locale, consents, onChange, isLegalInvalid }: ConsentBoxesProps) {
+export function ConsentBoxes({ locale, consents, onChange, legalProblem }: ConsentBoxesProps) {
+  const isLegalMissing = legalProblem !== undefined;
   return (
     <>
       <label className="check">
@@ -27,13 +28,14 @@ export function ConsentBoxes({ locale, consents, onChange, isLegalInvalid }: Con
           type="checkbox"
           checked={consents.acceptsLegal}
           onChange={(event) => onChange({ ...consents, acceptsLegal: event.target.checked })}
-          aria-describedby={isLegalInvalid ? NOTICE_ID : undefined}
-          aria-invalid={isLegalInvalid}
+          aria-describedby={isLegalMissing ? "signin-legal-error" : undefined}
+          aria-invalid={isLegalMissing}
         />
         <span>
           <LegalConsent locale={locale} />
         </span>
       </label>
+      <FieldError id="signin-legal-error">{legalProblem}</FieldError>
       <label className="check">
         <input
           type="checkbox"

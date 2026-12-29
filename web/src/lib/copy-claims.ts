@@ -239,7 +239,7 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.onb.find.nameHint": "ನಿಮ್ಮ ಅಂಗಡಿಯ ಫಲಕದಲ್ಲಿ ಬರೆದಿರುವಂತೆ.",
   "wp.onb.find.phone": "ವ್ಯಾಪಾರದ ಫೋನ್ (ಐಚ್ಛಿಕ)",
   "wp.onb.find.phoneHint": "ಗ್ರಾಹಕರು ಕರೆ ಮಾಡುವ ಸಂಖ್ಯೆ, +91 ಸಹಿತ ಅಥವಾ ರಹಿತ.",
-  "wp.onb.find.phoneInvalid": "10 ಅಂಕೆಯ ಭಾರತೀಯ ಫೋನ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
+  "wp.onb.find.phoneInvalid": "10 ಅಂಕಿಯ ಭಾರತೀಯ ಫೋನ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
   "wp.onb.find.search": "ಹುಡುಕಿ",
   "wp.onb.find.results": "ಇವುಗಳಲ್ಲಿ ಯಾವುದಾದರೂ ನಿಮ್ಮದೇ?",
   "wp.onb.find.claim": "ಇದನ್ನು ಕ್ಲೇಮ್ ಮಾಡಿ",

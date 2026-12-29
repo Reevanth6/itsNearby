@@ -26,9 +26,8 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 ### Step 2
 
 - **Do:** Press Send code with nothing filled in.
-- **See:** "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." under the button.
+- **See:** Both at once, each in red at its place: "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." under the number, "Accept the Terms of Use and the Privacy Notice to continue." under the first tick.
 - **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-02-sign-in-empty`
-- **Known problems:** [UX-04](ux-review.md#ux-04)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -37,9 +36,8 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 ### Step 3
 
 - **Do:** Type `12345`, tick only the first box, press Send code.
-- **See:** The same message: no code is sent.
+- **See:** The number's message is still there, the other has gone: no code is sent.
 - **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-03-sign-in-refused`
-- **Known problems:** [UX-04](ux-review.md#ux-04)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -59,7 +57,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 ### Step 5
 
 - **Do:** Type `000000` and press "Verify and sign in".
-- **See:** "Incorrect code. 4 attempts left."
+- **See:** "Incorrect code. 4 attempts left." under the code.
 - **Address:** `/en/signin?returnTo=%2Fprovider` · **As:** ravi · **Picture:** `w02-05-code-wrong`
 
 | Desktop, 1280 px wide | Phone width, 412 px |

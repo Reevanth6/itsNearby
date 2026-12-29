@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { FieldError } from "@/components/FieldError";
 import { getClusters, MAX_CATEGORY_QUERY_LENGTH } from "@/lib/api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
@@ -90,11 +91,7 @@ export function LeafPicker({ ownCategoryIds, chosenPath, error, isLocked, onChoo
     >
       <legend>{tp(locale, "wp.offer.category.legend")}</legend>
       <p id={`${id}-hint`}>{tp(locale, "wp.offer.category.hint")}</p>
-      {error !== null && (
-        <p id={`${id}-error`} className="offer-problem">
-          {error}
-        </p>
-      )}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
       {chosenPath !== null && (
         <p ref={chosenLine} tabIndex={-1}>
           <Named
