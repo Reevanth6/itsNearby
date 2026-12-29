@@ -2540,6 +2540,7 @@ html:lang(kn) {
 
 .provider input:is([type="radio"], [type="checkbox"]),
 .confirm-sheet input:is([type="radio"], [type="checkbox"]) {
+  flex: none;
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }

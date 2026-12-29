@@ -1,9 +1,10 @@
 // Journey W-02: four owners sign in, add their business and send it for verification (run after 01).
 // Ravi's steps are photographed one by one; Meena, Imran and Lakshmi take the same steps quietly, for the
-// later journeys (more information asked, a refusal and its appeal, a PG).
+// later journeys (more information asked, a refusal and its appeal, a PG). Meena has no shop and sends a
+// photo of her tools: that one step is photographed.
 import { PEOPLE, SHOPS } from "./cast.mjs";
 import { SITE, askForCode, codeFor, done, giveCode, note, open, shot, signIn, steps } from "./lib.mjs";
-import { addBusiness, submitClaim } from "./owner.mjs";
+import { WORK_PHOTO, addBusiness, submitClaim } from "./owner.mjs";
 
 // `--only=meena` repeats one of the quiet owners after a failure.
 const only = process.argv.find((part) => part.startsWith("--only="))?.slice(7);
@@ -71,7 +72,13 @@ for (const who of ["meena", "imran", "lakshmi"].filter((name) => !only || name =
     await signIn(page, PEOPLE[who].phone, "/provider");
     await page.getByRole("heading", { level: 1 }).waitFor();
     await addBusiness(page, SHOPS[who]);
-    await submitClaim(page);
+    const { hasNoShop } = SHOPS[who];
+    if (hasNoShop) {
+      await page.getByRole("radio", { name: WORK_PHOTO }).check();
+      await page.getByText(/anything that shows where you or a customer lives/).waitFor();
+      await shot(page, "w02-40-work-photo", "Someone who has no shop: a photo of the tools", { maxScreens: 3 });
+    }
+    await submitClaim(page, undefined, { hasNoShop });
     console.log(`  ${who}: claim sent`);
   });
 }

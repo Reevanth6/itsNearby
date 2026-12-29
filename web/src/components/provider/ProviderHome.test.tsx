@@ -110,6 +110,13 @@ describe("ProviderHome", () => {
     );
   });
 
+  it("BUG-051: the page that explains a listing opens in the owner's language", async () => {
+    auth.session = { ...signedIn(), user: { ...signedIn().user!, preferredLocale: "kn" } };
+    await renderHome();
+    const link = screen.getByRole("link", { name: "ಉಚಿತ ಪಟ್ಟಿಯಿಂದ ನಿಮಗೆ ಏನು ಸಿಗುತ್ತದೆ" });
+    expect(link).toHaveAttribute("href", "/kn/for-business");
+  });
+
   it("AC-b2: with one business, goes straight to it by its URL", async () => {
     api.readMyBusinesses.mockResolvedValue({
       status: "found",

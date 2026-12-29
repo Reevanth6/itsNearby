@@ -29,6 +29,7 @@ export const SHOPS = {
     also: [],
     description: "Tap, pipe and motor repairs at your home. Same-day visits in south Bengaluru.",
     note: "I work from home and visit customers.",
+    hasNoShop: true,
   },
   imran: {
     name: "City Bike Rentals",

@@ -398,8 +398,11 @@ developer got wrong, and the check that would have caught it.
   text survives a sign-in that drops it, and said verification shows the listing)*
 - **A sentence that speaks to everybody is true for each kind of reader.** Check: for each sentence of a page that invites people,
   go through the kinds that read it (a shop, a home that customers visit, who goes to customers; outside Bengaluru; a kind of
-  business that can't join) and name in the sentence the condition it needs. *(UX review of BUG-051, 2026-12-29: "Work from home?
-  Your address stays private" also to those whose address is shown; "customers can find you" to a business outside Bengaluru)*
+  business that can't join) and name in the sentence the condition it needs. A condition is
+  the one the code checks, not the example the change was asked for with; a test holds the sentence. *(UX review of BUG-051, 2026-12-29: "Work from home?
+  Your address stays private" also to those whose address is shown; "customers can find you" to a business outside Bengaluru;
+  UX review of ST-120, 2026-12-29, UX-1 and UX-2: "if you work from home" left out who goes to customers, though the API takes
+  anyone without a shop)*
 - **A form's errors move focus, and a result that replaces the form takes it.** Check: after a failed submit, focus
   is on the first invalid control, and its error is in that control's `aria-describedby` (not only a fieldset's).
   After a success that removes the form, focus is on the new heading (`tabIndex={-1}`). A test asserts `toHaveFocus`.
@@ -1282,7 +1285,9 @@ developer got wrong, and the check that would have caught it.
   another screen or flow (create's on edit, a draft's on a live record), the plan's copy table says, per status,
   what the reader is told, and a page test asserts the words for each status. *(UX review of the ST-053 e3 plan,
   2026-12-22, E3-UX1 BLOCKER: e2's "Save as draft" and "customers don't see it" would have been shown for a change
-  to a published offer)*
+  to a published offer;
+  UX review of ST-120, 2026-12-29, UX-3, and its security review, S-4: the privacy text beside the upload said of a new kind of photo that
+  its location is compared with the shop's)*
 - **An edit's base is checked against the rules as they are now, not as they were when it was saved.** Check: a
   plan for editing a stored record lists what the server re-checks on every write (the merged record, not only the
   keys sent) and, for each stored value today's rules refuse, how the page sends its correction with the first
@@ -1964,3 +1969,13 @@ developer got wrong, and the check that would have caught it.
   comment that asks callers for "the same function" is the sign to keep it in a ref, which an effect of its own writes, never the
   drawing itself. *(architect hook on BUG-052, 2026-12-29: a sheet would have closed and opened again under whoever typed in it;
   then the ref was written while drawing)*
+- **A check made when something is sent has an "after".** Check: for each rule a submission checks, list what can still change its answer until
+  somebody decides, and after that (another endpoint, a link by staff, the approval itself); a test makes the change after the submission. "Staff
+  see it" names the screen and the words on it. *(security review of ST-120, 2026-12-29, S-1, and UX-4: a shop could be added after a claim was
+  sent with a photo of tools, and the design's "the staff see the shop" was on no screen)*
+- **An answer worked out at each read is read by whoever still holds an old record.** Check: for a new field on a record's read, go through each status
+  the record can have and who can read it then, and say what the field tells them of somebody else. *(security review of ST-120, 2026-12-29, S-2: a
+  rival's rejected claim would have told of a verified owner's draft shop)*
+- **A refusal because the record changed says so by its code, and the choice it refused is dropped.** Check: for each new refusal, follow what the web
+  and the app do with its code when the page was opened before the change; a test makes the change while the form is open. *(UX review of ST-120,
+  2026-12-29, UX-7 and UX-8, security review S-8: a 400 told people to try again, and the kind no longer offered stayed chosen)*

@@ -38,8 +38,9 @@ export const englishBusiness = {
     "Some kinds of business can't join yet, such as clinics, home tutors and home-made food.",
   "business.step3.title": "Show that you run it",
   "business.step3.body":
-    "Upload one document and one photo of your shop front. We usually check them within 3 " +
-    "working days.",
+    "Upload one document and one photo of your shop front. If you have no shop, for example " +
+    "because you work from home or go to your customers, send a photo " +
+    "of your tools or of you at work instead. We usually check them within 3 working days.",
   "business.step3.documents":
     "One of these documents: GST certificate, shop and establishment registration, trade " +
     "licence, Udyam registration certificate, or an electricity or water bill with the shop's " +

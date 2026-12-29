@@ -26,14 +26,27 @@ public sealed class ClaimEvidenceRulesTests
     [InlineData(new[] { "GST_CERTIFICATE", "UTILITY_BILL" }, false)]
     [InlineData(new[] { "STOREFRONT_PHOTO" }, false)]
     [InlineData(new string[0], false)]
-    public void A_submission_needs_a_document_and_a_storefront_photo(string[] attached, bool expected) =>
-        Assert.Equal(expected, EvidenceRules.AreMetBy(attached));
+    public void A_submission_needs_a_document_and_a_storefront_photo(string[] attached, bool expected)
+    {
+        Assert.Equal(expected, EvidenceRules.AreMetBy(attached, needsShopPhoto: true));
+        Assert.Equal(expected, EvidenceRules.AreMetBy(attached, needsShopPhoto: false));
+    }
+
+    [Theory]
+    [InlineData(new[] { "UDYAM_REGISTRATION", "WORK_PHOTO" }, false, true)]
+    [InlineData(new[] { "UDYAM_REGISTRATION", "WORK_PHOTO" }, true, false)]
+    [InlineData(new[] { "WORK_PHOTO" }, false, false)]
+    public void A_work_photo_stands_in_only_where_there_is_no_shop(string[] attached, bool needsShopPhoto,
+        bool expected) =>
+        Assert.Equal(expected, EvidenceRules.AreMetBy(attached, needsShopPhoto)); // DEC-106, DEC-108
 
     [Theory]
     [InlineData("STOREFRONT_PHOTO", "image/jpeg", true)]
     [InlineData("STOREFRONT_PHOTO", "application/pdf", false)]
+    [InlineData("WORK_PHOTO", "image/png", true)]
+    [InlineData("WORK_PHOTO", "application/pdf", false)]
     [InlineData("UTILITY_BILL", "application/pdf", true)]
-    public void A_storefront_photo_is_an_image(string evidenceType, string mimeType, bool expected) =>
+    public void A_photo_is_an_image(string evidenceType, string mimeType, bool expected) =>
         Assert.Equal(expected, EvidenceTypes.AcceptsMimeType(evidenceType, mimeType));
 
     [Theory]

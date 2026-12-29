@@ -12,8 +12,8 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 1 | 36 |
-| S4 cosmetic | 9 | 0 | 10 |
+| S3 minor | 11 | 1 | 36 |
+| S4 cosmetic | 10 | 0 | 10 |
 
 ## Lifecycle
 
@@ -41,13 +41,15 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | NEW | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | | | |
+| BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | NEW | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | | | |
 | BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | NEW | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -141,6 +143,31 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-079: "It has no shop location", said to someone who has no shop
+
+Severity: S4        Status: NEW        Story: ST-053, ST-054
+
+- **Steps:** As a plumber who goes to customers, get a new business verified and open its overview, or the claim in the app.
+- **Expected:** What to do so that customers find it, in words that fit someone without a shop.
+- **Actual:** "Customers can't find it yet – it has no shop location." (web `wp.claim.approvedNoShop`, Android `mpClaimApprovedNoShop`). The
+  sentence is older than ST-120, but since then more of the people who read it have no shop.
+- **Idea:** "Customers can't find it until you publish your shop's address or the areas you serve."
+- **Found:** 2026-12-29, by reading (UX review of ST-120, UX-9)
+
+### BUG-078: A file whose check fails for good leaves a copy that is never deleted
+
+Severity: S3        Status: NEW        Story: ST-050, ST-052
+
+- **IDs violated:** DEC-036 (a file that reaches no claim is deleted after 30 days), LOC-05 (the location is taken out of every photo)
+- **Steps:** Upload a photo with a location on the web while the malware scanner doesn't answer, until the job has used up its tries.
+- **Expected:** After 30 days nothing of the file is left.
+- **Actual:** `MediaScanJob` first copies the upload to `scanned/…` and takes the location out only after the scan. If the job never gets that far, the row
+  keeps the upload's key, and `MediaObjectDeletionJob` deletes that key alone. The copy stays, with the location in it.
+- **Who can see it:** nobody through the product: the store is private, and no address is given out for a file that isn't READY.
+- **For the fix:** when the row still has the upload's key, delete `scanned/` and that key as well. An integration test in which the scanner fails until
+  the job is DEAD looks that the store is empty after the deletion. Look also for copies made before the fix.
+- **Found:** 2026-12-29, by reading (security review of ST-120, S-3); not tried on a running system
 
 ### BUG-077: The phone mask breaks random ids
 
@@ -580,7 +607,7 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-054,
 - **Found:** 2026-12-27, main cd2a28bb, drawn by the test engine
 - **Fix:** the character count has a line of its own under the appeal and the reply: beside the hint it left it little room, and none in large text. A hint may take 10 lines.
 
-### BUG-061: Owner's first pages: four small faults of layout
+### BUG-061: Owner's first pages: four small faults of layout, three left
 
 Severity: S4        Status: NEW        Story: ST-050, ST-053
 
@@ -589,6 +616,7 @@ Severity: S4        Status: NEW        Story: ST-050, ST-053
   Electricals" and ": Submitted – waiting for / review" (`w02-30`). 3. On a phone a circle or a tick shrinks when its
   label takes two lines (`w02-14`, `w02-20`). 4. "Remove" touches the file's line on a desktop and breaks into it on a
   phone (`w02-22`, `w02-23`).
+- **Done:** 3, by ST-120 (`globals.css`: a circle and a tick keep their size), as its new choice has the longest label.
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
 ### BUG-062: Staff console: three small faults of layout

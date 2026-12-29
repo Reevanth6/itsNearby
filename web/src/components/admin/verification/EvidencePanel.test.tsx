@@ -62,6 +62,15 @@ describe("EvidencePanel", () => {
     ).toHaveLength(2);
   });
 
+  it("says that a work photo is from someone who said they have no shop (ST-120)", () => {
+    const [file] = aCase().evidence;
+    renderPanel([{ ...file!, evidenceType: "WORK_PHOTO", geotagBand: null }]);
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      /^Work photo \(the claimant said they have no shop\), uploaded/,
+    );
+    expect(screen.queryByText(/Location recorded in the photo/)).not.toBeInTheDocument();
+  });
+
   it("marks the open appeal's files as new and an earlier appeal's with its date (ST-093)", () => {
     renderPanel(
       aCase().evidence,

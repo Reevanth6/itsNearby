@@ -13,10 +13,17 @@ export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
 const PHOTO_TYPES = ["image/jpeg", "image/png"] as const;
 const STOREFRONT_PHOTO = "STOREFRONT_PHOTO";
+/** ST-120 (DEC-106): their tools, or them at work, from someone who works from home. */
+export const WORK_PHOTO = "WORK_PHOTO";
+
+/** True for a kind of evidence that is a photo; the others are documents, PDFs too. */
+export function isPhotoKind(evidenceType: string): boolean {
+  return evidenceType === STOREFRONT_PHOTO || evidenceType === WORK_PHOTO;
+}
 
 /** What the file input offers for each kind (U33's `accept`). */
 export function acceptedTypes(evidenceType: string): readonly string[] {
-  return evidenceType === STOREFRONT_PHOTO ? PHOTO_TYPES : DOCUMENT_TYPES;
+  return isPhotoKind(evidenceType) ? PHOTO_TYPES : DOCUMENT_TYPES;
 }
 
 /** Why a picked file can't be sent, before anything is asked of the API (S-35). */

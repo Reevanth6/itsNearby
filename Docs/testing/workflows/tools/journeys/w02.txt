@@ -1,6 +1,6 @@
 title: W-02 · An owner lists a business
 file: W-02-owner-lists-a-business
-who: Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi.
+who: Ravi, who owns Sri Balaji Electricals (mobile 99999 00021). The same steps are repeated without pictures for Meena, Imran and Lakshmi, but for one of Meena's.
 before: W-01. Nobody has an account yet.
 script: 02-owner-lists-a-business.mjs
 about: An owner signs in for the first time, adds the business in three steps, uploads proof and sends the claim for review.
@@ -23,7 +23,7 @@ w02-15-relationship-filled | Choose "I own this business" and write a note. | Th
 
 == The claim and its proof
 w02-20-claim-new | Press "Start verification". | The claim page: "Status: Not submitted yet", what is still needed, "Submit it by …" (90 days from now) and what is deleted after it, "Your documents", Submit for review, Withdraw claim, "What happened". | UX-32, BUG-061
-w02-21-claim-too-early | Press "Submit for review" before adding any file. | "Not submitted. Fix 2 items": a document and a photo of the shop front. |
+w02-21-claim-too-early | Press "Submit for review" before adding any file. | "Not submitted. Fix 2 items": a document, and a photo of the shop front or, for someone who has no shop, of the tools or of them at work. |
 w02-22-claim-one-file | Choose "Trade licence", choose the file, tick the permission line, press Upload. | "1 of 5 files" and the file in the list with Remove. | UX-32
 w02-23-claim-two-files | Choose "Photo of your shop front", choose the photo, tick the line, press Upload. | "2 of 5 files": nothing is still needed. |
 w02-24-claim-withdraw-asks | Press "Withdraw claim", read the question, then press "Keep my claim". | "Withdraw your claim for Sri Balaji Electricals? We'll delete its files and your note, and this can't be undone." |
@@ -33,3 +33,6 @@ w02-25-claim-submitted | Press "Submit for review". | "Status: Submitted – wai
 w02-30-home-with-claim | Press "Your businesses and claims". | "Choose a business": the claim with its status, and the business. | UX-33, BUG-061
 w02-31-overview-waiting | Press the business. | Its overview: "Needs your attention (0)", Verification "Being checked". | UX-34
 w02-32-account-menu | Press "Account". It is on every page of an owner. | "Signed in as" and Ravi's number, masked; "Your data", "Back to customer site" (the shops as people see them), "Sign out", "Sign out of all devices". |
+
+== Someone who has no shop
+w02-40-work-photo | As Meena, a plumber who works from home and goes to customers, come to the claim page the same way and choose "Photo of your tools, or of you at work". | "JPG or PNG, up to 10 MB. Leave out other people, and anything that shows where you or a customer lives." The document is still needed. |

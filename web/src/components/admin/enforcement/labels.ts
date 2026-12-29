@@ -83,6 +83,13 @@ export const CLAIM_LABELS: Readonly<Record<string, string>> = {
   EXPIRED: "Claim expired",
 };
 
+/** Whether customers can visit a branch: a claimant without a shop sends a work photo (ST-120). */
+export const LOCATION_LABELS: Readonly<Record<string, string>> = {
+  STOREFRONT: "shop",
+  SERVICE_AREA_ONLY: "no shop, service at the customer's place",
+  HYBRID: "shop, and service at the customer's place",
+};
+
 export const DIMENSION_LABELS: Readonly<Record<string, string>> = {
   OPERATIONAL: "Open or closed",
   MANAGEMENT: "Who manages it",

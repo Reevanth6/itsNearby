@@ -30,7 +30,7 @@ public static class ClaimAppeals
                   AND (appeal.created_at >= claim.decided_at OR appeal.status = 'DENIED'))
         """;
 
-    private const string BusinessVerifiedSql = """
+    internal const string BusinessVerifiedSql = """
         EXISTS (SELECT 1 FROM provider.businesses claimed
                 WHERE claimed.id = claim.business_id AND claimed.verification_status = 'VERIFIED')
         """;
