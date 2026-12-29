@@ -23,7 +23,9 @@ export function Sheet({ title, closeLabel, onClose, insteadOfOpener, children }:
   const titleId = useId();
   // Read when it closes. As a dependency, a new function at a render would close and open it again.
   const instead = useRef(insteadOfOpener);
-  instead.current = insteadOfOpener;
+  useEffect(() => {
+    instead.current = insteadOfOpener;
+  });
   useEffect(() => {
     // Rendered with the effect's component, so the ref is set.
     const element = dialog.current as HTMLDialogElement;

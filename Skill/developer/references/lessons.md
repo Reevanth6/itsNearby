@@ -1936,5 +1936,6 @@ developer got wrong, and the check that would have caught it.
   account button by its class)*
 - **An effect that opens, starts or connects something doesn't depend on a function from its caller.** Check: for each function
   among an effect's dependencies, a test draws the component again with a new one and looks that nothing closed or began anew; a
-  comment that asks callers for "the same function" is the sign to keep it in a ref. *(architect hook on BUG-052, 2026-12-29: a
-  sheet would have closed and opened again under whoever typed in it)*
+  comment that asks callers for "the same function" is the sign to keep it in a ref, which an effect of its own writes, never the
+  drawing itself. *(architect hook on BUG-052, 2026-12-29: a sheet would have closed and opened again under whoever typed in it;
+  then the ref was written while drawing)*

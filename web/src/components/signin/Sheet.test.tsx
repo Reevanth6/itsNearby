@@ -14,6 +14,7 @@ const page = (has: { opener?: boolean; sheet?: boolean }, instead?: () => HTMLEl
   <>
     {has.opener === true && <button>Sign in</button>}
     <button>Account</button>
+    <button>Other</button>
     {has.sheet === true && (
       <Sheet title="Sign in" closeLabel="Close" onClose={() => {}} insteadOfOpener={instead}>
         <p>A step</p>
@@ -39,11 +40,18 @@ it.each([
   expect(expected()).toHaveFocus();
 });
 
-it("the focus stays where it is in the sheet when the page draws again, and names another", () => {
-  const { rerender } = render(page({ opener: true, sheet: true }, () => account()));
+it("keeps the focus in the sheet when a render names another, and gives it to the last named", () => {
+  const { rerender } = render(page({ opener: true }));
+  button("Sign in").focus();
+  rerender(page({ opener: true, sheet: true }, () => account()));
   button("Close").focus();
 
   rerender(page({ opener: true, sheet: true }, () => account()));
 
   expect(button("Close")).toHaveFocus();
+
+  rerender(page({ sheet: true }, () => button("Other")));
+  rerender(page({}));
+
+  expect(button("Other")).toHaveFocus();
 });
