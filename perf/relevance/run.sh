@@ -7,7 +7,8 @@
 # API log can't be read, or the indexer rewrote a seeded document during the run: ST-051 design §18), 2 on a usage
 # error or when another perf run holds the lock, 3 when seed.sql refuses to load
 # (other search documents, another load under way, an unknown category slug) or fails (psql's ON_ERROR_STOP code).
-# Env: PERF_RUN_LOCK overrides the run lock directory (perf/lib/run-lock.sh).
+# Env: PERF_RUN_LOCK overrides the run lock directory (perf/lib/run-lock.sh); COMPOSE_PROJECT_NAME gives the run a
+# stack and a database of its own, on the same ports, so stop the shared stack first (perf/README.md).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

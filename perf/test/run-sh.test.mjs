@@ -121,6 +121,33 @@ describe("perf/run.sh lock", () => {
   });
 });
 
+describe("perf/run.sh's stack", () => {
+  // k6 finds the API by its name on the stack's own network.
+  for (const [settings, network] of [
+    [{}, "itsnearby_default"],
+    [{ COMPOSE_PROJECT_NAME: "itsnearby-perf" }, "itsnearby-perf_default"],
+  ]) {
+    it(`runs k6 on the network ${network}`, async () => {
+      const stackShimDirectory = path.join(workDirectory, "stack-bin");
+      const dockerCallsFile = path.join(workDirectory, "docker-calls");
+      await writeStackShims(stackShimDirectory);
+      const { COMPOSE_PROJECT_NAME: _, ...environment } = runEnvironment();
+
+      spawnSync("bash", [runScript, "localities"], {
+        env: stackShimEnvironment(environment, stackShimDirectory, dockerCallsFile, settings),
+        encoding: "utf8",
+        timeout: runTimeoutMs,
+      });
+
+      const k6Calls = (await readFile(dockerCallsFile, "utf8"))
+        .split("\n")
+        .filter((call) => call.startsWith("run --rm"));
+      assert.notEqual(k6Calls.length, 0);
+      for (const call of k6Calls) assert.match(call, new RegExp(`^run --rm --network ${network} `));
+    });
+  }
+});
+
 describe("perf/run.sh next to the relevance seed", () => {
   it("refuses to run while the seed is in the database, deleting and loading nothing", async () => {
     const stackShimDirectory = path.join(workDirectory, "stack-bin");

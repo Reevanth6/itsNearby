@@ -4,6 +4,20 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-29 | 70d9ab41 | discovery-home | smoke @ local | postgres | p95 118.3 (median 323.5, -63.4%) | improved | ST-119 slice 4a: Nearby, on a quiet laptop. Its only baseline is the run on the busy laptop, so the improvement is the laptop and not the code |
+| 2026-12-29 | 70d9ab41 | search-signed-in | smoke @ local | postgres | p95 103.5 (control median 100.80000000000001, +2.7%) | ok | ST-119 slices 1 to 4 again, on a quiet laptop |
+| 2026-12-29 | 70d9ab41 | search | smoke @ local | postgres | p95 92.3 (control median 92.80000000000001, -0.5%) | ok | ST-119 slices 1 to 4 again, on a quiet laptop |
+| 2026-12-29 | 6ef2c792 | search-signed-in | smoke @ local | postgres | p95 101.2 (control) | control | ST-119 slices 1 to 4 again, on a quiet laptop |
+| 2026-12-29 | 6ef2c792 | search | smoke @ local | postgres | p95 90.2 (control) | control | ST-119 slices 1 to 4 again, on a quiet laptop |
+| 2026-12-29 | 6ef2c792 | search-signed-in | smoke @ local | postgres | p95 100.4 (control) | control | ST-119 slices 1 to 4 again, on a quiet laptop |
+| 2026-12-29 | 6ef2c792 | search | smoke @ local | postgres | p95 95.4 (control) | control | ST-119 slices 1 to 4 again, on a quiet laptop |
+| 2026-12-28 | 5322716d | discovery-home | smoke @ local | postgres | p95 323.5 (no baseline) | ok | ST-119 slice 4a: the first run of Nearby, on the same busy laptop |
+| 2026-12-28 | 5322716d | search-signed-in | smoke @ local | postgres | p95 163.7 (control median 237.89999999999998, -31.2%) | improved | ST-119 slices 1 to 4: open serious reports and completeness in the ranking |
+| 2026-12-28 | 5322716d | search | smoke @ local | postgres | p95 228.2 (control median 174.6, +30.7%) | fail: p95 regressed +30.7% against the median of 2 control runs | ST-119 slices 1 to 4: open serious reports and completeness in the ranking. The laptop was busy with other tests: the two control runs of one commit read 122.5 and 226.7 ms. The run was repeated on a quiet laptop on 2026-12-29 |
+| 2026-12-28 | 6ef2c792 | search-signed-in | smoke @ local | postgres | p95 250.1 (control) | control | ST-119 slices 1 to 4: open serious reports and completeness in the ranking |
+| 2026-12-28 | 6ef2c792 | search | smoke @ local | postgres | p95 122.5 (control) | control | ST-119 slices 1 to 4: open serious reports and completeness in the ranking |
+| 2026-12-28 | 6ef2c792 | search-signed-in | smoke @ local | postgres | p95 225.7 (control) | control | ST-119 slices 1 to 4: open serious reports and completeness in the ranking |
+| 2026-12-28 | 6ef2c792 | search | smoke @ local | postgres | p95 226.7 (control) | control | ST-119 slices 1 to 4: open serious reports and completeness in the ranking |
 | 2026-12-25 | f6b95fad | search | smoke @ local | postgres | p95 109.1 (control median 108.7, +0.4%) | ok | BUG-035: a guest's card read learns whether each branch has a phone |
 | 2026-12-25 | c55123b0 | search | smoke @ local | postgres | p95 108.2 (control) | control | BUG-035: a guest's card read learns whether each branch has a phone |
 | 2026-12-25 | c55123b0 | search | smoke @ local | postgres | p95 109.2 (control) | control | BUG-035: a guest's card read learns whether each branch has a phone |

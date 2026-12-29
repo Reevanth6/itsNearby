@@ -1894,6 +1894,9 @@ developer got wrong, and the check that would have caught it.
   nothing said whether the shops stay while the home is pulled down; they do)*
 - **A limit set on one call differs from the client's own, or isn't set.** Check: at a timeout or a retry of one request, read the
   client's defaults first. *(same review: "Nearby" set the 10 seconds that `dioProvider` already has)*
+- **A script that can do more changes the comments of the files it sources, too.** Check: after a change of a script's settings,
+  grep every file it sources for what the setting was, and the usage text of each script that shares them. *(architect hook on
+  5322716d, 2026-12-29: `stack.sh` still said that the project's name is fixed)*
 - **Free text that is rewritten for show is rewritten only when it is surely what you take it for.** Check: the pattern's tests
   hold a value that nearly fits ("1,0,0,0" for an amount) and see it left as typed. *(architect review of BUG-059, 2026-12-28: a
   deposit with misplaced commas would have been shown as another amount)*
