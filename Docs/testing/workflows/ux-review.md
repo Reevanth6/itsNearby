@@ -25,7 +25,7 @@ be better. The step names (`w04-10`) are the pictures in the [journey pages](REA
    customers can't find the business (UX-34); the main button on a page is often the pale one (UX-06).
 6. **The owner's pages speak of shops and products to a PG, a plumber and a rental** (UX-40).
 7. **Two things the requirements name aren't there**: the "For business" page (UX-15), and any link from the
-   customer's pages to the legal pages and the complaint form (UX-14). **The links are there since 29 December
+   customer's pages to the legal pages and the complaint form (UX-14). **Both are there since 29 December
    2026.**
 
 What is good is at the [end](#what-already-works-well): keep it, and copy it where the list above says so.
@@ -551,7 +551,7 @@ under it says "JP Nagar…: Published" with a Suspend button.
 3. The first week of an owner: a checklist on the overview, the right main buttons, the branch page in tabs
    (UX-34, UX-06, UX-35), and the right words for a PG, a service and a rental (UX-40).
 4. The customer's trust: "few matches nearby" (UX-18), closed and available (UX-22), the footer with the
-   legal links (UX-14, **done on 29 December 2026**) and the "For business" page (UX-15).
+   legal links (UX-14) and the "For business" page (UX-15), **both done on 29 December 2026**.
 5. The staff's desk: the file beside the form, no choice made in advance, the price on a price report
    (UX-45, UX-48, UX-49).
 6. The rest, a page at a time, when that page is next opened for other work.
