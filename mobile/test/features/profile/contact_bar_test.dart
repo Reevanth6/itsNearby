@@ -233,6 +233,76 @@ void main() {
     });
   });
 
+  group('the website (ST-121 design §8)', () {
+    testWidgets('a guest signs in for it, and it opens in the browser, uncounted', (tester) async {
+      await openProfile(
+        tester,
+        guest: const {'hasWebsite': true},
+        signedIn: () => branchAnswer(changes: {...signedInChanges, ...websiteChanges}),
+      );
+      expect(find.text('Website'), findsOneWidget);
+      expect(find.textContaining('sriganesh'), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Sign in to open the website'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInScreen), findsOneWidget);
+      await signInFromSignInScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(opened, ['https://sriganesh.example.in/shop']);
+      expect(api.requestsTo(_clicks), isEmpty);
+    });
+
+    testWidgets('that has gone by the time a guest signed in opens nothing, and says so', (
+      tester,
+    ) async {
+      await openProfile(
+        tester,
+        guest: const {'hasWebsite': true},
+        signedIn: () => branchAnswer(changes: signedInChanges),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Sign in to open the website'));
+      await tester.pumpAndSettle();
+      await signInFromSignInScreen(tester);
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty);
+      expect(find.text('This business has no website here any more'), findsOneWidget);
+      expect(find.text('Website'), findsNothing);
+    });
+
+    testWidgets('is the last of a signed-in bar, two buttons to a line, and opens at a tap', (
+      tester,
+    ) async {
+      await openProfile(
+        tester,
+        isSignedIn: true,
+        signedIn: () => branchAnswer(changes: {...signedInChanges, ...websiteChanges}),
+      );
+
+      double top(String text) => tester.getTopLeft(button(text)).dy;
+      expect(top('WhatsApp'), top('Call +91 98450 12345'));
+      expect(top('Website'), top('Directions'));
+      expect(top('Website'), greaterThan(top('WhatsApp')));
+      expect(tester.getSize(button('Website')).height, greaterThanOrEqualTo(48));
+      await tester.tap(find.text('Website'));
+      await tester.pumpAndSettle();
+      expect(opened, ['https://sriganesh.example.in/shop']);
+      expect(api.requestsTo(_clicks), isEmpty);
+    });
+
+    testWidgets('is a bar of its own for a business with nothing else to press', (tester) async {
+      await openProfile(
+        tester,
+        guest: const {...serviceAreaChanges, 'hasPhone': false, 'hasWebsite': true},
+      );
+
+      expect(find.text('Sign in to call'), findsNothing);
+      expect(find.text('Website'), findsOneWidget);
+    });
+  });
+
   group('a signed-in user', () {
     testWidgets('calls, messages and gets directions, each counted (API-21.6)', (tester) async {
       await openProfile(tester, isSignedIn: true);

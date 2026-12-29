@@ -72,6 +72,9 @@ const serviceAreaChanges = {
   'directionsAvailable': false,
 };
 
+/// The website staff approved, as a signed-in user's answer has it (ST-121).
+const websiteChanges = {'hasWebsite': true, 'website': 'https://sriganesh.example.in/shop'};
+
 /// What a signed-in user with the consents gets: the contacts (API-21.0).
 const signedInChanges = {
   'contactAccess': 'AVAILABLE',

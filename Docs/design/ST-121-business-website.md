@@ -132,11 +132,15 @@ can't become public: **the approval checks it again** and answers `422 website_n
    - Signed in: a link that opens a new tab, `noopener noreferrer`. Only an `https` link is ever opened.
    - A guest signs in first and lands back on the page, where the website opens **in the same tab**, as Directions does, but without a
      referrer: a new tab that no press asked for is stopped by the browser. If the link is gone by then, the page says so, as Call does.
+   - On Android the approved website opens in the phone's browser, for a guest right after the sign-in. The bar stands two buttons to a
+     line, so that with four of them it is as high as with three.
    - No tap is counted (§10). A missing `hasWebsite` (an older API or a stored page) reads as no website.
 2. **The owner's profile, web:** under the field, "Waiting for our team to check your website: {link}. Customers don't see it until
    then.", or with an approved one "Customers see {approved} until then.", and "Take the link back".
 3. **Staff:** "Websites" in the menu after "Names", the list, and the page with the guidance and the decision. "Open it in a new tab"
-   sends no referrer, so the site doesn't learn the console's address. The host stands on a line of its own.
+   sends no referrer, so the site doesn't learn the console's address. The host stands on a line of its own, and a link whose host the
+   API couldn't read isn't offered to open. The guidance adds two sentences to the drawing's: what "xn--" means, and that a short link
+   shows where it leads only once it is opened (security review S-2, S-3).
 4. **Staff, the business's page (new part, to be drawn):** the website customers see, the previous one, whether one waits, and "Stop
    showing it" with a reason and a note.
 

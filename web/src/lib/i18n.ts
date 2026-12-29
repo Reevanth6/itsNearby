@@ -412,8 +412,8 @@ const kannada: Record<CopyKey, string> = {
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.toCall": "{name} ಗೆ ಕರೆ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.forDirections": "{name} ಗೆ ದಾರಿ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
-  "signin.close": "ಸೈನ್ ಇನ್ ಮುಚ್ಚಿ",
   "signin.forWebsite": english["signin.forWebsite"], // English until Kannada work resumes (DEC-071)
+  "signin.close": "ಸೈನ್ ಇನ್ ಮುಚ್ಚಿ",
   // English until Kannada work resumes: the Kannada line names no WhatsApp (DEC-061, DEC-071).
   "signin.intro": english["signin.intro"],
   "signin.phone.label": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
