@@ -187,6 +187,15 @@ public static class AuditActions
     public const string BusinessRenameDropped = "BUSINESS_RENAME_DROPPED";
 
     /// <summary>
+    /// ST-121 (DEC-107): staff approved or refused a business's link, or stopped showing an approved one (MODERATION).
+    /// Dropped: it still waited when the last owner left. A reason code and the staff note, never the link.
+    /// </summary>
+    public const string BusinessWebsiteApproved = "BUSINESS_WEBSITE_APPROVED";
+    public const string BusinessWebsiteRejected = "BUSINESS_WEBSITE_REJECTED";
+    public const string BusinessWebsiteRemoved = "BUSINESS_WEBSITE_REMOVED";
+    public const string BusinessWebsiteDropped = "BUSINESS_WEBSITE_DROPPED";
+
+    /// <summary>
     /// ST-081 slice 2 (OPS-01.3, API-90.14): staff suspended a business or a branch, or lifted it (MODERATION).
     /// </summary>
     public const string BusinessSuspended = "BUSINESS_SUSPENDED";
@@ -219,7 +228,8 @@ public static class AuditActions
         BranchUnpublished, BranchArchived, BranchLocationCleared, BranchLocationRejected, BranchContactReviewCleared,
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
-        BusinessRenameDropped, EvidenceRemoved, BusinessSuspended, BusinessReinstated, BranchSuspended,
+        BusinessRenameDropped, BusinessWebsiteApproved, BusinessWebsiteRejected, BusinessWebsiteRemoved,
+        BusinessWebsiteDropped, EvidenceRemoved, BusinessSuspended, BusinessReinstated, BranchSuspended,
         BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
     };
 }

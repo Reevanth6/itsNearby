@@ -36,7 +36,9 @@ public sealed class OwnerDataScrubTests(PostgresFixture database) : OwnerlessBus
         await using var connection = await Database.DataSource.OpenConnectionAsync();
         Assert.Equal(0, await connection.ExecuteScalarAsync<int>("""
             SELECT num_nonnulls(legal_name, previous_display_name, previous_display_name_kn, previous_name_replaced_at,
-              pending_display_name, pending_display_name_kn, name_review_since, name_review_requested_by)
+              pending_display_name, pending_display_name_kn, name_review_since, name_review_requested_by,
+              website_url, approved_website_url, website_asked_at, website_asked_by, previous_website_url,
+              previous_website_ended_at)
             FROM provider.businesses WHERE id = @BusinessId
             """, new { shop.BusinessId }));
         Assert.Equal(0, await connection.ExecuteScalarAsync<int>("""
@@ -66,8 +68,9 @@ public sealed class OwnerDataScrubTests(PostgresFixture database) : OwnerlessBus
             SELECT count(*)::int, coalesce(sum(cardinality(previous_phones)), 0)::int
             FROM provider.branch_contact_changes WHERE branch_id = @BranchId
             """, new { shop.BranchId }));
-        Assert.Contains("BUSINESS_RENAME_DROPPED OWNERSHIP SERVICE",
-            await TestAudit.RowsAboutAsync(Database.DataSource, shop.BusinessId.ToString()));
+        var recorded = await TestAudit.RowsAboutAsync(Database.DataSource, shop.BusinessId.ToString());
+        Assert.Contains("BUSINESS_RENAME_DROPPED OWNERSHIP SERVICE", recorded);
+        Assert.Contains("BUSINESS_WEBSITE_DROPPED OWNERSHIP SERVICE", recorded);
         Assert.Empty(await TablesHoldingAsync(oldNumber));
         Assert.Empty(await TablesHoldingAsync(NewNumber));
     }
@@ -153,7 +156,10 @@ public sealed class OwnerDataScrubTests(PostgresFixture database) : OwnerlessBus
             """, shop.BranchId));
     }
 
-    /// <summary>What the owner's other pages leave: a rename that waits, a legal name, a note, a live status.</summary>
+    /// <summary>
+    /// What the owner's other pages leave: a rename and a website that wait, those before, a legal name, a note, a
+    /// live status.
+    /// </summary>
     private async Task SetOwnerFactsAsync(ReadyBranch shop)
     {
         await using var connection = await Database.DataSource.OpenConnectionAsync();
@@ -162,7 +168,10 @@ public sealed class OwnerDataScrubTests(PostgresFixture database) : OwnerlessBus
             SET legal_name = 'Meera Krishnan', previous_display_name = 'Meera Stores',
                 previous_display_name_kn = 'ಮೀರಾ', previous_name_replaced_at = now(),
                 pending_display_name = 'Meera Krishnan Stores', pending_display_name_kn = 'ಮೀರಾ ಕೃಷ್ಣನ್',
-                name_review_since = now(), name_review_requested_by = @ownerId
+                name_review_since = now(), name_review_requested_by = @ownerId,
+                website_url = 'https://new.example.in', website_asked_at = now(), website_asked_by = @ownerId,
+                approved_website_url = 'https://meera.example.in', previous_website_url = 'https://old.example.in',
+                previous_website_ended_at = now()
             WHERE id = @BusinessId;
             UPDATE provider.branches
             SET contact_review_reason = 'PHONE_CHANGE_LIMIT', contact_review_since = now() WHERE id = @BranchId;

@@ -109,14 +109,18 @@ public sealed class BusinessProfilePlannerTests
     }
 
     [Fact]
-    public void Only_a_legal_name_change_is_not_public()
+    public void Only_a_legal_name_and_a_website_nobody_approved_yet_are_not_public()
     {
+        // ST-121 (DEC-107): customers see a link once staff approved it, so asking for one changes nothing for them.
         var legalOnly = BusinessProfilePlanner.Plan(Current, null, Current with { LegalName = "Sharma LLP" }, true);
+        var website = BusinessProfilePlanner.Plan(Current, null, Current with { Website = "https://b.example" }, true);
         var described = BusinessProfilePlanner.Plan(Current, null,
             Current with { LegalName = "Sharma LLP", Description = "Taps" }, true);
 
         Assert.Equal([BusinessFieldCodes.LegalName], legalOnly.ChangedFields);
         Assert.False(legalOnly.IsPublicChange);
+        Assert.Equal([BusinessFieldCodes.Website], website.ChangedFields);
+        Assert.False(website.IsPublicChange);
         Assert.Equal([BusinessFieldCodes.LegalName, BusinessFieldCodes.Description], described.ChangedFields);
         Assert.True(described.IsPublicChange);
     }

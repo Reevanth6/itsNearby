@@ -19,7 +19,11 @@ internal sealed record BusinessProfileRow
     public Guid PrimaryCategoryId { get; init; }
     public Guid[] CategoryIds { get; init; } = [];
     public string? Description { get; init; }
+
+    /// <summary>The link the owner asked for; customers get <see cref="ApprovedWebsite"/> (ST-121).</summary>
     public string? Website { get; init; }
+    public string? ApprovedWebsite { get; init; }
+    public bool IsWebsiteWaiting { get; init; }
     public required string VerificationStatus { get; init; }
     public required string PublicationStatus { get; init; }
     public required string ManagementStatus { get; init; }
@@ -41,7 +45,7 @@ internal sealed record BusinessProfileRow
     /// </summary>
     public static Task<BusinessProfileRow?> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid businessId, CancellationToken ct) =>
-        connection.QuerySingleOrDefaultAsync<BusinessProfileRow>(new CommandDefinition("""
+        connection.QuerySingleOrDefaultAsync<BusinessProfileRow>(new CommandDefinition($"""
             SELECT business.id, business.created_by AS createdBy,
                    business.display_name AS displayName, business.display_name_kn AS displayNameKn,
                    business.legal_name AS legalName, business.primary_category_id AS primaryCategoryId,
@@ -49,6 +53,8 @@ internal sealed record BusinessProfileRow
                          WHERE category.business_id = business.id
                          ORDER BY category.is_primary DESC, category.category_id) AS categoryIds,
                    business.description, business.website_url AS website,
+                   business.approved_website_url AS approvedWebsite,
+                   ({BusinessWebsites.WaitsSql}) AS isWebsiteWaiting,
                    business.verification_status AS verificationStatus,
                    business.publication_status AS publicationStatus, business.management_status AS managementStatus,
                    business.operational_status AS operationalStatus,
@@ -91,17 +97,17 @@ internal sealed record BusinessProfileRow
     /// <summary>
     /// The answer for a caller with <paramref name="roles"/>; the legal name, the waiting rename and the permission
     /// only for one who may edit (security review ST-053 S-12, S-14, S-19), as <paramref name="claimDraft"/> was read
-    /// only for them.
+    /// only for them. Anyone else gets the website customers get, not that another one is asked for (ST-121 design §5).
     /// </summary>
     public ProviderBusinessDto ToDto(IReadOnlyList<string> roles, bool canEdit, ClaimDraftDto? claimDraft) => new(
         Id, DisplayName, DisplayNameKn, canEdit ? LegalName : null, PrimaryCategoryId, CategoryIds, Description,
-        Website, VerificationStatus, PublicationStatus, ManagementStatus, OperationalStatus, OperationalReasonCode,
-        ReopensOn, BranchCount, PublishedBranchCount, roles,
+        canEdit ? Website : ApprovedWebsite, VerificationStatus, PublicationStatus, ManagementStatus,
+        OperationalStatus, OperationalReasonCode, ReopensOn, BranchCount, PublishedBranchCount, roles,
         canEdit ? [ProviderPermissions.BusinessProfileEdit] : [],
         // ck_business_name_review_together sets the time whenever a name waits.
         canEdit && Waiting() is { } waiting
             ? new PendingNameDto(waiting.DisplayName, waiting.DisplayNameKn,
                 new DateTimeOffset(DateTime.SpecifyKind(NameReviewSince.GetValueOrDefault(), DateTimeKind.Utc)))
             : null,
-        claimDraft, Version);
+        canEdit && IsWebsiteWaiting ? new WebsiteReviewDto(ApprovedWebsite) : null, claimDraft, Version);
 }

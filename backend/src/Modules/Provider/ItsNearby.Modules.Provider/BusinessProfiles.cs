@@ -7,8 +7,10 @@ namespace ItsNearby.Modules.Provider;
 /// <c>business.profile.edit</c> get <see cref="LegalName"/> and <see cref="PendingName"/> (security review ST-053
 /// S-12, S-19); for anyone else the keys are left out, as they are when there is no value, so the answer doesn't say
 /// which. <see cref="Permissions"/> lists the business-level permissions the caller holds (S-14); the API still
-/// decides every write. <see cref="ClaimDraft"/> is what the caller themselves prepared while their claim was checked
-/// (PROV-02.1, ST-119 design §4.3): no other owner or editor gets it.
+/// decides every write. <see cref="Website"/> is the link asked for, with <see cref="WebsiteReview"/> while it waits
+/// for staff; for anyone who may not edit it is the one customers get (ST-121). <see cref="ClaimDraft"/> is what the
+/// caller themselves prepared while their claim was checked (PROV-02.1, ST-119 design §4.3): no other owner or editor
+/// gets it.
 /// </summary>
 public sealed record ProviderBusinessDto(
     Guid Id,
@@ -30,6 +32,7 @@ public sealed record ProviderBusinessDto(
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> Permissions,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PendingNameDto? PendingName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WebsiteReviewDto? WebsiteReview,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ClaimDraftDto? ClaimDraft,
     int Version);
 
@@ -59,8 +62,12 @@ public enum RenameStep
 public sealed record BusinessProfilePlan(BusinessFields Stored, BusinessNames? Pending, RenameStep Rename,
     IReadOnlyList<string> RenamedFields, IReadOnlyList<string> ChangedFields)
 {
-    /// <summary>A change customers see: every changed field but the legal name, which is never public.</summary>
-    public bool IsPublicChange => ChangedFields.Any(changed => changed != BusinessFieldCodes.LegalName);
+    /// <summary>
+    /// A change customers see: every changed field but the legal name, which is never public, and the website, which
+    /// is public once staff approve it. Emptying an approved one is <see cref="BusinessProfileService"/>'s to notice.
+    /// </summary>
+    public bool IsPublicChange =>
+        ChangedFields.Any(changed => changed is not (BusinessFieldCodes.LegalName or BusinessFieldCodes.Website));
 }
 
 /// <summary>
