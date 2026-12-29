@@ -123,7 +123,7 @@ changes, and check each one. Don't stop at the changed lines: follow the resourc
 - [ ] **The story's state (owner, 2026-12-25).** Open the story's row in `Docs/delivery/backlog.md` (the diff on the commit
   hook leaves documents out, so read the file). When this change leaves no development pending and nothing blocks the
   story, the row must already say `IN_TEST`; when something is left, the row says what. A finished story still
-  `IN_PROGRESS`, or one marked `IN_TEST` with work left, is **MAJOR**.
+  `IN_PROGRESS` or `PAUSED`, or one marked `IN_TEST` with work left, is **MAJOR**.
 
 **Escalate to other skills**
 - Auth, OTP, roles, personal data, uploads, ownership → **security-privacy**.

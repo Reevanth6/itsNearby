@@ -237,7 +237,7 @@ state_of_this_story() {
   branch="$(git rev-parse --abbrev-ref HEAD)"
   [[ "$branch" =~ ^st-([0-9]{3})(-|$) ]] || return 0
   story="ST-${BASH_REMATCH[1]}"
-  state="$(grep -m1 "^| $story |" Docs/delivery/backlog.md | grep -oE '\| (TODO|IN_PROGRESS|IN_REVIEW) \|' | head -1 | tr -d '| ' || true)"
+  state="$(grep -m1 "^| $story |" Docs/delivery/backlog.md | grep -oE '\| (TODO|IN_PROGRESS|PAUSED|IN_REVIEW) \|' | head -1 | tr -d '| ' || true)"
   [[ -z "$state" ]] || echo "$story is $state"
 }
 

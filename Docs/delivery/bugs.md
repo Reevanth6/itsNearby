@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 12 | 4 | 30 |
+| S3 minor | 10 | 6 | 30 |
 | S4 cosmetic | 9 | 4 | 6 |
 
 ## Lifecycle
@@ -23,11 +23,15 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
                       └─REOPENED←─┘   (verification failed)
 ```
 
+A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back when work goes on (owner, 2026-12-29).
+
 | Step | Who | What |
 |---|---|---|
 | NEW | tester | Files the bug using the template below, with severity and violated IDs |
 | TRIAGED | developer + product owner | Confirms it, sets the story and priority. An invariant violation is always S1 |
 | IN_PROGRESS | developer | Branch `fix/bug-<nnn>-<slug>`. **First** writes a failing test that reproduces the bug |
+| PAUSED | developer | Started, and no session is on it now. The bug's details say what is left |
+| BLOCKED | developer | Waits for something outside the code: an account, a provider, the lawyer or an owner's answer. The details say what |
 | FIXED | developer | Merged; adds the PR/commit and the regression test path |
 | VERIFIED / REOPENED | tester | Re-runs the original steps on the stated client and the regression test. VERIFIED → CLOSED |
 
@@ -58,8 +62,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | FIXED | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-052-legal-links` | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
-| BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
-| BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
+| BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | FIXED | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released, PR #138 (merged) | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
+| BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | FIXED | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 (merged) | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -957,7 +961,7 @@ Fix: (slice f0) the appealable rule refuses a claim with any appeal on its curre
   before the fix (it moves the test clock, so the denial isn't at the appeal's own time).
 
 ### BUG-018: Every API test host stays in memory after its test
-Severity: S3        Status: IN_PROGRESS        Story: ST-001
+Severity: S3        Status: FIXED        Story: ST-001
 IDs violated: CS-40, CS-42 (test harness: what is created is disposed with its owner; no unbounded growth)
 Client / version: backend tests on st-082-alerts 9f76a1b and main 236ed32; Windows 11, 32 GB
 Role / language / location: none
@@ -1119,7 +1123,7 @@ A fix's regression test is the corpus query passing in a committed run, plus a u
 behaviour.
 
 ### BUG-013: A search from within about 10 km of the 180° line or a pole answers 500
-Severity: S3        Status: IN_PROGRESS        Story: ST-034
+Severity: S3        Status: FIXED        Story: ST-034
 IDs violated: LOC-01.6 (an origin outside Bengaluru is searched, with a notice), API-20.1 (`lat` -90 to 90, `lon` -180
   to 180)
 Client / version: API 21a4941 (since PR #33, migration 0025)
