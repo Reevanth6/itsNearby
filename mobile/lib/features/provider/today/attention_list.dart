@@ -112,6 +112,11 @@ class AttentionList extends StatelessWidget {
         text: strings.mpTodayAttentionLocationWaiting(name),
       ),
       NoHours() => _InfoRow(icon: Icons.schedule, text: strings.mpTodayAttentionNoHours(name)),
+      LocationToConfirm(:final branch) => _WebRow(
+        icon: Icons.my_location,
+        text: strings.mpTodayAttentionConfirmLocation(name),
+        page: ProviderWebPages.branch(business.id, branch.id, BranchSection.location),
+      ),
     };
   }
 }

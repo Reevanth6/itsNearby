@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/browser.dart';
+import '../../../core/clock.dart';
 import '../../../core/location/location.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
@@ -53,13 +54,31 @@ SearchArea watchSearchArea(BuildContext context, WidgetRef ref) {
       ApproximateOrigin() => const [],
       ChosenOrigin(:final choice, :final isStale) => [
         // LOC-01.6: searching outside Bengaluru is still allowed.
-        if (choice is CurrentChoice && choice.isInServiceRegion == false)
+        if (choice is CurrentChoice && choice.isInServiceRegion == false) ...[
           NoticeText(strings.locationOutside(strings.appName), isError: false),
+          if (choice.nearestServedArea case final nearest?)
+            ..._nearestServed(ref, strings, nearest),
+        ],
         // LOC-01.8: a remembered fix is never refreshed on its own.
         if (isStale) TextButton(onPressed: openPicker, child: Text(strings.locationStale)),
       ],
     },
   );
+}
+
+/// The nearest area that is served, and one tap to search from it as if it were picked by its name
+/// (LOC-01.6, ST-119).
+List<Widget> _nearestServed(WidgetRef ref, AppLocalizations strings, ServedArea nearest) {
+  final locality = nearest.locality;
+  return [
+    NoticeText(strings.locationNearestServed(locality.name, nearest.distanceKm), isError: false),
+    TextButton(
+      onPressed: () => ref
+          .read(locationProvider.notifier)
+          .choose(LocalityChoice.from(locality, chosenAt: ref.read(clockProvider)())),
+      child: Text(strings.locationSearchNear(locality.name)),
+    ),
+  ];
 }
 
 /// SCR-MC-02 `LocationChip` under a search box: the area button, with its notes.

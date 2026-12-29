@@ -18,6 +18,8 @@ public sealed record BranchListLiveStatusDto(string Status, DateTimeOffset Expir
 /// <see cref="PublishBlockers"/> are API-40.13's checklist codes for the branch as it is now. No address and no point,
 /// public or private (LOC-05). <see cref="LiveStatusTag"/> is the tag of the raw live-status row, so a change queued
 /// from the phone's Today screen has its precondition (ST-054 design §9.2 item 2).
+/// <see cref="IsLocationApproximate"/>: its public place came from the typed address, until its owner confirms it at
+/// the shop (ADR-13 safeguard 3; ST-119 slice 5). It says nothing of where that is.
 /// </summary>
 public sealed record ProviderBranchSummaryDto(
     Guid Id,
@@ -31,7 +33,8 @@ public sealed record ProviderBranchSummaryDto(
     bool HasHours,
     BranchListLocationReviewDto? LocationReview,
     BranchListLiveStatusDto? LiveStatus,
-    string LiveStatusTag);
+    string LiveStatusTag,
+    bool IsLocationApproximate);
 
 /// <summary>API-40.6b's answer: the caller's visible branches by name; not paged, PROV-04.2 bounds them.</summary>
 public sealed record ProviderBranchListDto(IReadOnlyList<ProviderBranchSummaryDto> Items);
@@ -51,6 +54,8 @@ public sealed class BranchListService(IDbConnectionFactory database, BranchListS
     private const string ListSql = $"""
         SELECT branch.id, branch.name, branch.name_kn AS nameKn, branch.version, branch.locality_id AS localityId,
                branch.location_review_reason AS locationReviewReason,
+               coalesce(branch.location_type <> 'SERVICE_AREA_ONLY' AND branch.location_source = 'GEOCODED_ADDRESS',
+                        false) AS isLocationApproximate,
                business.management_status AS managementStatus,
                live.status, live.set_at AS setAt, live.expires_at AS expiresAt,
                {PublishFactsSql.Columns}
@@ -105,7 +110,7 @@ public sealed class BranchListService(IDbConnectionFactory database, BranchListS
             liveStatus is null
                 ? null
                 : new BranchListLiveStatusDto(liveStatus.Status, liveStatus.ExpiresAt, liveStatus.IsCurrent),
-            LiveStatusTags.Of(row.Id, liveStatusRow?.SetAt));
+            LiveStatusTags.Of(row.Id, liveStatusRow?.SetAt), row.IsLocationApproximate);
     }
 
     private sealed record ListContext(SearchVocabulary Vocabulary, string Locale, DateTimeOffset Now);
@@ -120,6 +125,7 @@ public sealed class BranchListService(IDbConnectionFactory database, BranchListS
         public int Version { get; init; }
         public Guid? LocalityId { get; init; }
         public string? LocationReviewReason { get; init; }
+        public bool IsLocationApproximate { get; init; }
         public required string ManagementStatus { get; init; }
     }
 }

@@ -24,6 +24,7 @@ Future<CurrentChoice> currentLocationChoice(
     chosenAt: clock(),
     isApproximate: fix.isApproximate,
     isInServiceRegion: region.isInServiceRegion,
+    nearestServedArea: region.nearestServedArea,
   );
 }
 
@@ -33,7 +34,7 @@ Future<ReverseGeocoded> _regionOf(
   String languageCode,
   CancelToken cancelToken,
 ) async {
-  const unknown = (localityId: null, isInServiceRegion: null);
+  const unknown = (localityId: null, isInServiceRegion: null, nearestServedArea: null);
   try {
     return await reverseGeocode(dio, point, languageCode, cancelToken: cancelToken);
   } on DioException {

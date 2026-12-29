@@ -23,6 +23,15 @@ beforeEach(async () => {
 
 describe("storage written by someone else", () => {
   const validCurrent = fix(1);
+  const nearestServedArea = {
+    locality: {
+      id: "sarjapura",
+      name: "Sarjapura",
+      centroid: { lat: 12.861, lon: 77.786 },
+      area: null,
+    },
+    distanceKm: 14,
+  };
   const validSaved: Choice = {
     source: "SAVED",
     point: home.point,
@@ -35,6 +44,8 @@ describe("storage written by someone else", () => {
     ["a locality", koramangala],
     ["a fix", validCurrent],
     ["a fix whose region is unknown", fix(1, null)],
+    ["a fix with the nearest area it is served from", { ...fix(1, false), nearestServedArea }],
+    ["a fix with none near enough", { ...fix(1, false), nearestServedArea: null }],
     ["a saved place", validSaved],
   ])("reads %s it understands", (_, choice) => {
     store({ version: 1, lastUsed: choice, savedPlaces: [] });
@@ -66,6 +77,17 @@ describe("storage written by someone else", () => {
     ["a locality without a name", { ...koramangala, label: null }],
     ["a fix without its accuracy", { ...validCurrent, isApproximate: "no" }],
     ["a fix without its region", { ...validCurrent, isInServiceRegion: undefined }],
+    [
+      "a nearest area without its name",
+      {
+        ...validCurrent,
+        nearestServedArea: { ...nearestServedArea, locality: { id: "sarjapura" } },
+      },
+    ],
+    [
+      "a nearest area at no distance",
+      { ...validCurrent, nearestServedArea: { ...nearestServedArea, distanceKm: null } },
+    ],
     ["a saved place of no kind", { ...validSaved, place: { label: "SCHOOL", customName: "x" } }],
     [
       "a saved Other place without a name",

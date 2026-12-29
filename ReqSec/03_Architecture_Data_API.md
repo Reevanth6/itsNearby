@@ -1466,7 +1466,7 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
 | API-20.5 | `GET /v1/discovery/home` | G | `lat`,`lon` or `localityId`, `lang` | `{ categoryShortcuts[], nearby: [ResultCard], recentlyUpdated: [ResultCard] }` | ENG-01, D009. Built: `nearby` alone (DEC-104 item 4) |
 | API-20.6 | `GET /v1/categories` | G | `parentId?`, `lang` | `{ items: [{ id, slug, name, kind, cluster, hasChildren, iconUrl }] }` | |
 | API-20.7 | `GET /v1/localities` | G | `q`, `lang` | `{ items: [{ id, name, centroid }] }` | Manual location (LOC-01) |
-| API-20.8 | `GET /v1/geocode/reverse` | G | `lat`,`lon` | `{ localityId, localityName }` | No raw point echoed beyond request |
+| API-20.8 | `GET /v1/geocode/reverse` | G | `lat`,`lon` | `{ localityId, localityName, isInServiceRegion, nearestServedArea? }` | No raw point echoed beyond request. `nearestServedArea`: `{ locality, distanceKm }`, outside the service region only, a suburb or town within 50 km (LOC-01.6, DEC-104) |
 
 > **API-20.1 `queryPlace?` (DEC-026 item 4, added 2026-12-12).** Read only with `q`. `OFF` turns off a place the words
 > name that would be applied (confidence ≥ 0.7): the search starts from the origin sent (`lat`,`lon` or `localityId`,

@@ -80,17 +80,40 @@ void main() {
 
     expect(adapter.requests.single.path, '/v1/geocode/reverse');
     expect(adapter.requests.single.queryParameters, {'lat': 12.935, 'lon': 77.624, 'lang': 'kn'});
-    expect(answer, (localityId: 'loc-1', isInServiceRegion: true));
+    expect(answer, (localityId: 'loc-1', isInServiceRegion: true, nearestServedArea: null));
   });
 
   test('a fix outside Bengaluru has no locality (LOC-01.6)', () async {
     final adapter = FakeHttpAdapter(
-      body: {'localityId': null, 'localityName': null, 'isInServiceRegion': false},
+      body: {
+        'localityId': null,
+        'localityName': null,
+        'isInServiceRegion': false,
+        'nearestServedArea': null,
+      },
     );
 
     final answer = await reverseGeocode(fakeDio(adapter), const GeoPoint(12.3, 76.6), 'en');
 
-    expect(answer, (localityId: null, isInServiceRegion: false));
+    expect(answer, (localityId: null, isInServiceRegion: false, nearestServedArea: null));
+  });
+
+  test('a fix just outside comes with the nearest area that is served (ST-119)', () async {
+    final adapter = FakeHttpAdapter(
+      body: {
+        'localityId': null,
+        'localityName': null,
+        'isInServiceRegion': false,
+        'nearestServedArea': {'locality': _koramangala, 'distanceKm': 14},
+      },
+    );
+
+    final answer = await reverseGeocode(fakeDio(adapter), const GeoPoint(12.741, 77.825), 'en');
+
+    final nearest = answer.nearestServedArea!;
+    expect((nearest.locality.id, nearest.locality.name), ('loc-1', 'Koramangala'));
+    expect(nearest.locality.centroid, const GeoPoint(12.935, 77.624));
+    expect(nearest.distanceKm, 14);
   });
 
   for (final (shape, answer) in [
@@ -100,6 +123,27 @@ void main() {
     (
       "a locality id that isn't text",
       {'localityId': 7, 'localityName': null, 'isInServiceRegion': true},
+    ),
+    (
+      'a nearest area without its locality',
+      {
+        'localityId': null,
+        'localityName': null,
+        'isInServiceRegion': false,
+        'nearestServedArea': {'distanceKm': 14},
+      },
+    ),
+    (
+      'a nearest area without its point',
+      {
+        'localityId': null,
+        'localityName': null,
+        'isInServiceRegion': false,
+        'nearestServedArea': {
+          'locality': {..._koramangala, 'centroid': null},
+          'distanceKm': 14,
+        },
+      },
     ),
   ]) {
     test('$shape throws, for the caller to treat as unknown (CS-17)', () async {

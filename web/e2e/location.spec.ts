@@ -20,6 +20,13 @@ const richmondTown = {
   area: null,
 };
 
+const sarjapura = {
+  id: "0193a000-0000-7000-8000-000000000077",
+  name: "Sarjapura",
+  centroid: { lat: 12.86064, lon: 77.78593 },
+  area: null,
+};
+
 type Answers = { approximate?: unknown; reverse?: unknown };
 
 /** Answers the location endpoints and records the paths and queries the browser asked for. */
@@ -160,4 +167,36 @@ test("the open picker fits a phone's width", async ({ page }) => {
   );
 
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a place outside Bengaluru leads to the nearest area it serves (LOC-01.6, ST-119)", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    permissions: ["geolocation"],
+    geolocation: { latitude: 12.7409, longitude: 77.8253 },
+  });
+  const page = await context.newPage();
+  await scriptApi(page, {
+    reverse: {
+      localityId: null,
+      localityName: null,
+      isInServiceRegion: false,
+      nearestServedArea: { locality: sarjapura, distanceKm: 14 },
+    },
+  });
+  await page.goto("/en");
+  await chip(page).click();
+  await page.getByRole("button", { name: "Use current location" }).click();
+  await expect(
+    page.getByText("The nearest area we serve is Sarjapura, about 14 km away."),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Search near Sarjapura" }).click();
+
+  await expect(chip(page)).toHaveAccessibleName("Sarjapura, search location");
+  await expect(chip(page)).toBeFocused();
+  await search(page, "plumber");
+  await expect(page).toHaveURL(/lat=12\.861&lon=77\.786$/);
+  await context.close();
 });

@@ -16,6 +16,8 @@
 {"id":"w01-16-grievance-status","person":"visitor","note":"Checking the ticket","url":"/en/grievance","at":"2026-12-28T16:56:40.185Z"}
 {"id":"w01-17-not-found","person":"visitor","note":"A page that doesn't exist","url":"/en/no-such-page","at":"2026-12-28T16:28:46.605Z"}
 {"id":"w01-18-for-businesses","person":"visitor","note":"\"For businesses\" as a visitor","url":"/provider","at":"2026-12-28T16:28:48.397Z"}
+{"id":"w01-19-outside-bengaluru","person":"traveller","note":"Outside Bengaluru: the nearest area that is served","url":"/en","at":"2026-12-28T23:10:57.442Z"}
+{"id":"w01-20-nearest-served","person":"traveller","note":"\"Search near …\" pressed: that area is on the chip","url":"/en","at":"2026-12-28T23:10:59.169Z"}
 {"id":"w02-01-sign-in","person":"ravi","note":"The sign-in page: mobile number, the two ticks, Send code","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T16:28:53.893Z"}
 {"id":"w02-02-sign-in-empty","person":"ravi","note":"Send code with nothing filled in","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T22:03:31.262Z"}
 {"id":"w02-03-sign-in-refused","person":"ravi","note":"A number that isn't a mobile number, and no 18+ tick","url":"/en/signin?returnTo=%2Fprovider","at":"2026-12-28T22:03:32.872Z"}

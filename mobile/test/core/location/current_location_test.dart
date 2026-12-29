@@ -6,6 +6,7 @@ import 'package:itsnearby/core/location/device_location.dart';
 import 'package:itsnearby/core/location/location.dart';
 
 import '../../support/location.dart';
+import '../../support/location_app.dart' show nearSarjapuraJson;
 import '../../support/test_app.dart';
 
 // "Use current location" as a whole (LOC-01.1, LOC-01.6): the fix, then its region.
@@ -37,6 +38,24 @@ void main() {
     expect(choice.isInServiceRegion, isTrue);
     expect(choice.isApproximate, isFalse);
     expect(choice.chosenAt, _now);
+  });
+
+  test('outside Bengaluru, comes with the nearest area that is served (ST-119)', () async {
+    useFakeGeolocator();
+    final adapter = FakeHttpAdapter(
+      body: {
+        'localityId': null,
+        'localityName': null,
+        'isInServiceRegion': false,
+        'nearestServedArea': nearSarjapuraJson,
+      },
+    );
+
+    final choice = await _choose(adapter);
+
+    expect(choice.isInServiceRegion, isFalse);
+    expect(choice.nearestServedArea!.locality.name, 'Sarjapura');
+    expect(choice.nearestServedArea!.distanceKm, 14);
   });
 
   test('keeps a fix whose region the API could not tell, as unknown (LOC-02.1)', () async {

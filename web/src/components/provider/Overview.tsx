@@ -7,11 +7,11 @@ import { listClaims, type ClaimsOutcome, type ClaimSummary } from "@/lib/claims-
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
-import { attentionOf, branchName, recentlyEndedOf } from "./attention";
+import { attentionOf, branchName, confirmLocationOf, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
 import { canOpenBranch, catalogRightsOf } from "./catalog/catalog-access";
 import { statusText } from "./claim/claim-text";
-import { branchPath, catalogPath, claimPath, verificationPath } from "./paths";
+import { BRANCH_LOCATION_ID, branchPath, catalogPath, claimPath, verificationPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
@@ -230,7 +230,15 @@ function Attention(props: AttentionProps & { checks?: RentalChecks }) {
         : catalogPath(business.id, branch.id),
     })),
   );
-  const rows = props.canVerify ? [verify, ...branchRows] : branchRows;
+  // Only for someone who may open the branch: its place is confirmed there.
+  const locationRows = !canOpenBranch(business)
+    ? []
+    : branches.value.flatMap((branch) => {
+        const text = confirmLocationOf(branch, locale);
+        const href = `${branchPath(business.id, branch.id)}#${BRANCH_LOCATION_ID}`;
+        return text === null ? [] : [{ key: `${branch.id}:location`, text, href }];
+      });
+  const rows = [...(props.canVerify ? [verify] : []), ...branchRows, ...locationRows];
   const count = shop.reports.length + rows.length + (checks?.rentals.length ?? 0);
   const branchNameOf = (branchId: string) => {
     const branch = branches.value.find(({ id }) => id === branchId);

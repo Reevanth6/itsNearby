@@ -68,6 +68,8 @@ export type BranchSummary = {
   hasHours: boolean;
   locationReview: { reason: string } | null;
   liveStatus: { status: string; expiresAt: string; isCurrent: boolean } | null;
+  /** Its place came from the typed address (ADR-13 safeguard 3). The previous API sends none. */
+  isLocationApproximate?: boolean;
 };
 
 /** The fields an API-40.4 PATCH may change from the web (categories stay read-only, §20 U5). */
@@ -278,7 +280,8 @@ function isBranchSummary(value: unknown): value is BranchSummary {
     typeof value.hasHours === "boolean" &&
     (value.locationReview === null ||
       (isObject(value.locationReview) && isText(value.locationReview.reason))) &&
-    isLiveStatus(value.liveStatus)
+    isLiveStatus(value.liveStatus) &&
+    ["undefined", "boolean"].includes(typeof value.isLocationApproximate)
   );
 }
 

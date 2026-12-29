@@ -4,13 +4,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import { originText } from "@/components/location/origin-text";
 import type { VisitorOrigin } from "@/components/location/use-origin";
-import { t, type Locale } from "@/lib/i18n";
+import { format, t, type Locale } from "@/lib/i18n";
 import {
   chooseOrigin,
+  localityChoice,
   savableChoice,
   urlPoint,
   type Choice,
   type Origin,
+  type ServedArea,
   type StoredLocation,
 } from "@/lib/location";
 
@@ -110,7 +112,12 @@ function KnownOriginChip({
         onClick={() => (isPickerOpen ? closePicker() : setPickerOpen(true))}
       />
       {origin !== null && (
-        <OriginNotice locale={locale} origin={origin} onSetArea={() => setPickerOpen(true)} />
+        <OriginNotice
+          locale={locale}
+          origin={origin}
+          onSetArea={() => setPickerOpen(true)}
+          onChoose={choose}
+        />
       )}
       {isPickerOpen && (
         <LocationPicker
@@ -175,9 +182,14 @@ function OriginFields({ formId, origin }: { formId: string; origin: Origin }) {
   );
 }
 
-type NoticeProps = { locale: Locale; origin: Origin; onSetArea: () => void };
+type NoticeProps = {
+  locale: Locale;
+  origin: Origin;
+  onSetArea: () => void;
+  onChoose: (choice: Choice) => void;
+};
 
-function OriginNotice({ locale, origin, onSetArea }: NoticeProps) {
+function OriginNotice({ locale, origin, onSetArea, onChoose }: NoticeProps) {
   switch (origin.kind) {
     case "NONE":
       // The chip itself asks for an area (DEC-016).
@@ -198,6 +210,7 @@ function OriginNotice({ locale, origin, onSetArea }: NoticeProps) {
           choice={origin.choice}
           isStale={origin.isStale}
           onSetArea={onSetArea}
+          onChoose={onChoose}
         />
       );
   }
@@ -208,20 +221,54 @@ type ChosenNoticeProps = {
   choice: Choice;
   isStale: boolean;
   onSetArea: () => void;
+  onChoose: (choice: Choice) => void;
 };
 
-function ChosenNotice({ locale, choice, isStale, onSetArea }: ChosenNoticeProps) {
+function ChosenNotice({ locale, choice, isStale, onSetArea, onChoose }: ChosenNoticeProps) {
   const isOutside = choice.source === "CURRENT" && choice.isInServiceRegion === false;
   return (
     <>
       {/* LOC-01.6: searching outside Bengaluru is still allowed. */}
-      {isOutside && <p role="status">{t(locale, "location.outside")}</p>}
+      {isOutside && (
+        <OutsideNotice
+          locale={locale}
+          nearest={choice.nearestServedArea ?? null}
+          onChoose={onChoose}
+        />
+      )}
       {/* LOC-01.8: a remembered fix is never refreshed on its own. */}
       {isStale && (
         <button type="button" className="link" onClick={onSetArea}>
           {t(locale, "location.stale")}
         </button>
       )}
+    </>
+  );
+}
+
+type OutsideNoticeProps = {
+  locale: Locale;
+  nearest: ServedArea | null;
+  onChoose: (choice: Choice) => void;
+};
+
+/** What the site covers, and the nearest area it does with one tap to search there (ST-119). */
+function OutsideNotice({ locale, nearest, onChoose }: OutsideNoticeProps) {
+  if (nearest === null) return <p role="status">{t(locale, "location.outside")}</p>;
+  const area = nearest.locality.name;
+  return (
+    <>
+      <div role="status">
+        <p>{t(locale, "location.outside")}</p>
+        <p>{format(t(locale, "location.nearestServed"), { area, km: nearest.distanceKm })}</p>
+      </div>
+      <button
+        type="button"
+        className="link"
+        onClick={() => onChoose(localityChoice(nearest.locality))}
+      >
+        {format(t(locale, "location.searchNear"), { area })}
+      </button>
     </>
   );
 }

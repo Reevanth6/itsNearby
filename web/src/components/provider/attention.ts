@@ -34,8 +34,23 @@ function statusLabel(status: string, locale: Locale): string {
 }
 
 /**
+ * What asks the owner of a published shop, whose place came from its typed address, to confirm it
+ * at the shop with GPS, so that the distances customers see are exact (ADR-13 safeguard 3, ST-119
+ * slice 5). Null when there is nothing to confirm, or while our staff check a new place. It is done
+ * in the branch's location part, so the overview links it there.
+ */
+export function confirmLocationOf(branch: BranchSummary, locale: Locale): string | null {
+  const isToConfirm = branch.status === "PUBLISHED" && branch.isLocationApproximate === true;
+  if (!isToConfirm || branch.locationReview !== null) return null;
+  return tp(locale, "wp.overview.attention.confirmLocation", {
+    branch: branchName(branch, locale),
+  });
+}
+
+/**
  * The rows that need doing for one branch, in a fixed order: not ready to publish, a location
- * waiting for staff, and no opening hours. These are what the heading counts.
+ * waiting for staff, and no opening hours. These are what the heading counts, with
+ * `confirmLocationOf`.
  */
 export function attentionOf(branch: BranchSummary, locale: Locale): string[] {
   // Its owner can do nothing about a suspended branch but ask (ST-081).

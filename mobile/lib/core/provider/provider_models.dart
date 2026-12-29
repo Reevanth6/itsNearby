@@ -98,6 +98,7 @@ class BranchSummary {
     required this.publishBlockers,
     required this.hasHours,
     required this.isLocationWaiting,
+    required this.isLocationApproximate,
     required this.liveStatus,
     required this.liveStatusTag,
   });
@@ -112,6 +113,8 @@ class BranchSummary {
     hasHours: json['hasHours'] as bool,
     // Only whether staff are checking the location; the reason is staff's (ST-053 S-1).
     isLocationWaiting: json['locationReview'] != null,
+    // Missing from the API of the release before (ST-119 slice 5).
+    isLocationApproximate: json['isLocationApproximate'] == true,
     liveStatus: switch (json['liveStatus']) {
       null => null,
       final Object live => BranchLiveStatus.fromJson(live as Map<String, dynamic>),
@@ -131,6 +134,9 @@ class BranchSummary {
   final List<String> publishBlockers;
   final bool hasHours;
   final bool isLocationWaiting;
+
+  /// Its place came from the typed address, not from GPS at the shop (ADR-13 safeguard 3).
+  final bool isLocationApproximate;
   final BranchLiveStatus? liveStatus;
 
   /// The tag of the status as read (design §9.2 item 2): a change queued over it sends it as
