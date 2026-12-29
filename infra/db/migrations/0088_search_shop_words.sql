@@ -6,8 +6,9 @@ ALTER TABLE taxonomy.search_synonyms ADD CONSTRAINT ck_search_synonyms_kind
   CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER','RENTAL','SHOP'));
 
 -- They expand to nothing. Matched by their exact text, so each spelling is a row; a row an admin already added is
--- kept. Kannada's "shop" stays a filler too (0030), so it leaves every query as before, in this release and in the one
--- still running while it is deployed.
+-- kept. The release still running while this one is deployed reads them as synonyms without other forms (its
+-- QueryVocabulary leaves only FILLER and RENTAL out of them), so there "shop" is a keyword as it was. Kannada's "shop"
+-- stays a filler too (0030), so it leaves every query as before, in both releases.
 INSERT INTO taxonomy.search_synonyms (id, locale, term_normalized, expands_to, kind) VALUES
  ('0193e000-0000-7000-8000-000000000241', 'en', 'shop', '{}', 'SHOP'),
  ('0193e000-0000-7000-8000-000000000242', 'en', 'shops', '{}', 'SHOP'),

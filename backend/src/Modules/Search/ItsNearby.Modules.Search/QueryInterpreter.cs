@@ -44,7 +44,7 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         var rental = RentalFinder.Find(scan);
         // Neither a part of a name nor words to correct or leave out.
         IReadOnlyList<TokenSpan> settledWords = [.. place.OfferedWords, .. rental.Words];
-        var normalized = NormalizedOf(scan, phrases, settledWords, isSecondLook);
+        var typedPhrases = phrases;
         if (rental.Rental is not null)
         {
             // "bike on rent" searches for "bike", among who rents them out (ST-113 design §3).
@@ -58,7 +58,7 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         return new QueryInterpretation
         {
             Raw = raw,
-            Normalized = normalized,
+            Normalized = NormalizedOf(scan, typedPhrases, isSecondLook && shopWords.IsPartOfName),
             DetectedLocale = LocaleOf(scan),
             Keywords = shopWords.Keywords.Select(phrase => phrase.Keyword).ToList(),
             AsksForShop = asksForShop,
@@ -82,10 +82,8 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
     /// The query without its place and fillers. A second look says which words it searched for, so a shop word it left
     /// out of a name isn't among them.
     /// </summary>
-    private static string NormalizedOf(QueryScan scan, IReadOnlyList<KeywordPhrase> phrases,
-        IReadOnlyList<TokenSpan> settledWords, bool isSecondLook)
+    private static string NormalizedOf(QueryScan scan, IReadOnlyList<KeywordPhrase> phrases, bool isNameCut)
     {
-        var isNameCut = isSecondLook && ShopWordFinder.Read(scan, phrases, settledWords, isSecondLook).IsPartOfName;
         var shown = isNameCut ? ShopWordFinder.WithoutShopWords(scan, phrases) : phrases;
         return string.Join(' ', shown.Select(phrase => phrase.Keyword.Text));
     }

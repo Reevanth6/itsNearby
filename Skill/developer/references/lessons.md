@@ -1998,3 +1998,9 @@ developer got wrong, and the check that would have caught it.
 - **A test that isn't about a time limit runs with one it can't reach.** Check: for each new test through code with a `…TimeoutMs`, its options
   set the limit to a minute (`SearchTestKit.PatientOptions`); one that is about the limit leaves what must end in time a second or more.
   *(BUG-011, 2026-12-30: on a busy laptop the probe's real 200 ms ran out, and a test of the shops' order read a 10 km ring for 50)*
+- **A new path through the search has a speed scenario that takes it.** Check: name the query of `perf/k6/lib/search-queries.js` that reaches the
+  new code; when there is none, add a mix of its own, with its worst case, beside the stable one. *(architect hook on BUG-007, 2026-12-30: the
+  design said that the `search` scenario measures the second look, and not one of its queries has one)*
+- **A migration that adds rows of a new kind says what the running release makes of them.** Check: read the reader of that table on
+  `origin/main` (what it leaves out, what it does with the rest) and write the answer in the migration. *(architect hook on BUG-012,
+  2026-12-30: 0088 said it of the Kannada shop words and not of the English ones)*

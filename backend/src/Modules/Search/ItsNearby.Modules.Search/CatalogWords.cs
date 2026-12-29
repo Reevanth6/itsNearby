@@ -80,9 +80,9 @@ public sealed class CatalogWords
     {
         var beforePrevious = new int[to.Length + 1];
         var previous = Enumerable.Range(0, to.Length + 1).ToArray();
+        var current = new int[to.Length + 1];
         for (var row = 1; row <= from.Length; row++)
         {
-            var current = new int[to.Length + 1];
             current[0] = row;
             for (var column = 1; column <= to.Length; column++)
             {
@@ -93,7 +93,7 @@ public sealed class CatalogWords
                     && from[row - 1] == to[column - 2] && from[row - 2] == to[column - 1];
                 if (isSwap) current[column] = Math.Min(current[column], beforePrevious[column - 2] + 1);
             }
-            (beforePrevious, previous) = (previous, current);
+            (beforePrevious, previous, current) = (previous, current, beforePrevious);
         }
         return previous[to.Length];
     }

@@ -94,7 +94,8 @@ synonyms with what they stand for.
 ## 4. Cost
 
 Only a first page that found nothing pays, with one or two more searches inside the same time limit. In a shop search offers don't count
-towards a ring, so it may look further. Measured by the `search` scenario.
+towards a ring, so it may look further. The `search` scenario has a shop search ("ಸೀರೆ ಅಂಗಡಿ") and none that looks again; those have a
+scenario of their own, `search-second-look`, whose worst case reads the whole ladder to 50 km in all three searches.
 
 ## 5. Tests
 

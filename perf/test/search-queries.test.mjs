@@ -1,6 +1,6 @@
 // The searches of the perf mixes (perf/k6/lib/search-queries.js imports nothing of k6's, so Node can
-// run it): the URL search sends, and the filters search-filters adds (DEC-026 item 5; design note
-// ST-035 section 4d).
+// run it): the URL search sends, the filters search-filters adds (DEC-026 item 5; design note
+// ST-035 section 4d), and the searches that look again (DEC-110).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
@@ -8,7 +8,10 @@ import {
   filterSets,
   queries,
   searchUrlOf,
+  secondLookKinds,
+  secondLookQueries,
 } from "../k6/lib/search-queries.js";
+import { planPassIterations } from "../k6/lib/profiles.js";
 
 const baseUrl = "http://api:8080";
 const koramangala = { lat: 12.9352, lon: 77.6245 };
@@ -48,7 +51,7 @@ describe("searchUrlOf", () => {
   });
 
   it("never sends a parameter twice, which the API refuses with a 400, for any query and set", () => {
-    for (const query of queries)
+    for (const query of [...queries, ...secondLookQueries])
       for (const filterSet of [{ parameters: {} }, ...filterSets, ...availabilityFilterSets]) {
         const url = new URL(searchUrlOf(baseUrl, query, koramangala, filterSet.parameters));
         const names = [...url.searchParams.keys()];
@@ -56,5 +59,17 @@ describe("searchUrlOf", () => {
         for (const [name, value] of Object.entries(filterSet.parameters))
           assert.equal(url.searchParams.get(name), value, url.href);
       }
+  });
+});
+
+describe("secondLookQueries", () => {
+  it("are typed words, in one plan pass, of kinds the search mix doesn't have", () => {
+    assert.ok(secondLookQueries.every((query) => query.q));
+    assert.ok(secondLookQueries.length <= planPassIterations);
+    const searchKinds = new Set(queries.map((query) => query.kind));
+    assert.deepEqual(
+      secondLookKinds.filter((kind) => searchKinds.has(kind)),
+      [],
+    );
   });
 });
