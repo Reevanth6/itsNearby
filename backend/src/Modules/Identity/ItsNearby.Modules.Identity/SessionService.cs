@@ -128,7 +128,7 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var scope = new DbScope(connection, transaction);
         await UserAccounts.LockAsync(scope, caller.UserId, ct);
-        if (await UserAccounts.LiveSessionAsync(scope, caller, ct) is null)
+        if (await SignedInFamilyOfAsync(scope, caller, ct) is null)
             return Outcome<bool>.Fail(IdentityErrors.SessionInvalid);
         var revoked = await RevokeAsync(scope, "refresh_family_id = @refreshFamilyId AND user_id = @userId",
             new { refreshFamilyId, userId = caller.UserId, now = clock.UtcNow, reason = RemoteSignOutReason }, ct);
@@ -187,14 +187,16 @@ public sealed class SessionService(IDbConnectionFactory database, IIdGenerator i
 
     /// <summary>
     /// The refresh family of the caller's session while the device is signed in: a refresh since then doesn't matter,
-    /// as the family's newer session is live. Null once the family has ended, and for another user's session.
+    /// as the family's newer session is live. Null once the family has ended, for another user's session and for an
+    /// account that isn't active.
     /// </summary>
     private static Task<Guid?> SignedInFamilyOfAsync(DbScope scope, SignedInSession caller, CancellationToken ct) =>
         scope.Connection.ExecuteScalarAsync<Guid?>(new CommandDefinition("""
             SELECT live.refresh_family_id
             FROM identity.sessions own JOIN identity.sessions live ON live.refresh_family_id = own.refresh_family_id
-            WHERE own.id = @SessionId AND own.user_id = @UserId AND live.revoked_at IS NULL
-            """, caller, scope.Transaction, cancellationToken: ct));
+              JOIN identity.users u ON u.id = own.user_id
+            WHERE own.id = @SessionId AND own.user_id = @UserId AND live.revoked_at IS NULL AND u.status = @active
+            """, new { caller.SessionId, caller.UserId, active = UserStatus.Active }, scope.Transaction, cancellationToken: ct));
 
     /// <summary>
     /// Holds the row of the token's user before the session is read, so a refresh and whatever ends the user's

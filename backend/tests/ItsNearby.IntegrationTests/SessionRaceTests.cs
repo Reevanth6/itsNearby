@@ -154,6 +154,34 @@ public sealed class SessionRaceTests(PostgresFixture database)
     }
 
     [Fact]
+    public async Task A_token_from_before_the_last_refresh_still_signs_another_device_out()
+    {
+        await using var host = Host();
+        var phone = AuthTestHost.NewPhone();
+        var stolen = await host.SignInAsync(phone);
+        var own = await host.SignInAsync(phone);
+        await host.RefreshAsync(AuthTestHost.RefreshTokenOf(own));
+
+        var answer = await host.SendSignedInAsync(HttpMethod.Delete,
+            $"/v1/me/sessions/{await FamilyOfAsync(stolen)}", AuthTestHost.AccessTokenOf(own));
+
+        Assert.Equal(HttpStatusCode.NoContent, answer.StatusCode);
+        Assert.Equal(1, await LiveSessionsAsync(UserIdOf(own)));
+    }
+
+    [Fact]
+    public async Task An_account_that_is_not_active_signs_no_device_out()
+    {
+        await using var host = Host();
+        var signedIn = await host.SignInAsync(AuthTestHost.NewPhone());
+        await SetStatusAsync(UserIdOf(signedIn), "SUSPENDED");
+
+        var answer = await host.LogoutAsync(AuthTestHost.AccessTokenOf(signedIn), new { allDevices = true });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
+    }
+
+    [Fact]
     public async Task Signing_this_device_out_leaves_the_others_signed_in()
     {
         await using var host = Host();
@@ -182,13 +210,11 @@ public sealed class SessionRaceTests(PostgresFixture database)
             "SELECT refresh_family_id FROM identity.sessions WHERE id = @sessionId", new { sessionId });
     }
 
-    private Task SetStatusAsync(Guid userId, string status) =>
-        ExecuteAsync($"UPDATE identity.users SET status = '{status}' WHERE id = @userId", userId);
-
-    private async Task ExecuteAsync(string sql, Guid userId)
+    private async Task SetStatusAsync(Guid userId, string status)
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
-        await connection.ExecuteAsync(sql, new { userId });
+        await connection.ExecuteAsync("UPDATE identity.users SET status = @status WHERE id = @userId",
+            new { userId, status });
     }
 
     private async Task<int> LiveSessionsAsync(Guid userId)

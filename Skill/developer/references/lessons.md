@@ -1983,7 +1983,8 @@ developer got wrong, and the check that would have caught it.
   with 429 on their first run)*
 - **An `UPDATE` of "all the live rows" misses the row that another transaction is adding.** Check: for each statement that ends, counts or
   limits all the rows of an owner, name the request that adds one, and see both lock the owner's row first; a race test holds a row
-  until both wait. *(BUG-080, 2026-12-29: a sign-out missed the session a renewal was adding)*
+  until both wait. Then go through every endpoint that asks the same thing first. *(BUG-080, 2026-12-29: a sign-out missed the
+  session a renewal was adding; the architect hook found the third endpoint, which still looked for the token's own session)*
 - **When one design replaces another, each finding of the old one's reviews is taken, answered or filed.** Check: before the old one is
   dropped, list its findings beside the new design, each with where it went. *(ST-081, 2026-12-29: the first design's fix for BUG-080
   and three staff safeguards stayed on one laptop for six days)*
