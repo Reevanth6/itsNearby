@@ -114,14 +114,27 @@ final class NoHours extends AttentionItem {
   const NoHours(super.branch);
 }
 
-/// The rows that need doing, branch by branch: these are what the heading counts.
+/// Customers see distances from a place worked out from the typed address: its owner confirms it
+/// at the shop with GPS (ADR-13 safeguard 3, ST-119 slice 5).
+final class LocationToConfirm extends AttentionItem {
+  const LocationToConfirm(super.branch);
+}
+
+/// The rows that need doing, branch by branch, then the places to confirm: these are what the
+/// heading counts.
 List<AttentionItem> attentionOf(List<BranchSummary> branches) => [
   for (final branch in branches) ...[
     if (branch.publishBlockers.isNotEmpty) NotPublishable(branch),
     if (branch.isLocationWaiting) LocationWaiting(branch),
     if (!branch.hasHours) NoHours(branch),
   ],
+  for (final branch in branches)
+    if (_isLocationToConfirm(branch)) LocationToConfirm(branch),
 ];
+
+/// Not while our staff check a new place, nor before customers see the branch.
+bool _isLocationToConfirm(BranchSummary branch) =>
+    branch.status == 'PUBLISHED' && branch.isLocationApproximate && !branch.isLocationWaiting;
 
 /// Whether [live] is current at [now]: as the server read it, and before it ends (INV-06). Today
 /// builds again at [nextEndOf], so a status that ends while the screen is open stops reading as

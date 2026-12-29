@@ -26,13 +26,13 @@ cached; added to the middleware's matcher (A-14).
 the person never types the number (§3.3). Then "Preparing your file": the page asks again for up to a minute, and after that says
 that it takes longer, and to come back or to ask again (BUG-036). Then "Your file is ready until {date}" with Download. Later, or in another browser,
 Download asks for a new code (S-2). The page says that the file stays in the computer's Downloads. It is fetched as a blob whose
-address is revoked, and named `stepnear-your-data.json` by the page (A-10, S-9). A file the person didn't ask for is seen here.
+address is revoked, and named `peeknear-your-data.json` by the page (A-10, S-9). A file the person didn't ask for is seen here.
 
 **Delete your account.** What goes and what stays (§5), then each shop by name with what happens to it (§3.2):
 
 | Outcome | What the page says |
 |---|---|
-| `STAYS_UNMANAGED` | **Kaveri Fans** stays on StepNear as "not managed by its owner". Its phone numbers are removed, and someone else may claim it. (Run from home: its name and area stay too, and how to have them removed) |
+| `STAYS_UNMANAGED` | **Kaveri Fans** stays on PeekNear as "not managed by its owner". Its phone numbers are removed, and someone else may claim it. (Run from home: its name and area stay too, and how to have them removed) |
 | `STAYS_WITH_CO_OWNER` | **Kaveri Fans** stays with its other owner. |
 | `STAYS_SUSPENDED` | **Kaveri Fans** stays suspended, and nobody sees it. |
 | `REMOVED` | **Kaveri Fans** was never published. It is removed. |

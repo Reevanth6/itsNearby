@@ -1,6 +1,6 @@
 # The local compose stack as perf/run.sh and perf/relevance/run.sh use it; both source this file after setting
-# repo_root, and perf/lib/log-readers.sh after it. The compose project name is fixed (itsnearby), so every
-# checkout shares one database.
+# repo_root, and perf/lib/log-readers.sh after it. The compose project is itsnearby unless COMPOSE_PROJECT_NAME
+# names another: every checkout then shares one database, and a named one has a stack and a database of its own.
 compose=(docker compose -f "$repo_root/infra/docker-compose.yml" -f "$repo_root/perf/compose.perf.yml" --profile app)
 source "$repo_root/infra/scripts/api-port-owner.sh"
 api_base_url_on_host="http://localhost:$api_host_port"

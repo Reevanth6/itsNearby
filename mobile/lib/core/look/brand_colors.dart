@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The StepNear look's colours, light and dark (ST-097 design §1, DEC-081), as on the web. Amber is
+/// The PeekNear look's colours, light and dark (ST-097 design §1, DEC-081), as on the web. Amber is
 /// a ground for ink, never a text colour: on white it is 1.8:1. `brand_theme_test.dart` measures
 /// every pair that is used.
 class BrandColors {

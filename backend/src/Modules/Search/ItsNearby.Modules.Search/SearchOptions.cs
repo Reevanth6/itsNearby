@@ -74,8 +74,9 @@ public sealed class SearchOptions
     public double InterpretationSampleRate { get; set; } = 0.05;
 
     /// <summary>
-    /// HMAC key for <c>nextCursor</c> and <c>searchStateId</c> (API-01.4, SRCH-06.1): a client can't move its cursor
-    /// past the guest cap (SRCH-X4) or change the radius it carries. A secret (ARC-08.2): at least 32 bytes.
+    /// The secret that <c>nextCursor</c> and <c>searchStateId</c> are sealed with (API-01.4, SRCH-06.1): a client can't
+    /// move its cursor past the guest cap (SRCH-X4), change the radius it carries, or read a result's score in it. A
+    /// secret (ARC-08.2): at least 32 bytes.
     /// </summary>
     public string StateSigningKey { get; set; } = "";
 
@@ -92,6 +93,8 @@ public sealed class SearchOptions
     public SearchPaging Paging { get; set; } = new();
 
     public SearchSuggestionOptions Suggestions { get; set; } = new();
+
+    public SearchNearbyOptions Nearby { get; set; } = new();
 
     public SearchZeroResultOptions ZeroResults { get; set; } = new();
 
@@ -119,6 +122,7 @@ public sealed class SearchOptions
         Signals.EnsureValid();
         Paging.EnsureValid(RankCandidateLimit);
         Suggestions.EnsureValid();
+        Nearby.EnsureValid();
         ZeroResults.EnsureValid();
         SearchedNames.EnsureValid();
     }
@@ -353,6 +357,27 @@ public sealed class SearchSuggestionOptions
             "MinCharacters and MinKannadaGraphemes must be greater than 0");
         SearchOptions.Require(CacheSeconds >= 0, $"{group}:{nameof(CacheSeconds)}", "must not be negative");
         SearchOptions.Require(RecentsTimeoutMs > 0, $"{group}:{nameof(RecentsTimeoutMs)}", "must be greater than 0");
+    }
+}
+
+/// <summary>
+/// The home's "Nearby" (ENG-01, SCR-MC-03; provisional): at most <see cref="MaxItems"/> verified businesses within
+/// <see cref="RadiusKm"/>, which never widens: a shop far away isn't nearby, so the home then says that there is none.
+/// </summary>
+public sealed class SearchNearbyOptions
+{
+    /// <summary>What a row that scrolls sideways can hold and still be looked through.</summary>
+    public const int MaxItemsAllowed = 20;
+
+    public int MaxItems { get; set; } = 10;
+    public int RadiusKm { get; set; } = 10;
+
+    internal void EnsureValid()
+    {
+        const string group = nameof(SearchOptions.Nearby);
+        SearchOptions.Require(MaxItems is > 0 and <= MaxItemsAllowed, $"{group}:{nameof(MaxItems)}",
+            "must be from 1 to 20");
+        SearchOptions.Require(RadiusKm > 0, $"{group}:{nameof(RadiusKm)}", "must be greater than 0");
     }
 }
 

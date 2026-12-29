@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { FormField } from "@/components/FormField";
 
 // ST-091: one six-digit code field, as authenticator apps and WhatsApp show it. The form owns the
 // field; the caller decides what the code does and returns the message to show, or null.
@@ -18,7 +19,6 @@ type CodeFormProps = {
 
 export function CodeForm({ label, submitLabel, autoComplete, onSubmit }: CodeFormProps) {
   const fieldId = useId();
-  const messageId = useId();
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -40,26 +40,25 @@ export function CodeForm({ label, submitLabel, autoComplete, onSubmit }: CodeFor
 
   return (
     <form onSubmit={(event) => void submit(event)}>
-      <label htmlFor={fieldId}>{label}</label>
-      <input
-        id={fieldId}
-        value={code}
-        onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-        inputMode="numeric"
-        autoComplete={autoComplete}
-        pattern="[0-9]{6}"
-        required
-        aria-invalid={message !== null}
-        aria-describedby={message === null ? undefined : messageId}
-      />
+      <FormField id={fieldId} label={label} problem={message} isAlert>
+        {(control) => (
+          <input
+            {...control}
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+              setMessage(null);
+            }}
+            inputMode="numeric"
+            autoComplete={autoComplete}
+            pattern="[0-9]{6}"
+            required
+          />
+        )}
+      </FormField>
       <button type="submit" disabled={isSending || code.length !== 6}>
         {submitLabel}
       </button>
-      {message !== null && (
-        <p id={messageId} className="error" role="alert">
-          {message}
-        </p>
-      )}
     </form>
   );
 }

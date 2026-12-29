@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ConsoleAccount } from "@/components/ConsoleAccount";
+import { SignOutNotice } from "@/components/SignOutNotice";
 import { tp } from "@/lib/copy-provider";
 import { otherLocale, t } from "@/lib/i18n";
 import { isKannadaOffered } from "@/lib/offered-locales";
@@ -47,22 +49,37 @@ export function LanguageSwitch() {
 }
 
 /** The logo, home to the person's businesses (ST-097a). */
-export function HomeLogo() {
+export function HomeLogo({ onClick }: { onClick?: (event: MouseEvent) => void }) {
   return (
-    <Link href={PROVIDER_HOME_PATH} className="brand">
+    <Link href={PROVIDER_HOME_PATH} className="brand" onClick={onClick}>
       <BrandLogo />
     </Link>
   );
 }
 
-/** A page's frame before it knows its business: the language switch (U18), and home (U59). */
+/**
+ * How every owner's header ends: the language switch, the account (BUG-063) and, on a line of its
+ * own, a sign-out our server hasn't confirmed yet (DEC-097).
+ */
+export function HeaderEnd({ askFirst }: { askFirst?: (leave: () => void) => void }) {
+  const { locale } = useProviderLocale();
+  return (
+    <>
+      <LanguageSwitch />
+      <ConsoleAccount locale={locale} askFirst={askFirst} />
+      <SignOutNotice locale={locale} />
+    </>
+  );
+}
+
+/** A page's frame before it knows its business: home (U59), and the header's end. */
 export function PlainHeader({ hasHomeLink = false }: { hasHomeLink?: boolean }) {
   const { locale } = useProviderLocale();
   return (
     <header className="provider-header">
       <HomeLogo />
       {hasHomeLink && <Link href={PROVIDER_HOME_PATH}>{tp(locale, "wp.shell.homeLink")}</Link>}
-      <LanguageSwitch />
+      <HeaderEnd />
     </header>
   );
 }

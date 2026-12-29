@@ -2,23 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BusinessLayout from "@/app/(console)/provider/b/[businessId]/layout";
 import ProviderLayout from "@/app/(console)/provider/layout";
-import type { Session } from "@/lib/auth";
 import type { MyBusiness, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { noteSignOut, showSignOutNote } from "@/lib/sign-out-note";
+import { closeDialogs, openDialogs, signedIn } from "@/test/consents";
+import { auth, GUEST, startAs } from "@/test/session-store";
 import { useOfferNotice } from "./catalog/offer-notice";
 import { aBusiness, aMyBusiness } from "./fixtures";
 
-// ST-053 slice e2 (design §41.10, E2-UX6): the shell's menu asks before it leaves what the offer
-// editor holds; Back is not guarded.
+// ST-053 slice e2 (design §41.10, E2-UX6): the shell asks before it leaves what the offer editor
+// holds, by its menu, the switcher, the logo or a sign-out; Back is not guarded.
 
-const auth = vi.hoisted(() => ({
-  session: { status: "unknown", user: null } as unknown,
-  restoreSession: vi.fn(() => Promise.resolve()),
-}));
-vi.mock("@/lib/auth", () => ({
-  useSession: () => auth.session,
-  restoreSession: auth.restoreSession,
-  onStateRefusal: () => () => {},
-}));
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
 
 const navigation = vi.hoisted(() => ({
   pathname: "/provider/b/business-1",
@@ -37,13 +31,6 @@ const api = vi.hoisted(() => ({
   saveLanguage: vi.fn<(locale: string) => Promise<boolean>>(),
 }));
 vi.mock("@/lib/provider-api", () => api);
-
-function signedIn(id = "user-1", preferredLocale = "en"): Session {
-  return {
-    status: "signed-in",
-    user: { id, phoneMasked: "+91******0001", displayName: null, preferredLocale },
-  };
-}
 
 /** A page that holds what was typed, as the offer editor does. */
 function Holding() {
@@ -74,23 +61,19 @@ const press = (name: string) =>
   act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
 beforeEach(() => {
-  auth.session = signedIn();
+  startAs(signedIn("user-1"));
   navigation.push.mockReset();
   api.readBusiness.mockReset().mockResolvedValue({ status: "found", value: aBusiness() });
   api.readMyBusinesses.mockReset().mockResolvedValue({ status: "found", value: [aMyBusiness()] });
   api.saveLanguage.mockReset().mockResolvedValue(true);
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-  };
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-    this.removeAttribute("open");
-  };
+  openDialogs();
 });
 
 afterEach(() => {
   cleanup();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  closeDialogs();
+  localStorage.clear();
+  showSignOutNote(null);
 });
 
 describe("the business menu while the editor holds what was typed (E2-UX6)", () => {
@@ -114,6 +97,82 @@ describe("the business menu while the editor holds what was typed (E2-UX6)", () 
     expect(screen.queryByRole("dialog")).toBeNull();
     await clickLink("Business profile");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the logo and the account while the editor holds what was typed (BUG-063)", () => {
+  const signInLink = () => screen.queryByRole("link", { name: "Sign in to manage your business" });
+
+  it("asks before the logo leads home", async () => {
+    await renderShell();
+    await press("type something");
+    await act(async () =>
+      fireEvent.click(within(screen.getByRole("banner")).getAllByRole("link")[0]),
+    );
+    expect(navigation.push).not.toHaveBeenCalled();
+    await press("Leave");
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith("/provider");
+  });
+
+  it("signs out at once when nothing is held, with the keyboard on Sign in", async () => {
+    await renderShell();
+    await press("Account");
+    await press("Sign out");
+    expect(auth.signOut).toHaveBeenCalledExactlyOnceWith();
+    expect(signInLink()).toHaveFocus();
+    expect(screen.queryByText("Meera Tailors")).toBeNull();
+  });
+
+  it("tells in the header of a sign-out our server hasn't confirmed (DEC-097)", async () => {
+    startAs(GUEST);
+    noteSignOut("this");
+    showSignOutNote();
+
+    await renderShell();
+
+    const notice = within(screen.getByRole("banner")).getByRole("alert");
+    expect(notice).toHaveTextContent("our server hasn't confirmed it yet");
+  });
+
+  it("asks before a sign-out: Keep editing keeps the page, Leave ends the session", async () => {
+    await renderShell();
+    await press("type something");
+    await press("Account");
+    await press("Sign out");
+    // Who walks away at this question must not think it was done (security review S-5).
+    expect(
+      screen.getByRole("dialog", { name: "Leave without saving?" }),
+    ).toHaveAccessibleDescription(
+      "You're still signed in. If you leave now, you'll be signed out, and what you typed here " +
+        "will be lost.",
+    );
+    await press("Keep editing");
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Account" })).toHaveFocus();
+
+    await press("Account");
+    await press("Sign out");
+    await press("Leave");
+    expect(auth.signOut).toHaveBeenCalledOnce();
+    expect(signInLink()).toHaveFocus();
+  });
+
+  it("asks of the devices first, so Cancel there leaves what was typed guarded", async () => {
+    await renderShell();
+    await press("type something");
+    await press("Account");
+    await press("Sign out of all devices");
+    await press("Cancel");
+    await clickLink("Branches");
+    expect(screen.getByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+    await press("Keep editing");
+
+    await press("Account");
+    await press("Sign out of all devices");
+    await press("Sign out everywhere");
+    expect(auth.signOut).not.toHaveBeenCalled();
+    await press("Leave");
+    expect(auth.signOut).toHaveBeenCalledExactlyOnceWith({ allDevices: true });
   });
 });
 

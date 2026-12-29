@@ -18,6 +18,7 @@ import { getOfferCategory, getPublicOffer } from "@/lib/offer-page-api";
 import { offerPagePath } from "@/lib/offer-path";
 import { profileActionOf } from "@/lib/profile-action";
 import { getPublicBranch, shopTitleOf, type PublicBranch } from "@/lib/profile-api";
+import { shareMetadata } from "@/lib/share-metadata";
 import { absoluteUrl, pageAlternates, siteUrl } from "@/lib/site";
 
 type SearchParam = string | string[] | undefined;
@@ -111,7 +112,7 @@ export async function generateMetadata({
     // A closed business sells nothing, so its offers leave the index at once; its profile stays for
     // 90 days (DEC-042). On purpose (design §4).
     robots: { index: isForSale(branch), follow: true },
-    openGraph: { title: offer.title, type: "website", locale: locale === "kn" ? "kn_IN" : "en_IN" },
+    ...shareMetadata(locale, offer.title),
   };
 }
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aReportCase } from "@/components/admin/reports/fixtures";
 import type { Session } from "@/lib/auth";
 import type { ReportCase, ReportOutcome } from "@/lib/report-admin-api";
+import { fieldErrors } from "@/test/field-errors";
 import ReportCasePage from "./page";
 
 // AD-07, the part R0 needs (ST-071 design §6, DEC-093): one case, closing it, asking the shop
@@ -108,11 +109,10 @@ describe("a report", () => {
     await renderPage();
     await press("Close the report");
     expect(api.decideReport).not.toHaveBeenCalled();
-    expect(screen.getByRole("group", { name: "What did you find?" })).toHaveAccessibleDescription(
-      "Choose what you found.",
-    );
+    for (const finding of screen.getAllByRole("radio"))
+      expect(finding).toHaveAccessibleDescription("Choose what you found.");
     fireEvent.click(screen.getByLabelText("The shop fixed it"));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fieldErrors()).toEqual([]);
     fireEvent.change(screen.getByLabelText(/Note for staff/), { target: { value: "Rang them." } });
     api.readReport.mockResolvedValue(done(closed));
 

@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
+import { waitText } from "@/lib/wait-text";
 import type { CreateState } from "./useCreateOffer";
 import type { Special } from "./useOfferEditor";
 import { SignInLink } from "../../ProviderRefusalNotice";
-import { waitText } from "../../wait-text";
 
 // The editor's buttons and the states of a save (ST-053 slice e2; design §41.10 "Saving", D-E2-5,
 // E2-UX3, E2-UX13, S-94): "Save as draft", and "Save and publish" for those who may publish; a

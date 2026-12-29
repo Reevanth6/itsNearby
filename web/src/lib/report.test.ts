@@ -27,7 +27,7 @@ beforeEach(() => {
 describe("the reasons", () => {
   it("are about where a shop is, or where it goes, by its kind", () => {
     const reasonsOf = (locationType: "STOREFRONT" | "SERVICE_AREA_ONLY" | "HYBRID") =>
-      shopReasonsOf({ locationType, operationalStatus: "OPERATIONAL" });
+      shopReasonsOf({ locationType, operationalStatus: "ACTIVE" });
 
     expect(reasonsOf("STOREFRONT")).toEqual([
       "WRONG_PHONE",
@@ -56,6 +56,7 @@ describe("the reasons", () => {
     const shop = { managementStatus: "MANAGED", operationalStatus: "TEMPORARILY_CLOSED" } as const;
     expect(canShopAnswer(shop)).toBe(true);
     expect(canShopAnswer({ ...shop, managementStatus: "UNMANAGED" })).toBe(false);
+    expect(canShopAnswer({ ...shop, managementStatus: "NEVER_MANAGED" })).toBe(false);
     expect(canShopAnswer({ ...shop, operationalStatus: "PERMANENTLY_CLOSED" })).toBe(false);
   });
 });

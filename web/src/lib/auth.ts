@@ -2,8 +2,11 @@ import { useSyncExternalStore } from "react";
 import { call, type CallOptions } from "@/lib/api-call";
 import { ApiError } from "@/lib/api-problem";
 import { deviceId, rememberSignedIn, signedInBefore } from "@/lib/auth-storage";
+import { forgetArea } from "@/lib/location";
 import { notingMissingConsents } from "@/lib/missing-consents";
+import { loadPage } from "@/lib/navigate";
 import { oneTabAtATime } from "@/lib/one-tab";
+import { forgetKeptPoints } from "@/lib/search-arrival";
 import {
   dropUnstoredNote,
   noteSignOut,
@@ -70,6 +73,7 @@ export function getSession(): Session {
 
 export function subscribe(listener: () => void): () => void {
   tabChannel(); // start listening to the other tabs as soon as anything shows the session
+  window.addEventListener("pageshow", onPageShow); // and to Back; added twice, it counts once
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -98,12 +102,30 @@ function adoptEverywhere(next: Access, isNewSession: boolean): void {
 
 const tell = (message: TabMessage) => tabChannel()?.postMessage(message);
 
+/** A session is over: the next person here doesn't start from its area (LOC-01.8, DEC-101). */
 function forget(announce: boolean): void {
+  // First, as the pages search again as a guest the moment they hear of it.
+  forgetArea();
+  forgetKeptPoints();
+  becomeGuest();
+  if (announce) tell({ type: "signed-out" });
+}
+
+function becomeGuest(): void {
   ending = access ?? ending;
   access = null;
   rememberSignedIn(false);
   setSession(GUEST);
-  if (announce) tell({ type: "signed-out" });
+}
+
+/**
+ * Back can show a page as it was left, one that heard of no sign-out meanwhile (BUG-063). If it
+ * shows a person's things it drops them, and knows no session until `loadPage` loads a document.
+ */
+function onPageShow(event: PageTransitionEvent): void {
+  if (!event.persisted || session.status !== "signed-in") return;
+  setSession(UNKNOWN);
+  loadPage(`${window.location.pathname}${window.location.search}`);
 }
 
 const heldFrom = (next: Access): HeldToken => ({
@@ -261,6 +283,8 @@ export function refreshSession(): Promise<string | null> {
         adoptEverywhere(next, false);
         return next.accessToken;
       }
+      // Then it is the session to end: the renewal has ended the one before it.
+      if (next !== null) ending = heldFrom(next);
     }
     // Signed out, or the cookie is gone or dead. Told once: a guest's calls ask nothing more.
     if (session.status !== "guest") {
@@ -295,7 +319,8 @@ export function restoreSession(): Promise<void> {
   restoring ??= (async () => {
     if (session.status !== "unknown") return;
     if (pendingSignOut() !== null) {
-      forget(false);
+      // The area went with the sign-out: one that is here now is of who came after.
+      becomeGuest();
       return finishSignOut();
     }
     showSignOutNote();

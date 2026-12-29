@@ -123,6 +123,7 @@ describe("a rental (ST-110, RENT-02)", () => {
   it.each([
     ["only a shortest rental", { rental_min: 1, rental_min_period: "MONTH" }, "1 month"],
     ["only a deposit", { rental_deposit: "None" }, "None"],
+    ["a deposit typed as a number (BUG-059)", { rental_deposit: "10000" }, "₹10,000"],
     ["only something to bring", { rental_bring: "A helmet" }, "A helmet"],
     ["only a paper", { rental_address_proof: true }, "Address proof"],
   ])("draws %s", async (_, attributes, text) => {
@@ -232,6 +233,16 @@ describe("a room in a PG (ST-114, DEC-091)", () => {
     ]);
     // Its facts are drawn once: not again as plain details.
     expect(headings()).toEqual(["Staying here", "Run by"]);
+  });
+
+  it("says that a service apartment's deposit is paid to its host (BUG-042)", async () => {
+    const attributes = { rental_deposit: "₹5,000" };
+    offerIs(room({ title: "One bedroom", attributes, stay: { included: ["WIFI"] } }));
+    await show();
+
+    const page = screen.getByRole("article");
+    expect(page).toHaveTextContent(`Paid to the host, not through ${BRAND_NAME}.`);
+    expect(page).not.toHaveTextContent("Paid to the PG");
   });
 
   it("says how many share it, whatever its owner named it, even with nothing else", async () => {

@@ -9,7 +9,8 @@
 -- another shape aren't compared; change the version with the shape, or with the search mix over it: version 3 is
 -- version 2's shape with two more queries in perf/k6/lib/search-mix.js; version 4 is version 3's with each
 -- document carrying its branch's hours pattern and live expiry, written by perf/data/provider-branches.sql, which
--- then rewrites the table with VACUUM FULL, ST-040 slice 2 design §11):
+-- then rewrites the table with VACUUM FULL, ST-040 slice 2 design §11; version 5 is version 4's with prices and
+-- stock confirmed within the windows of DEC-072):
 -- providers 60 % storefront, 25 % service area, 15 % hybrid; offers in all four price types, 15 % from hybrid
 -- shops, confirmations from fresh to stale, 10 % already expired (valid_until passed: indexed while valid, then
 -- filtered at query time) and 30 % expiring later.
@@ -20,7 +21,7 @@
 --
 -- Ids: documents use 00000000-0000-7000-9000-<n>; the branches their offers belong to use ...-9001-<n>.
 --
--- shape-version: 4
+-- shape-version: 5
 
 -- READ COMMITTED whatever the database or role default: under REPEATABLE READ the document check below would see a
 -- snapshot taken before the lock.
@@ -136,13 +137,13 @@ SELECT document_id, doc_kind,
   price_type,
   CASE WHEN price_type <> 'QUOTE'
     THEN round((50 + 4950 * pg_temp.unit_hash(document_number || 'price'))::numeric, 2) END,
-  -- From just confirmed to two months old, so fresh and stale prices both rank (01 §3.6 freshness).
+  -- From just confirmed to two weeks old, twice the window (DEC-072), so fresh and stale prices both rank (01 §3.6).
   CASE WHEN doc_kind = 'OFFER'
-    THEN now() - interval '60 days' * pg_temp.unit_hash(document_number || 'price-age') END,
+    THEN now() - interval '14 days' * pg_temp.unit_hash(document_number || 'price-age') END,
   CASE WHEN doc_kind = 'OFFER' THEN (ARRAY['IN_STOCK', 'IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'UNKNOWN'])
     [document_number % 5 + 1] END,
   CASE WHEN doc_kind = 'OFFER'
-    THEN now() - interval '72 hours' * pg_temp.unit_hash(document_number || 'stock-age') END,
+    THEN now() - interval '24 hours' * pg_temp.unit_hash(document_number || 'stock-age') END,
   CASE WHEN doc_kind = 'BRANCH'
     THEN now() - interval '90 days' * pg_temp.unit_hash(document_number || 'service-age') END,
   -- Of 10 offers, 1 already expired and 3 expiring within a month; the rest carry no end date.

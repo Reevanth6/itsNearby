@@ -318,6 +318,28 @@ void main() {
       },
     );
 
+    test(
+      "keeps a fix's nearest served area, and the fix without one that doesn't fit (ST-119)",
+      () {
+        final outside = CurrentChoice(
+          point: const GeoPoint(12.741, 77.825),
+          localityId: null,
+          chosenAt: _now,
+          isApproximate: false,
+          isInServiceRegion: false,
+          nearestServedArea: ServedArea(locality: _richmondTown.locality, distanceKm: 14),
+        ).toJson();
+        ServedArea? nearestOf(Map<String, Object?> kept) =>
+            (Choice.tryParse(kept)! as CurrentChoice).nearestServedArea;
+
+        final nearest = nearestOf(outside)!;
+        expect((nearest.locality.id, nearest.locality.name), ('loc-9', 'Richmond Town'));
+        expect((nearest.locality.centroid, nearest.distanceKm), (const GeoPoint(12.963, 77.6), 14));
+        expect(nearestOf({...outside, 'nearestServedArea': 'Sarjapura'}), isNull);
+        expect(nearestOf(_fix().toJson()..remove('nearestServedArea')), isNull);
+      },
+    );
+
     test('keeps the time in UTC', () {
       final local = DateTime(2026, 12, 7, 15, 30);
       final kept = _stored(_gym.toChoice(chosenAt: local)).encode();

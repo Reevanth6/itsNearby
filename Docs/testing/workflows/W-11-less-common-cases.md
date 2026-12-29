@@ -1,0 +1,210 @@
+<!-- Written by tools/build-pages.mjs from tools/journeys/w11.txt and the pictures in img/. Change those and run it again; don't edit this page. -->
+
+# W-11 · Less common cases
+
+What the main journeys don't reach: the category pages search engines send people to, a shop's full list, a business that already has an owner, withdrawing a claim, a shop closed for a while, a hidden branch, a changed phone number, and a report of possible fraud.
+
+- **Who:** A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Ravi, and Arjun.
+- **Before:** W-10 and the Android journeys: this journey withdraws the claim the app's A-02 needs, so it runs last.
+- **Script that takes the pictures:** `Docs/testing/workflows/tools/11-less-common-cases.mjs`
+
+[All journeys](README.md) · [What the review found](ux-review.md)
+
+## Pages a search engine lands on
+
+### Step 1
+
+- **Do:** Open `/en/c/plumbing`.
+- **See:** "Plumbing in Bengaluru": the places, with no Call or Directions on the cards. Under them "Good to know": four questions, the first two answered, the others open with a tap.
+- **Address:** `/en/c/plumbing` · **As:** guest · **Picture:** `w11-01-category-page`
+- **Known problems:** [UX-60](ux-review.md#ux-60)
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-01-category-page.webp" width="620" alt="w11-01-category-page, desktop"> | <img src="img/phone/w11-01-category-page.webp" width="230" alt="w11-01-category-page, phone width"> |
+
+### Step 2
+
+- **Do:** Open `/en/c/plumbing/jayanagar-9th-block`.
+- **See:** "Plumbing near Jayanagar 9th Block, Bengaluru": "No places listed here yet" and "Search all of Bengaluru".
+- **Address:** `/en/c/plumbing/jayanagar-9th-block` · **As:** guest · **Picture:** `w11-02-category-area-page`
+- **Known problems:** [UX-60](ux-review.md#ux-60)
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-02-category-area-page.webp" width="620" alt="w11-02-category-area-page, desktop"> | <img src="img/phone/w11-02-category-area-page.webp" width="230" alt="w11-02-category-area-page, phone width"> |
+
+### Step 3
+
+- **Do:** Open a shop's address followed by `/offers`.
+- **See:** Everything the shop sells, on one page.
+- **Address:** `/en/b/sri-balaji-electricals-{id}/offers` · **As:** guest · **Picture:** `w11-03-shop-all-items`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-03-shop-all-items.webp" width="620" alt="w11-03-shop-all-items, desktop"> | <img src="img/phone/w11-03-shop-all-items.webp" width="230" alt="w11-03-shop-all-items, phone width"> |
+
+## A business that already has an owner
+
+### Step 4
+
+- **Do:** As Divya, press "For businesses", "Create or claim your business", type `Sri Balaji Electricals`, press Search.
+- **See:** "Is it one of these?" The business is listed with "This business already has a verified owner. If it's yours, contact support." and "None of these – create new".
+- **Address:** `/provider/onboarding` · **As:** divya · **Picture:** `w11-10-find-found`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-10-find-found.webp" width="620" alt="w11-10-find-found, desktop"> | <img src="img/phone/w11-10-find-found.webp" width="230" alt="w11-10-find-found, phone width"> |
+
+## Withdrawing a claim
+
+### Step 5
+
+- **Do:** As Nisha, open the claim and press "Withdraw claim".
+- **See:** "Withdraw your claim for Nisha Tailors? We'll stop reviewing it. Your business stays as it is, and you can start a new claim later."
+- **Address:** `/provider/claims/{id}` · **As:** nisha · **Picture:** `w11-20-withdraw-confirm`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-20-withdraw-confirm.webp" width="620" alt="w11-20-withdraw-confirm, desktop"> | <img src="img/phone/w11-20-withdraw-confirm.webp" width="230" alt="w11-20-withdraw-confirm, phone width"> |
+
+### Step 6
+
+- **Do:** Press Withdraw.
+- **See:** "Status: Withdrawn by you".
+- **Address:** `/provider/claims/{id}` · **As:** nisha · **Picture:** `w11-21-withdrawn`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-21-withdrawn.webp" width="620" alt="w11-21-withdrawn, desktop"> | <img src="img/phone/w11-21-withdrawn.webp" width="230" alt="w11-21-withdrawn, phone width"> |
+
+## Closed for a while, and hidden
+
+### Step 7
+
+- **Do:** As Ravi, press "Business profile", choose "Temporarily closed", reason "Holiday", press "Save business status".
+- **See:** Saved: the button goes pale.
+- **Address:** `/provider/b/{id}/profile` · **As:** ravi · **Picture:** `w11-30-temporarily-closed-saved`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-30-temporarily-closed-saved.webp" width="620" alt="w11-30-temporarily-closed-saved, desktop"> | <img src="img/phone/w11-30-temporarily-closed-saved.webp" width="230" alt="w11-30-temporarily-closed-saved, phone width"> |
+
+### Step 8
+
+- **Do:** As a signed-in customer, open the shop's page.
+- **See:** "Temporarily closed" above the shop's status. Afterwards Ravi chooses "Open for business" again.
+- **Address:** `/en/b/sri-balaji-electricals-{id}` · **As:** divya · **Picture:** `w11-31-temporarily-closed-customer`
+- **Known problems:** [UX-61](ux-review.md#ux-61)
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-31-temporarily-closed-customer.webp" width="620" alt="w11-31-temporarily-closed-customer, desktop"> | <img src="img/phone/w11-31-temporarily-closed-customer.webp" width="230" alt="w11-31-temporarily-closed-customer, phone width"> |
+
+### Step 9
+
+- **Do:** As Ravi, open the branch and press "Hide from customers".
+- **See:** "Hide Jayanagar from customers? Customers won't find this branch until you publish it again." and "Why?"
+- **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w11-40-hide-dialog`
+- **Known problems:** [BUG-057](../../delivery/bugs.md)
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-40-hide-dialog.webp" width="620" alt="w11-40-hide-dialog, desktop"> | <img src="img/phone/w11-40-hide-dialog.webp" width="230" alt="w11-40-hide-dialog, phone width"> |
+
+### Step 10
+
+- **Do:** Choose "Updating its details" and press "Hide branch".
+- **See:** "Now: Hidden from customers", with "Publish branch" to show it again. Afterwards Ravi publishes it again.
+- **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w11-41-branch-hidden`
+- **Known problems:** [BUG-058](../../delivery/bugs.md)
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-41-branch-hidden.webp" width="620" alt="w11-41-branch-hidden, desktop"> | <img src="img/phone/w11-41-branch-hidden.webp" width="230" alt="w11-41-branch-hidden, phone width"> |
+
+## A changed phone number
+
+### Step 11
+
+- **Do:** As Ravi, under Contacts change "Phone number 1" and press Save.
+- **See:** "Saved". The number chosen for WhatsApp follows it. Staff were not asked to check this change.
+- **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w11-50-phone-changed`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-50-phone-changed.webp" width="620" alt="w11-50-phone-changed, desktop"> | <img src="img/phone/w11-50-phone-changed.webp" width="230" alt="w11-50-phone-changed, phone width"> |
+
+## A possible fraud
+
+### Step 12
+
+- **Do:** As Divya, open City Bike Rentals, press "Report wrong info", choose "This may be a fraud" and write what happened.
+- **See:** "Only our team reads this. The shop isn't told."
+- **Address:** `/en/b/city-bike-rentals-{id}/report` · **As:** divya · **Picture:** `w11-60-report-fraud`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-60-report-fraud.webp" width="620" alt="w11-60-report-fraud, desktop"> | <img src="img/phone/w11-60-report-fraud.webp" width="230" alt="w11-60-report-fraud, phone width"> |
+
+### Step 13
+
+- **Do:** Press "Send report".
+- **See:** "Thank you. Our team looks at it. The shop isn't told."
+- **Address:** `/en/b/city-bike-rentals-{id}/report` · **As:** divya · **Picture:** `w11-61-report-fraud-sent`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-61-report-fraud-sent.webp" width="620" alt="w11-61-report-fraud-sent, desktop"> | <img src="img/phone/w11-61-report-fraud-sent.webp" width="230" alt="w11-61-report-fraud-sent, phone width"> |
+
+### Step 14
+
+- **Do:** As Arjun, press "Reports".
+- **See:** "Needs you (1)": the report came straight to staff.
+- **Address:** `/admin/reports` · **As:** arjun · **Picture:** `w11-62-reports-needs-you`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-62-reports-needs-you.webp" width="620" alt="w11-62-reports-needs-you, desktop"> | <img src="img/phone/w11-62-reports-needs-you.webp" width="230" alt="w11-62-reports-needs-you, phone width"> |
+
+### Step 15
+
+- **Do:** Open it.
+- **See:** "Only you see it: the shop isn't told", and the date to look at it by.
+- **Address:** `/admin/reports/{id}` · **As:** arjun · **Picture:** `w11-63-fraud-case`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-63-fraud-case.webp" width="620" alt="w11-63-fraud-case, desktop"> | <img src="img/phone/w11-63-fraud-case.webp" width="230" alt="w11-63-fraud-case, phone width"> |
+
+### Step 16
+
+- **Do:** Choose "Nothing is wrong", write a note for staff, press "Close the report".
+- **See:** The report closed, with how it ended.
+- **Address:** `/admin/reports/{id}` · **As:** arjun · **Picture:** `w11-64-fraud-case-closed`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-64-fraud-case-closed.webp" width="620" alt="w11-64-fraud-case-closed, desktop"> | <img src="img/phone/w11-64-fraud-case-closed.webp" width="230" alt="w11-64-fraud-case-closed, phone width"> |
+
+## Signing out on a shared device
+
+### Step 17
+
+- **Do:** As Ravi, on the overview press "Account", then "Sign out".
+- **See:** "Sign in to manage your business", and "Back to customer site" where the account was. Nothing of the business is left, here or in another tab.
+- **Address:** `/provider/b/{id}` · **As:** ravi · **Picture:** `w11-70-owner-signed-out`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-70-owner-signed-out.webp" width="620" alt="w11-70-owner-signed-out, desktop"> | <img src="img/phone/w11-70-owner-signed-out.webp" width="230" alt="w11-70-owner-signed-out, phone width"> |
+
+### Step 18
+
+- **Do:** As Arjun, on the grievances press "Account", then "Sign out".
+- **See:** "Sign in to handle grievances." Nothing of the list is left.
+- **Address:** `/admin/grievances` · **As:** arjun · **Picture:** `w11-71-staff-signed-out`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-71-staff-signed-out.webp" width="620" alt="w11-71-staff-signed-out, desktop"> | <img src="img/phone/w11-71-staff-signed-out.webp" width="230" alt="w11-71-staff-signed-out, phone width"> |

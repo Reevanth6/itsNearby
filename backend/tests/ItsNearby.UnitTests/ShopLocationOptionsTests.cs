@@ -19,7 +19,7 @@ public sealed class ShopLocationOptionsTests
         Assert.Equal(300, options.AddressMismatchReviewMeters);
         Assert.Equal(3, options.BranchLocationChangesPer30Days);
         Assert.Equal(20, options.GeocodeRequestsPerUserPerDay);
-        Assert.Equal(50, options.MaxBranchesPerBusiness);
+        Assert.Equal(5, options.MaxBranchesPerBusiness); // DEC-072 item 2 (BUG-041)
         Assert.Equal(0.3, options.OutsideLocalityConfidence);
     }
 
@@ -28,9 +28,9 @@ public sealed class ShopLocationOptionsTests
     {
         var options = ShopLocationOptions.From(Configuration(("MaxGpsAccuracyMeters", "50"),
             ("AddressMismatchReviewMeters", "250"), ("BranchLocationChangesPer30Days", "2"),
-            ("GeocodeRequestsPerUserPerDay", "10"), ("MaxBranchesPerBusiness", "5")));
+            ("GeocodeRequestsPerUserPerDay", "10"), ("MaxBranchesPerBusiness", "7")));
 
-        Assert.Equal((50, 250, 2, 10, 5), (options.MaxGpsAccuracyMeters, options.AddressMismatchReviewMeters,
+        Assert.Equal((50, 250, 2, 10, 7), (options.MaxGpsAccuracyMeters, options.AddressMismatchReviewMeters,
             options.BranchLocationChangesPer30Days, options.GeocodeRequestsPerUserPerDay,
             options.MaxBranchesPerBusiness));
     }

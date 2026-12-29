@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { FieldError } from "@/components/FieldError";
+import { useFieldProblems } from "@/components/use-field-problems";
 import type { Claim } from "@/lib/claims-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { acceptedTypes } from "@/lib/evidence-upload";
+import type { FieldProblems } from "@/lib/field-problems";
 import type { Locale } from "@/lib/i18n";
 import { randomId } from "@/lib/random-id";
-import { describedBy } from "../described-by";
 import { useProviderLocale } from "../ProviderLocale";
-import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useIsOnline } from "../useIsOnline";
 import { attachableTypes, evidenceTypeText } from "./claim-text";
 import {
@@ -59,14 +60,14 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [gstin, setGstin] = useState("");
   const [isAttested, setIsAttested] = useState(false);
-  const [isChecked, setIsChecked] = useState(false);
   // A new key gives a new, empty file input: a file input's value can only be cleared, not set.
   const [fileInputKey, setFileInputKey] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   useEffect(() => () => task.current?.abort(), []);
 
   const userId = session.user?.id ?? "";
-  const problems = formProblems({ evidenceType, file, gstin, isAttested });
+  const typed = { type: evidenceType, file, gstin, attest: isAttested };
+  const { form, problems, check } = useFieldProblems(typed, problemsOf);
   const isRunning = phase.kind === "running";
 
   const run = async (
@@ -104,17 +105,11 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
     setGstin("");
     // The box is ticked for each file, as the person may share one file and not the next.
     setIsAttested(false);
-    setIsChecked(false);
     setFileInputKey((key) => key + 1);
   };
 
-  const focus = useFocusOnRefusal();
   const send = () => {
-    setIsChecked(true);
-    if (problems.length > 0 || evidenceType === null || file === null) {
-      focus.refused();
-      return;
-    }
+    if (!check() || evidenceType === null || file === null) return;
     const reference = evidenceType === GST_CERTIFICATE && gstin !== "" ? gstin : null;
     const request = {
       ticketKey: randomId(),
@@ -138,21 +133,30 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
     void run((context) => resumeEvidence(request, mediaId, context));
   };
 
-  const shown = (problem: FormProblem) =>
-    isChecked && problems.includes(problem) ? problem : null;
+  /** What ties a box to its message, after its hint when it has one. */
+  const wrong = (field: string, hintId?: string) => ({
+    "aria-invalid": problems[field] !== undefined,
+    "aria-describedby":
+      [hintId, problems[field] && `${id}-${field}-error`].filter(Boolean).join(" ") || undefined,
+  });
+  const messageOf = (field: string) => (
+    <FieldError id={`${id}-${field}-error`}>
+      {problems[field] && tp(locale, problems[field])}
+    </FieldError>
+  );
   return (
     <section aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>{tp(locale, "wp.upload.title")}</h3>
       <p>{tp(locale, "wp.upload.leaveWarning")}</p>
       <form
-        ref={focus.form}
+        ref={form}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           send();
         }}
       >
-        <fieldset aria-describedby={shown("type") === null ? undefined : `${id}-type-error`}>
+        <fieldset>
           <legend>{tp(locale, "wp.upload.typeLegend")}</legend>
           {attachableTypes(claim).map((type) => (
             <label key={type}>
@@ -161,15 +165,13 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
                 name={`${id}-type`}
                 value={type}
                 checked={evidenceType === type}
-                aria-invalid={shown("type") !== null}
+                {...wrong("type")}
                 onChange={() => setEvidenceType(type)}
               />
               {evidenceTypeText(type, locale)}
             </label>
           ))}
-          {shown("type") !== null && (
-            <span id={`${id}-type-error`}>{tp(locale, "wp.upload.typeRequired")}</span>
-          )}
+          {messageOf("type")}
         </fieldset>
         <p>
           <label htmlFor={`${id}-file`}>{tp(locale, "wp.upload.file")}</label>
@@ -186,17 +188,10 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
             id={`${id}-file`}
             type="file"
             accept={acceptedTypes(evidenceType ?? "").join(",")}
-            aria-describedby={describedBy(
-              `${id}-file-hint`,
-              `${id}-file-error`,
-              shown("file") !== null,
-            )}
-            aria-invalid={shown("file") !== null}
+            {...wrong("file", `${id}-file-hint`)}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
-          {shown("file") !== null && (
-            <span id={`${id}-file-error`}>{tp(locale, "wp.upload.fileRequired")}</span>
-          )}
+          {messageOf("file")}
         </p>
         {evidenceType === GST_CERTIFICATE && (
           <p>
@@ -208,17 +203,10 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
               maxLength={15}
               autoComplete="off"
               spellCheck={false}
-              aria-describedby={describedBy(
-                `${id}-gstin-hint`,
-                `${id}-gstin-error`,
-                shown("gstin") !== null,
-              )}
-              aria-invalid={shown("gstin") !== null}
+              {...wrong("gstin", `${id}-gstin-hint`)}
               onChange={(event) => setGstin(event.target.value.toUpperCase().replace(/\s/g, ""))}
             />
-            {shown("gstin") !== null && (
-              <span id={`${id}-gstin-error`}>{tp(locale, "wp.upload.gstinInvalid")}</span>
-            )}
+            {messageOf("gstin")}
           </p>
         )}
         <p id={`${id}-privacy`}>
@@ -230,19 +218,12 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
             <input
               type="checkbox"
               checked={isAttested}
-              aria-describedby={describedBy(
-                `${id}-privacy`,
-                `${id}-attest-error`,
-                shown("attest") !== null,
-              )}
-              aria-invalid={shown("attest") !== null}
+              {...wrong("attest", `${id}-privacy`)}
               onChange={(event) => setIsAttested(event.target.checked)}
             />
             {tp(locale, "wp.upload.attest")}
           </label>
-          {shown("attest") !== null && (
-            <span id={`${id}-attest-error`}>{tp(locale, "wp.upload.attestRequired")}</span>
-          )}
+          {messageOf("attest")}
         </p>
         <button type="submit" disabled={isRunning || !isOnline}>
           {tp(locale, "wp.upload.send")}
@@ -263,21 +244,16 @@ function mayBeAttached(end: UploadEnd): boolean {
   return (end.kind === "aborted" || end.kind === "problem") && end.mayBeAttached === true;
 }
 
-type FormProblem = "type" | "file" | "gstin" | "attest";
+type Typed = { type: string | null; file: File | null; gstin: string; attest: boolean };
 
-function formProblems(form: {
-  evidenceType: string | null;
-  file: File | null;
-  gstin: string;
-  isAttested: boolean;
-}): FormProblem[] {
-  const problems: FormProblem[] = [];
-  if (form.evidenceType === null) problems.push("type");
-  if (form.file === null) problems.push("file");
-  if (form.evidenceType === GST_CERTIFICATE && form.gstin !== "" && !GSTIN.test(form.gstin))
-    problems.push("gstin");
-  if (!form.isAttested) problems.push("attest");
-  return problems;
+function problemsOf({ type, file, gstin, attest }: Typed): FieldProblems<ProviderCopyKey> {
+  const isGstinWrong = type === GST_CERTIFICATE && gstin !== "" && !GSTIN.test(gstin);
+  return {
+    ...(type === null && { type: "wp.upload.typeRequired" }),
+    ...(file === null && { file: "wp.upload.fileRequired" }),
+    ...(isGstinWrong && { gstin: "wp.upload.gstinInvalid" }),
+    ...(!attest && { attest: "wp.upload.attestRequired" }),
+  };
 }
 
 const PROBLEM_KEYS: Readonly<Record<string, ProviderCopyKey>> = {

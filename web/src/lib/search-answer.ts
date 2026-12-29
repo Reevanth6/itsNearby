@@ -147,13 +147,8 @@ export function searchPageOf(body: unknown): SearchPage | null {
     return null;
   }
 
-  const results = answer.results as unknown[];
-  const cards = results.map(cardOf).filter((card) => card !== null);
-  if (cards.length < results.length) {
-    console.warn("Search results left out: unexpected shape", results.length - cards.length);
-    reportUnreadable("search");
-  }
-  if (results.length > 0 && cards.length === 0) return null;
+  const cards = cardsOf(answer.results as unknown[]);
+  if (cards === null) return null;
   return {
     placeFromQuery: (fieldsOf(query.interpretedLocation)?.name as string | undefined) ?? null,
     didYouMean: didYouMeanOf(query.didYouMean),
@@ -164,6 +159,19 @@ export function searchPageOf(body: unknown): SearchPage | null {
     nextCursor: answer.nextCursor as string | null,
     notices: (answer.notices as unknown[]).filter(isKnownNotice),
   };
+}
+
+/**
+ * The cards of an answer: one of another shape is left out and warned about. Null when every one
+ * was left out, so an answer that can't be read is never shown as "nothing here".
+ */
+export function cardsOf(results: readonly unknown[]): ResultCard[] | null {
+  const cards = results.map(cardOf).filter((card) => card !== null);
+  if (cards.length < results.length) {
+    console.warn("Search results left out: unexpected shape", results.length - cards.length);
+    reportUnreadable("search");
+  }
+  return results.length > 0 && cards.length === 0 ? null : cards;
 }
 
 /** The first field of the envelope that isn't as 03 §4.7 says, or null when all are. */

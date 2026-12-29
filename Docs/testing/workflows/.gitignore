@@ -1,0 +1,7 @@
+# What a run leaves behind and nobody should commit: kept sign-ins, page outlines for whoever writes a step,
+# the app's PNGs before they are turned into WebP, and the picture of where a script stopped.
+tools/.state/
+img/outlines/
+img/android/*.png
+img/desktop/failed-*.webp
+img/phone/failed-*.webp

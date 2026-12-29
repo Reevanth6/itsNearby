@@ -30,6 +30,9 @@ export function branchPath(businessId: string, branchId: string): string {
   return `${branchesPath(businessId)}/${encodeURIComponent(branchId)}`;
 }
 
+/** The branch page's location part, as the address's hash (ST-119 slice 5). */
+export const BRANCH_LOCATION_ID = "branch-location";
+
 /** SCR-WP-07, a branch's hours, holidays and special hours (slice d). */
 export function branchHoursPath(businessId: string, branchId: string): string {
   return `${branchPath(businessId, branchId)}/hours`;

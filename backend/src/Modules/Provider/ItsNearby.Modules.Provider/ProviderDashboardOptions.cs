@@ -80,33 +80,34 @@ public sealed class ProviderDashboardOptions
     }
 }
 
-/// <summary>API-40.12's choices (DEC-054 item 2, 01 §4.7).</summary>
+/// <summary>API-40.12's choices (DEC-072 item 1, 01 §4.7).</summary>
 public sealed class LiveStatusLimits
 {
     /// <summary>The schema's outer bound (<c>ck_live_exp</c>, 0032): no setting may pass it.</summary>
     public const int SchemaMaxHours = 24;
 
-    private static readonly int[] DefaultDurationsHours = [1, 2, 4];
+    private static readonly int[] DefaultDurationsHours = [1, 2, 4, 8, 12, 24];
 
-    private const int PreferredDefaultHours = 2;
+    private const int PreferredDefaultHours = 4;
 
     /// <summary>
     /// The durations a provider may choose. The binder adds configured items to a list's existing ones, so the
-    /// property starts empty and the defaults apply only when nothing is configured.
+    /// property starts empty and the defaults apply only when nothing is configured. The shipped settings name none:
+    /// a deployment's own list, merged into theirs item by item, would keep the rest of it.
     /// </summary>
     public List<int> DurationsHours { get; set; } = [];
 
     /// <summary>01 §4.7: no status lasts longer, "until closing" included.</summary>
-    public int MaxHours { get; set; } = 12;
+    public int MaxHours { get; set; } = SchemaMaxHours;
 
     /// <summary>
-    /// DEC-054 item 2: the duration a client preselects. Unset, it follows the durations: 2 h when they offer it,
+    /// The duration a client preselects. Unset, it follows the durations: 4 h when they offer it (DEC-072),
     /// else the first (<see cref="DefaultDuration"/>), so changing the list alone never fails the start.
     /// </summary>
     public int? DefaultHours { get; set; }
 
     /// <summary>
-    /// The preselected duration: <see cref="DefaultHours"/>, or 2 h when offered, or the first duration.
+    /// The preselected duration: <see cref="DefaultHours"/>, or 4 h when offered, or the first duration.
     /// </summary>
     public int DefaultDuration => DefaultHours ?? (Durations.Contains(PreferredDefaultHours) ? PreferredDefaultHours
         : Durations[0]);

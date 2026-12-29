@@ -261,6 +261,13 @@ of the load balancer's rotation (ST-084).
 **Search probe fallbacks (P3).** Radius probes ran out of time and fell back to a fixed radius (07 SR-7): results were
 still served, less well. A daily count; rising counts are a database load trend.
 
+## search-unread-queries
+
+**Search words not read (P3).** The code that reads a search's words threw, so the words were searched as plain keywords
+(07 SR-7): results were served, without the place, category or brand the person named. It is a bug: the API log has an
+error "Reading a search's words failed" with the exception's type and stack, never the words. Repeat it with a unit test of
+`QueryInterpreter`.
+
 ## search-best-effort-skipped
 
 **Search best-effort work skipped (P3).** History, zero-result counts, searched names or interpretation samples were

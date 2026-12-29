@@ -1,38 +1,20 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "@/lib/auth";
+import { closeDialogs, openDialogs, signedIn } from "@/test/consents";
+import { auth, GUEST, startAs, UNKNOWN } from "@/test/session-store";
 import { AccountNav } from "./AccountNav";
 
-const auth = vi.hoisted(() => ({
-  useSession: vi.fn<() => Session>(),
-  restoreSession: vi.fn(),
-  signOut: vi.fn(),
-}));
-vi.mock("@/lib/auth", () => auth);
+vi.mock("@/lib/auth", async () => (await import("@/test/session-store")).auth);
 
-const user = { id: "u1", phoneMasked: "+91******0001", displayName: null, preferredLocale: "en" };
-
-beforeEach(() => {
-  auth.restoreSession.mockResolvedValue(undefined);
-  auth.signOut.mockResolvedValue(undefined);
-  // jsdom has the element but not its modal behaviour: stand in for the browser's.
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-  };
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-    this.removeAttribute("open");
-  };
-});
-
+beforeEach(openDialogs);
 afterEach(() => {
   cleanup();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  closeDialogs();
 });
 
 describe("header account link (ST-013)", () => {
   it("shows nothing until the session is known, so a signed-in user sees no Sign in flash", () => {
-    auth.useSession.mockReturnValue({ status: "unknown", user: null });
+    startAs(UNKNOWN);
 
     const { container } = render(<AccountNav locale="en" returnTo="/en" />);
 
@@ -40,7 +22,7 @@ describe("header account link (ST-013)", () => {
   });
 
   it("offers a guest sign-in, coming back to this page", () => {
-    auth.useSession.mockReturnValue({ status: "guest", user: null });
+    startAs(GUEST);
 
     render(<AccountNav locale="kn" returnTo="/kn/search?q=plumber" />);
 
@@ -51,15 +33,15 @@ describe("header account link (ST-013)", () => {
   });
 
   it("restores a previous session when the page loads", () => {
-    auth.useSession.mockReturnValue({ status: "unknown", user: null });
+    startAs(UNKNOWN);
 
     render(<AccountNav locale="en" returnTo="/en" />);
 
     expect(auth.restoreSession).toHaveBeenCalledOnce();
   });
 
-  it("signs out a signed-in user", () => {
-    auth.useSession.mockReturnValue({ status: "signed-in", user });
+  it("signs out a signed-in user, and gives the keyboard to Sign in", () => {
+    startAs(signedIn("u1"));
     render(<AccountNav locale="en" returnTo="/en" />);
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
 
@@ -67,13 +49,15 @@ describe("header account link (ST-013)", () => {
 
     expect(auth.signOut).toHaveBeenCalledOnce();
     expect(auth.signOut).toHaveBeenCalledWith();
-    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    // The button that had the keyboard is gone (BUG-063).
+    expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveFocus();
   });
 });
 
 describe("Sign out of all devices (DEC-060 item 6)", () => {
   function openConfirm() {
-    auth.useSession.mockReturnValue({ status: "signed-in", user });
+    startAs(signedIn("u1"));
     render(<AccountNav locale="en" returnTo="/en" />);
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out of all devices" }));
@@ -104,7 +88,7 @@ describe("Sign out of all devices (DEC-060 item 6)", () => {
   });
 
   it("is offered in Kannada pages too", () => {
-    auth.useSession.mockReturnValue({ status: "signed-in", user });
+    startAs(signedIn("u1"));
 
     render(<AccountNav locale="kn" returnTo="/kn" />);
     fireEvent.click(screen.getByRole("button", { name: "ಖಾತೆ" }));
@@ -119,13 +103,22 @@ describe("the Account menu (ST-097d)", () => {
   const signOut = () => screen.queryByRole("button", { name: "Sign out" });
 
   beforeEach(() => {
-    auth.useSession.mockReturnValue({ status: "signed-in", user });
+    startAs(signedIn("u1"));
     render(
       <>
         <AccountNav locale="en" returnTo="/en" />
         <button>elsewhere</button>
       </>,
     );
+  });
+
+  it("says who is signed in, once opened, and not of the customer's site itself", () => {
+    expect(screen.getByText("Signed in as +91******0001")).not.toBeVisible();
+
+    fireEvent.click(account());
+
+    expect(screen.getByText("Signed in as +91******0001")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Back to customer site" })).toBeNull();
   });
 
   it("leads to the person's data (ST-115)", () => {

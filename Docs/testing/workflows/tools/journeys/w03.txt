@@ -1,0 +1,44 @@
+title: W-03 · Staff verify the claims
+file: W-03-staff-verify-claims
+who: Kavya, a moderator (mobile 99999 00031). An admin gave her the role and a one-time set-up code with the worker's `staff-role grant` and `staff-factor issue` commands.
+before: W-02: four claims are waiting (Sri Balaji Electricals, Meena Home Plumbing, City Bike Rentals, Green Nest PG).
+script: 03-staff-verify-claims.mjs
+about: The staff console from the outside in: as a visitor, as someone without the role, setting up the authenticator app, then the queue, and one claim each approved, sent back for more, refused and escalated.
+
+== Getting in
+w03-01-console-visitor | Open `/admin` without signing in. | The console's menu and its home tiles show. | UX-44
+w03-02-queue-visitor | Press "Claims". | "Sign in to review claims." |
+w03-03-queue-no-role | Sign in as someone who has no staff role and open Claims. | "You don't have the role for this. Ask a Platform Admin." | UX-44
+w03-04-queue-needs-code | After the role is given, open Claims again. | "Enter your authenticator code to continue." | UX-44
+w03-05-authenticator | Press "Enter your authenticator code". | "Confirm it's you": the 6-digit code, or "Set up an authenticator app" for new staff. | UX-12
+w03-06-setup-code | Press "Set up an authenticator app". | "Your set-up code" and your mobile number.
+w03-07-setup-whatsapp | Type the set-up code and the mobile number, press "Send WhatsApp code". | "Enter the WhatsApp code".
+w03-08-setup-scan | Type the WhatsApp code, press Continue. | A QR code and a key for the authenticator app (blurred in the picture), and a box for the first code from the app.
+
+== The queue
+w03-10-queue | Type the app's code, press "Finish set-up", open Claims. | Four numbers (On track, Due soon, Overdue, Not taken), the queues, two filters, and the cases with the oldest due first. | UX-51
+w03-11-queue-mine-empty | Choose "Taken by: Mine". | "No cases match." |
+w03-12-console-home | Press the logo. | The console's home: a tile for each list. |
+w03-13-account-menu | Press "Account". It is on every staff page, under the logo. | "Signed in as" and Kavya's number, masked; "Your data", "Back to customer site", "Sign out", "Sign out of all devices". |
+
+== Approving a claim
+w03-20-case | Open "Sri Balaji Electricals". | The case: queue, status, due date, the claim, the claimant (number masked), risk signals, evidence, history, "Take the case", "Escalate to a platform admin". | UX-08, UX-06
+w03-21-case-file-opened | Press "Open file" beside the trade licence. | The file opens on the page under a watermark with the staff member's id and the time. The capture browser can't draw a PDF, so the frame is blank here: on a real browser check that the document shows. | UX-45
+w03-22-case-taken | Press "Take case". | "Taken by: You", and the decision form: Approve, Reject, Ask for more information; reason; notes; evidence. | UX-45
+w03-23-decision-no-reason | Press "Record decision" without a reason. | "Choose a reason." in red under the box. |
+w03-24-decision-approve | Choose Approve, reason "Documents verified", write a note to the claimant, mark the evidence Accepted. | The form filled in. |
+w03-25-case-approved | Press "Record decision". | Status "Decided"; history ends "in review to approved"; "The decision was saved." | UX-07, UX-08
+
+== Asking for more
+w03-30-decision-ask | Open "Meena Home Plumbing", take it, choose "Ask for more information", reason "More evidence needed", and write what is needed. | The note to the claimant is now required. |
+w03-31-case-asked | Press "Record decision". | Status "Waiting on claimant". | UX-45
+
+== Refusing
+w03-40-decision-reject | Open "City Bike Rentals", take it, choose Reject, reason "Not enough evidence", and write the note. | The form filled in. |
+w03-41-case-rejected | Press "Record decision". | Status "Decided"; history ends "in review to rejected". | UX-08
+
+== Escalating
+w03-50-escalate-empty | Open "Green Nest PG" and press Escalate with nothing chosen. | "Choose a reason." and "Say why, in at least 10 characters.", each under its box. |
+w03-51-escalate-filled | Choose "Policy question" and write why. | The form filled in, and both messages gone. |
+w03-52-case-escalated | Press Escalate. | The case is in the "High risk" queue: "Only a Platform Admin takes and decides cases in this queue". |
+w03-53-queue-after | Press "Back to the queue". | One case left, in High risk. | UX-51

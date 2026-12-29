@@ -22,6 +22,16 @@ vi.mock("@/lib/auth", () => ({
   getSession: () => ({ status: "guest", user: null }),
   restoreSession: () => Promise.resolve(),
 }));
+// Typing words that name a place, which the box then offers to leave out (ST-119).
+vi.mock("@/lib/search-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/search-suggestions")>()),
+  fetchSuggestions: () =>
+    Promise.resolve({
+      suggestions: [],
+      didYouMean: null,
+      place: { text: "Whitefield", kind: "LOCALITY", id: "l-1", locale: "en" },
+    }),
+}));
 const visitor = vi.hoisted(() => ({ origin: null as Origin | null }));
 vi.mock("@/components/location/use-origin", () => ({
   useOrigin: () => ({
@@ -223,6 +233,35 @@ describe("a place the words name (SRCH-03.1, DEC-026 item 4)", () => {
 
     // Not the URL's area: the search goes once the visitor's own place is known.
     expect(query()).toBe("q=fan+near+whitefield&queryPlace=OFF");
+    expect(keptPoint()).toBeNull();
+    expect(api.asked).toHaveLength(1);
+  });
+});
+
+describe("a place named by the words being typed (SRCH-03.1, DEC-104)", () => {
+  async function typeAndSearchFromMyLocation(text: string) {
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: text } });
+    const instead = await screen.findByRole("button", { name: "Use my location instead" });
+    await act(async () => void fireEvent.click(instead));
+  }
+
+  it("is left out: the typed words are searched from the visitor's own place", async () => {
+    await open("q=fan", WORK);
+
+    await typeAndSearchFromMyLocation("wire in whitefield");
+
+    expect(query()).toBe("q=wire+in+whitefield&queryPlace=OFF");
+    expect(keptPoint()).toEqual(HOME);
+    expect(lastOrigin()).toEqual(HOME);
+  });
+
+  it("is left out before the visitor's own place is known; the search waits for it", async () => {
+    visitor.origin = null;
+    await open("q=fan&lat=12.963&lon=77.605");
+
+    await typeAndSearchFromMyLocation("wire in whitefield");
+
+    expect(query()).toBe("q=wire+in+whitefield&queryPlace=OFF");
     expect(keptPoint()).toBeNull();
     expect(api.asked).toHaveLength(1);
   });

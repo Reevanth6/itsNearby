@@ -29,7 +29,7 @@ void main() {
         'attributes': {
           'rental_min': 1,
           'rental_min_period': 'DAY',
-          'rental_deposit': '₹2,000',
+          'rental_deposit': '2000',
           'rental_driving_licence': true,
           'rental_id_proof': true,
         },
@@ -42,7 +42,8 @@ void main() {
     expect(find.text('Renting this'), findsOneWidget);
     expect(find.text('Shortest rental'), findsOneWidget);
     expect(find.text('1 day'), findsOneWidget);
-    expect(find.text('Paid to the shop, not through StepNear.'), findsOneWidget);
+    expect(find.text('₹2,000'), findsOneWidget);
+    expect(find.text('Paid to the shop, not through PeekNear.'), findsOneWidget);
     expect(find.text('Driving licence'), findsOneWidget);
     expect(find.text('ID proof (such as Aadhaar or passport)'), findsOneWidget);
     expect(find.text('Rented by'), findsOneWidget);
@@ -81,10 +82,29 @@ void main() {
     expect(find.text('Two people share it'), findsOneWidget);
     expect(find.text('Food'), findsOneWidget);
     expect(find.text('Shortest stay'), findsOneWidget);
-    expect(find.text('Paid to the PG, not through StepNear.'), findsOneWidget);
+    expect(find.text('Paid to the PG, not through PeekNear.'), findsOneWidget);
     expect(find.text('Run by'), findsOneWidget);
     expect(find.text('In Koramangala. Call for the address.'), findsOneWidget);
     expect(find.text('Directions'), findsNothing);
+  });
+
+  testWidgets('a service apartment is paid to its host, not to a PG (BUG-042)', (tester) async {
+    await openOfferPage(
+      tester,
+      offer: {
+        'kind': 'SERVICE',
+        'stock': null,
+        'price': fixedPrice(2500, changes: {'unit': 'day'}),
+        'availability': {'state': 'AVAILABLE_NOW'},
+        'stay': {
+          'included': ['WIFI'],
+        },
+        'attributes': {'rental_deposit': '₹5,000'},
+      },
+    );
+
+    expect(find.text('Paid to the host, not through PeekNear.'), findsOneWidget);
+    expect(find.textContaining('PG'), findsNothing);
   });
 
   testWidgets('a private PG without a known area says to call for its address', (tester) async {

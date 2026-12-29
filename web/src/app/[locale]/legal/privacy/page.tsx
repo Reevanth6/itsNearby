@@ -64,9 +64,13 @@ export default async function PrivacyPage({ params }: PageProps) {
         <li>
           A claim&apos;s evidence and messages, and our notes on it: 1 year after the claim is
           rejected, withdrawn or closed without a reply, 3 years after it is approved or the
-          verification is withdrawn, also when you close your account. A claim you never submit is
-          closed after 90 days, and both are deleted. That a claim was made, its dates and its
-          result stay.
+          verification is withdrawn, also when you close your account. If you withdraw a claim
+          before you submit it, or don&apos;t submit it within 90 days, both are deleted. That a
+          claim was made, its dates and its result stay.
+        </li>
+        <li>
+          A shop&apos;s earlier phone numbers, after it changes them: 90 days, to undo a change that
+          the owner didn&apos;t make. Longer only while our staff check it.
         </li>
         <li>
           A complaint&apos;s text and contact details: 1 year after the decision. The ticket number,

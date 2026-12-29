@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { FieldError } from "@/components/FieldError";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { checkDuplicates, type ClaimsOutcome, type DuplicateCandidate } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
+import type { FieldProblems } from "@/lib/field-problems";
 import { ClaimsRefusalLine } from "../claim/ClaimsRefusalLine";
 import { describedBy } from "../described-by";
 import { useProviderLocale } from "../ProviderLocale";
 import { useCallGuard } from "../use-call-guard";
-import { useFocusOnRefusal } from "../use-focus-on-refusal";
 import { useIsOnline } from "../useIsOnline";
 import { Candidates, TooManySearches } from "./Candidates";
 import type { ChosenBusiness } from "./Onboarding";
@@ -27,6 +29,16 @@ export function nationalPhone(text: string): string | null {
   return /^[1-9]\d{9}$/.test(digits) ? digits : null;
 }
 
+/** What is wrong with the name and the phone, as codes the page says in words. */
+function problemsOf(form: FindForm): FieldProblems<"short" | "long" | "invalid"> {
+  const { length } = form.name.trim();
+  return {
+    ...(length < NAME_MIN && { name: "short" }),
+    ...(length > NAME_MAX && { name: "long" }),
+    ...(form.phone.trim() !== "" && nationalPhone(form.phone) === null && { phone: "invalid" }),
+  };
+}
+
 type Props = {
   form: FindForm;
   onChange: (next: FindForm) => void;
@@ -39,7 +51,6 @@ export function FindStep({ form, onChange, onClaim, onCreate }: Props) {
   const { locale } = useProviderLocale();
   const isOnline = useIsOnline();
   const id = useId();
-  const [isChecked, setIsChecked] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [answer, setAnswer] = useState<ClaimsOutcome<DuplicateCandidate[]> | null>(null);
   const result = useRef<HTMLDivElement>(null);
@@ -56,24 +67,17 @@ export function FindStep({ form, onChange, onClaim, onCreate }: Props) {
     if (answer?.status === "found") result.current?.focus();
   }, [answer]);
 
-  const name = form.name.trim();
-  const nameProblem = name.length < NAME_MIN ? "short" : name.length > NAME_MAX ? "long" : null;
-  const phone = form.phone.trim() === "" ? null : nationalPhone(form.phone);
-  const isPhoneWrong = form.phone.trim() !== "" && phone === null;
-
-  const focus = useFocusOnRefusal();
+  const fields = useFieldProblems(form, problemsOf);
+  const isNameWrong = fields.problems.name !== undefined;
+  const isPhoneWrong = fields.problems.phone !== undefined;
   const guard = useCallGuard();
   const search = async () => {
-    setIsChecked(true);
-    if (nameProblem !== null || isPhoneWrong) {
-      focus.refused();
-      return;
-    }
-    if (isRunning.current) return;
+    if (!fields.check() || isRunning.current) return;
     isRunning.current = true;
     setIsSending(true);
     setAnswer(null);
-    const outcome = await checkDuplicates(name, phone, guard());
+    const phone = form.phone.trim() === "" ? null : nationalPhone(form.phone);
+    const outcome = await checkDuplicates(form.name.trim(), phone, guard());
     isRunning.current = false;
     if (!isMounted.current) return;
     setIsSending(false);
@@ -82,7 +86,7 @@ export function FindStep({ form, onChange, onClaim, onCreate }: Props) {
 
   return (
     <form
-      ref={focus.form}
+      ref={fields.form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -98,20 +102,16 @@ export function FindStep({ form, onChange, onClaim, onCreate }: Props) {
           maxLength={NAME_MAX}
           dir="auto"
           autoComplete="organization"
-          aria-invalid={isChecked && nameProblem !== null}
-          aria-describedby={describedBy(
-            `${id}-name-hint`,
-            `${id}-name-error`,
-            isChecked && nameProblem !== null,
-          )}
+          aria-invalid={isNameWrong}
+          aria-describedby={describedBy(`${id}-name-hint`, `${id}-name-error`, isNameWrong)}
           onChange={(event) => onChange({ ...form, name: event.target.value })}
         />
-        {isChecked && nameProblem !== null && (
-          <span id={`${id}-name-error`}>
-            {nameProblem === "short"
+        {isNameWrong && (
+          <FieldError id={`${id}-name-error`}>
+            {fields.problems.name === "short"
               ? tp(locale, "wp.error.tooShort", { min: NAME_MIN })
               : tp(locale, "wp.error.tooLong", { max: NAME_MAX })}
-          </span>
+          </FieldError>
         )}
       </p>
       <p>
@@ -123,16 +123,12 @@ export function FindStep({ form, onChange, onClaim, onCreate }: Props) {
           inputMode="tel"
           autoComplete="off"
           value={form.phone}
-          aria-invalid={isChecked && isPhoneWrong}
-          aria-describedby={describedBy(
-            `${id}-phone-hint`,
-            `${id}-phone-error`,
-            isChecked && isPhoneWrong,
-          )}
+          aria-invalid={isPhoneWrong}
+          aria-describedby={describedBy(`${id}-phone-hint`, `${id}-phone-error`, isPhoneWrong)}
           onChange={(event) => onChange({ ...form, phone: event.target.value })}
         />
-        {isChecked && isPhoneWrong && (
-          <span id={`${id}-phone-error`}>{tp(locale, "wp.onb.find.phoneInvalid")}</span>
+        {isPhoneWrong && (
+          <FieldError id={`${id}-phone-error`}>{tp(locale, "wp.onb.find.phoneInvalid")}</FieldError>
         )}
       </p>
       {!isOnline && <p>{tp(locale, "wp.common.offline")}</p>}

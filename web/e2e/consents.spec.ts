@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { BRANCH_ID, BUSINESS_ID, pastTheWidth, signedInAs } from "./catalog-kit";
-import { ScriptedApi, signedIn } from "./scripted-api";
+import { ScriptedApi, signedIn, untilCallCounted } from "./scripted-api";
 import { expect, test, type Page } from "./watched";
 import { summaryItem } from "../src/components/admin/verification/fixtures";
 
@@ -118,7 +118,7 @@ test("a customer who is signed in accepts them to call, with no new code", async
   await expect.poll(() => api.callsTo("GET", `/v1/branches/${shopId}`).length).toBe(1);
 
   await page.getByRole("link", { name: "Sign in to call Sharma Hardware" }).click();
-  await accept(page);
+  await untilCallCounted(page, () => accept(page));
 
   const call = page.getByRole("link", { name: "Call Sharma Hardware" });
   await expect(call).toHaveAttribute("href", `tel:${PHONE}`);
@@ -133,7 +133,10 @@ test("axe finds nothing on the question, which fits 320 px", async ({ context })
   await page.goto(`${OVERVIEW}/branches/${BRANCH_ID}/hours`);
   await expect(sheet(page)).toBeVisible();
   await sheet(page).getByRole("button", { name: "Continue" }).click();
-  await expect(sheet(page).getByRole("alert")).toBeVisible();
+  const terms = sheet(page).getByRole("checkbox", { name: /Terms of Use/ });
+  await expect(terms).toBeFocused();
+  await expect(terms).toHaveAccessibleDescription(/^Accept the Terms of Use/);
+  await expect(sheet(page).getByText(/^Accept the Terms of Use/)).toBeVisible();
 
   expect(await pastTheWidth(page)).toEqual([]);
   for (const colorScheme of ["light", "dark"] as const) {

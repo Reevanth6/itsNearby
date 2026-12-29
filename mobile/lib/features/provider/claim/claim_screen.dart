@@ -279,7 +279,10 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(strings.mpClaimWithdrawTitle(claim.businessName)),
-        content: Text(strings.mpClaimWithdrawBody),
+        // DEC-100: one never submitted loses its files and note, which can't be undone.
+        content: Text(
+          claim.status == 'DRAFT' ? strings.mpClaimWithdrawDraftBody : strings.mpClaimWithdrawBody,
+        ),
         actions: [
           TextButton(
             autofocus: true,

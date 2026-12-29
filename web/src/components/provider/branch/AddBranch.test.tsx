@@ -54,13 +54,18 @@ vi.mock("@/lib/shop-fix", async (importOriginal) => ({
 }));
 // The customer site's search has its own tests; here it is a choice of one locality.
 vi.mock("@/components/location/LocalitySearch", () => ({
-  LocalitySearch: (props: { errorId?: string; onChoose: (choice: unknown) => void }) => (
+  LocalitySearch: (props: { problem?: string; onChoose: (choice: unknown) => void }) => (
     <>
       <input
         aria-label="Locality search"
-        aria-invalid={props.errorId === undefined ? undefined : true}
-        aria-describedby={props.errorId}
+        aria-invalid={props.problem === undefined ? undefined : true}
+        aria-describedby={props.problem === undefined ? undefined : "locality-error"}
       />
+      {props.problem !== undefined && (
+        <span id="locality-error" className="field-error">
+          {props.problem}
+        </span>
+      )}
       <button
         type="button"
         onClick={() =>
@@ -283,10 +288,10 @@ describe("AddBranch", () => {
     await click("Find this address");
     expect(screen.getByLabelText("Branch name")).toHaveFocus();
     expect(screen.getByText("Use 2 to 120 characters.")).toBeVisible();
-    expect(screen.getByText("Enter this.")).toBeVisible();
+    expect(screen.getByText("Enter the shop number, building and street.")).toBeVisible();
     expect(screen.getByLabelText("Locality search")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Locality search")).toHaveAccessibleDescription(
-      "Choose the locality.",
+      "Type your area, then choose it from the list.",
     );
     gps.takeShopFix.mockResolvedValue(fixed(5));
     await click("I'm at my shop now – use my location");
@@ -374,6 +379,13 @@ describe("AddBranch", () => {
     fireEvent.click(screen.getByLabelText("Service at the customer's place"));
     await click("Add branch");
     expect(api.createBranch).not.toHaveBeenCalled();
+    const home = screen.getByLabelText("House or flat number, building and street");
+    expect(home).toHaveAccessibleDescription(
+      "Enter the house or flat number, building and street.",
+    );
+    fireEvent.click(screen.getByLabelText("Shop – customers visit"));
+    expect(screen.getByText("Enter the shop number, building and street.")).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Service at the customer's place"));
     type("Branch name", "Ravi Plumbing");
     type("House or flat number, building and street", "2nd Cross");
     type("Pincode", "560034");

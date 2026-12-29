@@ -111,6 +111,16 @@ environment** (security scan, 2026-12-26)
 - Docs-only commits (`Docs/`, `ReqSec/`, `Skill/`, `*.md`) skip it. The full report is in `.git/architect-review.md`.
 - The review is read-only and does not run tests, so run the coverage gate (§3) yourself before committing.
 
+**The Android app on this Windows machine** (2026-12-28)
+- Android Studio, the SDK (`%LOCALAPPDATA%\Android\Sdk`) and the emulator `Medium_Phone_API_37.0` are installed.
+- Build with `flutter build apk -P kotlin.incremental=false` (the same for `flutter run`). The project is on D: and the pub
+  cache on C:, and Kotlin's incremental cache fails across drives: "this and base files have different roots".
+- Flutter 3.50.1 can't install an NDK here: its `ndk;<version>` isn't understood by command-line tools 24. Install it
+  by hand: `sdkmanager --install "ndk/<version>"`.
+- The emulator's GPS gives no fix. Feed one: `adb shell appops set com.android.shell android:mock_location allow`, then
+  `adb shell cmd location providers` with `add-test-provider`, `set-test-provider-enabled` and
+  `set-test-provider-location` for `fused`, `network` and `gps`. Its camera never finishes a shot.
+
 ## 2. Database and migrations
 
 **The migrator remembers file names, not contents** (2026-12-04)
@@ -249,6 +259,29 @@ A lower number means the API didn't apply the newest files; check that it found 
   change one table in use per migration file.
 
 ## 3. Testing and coverage
+
+**The workflow pages have pictures to keep true** (owner, 2026-12-27)
+- `Docs/testing/workflows/` shows every workflow step by step with a picture of each screen. A change to a workflow, a
+  screen or its words changes a script's step, its pictures and its line of text there, in the same PR (Definition of
+  Done). `Docs/testing/workflows/tools/README.md` says how; `build-pages.mjs --check` fails when they disagree.
+- The scripts create accounts, suspend a business and delete an account. Run them only on their own stack
+  (`tools/stack/compose.yml`: database on 55432, storage on 9100, API on 5190, web on 3210), never on the shared one.
+- When another session's walkthrough holds the ports, run a second one beside it: copies of `stack/compose.yml`, `env.sh` and
+  `cors.xml` with another project name and other ports, `WALK_SITE` and `WALK_API` for the scripts, and
+  `--dart-define=WALK_API=…` for the app (2026-12-28).
+- A guest's page is kept for 5 minutes (DEC-041): a script that changes a shop and then pictures it as a guest waits,
+  or signs in. Staff codes: one use a code, one code every 30 seconds, and the staff session ends after 30 idle minutes.
+
+**The clients are tested with answers the API really gives** (BUG-047, BUG-066, 2026-12-28)
+- `backend/tests/fixtures/public-branch-answers.json` holds what `GET /v1/branches/{id}` answers a guest for three seeded
+  shops. `RecordedBranchAnswerTests` compares it with the API; the app's `recorded_branch_test.dart` and the web's
+  `recorded-branch.test.ts` read it. Never write it by hand: when the answer changes, the backend test prints the new one, which
+  takes the old one's place in the file. Its times don't move, as the test's clock stands still (`ProfileSeed.Now`). It records
+  the seed's made-up shops, as a guest reads them, and never a real one.
+- The same two client tests hold the clients' own made-up shop (`branchAnswer`, `storefront`) to the recording's fields and words.
+- A phone keeps an old version of the app for months, so a status word the app doesn't know is reported and never takes the page
+  away (`_knownWord` in `public_branch_reader.dart`). `locationType` stays strict: what may be shown of an address rests on it (LOC-05).
+- A widget test draws no icon and misses none: `icon_font_test.dart` reads the bundle's `FontManifest.json` (BUG-048).
 
 **Both sides of a branch must be hit in one test project** (ST-040, 2026-12-13). `coverage.ps1` merges each
 project's Cobertura with ReportGenerator, and coverlet's Cobertura says only what share of a line's branches ran, not
@@ -676,6 +709,32 @@ scan, 2026-12-26)
   `RecordingTimeProvider` (no real waiting) and its log with `RecordingLogger`, as `WorkerOutageTests` does. The older
   `ErrorCountingLogger` copies in three worker suites can move to `RecordingLogger` when those tests next change (CS-15).
 
+**A search never fails because its words can't be read** (ST-119, 07 SR-7, 2026-12-28)
+- `QueryReader` answers an exception of `QueryInterpreter` with the plain words, so a bug there no longer shows as a 500:
+  look for `search_interpretation_failures_total` or "Reading a search's words failed" in the API log. The log holds the
+  exception's type and stack, not its message, which may repeat what the person typed.
+
+**A draft's phones and address are compared for staff only** (ST-119 slice 3, PROV-01.1, 2026-12-28)
+- `DuplicateQuery.DraftId` makes `DuplicateFinder` compare a draft's own public phones and addresses too. Only
+  `LinkCandidates` sets it, for the staff case page. Never set it for an answer to the claimant: it would tell them which
+  address is listed (security S-3 of ST-050).
+- pg_trgm's threshold is set for the whole transaction. `AddressMatches` lowers it to 0.4, so `DuplicateFinder` sets its
+  own 0.6 after calling it. A new query that uses `%` in the same transaction must set the one it needs.
+
+**The home's "Nearby" is a search** (ST-119 slice 4a, API-20.5, 2026-12-28)
+- `GET /v1/discovery/home` runs `SearchService` with `SearchQuery.IsNearby`: no words, no category, verified businesses only, the
+  radius of `Search:Nearby` as if a person had chosen it, so it never widens. `IsNearby` is set by `ReadNearby` alone; the search's
+  own endpoint has no parameter for it and still asks for words or a category.
+- It passes no contact viewer, so a card never holds a phone number, and `contactAccess` says "sign in" to everyone: a client must
+  not show that field on the home.
+- Every opening of the home is now one search in the database. If searches queue up, look at this one first (`Search:Nearby`).
+- The more of the listings are verified, the more it costs. Measured by hand on 5 lakh synthetic listings on the
+  laptop (2026-12-29, 200 requests, one at a time and then five at once): p95 206 and 350 ms with 30 % of them verified, 33 and
+  67 ms with 110 verified shops, 18 and 40 ms with none; a search of only a place, beside it, 79 to 88 and 155 to 197 ms. CI
+  measures 40,000 listings on each change of the search (`perf/k6/discovery-home.js`). Its radius is fixed, so it never probes and
+  has no fallback to count.
+- A browser test that lists every request of the home sees `/v1/discovery/home` too, once the visitor's place is known.
+
 **The search indexer** (ST-030, 07 SD-1..7, DEC-018)
 - The consumer `search-indexer` runs on the `search-index` queue (4 runners per worker). For an event, every
   document source that lists the event's type names the documents it changes (of any kind); the writer rewrites
@@ -693,7 +752,7 @@ scan, 2026-12-26)
   events can change more (a business with many offers, ST-060) returns none for that event and queues
   batched jobs instead, as `CategoryReindexJob` does, and the OFFER source (ST-060 slice 3) does through
   `search.reindex-branch-offers`. The BRANCH source's widest event, `ProviderVerified`, changes
-  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 50) must stay under
+  every public branch of a business, so `ShopLocation:MaxBranchesPerBusiness` (the API's, 5) must stay under
   `Search:Indexing:MaxDocumentsPerEvent` (the worker's, 200; architect, ST-051 design §20).
   `SearchIndexingRegistrationTests` reads both shipped appsettings and fails if it doesn't. Raising the first past
   the second needs ST-060's batched job (paging by `id`, one transaction per batch) first.
@@ -841,14 +900,14 @@ scan, 2026-12-26)
   mark (`restoreEntryState`; seen in a browser, `e2e/results-place.spec.ts` and `e2e/results.spec.ts`). On any
   other entry, after `router.refresh()`, a server action or a Next.js navigation to the same URL, the mark stays
   lost. So write the URL
-  and the kept point only through `results-history.ts`, also to remove a point on purpose (LOC-01.8's clearing), or
-  the page puts it back; and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
+  and the kept point only through `results-history.ts`, or the page puts it back; at a sign-out `forgetKeptPoints` (`search-arrival.ts`) makes the
+  tab's kept points unreadable and tells it (LOC-01.8, DEC-101); and never put `ownPoint` into a URL, only `urlPoint` (`location.ts`). jsdom has no Next.js
   router, so a unit test can only imitate Next.js's write.
 - Every page under `[locale]` loads `results-history.ts` (`HistoryWatch` in the layout), so it hears Back or Forward
   to a results entry from any page and keeps the point and the mark the browser gave it until the site shows
-  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. Keep `HistoryWatch` in
-  the layout, and let LOC-01.8's clearing, when built, forget that entry (`cameBackTo`) and the hook's agreed entry
-  too (ST-035, 2026-12-11). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
+  another URL: after a reload elsewhere, Next.js drops both before the results page mounts. It asks the browser whether
+  the entry was left, as `usePathname` in a late part of a page can still say the page before (BUG-072). Keep `HistoryWatch` in
+  the layout, as a sign-out must forget that entry (`cameBackTo`) too (LOC-01.8). `HistoryWatch` reads `useSearchParams`, so it has a `Suspense` boundary of its own:
   without it `next build` fails for the pages rendered ahead of time (ARC-07.1).
 - In a browser journey, press Back only once the reloaded page is hydrated (wait for something only the browser can
   show, such as the stored place on the chip): before that Next.js doesn't listen for Back, and the URL changes
@@ -884,6 +943,10 @@ scan, 2026-12-26)
   scripts that no longer exist: nothing on it responds, and most browser tests fail on pages nobody changed.
 - Playwright reuses a server already on port 3100 when run locally, so check that none is left, delete `web/.next`
   and build again.
+- When other work on the same computer runs browser tests too, give your run its own ports:
+  `E2E_PORT=3190 E2E_STUB_API_PORT=5990 pnpm e2e`. It then starts its own servers, and fails if a port is taken. On
+  the shared port a run tests the other folder's build, and loses its server when that run ends (ST-119 slice 6,
+  2026-12-28: 35 failures, none of them the change's). The addresses are in `web/e2e/addresses.ts`.
 
 **The launch catalog's conventions** (ST-023, DEC-012)
 - Ids are `0193b000-0000-7000-8000-<number, 12 digits>`. A number is the 08 §3 section × 1000 + a running number
@@ -925,7 +988,23 @@ scan, 2026-12-26)
   tabs, or turns within the tab where there is none (iOS before 15.4) or it is refused (storage denied). It can't be nested:
   a call inside waits for itself.
 - With storage full or blocked the note lives in the page only: after a reload the browser is a guest, but the cookie stays.
-- The consoles don't show the notice, but their page load finishes the sign-out as any other.
+- The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
+
+**The account menu is one component in three headers** (BUG-063, 2026-12-28)
+- `AccountMenu.tsx` is the menu. `AccountNav` puts it in the customer's header; `ConsoleAccount` in the consoles', with "Back to
+  customer site" in it. An owner's header ends in `HeaderEnd` (`ProviderParts.tsx`); the staff's is in `StaffMenu`. A console page that
+  draws its own frame needs one of the two: `e2e/console-account.spec.ts` opens every `page.tsx` there is and looks for "Account".
+- `signOut()` makes the person a guest at once, before the API is asked, so the menu, and in the consoles the whole page, is gone
+  while the call runs. `AccountMenu` does it in `flushSync` and then gives the keyboard to the first link to `/signin?`: a guest's
+  page or header must have one.
+- A page that holds typed text hands `askFirst` to the header (`useGuardedLeave().ask` in `ProviderShell`). "Your data" and
+  "Back to customer site" need no guard of ours: they are in the other root layout, so the browser loads a page and `beforeunload` asks.
+- In the staff's console the choices lie in the page (`staysOpen`), as over the links they half cover one. Such a menu must not
+  close when the focus leaves it: the page would move between the press and the release, and the click land on nothing.
+- `StaffPages` begins the staff's pages anew when a person signs out, as `ProviderLocaleProvider` does for owners. State that must
+  outlive a sign-out can't live under it.
+- Tests: `src/test/session-store.ts` is a session that changes while the page is open. A fixed `useSession` can't show what a
+  sign-out leaves behind.
 
 **Web builds need `NEXT_PUBLIC_API_BASE_URL`** (ST-013)
 - Without it the browser calls `http://localhost:5080`. Every build outside local development must set it (ST-084).
@@ -957,6 +1036,8 @@ scan, 2026-12-26)
 - `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-043's Call
   and Directions await it and go on only when it is true. For a `ConsentsMissingSession` it opens the consent step
   alone (`SignInScreen(isConsentsOnly: true)`); leaving it unfinished signs that session out, as in sign-in.
+  What goes on after it needs a `context` and `ref` that outlive the sign-in: the results read their list again then, so
+  a card's action runs in `CardContactRunner`, over the list (BUG-047, 2026-12-28).
 - Since ST-043 a signed-in user is `SignedInSession` or `ConsentsMissingSession` (ID-02.0, DEC-006): the second is a
   session whose required consents the API says are missing, found at start (`GET /v1/me/consents` after the
   refresh) or from any signed-in call's 403 `consent_required`. It shows the guest view (Sign in, no account
@@ -1031,6 +1112,9 @@ Remove a story's section once its items are done.
   device's id (`itsnearby.reportDeviceId`) and key (`GuestKeys.ReportKeysOf`) are used for nothing else. Don't reuse the ones of
   sign-in or grievances: a report could then be joined to a person's phone number.
 - **Staff routes about a business check `IBusinessParties`,** in the list, the count and the case itself (J10).
+- **Three people's open "suspicious or fraud" reports lower a shop or an item in the search** (ST-119, DEC-104), until staff
+  decide or 24 hours pass. The search asks `ISeriousReports` at each ranking, so nothing is stored on a document and nothing
+  is indexed again. Never add the fact to an answer, a log of the owner's or an event: only staff may know it.
 - **The room for the fixed call bar is on `main`,** not on the profile, as the report link comes after it (`profile.css`). Whatever
   is added last on those pages is checked against the bar by `offer-page.spec.ts` and `profile-offers.spec.ts`.
 - **On Android each purpose has its own device id** (`SecureDeviceId`, a key each): `itsnearby.deviceId` for signing in,
@@ -1130,16 +1214,50 @@ Remove a story's section once its items are done.
 - Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
   Android's service before its launch.
 
-### ST-097 the StepNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
+### ST-097 the PeekNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
 
 - **A new staff page goes in `components/admin/staff-pages.ts`**, once for the menu and the console's home; a test fails
   for one without a page. Its cards come from its shape, as an owner's page does: a `section`, `form` or `dl` directly in
   `main`. The menu shows to everyone, guests too: the API decides who may do what.
-- **An owner's page gets its cards from its shape:** each `section` or `form` directly in `main.provider` is a card, a
-  field is a `<p>` with a `label[for]`, a hint `span` and the box, and the one main button has the class `primary` (a
-  submit button is amber by itself). No class is needed for the rest.
+- **An owner's page gets its cards from its shape:** each `section` or `form` directly in `main.provider` is a card, and
+  the one main button has the class `primary` (a submit button is amber by itself).
+- **A field of a new form is a `div.field`** (BUG-049, 2026-12-28): the label, the box, then a hint (`p.muted`) and the
+  problem, one under the other, every box as wide as the others and never wider than a phone. The older shapes (a `<p>`
+  with a `label[for]`, a label around its box) have rules of their own; there the hint still stands between the name and the
+  box: Find your business, the claim's texts and files, the product form, the report. A bare `<label>` beside an `<input>`
+  has no rule: the label sits on the box's line. `web/e2e/form-layout.spec.ts` measures ten forms at both widths and at
+  320 px, their buttons too; add a new form there. The boxes fill the grid by themselves: a `width: 100%` on them hides
+  that the column must be `minmax(0, 1fr)`, or a select's longest option widens the page.
+- **A form's messages are `useFieldProblems`, `FormField` and `FieldError`** (`web/src/components`; BUG-050, 2026-12-29).
+  The form gives its values and one pure function from them to `{field: message}`; `check()` on a press answers whether
+  to send, and `refuseUnseen()` takes what that function can't see in the values: what the API said (a phone number in a
+  name), or a half-typed date, whose value is empty. After a refused press a message shows only for the fields that
+  press refused: it says what is wrong now and goes when the field is right, an unseen one when the field is edited. A
+  field that turns wrong later stays quiet until the next press.
+  - The focus goes to the first `aria-invalid` field, so a message needs no `role="alert"`; when the focus was there
+    already (Enter in the box) `useFocusOnRefusal` reads the message out. `isAlert` is for a message that comes
+    without the focus: the API's answer about a code or a number, the filters' price.
+  - Each radio of a group names the group's message in its own `aria-describedby`, and the `fieldset` doesn't: Chromium
+    gives a radio no description from its fieldset. The browser test finds a control that is marked wrong and names nothing.
+  - A box that lists the problems (`.error-summary`) is a named `role="group"` that takes the focus, never an alert: it gets
+    shorter as the fields are put right, and an alert would be read out again over the typing.
+  - A wrong box's edge is red through `--edge`, the colour every box draws its edge in: `border-color` lost to
+    `.signin input`, a later rule of the same weight.
+  - In a test, `fieldErrors()` (`@/test/field-errors`) is every message on the page. A new form goes into
+    `web/e2e/form-errors.spec.ts` as well as `form-layout.spec.ts`.
+  - The staff's report of searches answers a wrong pair of dates where its table would be, not at the dates.
+- **A `fieldset` without a class is a group's box** in an owner's, a staff's and the complaint form. One with a class gets
+  nothing from that rule and brings its whole look (`.hours-day`, `.availability`, `.offer-group`).
 - **The overview shows one branch's day** (`provider/today`): its live status, by the same `StatusPanel` as the status
   page, and its first five products. A catalog editor gets no status, as they may not read a schedule (S-77).
+- **A shared link's picture is `web/public/brand/share-card.png`**, 1200 x 630, drawn from the wordmark in `BrandLogo.tsx`, `pin.svg` and
+  Inter by `Docs/marketing/brand/render-icons.cjs`, with the app's logo files: run it when the name changes (DEC-103). A new name's
+  wordmark is new paths in `BrandLogo.tsx`, in Poppins Bold at 116 units with letters 3 units closer; the sizes follow `WORDMARK_BOX`. Pages give it with `shareMetadata`; a page with an `openGraph` of its own
+  replaces the layout's whole. A new file in `public/` goes into `FILES` in `security-headers.ts`.
+- **A session that ends takes the area with it (LOC-01.8, DEC-101), on the web.** `forget` in `auth.ts` runs for a sign-out here or in
+  another tab and for a session ended from elsewhere, before the pages hear of it. It doesn't run again while a sign-out waits for
+  the API: an area that is there by then is the next person's. History entries can't be changed until someone goes back to them, so
+  each kept point says after how many of the tab's sign-outs it was kept (`itsnearby.signOuts`), and an older one isn't read.
 - **`SignInLink` opens sign-in over the page** (`components/signin`); use it on customer pages in place of a link to
   `/signin`. The consoles have no sheet, so there it is the plain link. Once signed in, the page **loads again**
   (`loadPage`): contacts, search and the header then start from the session, with the consents recorded.
@@ -1181,7 +1299,7 @@ Remove a story's section once its items are done.
 - **`inter-rupee.woff2` holds one sign.** Inter keeps ₹ in an 85 kB file that every page with a price would load. Another
   sign outside `inter-latin.woff2` falls back to the system's font.
 
-### ST-097 the StepNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
+### ST-097 the PeekNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
 
 - **The look is in `mobile/lib/core/look/`.** Colours outside the theme come from `BrandColors.of(context)`; a state or a
   mark of trust is a `StateLabel`, never a `Chip`, which looks like a button now.
@@ -1387,7 +1505,7 @@ Remove a story's section once its items are done.
     English text in the Kannada table.
   - **Android backup** (security S-10): `res/xml/data_extraction_rules.xml` and `backup_rules.xml` exclude
     `FlutterSecureStorage.xml` and `FlutterSecureKeyStorage.xml` (flutter_secure_storage 11's two files). A new
-    store in another file needs its own line. This machine has no Android SDK; CI's `flutter build apk` checks them.
+    store in another file needs its own line. CI's `flutter build apk` checks them.
   - **Widget tests of Today:** intl puts a narrow no-break space (U+202F) before AM and PM; a `Semantics(label:)`
     without `container: true` joins the text of the rows after it into its label; `scrollUntilVisible` may scroll
     another list, so use `ensureVisible` or `dragUntilVisible` on the `ListView`.
@@ -1528,8 +1646,8 @@ Remove a story's section once its items are done.
     PDF's embedded images (not in R0, DEC-063). Removing a file is m3c (below). A screen left mid-upload loses the file's key, so the
     same pick again spends one more of the day's 20 uploads.
   - **CI builds Android with JDK 21** (`ci.yml`, both mobile jobs): AGP 9's release lint calls Java 21 APIs and
-    crashed on `image_picker_android` under 17. The app's bytecode stays at 17. The Windows workstation has no
-    Android SDK (`flutter doctor`), so an APK is built only on CI: a plugin with Android code is proven there.
+    crashed on `image_picker_android` under 17. The app's bytecode stays at 17. The Windows workstation has
+    the Android SDK since 2026-12-28 (section 1).
   - **An account change closes the claim screen** (security S-18, S-22, S-23; m3c): `ClaimScreen` listens to
     `providerAccountProvider` and pops to Today; the form's dispose cancels the run and forgets the kept copy.
     `AddEvidence` still binds the account when it starts, for the chain's guard. A PDF goes with
@@ -1953,8 +2071,8 @@ Remove a story's section once its items are done.
     `claims-api.ts` requires one (S-48); a component gets it from `useCallGuard()`, which aborts on unmount.
   - **API-60.1's key is made once per picked file** (`UploadRequest.ticketKey`), so a retry after a lost answer
     reuses it; only an expired ticket or a 403 asks with a new one (S-51).
-  - **A refused send focuses the form's first `aria-invalid` field** (`use-focus-on-refusal.ts`, U51); a new form
-    marks its fields with `aria-invalid` and puts the error in the field's description (`described-by.ts`).
+  - **A refused send focuses the form's first `aria-invalid` field** (`components/use-focus-on-refusal.ts`, U51); a new
+    form gets it from `useFieldProblems` (BUG-050, under ST-097 above).
   - **A name someone typed, inside our copy, goes through `namedLine`** (`named-line.tsx`): a `<bdi>`, `lang="kn"`
     for Kannada script (U57). The copy key must have a `{business}` slot.
   - **The upload is an XHR PUT, not `fetch`**, for progress. It can't refuse a redirect, so `connect-src` stops a
@@ -2126,8 +2244,8 @@ Remove a story's section once its items are done.
   publish it. `OwnerDataScrubTests` searches every table outside Identity for the number, but not for other values.
 - **A new business or branch role ends in `StaffRolesOfOwnerlessBusiness` too** (DEC-052 item 7): ST-102 adds the roles people
   can really be given.
-- **`branch_contact_changes` can be emptied, never changed** (0072): `previous_phones` to `'{}'`, only for a business
-  without an owner or an archived one. Its readers must take an empty list.
+- **`branch_contact_changes` can be emptied, never changed** (0072, 0082): `previous_phones` to `'{}'`, for a business
+  without an owner, for an archived one, and 30 days after the change. Its readers must take an empty list.
 - **A consumer of `AccountClosed` that locks a business takes the business first**, `ClaimantDeletion` the claimant first; so
   they are two consumers, and `OwnerlessBusinesses` reads the row without a lock before it takes it.
 - **A shop without an owner stays public without a phone**; the publish checklist applies again only to a new publish.
@@ -2181,7 +2299,11 @@ Remove a story's section once its items are done.
 ### ST-116 how long a claim's papers and words are kept (2026-12-27; design `ST-116-claim-words.md`, DEC-099)
 
 - **One rule, `ClaimRetention.KeepUntilSql`**, for the daily job, its gauges and the person's data file: from `claims.closed_at`, 1 year (REJECTED,
-  WITHDRAWN, EXPIRED) or 3 (APPROVED, REVOKED); at once for a claim that expired without ever being sent in.
+  WITHDRAWN, EXPIRED) or 3 (APPROVED, REVOKED); at once for a claim that expired or was withdrawn without ever being sent in (DEC-100). Every UPDATE
+  that can close a DRAFT takes `ClaimRetention.ForgetUnsentSql`, which clears its note.
+- **The last day to send in, to reply or to appeal ends with the day in India** (`ClaimLastDay`, BUG-046): `submitBy`, `respondBy` and `appealBy` are times in
+  that day, for the page to show its date, not the moment it ends. A new deadline shown as a day uses the same rule. A test that needs one
+  open or over takes `ClaimSteps.WindowBegan`.
 - **`claims.closed_at` is set by a trigger** whenever the status changes; no code writes it. A test that dates a decision back sets it after the
   status, in a statement of its own (`ClaimSteps.DecideAsync`, `ClaimRetentionTests.MoveAsync`).
 - **A claim's words** are `claims.note` and `decision_note`, `claim_responses.note`, `claim_appeals.reason` and `decision_note`, and
@@ -2197,6 +2319,11 @@ Remove a story's section once its items are done.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 
+- **Stock is fresh for 1 day and a price for 7, in every category** (DEC-072, migration 0081). A category may still have a window of
+  its own, by a new migration; in a test, `OwnWindow` gives it one until it is disposed. A running API reads the change within
+  `Taxonomy:CacheSeconds` (5 minutes), without a restart. The performance data's ages follow the windows (shape version 5).
+- **The 5 free branches (`ShopLocation:MaxBranchesPerBusiness`) are asked about when a branch is added, and never after:** a business
+  that has more keeps them. Rows written by SQL (seeds, the performance data) aren't asked at all.
 - **Freshness words have one home:** `priceConfirmedText` and `stockConfirmedText` (`web/src/lib/result-text.ts`), drawn by
   `OfferFacts`. A new screen with a price uses them; none works freshness out from a date (UX-DS-03).
 - **"Nothing listed" and "See all" follow what the API sent, not what could be drawn** (`offersPreviewOf`).
@@ -2551,10 +2678,9 @@ Remove a story's section once its items are done.
   - **`provider.branch_contact_changes` is append-only** too, and keeps `previous_phones` (public numbers) and
     `actor_user_id`. ST-086 adds both columns' table, the `BRANCH_PHONES_CHANGED` action and the `BRANCH` audit
     target to 03 §2/§3.11, and the table to the DB-01.4 retained-records list.
-  - **`previous_phones` are kept with no end date yet** (architect review of slice 3, 2026-12-17). Security's
-    answer (review ST-051 S-19, 2026-12-18): keep the numbers 90 days, then a retention job blanks them and keeps the
-    row, holding them while a phone flag or support case is open; the period is provisional (OD-11, legal). Build it
-    before launch; the 30-day count needs only the rows.
+  - **`previous_phones` are blanked after 90 days** by the worker's daily `ContactHistoryRetentionJob`
+    (`BranchContacts:PreviousPhonesKeptDays`; BUG-065, DEC-102), not while `contact_review_reason` is set. The row stays:
+    the 30-day count reads it. Under 30 days the worker doesn't start, as the guard of 0082 would refuse the update.
   - **API-40.9's and API-40.8's error copy is English only** and some messages name enum values (`PHONE`,
     `WHATSAPP`). Hand the messages to ux-localization for client copy keys (EN + KN, DEC-031) when the provider
     screens for areas and contacts are built.
@@ -2604,9 +2730,10 @@ Remove a story's section once its items are done.
   - **A business suspended, hidden or archived leaves search only on its branches' next event or a rebuild.** The
     source leaves out what `v_public_branches` no longer lists, but nothing sends an event for a business-level
     change yet. ST-081 must send one the source hears (its backlog row says so).
-  - **Every real branch's quality is 0** (`BranchDocumentSource.NoQualitySignal`, 01 §3.6 f_quality): there is no
-    completeness or photo signal yet, and no story in the backlog brings one. The same value for every document
-    reorders none. When a story brings a signal, search-relevance runs the corpus with it (design §18).
+  - **A document's quality score is how much of the listing is filled in** (`ListingCompleteness`, 01 §3.6 f_quality;
+    ST-119, 2026-12-28). A database filled before migration 0083 keeps 0 on every document until it is indexed again:
+    run the rebuild above for BRANCH and for OFFER, or equal listings rank as if none were complete. When photos come,
+    add their share there and run the relevance corpus.
   - **Coverage is simplified at 500 m in UTM 43N, then clipped to `BLR`** (§17.3). Douglas–Peucker inscribes, so a
     document covers a little less than the declared area. Measured in §18: a 2 km circle keeps 11.3 of 12.5 km²,
     its nearest edge at 1.85 km; a 25 km circle's nearest edge is at 24.52 km. The relevance seed's circles aren't
@@ -2712,8 +2839,7 @@ Remove a story's section once its items are done.
   - **Three new events with no consumer yet** (`BranchLocationFlagged`, `BranchLocationReviewDecided`,
     `BranchPhonesChanged`; Provider.Contracts). ST-070 adds the owner's notices on them (DEC-053 item 5, S-15);
     until then they are dispatched to no one. They carry ids, counts and codes only, never a phone or a point.
-  - **The S-19 retention job for `previous_phones` is still to build** (see slice 3 above); the staff list shows
-    the numbers of the last 5 changes.
+  - The staff list shows the numbers of the last 5 changes, and "No longer kept" for one whose numbers are blanked.
   - **A service-area-only branch has no location review rule** (01 §4.5): its locality and radius change freely.
     Only its phone changes reach a staff list.
   - **`actorRole` is the role held now, read once per page** (`IProviderRoles.HoldingsAsync`), never who made the
@@ -2904,8 +3030,10 @@ Remove a story's section once its items are done.
   in the daily table** (its category's list, `/v1/sitemap/category-localities/{category}?lang=`), else it shows "No
   places listed here yet", runs no search and is `noindex` (architect §11: about 1.2 million pair URLs). A pair page
   is indexed only when counted and still showing at least 3 places (the table may be a day old); the city page when
-  it shows at least 3 places or lists an area (DEC-043). First page only (20), first-party only, one card per
-  branch; an offer card keeps its offer's title. The cards have no Call or Directions here: the page is the cached
+  it shows at least 3 places or lists an area (DEC-043). First-party only, one card per branch; an offer card keeps
+  its offer's title. 20 places a page, with `?page=2` to `?page=10` for the rest (ST-119 slice 6): the first page asks
+  the search once, a further one reads up to 4 answers (`guestReadPages`), so the two can be up to 5 minutes apart and
+  a place may move between them. The cards have no Call or Directions here: the page is the cached
   guest render, so a signed-in visitor would otherwise see "Sign in to call"; actions are on the profile. Every read
   goes through `guestRead` (5 minutes): a category's areas once per category and language, the whole pairs list
   only for the sitemap.
@@ -2935,8 +3063,7 @@ Remove a story's section once its items are done.
   it (DEC-043: they read their category's list). **Trigger:** when the table passes 20 000 pairs, have the sitemap
   read the pairs by category or page through them. Check the count in the sitemap job's logs.
 - **Follow-ups for the category pages (architect, bcf91c0):** search-relevance to check that a no-query category
-  search from the city centre at 50 km gives a fair first 20; `generateMetadata` and the page both call
-  `categoryPageOf` and rely on `guestRead`'s cache to read once (a React `cache()` would make that explicit).
+  search from the city centre at 50 km gives a fair first 20.
 - **Sitemap (`/sitemap.xml` index, `/sitemaps/{n}.xml` parts, `/robots.txt`):** route handlers, not Next's
   `generateSitemaps`, which in production asks for its parts at build time and so would call the API during `next
   build` (CI has none). The entries aren't cached as one item (Next refuses items over 2 MB, about 20 000 branches):
@@ -3247,8 +3374,7 @@ Remove a story's section once its items are done.
   (ST-036 slice 3b, 2026-12-12).
 - **Saved state is sent to the engine only after a frame**, and Flutter stops frames once the app is hidden or
   paused: write restorable values at `inactive` and ask for a frame (`ResultsScreen.didChangeAppLifecycleState`).
-  Checked in tests only; check on a device with "Don't keep activities" before launch (ST-036 slice 3b,
-  2026-12-12).
+  Checked with "Don't keep activities" on an emulator, 2026-12-28 (ST-036 slice 3b).
 - Unfixed review NITs (slice 3b, optional, 2026-12-12): the comment on `_restoreUpTo`'s reset in
   `ResultsController._apply` could read more plainly (the suggested "or comes back empty" is wrong: an empty answer
   is a shown page); `results_restoration_test.dart` takes the retry's request with `.skip(2).first`, `.last` would
@@ -3362,8 +3488,6 @@ Remove a story's section once its items are done.
   - Development only: the `popstate` listener is added again on each hot reload (a guard on `window` would stop it).
   - With scripts off the shortcuts stay in the hidden streamed `<div>`: crawlers follow them (DEC-027 item 1),
     visitors don't see them. ux-localization to confirm.
-  - LOC-01.8's clearing on shared devices must remove kept points through `results-history.ts`, or the page writes
-    them back (design note, section 4a): put it in that story's acceptance criteria.
 
 ### ST-034 relevance corpus (in progress, 2026-12-09)
 
@@ -3885,8 +4009,9 @@ Remove a story's section once its items are done.
   locality, hours, open now and live status and turns on `openNow` and `liveStatus`; `savedLocationId` answers 400 until
   saved places are on the server (ST-072). No Valkey page-one cache (later, DEC-025 item 3); the unused `Search:Cache`
   settings are gone.
-- `Search:StateSigningKey` (at least 32 bytes) signs cursors and `searchStateId`s (HMAC-SHA256 over purpose and body,
-  30 minutes). `appsettings.Development.json` has a local value; outside Development the API refuses to start without
+- `Search:StateSigningKey` (at least 32 bytes) seals cursors and `searchStateId`s for 30 minutes: AES-256-GCM, with a key
+  derived from it and the purpose bound in. Encrypted since ST-119, not only signed: a cursor holds a result's exact score,
+  which would tell that a listing is under serious report. `appsettings.Development.json` has a local value; outside Development the API refuses to start without
   a key or with that one (`SearchSecretsGuard`, as for the OTP pepper). **Devops:** add the key to the staging and
   production secret stores before ST-032 is deployed (ST-084). Changing the key ends every open search: clients get
   400 `invalid_cursor` and search again, and so do searches that reach replicas holding different keys during a
@@ -4195,6 +4320,8 @@ Remove a story's section once its items are done.
   rollback, an Android update) never deletes the places the other allowed (review 3).
 - A fix whose reverse geocoding failed is kept with `isInServiceRegion: null`: no outside notice, and it can't be
   saved (LOC-02.1 keeps saved places near Bengaluru).
+- A fix outside Bengaluru is kept with `nearestServedArea` (ST-119 slice 5), named in the language it was taken in, as a
+  locality chosen by name is. It may be missing: from the API of the release before, and from what an older page kept.
 - Both clients check the shape of every location answer (localities, reverse geocode, approximate area) and
   treat an odd one as a failure (CS-17). On Android a body that isn't a JSON object fails inside Dio's typed
   `get<Map<String, dynamic>>` as a `DioException`, which isn't reported (the API has its own telemetry); only an
@@ -4255,9 +4382,8 @@ Remove a story's section once its items are done.
   uses ReqSec/01's .3. Renumber SCR-MC-02's bullets (e.g. `SCR-MC-02.n`), then sweep the code's LOC-01.2–.4
   citations. Until then the one-fix rule is cited as D029, UX-INV-12 and ARC-07.6 (architect, 2026-12-07).
 - security-privacy: guest saved places are in plain `localStorage` (LOC-02 guest storage, ARC-07.2), readable by
-  anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. LOC-01.8's clearing
-  at sign-out on shared web devices has no story yet (web sign-out exists since ST-013): owner to approve a backlog
-  item.
+  anyone using the browser profile and by any script on the origin; they are rounded to 3 dp. A sign-out takes the area
+  last chosen and leaves the saved places (DEC-101).
 - The clients' constants (the 24 h, 10 places, 40 characters, 1 km) are provisional and copied in web and
   Android; they could come from the API.
 - devops (with ST-034): a reload-failure counter or a snapshot-age gauge for the taxonomy and locality snapshot.
@@ -4287,9 +4413,8 @@ Remove a story's section once its items are done.
   real run is in CI.
 - The Android name field limits UTF-16 code units (`Utf16LengthLimitingTextInputFormatter`), not characters, so
   a Kannada name stops where the web's `maxLength` does; it shows no counter.
-- Not yet checked on a phone or emulator (SDK licences pending): no prompt at app start, the permission prompt on
-  the tap, "Open settings" after a refusal, a refusal for good and location off, Android 12 approximate location
-  and TalkBack reading the chip.
+- The location prompt, both refusals, location off and approximate location were checked on an emulator (2026-12-28);
+  TalkBack reading the chip and the prompt on a real phone were not.
 - iOS, when it is built: add `NSLocationWhenInUseUsageDescription` (EN and KN) to `ios/Runner/Info.plist`, which
   lacks it (without it `requestPermission` fails and the user sees "Couldn't get location"), and pass
   `AppleSettings` instead of `AndroidSettings` in `device_location.dart`. Extend the CI location guard to iOS
@@ -4319,9 +4444,6 @@ Remove a story's section once its items are done.
 
 ### ST-014 Android sign-in (PR #26, merged 2026-12-07; in test)
 
-- Developer: try it on an emulator against the compose API
-  (`flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5080`, code from `/dev/otp-inbox`) before the tester
-  does; the emulator job in CI has no API.
 - security-privacy, with the DEC-009 sign-off:
   - Sign-out with the API unreachable only forgets the session on the phone; the refresh token stays valid on the
     server until it expires. Accepted (DEC-097 item 4): the token is gone from the phone.
@@ -4356,8 +4478,10 @@ Remove a story's section once its items are done.
 - Product owner with ux-localization: Android signs out a half-finished sign-in (code worked, consents not saved)
   when the user leaves; the web keeps it. Record the decision under ID-02.0/DEC-006 and align the other client.
 - Same as the web, for ST-086 with ux-localization: a 4th resend gets 422 `invalid_state_transition`, which marks a
-  still-valid code as spent, says "Code expired" and turns Verify off; a 503 `dependency_unavailable` with
-  Retry-After (the DEC-005 pause) holds nothing.
+  still-valid code as spent, says "Code expired" and turns Verify off.
+- **A 503 `dependency_unavailable` from a request for a code has two meanings** (DEC-005, BUG-064, web and Android): with
+  `Retry-After`, codes to that number are paused, and the button waits; without it, one send failed, and trying again
+  is right. The wait is capped at a day, and typing another number ends it.
 - ux-localization: review the Android copy (the web's keys; "{n} attempts left" is one ICU plural message), the
   always-visible "+91", and the draft Kannada (NFR-11, ST-106). The number box ignores an 11th typed digit, where
   the web drops the first; align the web if that is preferred.

@@ -1,0 +1,35 @@
+title: W-09 · After enforcement, and leaving
+file: W-09-after-enforcement-and-leaving
+who: Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account).
+before: W-08: City Bike Rentals is suspended and one account is locked.
+script: 09-after-enforcement-and-leaving.mjs
+about: What the people on the other side of a staff decision see; the owner's answer to a report; staff undoing a suspension and a lock; and a customer deleting her account.
+
+== A suspended business
+w09-01-suspended-overview | As Imran, open "For businesses". | "PeekNear has suspended this business. Customers can't see it. Contact support." | UX-42
+w09-02-suspended-branch | Open the branch. | The same notice; the page can be read, and nothing can be changed. | UX-42
+w09-03-suspended-catalog | Press "Products and services". | The list, without its buttons. | UX-42
+w09-10-search-after-suspension | As a guest, search for `scooter on rent`. | "No business in “Self-drive rentals” nearby yet." | UX-21
+w09-11-suspended-shop-page | Open the shop's own address. | Taken 90 seconds after the suspension, the picture still shows the shop: a guest's page is kept for up to 5 minutes (DEC-041). After that expect "We can't find this page". | UX-30
+
+== A locked account
+w09-20-locked-sign-in | As the locked person, ask for a code. | The code is sent as usual. | UX-28
+w09-21-locked-refused | Type the right code. | "This account can't sign in." | UX-28
+
+== The owner answers a report
+w09-30-owner-report | As Ravi, open the overview. | "Needs your attention (1): A customer says the price is wrong", with "Change the price", "I have fixed it", "It is right", and the date to answer by. |
+w09-31-owner-answered | Press "It is right". | "Your answer is sent." | UX-50
+w09-40-reports-after-answer | As Arjun, press "Reports". | Nothing needs staff, and nothing is with the shop. | UX-50
+w09-42-reports-closed | Press "Closed". | The report, closed as "The shop says it is right". | UX-50
+
+== Undoing
+w09-41-lift-form | Open City Bike Rentals and press "Lift the suspension". | Reason, a note for other staff, a new code. |
+w09-43-suspension-lifted | Fill it in and press "Lift the suspension". | "The suspension is lifted. Search and its pages follow within a few minutes." |
+w09-44-unlock-form | Open the locked person and press "Unlock this account". | Reason, note and code. |
+w09-45-unlocked | Press Unlock. | "The account is unlocked. The person can sign in again." |
+
+== Deleting an account
+w09-50-delete-what-stays | As Asha, open "Account", "Your data", and press "What stays, and for how long". | What is deleted, and what is kept and for how long: a claim's papers and messages, that a claim was made, your agreement, the security record, the sign-in code's record. |
+w09-51-delete-confirm | Press "Delete my account". | "Delete your account? This can't be undone." with "Keep my account" and "Send me a code to delete it". |
+w09-52-delete-code | Press "Send me a code to delete it". | "Confirm it's you": the code deletes the account and does nothing else. |
+w09-53-deleted | Type the code and press "Delete my account". | "Your account is being deleted. It takes a few minutes." |

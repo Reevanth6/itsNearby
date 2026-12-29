@@ -5,6 +5,7 @@ using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Search;
 using ItsNearby.Modules.Search.Contracts;
 using ItsNearby.Modules.Taxonomy.Contracts;
+using ItsNearby.Modules.Trust.Contracts;
 using ItsNearby.SharedKernel;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,6 +114,7 @@ public sealed class SearchHostingTests
             .AddSingleton<IFeatureFlags>(new TestFlags())
             .AddSingleton<IBranchCardSource>(new TestBranchCards())
             .AddSingleton<IRentalCardSource>(new TestRentalCards())
+            .AddSingleton<ISeriousReports>(new TestSeriousReports())
             .AddSingleton<IHostEnvironment>(new TestHostEnvironment("Development"));
 
         new SearchModule().RegisterServices(services, Configuration(("Search:StateSigningKey", TestStateKey),

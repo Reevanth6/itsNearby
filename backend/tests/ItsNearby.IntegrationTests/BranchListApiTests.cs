@@ -28,8 +28,8 @@ public sealed class BranchListApiTests(PostgresFixture database) : ProviderDashb
         Assert.Equal([storefrontId, ready.BranchId], items.Select(item => item.GetProperty("id").GetGuid()));
         Assert.All(items, item => Assert.Equal(
         [
-            "hasHours", "id", "liveStatus", "liveStatusTag", "localityName", "locationReview", "locationType", "name",
-            "nameKn",
+            "hasHours", "id", "isLocationApproximate", "liveStatus", "liveStatusTag", "localityName", "locationReview",
+            "locationType", "name", "nameKn",
             "publishBlockers", "status", "version"
         ], NamesOf(item)));
         var listed = items[0];
@@ -94,6 +94,31 @@ public sealed class BranchListApiTests(PostgresFixture database) : ProviderDashb
         Assert.Equal(("AVAILABLE", false), (expired.GetProperty("liveStatus").GetProperty("status").GetString(),
             expired.GetProperty("liveStatus").GetProperty("isCurrent").GetBoolean()));
         Assert.Equal(JsonValueKind.Null, expired.GetProperty("locationReview").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("STOREFRONT", "GEOCODED_ADDRESS", true)]
+    [InlineData("STOREFRONT", "OWNER_GPS", false)]
+    [InlineData("SERVICE_AREA_ONLY", "GEOCODED_ADDRESS", false)]
+    public async Task A_place_from_the_typed_address_shows_as_approximate(string locationType, string source,
+        bool isApproximate)
+    {
+        // ADR-13 safeguard 3, ST-119 slice 5: its owner is asked to confirm it at the shop. A provider who comes to
+        // the customer shows no place, so there is nothing to confirm (LOC-05).
+        await using var host = Host();
+        var ready = await ReadyBranchAsync(host);
+        var storefrontId = await StorefrontOfAsync(host, ready.Owner.Token, ready.BusinessId);
+        // The table lets a provider who comes to the customer keep no public point and no public address (0032).
+        var place = locationType == "SERVICE_AREA_ONLY" ? ", public_point = NULL, public_address_text = NULL" : "";
+        await ExecuteAsync($"""
+            UPDATE provider.branches SET location_source = '{source}', location_type = '{locationType}'{place}
+            WHERE id = @id
+            """, storefrontId);
+
+        var listed = (await ListAsync(host, ready.Owner.Token, ready.BusinessId))
+            .Single(item => item.GetProperty("id").GetGuid() == storefrontId);
+
+        Assert.Equal(isApproximate, listed.GetProperty("isLocationApproximate").GetBoolean());
     }
 
     [Theory]

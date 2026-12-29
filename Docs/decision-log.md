@@ -2,6 +2,110 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-104 The six screens of the leftovers, and what fraud reports do to a shop's place in the results   (2026-12-28)
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 and 4.
+Question: ST-119 (DEC-102) needs new screens, and 01 §3.6 lets "open high-severity reports" lower a listing. How do they look, and how is
+a false report kept from sinking a rival?
+Decision:
+1. **The drawings are approved** (`Docs/design/ST-119-before-launch.md` §3): "Nearby" on the home; an × on each recent search; "In {place} ·
+   Use my location instead" while typing; the nearest area we serve, for a place outside Bengaluru; pages and four questions on a category
+   page; "Confirm your shop location" in the owner's list. "Nearby" stands above the categories, not below them as 02 SCR-MC-03 lists it, so
+   that it is seen without scrolling.
+2. **Fraud reports lower a listing a little, for a short time.** Only "suspicious or fraud", from 3 different people (RPT-02.1's number),
+   while the case is open. The listing is never hidden, and nobody outside is told. It ends when staff decide, or when their time to decide
+   has passed (24 hours for a possible fraud, RPT-02.4): staff being late must not punish a shop.
+3. **How complete a listing is, in f_quality (01 §3.6):** a third each for a shop's description, weekly hours and exact place, and for an
+   item's description, details and price. At the present weights it moves a listing by at most 0.05 of the score.
+4. **What "Nearby" is made of.** Up to 10 verified businesses within 10 km, which never widens, in the search's own order. The answer is
+   the same for everyone and never holds a phone number, signed in or not: a list of shops around any point must not be a list of numbers.
+   `GET /v1/discovery/home` answers `nearby` alone: the category shortcuts keep their own endpoint, which is cached, and
+   `recentlyUpdated` isn't built, as no approved screen shows it.
+Rationale / citations: owner, 2026-12-28: "Yes to both", to the drawings and to the rule on reports. ENG-01, SRCH-03.1, LOC-01.6, 02 §7,
+ADR-13, 01 §3.6, RPT-02.1, DEC-093.
+Affects: ST-119; 02 SCR-MC-03 (the order on the home); 01 §3.6.
+Revisit when: listings have photos (item 3), or false reports become a burden (item 2).
+
+## DEC-103 The product is called PeekNear for now, in place of StepNear   (2026-12-28)
+Status: APPROVED (by owner), the name provisionally
+Question: StepNear (DEC-081) was never confirmed, and `stepnear.com` is someone else's live site, a map of events around Paris. Is
+there a better name?
+Decision:
+1. The name people see is **PeekNear**, until the owner confirms or changes it. It replaces StepNear in DEC-081 item 1; the look
+   (item 2) and what keeps `itsnearby` (item 3) stand.
+2. The logo keeps its pin and colours. The wordmark is drawn again in the same Poppins Bold, "Peek" in ink and "Near" in amber, as
+   wide as before, so its letters are a little lower. The app's logo files and a shared link's picture are drawn from it by
+   `Docs/marketing/brand/render-icons.cjs`.
+3. The file of a person's data is now `peeknear-your-data.json`.
+4. Checked on 2026-12-28: `peeknear.com`, `.in` and `.app` were unregistered; no app of this name on Apple's Indian store or on
+   Google Play; a web search found no company of this name. **Not checked: trademarks.** A search of the Indian register comes
+   before the name is confirmed, printed or registered anywhere.
+Rationale / citations: owner, 2026-12-28: "I like peek near", then "Yes, record PeekNear as the provisional name". The owner's rule for
+a name: not tied to a region, its letters adding to 15, 24, 33, 42 or 51 with a pyramid value of 3 (PeekNear: 33 and 3, by the
+Chaldean values, as StepNear was). DEC-081.
+Affects: DEC-081 item 1; every text with the name (web, Android, iOS, the data file, the legal drafts, the test journeys); the
+wordmark, the app's logo files, the share picture and the standee; the domain, the WhatsApp sender's name and the lawyer's drafts,
+which need the final name.
+Revisit when: the owner confirms the name, after a trademark search and before the domain, Meta's verification and any printing.
+
+## DEC-102 The launch is on 15 January 2027, and what the tested stories still miss is built before it   (2026-12-28)
+Status: APPROVED (by owner): items 1 and 2. PROVISIONAL (developer; owner to confirm with the PR): items 3 to 5.
+Question: The tester's sign-off of 2026-12-28 left seven stories in test for small pieces that no decision places
+(`Skill/tester/references/test-cases/story-sign-off-2026-12-28.md`), and three small faults. Before the launch, or after it? And when is it?
+Decision:
+1. **The launch is on 15 January 2027.** DEC-082 item 4 had left the date open. The owner named the date only: what must be true first
+   hasn't changed (`Docs/launch-readiness.md`; for a closed pilot, `r0-launch-list.md` §1).
+2. **Built before it (ST-119):** ranking by open serious reports and by how complete a listing is, and a plain search when reading the
+   words fails (ST-032); "Nearby" on the home, removing one recent search, the place shown while typing (ST-033); a category page's further
+   shops and its FAQ text (ST-042); finding a double by its address, and a claimant's private draft of an existing listing (ST-050); the
+   nearest area we serve, in the notice for a place outside Bengaluru (ST-024); "Confirm your shop location" in the owner's list of things to
+   do (ST-051). A new screen is drawn first and built after the owner's yes. What DEC-101 placed after the launch or with the hosting stays.
+3. **The words when codes are paused (DEC-005, BUG-064):** "We can't send codes right now. Try again in {time}." DEC-005 said "SMS isn't
+   working right now", but codes go by WhatsApp now (DEC-061). The button waits with it, and typing another number ends the wait: the pause
+   belongs to the number.
+4. **A shop's earlier phone numbers are kept 90 days (BUG-065),** as the security review asked (ST-051 S-19): the 30 days staff look back,
+   and 60 for the check. They stay longer only while staff have that shop's phone changes to check. The period is provisional (OD-11, L-07).
+5. **"View public listing" (02 §8)** stands on a branch's page and only while customers can open the listing; it opens in a new tab.
+Rationale / citations: owner, 2026-12-28: "Yes to 3, try 1 to completion as launch date moved to 15th Jan", to the tester's list: (1) the
+leftovers after the launch, (3) the three small faults now. 01 §3.6, 02 §7 and §8, 05 §4, 07 SR-7, DEC-005, DEC-061.
+Affects: ST-013, ST-014, ST-024, ST-032, ST-033, ST-042, ST-050, ST-051, ST-053, ST-119; DEC-082 item 4; `Docs/launch-readiness.md`,
+`Docs/delivery/r0-launch-list.md`; migration 0082; 05 §4, the privacy page and its draft, L-07.
+Revisit when: an item of the readiness tracker can't be met by the date, or the lawyer sets another period (L-07).
+
+## DEC-101 What eight tested stories still miss: the area goes at sign-out now, the rest after the launch or with the hosting   (2026-12-27)
+Status: APPROVED (by owner)
+Question: The tester's sign-off of 2026-12-27 left eight stories in test because they cite requirements that nobody built and no decision
+defers (`Skill/tester/references/test-cases/story-sign-off-2026-12-27.md`, "For the owner to decide"). Which are built before the
+launch? Recommended: only the clearing of the remembered area at sign-out, as others may use the same computer (LOC-01.8).
+Decision:
+1. **Now (ST-024, LOC-01.8, web):** when a signed-in session ends in a browser, by a sign-out there, in another tab or from another
+   device, the area last chosen is forgotten, and a search in that tab's history no longer starts from the saved place or the fix it kept.
+   Saved places stay until the person removes them (05 §4). The app keeps the area: a phone is one person's (01 names the web).
+2. **After the launch (ST-118):** the filters by live status and by emergency service, the sort by rating and the counts beside the filters
+   (ST-032, ST-035); the switch for "don't remember my searches" (ENG-02, ST-033; the API has it); other companies' listings (OD-04,
+   ST-021); choosing the branches in a claim and checking a business again after a year (PROV-01.4, PROV-03.4, ST-050); the button "Clear
+   location data" (LOC-01.8, ST-024).
+3. **With the hosting (ST-084):** the hourly check of the search index and the endpoint that repeats a failed job (ARC-04.8, ARC-04.9,
+   ST-030); the plan gate SR-3 (ST-032); the load run at 150 searches a second and the one of 2 hours (ST-034).
+Rationale / citations: owner, 2026-12-27: "Merge and agree to 2 & 3", to "I suggest building one thing now: clearing the remembered area
+when someone signs out […]. The rest can wait until after the launch, or come with the hosting." The button of LOC-01.8 wasn't named in
+the question, so it waits with the rest. 05 §4 (last-used location: until sign-out on the web), NFR-08.
+Affects: ST-021, ST-024, ST-030, ST-032 to ST-035, ST-050, ST-084, ST-118; `forgetArea`, `forgetKeptPoints` (web).
+Confirmed 2026-12-28 (owner, "yes" to "should 'Home' and 'Work' also be cleared at sign-out? I suggest keeping them"): saved places stay.
+Revisit when: the launch is done (ST-118), or people ask why their saved places are still there after a sign-out.
+
+## DEC-100 A claim withdrawn before it was sent in loses its words and papers at once   (2026-12-27)
+Status: APPROVED (by owner)
+Question: DEC-035 keeps the papers of a withdrawn claim for 1 year, and DEC-099 deletes those of a claim never sent in after 90 days.
+So whoever withdraws a claim before sending it in would have its papers kept for a year, and whoever forgets about it, for 90
+days. Should a claim withdrawn before it was sent in lose both within about a day? Recommended: yes, also when it is withdrawn
+because the person deletes their account.
+Decision: **Yes.** Its note goes as it is withdrawn, its papers with the next daily run. A claim withdrawn after it was sent in keeps its
+year (DEC-035). The sheet that asks before the withdrawal says that its files and note are deleted and that it can't be undone.
+Rationale / citations: owner, 2026-12-27: "Go with your recommendation". Nobody of ours can open such a claim's files
+(`EvidenceViewer` needs a case), and nothing was decided on it. Security review of ST-116, S-7; DPDP minimisation.
+Affects: ST-116 (design §3, §4, §9); DEC-035, for claims never sent in; 05 §4, 01 PROV-02.3, the privacy page, the draft notice, L-07.
+Revisit when: a lawyer reads OD-11 or the DPDP Rules' one-year minimum otherwise (L-07).
+
 ## DEC-099 The words of a claim go with its papers, and a claim never sent in is closed after 90 days   (2026-12-27)
 Status: APPROVED (by owner)
 Question: ST-116. (1) A claim's papers are deleted 1 year after a refusal, a withdrawal or an expiry and 3 years after an
@@ -314,7 +418,7 @@ Affects: ST-097, ST-098; `r0-launch-list.md`'s dates; ST-094 slice 2, ST-084 and
 Revisit when: the owner sets a launch date or confirms the name.
 
 ## DEC-081 The product is called StepNear for now, with an amber and ink look   (2026-12-24)
-Status: APPROVED (by owner), the name provisionally
+Status: APPROVED (by owner), the name provisionally. Item 1's name is replaced by PeekNear (DEC-103)
 Question: What is the product called, and what should it look like (ST-097)?
 Decision:
 1. The name people see is **StepNear**, until the owner confirms or changes it. itsNearby is no longer the brand name.

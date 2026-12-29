@@ -1,8 +1,8 @@
 # R0 launch list: what must be done, what can wait
 
 Status: **APPROVED (owner, 2026-12-23, DEC-071).** The plan to try for 1 January is §6.
-**The dates below no longer hold** (owner, 2026-12-24, DEC-082): no launch date is set, and nothing is bought until the
-owner sets one.
+**The launch is on 15 January 2027** (owner, 2026-12-28, DEC-102). The dates below are of the earlier plan, for 1 January:
+they no longer hold, but what each step needs first still does.
 Sources: [backlog](backlog.md), [launch-readiness](../launch-readiness.md), `Docs/decision-log.md`, the code on `main`
 at 6099bab7. Requirements marked P0 block launch (01, "Priority"); DEC-071 is the written exception for those in §3.
 
@@ -46,8 +46,8 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 | 13 | ST-087 Play Store release setup | if on Android | The app's permanent ID. Start early if the 14-day test applies |
 | 14 | ST-085 Full regression, privacy crawl, access checks | part | A1, A2, B2, B3; last, on staging |
 
-ST-054 (Android provider mode) has every planned part merged: propose `IN_TEST`. 26 stories already wait there for the
-tester, and A1 needs them verified.
+ST-054 (Android provider mode) has every planned part merged and is `IN_TEST` since 2026-12-28. The stories there wait for
+the tester, and A1 needs them verified.
 
 ## 3. Can wait until after the launch
 
@@ -60,6 +60,7 @@ tester, and A1 needs them verified.
 | ST-070 Reviews | No ratings. They also need moderators from the first day | Yes: P0 |
 | ST-072 Saved shops, synced | Saved places stay on the device | Yes: P0 |
 | ST-086 Requirement wording clean-up | Nothing | No |
+| ST-118 What the first stories left: filters by live status, emergency and rating; a "don't remember my searches" switch; "Clear location data"; branches in a claim | They search and claim without them | No (DEC-101) |
 
 ## 4. Only the owner can start these
 

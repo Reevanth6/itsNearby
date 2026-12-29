@@ -62,7 +62,7 @@ void main() {
 
     await pumpApp(tester, container, locale: const Locale('kn'));
 
-    expect(tester.widget<Title>(find.byType(Title)).title, 'StepNear');
+    expect(tester.widget<Title>(find.byType(Title)).title, 'PeekNear');
   });
 
   test('the app starts inside a Riverpod scope with the app retry policy', () {

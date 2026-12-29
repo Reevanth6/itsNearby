@@ -42,6 +42,17 @@ const vinayakaLayoutJson = {
   'area': 'Marathahalli',
 };
 
+/// What API-20.8 answers for a fix in Hosur, outside Bengaluru (ST-119).
+const nearSarjapuraJson = {
+  'locality': {
+    'id': 'loc-7',
+    'name': 'Sarjapura',
+    'centroid': {'lat': 12.860_64, 'lon': 77.785_93},
+    'area': null,
+  },
+  'distanceKm': 14,
+};
+
 final koramangala = LocalityChoice(
   point: const GeoPoint(12.935, 77.624),
   localityId: 'loc-1',
@@ -53,12 +64,14 @@ CurrentChoice fixHoursAgo(
   int hours, {
   bool? isInServiceRegion = true,
   bool isApproximate = false,
+  ServedArea? nearestServedArea,
 }) => CurrentChoice(
   point: const GeoPoint(12.97, 77.59),
   localityId: null,
   chosenAt: locationNow.subtract(Duration(hours: hours)),
   isApproximate: isApproximate,
   isInServiceRegion: isInServiceRegion,
+  nearestServedArea: nearestServedArea,
 );
 
 SavedPlace savedPlace(String id, PlaceName name, {String? localityName = 'HSR Layout'}) =>

@@ -15,9 +15,9 @@ enum LocationType with ApiNamed {
   final String apiName;
 }
 
-/// 01 §4.6, DEC-034: a closed business keeps its page.
+/// 01 §4.6, DEC-034: a closed business keeps its page. The API never shows a suspended one.
 enum OperationalStatus with ApiNamed {
-  operational('OPERATIONAL'),
+  active('ACTIVE'),
   temporarilyClosed('TEMPORARILY_CLOSED'),
   permanentlyClosed('PERMANENTLY_CLOSED');
 
@@ -53,6 +53,9 @@ enum ContactKind with ApiNamed {
 /// The schedule rows that decide open now (01 §4.6): OPENING, or SERVICE when there are none.
 const openingSchedule = 'OPENING';
 const serviceSchedule = 'SERVICE';
+
+/// Never decides open now; shown apart as emergency service (01 §4.6).
+const emergencySchedule = 'EMERGENCY';
 
 /// Special-hours kinds with their own text; any other kind reads as closed.
 const specialHoursKind = 'SPECIAL_HOURS';
@@ -174,6 +177,7 @@ class PublicBranch {
     required this.isDirectionsAvailable,
     required this.hours,
     required this.isVerifiedProvider,
+    required this.isManaged,
     required this.isUnmanaged,
     required this.operationalStatus,
     required this.offersPreview,
@@ -216,6 +220,9 @@ class PublicBranch {
   final ProfileHours hours;
   final LiveStatus? liveStatus;
   final bool isVerifiedProvider;
+
+  /// Someone runs it now: false for an unmanaged listing, and for one nobody has managed yet.
+  final bool isManaged;
 
   /// V2-LIF-03.1: no live status, and a notice that details may be out of date.
   final bool isUnmanaged;

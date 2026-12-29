@@ -1,6 +1,6 @@
 import type { ContactItem } from "@/lib/branch-review-api";
 import { when } from "./format";
-import { ACTOR_ROLE_LABELS, NONE, labelOf } from "./labels";
+import { ACTOR_ROLE_LABELS, NONE, NO_LONGER_KEPT, labelOf } from "./labels";
 
 // A flagged phone change: the phones customers see now and the last changes, with the phones each
 // one replaced (ST-051 slice 5, §29). The previous phones are shown for the hijack check only
@@ -56,7 +56,9 @@ export function PhoneChanges({ item }: { item: ContactItem }) {
               <tr key={index}>
                 <th scope="row">{when(change.occurredAt)}</th>
                 <td>
-                  {change.previousPhones.length === 0 ? NONE : change.previousPhones.join(", ")}
+                  {change.previousPhones.length === 0
+                    ? NO_LONGER_KEPT
+                    : change.previousPhones.join(", ")}
                 </td>
                 <td>{labelOf(ACTOR_ROLE_LABELS, change.actorRole)}</td>
               </tr>

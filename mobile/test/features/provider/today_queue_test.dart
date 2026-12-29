@@ -38,7 +38,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text("Busy – 2 hours from when it's sent. Pending – will send when online"),
+      find.text("Busy – 4 hours from when it's sent. Pending – will send when online"),
       findsOneWidget,
     );
     expect(find.widgetWithText(OutlinedButton, 'Busy · Waiting to send'), findsOneWidget);

@@ -177,6 +177,20 @@ describe("GET /v1/search/suggestions (API-20.2)", () => {
     expect(requestAt(0).init.headers).toEqual({});
   });
 
+  it("passes on the place the words name (SRCH-03.1), or an older answer without one", async () => {
+    const whitefield = { text: "Whitefield", kind: "LOCALITY", id: "l-1", locale: "en" };
+    const named = { ...answer, place: whitefield };
+    fetchMock
+      .mockResolvedValueOnce(json(200, named))
+      .mockResolvedValueOnce(json(200, { ...answer, place: null }))
+      .mockResolvedValueOnce(json(200, answer));
+    const ask = () => fetchSuggestions("plumber in whitefield", "en", new AbortController().signal);
+
+    expect(await ask()).toEqual(named);
+    expect((await ask()).place).toBeNull();
+    expect(await ask()).toEqual(answer);
+  });
+
   it("passes a Did you mean through", async () => {
     const typo = { suggestions: [], didYouMean: { ...plumbing, locale: "en" } };
     fetchMock.mockResolvedValueOnce(json(200, typo));
@@ -221,6 +235,7 @@ describe("GET /v1/search/suggestions (API-20.2)", () => {
       "an unknown locale",
       () => json(200, { suggestions: [{ ...plumbing, locale: "hi" }], didYouMean: null }),
     ],
+    ["a place that is only a name", () => json(200, { ...answer, place: "Whitefield" })],
   ])(
     "answers no suggestions for %s, and warns that it can't read it (CS-17)",
     async (_case, response) => {

@@ -33,7 +33,6 @@ export function ContactDecisionForm({ isSending, onDecide }: Props) {
         ids={ids}
         isRequired={false}
         note={note}
-        problem={null}
         onChange={(next) => {
           setNote(next);
           setIsConfirming(false);

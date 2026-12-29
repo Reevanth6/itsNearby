@@ -360,7 +360,7 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 - **Sub-requirements:**
   - SRCH-02.1 Suggestions appear for Kannada script, Latin transliteration ("nalli repair", "plumber beku") and mixed text, regardless of UI language.
   - SRCH-03.1 When the parser extracts a location from the query, show the chip "In {place} · Use my location instead" before submission. After submission the results header reflects it, and tapping "Use my location instead" reruns with the device or chip origin.
-  - SRCH-03.2 When interpretation confidence is below the threshold (returned by the API as `interpretation.confidence < 0.7`, DEC-062 and A-09), show "Showing results for '{x}'. Search instead for '{original}'". Never silently substitute.
+  - SRCH-03.2 When interpretation confidence is below the threshold (returned by the API as `interpretation.confidence < 0.7`, DEC-072 and A-09), show "Showing results for '{x}'. Search instead for '{original}'". Never silently substitute.
 - **Validation:** query trimmed, 1–120 characters, emoji stripped; empty submit is disabled.
 - **States:** suggestion API failure → silently hide suggestions, submit still works; offline → recents only.
 - **Analytics:** `search_suggestion_selected`, `search_submitted`.
@@ -479,7 +479,7 @@ OG/Twitter image: business photo if provider-original, otherwise a branded gener
 ### SCR-MC-18 OTP sign-in
 - **Step 1, phone:** country fixed to +91 (Build default (provisional)), 10-digit Indian mobile, regex `^[6-9]\d{9}$`, consent checkbox for terms/privacy (links open the current versions, LEG-04), and a required checkbox **"I am 18 or older"** (LEG-02). Without it the user stays a guest: "You need to be 18 or older to create an account. You can still search and browse."
 - **Step 2, OTP:** 6 digits with autofill. Resend is enabled after 30 s. Maximum 5 verification attempts per challenge and maximum 3 resends per 15 min (Build defaults (provisional), ID-02, OD-05). The challenge expires after 5 min.
-- **Errors:** `err.OTP_INVALID` "Incorrect code. {n} attempts left." / `err.OTP_EXPIRED` "Code expired. Request a new one." / `err.OTP_RATE_LIMITED` with countdown / `err.OTP_DELIVERY_FAILED` "Couldn't send SMS. Try again shortly."
+- **Errors:** `err.OTP_INVALID` "Incorrect code. {n} attempts left." / `err.OTP_EXPIRED` "Code expired. Request a new one." / `err.OTP_RATE_LIMITED` with countdown / `err.OTP_DELIVERY_FAILED` "Couldn't send the code. Try again shortly." / `err.OTP_PAUSED` with countdown "We can't send codes right now. Try again in {time}." (DEC-005, DEC-102)
 - **Rules:** responses never reveal whether a phone is registered (enumeration safety). Return to the originating screen with preserved state.
 - **Analytics:** `otp_requested`, `otp_verified`, `otp_failed` (with reason code only).
 - **Links:** ID-02, NFR-08.
@@ -533,7 +533,7 @@ Provider mode is optimised for frequent, quick upkeep tasks (status, reconfirmat
 - Links: PROV-03, J03, J10.
 
 ### SCR-MP-04 Live status and hours
-- **Live status:** three large buttons (Available / Busy / Unavailable) plus duration (1 h, 2 h, 4 h, 8 h, 12 h or 24 h). The default is 4 h and the maximum 24 h (DEC-062, OD-07). Shows "Expires at {time}". The server timestamp is authoritative.
+- **Live status:** three large buttons (Available / Busy / Unavailable) plus duration (1 h, 2 h, 4 h, 8 h, 12 h or 24 h). The default is 4 h and the maximum 24 h (DEC-072, OD-07). Shows "Expires at {time}". The server timestamp is authoritative.
 - **Hours:** weekly grid (multiple intervals per day, overnight allowed), holidays (date + closed/special hours), emergency availability toggle with hours/phone. Validation: an interval's end comes after its start unless the overnight flag is set; no overlapping intervals; holiday dates are in the future or today.
 - **Offline:** status change is queued with a visible "Pending – will send when online" label. It is discarded if the queued duration has already expired.
 - **Links:** D012, PROV-05, PROV-06.
@@ -827,7 +827,7 @@ Global rules:
 | Interpretation confidence threshold | 0.6 | A-09, OD-08 |
 | Coverage boundary | Backend polygon config | OD-02 |
 | OTP limits | 5 attempts, 3 resends/15 min, 5 min expiry, 30 s resend | OD-05 |
-| Guest report limit / challenge | 3 per day per device, 10 per day per IP (DEC-062, RPT-01.1); attestation/captcha | OD-05, A-08 |
+| Guest report limit / challenge | 3 per day per device, 10 per day per IP (DEC-072, RPT-01.1); attestation/captcha | OD-05, A-08 |
 | Upload limits | Photo ≤10 MB; import ≤10 MB / 5,000 rows | A-13 |
 | Live status max duration | 24 h | OD-07 |
 | Alert TTL / max alerts | 30 days / 20 | OD-07 |

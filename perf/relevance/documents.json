@@ -120,7 +120,8 @@
     "locationType": "STOREFRONT",
     "lat": 12.93017,
     "lon": 77.58795,
-    "priceAmount": 99
+    "priceAmount": 99,
+    "confirmedDaysAgo": 0.5
   },
   {
     "key": "jayanagar-hoovina-angadi",
@@ -909,7 +910,8 @@
     "locationType": "STOREFRONT",
     "lat": 12.97691,
     "lon": 77.64416,
-    "priceAmount": 349
+    "priceAmount": 349,
+    "confirmedDaysAgo": 0.5
   },
   {
     "key": "indiranagar-bright-wipro-bulb",
@@ -921,7 +923,8 @@
     "locationType": "STOREFRONT",
     "lat": 12.97691,
     "lon": 77.64416,
-    "priceAmount": 120
+    "priceAmount": 120,
+    "confirmedDaysAgo": 0.5
   },
   {
     "key": "indiranagar-chimney-care",

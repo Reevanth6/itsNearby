@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { CallGuard } from "@/lib/auth";
 import {
   DRAFT,
@@ -9,6 +10,7 @@ import {
   type ShopLocationInput,
 } from "@/lib/branches-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { BRANCH_LOCATION_ID } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { AddressFields } from "./AddressFields";
 import {
@@ -18,6 +20,7 @@ import {
   nameProblems,
   nameValuesOf,
   privateAddressOf,
+  type AddressKind,
   type AddressValues,
   type NameValues,
 } from "./branch-form";
@@ -52,9 +55,10 @@ export function NameSection(props: SectionProps) {
     section: "name",
     saved: nameValuesOf(props.branch),
     isSame: (first, second) => first.name === second.name && first.nameKn === second.nameKn,
+    problemsOf: (values) => nameProblems(values, locale),
   });
   const save = () => {
-    if (!section.check(nameProblems(section.values, locale))) return;
+    if (!section.check()) return;
     const { name, nameKn } = section.values;
     void section.send((guard) => props.update({ name: name.trim(), nameKn: nameKn.trim() }, guard));
   };
@@ -85,7 +89,13 @@ export function TypeSection({ branch }: { branch: ProviderBranch }) {
 /** A shop's location (AC-c2, AC-c3, AC-c10): what customers see now, and a new one to save. */
 export function LocationSection(props: SectionProps) {
   const { locale } = useProviderLocale();
-  const section = useAddressSection(props, "location");
+  const section = useAddressSection(props, "location", "shop");
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The overview's "confirm your shop location" leads here (ST-119 slice 5). The browser looks for
+  // the part when the page opens, and the branch is read after that.
+  useEffect(() => {
+    if (window.location.hash === `#${BRANCH_LOCATION_ID}`) heading.current?.focus();
+  }, []);
   const save = (location: ShopLocationInput) => {
     const { locality, pincode } = section.values;
     const changes = {
@@ -96,8 +106,10 @@ export function LocationSection(props: SectionProps) {
     return section.send((guard) => props.update(changes, guard));
   };
   return (
-    <section aria-labelledby="branch-location">
-      <h2 id="branch-location">{tp(locale, "wp.branch.locationTitle")}</h2>
+    <section aria-labelledby={BRANCH_LOCATION_ID}>
+      <h2 id={BRANCH_LOCATION_ID} ref={heading} tabIndex={-1}>
+        {tp(locale, "wp.branch.locationTitle")}
+      </h2>
       <SavedLocation branch={props.branch} />
       <form ref={section.form} noValidate onSubmit={(event) => event.preventDefault()}>
         <StaleLine isStale={section.isStale} />
@@ -110,7 +122,7 @@ export function LocationSection(props: SectionProps) {
         />
         <ShopLocation
           values={section.values}
-          checkAddress={() => section.check(addressProblems(section.values, locale))}
+          checkAddress={section.check}
           save={save}
           writes={props.writes}
           saveLabel="wp.branch.saveLocation"
@@ -159,9 +171,9 @@ function SavedLocation({ branch }: { branch: ProviderBranch }) {
 /** A service-area provider's own address (S-58): private, never looked up, no point sent. */
 export function PrivateAddressSection(props: SectionProps) {
   const { locale } = useProviderLocale();
-  const section = useAddressSection(props, "private");
+  const section = useAddressSection(props, "private", "private");
   const save = () => {
-    if (!section.check(addressProblems(section.values, locale))) return;
+    if (!section.check()) return;
     const changes = {
       privateAddress: privateAddressOf(section.values),
       localityId: (section.values.locality as { id: string }).id,
@@ -187,13 +199,14 @@ export function PrivateAddressSection(props: SectionProps) {
   );
 }
 
-function useAddressSection(props: SectionProps, name: string) {
+function useAddressSection(props: SectionProps, name: string, kind: AddressKind) {
   const { locale } = useProviderLocale();
   return useBranchSection<AddressValues>({
     ...props,
     section: name,
     saved: addressValuesOf(props.branch, locale),
     isSame: isSameAddress,
+    problemsOf: (values) => addressProblems(values, kind, locale),
   });
 }
 

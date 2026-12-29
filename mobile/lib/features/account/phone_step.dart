@@ -28,21 +28,27 @@ class PhoneStep extends StatelessWidget {
       children: [
         Text(strings.signInIntro),
         const SizedBox(height: 16),
-        TextField(
-          controller: mobile,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumberNational],
-          inputFormatters: const [MobileNumberFormatter()],
-          decoration: InputDecoration(
-            labelText: strings.mobileNumber,
-            // Always shown: a prefix text would appear only once the field has focus.
-            prefixIcon: const Padding(
-              padding: EdgeInsetsDirectional.only(start: 12, end: 8),
-              child: Text('+91'),
+        // A node of its own: without it the box takes the whole form's size, and the line above
+        // it as its name (BUG-069).
+        Semantics(
+          container: true,
+          child: TextField(
+            controller: mobile,
+            keyboardType: TextInputType.phone,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+            inputFormatters: const [MobileNumberFormatter()],
+            onChanged: flow.changeMobile,
+            decoration: InputDecoration(
+              labelText: strings.mobileNumber,
+              // Always shown: a prefix text would appear only once the field has focus.
+              prefixIcon: const Padding(
+                padding: EdgeInsetsDirectional.only(start: 12, end: 8),
+                child: Text('+91'),
+              ),
+              prefixIconConstraints: const BoxConstraints(),
+              error: mobileError == null ? null : NoticeText(mobileError),
+              border: const OutlineInputBorder(),
             ),
-            prefixIconConstraints: const BoxConstraints(),
-            error: mobileError == null ? null : NoticeText(mobileError),
-            border: const OutlineInputBorder(),
           ),
         ),
         CheckboxListTile(

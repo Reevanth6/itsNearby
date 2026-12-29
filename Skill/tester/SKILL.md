@@ -19,6 +19,13 @@ At the **start of every testing session**:
 2. Sync it with reality. Check `git log` since the last sync date (top of the file), `README.md §11` and new endpoints in `/openapi/v1.json`. Add rows for anything new; mark changed rows `RETEST`.
 3. Set the "Last synced" line to today's date, with at most one short clause. What changed is in git.
 
+**[Docs/testing/workflows/](../../Docs/testing/workflows/README.md)** shows every workflow step by step, with a
+picture of each screen on a desktop, at a phone's width and in the Android app (owner, 2026-12-27). Use it when you
+test by hand: follow the journey and compare each screen with its picture. Each step links the problems already
+known on it ([ux-review.md](../../Docs/testing/workflows/ux-review.md) and the bug tracker), so don't report those
+again. "Not walked yet" in its README is the list to test by hand until a script reaches it, and to shorten. A
+screen that differs from its picture is a bug, or a page the developer didn't bring up to date: report which.
+
 **Never finish a session with built functionality that has no row.** If a developer shipped something without updating the map, add the row yourself and report the process gap.
 
 ## Sources
@@ -119,6 +126,24 @@ Add a lesson, by the rules in [Skill/README.md](../README.md#learning-from-mista
 - a result of yours proves wrong: a script that miscounted, the wrong build or process tested;
 - a test you automated was flaky, or could not fail;
 - the owner corrects you.
+
+## Runs still owed
+
+Read this at the start of a session. Do what the machine allows, and delete an entry once its result is recorded.
+
+- **The Android app's start, with the CPU free (owner, 2026-12-29).** On 2026-12-28 the app showed "isn't responding" three
+  times on the emulator, each soon after it was started, with the laptop's CPU at or near 100 %. Twice the test script had
+  pressed a key before the app had a window. The third time Android had waited 20 s for the location plugin's service
+  (`GeolocatorLocationService`). Whether the app or the laptop is at fault isn't known.
+  - **When:** no other session is building or testing, and the CPU is under about 30 % before you start.
+  - **How:** build and run as `Docs/guides/developer-notes.md` section 1 says. Force-stop and start the app 10 times. Each
+    time wait for the home screen, press nothing, and write down how long it took. Then
+    `adb logcat -d -b events | grep am_anr`.
+  - **Then:** a freeze of `app.itsnearby.itsnearby` is a bug for the tracker, with that line. None in 10 starts: say so in
+    `references/test-cases/android-device-run-2026-12-28.md`. A real phone is still to be tried either way.
+- **Six fixed bugs on Android, in the same session (2026-12-29).** BUG-053, BUG-060, BUG-068 and BUG-069, and the app's side of
+  BUG-059 (a deposit) and BUG-064 (codes paused for a number). All but BUG-064 were seen fixed on the emulator on 2026-12-28,
+  before their pull request was merged. Repeat each bug's steps with an APK of `main`, then close them in the tracker.
 
 ## Project-specific rules (owner refinements)
 

@@ -30,6 +30,18 @@ internal static class ClaimSteps
         });
     }
 
+    /// <summary>
+    /// How long ago a window of this many days began, when its last day is today in India: a minute after that first
+    /// day began, or, with <paramref name="isOver"/>, a minute before it, so the last day was yesterday (BUG-046).
+    /// </summary>
+    public static TimeSpan WindowBegan(int days, bool isOver)
+    {
+        var timeInIndia = DateTime.UtcNow.AddHours(5.5).TimeOfDay;
+        // Just before midnight the database may already be in the next day: an open window's last day is tomorrow then.
+        if (!isOver && timeInIndia > TimeSpan.FromHours(23.9)) timeInIndia -= TimeSpan.FromDays(1);
+        return TimeSpan.FromDays(days) + timeInIndia + TimeSpan.FromMinutes(isOver ? 1 : -1);
+    }
+
     /// <summary>A submitted claim on "Closed Plumbing", and the id of its licence evidence.</summary>
     public static async Task<(string ClaimId, string EvidenceId)> SubmittedClaimAsync(ProviderApiTestHost host,
         PostgresFixture database, string claimant)

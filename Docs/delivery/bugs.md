@@ -4,16 +4,16 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Summary
 
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
-| S1 blocker | 0 | 0 | 0 |
-| S2 major | 0 | 2 | 6 |
-| S3 minor | 13 | 1 | 18 |
-| S4 cosmetic | 2 | 0 | 4 |
+| S1 blocker | 0 | 0 | 1 |
+| S2 major | 0 | 0 | 9 |
+| S3 minor | 13 | 3 | 30 |
+| S4 cosmetic | 8 | 4 | 6 |
 
 ## Lifecycle
 
@@ -37,16 +37,26 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | NEW | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | | | |
+| BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | FIXED | ST-114, ST-066 | 02 §1.4 | 2026-12-29, Android, by reading and a failing test (architect review of the merge of #273) | `st-119-s4b-home-android` | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | |
+| BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
+| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-069 | Android: to a screen reader the sign-in number box covers the whole form, ticks and button included | S4 | FIXED | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | `fix/bug-053-059-060-068-069` | mobile `phone_step_test.dart` (BUG-069) | |
+| BUG-068 | Android sign-in: the red error stays after the number is put right | S4 | FIXED | ST-014 | NFR-11 | 2026-12-28, Android 17 emulator, main 349bb0cd (tester) | `fix/bug-053-059-060-068-069` | mobile `phone_step_test.dart` (BUG-068) | |
+| BUG-064 | When sending codes is paused for a number, the web says "Try again shortly", with the button on | S3 | FIXED | ST-013, ST-014 | DEC-005 | 2026-12-28, web, main c0fe1688 on a stack of its own (tester) | `fix/bug-064-065-public-link` | `SignInForm.phone.test.tsx`, `YourData.code.test.tsx`; `mobile/test/features/account/phone_step_test.dart` | web verified 2026-12-29 (main 3f060eb0: "Try again in 15 minutes.", the button held, another number ends the wait); Android is owed |
+| BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-060 | Android: the appeal's hint is cut off: "Someone who didn't make this decision will r…" | S4 | FIXED | ST-054, ST-093 | UX copy | 2026-12-27, Android, drawn by the test engine, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | mobile `claim_appeal_test.dart` (BUG-060), at 1x and 2x text | |
+| BUG-059 | A room's deposit reads "10000": no ₹ and no comma, beside "₹9,500 / month" | S4 | FIXED | ST-114 | 02 §2 (currency `₹1,299`) | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | web `rental-text.test.ts`, `page.rental.test.tsx`; mobile `offer_text_test.dart`, `offer_kinds_test.dart` (BUG-059) | web verified 2026-12-29 (main 3f060eb0: a room's "₹10,000", a rental's "₹2,000"); Android is owed |
+| BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | FIXED | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-053-059-060-068-069` | mobile `shop_title_test.dart`, `branch_profile_screen_test.dart` (BUG-053) | |
+| BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
-| BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | FIXED | ST-093, ST-116 | OD-11, NFR-10, security ST-093 S-1 | 2026-12-27, rule run with promtool (both reviews of ST-116's design) | st-116-claim-words | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | |
-| BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | NEW | ST-042 | 02 §4.2 (Home) | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | NEW | ST-114, ST-110 | UX copy | 2026-12-27, web, and by reading Android (tester) | | | |
-| BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | NEW | ST-053, ST-051, ST-023, ST-060 | DEC-072 items 1, 2, 6; 01 §4.7, §5.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-040 | The admin who refused a claim can take its appeal and fill in a decision, and is then told a wrong reason | S3 | NEW | ST-052 | J10, OPS-01.4 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-039 | Weekly emergency hours an owner enters are shown to no customer | S3 | NEW | ST-042, ST-043 | PROV-05, 01 §4.6, 02 §2 `HoursBlock` | 2026-12-27, web, main ca82848f on a stack of its own (tester) | | | |
-| BUG-038 | After new Terms, a signed-in owner is locked out: "We can't find this page", with no way to accept them | S2 | FIXED | ST-013 | ID-02.0, DEC-006, LEG-04 | 2026-12-27, web, main ca82848f on a stack of its own (tester) | branch `fix/bug-036-038-terms-and-file` | web `e2e/consents.spec.ts`, `ConsentsSheetHost.test.tsx`, `SignInSheet.signed-in.test.tsx` | |
-| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | FIXED | ST-015, ST-115 | ID-05.1, ID-05.3, AC-ID-05.a, B4 | 2026-12-25, by reading (architect review of ST-115's design) | PR #224 (API), branch `fix/bug-036-038-terms-and-file` (web) | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again`; web `YourData.test.tsx` (BUG-036) | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
 | BUG-013 | A search from within about 10 km of the 180° line or a pole answers 500 | S3 | IN_PROGRESS | ST-034 | LOC-01.6, API-20.1 | 2026-12-10, API 21a4941, while tuning search (developer) | st-034-search-tuning, PR #39 | `IntegrationTests/SearchLocationCellTests::A_search_from_the_edge_of_the_map_is_answered`, `UnitTests/LocationCellsTests` | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -60,6 +70,24 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-072 | After a reload, Back to the search results now and then forgets the area they were for, and the place in the list | S3 | ST-035 | `fix/bug-072-back-after-reload` (merged) | web `components/search/HistoryWatch.test.tsx`; `e2e/results.spec.ts` (race 12) | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: after another area and a reload, Back kept the first area and said so 20 times of 20) |
+| BUG-067 | "Your data": a refused download reads "Try again in {seconds} s.", the braces shown | S4 | ST-115 | `fix/bug-064-065-public-link` (merged) | `web/src/components/account/YourData.test.tsx` ("why a file can't be fetched") | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: a download answered with 429 says "Too many attempts. Try again in 42 s.") |
+| BUG-066 | The web says "Closed now" of an open shop on a page read before it opened | S3 | ST-042, ST-066 | `fix/bug-047-048-android-screens` (merged) | web `recorded-branch.test.ts`; `IntegrationTests/RecordedBranchAnswerTests` | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: a page opened at 9:20 am said "Closed now", and the same page at 9:35 am "Open now · Closes 9:00 pm", by the browser's clock) |
+| BUG-065 | A shop's earlier phone numbers are kept with no end date | S3 | ST-051 | `fix/bug-064-065-public-link` (merged) | `IntegrationTests/ContactHistoryRetentionTests` | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: the daily job blanked the number of a change 91 days old and kept that of one 89 days old; both rows stay) |
+| BUG-063 | An owner and a staff member can't sign out, and nothing says who is signed in | S3 | ST-053, ST-081 | `fix/bug-063-sign-out-everywhere` (merged) | web `e2e/console-account.spec.ts`, `ConsoleAccount.test.tsx`, `StaffPages.test.tsx`, `ProviderShell.guard.test.tsx` (BUG-063) | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: an owner and a moderator each see their masked number, Your data, Back to customer site and both sign-outs, and are signed out after it) |
+| BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | ST-051, ST-052, ST-080 | `fix/bug-050-form-errors` (merged) | web `e2e/form-errors.spec.ts` | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: Add branch and the complaint form: each message in the error colour, gone once its field is right) |
+| BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | ST-053, ST-051, ST-080, ST-091, ST-081 | `fix/bug-049-form-layout` (merged) | web `e2e/form-layout.spec.ts` | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: the nine forms at 1280 and 412 px: each name above its box, nothing past the edge; the week's Opens and Closes stand beside theirs by design) |
+| BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | ST-050, ST-053 | `fix/claim-last-day` (merged) | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | 2026-12-29 (tester, main 3f060eb0 on a stack of its own: with both windows begun at 0:01 on their first day, a reply and an appeal were taken on the last day, and the expiry job left the claim open) |
+| BUG-048 | Android: every icon is an empty box: the app doesn't include the icon font | S2 | ST-005, ST-097 | PR #263 | mobile `icon_font_test.dart` | 2026-12-28 (tester, Android 17 emulator, debug APK of main c01652c4: the icons are drawn on the shop's screen: Back, the badge's tick, the pin, Call and Directions; the regression tests passed in #263's CI) |
+| BUG-047 | Android: no shop or product screen opens: the app can't read the status the API sends | S1 | ST-043, ST-066 | PR #263 | mobile `recorded_branch_test.dart`, `public_branch_reader_test.dart`, `card_contact_buttons_test.dart` (BUG-047); `IntegrationTests/RecordedBranchAnswerTests` | 2026-12-28 (tester, Android 17 emulator, debug APK of main c01652c4: a product, a shop, a service, a rental and a PG each open, and after "Sign in to call" on a result the dialler opens with the number; the regression tests passed in #263's CI) |
+| BUG-044 | The alert "claim evidence retention late" reads only the first of its two measures, so a claim's papers that are never dated raise nothing | S3 | ST-093, ST-116 | st-116-claim-words (merged) | `infra/scripts/observability-check.sh` with `alert_rule_cases.py` (CI's `observability` check) | 2026-12-28 (tester: promtool: the rule's four cases pass; with the rule before the fix three of the four give 0) |
+| BUG-043 | The home page tells search engines nothing about the site: no `WebSite` data, no canonical address | S3 | ST-042 | PR #258 | web `src/app/[locale]/page.test.tsx`, `layout.test.tsx`, `e2e/home.spec.ts` (BUG-043) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: the home has its data and address, its search address opens the results, and four kinds of page name the picture, which opens) |
+| BUG-042 | Rentals: a service apartment's deposit is "Paid to the PG", and an empty rent says "Enter the price." | S4 | ST-114, ST-110 | PR #258 | web `page.rental.test.tsx`, `offer-errors.test.ts`; mobile `offer_kinds_test.dart` (BUG-042) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: "Enter the rent.", and "Paid to the host, not through StepNear.") |
+| BUG-041 | Three values the owner settled in DEC-072 aren't in the product: live status up to 24 h, 5 free branches, stock and price freshness | S3 | ST-053, ST-051, ST-023, ST-060 | PR #258 | `UnitTests/LiveStatusRulesTests`, `ShopLocationOptionsTests`; `IntegrationTests/BranchScheduleApiTests`, `LaunchCatalogTests`; web `StatusPage.writes.test.tsx`; mobile `live_status_screen_test.dart` (BUG-041) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: six lengths with 4 hours as the standard, 24 hours "tomorrow"; a sixth branch refused; stock 1 day and prices 7, on a database that had data before migration 0081) |
+| BUG-040 | The admin who refused a claim can take its appeal and fill in a decision, and is then told a wrong reason | S3 | ST-052 | PR #258 | `IntegrationTests/VerificationAppealTests.Who_refused_a_claim_cannot_take_its_appeal_and_is_told_so_before`; web `page.admin.test.tsx` (BUG-040) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: who refused the claim gets no "Take case" and the reason, and the API answers 403; a second admin upheld the appeal) |
+| BUG-039 | Weekly emergency hours an owner enters are shown to no customer | S3 | ST-042, ST-043 | PR #258 | web `ProfileHours.test.tsx`; mobile `profile_hours_section_test.dart`, `hours_text_test.dart` (BUG-039) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: a guest reads "Emergency service: Every day: Open 24 hours", at a shop and at a home-visit branch) |
+| BUG-038 | After new Terms, a signed-in owner is locked out: "We can't find this page", with no way to accept them | S2 | ST-013 | PR #254 | web `e2e/consents.spec.ts`, `ConsentsSheetHost.test.tsx`, `SignInSheet.signed-in.test.tsx` | 2026-12-28 (tester, main c0fe1688 on a stack of its own: the Terms raised under a signed-in owner and customer: both were asked, went on, and kept what they had typed; no code was sent) |
+| BUG-036 | A data file or an account deletion that failed for good can't be asked for again: the person is stuck | S2 | ST-015, ST-115 | PR #224 (API), PR #254 (web) | `IntegrationTests/AccountDeletionProcessingTests.A_request_whose_job_failed_for_good_is_carried_out_when_it_is_asked_for_again`; web `YourData.test.tsx` (BUG-036) | 2026-12-28 (tester, main c0fe1688 on a stack of its own: a file whose job died: "Ask again" after a minute and at once after a reload; the file came and downloaded) |
 | BUG-037 | When the database hangs, `/health/ready` asks it one more question each second, and each holds a connection | S3 | security scan slice 2 (#230) | branch `fix/bug-037-readiness-one-question` | `UnitTests/DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one` | 2026-12-27 (tester, main ca82848f on a stack of its own: the database locked for 12 s under 90 probes: one question open, 503, then 200) |
 | BUG-035 | A guest is asked to sign in to call a shop that has no phone number | S3 | ST-042 | PR #224 | web `ContactActions.test.tsx`, `CardActions.test.tsx`; `IntegrationTests/ProfileContactTests`, `SearchCardPrivacyTests` | 2026-12-27 (tester, main ca82848f on a stack of its own: a shop without a phone asks no guest to sign in to call) |
 | BUG-034 | A moderator can take an appeal or a high-risk case that only a platform admin may decide | S3 | ST-052 | PR #219 | web `admin/verification/[caseId]/page.admin.test.tsx` (BUG-034) | 2026-12-27 (tester, main ca82848f on a stack of its own: a moderator gets no "Take case" on an appeal) |
@@ -108,6 +136,169 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-074: Android: an item with an endless deposit doesn't open
+
+Severity: S3        Status: FIXED        Story: ST-114, ST-066
+
+- **IDs violated:** 02 §1.4 (a screen shows its content or says what is wrong)
+- **Role / client:** guest and signed in / Android; the web showed a wrong amount, as it can't count that far either
+- **Steps:** 1. As an owner, type "1,000,000,000,000,000,000,000" as a room's deposit. 2. Open the room in the app.
+- **Expected:** The deposit as it was typed.
+- **Actual:** `FormatException: Positive input exceeds the limit of integer` while the page is drawn.
+- **Cause:** BUG-059's fix reads a deposit that is only an amount as a whole number, and its pattern took any number of groups.
+- **Evidence:** `offer_text_test.dart`, which failed so before the fix. Not tried on a phone.
+- **Found:** 2026-12-29, by the architect review of the merge of #273
+- **Fix:** on both clients an amount of more than 12 digits is left as typed.
+
+### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
+
+Severity: S4        Status: NEW        Story: ST-053
+
+- **IDs violated:** WCAG 2.4.2 (NFR-11), UX U19 (a page's own title)
+- **Role / client:** owner / web, production build
+- **Steps:** 1. Open a branch's products. 2. Press a product, on a computer whose processor is fully busy.
+- **Expected:** The tab says "Edit a product or service – {branch} – {business} – PeekNear".
+- **Actual:** Once, it said "PeekNear for businesses" for the 5 seconds the test looked.
+- **Evidence:** 1 failure of `e2e/provider-offer-edit.spec.ts` in a whole run at 100 % processor; 0 of 15 on the test alone, and 0 of 12
+  while the title's changes were recorded, 6 of them with the browser slowed 8 times. The record shows what can go wrong: on each
+  move inside the console Next takes the `<title>` out and puts the layout's in, and the page writes its own over it afterwards
+  (`usePageTitle` in `ProviderParts.tsx`). If the page writes first, the layout's stays. That order itself was not seen.
+- **For the fix:** the hook keeps the title while its page is open, whoever writes it, and a unit test replaces the `<title>`.
+- **Found:** 2026-12-29, while testing ST-119 slice 4a
+
+### BUG-072: After a reload, Back to the results now and then forgets their area and the place in the list
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-035
+
+- **IDs violated:** AC-SRCH-06, SRCH-06 (coming back shows the same results at the same place), DEC-026
+- **Role / client:** anybody / web, production build
+- **Steps:** 1. Search from a saved place and scroll down. 2. Go to the home page, and reload it (or choose another area there first).
+  3. Press Back.
+- **Expected:** The same cards at the same place, for the area of that search: "These results are for another place."
+- **Actual:** Now and then the list starts at the top, or is searched again from the area the visitor is in now, without a word.
+- **Evidence:** on main at dfd544e4 `e2e/results.spec.ts` (race 12) failed 7 of 40 and `e2e/results-place.spec.ts` ("after a reload,
+  keeps its place") 6 of 80, both on a busy machine; on BUG-063's branch 1 of 20 and 0 of 40. CI runs a failed test again, so it hides there.
+- **Cause:** after a reload, `HistoryWatch` goes live a moment after the rest of the page, as it has a boundary of its own. When Back
+  came in between, the first address it told was still that of the page being left, and the store then forgot the entry Back had come to.
+- **Fix:** the store asks the browser, not the page, whether that entry was left. Race 12's test also waited for a button the server's
+  page has too, so it could press Back before the page listened; it now waits for the visitor's place on it.
+- **Regression tests:** `HistoryWatch.test.tsx` ("tells its own URL late"), which fails without the fix; and the browser journeys.
+  Race 12 and "after a reload, keeps its place" with their neighbours, 20 times each at both widths: 200 of 200 passed.
+- **Found:** 2026-12-28, while testing BUG-063
+
+### BUG-071: React draws a customer page a second time, for a guest whose area is kept
+
+Severity: S4        Status: NEW        Story: ST-024, ST-088
+
+- **IDs violated:** UX-WEB-10 (the page is drawn twice), NFR-09 (a fault report that says nothing went wrong)
+- **Role / client:** guest with an area kept in the tab / web, production build
+- **Steps:** 1. As a guest choose an area. 2. Load the home, a category's page and a shop's products, again and again.
+- **Expected:** No error in the browser's console.
+- **Actual:** Now and then "Minified React error #418": what the server sent and what the browser drew differ, so React throws the
+  server's away and draws the page again. Nothing wrong was seen on the screen; each one also becomes a fault report (ST-088).
+- **Evidence:** 1 of 90 loads on main at dfd544e4 and 2 of 45 on BUG-063's branch; 0 of 196 for a guest without an area. Met in the
+  walkthrough on the home and on a shop's products. The part of the page isn't known yet: a development build names it.
+- **Found:** 2026-12-28, while testing BUG-063
+
+### BUG-070: Leaving a page just as it renews the session signs the person out
+
+Severity: S3        Status: NEW        Story: ST-013
+
+- **IDs violated:** ID-01 (a session lasts until it ends or is ended), API-10.4
+- **Role / client:** anybody signed in / web
+- **Steps:** 1. Sign in. 2. Load a page and go to another one 5 to 15 ms after the first has asked for a renewed session.
+- **Expected:** The person stays signed in.
+- **Actual:** Sometimes the next page says "Sign in". The API had taken the old refresh token and sent a new one, which the browser dropped
+  with the page it left; the old one is then refused as used twice (`REFRESH_REUSE`, `SessionService.cs`), and the session is over.
+- **Evidence:** signed out in 3 of 24 tries at 5 and 15 ms, 0 of 36 at 0, 40 and 100 ms, on a fast local stack. A slow phone network
+  makes the window longer: not measured. The renewal's code is older than BUG-063's fix, which didn't touch it.
+- **For the fix:** `keepalive` on the renewal, so its answer is taken when the page has gone, or a few seconds in which the API takes the
+  token just used. The second loosens a protection: security-privacy decides.
+- **Found:** 2026-12-28, while testing BUG-063
+
+### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
+
+Severity: S4        Status: FIXED        Story: ST-014
+
+- **IDs violated:** NFR-11
+- **Steps:** Open Sign in and read Android's accessibility tree (`uiautomator dump`).
+- **Expected:** The number box is as large as it is drawn.
+- **Actual:** It is 996 x 830 px, from the line above it to below "I am 18 or older", and its name takes in "We'll send a
+  6-digit code to your WhatsApp." The code box is the same. A press in its middle hits a tick instead.
+- **Not checked:** what TalkBack does with it.
+- **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
+- **Fix:** the number and the code boxes are each a node of their own.
+
+### BUG-068: Android sign-in: the red error stays after the number is put right
+
+Severity: S4        Status: FIXED        Story: ST-014
+
+- **IDs violated:** NFR-11. The web's forms do the same: BUG-050.
+- **Steps:** 1. Press "Send code" with no number. 2. Type a correct number.
+- **Expected:** The error goes when the number is right.
+- **Actual:** "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." stays, in red, until "Send code" is pressed.
+- **Found:** 2026-12-28, Android 17 emulator, main 349bb0cd
+- **Fix:** the error at the number goes when the number is right, and the one at the Terms when they are accepted.
+
+### BUG-066: The web says "Closed now" of an open shop on a page read before it opened
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-042, ST-066
+
+- **IDs violated:** 01 §4.6, DEC-041 (a page up to 5 minutes old never shows a wrong state); 03 §3.2
+- **Role / language / client:** anyone / en, kn / web: a shop's page, a product's page and the owner's preview
+- **Steps:** 1. Open a shop's page before it opens (or get the page kept from then, up to 5 minutes old). 2. Look again after it has opened.
+- **Expected:** "Open now · Closes 9:00 pm".
+- **Actual:** "Closed now", without a next time, until the page is read again. Up to the answer's next change the page shows
+  the API's own state, which was right; after it the browser works the state out, and `isBusinessClosed` took every
+  status but `OPERATIONAL` for a closed business. The API sends `ACTIVE`: the same wrong word as BUG-047.
+- **Why it was missed:** the web's test data said `OPERATIONAL` too, and the browser tests read a scripted API.
+- **Fix:** only `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED` close a business, as in the API's `ProfileBuilder.IsClosed`.
+- **Found:** 2026-12-28, while fixing BUG-047
+
+### BUG-067: A refused download shows the braces of its message
+
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-115
+
+- **IDs violated:** UX copy, 02 §1.4 (errors)
+- **Role / language / client:** a signed-in person / en / web
+- **Steps:** 1. Ask for your data file. 2. Press "Download" until the API refuses with 429.
+- **Expected:** "Too many attempts. Try again in 42 s."
+- **Actual:** "Too many attempts. Try again in {seconds} s.": the page took the sign-in's message and didn't fill it in.
+- **Found:** 2026-12-28, by reading, while fixing BUG-064
+- **Fix:** branch `fix/bug-064-065-public-link`: the download's box shows the notice with its values, as the sheet that asks for a code does.
+- **Regression test:** `web/src/components/account/YourData.test.tsx`, the rows of "why a file can't be fetched"
+
+### BUG-065: A shop's earlier phone numbers are kept with no end date
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051
+
+- **IDs violated:** 05 §4 (each kind of personal data has an end date); security review ST-051 S-19: 90 days, "before launch"
+- **Steps:** Change a branch's phone number. Read `provider.branch_contact_changes.previous_phones` 90 days later.
+- **Expected:** The earlier numbers are blanked after 90 days. Staff need them only to see a takeover.
+- **Actual:** Only an account's deletion or an archived branch empties them (`OwnerDataScrub.cs`); no job does it by age. The review asked for it
+  before the launch, and it stood in the developer notes only: no story has it.
+- **Found:** 2026-12-28, by reading (the evidence of ST-051)
+- **Fix:** branch `fix/bug-064-065-public-link`: migration 0082 and the worker's daily `ContactHistoryRetentionJob` (90 days, DEC-102), not while staff
+  have the branch's phone changes to check. The change's row stays: the phone rule counts it.
+- **Regression test:** `IntegrationTests/ContactHistoryRetentionTests`
+
+### BUG-064: When sending codes is paused, the web says "Try again shortly"
+
+Severity: S3        Status: FIXED        Story: ST-013, ST-014
+
+- **IDs violated:** DEC-005 (owner: "The client shows 'SMS isn't working right now, try again later'"; a 503 with `Retry-After` means paused)
+- **Role / language / client:** guest / en / web; Android by reading
+- **Steps:** 1. Let the last two codes for a number end in `SEND_FAILED`. 2. Ask for a code.
+- **Expected:** Codes can't be sent right now, with when to try again, and "Send code" held until then.
+- **Actual:** 503 `dependency_unavailable` with `Retry-After: 866`; the page says "Couldn't send the code. Try again shortly." and the button stays on, so
+  the person tries again and again for a quarter of an hour. `explain` in `sign-in-errors.ts` drops the wait. The words need the owner's yes:
+  codes now go by WhatsApp, not by SMS.
+- **Found:** 2026-12-28, main c0fe1688 on a stack of its own
+- **Fix:** branch `fix/bug-064-065-public-link`, web and Android: "We can't send codes right now. Try again in 15 minutes." (DEC-102), with the button
+  held until then, at most a day. Typing another number ends the wait. The same where "Your data" asks for a code.
+- **Regression tests:** web `SignInForm.phone.test.tsx` and `YourData.code.test.tsx`; app `phone_step_test.dart` and
+  `sign_in_notice_test.dart`
+
 ### BUG-037: When the database hangs, the readiness check asks it one more question each second
 
 Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: security scan slice 2 (#230)
@@ -121,9 +312,271 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-27        Story: securit
 - **Fix:** branch `fix/bug-037-readiness-one-question`: while a question is open, every probe waits for its answer. Measured again the same way: 1 at once.
 - **Regression test:** `DatabaseReadinessTests.A_question_open_for_longer_than_a_second_stays_the_only_one`
 
+### BUG-047: Android: no shop or product screen opens
+
+Severity: S1        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-043, ST-066
+
+- **IDs violated:** J01 (find a product, open the shop, call); 03 §3.2 (`operational_status` is `ACTIVE`,
+  `TEMPORARILY_CLOSED` or `PERMANENTLY_CLOSED`)
+- **Role / language / client:** anyone / en / the Android app, drawn by Flutter's test engine against the real API.
+  Seen on an Android 17 emulator too, on 2026-12-28.
+- **Steps:** 1. Search for "havells fan". 2. Press the result, or the shop's name.
+- **Expected:** The product's or the shop's screen.
+- **Actual:** "We couldn't load this page. Try again shortly." for every shop and product. `GET /v1/branches/{id}`
+  answers `"operationalStatus":"ACTIVE"`. `mobile/lib/core/profile/public_branch.dart` knows `OPERATIONAL`,
+  `TEMPORARILY_CLOSED` and `PERMANENTLY_CLOSED`, and refuses any other word.
+  "Sign in to call" on a result card failed too, seen on the emulator on 2026-12-28: the sign-in succeeded and nothing
+  opened. A failing test showed the same of "Directions" there. That had a second cause of its own: signing in reads the
+  list again, which took the card away, and the action that waited in it, before the shop's answer came.
+- **Why it was missed:** the app's test data (`mobile/test/support/branch_profile.dart`) says `OPERATIONAL`: the word
+  the app expects, not one the API has ever sent. Every test of the screen passes.
+- **Evidence:** `Docs/testing/workflows/img/android-as-built/shop-page-fails-as-built.webp`.
+- **Fix:** the app reads `ACTIVE`, and `NEVER_MANAGED` beside the other two words of `management_status`. A status word it doesn't
+  know, from an API newer than the app on the phone, is reported and the page still shows. The app and the web are now tested with
+  answers recorded from the API (`backend/tests/fixtures/public-branch-answers.json`), and a backend test fails when the API
+  answers anything else. Every other list of words the app reads was compared with the API's and the database's: no other differs.
+  A card's action is now held by the search on screen (`card_contact_runner.dart`), not by the card. The app's test of it had
+  passed because the shop's answer came at once there; the new ones hold it back.
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-048: Android: every icon is an empty box
+
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-005, ST-097
+
+- **IDs violated:** 02 §1 (design system); NFR-11 (a button that is only an icon must be recognisable)
+- **Role / language / client:** anyone / en / the Android app
+- **Steps:** Open the app.
+- **Expected:** The search glass, the back arrow, the account and legal buttons, Call, Directions, the bin.
+- **Actual:** A box for each. `mobile/pubspec.yaml` has no `uses-material-design: true`, so the app carries no icon
+  font: the bundle's `FontManifest.json` lists Inter only, and lists `MaterialIcons` once the line is added.
+- **Why it was missed:** widget tests draw icons from the SDK's own font.
+- **Limits:** checked in the test bundle's font list and by drawing the screens without the SDK's font, not in a
+  release build on a phone. Seen again on 2026-12-28 on an Android emulator (API 37, a debug build of ee9dc59a): crossed
+  boxes on the home screen.
+- **Evidence:** `Docs/testing/workflows/img/android-as-built/home-as-built.webp`, `results-as-built.webp`.
+- **Fix:** `uses-material-design: true`. A test reads the bundle's own font list.
+- **Found:** 2026-12-27, main cd2a28bb
+
+### BUG-049: Seven forms have no layout
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-053, ST-051, ST-080, ST-091, ST-081
+
+- **IDs violated:** 02 §1 (design system), NFR-11
+- **Role / client:** visitor, owner, staff / web at 1280 px and at 412 px
+- **Where:** the complaint form (`/en/grievance`); the staff's authenticator forms (`/admin/authenticator`); Business
+  profile; Add branch and the branch page's Location and Contacts; the holiday's From and To; the grievance ticket's
+  decision; the new name's reason.
+- **Expected:** As the product form is (`w06-22`): the label above its box, a hint below, one width.
+- **Actual:** The label is on the box's line and touches it, so each box starts where its label ends and none line up;
+  rows touch. At 412 px the complaint form's first box and the new name's reason are wider than the screen.
+- **Evidence:** `Docs/testing/workflows`, as the pictures were before the fix: `w01-13`, `w01-14`, `w03-05` to `w03-08`,
+  `w04-03`, `w04-10`, `w04-15`, `w04-30`, `w08-10`, `w08-21` (phone)
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Cause:** a form laid itself out by its markup, and each of these had a shape the style sheet had no rule for: a bare
+  `label` and `input` beside each other. No test measured a form.
+- **Fix (2026-12-28):** one class, `.field`, for the label, the box, the hint and the problem. A grid column that
+  may be narrower than a select's longest option keeps the boxes on a phone's screen, also in the older staff forms.
+  The hours page's "Add service hours" and "Add emergency hours", which touched each other on a phone, have a row of
+  their own.
+- **Regression test:** `web/e2e/form-layout.spec.ts`; its first version failed 15 of 18 times on the old forms.
+
+### BUG-050: A form's errors are plain text and stay after the field is put right
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051, ST-052, ST-080
+
+- **IDs violated:** NFR-11 (errors tied to their fields), 02 §11
+- **Steps:** 1. As an owner press "Add branch" on the empty form. 2. Fill in the name, the address and the pincode.
+- **Expected:** Each message in the error colour at its field, gone when the field is right.
+- **Actual:** "Use 2 to 120 characters.", "Enter this." and "Enter a Bengaluru pincode…" are plain black text and stay
+  under the filled-in boxes until the next press of the button. The same on the staff's Escalate ("Choose a reason."
+  beside a chosen reason), the claim's decision, the complaint form and the report form.
+- **Evidence:** `Docs/testing/workflows`, as the pictures were before the fix: `w04-11`, `w04-13`, `w04-14`,
+  `w03-23`, `w03-51`, `w01-14`, `w07-52`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Cause:** each form kept the messages of its last press in a state of its own and drew them its own way. Nothing
+  asked again whether a field was still wrong, and only the product form had a style for an error.
+- **Fix (2026-12-29):** one message (`FieldError`), one field (`FormField`) and one rule for when a message goes
+  (`useFieldProblems`), on every form of the web that checks a field. A refused press says everything that is missing
+  at once, each thing under its box in the error colour, with the box's edge in it too; the focus goes to the first; a
+  message goes as soon as its field is right. Signing in says it at the number, the tick and the code, no longer under the
+  button; a closure's date is checked in the page's words, not in the browser's bubble. "Enter this." is now "Enter the
+  shop number, building and street." (a home's: "the house or flat number") or "Enter a phone number.", and "Choose the
+  locality." is "Type your area, then choose it from the list."
+- **Regression test:** `web/e2e/form-errors.spec.ts` (twelve forms, desktop, phone and 320 px, light and dark; its first
+  ten failed at both widths on the old forms), `field-problems.test.ts`, `use-focus-on-refusal.test.tsx`
+
+### BUG-051: The "For business" page isn't built
+
+Severity: S3        Status: NEW        Story: none
+
+- **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
+  plans never affect search ranking (D010), and links to sign-in → onboarding"
+- **Steps:** As a visitor press "For businesses" in the header.
+- **Expected:** The page that says what a listing is, that it is free, and how to start.
+- **Actual:** `/provider`, with one line: "Sign in to manage your business". `/en/for-business` answers "We can't find
+  this page". No story in the backlog names the page.
+- **Evidence:** `w01-18`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-052: No customer page links to the legal pages or the complaint form
+
+Severity: S3        Status: NEW        Story: ST-080
+
+- **IDs violated:** LEG-01 (the Grievance Officer "is published … on the website", and a web "Raise a grievance"
+  form), LEG-04
+- **Steps:** Open the home page, a results page and a shop's page, and look for the Terms, the Privacy Notice, the
+  Grievance Officer and the complaint form.
+- **Expected:** A link to each from every customer page, as a footer.
+- **Actual:** None. The Terms and the Privacy Notice are linked from the sign-in ticks; the officer and the form only
+  from those pages and from "Report wrong info". The four legal pages have no header, so no way back to the site.
+- **Evidence:** `w01-01`, `w07-03`, `w07-21`, `w01-10` to `w01-13`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-053: A shop's screen is headed by the branch on Android and by the business on the web
+
+Severity: S3        Status: FIXED        Story: ST-043, ST-042
+
+- **IDs violated:** 02, the branch profile's header (one screen, two clients)
+- **Steps:** Open Sri Balaji Electricals' branch "Jayanagar" in the app and on the web.
+- **Expected:** The same name first on both: the business's.
+- **Actual:** The app's large title is "Jayanagar", with the business under it in small type (as ST-043's design
+  lists them: "name, business name"); the web's is the business, with the branch under it. A PG reads "Jayanagar 3rd
+  Block" as its name.
+- **Evidence:** `a01-15`, `a01-34`, `w07-21`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** the app follows the web's and the API's rule (DEC-084): the business is the title, its branch the line under it, and one name alone when it holds the other. The contact bar, Share and the report name the shop the same way.
+
+### BUG-054: The owner's pages speak of shops and products to a PG, a home-visit service and a rental
+
+Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST-098
+
+- **IDs violated:** DEC-077 (a PG is a business listing of its own kind), UX copy
+- **Actual, each seen on the web:**
+  1. A PG that shows only its area: "Type: Service at the customer's place", "We use it only to check where you work.
+     Customers see the areas you serve", "Set the areas you serve" (`w06-92`). The form before it says it rightly.
+  2. A PG that shows its address: "Shop number, building and street", "I'm at my shop now" (`w06-90`).
+  3. Rooms: the page is "Products and services", its button "Add a product or service", a room is tagged "Service",
+     and "Tell customers whether they can rent it now" (`w06-96`).
+  4. A service's and a rental's form: "What makes it this service: the name, brand, model and these details decide
+     which product it is", "SKU", and the example "Usha ceiling fan 1200 mm" (`w06-74`, `w06-80`).
+  5. A home-visit branch: "Add opening hours so customers know when to come", and a QR page "for your counter or
+     wall" (`w06-73`).
+- **Expected:** Each kind's own words, as the room form already has ("Add a room type", "Rent for one person").
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own. BUG-042 has two more wrong words on rentals.
+
+### BUG-055: A price report shows staff no price
+
+Severity: S3        Status: NEW        Story: ST-071
+
+- **IDs violated:** DEC-071 (the report queue R0 needs), OPS-01
+- **Role / client:** platform admin / web
+- **Steps:** 1. A customer reports "The price" on an item and writes what it should be. 2. Open the report as staff.
+- **Expected:** The price customers see now, and when the shop confirmed it.
+- **Actual:** "What customers see" has the branch, its phone and its address. The price in dispute isn't on the page:
+  staff must open the shop's own page to judge.
+- **Evidence:** `w08-51`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-056: The buttons that choose a product's category read "ChooseFans"
+
+Severity: S4        Status: NEW        Story: ST-060
+
+- **Steps:** As an owner, "Add a product or service".
+- **Expected:** "Choose Fans", or the category's name alone with "Choose" for a screen reader.
+- **Actual:** "ChooseFans", "ChooseSwitches, sockets & wiring", "ChooseCables & wires". The text is "Choose
+  {category}" (`wp.offer.category.choose`); the space is lost where the two parts are drawn (`LeafPicker.tsx`).
+- **Evidence:** `w06-21`, both widths
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-057: The questions before archiving, hiding and permanently closing are the browser's bare box
+
+Severity: S4        Status: NEW        Story: ST-053, ST-051
+
+- **Steps:** As an owner press "Archive branch", "Hide from customers", or save "Permanently closed".
+- **Expected:** A dialog like the sign-in sheet's (`w07-40`): rounded, padded, its buttons in a row.
+- **Actual:** A square box in a thick black frame; on a desktop the archive box touches the window's foot; on a phone
+  the second button is indented under the first.
+- **Evidence:** `w06-62`, `w06-97`, `w11-40`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-058: A message that is no longer true stays on the page
+
+Severity: S4        Status: NEW        Story: ST-060, ST-053
+
+- **Steps:** 1. Save an item as a draft, then publish it from its row's "More". 2. Hide a branch, then publish it again.
+- **Expected:** The last result only.
+- **Actual:** 1. "Saved Finolex copper wire 1.5 sq mm as a draft – customers don't see it until it's published." stays
+  above "Finolex copper wire 1.5 sq mm is published." 2. "Hidden. Customers can't find this branch now." stays under
+  "Published. Customers can find this branch now."
+- **Evidence:** `w06-33`; the second by the page's text in the W-11 run
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-059: A room's deposit reads "10000"
+
+Severity: S4        Status: FIXED        Story: ST-114
+
+- **IDs violated:** 02 §2 (money as `₹1,299`, Indian grouping)
+- **Steps:** Open a room that has a deposit.
+- **Expected:** "₹10,000".
+- **Actual:** "Deposit 10000", under a rent of "₹9,500 / month".
+- **Also:** on Android, 2026-12-28 (main c01652c4): the same room, and a rental's "Deposit 2000". One fix for both clients and both kinds.
+- **Evidence:** `w07-33`
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** on both clients a deposit that is only an amount is written as money, "₹10,000"; any other text ("One month's rent") stays as typed.
+
+### BUG-060: Android: the appeal's hint is cut off
+
+Severity: S4        Status: FIXED        Story: ST-054, ST-093
+
+- **Steps:** As a refused owner in the app: "See details", "Write your appeal".
+- **Expected:** "20 to 2000 characters. Someone who didn't make this decision will review it."
+- **Actual:** "… Someone who didn't make this decision will r…": the sentence that reassures is the one cut.
+- **Evidence:** `a02-34`
+- **Found:** 2026-12-27, main cd2a28bb, drawn by the test engine
+- **Fix:** the character count has a line of its own under the appeal and the reply: beside the hint it left it little room, and none in large text. A hint may take 10 lines.
+
+### BUG-061: Owner's first pages: four small faults of layout
+
+Severity: S4        Status: NEW        Story: ST-050, ST-053
+
+- **Actual:** 1. A bullet beside every category's circle, and each category on two rows under a heading that reads as
+  two columns (`w02-12`). 2. On a phone the claim's link on "Choose a business" breaks into two columns: "Sri Balaji /
+  Electricals" and ": Submitted – waiting for / review" (`w02-30`). 3. On a phone a circle or a tick shrinks when its
+  label takes two lines (`w02-14`, `w02-20`). 4. "Remove" touches the file's line on a desktop and breaks into it on a
+  phone (`w02-22`, `w02-23`).
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-062: Staff console: three small faults of layout
+
+Severity: S4        Status: NEW        Story: ST-081, ST-052
+
+- **Actual:** 1. "Suspend this business", "Suspend", "Lock this account", "Lift the suspension", "Unlock" and their
+  "Cancel" are in lighter type than every other button, and the first of each touches the card under it (`w08-31`,
+  `w08-33`, `w08-41`). 2. "Overdue only" has its tick above its label (`w08-03`). 3. The same state is "on track" in
+  Grievances and "On track" in Claims (`w08-03`, `w03-10`).
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
+### BUG-063: An owner and a staff member can't sign out
+
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-053, ST-081
+
+- **IDs violated:** ID-01 (a session can be ended by its owner), 02 §4 (navigation)
+- **Role / client:** owner, moderator, platform admin / web
+- **Steps:** Sign in and open `/provider` or `/admin`. Look for a way to sign out, for who is signed in, and for a way
+  back to the customer's site.
+- **Expected:** An account menu, as the customer's site has ("Account": Your data, Sign out, Sign out of all devices).
+- **Actual:** None of the three, on any page of either. No file under `app/(console)` or its components has a
+  sign-out. An owner on a shop's shared phone must know to open `/en` and use the menu there.
+- **Evidence:** every picture of W-02 to W-06 and W-08
+- **Fix:** "Account" on every page of both, also while an owner's page is loading: who is signed in (the masked number), Your
+  data, Back to customer site, Sign out, Sign out of all devices. The customer's own menu says who is signed in now too. A staff page keeps
+  nothing of the person who signed out: before, what it had read stayed in the page, unseen, until the next person's read. Design:
+  `Docs/design/BUG-063-console-account-menu.md`; security review: `Docs/security/reviews/BUG-063.md`.
+- **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+
 ### BUG-046: The last day to reply or to appeal ends in the middle of it
 
-Severity: S3        Status: NEW        Story: ST-050, ST-053
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-050, ST-053
 
 - **IDs violated:** SM-02, PROV-03.2, UX U30, U36
 - **Role / language / client:** claimant / any / API, web, Android
@@ -134,6 +587,10 @@ Severity: S3        Status: NEW        Story: ST-050, ST-053
   to the second, and the pages show only the date, in India's time.
 - **Found:** 2026-12-27 (security review of ST-116's code, C-1). The last day of a claim never sent in is right since ST-116: once the day is over in
   India. The same rule would fit both.
+- **Fix:** branch `fix/claim-last-day`: one rule, `ClaimLastDay`, for the last day to send a claim in, to reply and to appeal: the window ends
+  with that day in India.
+- **Regression tests:** `ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and
+  `The_last_day_to_appeal_is_the_claimants_to_its_end_in_India` (open on its last day, over the day after).
 
 ### BUG-045: A message with an approval or an upheld appeal is never shown
 
@@ -150,7 +607,7 @@ Severity: S4        Status: NEW        Story: ST-052, ST-115
 
 ### BUG-044: The alert for late claim papers reads only its first measure
 
-Severity: S3        Status: FIXED        Story: ST-093, ST-116
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-093, ST-116
 
 - **IDs violated:** OD-11, NFR-10, security ST-093 S-1
 - **Steps:** Give the rule `itsnearby-claim-evidence-retention-late` a worker whose `..._oldest_due_seconds` is 0 and whose
@@ -165,26 +622,29 @@ Severity: S3        Status: FIXED        Story: ST-093, ST-116
 
 ### BUG-043: The home page tells search engines nothing about the site
 
-Severity: S3        Status: NEW        Story: ST-042
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-042
 
 - **IDs violated:** 02 §4.2, the Home row: `WebSite` and `SearchAction` data
 - **Steps:** Open `/en` and read its source.
 - **Expected:** `WebSite` data with a `SearchAction`, and a canonical address, as the shop's page has its own.
 - **Actual:** Neither. No page names an `og:image` either, so a shared link has no picture.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: `WebSite` data with a `SearchAction`, a title and a canonical address on the home page. Every customer page names
+  the branded picture `public/brand/share-card.png` for a shared link (02 §4.2).
 
 ### BUG-042: Two wrong words on rentals
 
-Severity: S4        Status: NEW        Story: ST-114, ST-110
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-114, ST-110
 
 - **IDs violated:** UX copy
 - **Steps:** 1. A service apartment with a deposit: the customer reads "Paid to the PG, not through StepNear." (`RentalTerms.tsx`, `offer_sections.dart`: the PG's words for every stay; found by reading). 2. Save a rental without a rent: "Enter the price." (seen on the web).
 - **Expected:** "Paid to the host", or the shop's words; "Enter the rent."
 - **Found:** 2026-12-27
+- **Fix:** branch `fix/bug-039-to-043`: "Paid to the host, not through StepNear." for a service apartment, on the web and in the app; "Enter the rent.".
 
 ### BUG-041: Three values of DEC-072 aren't in the product
 
-Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-023, ST-060
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-053, ST-051, ST-023, ST-060
 
 - **IDs violated:** DEC-072 (owner, 2026-12-23) items 1, 2 and 6
 - **Steps:** Open a branch's live status; read `Provider:MaxBranchesPerBusiness`; read the categories' freshness in migration 0015.
@@ -193,10 +653,12 @@ Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-023, ST-060
   Item 7 (3 reports a day a device, 10 a network) is built, and items 3, 4, 5 and 8 changed nothing here.
 - **Why it was missed:** the decision named the documents it affects and no story; ST-086 is for the documents, after the launch.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: the three values, with migration 0081 for the freshness. The web now says "tomorrow" for a status that ends then,
+  and the app's six lengths are short chips, so that its three buttons stay in view on a small phone.
 
 ### BUG-040: Who refused a claim can take its appeal
 
-Severity: S3        Status: NEW        Story: ST-052
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-052
 
 - **IDs violated:** J10 ("appeal to another reviewer"), OPS-01.4
 - **Role / client:** platform admin / web
@@ -205,10 +667,12 @@ Severity: S3        Status: NEW        Story: ST-052
 - **Actual:** The case is taken and the Uphold and Deny form shows. Saving is refused, rightly (403), with "You are part of this claim or hold a role on the
   business, so you can't review it.", which isn't so. Another admin can take over, so nothing is stuck.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: one rule (`DecisionBars`) for reading a case, taking it and deciding it. Who refused the claim, or linked it to its
+  listing, can't take it (403), and the page says why before they try. They can still hand it to someone else.
 
 ### BUG-039: Weekly emergency hours are shown to no customer
 
-Severity: S3        Status: NEW        Story: ST-042, ST-043
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-042, ST-043
 
 - **IDs violated:** PROV-05, 01 §4.6 ("shown as 'Emergency service' with separate hours"), 02 `HoursBlock` ("Shows emergency hours separately")
 - **Role / language / client:** guest / en / web at phone width; Android by reading
@@ -216,10 +680,12 @@ Severity: S3        Status: NEW        Story: ST-042, ST-043
 - **Expected:** Emergency service with its hours.
 - **Actual:** Only the opening hours, there and in the owner's preview. `GET /v1/branches/{id}` sends the EMERGENCY rows; neither page draws them.
 - **Found:** 2026-12-27, main ca82848f on a stack of its own
+- **Fix:** branch `fix/bug-039-to-043`: the web and the app show "Emergency service" under the week's hours, days in a row with the same hours in one
+  line ("Every day: Open 24 hours"). Service hours that stand beside opening hours were left out in the same way, and show too.
 
 ### BUG-038: After new Terms, a signed-in owner is locked out
 
-Severity: S2        Status: FIXED        Story: ST-013
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-013
 
 - **IDs violated:** ID-02.0, DEC-006 ("the app shows the consent screen"), LEG-04
 - **Role / language / client:** owner / en / web
@@ -238,7 +704,7 @@ Severity: S2        Status: FIXED        Story: ST-013
 
 ### BUG-036: A data file or an account deletion that failed for good can't be asked for again
 
-Severity: S2        Status: FIXED        Story: ST-015, ST-115
+Severity: S2        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-015, ST-115
 
 - **IDs violated:** ID-05.1, ID-05.3, AC-ID-05.a, B4
 - **Role / language / client:** anyone signed in / API, as no page offers it yet

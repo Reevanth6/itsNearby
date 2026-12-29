@@ -41,7 +41,7 @@ void main() {
     expect(branch.liveStatus, isNull);
     expect(branch.isVerifiedProvider, isTrue);
     expect(branch.isUnmanaged, isFalse);
-    expect(branch.operationalStatus, OperationalStatus.operational);
+    expect(branch.operationalStatus, OperationalStatus.active);
   });
 
   test("reads a signed-in user's contacts", () {
@@ -64,6 +64,10 @@ void main() {
     expect(branch.serviceArea?.localityNames, ['Koramangala', 'HSR Layout']);
     expect(branch.serviceArea?.approxRadiusKm, 6);
     expect(branch.isDirectionsAvailable, isFalse);
+  });
+
+  test('a listing nobody has managed yet has no notice: only an UNMANAGED one has (03 §4.7)', () {
+    expect(read(const {'managementStatus': 'NEVER_MANAGED'}).isUnmanaged, isFalse);
   });
 
   test('reads a live status and an unmanaged listing', () {
@@ -137,6 +141,35 @@ void main() {
     });
   });
 
+  group(
+    'a word from an API newer than the app is reported, and the page still shows (BUG-047)',
+    () {
+      const live = {
+        'status': 'ON_A_BREAK',
+        'isCurrent': true,
+        'setAt': '2026-12-15T09:00:00Z',
+        'expiresAt': '2026-12-15T11:00:00Z',
+      };
+      for (final (field, changes) in <(String, Map<String, Object?>)>[
+        ('managementStatus', {'managementStatus': 'ON_A_BREAK'}),
+        ('operationalStatus', {'operationalStatus': 'ON_A_BREAK'}),
+        ('status', {'liveStatus': live}),
+      ]) {
+        test(field, () {
+          final reported = collectReportedErrors();
+
+          final branch = read(changes);
+
+          expect(branch.isUnmanaged, isFalse);
+          expect(branch.operationalStatus, OperationalStatus.active);
+          expect(branch.liveStatus, isNull);
+          expect('${reported.single.exception}', contains('PublicBranch.$field: '));
+          expect('${reported.single.exception}', isNot(contains('BREAK')));
+        });
+      }
+    },
+  );
+
   group('an answer of another shape names the field, never its value', () {
     for (final (field, changes) in <(String, Map<String, Object?>)>[
       ('PublicBranch.id', {'id': ''}),
@@ -144,8 +177,8 @@ void main() {
       ('PublicBranch.nameKn', {'nameKn': 42}),
       ('PublicBranch.locationType', {'locationType': 'MOBILE'}),
       ('PublicBranch.contactAccess', {'contactAccess': 'MAYBE'}),
-      ('PublicBranch.managementStatus', {'managementStatus': 'NEVER_MANAGED'}),
-      ('PublicBranch.operationalStatus', {'operationalStatus': 'GONE'}),
+      ('PublicBranch.managementStatus', {'managementStatus': null}),
+      ('PublicBranch.operationalStatus', {'operationalStatus': null}),
       ('PublicBranch.directionsAvailable', {'directionsAvailable': 'yes'}),
       ('PublicBranch.categories', {'categories': null}),
       ('PublicBranch.hours', {'hours': <Object>[]}),
@@ -185,11 +218,7 @@ void main() {
       (
         'PublicBranch.status',
         {
-          'liveStatus': {
-            'status': 'ASLEEP',
-            'isCurrent': true,
-            'expiresAt': '2026-12-15T11:00:00Z',
-          },
+          'liveStatus': {'status': 42, 'isCurrent': true, 'expiresAt': '2026-12-15T11:00:00Z'},
         },
       ),
       (

@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import '../../core/api_problem.dart';
+import '../../core/wait_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'request_countdowns.dart';
 
@@ -17,6 +20,7 @@ enum NoticeMessage {
   attemptsUsed,
   rateLimited,
   codeSendFailed,
+  codesPaused,
   accountUnavailable,
   network,
   generic,
@@ -32,7 +36,7 @@ class SignInNotice {
   /// For [NoticeMessage.wrongCode].
   final int attemptsLeft;
 
-  /// A rate-limit notice counts down this request's wait and is gone at zero.
+  /// A notice that names a wait counts this request's down and is gone at zero.
   final SignInRequest? countdown;
 
   bool get isError => message != NoticeMessage.codeResent;
@@ -51,6 +55,7 @@ class SignInNotice {
       NoticeMessage.attemptsUsed => strings.attemptsUsed,
       NoticeMessage.rateLimited => strings.rateLimited(secondsLeft),
       NoticeMessage.codeSendFailed => strings.codeSendFailed,
+      NoticeMessage.codesPaused => strings.codesPaused(waitText(strings, secondsLeft)),
       NoticeMessage.accountUnavailable => strings.accountUnavailable,
       NoticeMessage.network => strings.networkError(strings.appName),
       NoticeMessage.generic => strings.genericError,
@@ -65,7 +70,7 @@ class SignInOutcome {
 
   final SignInNotice notice;
 
-  /// How long the request that got a 429 must wait.
+  /// How long the request must wait, when the API said so.
   final Duration? wait;
   final bool isWrongCode;
 
@@ -78,30 +83,44 @@ class SignInOutcome {
 const maxCodeAttempts = 5;
 
 /// The wait for a 429 without Retry-After.
-const _defaultWait = Duration(seconds: 60);
+const _defaultWaitSeconds = 60;
 
-SignInOutcome explain(ApiProblem problem, SignInRequest request, int wrongCodeCount) =>
-    switch (problem.code) {
-      'rate_limited' => SignInOutcome(
-        SignInNotice(NoticeMessage.rateLimited, countdown: request),
-        wait: switch (problem.retryAfterSeconds) {
-          final int seconds => Duration(seconds: seconds),
-          null => _defaultWait,
-        },
-      ),
-      'dependency_unavailable' => const SignInOutcome(SignInNotice(NoticeMessage.codeSendFailed)),
-      'validation_failed' => SignInOutcome(
-        request == SignInRequest.send
-            ? const SignInNotice(NoticeMessage.invalidMobile, field: InvalidField.mobile)
-            : const SignInNotice(NoticeMessage.invalidCode, field: InvalidField.code),
-      ),
-      'otp_invalid' => _wrongCode(maxCodeAttempts - wrongCodeCount - 1),
-      'otp_expired' || 'otp_already_used' || 'not_found' || 'invalid_state_transition' =>
-        const SignInOutcome(SignInNotice(NoticeMessage.codeExpired), isSpent: true),
-      'forbidden' => const SignInOutcome(SignInNotice(NoticeMessage.accountUnavailable)),
-      'network' => const SignInOutcome(SignInNotice(NoticeMessage.network)),
-      _ => const SignInOutcome(SignInNotice(NoticeMessage.generic)),
-    };
+/// The longest limit counts a day (DB-01.1).
+const _longestWaitSeconds = 86400;
+
+SignInOutcome explain(
+  ApiProblem problem,
+  SignInRequest request,
+  int wrongCodeCount,
+) => switch (problem.code) {
+  'rate_limited' => _held(
+    NoticeMessage.rateLimited,
+    request,
+    problem.retryAfterSeconds ?? _defaultWaitSeconds,
+  ),
+  // DEC-005: with a wait, codes to this number are paused; without one, this code didn't go out.
+  'dependency_unavailable' => switch (problem.retryAfterSeconds) {
+    final int seconds when seconds > 0 => _held(NoticeMessage.codesPaused, request, seconds),
+    _ => const SignInOutcome(SignInNotice(NoticeMessage.codeSendFailed)),
+  },
+  'validation_failed' => SignInOutcome(
+    request == SignInRequest.send
+        ? const SignInNotice(NoticeMessage.invalidMobile, field: InvalidField.mobile)
+        : const SignInNotice(NoticeMessage.invalidCode, field: InvalidField.code),
+  ),
+  'otp_invalid' => _wrongCode(maxCodeAttempts - wrongCodeCount - 1),
+  'otp_expired' || 'otp_already_used' || 'not_found' || 'invalid_state_transition' =>
+    const SignInOutcome(SignInNotice(NoticeMessage.codeExpired), isSpent: true),
+  'forbidden' => const SignInOutcome(SignInNotice(NoticeMessage.accountUnavailable)),
+  'network' => const SignInOutcome(SignInNotice(NoticeMessage.network)),
+  _ => const SignInOutcome(SignInNotice(NoticeMessage.generic)),
+};
+
+/// A request the API told to wait, and the notice that counts the wait down.
+SignInOutcome _held(NoticeMessage message, SignInRequest request, int seconds) => SignInOutcome(
+  SignInNotice(message, countdown: request),
+  wait: Duration(seconds: min(seconds, _longestWaitSeconds)),
+);
 
 SignInOutcome _wrongCode(int attemptsLeft) => attemptsLeft <= 0
     ? const SignInOutcome(

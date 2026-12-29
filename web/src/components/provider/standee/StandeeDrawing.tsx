@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { NEAR_PATH, STEP_PATH, WORDMARK_BOX } from "@/components/BrandLogo";
+import { NEAR_PATH, PEEK_PATH, WORDMARK_BOX } from "@/components/BrandLogo";
 import { BRAND_NAME } from "@/lib/brand";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
@@ -44,8 +44,10 @@ export function StandeeDrawing({ name, line, address, label }: StandeeDrawingPro
     >
       <Background />
       <image href={PIN} x="58.5" y="9" width="31" height="38" />
-      <svg x="47" y="49" width="54" height="11.82" viewBox={WORDMARK_BOX}>
-        <path d={STEP_PATH} />
+      {/* 54 wide, so 54 x 116 / 549 = 11.41 high by `WORDMARK_BOX`, its middle at 54.9: a new
+          name's box changes the height and `y`. */}
+      <svg x="47" y="49.2" width="54" height="11.41" viewBox={WORDMARK_BOX}>
+        <path d={PEEK_PATH} />
         <path d={NEAR_PATH} fill={AMBER} />
       </svg>
       <text x="74" y="65" fontSize="2.9" fontWeight="600" letterSpacing=".45">

@@ -13,6 +13,8 @@ import {
 } from "@/components/admin/enforcement/labels";
 import { Refusal, StaffFrame } from "@/components/admin/enforcement/StaffFrame";
 import { useMayActAsPlatformAdmin } from "@/components/admin/enforcement/useStaffRead";
+import { FormField } from "@/components/FormField";
+import { useFieldProblems } from "@/components/use-field-problems";
 import { restoreSession, useSession } from "@/lib/auth";
 import {
   findBusinesses,
@@ -20,6 +22,8 @@ import {
   type EnforcementOutcome,
   type FoundBusiness,
 } from "@/lib/enforcement-api";
+
+import type { FieldProblems } from "@/lib/field-problems";
 
 // ST-081 slice 3 (design §3, §7; API-90.26): staff find a business by name or id, suspended and
 // archived ones too. A phone number is refused before it is sent (security S-13).
@@ -51,33 +55,27 @@ export default function FindBusinessPage() {
   );
 }
 
+function problemsOf({ text }: { text: string }): FieldProblems {
+  const typed = text.trim();
+  if (typed.length < MIN_LENGTH) return { text: BUSINESSES_COPY.tooShort };
+  return isPhoneLike(typed) ? { text: BUSINESSES_COPY.phone } : {};
+}
+
 function Search() {
   const ids = useId();
   const [text, setText] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const { form, problems, check } = useFieldProblems({ text }, problemsOf);
   const [isSearching, setIsSearching] = useState(false);
   const [found, setFound] = useState<EnforcementOutcome<FoundBusiness[]> | null>(null);
-  const field = useRef<HTMLInputElement>(null);
   // Only the latest search's answer shows (CS-40).
   const latest = useRef(0);
 
   async function search() {
-    const typed = text.trim();
-    const wrong =
-      typed.length < MIN_LENGTH
-        ? BUSINESSES_COPY.tooShort
-        : isPhoneLike(typed)
-          ? BUSINESSES_COPY.phone
-          : null;
-    setProblem(wrong);
-    if (wrong !== null) {
-      field.current?.focus();
-      return;
-    }
+    if (!check()) return;
     const mine = ++latest.current;
     setIsSearching(true);
     setFound(null);
-    const outcome = await findBusinesses(typed);
+    const outcome = await findBusinesses(text.trim());
     if (mine !== latest.current) return;
     setIsSearching(false);
     setFound(outcome);
@@ -86,6 +84,7 @@ function Search() {
   return (
     <>
       <form
+        ref={form}
         role="search"
         noValidate
         onSubmit={(event: FormEvent) => {
@@ -93,29 +92,22 @@ function Search() {
           void search();
         }}
       >
-        <label>
-          {BUSINESSES_COPY.label}
-          <input
-            ref={field}
-            value={text}
-            maxLength={100}
-            autoComplete="off"
-            aria-invalid={problem !== null}
-            aria-describedby={`${ids}-hint${problem === null ? "" : ` ${ids}-problem`}`}
-            onChange={(event) => {
-              setText(event.target.value);
-              setProblem(null);
-            }}
-          />
-        </label>
-        <p id={`${ids}-hint`} className="muted">
-          {BUSINESSES_COPY.hint}
-        </p>
-        {problem !== null && (
-          <p id={`${ids}-problem`} role="alert">
-            {problem}
-          </p>
-        )}
+        <FormField
+          id={ids}
+          label={BUSINESSES_COPY.label}
+          hint={BUSINESSES_COPY.hint}
+          problem={problems.text}
+        >
+          {(control) => (
+            <input
+              {...control}
+              value={text}
+              maxLength={100}
+              autoComplete="off"
+              onChange={(event) => setText(event.target.value)}
+            />
+          )}
+        </FormField>
         <button type="submit" disabled={isSearching}>
           {isSearching ? BUSINESSES_COPY.searching : BUSINESSES_COPY.search}
         </button>

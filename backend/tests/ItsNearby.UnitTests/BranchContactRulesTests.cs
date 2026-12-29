@@ -164,16 +164,30 @@ public sealed class BranchContactRulesTests
         var options = BranchContactOptions.From(new ConfigurationBuilder().Build());
 
         Assert.Equal((3, 30), (options.PhoneChangesPer30Days, options.ChangeWindowDays));
+        Assert.Equal(90, options.PreviousPhonesKeptDays); // 05 §4
     }
 
     [Theory]
-    [InlineData("PhoneChangesPer30Days")]
-    [InlineData("ChangeWindowDays")]
-    public void A_limit_of_zero_stops_the_start(string key)
+    [InlineData("PhoneChangesPer30Days", "0")]
+    [InlineData("ChangeWindowDays", "0")]
+    [InlineData("PreviousPhonesKeptDays", "29")] // the database refuses to blank a number sooner (0082)
+    [InlineData("PreviousPhonesKeptDays", "366")] // 900 for 90 would keep them for years
+    public void A_limit_that_cannot_be_kept_stops_the_start(string key, string value)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(
-            [new KeyValuePair<string, string?>($"{BranchContactOptions.Section}:{key}", "0")]).Build();
-
-        Assert.Throws<InvalidOperationException>(() => BranchContactOptions.From(configuration));
+        Assert.Throws<InvalidOperationException>(() => BranchContactOptions.From(Settings(key, value)));
     }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(365)]
+    public void Earlier_numbers_may_be_kept_for_the_30_days_the_rule_counts_up_to_a_year(int days)
+    {
+        var options = BranchContactOptions.From(Settings("PreviousPhonesKeptDays", $"{days}"));
+
+        Assert.Equal(days, options.PreviousPhonesKeptDays);
+    }
+
+    private static IConfiguration Settings(string key, string value) => new ConfigurationBuilder()
+        .AddInMemoryCollection([new KeyValuePair<string, string?>($"{BranchContactOptions.Section}:{key}", value)])
+        .Build();
 }

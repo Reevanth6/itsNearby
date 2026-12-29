@@ -1,0 +1,312 @@
+{
+  "about": "What GET /v1/branches/{id} (API-21.1) answers a guest, recorded from the API and never written by hand (BUG-047, BUG-066). RecordedBranchAnswerTests compares it with the API; the app's recorded_branch_test.dart and the web's recorded-branch.test.ts read it.",
+  "answers": {
+    "storefront": {
+      "id": "0194c040-0000-7000-8000-000000000011",
+      "businessId": "0194c040-0000-7000-8000-000000000001",
+      "slug": "st040-sharma-plumbing",
+      "name": "Sharma Plumbing Koramangala",
+      "nameKn": "ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್ ಕೋರಮಂಗಲ",
+      "businessName": "Sharma Plumbing",
+      "businessNameKn": "ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್",
+      "description": "Taps, pipes and tanks since 1998.",
+      "categories": [
+        {
+          "id": "0193b000-0000-7000-8000-000000000011",
+          "name": "Plumbing",
+          "nameKn": "ಕೊಳಾಯಿ"
+        }
+      ],
+      "locationType": "STOREFRONT",
+      "publicLocation": {
+        "lat": 12.9352,
+        "lon": 77.6245,
+        "addressText": "12, 80 Feet Road",
+        "isApproximate": false
+      },
+      "contacts": [],
+      "contactAccess": "SIGN_IN_REQUIRED",
+      "hasPhone": true,
+      "directionsAvailable": false,
+      "hours": {
+        "regular": [
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 1,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 2,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 3,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 4,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 5,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 6,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 7,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          }
+        ],
+        "special": [
+          {
+            "dateFrom": "2026-12-25",
+            "dateTo": "2026-12-25",
+            "kind": "CLOSED",
+            "opensAt": null,
+            "closesAt": null,
+            "note": "Christmas"
+          }
+        ],
+        "openNow": true,
+        "nextChange": {
+          "at": "2026-12-14T15:30:00Z",
+          "isOpenAfter": false
+        }
+      },
+      "liveStatus": {
+        "status": "AVAILABLE",
+        "isCurrent": true,
+        "setAt": "2026-12-14T05:30:00Z",
+        "expiresAt": "2026-12-14T09:30:00Z"
+      },
+      "isVerifiedProvider": true,
+      "verifiedAt": "2026-11-14T06:30:00Z",
+      "managementStatus": "MANAGED",
+      "operationalStatus": "ACTIVE",
+      "ratingSummary": {
+        "avg": null,
+        "count": 0,
+        "histogram": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "media": [],
+      "offersPreview": [],
+      "lastUpdatedAt": "2026-12-14T05:30:00Z"
+    },
+    "serviceArea": {
+      "id": "0194c040-0000-7000-8000-000000000012",
+      "businessId": "0194c040-0000-7000-8000-000000000001",
+      "slug": "st040-sharma-plumbing",
+      "name": "Sharma Plumbing Home Visits",
+      "nameKn": null,
+      "businessName": "Sharma Plumbing",
+      "businessNameKn": "ಶರ್ಮಾ ಪ್ಲಂಬಿಂಗ್",
+      "description": "Taps, pipes and tanks since 1998.",
+      "categories": [
+        {
+          "id": "0193b000-0000-7000-8000-000000000011",
+          "name": "Plumbing",
+          "nameKn": "ಕೊಳಾಯಿ"
+        }
+      ],
+      "locationType": "SERVICE_AREA_ONLY",
+      "serviceArea": {
+        "summary": "Koramangala",
+        "localityNames": [
+          "Koramangala"
+        ],
+        "approxRadiusKm": 3
+      },
+      "contacts": [],
+      "contactAccess": "SIGN_IN_REQUIRED",
+      "hasPhone": false,
+      "directionsAvailable": false,
+      "hours": {
+        "regular": [
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 1,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          },
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 2,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          },
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 3,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          },
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 4,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          },
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 5,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          },
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 6,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          },
+          {
+            "scheduleKind": "SERVICE",
+            "dayOfWeek": 7,
+            "opensAt": "00:00",
+            "closesAt": "24:00"
+          }
+        ],
+        "special": [],
+        "openNow": true,
+        "nextChange": null
+      },
+      "isVerifiedProvider": true,
+      "verifiedAt": "2026-11-14T06:30:00Z",
+      "managementStatus": "MANAGED",
+      "operationalStatus": "ACTIVE",
+      "ratingSummary": {
+        "avg": null,
+        "count": 0,
+        "histogram": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "media": [],
+      "offersPreview": [],
+      "lastUpdatedAt": "2026-12-12T06:30:00Z"
+    },
+    "temporarilyClosed": {
+      "id": "0194c040-0000-7000-8000-000000000019",
+      "businessId": "0194c040-0000-7000-8000-000000000005",
+      "slug": "st040-closed",
+      "name": "Closed branch",
+      "nameKn": null,
+      "businessName": "Closed Plumbing",
+      "businessNameKn": null,
+      "description": null,
+      "categories": [
+        {
+          "id": "0193b000-0000-7000-8000-000000000011",
+          "name": "Plumbing",
+          "nameKn": "ಕೊಳಾಯಿ"
+        }
+      ],
+      "locationType": "STOREFRONT",
+      "publicLocation": {
+        "lat": 12.9,
+        "lon": 77.6,
+        "addressText": null,
+        "isApproximate": false
+      },
+      "contacts": [],
+      "contactAccess": "SIGN_IN_REQUIRED",
+      "hasPhone": false,
+      "directionsAvailable": false,
+      "hours": {
+        "regular": [
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 1,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 2,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 3,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 4,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 5,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 6,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          },
+          {
+            "scheduleKind": "OPENING",
+            "dayOfWeek": 7,
+            "opensAt": "09:00",
+            "closesAt": "21:00"
+          }
+        ],
+        "special": [],
+        "openNow": false,
+        "nextChange": null
+      },
+      "isVerifiedProvider": false,
+      "verifiedAt": null,
+      "managementStatus": "UNMANAGED",
+      "operationalStatus": "TEMPORARILY_CLOSED",
+      "staleDataNotice": {
+        "since": "2026-11-14T06:30:00Z"
+      },
+      "ratingSummary": {
+        "avg": null,
+        "count": 0,
+        "histogram": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "media": [],
+      "offersPreview": [],
+      "lastUpdatedAt": "2026-12-14T05:30:00Z"
+    }
+  }
+}

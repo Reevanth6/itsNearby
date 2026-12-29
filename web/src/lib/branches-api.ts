@@ -20,6 +20,7 @@ const GEOCODE_PATH = "/v1/provider/geo/geocode-address";
 export const STOREFRONT = "STOREFRONT";
 /** A branch that was never published. */
 export const DRAFT = "DRAFT";
+export const PUBLISHED = "PUBLISHED";
 export const SERVICE_AREA_ONLY = "SERVICE_AREA_ONLY";
 export const HYBRID = "HYBRID";
 export const LOCATION_TYPES = [STOREFRONT, SERVICE_AREA_ONLY, HYBRID] as const;

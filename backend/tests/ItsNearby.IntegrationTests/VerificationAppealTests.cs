@@ -112,6 +112,40 @@ public sealed class VerificationAppealTests(PostgresFixture database) : IAsyncLi
             new { id = claim.ClaimId.ToString() }));
     }
 
+    [Fact]
+    public async Task Who_refused_a_claim_cannot_take_its_appeal_and_is_told_so_before()
+    {
+        // BUG-040 (J10, OPS-01.4): the decision was refused, but the case could be taken and its form filled in.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync(withPhoneMatch: true);
+        var first = await steps.AdminAsync();
+        var second = await steps.AdminAsync();
+        await steps.DecideAsync(first.Token, claim, Reject);
+        Assert.Equal(HttpStatusCode.Created, (await AppealAsync(host, claim)).StatusCode);
+        var path = VerificationSteps.AssignPath(claim.CaseId);
+
+        var taken = await host.PostAsync(path, first.Token, new { });
+        var given = await host.PostAsync(path, second.Token, new { assigneeId = first.UserId });
+        var toFirst = await DecisionBarAsync(steps, first, claim);
+        var toSecond = await DecisionBarAsync(steps, second, claim);
+        var handedOn = await host.PostAsync(path, first.Token, new { assigneeId = second.UserId });
+
+        foreach (var refused in new[] { taken, given })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal("conflict_of_interest", await AuthTestHost.ErrorCodeOf(refused));
+        }
+        Assert.Equal("DECIDED_BEFORE", toFirst);
+        Assert.Null(toSecond);
+        Assert.Equal(HttpStatusCode.OK, handedOn.StatusCode);
+    }
+
+    private static async Task<string?> DecisionBarAsync(VerificationSteps steps, StaffMember staff,
+        SubmittedClaim claim) =>
+        (await steps.JsonAsync(staff.Token, $"/v1/admin/verification/cases/{claim.CaseId}"))
+            .GetProperty("case").GetProperty("decisionBar").GetString();
+
     private static Task<HttpResponseMessage> AppealAsync(ProviderApiTestHost host, SubmittedClaim claim) =>
         host.PostAsync($"/v1/provider/claims/{claim.ClaimId}/appeals", claim.ClaimantToken, new { reason = Reason });
 }

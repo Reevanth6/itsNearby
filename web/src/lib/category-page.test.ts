@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CategoryDetail } from "@/lib/api";
 import { searchPageOf, type ResultCard } from "@/lib/search-answer";
 import { expectNotFound } from "@/test/expect-not-found";
-import { offerCard, providerCard, searchAnswer } from "@/test/search";
+import { offerCard, providerCard, providerCards, searchAnswer } from "@/test/search";
 import { BRAND_NAME } from "./brand";
 
 // ST-042 (design §5, SCR-WC-03/04, 02 §4.2, UX-WEB-01; architect review §11): the category pages.
@@ -13,7 +13,10 @@ const api = vi.hoisted(() => ({
   pairCount: vi.fn(),
   getCategoryListing: vi.fn(),
 }));
-vi.mock("@/lib/category-page-api", () => api);
+vi.mock("@/lib/category-page-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/category-page-api")>()),
+  ...api,
+}));
 
 const {
   CITY_PAGE_AREA_LIMIT,
@@ -51,12 +54,18 @@ const three = cardsOf(
   providerCard({ branchId: "0193d000-0000-7000-8000-000000000013" }),
 );
 
+/** All a category's places: `hasMore` when the search holds more than were read. */
+const listed = (places: ResultCard[], hasMore = false) => ({
+  status: "found",
+  value: { places, hasMore, counted: { places, hasMore } },
+});
+
 beforeEach(() => {
   api.getCategoryBySlug.mockReset().mockResolvedValue({ status: "found", value: plumbing });
   api.getLocalityBySlug.mockReset().mockResolvedValue({ status: "found", value: jayanagar });
   api.getCategoryAreas.mockReset().mockResolvedValue({ status: "found", value: areas });
   api.pairCount.mockReset().mockResolvedValue({ status: "found", value: 5 });
-  api.getCategoryListing.mockReset().mockResolvedValue({ status: "found", value: three });
+  api.getCategoryListing.mockReset().mockResolvedValue(listed(three));
   vi.stubEnv("WEB_SITE_URL", "https://www.example.com");
 });
 
@@ -74,26 +83,30 @@ describe("the city page", () => {
       category: plumbing,
       locality: null,
       places: three,
+      hasNext: false,
+      counted: { places: three, hasMore: false },
+      pageNumber: 1,
       areas,
       isIndexable: true,
+      firstPath: "/c/plumbing",
       path: "/c/plumbing",
     });
     expect(api.getCategoryBySlug).toHaveBeenCalledWith("plumbing", "kn");
-    expect(api.getCategoryListing).toHaveBeenCalledWith("cat-1", "kn", { kind: "city" });
+    expect(api.getCategoryListing).toHaveBeenCalledWith("cat-1", "kn", { kind: "city" }, 1);
     expect(api.getCategoryAreas).toHaveBeenCalledWith("plumbing", "kn");
     expect(api.getLocalityBySlug).not.toHaveBeenCalled();
     expect(api.pairCount).not.toHaveBeenCalled();
   });
 
   it("is noindex,follow with fewer than 3 places and no area (02 §4.2)", async () => {
-    api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
+    api.getCategoryListing.mockResolvedValue(listed(three.slice(0, 2)));
     api.getCategoryAreas.mockResolvedValue({ status: "found", value: [] });
 
     expect(await categoryPageOf("en", "plumbing")).toMatchObject({ isIndexable: false });
   });
 
   it("is indexed with an area under 3 places, as the sitemap lists it (DEC-043)", async () => {
-    api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
+    api.getCategoryListing.mockResolvedValue(listed(three.slice(0, 2)));
     api.getCategoryAreas.mockResolvedValue({ status: "found", value: areas.slice(0, 1) });
 
     expect(await categoryPageOf("en", "plumbing")).toMatchObject({ isIndexable: true });
@@ -141,14 +154,12 @@ describe("the pair page", () => {
     });
     expect(api.pairCount).toHaveBeenCalledWith("plumbing", "jayanagar", "en");
     expect(api.getCategoryAreas).not.toHaveBeenCalled();
-    expect(api.getCategoryListing).toHaveBeenCalledWith("cat-1", "en", {
-      kind: "locality",
-      localityId: "loc-1",
-    });
+    const fromJayanagar = { kind: "locality", localityId: "loc-1" };
+    expect(api.getCategoryListing).toHaveBeenCalledWith("cat-1", "en", fromJayanagar, 1);
   });
 
   it("isn't indexed when a counted pair's page shows under 3 places (02 §4.2)", async () => {
-    api.getCategoryListing.mockResolvedValue({ status: "found", value: three.slice(0, 2) });
+    api.getCategoryListing.mockResolvedValue(listed(three.slice(0, 2)));
 
     expect(await categoryPageOf("en", "plumbing", "jayanagar")).toMatchObject({
       places: three.slice(0, 2),
@@ -236,7 +247,11 @@ describe("titles and metadata (UX-WEB-01)", () => {
         },
       },
       robots: { index: true, follow: true },
-      openGraph: { title: "Plumbing near Jayanagar, Bengaluru", locale: "en_IN" },
+      openGraph: {
+        title: "Plumbing near Jayanagar, Bengaluru",
+        locale: "en_IN",
+        images: [{ url: "/brand/share-card.png" }],
+      },
     });
     expect(metadata.metadataBase?.toString()).toBe("https://www.example.com/");
 
@@ -269,18 +284,38 @@ describe("the places' summary", () => {
       providerCard(),
     );
 
-    expect(placesSummary("en", places, NOW)).toBe("3 places · updated 2 days ago");
-    expect(placesSummary("en", places.slice(0, 1), NOW)).toBe("1 place · updated 4 days ago");
+    expect(placesSummary("en", { places, hasMore: false }, NOW)).toBe(
+      "3 places · updated 2 days ago",
+    );
+    expect(placesSummary("en", { places: places.slice(0, 1), hasMore: false }, NOW)).toBe(
+      "1 place · updated 4 days ago",
+    );
   });
 
   it("counts alone when nothing has a date, and says nothing without places", () => {
-    expect(placesSummary("en", three, NOW)).toBe("3 places");
-    expect(placesSummary("kn", three.slice(0, 1), NOW)).toBe("1 ಸ್ಥಳ");
+    const summaryOf = (locale: "en" | "kn", places: ResultCard[]) =>
+      placesSummary(locale, { places, hasMore: false }, NOW);
+    expect(summaryOf("en", three)).toBe("3 places");
+    expect(summaryOf("kn", three.slice(0, 1))).toBe("1 ಸ್ಥಳ");
     const undated = cardsOf(
       offerCard({ price: { type: "QUOTE", freshness: "STALE" }, stock: undefined }),
     );
-    expect(placesSummary("en", undated, NOW)).toMatch(/^1 place$/);
-    expect(placesSummary("en", [], NOW)).toBeNull();
+    expect(summaryOf("en", undated)).toMatch(/^1 place$/);
+    expect(summaryOf("en", [])).toBeNull();
+  });
+
+  it('says "50+ places" when the search holds more than were read', () => {
+    const dated = cardsOf(offerCard({ price: confirmed("2026-12-10T08:00:00Z") }));
+
+    expect(placesSummary("en", { places: cardsOf(...providerCards(50)), hasMore: true }, NOW)).toBe(
+      "50+ places",
+    );
+    expect(placesSummary("en", { places: cardsOf(...providerCards(47)), hasMore: true }, NOW)).toBe(
+      "40+ places",
+    );
+    expect(placesSummary("en", { places: dated, hasMore: true }, NOW)).toBe(
+      "1+ places · updated 4 days ago",
+    );
   });
 });
 
@@ -291,7 +326,7 @@ describe("the ItemList (02 §4.2)", () => {
       offerCard({ name: "Sharma Hardware" }),
     );
 
-    const list = itemListJsonLd("kn", "Plumbing in Bengaluru", places);
+    const list = itemListJsonLd("kn", "Plumbing in Bengaluru", places, 1);
 
     expect(list).toEqual({
       "@context": "https://schema.org",
@@ -313,5 +348,11 @@ describe("the ItemList (02 §4.2)", () => {
       ],
     });
     expect(JSON.stringify(list)).not.toMatch(/lat|lon|distance|geo/i);
+  });
+
+  it("goes on numbering on a further page", () => {
+    const list = itemListJsonLd("en", "Plumbing in Bengaluru", cardsOf(...providerCards(2)), 21);
+
+    expect(list).toMatchObject({ itemListElement: [{ position: 21 }, { position: 22 }] });
   });
 });

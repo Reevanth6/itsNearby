@@ -91,10 +91,8 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         if (locked.Case.Queue != CaseQueues.Standard && !await dependencies.Staff.HoldsRoleAsync(scope.Connection,
                 scope.Transaction, caller, [StaffAccess.PlatformAdmin], ct))
             return DecisionErrors.AdminOnly;
-        if (locked.Case.Queue == CaseQueues.Appeal && locked.Claim.DecidedBy.GetValueOrDefault() == caller)
-            return DecisionErrors.SameReviewer;
-        // Security S-11: a link and its decision take two people, as an appeal does.
-        if (locked.Case.LinkedBy == caller) return DecisionErrors.SameLinker;
+        var bar = DecisionBars.Of(caller, locked.Case.Queue, locked.Claim.DecidedBy, locked.Case.LinkedBy);
+        if (DecisionBars.ErrorOf(bar) is { } barred) return barred;
         // D038, after the who-may-decide checks, which win: a verified business changes hands only by a transfer,
         // so an appeal that raced its approval can't win.
         if (scope.Request.Decision == Decisions.Approve

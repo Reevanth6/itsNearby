@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { BranchDecision } from "@/lib/branch-review-api";
+import { fieldErrors } from "@/test/field-errors";
 import type { LocationVariant } from "./labels";
 import { LocationDecisionForm } from "./LocationDecisionForm";
 
@@ -39,7 +40,7 @@ describe("LocationDecisionForm", () => {
     const { onDecide } = renderForm();
     save();
     const first = screen.getByRole("radio", { name: "Use the proposed location" });
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a decision.");
+    expect(fieldErrors()).toEqual(["Choose a decision."]);
     expect(first).toHaveFocus();
     expect(first).toHaveAttribute("aria-invalid", "true");
     expect(first).toHaveAccessibleDescription("Choose a decision.");
@@ -62,12 +63,15 @@ describe("LocationDecisionForm", () => {
       "The owner confirmed it",
     ]);
     save();
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a reason.");
+    expect(fieldErrors()).toEqual(["Choose a reason."]);
     expect(reason).toHaveFocus();
     expect(reason).toHaveAccessibleDescription("Choose a reason.");
 
+    fireEvent.change(reason, { target: { value: "OWNER_CONFIRMED" } });
+    expect(fieldErrors()).toEqual([]);
+    // The other decision has reasons of its own, so one is asked for again.
     fireEvent.click(screen.getByRole("radio", { name: "Keep the current location" }));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(fieldErrors()).toEqual(["Choose a reason."]);
     expect(Array.from(reason.querySelectorAll("option"), (option) => option.value)).toEqual([
       "",
       "LOCATION_NOT_CONFIRMED",
@@ -86,7 +90,7 @@ describe("LocationDecisionForm", () => {
     expect(noteField()).toHaveAccessibleName("Note for the audit log (staff only) (required)");
     fireEvent.change(noteField(), { target: { value: "  too short  " } });
     save();
-    expect(screen.getByRole("alert")).toHaveTextContent("Say why, in at least 10 characters.");
+    expect(fieldErrors()).toEqual(["Say why, in at least 10 characters."]);
     expect(noteField()).toHaveFocus();
     expect(noteField()).toHaveAttribute("aria-invalid", "true");
     expect(noteField()).toHaveAccessibleDescription(
@@ -95,7 +99,7 @@ describe("LocationDecisionForm", () => {
     expect(onDecide).not.toHaveBeenCalled();
 
     fireEvent.change(noteField(), { target: { value: "The pin is on a lake" } });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(fieldErrors()).toEqual([]);
     expect(noteField()).toHaveAccessibleDescription("Don't paste phone numbers or addresses.");
   });
 
@@ -184,7 +188,7 @@ describe("LocationDecisionForm", () => {
       target: { value: "OTHER" },
     });
     save();
-    expect(screen.getByRole("alert")).toHaveTextContent("Say why");
+    expect(fieldErrors()).toEqual(["Say why, in at least 10 characters."]);
     expect(screen.getByRole("button", { name: "Save decision" })).toBeVisible();
   });
 

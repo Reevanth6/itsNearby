@@ -4,10 +4,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { resendChallenge, type Challenge } from "@/lib/auth";
 import type { Locale } from "@/lib/i18n";
 import {
-  NOTICE_ID,
   explain,
   fieldError,
   noticeToShow,
+  saidOf,
+  type InvalidField,
   type Notice,
   type ShownNotice,
   type SignInRequest,
@@ -54,6 +55,13 @@ export function useOneTimeCode(
     }
   }
 
+  /** A new try: what was said of the last one goes, a code that is too short once it isn't. */
+  function changeCode(typed: string): void {
+    setCode(typed);
+    const isStillShort = notice?.key === "signin.code.invalidFormat" && !CODE.test(typed);
+    if (notice?.field === "code" && !isStillShort) setNotice(null);
+  }
+
   async function newCode(): Promise<void> {
     const created = await send();
     setChallenge(created);
@@ -95,6 +103,8 @@ export function useOneTimeCode(
     code,
     isBusy,
     sendWaitSeconds: countdowns.send.seconds,
+    /** Ends the wait for a first code, as it was another number's; the API still has its limits. */
+    endSendWait: () => countdowns.send.start(0),
     notice: shownNotice,
     setNotice,
     setIsBusy,
@@ -107,23 +117,29 @@ export function useOneTimeCode(
     step: challenge && {
       locale,
       code,
-      onCodeChange: setCode,
+      onCodeChange: changeCode,
       isBusy,
       isSpent,
       verifyWaitSeconds: countdowns.verify.seconds,
       resendWaitSeconds: countdowns.resend.seconds,
       newCodeWaitSeconds: countdowns.send.seconds,
       onResend: () => void resend(challenge),
-      invalidField: shownNotice?.field,
+      problem: saidOf("code", shownNotice),
     },
   };
 }
 
-/** What went wrong, or that a new code is on its way; the field in error points at it. */
-export function CodeNotice({ notice }: { notice: ShownNotice | null }) {
-  if (notice === null) return null;
+type CodeNoticeProps = {
+  notice: ShownNotice | null;
+  /** The field on the screen: what is wrong with it is said there. */
+  field?: InvalidField;
+};
+
+/** What went wrong with the request, or that a new code is on its way. */
+export function CodeNotice({ notice, field = "code" }: CodeNoticeProps) {
+  if (notice === null || notice.field === field) return null;
   return (
-    <p id={NOTICE_ID} role={notice.tone === "error" ? "alert" : "status"} className={notice.tone}>
+    <p role={notice.tone === "error" ? "alert" : "status"} className={notice.tone}>
       {notice.text}
     </p>
   );

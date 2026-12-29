@@ -16,6 +16,7 @@ import { categoryName, getPublicBranch, shopTitleOf, type PublicBranch } from "@
 import { localBusinessJsonLd } from "@/lib/profile-json-ld";
 import { isProfileIndexable } from "@/lib/profile-robots";
 import { offersPreviewOf } from "@/lib/public-offers";
+import { shareMetadata } from "@/lib/share-metadata";
 import { absoluteUrl, pageAlternates, siteUrl } from "@/lib/site";
 
 type SearchParam = string | string[] | undefined;
@@ -114,9 +115,7 @@ export async function generateMetadata({
     robots: isProfileIndexable(branch, new Date())
       ? { index: true, follow: true }
       : { index: false, follow: true },
-    // The branded generic card until providers' own photos exist (02 §4.2, ST-051); never a
-    // location.
-    openGraph: { title: name, type: "website", locale: lookup.locale === "kn" ? "kn_IN" : "en_IN" },
+    ...shareMetadata(lookup.locale, name),
   };
 }
 

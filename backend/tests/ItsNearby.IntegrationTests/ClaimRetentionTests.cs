@@ -161,6 +161,8 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
         var submitted = await ClaimOfAsync(host, claimant, ClosedBusiness, "RECLAIM_UNMANAGED");
         await ReadyAndSubmitAsync(host, claimant, submitted);
         var claimantId = await ClaimantOfAsync(submitted);
+        foreach (var claimId in new[] { onDraft, submitted })
+            await ExecuteAsync("UPDATE provider.claims SET note = 'My shop' WHERE id = @id", Guid.Parse(claimId));
 
         await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log), DeletionRequested(claimantId));
         await DeliverAsync(new ClaimantDeletion(new UuidV7Generator(), TestAudit.Log), DeletionRequested(claimantId));
@@ -184,6 +186,9 @@ public sealed partial class ClaimRetentionTests(PostgresFixture database) : IAsy
         Assert.Equal("PUBLISHED", await connection.ExecuteScalarAsync<string>(
             "SELECT publication_status FROM provider.businesses WHERE id = @id",
             new { id = Guid.Parse(ClosedBusiness) }));
+        // DEC-100: the claim never sent in loses its note; the one staff had keeps it for its year.
+        Assert.Equal((0, 1),
+            (await WordsLeftAsync(Guid.Parse(onDraft)), await WordsLeftAsync(Guid.Parse(submitted))));
         // ST-090: once each, though the event came twice; the worker acted for the user.
         Assert.Single(await AuditAboutAsync(Guid.Parse(onDraft)), "CLAIM_WITHDRAWN OWNERSHIP SERVICE");
         Assert.Equal(["BUSINESS_ARCHIVED OWNERSHIP SERVICE"], await AuditAboutAsync(Guid.Parse(draft)));

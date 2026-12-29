@@ -40,7 +40,7 @@ export function aPublicBody(overrides: Record<string, unknown> = {}): Record<str
     },
     isVerifiedProvider: false,
     managementStatus: "MANAGED",
-    operationalStatus: "OPERATIONAL",
+    operationalStatus: "ACTIVE",
     ratingSummary: { avg: null, count: 0, histogram: [] },
     media: [],
     offersPreview: [],

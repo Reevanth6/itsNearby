@@ -20,5 +20,8 @@
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Host.Api\appsettings.json" Link="api-appsettings.json"
           CopyToOutputDirectory="PreserveNewest" />
+    <!-- BUG-047, BUG-066: the API's answers that the app's and the web's tests read too (RecordedBranchAnswerTests). -->
+    <None Include="..\fixtures\public-branch-answers.json" Link="public-branch-answers.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

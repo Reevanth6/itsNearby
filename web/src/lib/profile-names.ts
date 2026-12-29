@@ -70,5 +70,8 @@ export function categoryName(category: PublicBranch["categories"][number], local
 
 /** 01 §4.6: a temporarily or permanently closed business is closed whatever its hours. */
 export function isBusinessClosed(branch: Pick<PublicBranch, "operationalStatus">): boolean {
-  return branch.operationalStatus !== "OPERATIONAL";
+  return (
+    branch.operationalStatus === "TEMPORARILY_CLOSED" ||
+    branch.operationalStatus === "PERMANENTLY_CLOSED"
+  );
 }

@@ -7,7 +7,7 @@ import '../../../core/profile/contact_actions.dart';
 import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../profile/contact_layout.dart';
-import '../profile/contact_runner.dart';
+import 'card_contact_runner.dart';
 
 /// Call and Directions on a first-party card (design ST-043 §4, UX review §10): their own tap
 /// targets, which never open the profile.
@@ -35,7 +35,7 @@ class CardContactButtons extends ConsumerWidget {
     final strings = AppLocalizations.of(context);
     final placement = (resultKind: card.kind, rankPosition: rankPosition);
     void runAfterSignIn(ContactAction action) =>
-        unawaited(runContactAfterSignIn(context, ref, card.branchId, action, placement));
+        CardContactRunner.of(context).run(card.branchId, action, placement);
     final callNumber = contact.callNumber;
     final style = contactButtonStyle(context);
     final callAsGuest = contact.isSignInRequired && contact.hasPhone;

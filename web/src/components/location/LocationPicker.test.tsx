@@ -7,6 +7,7 @@ import type { ReverseGeocode } from "@/lib/location-api";
 import {
   chip,
   koramangala,
+  nearSarjapura,
   openPicker,
   remembered,
   richmondTown,
@@ -38,6 +39,7 @@ const inKoramangala: ReverseGeocode = {
   localityId: koramangala.id,
   localityName: "Koramangala",
   isInServiceRegion: true,
+  nearestServedArea: null,
 };
 
 beforeEach(() => {
@@ -221,13 +223,19 @@ describe("use current location (LOC-01.1, D029)", () => {
       localityId: null,
       localityName: null,
       isInServiceRegion: false,
+      nearestServedArea: nearSarjapura,
     });
     await openPicker();
 
     useCurrentLocation();
 
     expect(await screen.findByText(`${BRAND_NAME} currently covers Bengaluru.`)).toBeVisible();
-    expect(remembered().lastUsed).toMatchObject({ isInServiceRegion: false, localityId: null });
+    expect(remembered().lastUsed).toMatchObject({
+      isInServiceRegion: false,
+      localityId: null,
+      nearestServedArea: nearSarjapura,
+    });
+    expect(screen.getByRole("button", { name: "Search near Sarjapura" })).toBeVisible();
   });
 
   it("still uses the fix when the region can't be checked, keeping it unknown", async () => {
@@ -241,7 +249,11 @@ describe("use current location (LOC-01.1, D029)", () => {
     expect(screen.queryByText(/currently covers Bengaluru/)).not.toBeInTheDocument();
     expect(warn).toHaveBeenCalledWith("Reverse geocoding failed", expect.any(Error));
     // Not called inside, so not offered for saving: LOC-02.1 keeps saved places near Bengaluru.
-    expect(remembered().lastUsed).toMatchObject({ localityId: null, isInServiceRegion: null });
+    expect(remembered().lastUsed).toMatchObject({
+      localityId: null,
+      isInServiceRegion: null,
+      nearestServedArea: null,
+    });
     fireEvent.click(chip());
     expect(screen.queryByRole("button", { name: "Save place" })).not.toBeInTheDocument();
   });

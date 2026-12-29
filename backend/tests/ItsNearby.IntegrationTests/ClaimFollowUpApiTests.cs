@@ -299,6 +299,44 @@ public sealed class ClaimFollowUpApiTests(PostgresFixture database) : IAsyncLife
     }
 
     [Fact]
+    public async Task The_last_day_to_reply_is_the_claimants_to_its_end_in_India()
+    {
+        // BUG-046: the page says "Reply by 18 Mar"; the request ran out at the hour it was made.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (today, _) = await SubmittedClaimAsync(host, claimant);
+        var (yesterday, _) = await SubmittedClaimAsync(host, await host.SignInAsync());
+        await DecideAsync(today, "INFO_REQUESTED", "More.", ClaimSteps.WindowBegan(14, isOver: false));
+        await DecideAsync(yesterday, "INFO_REQUESTED", "More.", ClaimSteps.WindowBegan(14, isOver: true));
+
+        await RunExpiryAsync();
+        var reply = await host.PostAsync($"/v1/provider/claims/{today}/respond", claimant, new { note = "Here." });
+
+        await using var connection = await database.DataSource.OpenConnectionAsync();
+        Assert.Equal("EXPIRED", await StatusOfAsync(connection, yesterday));
+        Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, "Created")]
+    [InlineData(true, "UnprocessableEntity")]
+    public async Task The_last_day_to_appeal_is_the_claimants_to_its_end_in_India(bool isOver, string answer)
+    {
+        // BUG-046: the page says "You can appeal until 3 Apr"; the window closed at the hour of the decision.
+        await using var host = new ProviderApiTestHost(database);
+        var claimant = await host.SignInAsync();
+        var (claimId, _) = await SubmittedClaimAsync(host, claimant);
+        await DecideAsync(claimId, "REJECTED", "No.", ClaimSteps.WindowBegan(30, isOver));
+
+        var read = await ReadAsync(host, claimant, claimId);
+        var appeal = await host.PostAsync($"/v1/provider/claims/{claimId}/appeals", claimant, new { reason = Reason });
+
+        Assert.Equal(!isOver, read.GetProperty("appealable").GetBoolean());
+        Assert.Equal(isOver ? "WINDOW_PASSED" : null, read.GetProperty("appealClosedReason").GetString());
+        Assert.Equal(answer, appeal.StatusCode.ToString());
+    }
+
+    [Fact]
     public async Task An_unanswered_information_request_expires_after_its_window()
     {
         await using var host = new ProviderApiTestHost(database);

@@ -1,11 +1,12 @@
 import type { BrowserContext, Page, Request } from "@playwright/test";
+import { SITE } from "./addresses";
 
 // The API as the browser sees it, for journeys that sign in (ST-013, ST-042): the browser calls the
 // API origin directly with credentials, as in production, and these routes answer in its place
 // (CORS included).
 
 const API = "http://localhost:5080";
-export const SITE = "http://localhost:3100";
+export { SITE };
 export const GOOD_CODE = "123456";
 
 export type Call = { method: string; path: string; body: unknown; headers: Record<string, string> };
@@ -167,6 +168,19 @@ export async function requestCode(page: Page, mobile: string, labels = english) 
 export async function enterCode(page: Page, code: string, labels = english) {
   await page.getByLabel(labels.code).fill(code);
   await page.getByRole("button", { name: labels.verify }).click();
+}
+
+/**
+ * Signs in or accepts the terms with `act`, and waits until the call asked for before is counted,
+ * which only the page loaded after it does. The page under the sheet has the same address and shows
+ * the number too, so a check alone passes on that one. The dialer's link can stop "load".
+ */
+export async function untilCallCounted(page: Page, act: () => Promise<void>) {
+  const counted = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/v1/events/contact-click"),
+  );
+  await act();
+  await counted;
 }
 
 export const english = {

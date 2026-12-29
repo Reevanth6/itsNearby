@@ -224,3 +224,25 @@ describe("another tab's changes are never lost (CS-47, AC-LOC-02)", () => {
     expect(result.current?.lastUsed).toEqual(koramangala);
   });
 });
+
+describe("the area at a sign-out (LOC-01.8)", () => {
+  it("goes, also as this visit's choice, and the saved places stay", () => {
+    store({ version: 1, lastUsed: koramangala, savedPlaces: [home, gym] });
+    location.chooseOrigin(koramangala);
+
+    location.forgetArea();
+
+    const placesOnly = { ...nothingStored, savedPlaces: [home, gym] };
+    expect(location.getStoredLocation()).toEqual(placesOnly);
+    expect(kept()).toEqual({ version: 1, lastUsed: null, savedPlaces: [home, gym] });
+  });
+
+  it("keeps a place that another tab saved a moment ago", () => {
+    location.chooseOrigin(koramangala);
+    store({ version: 1, lastUsed: koramangala, savedPlaces: [home] });
+
+    location.forgetArea();
+
+    expect(kept()).toEqual({ version: 1, lastUsed: null, savedPlaces: [home] });
+  });
+});

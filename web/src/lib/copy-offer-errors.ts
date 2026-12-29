@@ -24,6 +24,9 @@ export const englishOfferErrors = {
   "wp.offer.unknown.toList": "Go to the list",
   "wp.offer.leave.title": "Leave without saving?",
   "wp.offer.leave.body": "What you typed here will be lost.",
+  "wp.offer.leave.signOutBody":
+    "You're still signed in. If you leave now, you'll be signed out, and what you typed here " +
+    "will be lost.",
   "wp.offer.leave.keep": "Keep editing",
   "wp.offer.leave.confirm": "Leave",
   "wp.offer.saved.draft": "Saved {title} as a draft – customers don't see it until it's published.",
@@ -87,6 +90,7 @@ export const englishOfferErrors = {
   "wp.offer.err.stock_not_applicable_to_service": "A service has no stock.",
   "wp.offer.err.batches_not_allowed": "This category doesn't take class batches.",
   "wp.offer.err.required_for_price_type": "Enter the price.",
+  "wp.offer.err.required_for_price_type.rent": "Enter the rent.",
   "wp.offer.err.range_requires_starting_at": "“Up to” goes only with a starting price.",
   "wp.offer.err.range_not_above_amount": "Make “up to” more than the starting price.",
   "wp.offer.err.unit_not_allowed":
@@ -136,6 +140,9 @@ export const kannadaOfferErrors: Record<OfferErrorsCopyKey, string> = {
   "wp.offer.unknown.toList": "ಪಟ್ಟಿಗೆ ಹೋಗಿ",
   "wp.offer.leave.title": "ಉಳಿಸದೆ ಹೊರಡಬೇಕೇ?",
   "wp.offer.leave.body": "ಇಲ್ಲಿ ನೀವು ಬರೆದದ್ದು ಕಳೆದುಹೋಗುತ್ತದೆ.",
+  "wp.offer.leave.signOutBody":
+    "ನೀವು ಇನ್ನೂ ಸೈನ್ ಇನ್ ಆಗಿದ್ದೀರಿ. ಈಗ ಹೊರಟರೆ ನೀವು ಸೈನ್ ಔಟ್ ಆಗುತ್ತೀರಿ, " +
+    "ಮತ್ತು ಇಲ್ಲಿ ನೀವು ಬರೆದದ್ದು ಕಳೆದುಹೋಗುತ್ತದೆ.",
   "wp.offer.leave.keep": "ತಿದ್ದುವುದನ್ನು ಮುಂದುವರಿಸಿ",
   "wp.offer.leave.confirm": "ಹೊರಡಿ",
   "wp.offer.saved.draft":
@@ -224,6 +231,8 @@ export const kannadaOfferErrors: Record<OfferErrorsCopyKey, string> = {
   "wp.offer.err.stock_not_applicable_to_service": "ಸೇವೆಗೆ ಸ್ಟಾಕ್ ಇರುವುದಿಲ್ಲ.",
   "wp.offer.err.batches_not_allowed": "ಈ ವರ್ಗ ತರಗತಿ ಬ್ಯಾಚ್‌ಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುವುದಿಲ್ಲ.",
   "wp.offer.err.required_for_price_type": "ಬೆಲೆ ಹಾಕಿ.",
+  "wp.offer.err.required_for_price_type.rent":
+    englishOfferErrors["wp.offer.err.required_for_price_type.rent"],
   "wp.offer.err.range_requires_starting_at": "“ಇಲ್ಲಿಯವರೆಗೆ” ಆರಂಭಿಕ ಬೆಲೆಯೊಂದಿಗೆ ಮಾತ್ರ.",
   "wp.offer.err.range_not_above_amount": "“ಇಲ್ಲಿಯವರೆಗೆ” ಆರಂಭಿಕ ಬೆಲೆಗಿಂತ ಹೆಚ್ಚಿರಲಿ.",
   "wp.offer.err.unit_not_allowed":

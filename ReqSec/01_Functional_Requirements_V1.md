@@ -192,7 +192,7 @@ AC-ID-05.a: Given a deletion request, when processed, then the user's phone, nam
 | LOC-01.3 | Denied/unavailable GPS: show manual selector; discovery never blocked. Default origin if nothing chosen: PROVISIONAL Bengaluru city centre (12.9716, 77.5946) with banner "Showing results around Bengaluru — set your area". |
 | LOC-01.4 | Device coordinates are client-provided per request; server MUST NOT persist raw device coordinates linked to a user. Search events store origin coarsened to PROVISIONAL ~1 km grid (H3 res 8 or geohash-6). |
 | LOC-01.5 | Locality gazetteer: curated Bengaluru localities with EN/KN names, aliases and centroid/polygon (admin-managed). |
-| LOC-01.6 | Origin outside Bengaluru service boundary (PROVISIONAL BBMP + metro buffer polygon, OD-02): allow search, show notice "itsNearby currently covers Bengaluru". |
+| LOC-01.6 | Origin outside Bengaluru service boundary (PROVISIONAL BBMP + metro buffer polygon, OD-02): allow search, show notice "itsNearby currently covers Bengaluru", with the nearest area served and one tap to search near it (DEC-104). |
 | LOC-01.7 | **Web approximate-area hint** (approved 2026-11-27). When a web visitor has no chosen, saved or last-used location, or has declined browser location, the server resolves the request IP to an approximate city/area using an **offline IP-geolocation database** (adapter `IIpGeolocator`, no external call per request). If the result is inside the Bengaluru boundary, the origin becomes the centroid of the nearest locality, with the chip "Approximate area: {locality} · Change". Otherwise it falls back to LOC-01.3. The IP and the derived point are used for that request only: never stored, never logged beyond the existing IP hash, never linked to a user. Mobile does not use IP location. |
 | LOC-01.8 | **Remember last-used location** (approved 2026-11-27). The last origin the user explicitly chose (locality, map pin, saved place or one-shot GPS fix) is stored **on the device only** (mobile secure storage / web `localStorage`, schema-versioned) as `{source, localityId?, point rounded to 3 dp, label, chosenAt}`. On next open the app reuses it with the chip "{label} · last used", and **does not** re-read GPS automatically. Tap "Use current location" for a fresh fix. A remembered GPS fix older than PROVISIONAL 24 h shows "Location may have changed – update?". It is cleared by "Clear location data" in settings, by sign-out on shared web devices, and on account deletion. Never synced to the server unless the user saves it as a saved location (LOC-02). |
 | LOC-01.9 | **Origin precedence** for a search: location in query text (SRCH-03.1) > location chosen in this session > last-used location (LOC-01.8) > default saved location (`isDefault`) > web approximate area (LOC-01.7) > Bengaluru centre (LOC-01.3). The chip always shows which source is in use. |
@@ -382,7 +382,7 @@ Home contains: search box, location chip, category shortcuts (admin-curated, pri
 |---|---|
 | PROV-02.1 | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV-04). |
 | PROV-02.2 | Evidence types (PROVISIONAL OD-09/A-02): phone OTP to the listing's public phone number (strong signal but not sufficient alone if number is a personal mobile of ex-employee — V2 edge case), GST certificate, shop & establishment licence, utility bill, trade licence, storefront photo with signage + geotag, professional ID for service providers. Minimum: one document + one of (phone match, storefront photo). |
-| PROV-02.3 | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encrypted, access logged; retention PROVISIONAL 1 year after a rejection, a withdrawal or an expiry, 3 years after an approval (OD-11, DEC-035), and the claim's words with them; a claim never submitted is closed after 90 days and loses both (DEC-099). |
+| PROV-02.3 | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encrypted, access logged; retention PROVISIONAL 1 year after a rejection, a withdrawal or an expiry, 3 years after an approval (OD-11, DEC-035), and the claim's words with them; a claim never submitted is closed after 90 days and loses both (DEC-099), as does one withdrawn before it was submitted (DEC-100). |
 | PROV-03.1 | Rejection requires reason code (`INSUFFICIENT_EVIDENCE`, `MISMATCH`, `SUSPECTED_FRAUD`, `DUPLICATE`, `OTHER`) + note visible to claimant (no internal fraud signals disclosed). |
 | PROV-03.2 | Appeal allowed once per rejection within PROVISIONAL 30 days; reviewed by a different moderator; original listing remains protected during appeal. |
 | PROV-03.3 | Conflicting claims (≥ 2 open on same business) → CONFLICT_REVIEW; no claim auto-approved; already VERIFIED owner not displaced except via D038 transfer. |
@@ -407,7 +407,7 @@ AC-PROV-03: Given a rejected claim, when appealed, then listing unchanged and ca
 | `categories` | ⊆ business categories |
 
 - PROV-04.1: Hybrid display shows "Shop location" (pin/address) and "Also serves: …" coverage distinctly.
-- PROV-04.2: Max PROVISIONAL 50 branches per business on free tier (OD-12).
+- PROV-04.2: Max 5 branches per business on free tier (DEC-072, OD-12).
 - PROV-04.3: Branch archive hides it from search; history retained.
 
 ### 4.5 Contacts & directions (PROV-05, D011)
@@ -436,7 +436,7 @@ AC-PROV-05: Given a holiday closure today, when filtering Open now, then branch 
 | Values | `AVAILABLE`, `BUSY`, `UNAVAILABLE` |
 | Set by | Owner/Branch Manager (Catalog Editor if delegated) |
 | Stored | `status, set_at (server), expires_at, set_by` |
-| Expiry | Provider chooses 1 h, 2 h, 4 h, 8 h, 12 h or 24 h (DEC-062), or until end of today's hours; default 4 h, max 24 h (DEC-062, OD-07) |
+| Expiry | Provider chooses 1 h, 2 h, 4 h, 8 h, 12 h or 24 h (DEC-072), or until end of today's hours; default 4 h, max 24 h (DEC-072, OD-07) |
 | After expiry | Displayed "Status not recently confirmed (last: Available, 3 h ago)"; excluded from "Available now" filter; never shown as current (INV-06) |
 | Unmanaged | Live status suppressed entirely (D037) |
 
@@ -528,7 +528,7 @@ AC-CAT-02: Given QUOTE service, then API `price.amount` is null and UI renders n
 | Home services / repair | n/a | 7 days | 90 days | −7 days |
 | Default | 1 day | 7 days | 90 days | −1 day |
 
-DEC-062: stock and price windows are decided (1 day and 7 days); the service-details window and the reminders are unchanged.
+DEC-072: stock and price windows are decided (1 day and 7 days); the service-details window and the reminders are unchanged.
 
 All values PROVISIONAL(OD-07), admin-configurable per category (inherit from parent).
 
@@ -737,7 +737,7 @@ AC-ANA-02: Given dashboard, then label reads "Call clicks", never "Leads" or "Sa
 
 | ID | Requirement |
 |---|---|
-| ENT-01 | Permanent free tier includes: verified listing, branches (≤ 5, DEC-062), basic catalog (PROVISIONAL ≤ 1,000 offers per branch), manual/template entry, CSV/XLSX import (V1 baseline, D032 note), baseline AI quota, hours/status, contact, reviews & replies, reports, analytics basic, in-app/push notifications. |
+| ENT-01 | Permanent free tier includes: verified listing, branches (≤ 5, DEC-072), basic catalog (PROVISIONAL ≤ 1,000 offers per branch), manual/template entry, CSV/XLSX import (V1 baseline, D032 note), baseline AI quota, hours/status, contact, reviews & replies, reports, analytics basic, in-app/push notifications. |
 | ENT-02 | Configurable premium entitlements (feature keys + limits) modeled; no V1 billing, no payment UI; no organic ranking effect. |
 | ENT-02.1 | Entitlement evaluation service `HasFeature(businessId, featureKey) / GetLimit(...)` with plan defaults and per-business overrides (admin, audited). |
 | ENT-02.2 | Candidate premium features (PROVISIONAL OD-12): extended analytics history, higher AI/import quotas, extra photos, multi-channel SMS/WhatsApp volume. Not: ranking, visibility, review handling. |
@@ -868,5 +868,5 @@ Exceptions: conflicting ownership evidence → CONFLICT_REVIEW / four-eyes; insi
 | OD-11 / A-10 | Retention | Deletion 30 d; evidence 1 y; audit 3 y |
 | OD-12 / A-12 | Entitlement matrix | 12 ENT-01 limits |
 | A-06 | Item identity/import overwrite | sku or name+brand+model; apply-valid-rows default |
-| A-13 | File/row limits | 10 MB / 5,000 rows (DEC-062); images 10 MB |
+| A-13 | File/row limits | 10 MB / 5,000 rows (DEC-072); images 10 MB |
 | V2-open | Transfer timeout, step-up | 7 days; OTP step-up 5 min |

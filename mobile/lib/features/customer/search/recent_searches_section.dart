@@ -8,7 +8,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import 'search_for.dart';
 
 /// The recent searches on the home (SCR-MC-03, ENG-02): the newest 5, each searching again when
-/// chosen, and a button that clears them all. Hidden while there are none.
+/// chosen and with an × that removes it, and a button that clears them all. Hidden while there are
+/// none.
 class RecentSearchesSection extends ConsumerWidget {
   const RecentSearchesSection({super.key});
 
@@ -30,22 +31,41 @@ class RecentSearchesSection extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history),
             title: Text(recent.text, locale: Locale(languageCodeOfText(recent.text))),
+            trailing: IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: strings.searchRecentRemove(recent.text),
+              onPressed: () => _change(
+                context,
+                () => ref.read(recentSearchesProvider.notifier).remove(recent),
+                failed: strings.searchRecentRemoveFailed,
+              ),
+            ),
             onTap: () => searchFor(context, ref, recent.text),
           ),
-        TextButton(onPressed: () => _clear(context, ref), child: Text(strings.searchRecentClear)),
+        TextButton(
+          onPressed: () => _change(
+            context,
+            () => ref.read(recentSearchesProvider.notifier).clear(),
+            failed: strings.searchRecentClearFailed,
+          ),
+          child: Text(strings.searchRecentClear),
+        ),
       ],
     );
   }
 
   /// A failure is said in a snack bar, which screen readers announce; the list stays, so the
   /// button can be tried again.
-  static Future<void> _clear(BuildContext context, WidgetRef ref) async {
+  static Future<void> _change(
+    BuildContext context,
+    Future<void> Function() change, {
+    required String failed,
+  }) async {
     final messenger = ScaffoldMessenger.of(context);
-    final failed = Text(AppLocalizations.of(context).searchRecentClearFailed);
     try {
-      await ref.read(recentSearchesProvider.notifier).clear();
+      await change();
     } on ApiProblem {
-      messenger.showSnackBar(SnackBar(content: failed));
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
     }
   }
 }

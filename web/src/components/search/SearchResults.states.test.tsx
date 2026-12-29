@@ -124,11 +124,11 @@ describe("where a search starts (DEC-027 step 1)", () => {
     await click("Search");
 
     const recents = within(screen.getByRole("region", { name: "Your recent searches" }));
-    expect(recents.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    expect(recents.getAllByRole("listitem").map((item) => item.firstChild!.textContent)).toEqual([
       "light",
       "plumber hsr",
-      "Clear recent searches",
     ]);
+    expect(recents.getByRole("button", { name: "Clear recent searches" })).toBeVisible();
   });
 
   it("beside results, neither the recent searches nor the shortcuts show", async () => {

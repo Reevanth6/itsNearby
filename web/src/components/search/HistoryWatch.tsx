@@ -22,6 +22,6 @@ export function HistoryWatch() {
 function UrlWatch(): null {
   const path = usePathname();
   const query = useSearchParams().toString();
-  useEffect(() => urlShown(path, query), [path, query]);
+  useEffect(urlShown, [path, query]);
   return null;
 }

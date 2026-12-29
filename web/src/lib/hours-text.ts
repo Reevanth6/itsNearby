@@ -113,6 +113,25 @@ export function weekOf(
   }));
 }
 
+/** Days in a row with the same hours, first and last by name. */
+export type DayRun = { first: string; last: string; days: number; intervals: string };
+
+/** A week in as few lines as it takes: "Monday – Friday"; days without hours are left out. */
+export function dayRunsOf(week: readonly DayHours[]): DayRun[] {
+  const runs: DayRun[] = [];
+  let isJoined = false;
+  for (const { name, intervals } of week) {
+    const text = intervals.join(", ");
+    const run = runs[runs.length - 1]; // there is one when joined: the day before made or grew it
+    if (isJoined && run.intervals === text) {
+      run.last = name;
+      run.days += 1;
+    } else if (text !== "") runs.push({ first: name, last: name, days: 1, intervals: text });
+    isJoined = text !== "";
+  }
+  return runs;
+}
+
 /** "14 Dec" or "24 Dec – 2 Jan" for a special row's dates. */
 export function specialDatesText(
   locale: Locale,

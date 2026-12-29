@@ -194,7 +194,7 @@ describe("the other tabs", () => {
   it("don't take up a session renewed while the person signed out", async () => {
     localStorage.setItem(HINT, "1");
     const refresh = later();
-    api([REFRESH, refresh.answer], [REFRESH, signedIn("newer")], [LOGOUT, done()]);
+    api([REFRESH, refresh.answer], [LOGOUT, done()]);
     const restoring = auth.restoreSession();
     await settled();
 
@@ -204,6 +204,8 @@ describe("the other tabs", () => {
 
     expect(status()).toBe("guest");
     await vi.waitFor(() => expect(noted()).toBeNull());
+    // The renewed session is the one that is live, so it is the one ended (BUG-063, S-6).
+    expect(calls).toEqual([`${REFRESH} cookie`, `${LOGOUT} new`]);
   });
 });
 

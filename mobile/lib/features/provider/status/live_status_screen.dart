@@ -124,13 +124,22 @@ class _LiveStatusScreenState extends ConsumerState<LiveStatusScreen> {
         ? strings.mpStatusUntilClosing(endTimeOf(strings, schedule.untilClosingEndsAt!, now))
         : strings.mpStatusHours(hours, endTimeOf(strings, now.add(Duration(hours: hours)), now));
     return [
-      Semantics(header: true, child: Text(strings.mpStatusHowLong)),
+      Wrap(
+        spacing: 8,
+        children: [
+          Semantics(header: true, child: Text(strings.mpStatusHowLong)),
+          if (hours != null)
+            ExcludeSemantics(child: Text(choice, style: Theme.of(context).textTheme.titleSmall)),
+        ],
+      ),
       Wrap(
         spacing: 8,
         children: [
           for (final option in value.durationsHours)
+            // Short, so that six of them leave the buttons in view; the heading says until when.
             _DurationChip(
-              label: strings.mpStatusHours(
+              label: strings.mpStatusLength(option),
+              semanticsLabel: strings.mpStatusHours(
                 option,
                 endTimeOf(strings, now.add(Duration(hours: option)), now),
               ),
@@ -238,15 +247,21 @@ class _CurrentLine extends StatelessWidget {
 }
 
 class _DurationChip extends StatelessWidget {
-  const _DurationChip({required this.label, required this.isSelected, required this.onSelected});
+  const _DurationChip({
+    required this.label,
+    required this.isSelected,
+    required this.onSelected,
+    this.semanticsLabel,
+  });
 
   final String label;
+  final String? semanticsLabel;
   final bool isSelected;
   final VoidCallback? onSelected;
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
-    label: Text(label),
+    label: Text(label, semanticsLabel: semanticsLabel),
     selected: isSelected,
     materialTapTargetSize: MaterialTapTargetSize.padded,
     onSelected: onSelected == null ? null : (_) => onSelected!(),

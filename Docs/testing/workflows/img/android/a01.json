@@ -1,0 +1,134 @@
+[
+ {
+  "id": "a01-01-home",
+  "note": "Home on first start: the area is guessed from the network"
+ },
+ {
+  "id": "a01-02-area-picker",
+  "note": "The area picker"
+ },
+ {
+  "id": "a01-03-area-current",
+  "note": "After \"Use current location\""
+ },
+ {
+  "id": "a01-04-all-categories",
+  "note": "All categories"
+ },
+ {
+  "id": "a01-05-category-group",
+  "note": "One group of categories"
+ },
+ {
+  "id": "a01-06-category-results",
+  "note": "Results for a category"
+ },
+ {
+  "id": "a01-10-search-empty",
+  "note": "The search screen before typing"
+ },
+ {
+  "id": "a01-11-search-suggestions",
+  "note": "Suggestions while typing"
+ },
+ {
+  "id": "a01-12-results",
+  "note": "Results for \"havells fan\""
+ },
+ {
+  "id": "a01-13-filters",
+  "note": "The filter sheet"
+ },
+ {
+  "id": "a01-14-product",
+  "note": "A product's screen"
+ },
+ {
+  "id": "a01-15-shop",
+  "note": "A shop's screen as a guest"
+ },
+ {
+  "id": "a01-16-shop-lower",
+  "note": "The shop's screen, further down"
+ },
+ {
+  "id": "a01-20-sign-in",
+  "note": "Sign in to call opens the sign-in screen"
+ },
+ {
+  "id": "a01-21-sign-in-refused",
+  "note": "Send code without the two ticks"
+ },
+ {
+  "id": "a01-22-code",
+  "note": "The code step"
+ },
+ {
+  "id": "a01-23-code-wrong",
+  "note": "A wrong code"
+ },
+ {
+  "id": "a01-24-signed-in-results",
+  "note": "Signed in: back on the results, with Call"
+ },
+ {
+  "id": "a01-25-shop-signed-in",
+  "note": "The shop signed in: Call, WhatsApp, Directions"
+ },
+ {
+  "id": "a01-26-report",
+  "note": "Report wrong info: what can be wrong"
+ },
+ {
+  "id": "a01-27-report-chosen",
+  "note": "A reason chosen"
+ },
+ {
+  "id": "a01-28-report-sent",
+  "note": "The report sent"
+ },
+ {
+  "id": "a01-30-results-service",
+  "note": "A home-visit service in the results"
+ },
+ {
+  "id": "a01-31-service",
+  "note": "A home-visit service: who provides it, and no address"
+ },
+ {
+  "id": "a01-32-results-rental",
+  "note": "Something on rent in the results"
+ },
+ {
+  "id": "a01-33-results-pg",
+  "note": "A PG in the results"
+ },
+ {
+  "id": "a01-34-pg-shop",
+  "note": "A PG: rooms, who can stay, call for the address"
+ },
+ {
+  "id": "a01-35-results-none",
+  "note": "Nothing found"
+ },
+ {
+  "id": "a01-36-typed-place",
+  "note": "While typing: the place the words name"
+ },
+ {
+  "id": "a01-37-home-recent-searches",
+  "note": "The home with the recent searches"
+ },
+ {
+  "id": "a01-38-outside-bengaluru",
+  "note": "Outside Bengaluru: the nearest area served"
+ },
+ {
+  "id": "a01-39-nearest-served",
+  "note": "\"Search near …\" pressed: that area is chosen"
+ },
+ {
+  "id": "a01-40-legal",
+  "note": "Legal: the Terms, the Privacy Notice, the Grievance Officer"
+ }
+]

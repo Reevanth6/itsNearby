@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionOf, branchName, recentlyEndedOf, timeAgo } from "./attention";
+import { attentionOf, branchName, confirmLocationOf, recentlyEndedOf, timeAgo } from "./attention";
 import { aBranch } from "./fixtures";
 
 // ST-053 slice b (§12 SCR-WP-01, N6, §20 U4, §26 U15; AC-b3, AC-b4): what needs attention on each
@@ -39,6 +39,28 @@ describe("attentionOf", () => {
   it("AC-b10: a Kannada page names the branch in Kannada", () => {
     const branch = aBranch({ nameKn: "ಜಯನಗರ", hasHours: false });
     expect(attentionOf(branch, "kn")).toEqual(["ಜಯನಗರ: ತೆರೆಯುವ ಸಮಯ ಸೇರಿಸಿ"]);
+  });
+});
+
+describe("confirmLocationOf (ADR-13 safeguard 3, ST-119 slice 5)", () => {
+  it("asks for a published shop whose place came from its typed address", () => {
+    expect(confirmLocationOf(aBranch({ isLocationApproximate: true }), "en")).toBe(
+      "Jayanagar: confirm your shop location. Tap once when you're at the shop, so distances are " +
+        "exact",
+    );
+  });
+
+  it.each([
+    ["its place was taken at the shop", { isLocationApproximate: false }],
+    ["the API is the one before", {}],
+    ["customers don't see it yet", { isLocationApproximate: true, status: "DRAFT" }],
+    ["it is suspended", { isLocationApproximate: true, status: "SUSPENDED" }],
+    [
+      "our staff check its new place",
+      { isLocationApproximate: true, locationReview: { reason: "MOVED_FAR" } },
+    ],
+  ])("asks nothing when %s", (_case, branch) => {
+    expect(confirmLocationOf(aBranch(branch), "en")).toBeNull();
   });
 });
 
