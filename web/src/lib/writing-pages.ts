@@ -1,5 +1,7 @@
+import { locales } from "./i18n";
+
 /** Signing in, a complaint, and "Report wrong info" of a shop or one of its offers. */
-const WRITING_PAGES = /^\/(?:en|kn)\/(?:signin|grievance|b\/.+\/report)$/;
+const WRITING_PAGES = new RegExp(`^/(?:${locales.join("|")})/(?:signin|grievance|b/.+/report)$`);
 
 /**
  * Whether people write on the page at `path`, its language included. What they wrote is kept in the

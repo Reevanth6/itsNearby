@@ -1508,6 +1508,10 @@ developer got wrong, and the check that would have caught it.
   *(same review, W-4)*
 - **A scan for phone numbers reads past content hashes.** Check: a test of the scanner itself, with a hash that holds ten digits
   and with a phone beside one. *(ST-088 b: a new build's hash failed 18 privacy tests)*
+- **A scan of a page's text first joins the pieces the page was sent in.** Check: the scanner's own test has a phone number and a
+  file's name with a seam (`"])</script><script …>self.__next_f.push([1,"`) in the middle; a test of what a page sends that passes
+  at one width and fails at the other is asked a few hundred times before it is called flaky. *(BUG-052's last full run,
+  2026-12-29: a file's name cut in two failed two privacy tests at one width; a phone number cut in two would have passed)*
 - **What a page says of its own address can be older than the browser's.** Check: an effect that acts on `usePathname`
   or `useSearchParams` by forgetting or writing something compares with `window.location` first, and has a test in which
   the hook still gives the page before; a browser test that presses Back after a reload waits for something the server's
@@ -1693,8 +1697,10 @@ developer got wrong, and the check that would have caught it.
 - **An answer that comes after its timer stopped is dropped.** Check: for each poll, a test answers the last call after the limit.
   *(architect hook, ST-115 slice 2: a late "still preparing" would have started the minute again)*
 - **A list that must agree with another list is one list, or fails closed.** Check: for each pair (a matcher and an exclusion, a
-  policy here and one there), ask what a new entry gets when only one is changed. *(design review of ST-092, 2026-12-26: files and
-  other letter cases would have had no policy at all)*
+  policy here and one there), ask what a new entry gets when only one is changed. When they can't be one, a test reads the second
+  from the code and compares, as `writing-pages.test.ts` finds the pages that use `ForOnePerson`. *(design review of ST-092,
+  2026-12-26: files and other letter cases would have had no policy at all; again in the architect hook on BUG-052, 2026-12-29: the
+  addresses of the pages where people write, beside the pages themselves, with the languages typed in once more)*
 - **What a router setting refused by itself is refused somewhere else when the setting goes.** Check: before removing
   `dynamicParams`, a matcher or a guard, open the addresses it refused, and read the status, not only the words. *(ST-092: once
   no page was stored, `/fr/search` said "can't find this page" with a 200, as its frame had already gone)*
@@ -1901,3 +1907,7 @@ developer got wrong, and the check that would have caught it.
 - **A browser test looks for a list, a link or a button in the part of the page it means.** Check: `getByRole("main")` or the
   region's name stands before `.first()`, `.last()` and `.nth()`; after a change of the page's frame, the whole browser suite runs
   before the push. *(BUG-052, 2026-12-29: the last list of the home page was the new footer's, in `categories.spec.ts`)*
+- **A shared component doesn't look for another component's markup.** Check: each `document.querySelector` in the diff stands in the
+  file that draws what it finds, exported from there or passed in by the caller; its test draws the real component, not a copy of its
+  classes. *(architect hook on BUG-052, 2026-12-29: the sheet that a data export and the consents use too looked for the header's
+  account button by its class)*

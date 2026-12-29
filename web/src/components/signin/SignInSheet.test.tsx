@@ -1,5 +1,6 @@
 import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AccountMenu } from "@/components/AccountMenu";
 import { SignInLink } from "./SignInLink";
 import { SignInSheetHost } from "./SignInSheet";
 
@@ -98,13 +99,7 @@ describe("the sign-in sheet", () => {
       theLink().focus();
       click();
       // As the header does once the code is right: "Account" in the link's place.
-      rerender(
-        page(
-          <div className="account-menu">
-            <button>Account</button>
-          </div>,
-        ),
-      );
+      rerender(page(<AccountMenu locale="en" phoneMasked="+91 ••••• •3210" />));
 
       fireEvent.click(screen.getByRole("button", { name: "signed in" }));
 

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { SignInForm } from "@/app/[locale]/signin/SignInForm";
+import { accountButton } from "@/components/AccountMenu";
 import { getSession, useSession } from "@/lib/auth";
 import { t, type Locale } from "@/lib/i18n";
 import { loadPage } from "@/lib/navigate";
@@ -68,6 +69,7 @@ export function SignInSheetHost({ locale, children }: { locale: Locale; children
             opened.userId === undefined ? "signin.close" : "account.terms.close",
           )}
           onClose={close}
+          insteadOfOpener={accountButton}
         >
           {opened.userId === undefined ? (
             <SignInForm locale={locale} onSignedIn={goOn} onBrowse={close} />

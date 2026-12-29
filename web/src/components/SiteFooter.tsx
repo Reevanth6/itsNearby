@@ -13,6 +13,8 @@ const LINKS: readonly { href: string; label: CopyKey }[] = [
   { href: "/en/grievance", label: "legal.grievance" },
 ];
 
+const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
+
 /**
  * Under every customer page: the Terms, the Privacy Notice, the Grievance Officer and the complaint
  * form (LEG-01, LEG-04; BUG-052). They are on every page and seldom opened, so none is fetched
@@ -20,7 +22,7 @@ const LINKS: readonly { href: string; label: CopyKey }[] = [
  */
 export function SiteFooter({ locale }: { locale: Locale }) {
   const path = usePathname();
-  const besideThePage = isWritingPage(path) && { target: "_blank", rel: "noopener noreferrer" };
+  const isWriting = isWritingPage(path);
   return (
     <footer className="site-footer">
       <nav aria-label={t(locale, "legal.title")}>
@@ -32,7 +34,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                 href={href}
                 hrefLang="en"
                 prefetch={false}
-                {...(href !== path && besideThePage)}
+                {...(isWriting && href !== path ? NEW_TAB : {})}
               >
                 {t(locale, label)}
               </Link>

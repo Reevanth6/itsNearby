@@ -1208,7 +1208,8 @@ Remove a story's section once its items are done.
   provider page down, and its faults wait in that runtime's own memory (tried on a build, 2026-12-24).
 - **Lines that Grafana refuses aren't sent again.** For a gap there, read the web container's own log for "Web server fault".
 - **A script's hash can hold ten digits in a row** (`layout-2001f9663653791a.js`). `e2e/privacy.spec.ts` reads past it; our logs
-  mask those digits as a phone, so find the file by the rest of its name.
+  mask those digits as a phone, so find the file by the rest of its name. Next.js also cuts a page's data into several scripts at
+  any character, a file's name or a number included; the spec joins them first (BUG-052, 2026-12-29).
 - **Never import `report.ts` in a server page**: it brings the browser's session. `server.ts` is for the server.
 - **In a test, an error dispatched on `window` with no listener fails the whole run**, though every test in it passes. Break-checks
   need a clean run first, or everything looks caught.
