@@ -1994,7 +1994,12 @@ developer got wrong, and the check that would have caught it.
   empty; a rental's "scoter on rent" would have lost its "on rent")*
 - **A test of a fallback proves that the first way failed.** Check: the same test, with the fallback off, finds nothing; for a search, look at
   what else is in the document: its category's name and aliases, and a title that resembles the word. *(BUG-007 and BUG-012, 2026-12-30: two
-  tests' shops were found by the first look, through "Carpenter works" and "Kirana & general store")*
+  tests' shops were found by the first look, through "Carpenter works" and "Kirana & general store"; and five of the eight queries of the
+  second look's speed scenario had never looked again, seen when they were tried on the real catalog)* Enforced by: the `setup()` of
+  `perf/k6/search-second-look.js`, which stops the run when a query is answered at the first look.
+- **A rule that reads the catalog's words is tried on the real catalog.** Check: list what the rule says of the words of the migrated
+  taxonomy, commonest first, and read the first fifty. *(BUG-009, 2026-12-30: "shop" is a word of 44 aliases and "and" of 7, so
+  "best wood shop" was answered with "shop"; the unit tests' small vocabulary had neither)*
 - **A test that isn't about a time limit runs with one it can't reach.** Check: for each new test through code with a `…TimeoutMs`, its options
   set the limit to a minute (`SearchTestKit.PatientOptions`); one that is about the limit leaves what must end in time a second or more.
   *(BUG-011, 2026-12-30: on a busy laptop the probe's real 200 ms ran out, and a test of the shops' order read a 10 km ring for 50)*

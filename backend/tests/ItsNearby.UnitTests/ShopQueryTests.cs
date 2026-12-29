@@ -16,7 +16,7 @@ public sealed class ShopQueryTests
 
     [Theory]
     [InlineData("fan shop", "fan", "fan shop")]
-    [InlineData("shop for ceiling fan", "shop for ceiling fan", "shop for ceiling fan")] // "for" isn't the catalog's
+    [InlineData("shop for ceiling fan", "for ceiling fan", "shop for ceiling fan")] // "for" is no part of a name
     [InlineData("saree store near me", "saree", "saree store")]
     [InlineData("tooth brush shop", "tooth brush", "tooth brush shop")]
     [InlineData("fan shop in whitefield", "fan", "fan shop")]
@@ -106,6 +106,34 @@ public sealed class ShopQueryTests
             ranked.Select(result => (result.Candidate.Id, result.Kind)));
     }
 
+    [Theory]
+    [InlineData("SERVICE_AREA_ONLY")] // it has no shop at all
+    [InlineData("HYBRID")] // its shop is farther than the search looked
+    public void A_business_that_only_comes_to_you_is_after_every_shop_and_before_the_offers(string locationType)
+    {
+        // BUG-012: an electrician for the whole city, with no shop, came before the electrical shops nearby.
+        var visiting = Visiting(locationType);
+        var farShop = Branch(distanceKm: 4.9, matchScore: 0.5);
+        var offer = Offer();
+
+        var ranked = ranker.Rank([visiting, offer, farShop], Context() with { ListsShops = true });
+
+        Assert.Equal([farShop.Id, visiting.Id, offer.Id], ranked.Select(result => result.Candidate.Id));
+        Assert.Equal([ResultKind.Provider, ResultKind.Provider, ResultKind.ExactOffer],
+            ranked.Select(result => result.Kind));
+    }
+
+    [Fact]
+    public void A_business_that_only_comes_to_you_is_ranked_by_its_score_when_no_shop_is_asked_for()
+    {
+        var visiting = Visiting("SERVICE_AREA_ONLY");
+        var farShop = Branch(distanceKm: 4.9, matchScore: 0.5);
+
+        var ranked = ranker.Rank([farShop, visiting], Context(isProductSearch: false));
+
+        Assert.Equal([visiting.Id, farShop.Id], ranked.Select(result => result.Candidate.Id));
+    }
+
     [Fact]
     public void A_shop_on_the_list_is_not_shown_again_for_its_offers()
     {
@@ -124,14 +152,24 @@ public sealed class ShopQueryTests
         // Three packets of atta no longer end the search; and ten shops, as for a thing, would send it too far.
         var shop = Branch();
         var weakShop = Branch(matchScore: 0.4);
-        var ring = new SearchRing(5, [Offer(), Offer(), Offer(), shop, weakShop]);
+        var ring = new SearchRing(5, [Offer(), Offer(), Offer(), shop, weakShop, Visiting("SERVICE_AREA_ONLY"),
+            Visiting("HYBRID")]);
         var expansion = Options().Expansion;
 
-        Assert.Equal(new RingCount(5, 1, 1), RingCount.Of(ring, expansion.MinRelevance, listsShops: true));
-        Assert.Equal(new RingCount(5, 4, 3), RingCount.Of(ring, expansion.MinRelevance, listsShops: false));
+        // Three of these are enough, and one that only comes to you isn't one of them; ten of either kind are too.
+        Assert.Equal(new RingCount(5, 3, 1), RingCount.Of(ring, expansion.MinRelevance, listsShops: true));
+        Assert.Equal(new RingCount(5, 6, 3), RingCount.Of(ring, expansion.MinRelevance, listsShops: false));
         Assert.False(expansion.IsEnough(new RingCount(5, 2, 2)));
         Assert.True(expansion.IsEnough(new RingCount(5, 3, 3)));
     }
+
+    /// <summary>A business whose service area covers the searcher, with no shop within the radius.</summary>
+    private static SearchCandidate Visiting(string locationType) => Branch(distanceKm: null, matchScore: 1) with
+    {
+        LocationType = locationType,
+        CoversOrigin = true,
+        CoverageAreaKm2 = 700
+    };
 
     private static SearchPlan PlanOf(string query, SearchFilters? filters = null,
         Func<SearchQuery, SearchQuery>? change = null)

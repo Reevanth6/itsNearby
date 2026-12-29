@@ -251,7 +251,7 @@ AC-LOC-05: Given a service-area-only listing, when fetched via any public endpoi
 | 5a Filler phrases (approved 2026-11-27) | Phrases meaning "close to me" with **no place name** (`near by`, `nearby`, `near me`, `close by`, `around me`, `ಹತ್ತಿರ`, `ಹತ್ರ`, `hatra`, `hattira`, `pakka`, admin-extendable as `search_synonyms.kind = FILLER`) are **removed** from the keywords. The search uses the current origin (LOC-01.9). They never become keywords or a location. Example: "silk saree near by" → keywords "silk saree", origin = current. |
 | 5b Joined / split words (approved 2026-11-27) | `search_synonyms.kind = COMPOUND` maps joined and split forms both ways (`tooth brush ⇄ toothbrush`, `silk saree ⇄ silksaree`, `bharatanatyam ⇄ bharata natyam`), admin-managed. Applied before matching, so either form finds the same results. |
 | 5c Rental words (ST-113, approved 2026-12-25) | "on rent", "for rent", "rental", "on hire" and the like (`search_synonyms.kind = RENTAL`) beside something a category rents out (`category_rented_items`) mean that thing **rented**: only the categories that rent it out are searched, and the rental words leave the keywords. A house, flat or room finds PGs, hostels and service apartments, never single homes (RENT-09, 08 §5 Q5). With a rental word, no category is offered for a misspelling unless it rents the thing out. |
-| 5d Shop words (DEC-110) | "shop", "store", "showroom", "dealer" and "ಅಂಗಡಿ" (`search_synonyms.kind = SHOP`) ask for shops (§3.3). They leave the keywords when other words remain and the catalog knows each of them; else they may be part of a name ("Lakshmi store") and stay. |
+| 5d Shop words (DEC-110) | "shop", "store", "showroom", "dealer" and "ಅಂಗಡಿ" (`search_synonyms.kind = SHOP`) ask for shops (§3.3). They leave the keywords when other words remain and each is one the catalog knows or a common one ("for", "near"); else they may be part of a name ("Lakshmi store") and stay. |
 | 6 Alias/synonym expansion | `category_aliases` (locale, normalized_alias) → canonical category IDs (e.g. "nalli repair", "ನಲ್ಲಿ", "tap repair" → Plumbing/Tap repair). Brand/model alias table. |
 | 7 Spelling | pg_trgm similarity ≥ PROVISIONAL 0.4 against vocabulary when zero/low results; returns `didYouMean`. When nothing is found at all, other words are searched, at most two tries (DEC-110): misspelt words corrected and the shop word left out of a name; then also without the words the catalog doesn't know. The page says so (`searchedFor`). |
 | 8 Intent classify | `PRODUCT | SERVICE | PROVIDER_NAME | CATEGORY_BROWSE | MIXED` with confidence (rule-based in V1; optional lightweight model P1). |
@@ -270,7 +270,7 @@ AC-LOC-05: Given a service-area-only listing, when fetched via any public endpoi
 | `POTENTIAL_SELLER` | First-party or third-party business that may carry item; availability not confirmed | label "May sell — availability not confirmed", source label (e.g. "From Google" per OD-04 attribution), no price | imply stock, price, or exact model |
 | `CATEGORY_SUGGESTION` | Category / did-you-mean chip | — | — |
 
-Ordering rule: within a response, all `EXACT_OFFER` with match score ≥ exact threshold precede `POTENTIAL_SELLER`. `PROVIDER` and `POTENTIAL_SELLER` may interleave only by score, but third-party results never precede first-party results of equal or higher relevance. **A query that asks for shops** (§3.2 5d) and names no brand lists its shops first, each once and as `PROVIDER`, then the offers of others (DEC-110); not with the price sort. PROVISIONAL(OD-08): third-party results capped at 40% of a page and at most 20 per query.
+Ordering rule: within a response, all `EXACT_OFFER` with match score ≥ exact threshold precede `POTENTIAL_SELLER`. `PROVIDER` and `POTENTIAL_SELLER` may interleave only by score, but third-party results never precede first-party results of equal or higher relevance. **A query that asks for shops** (§3.2 5d) and names no brand lists its shops first (those with premises within the radius), then the businesses that only come to you, each once and as `PROVIDER`, then the offers of others (DEC-110); not with the price sort. PROVISIONAL(OD-08): third-party results capped at 40% of a page and at most 20 per query.
 
 Response shape (normative fields): `query{raw, normalized, intent, interpretedLocation{name, source, confidence}, didYouMean?, searchedFor?}`, `radius{requestedKm, usedKm, expanded:bool, mode:AUTO|MANUAL}`, `results[]`, `nextCursor`, `notices[]` (e.g. `THIRD_PARTY_UNAVAILABLE`, `RADIUS_EXPANDED`, `OUTSIDE_COVERAGE`).
 
@@ -287,7 +287,9 @@ else:
 sufficient(results) := count(first-party results with relevance >= MIN_REL) >= MIN_COUNT
                        OR count(EXACT_OFFER with relevance >= MIN_REL) >= MIN_EXACT
 PROVISIONAL(OD-08, A-09): MIN_COUNT = 10, MIN_EXACT = 3, MIN_REL = 0.5
-A query that lists shops first (§3.3, DEC-110): sufficient(results) := count(shops with relevance >= MIN_REL) >= MIN_EXACT
+A query that lists shops first (§3.3, DEC-110): offers don't count, and
+sufficient(results) := count(branches with relevance >= MIN_REL) >= MIN_COUNT
+                       OR count(shops within r with relevance >= MIN_REL) >= MIN_EXACT
 Third-party potential sellers are fetched once at the final radius only (cost control).
 If max radius reached and still insufficient: return what exists + notice and empty-state guidance.
 ```

@@ -44,8 +44,8 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         var rental = RentalFinder.Find(scan);
         // Neither a part of a name nor words to correct or leave out.
         IReadOnlyList<TokenSpan> settledWords = [.. place.OfferedWords, .. rental.Words];
-        // What is shown keeps the rental words, which leave the keywords below. They are settled, so whether a shop word
-        // is part of a name is the same with them and without.
+        // Rental words are shown but removed from the keywords below. Because they are settled, they never change
+        // whether a shop word counts as part of a name.
         var typedPhrases = phrases;
         if (rental.Rental is not null)
         {

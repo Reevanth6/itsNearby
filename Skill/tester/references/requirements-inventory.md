@@ -126,7 +126,7 @@ at the start of every session (tester SKILL.md, project rules).
 | PROV-01.2 | 4.2 Create or claim (PROV-01) | Claim is available on UNCLAIMED listings and on third-party-linked listings; VERIFIED listings route to owners… | PARTIAL | AUTO_PASS |
 | PROV-01.3 | 4.2 Create or claim (PROV-01) | One active claim per user per business; max PROVISIONAL 3 concurrent open claims per user. | PARTIAL | AUTO_PASS |
 | PROV-01.4 | 4.2 Create or claim (PROV-01) | Branch association: claimant selects which existing branches the claim covers, or adds new branches as drafts. | - | NOT TRACKED |
-| PROV-02.1 | 4.3 Claim / verification state machine ( | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV… | PARTIAL | AUTO_PASS |
+| PROV-02.1 | 4.3 Claim / verification state machine ( | While claim not APPROVED, claimant edits are stored in a private draft revision; public listing unchanged (INV… | BUILT | AUTO_PASS |
 | PROV-02.2 | 4.3 Claim / verification state machine ( | Evidence types (PROVISIONAL OD-09/A-02): phone OTP to the listing's public phone number (strong signal but not… | - | NOT TRACKED |
 | PROV-02.3 | 4.3 Claim / verification state machine ( | Evidence files: PDF/JPG/PNG, ≤ 10 MB each PROVISIONAL (A-13), max 5 files per submission; stored private, encr… | PARTIAL | AUTO_PASS |
 | PROV-03.1 | 4.3 Claim / verification state machine ( | Rejection requires reason code (`INSUFFICIENT_EVIDENCE`, `MISMATCH`, `SUSPECTED_FRAUD`, `DUPLICATE`, `OTHER`) … | BUILT | AUTO_PASS |
@@ -414,7 +414,7 @@ at the start of every session (tester SKILL.md, project rules).
 | API-40.19b | 4.10 Provider — businesses, branches, cl | `DELETE /v1/provider/claims/{id}/evidence/{evidenceId}` | BUILT | AUTO_PASS |
 | API-40.20 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/claims/{id}/submit`, `/withdraw` | PARTIAL | AUTO_PASS |
 | API-40.21 | 4.10 Provider — businesses, branches, cl | `GET /v1/provider/claims`, `GET /v1/provider/claims/{id}` | PARTIAL | AUTO_PASS |
-| API-40.21b | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/claims/{id}/listing-draft`, `DELETE …/listing-draft` | PARTIAL | AUTO_PASS |
+| API-40.21b | 4.10 Provider — businesses, branches, cl | `PUT /v1/provider/claims/{id}/listing-draft`, `DELETE …/listing-draft` | BUILT | AUTO_PASS |
 | API-40.22 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/claims/{id}/respond` | PARTIAL | AUTO_PASS |
 | API-40.23 | 4.10 Provider — businesses, branches, cl | `POST /v1/provider/claims/{id}/appeals` | PARTIAL | AUTO_PASS |
 | API-50.1 | 4.11 Catalog — `/v1/provider/...`, `/v1/ | `GET /v1/catalog/templates` | - | NOT TRACKED |

@@ -1223,9 +1223,15 @@ Remove a story's section once its items are done.
 
 - **"Shop", "store" and the like are rows** (`search_synonyms.kind = SHOP`, migration 0088), read by `ShopWordFinder`. "Angadi" and "ಅಂಗಡಿ" are
   FILLER rows too, so they never become keywords. A new word for a shop is a row, not code.
+- **In a search for shops, a branch isn't yet a shop.** A SERVICE_AREA_ONLY business has nowhere to go to, and a HYBRID one's premises may be
+  outside the radius. `SearchCandidate.HasPremisesNearby` tells them apart, in the order, in the count of a ring, and as
+  `storefront_meters` in the SQL of the count and the cut: change them together.
 - **`CatalogWords` decides what a word is**, from the names and aliases of categories, what they rent out, and the synonyms. It is built with
   the vocabulary, so a new alias changes three things: which shop word is part of a name, what a misspelt word becomes, and which words a
-  second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere.
+  second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere, unless it is a filler, a
+  shop word, a rental word or one of `JoiningWords`.
+- **To try a query for the second look, take one that names no category.** One that does ("best plumber", "plumbar", which is an alias too)
+  finds the category's shops at the first look, whatever its other words.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
   another connection there (DEC-025).
 - **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches

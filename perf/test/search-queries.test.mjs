@@ -63,6 +63,13 @@ describe("searchUrlOf", () => {
 });
 
 describe("secondLookQueries", () => {
+  it("say what is searched for instead, but for those that find nothing", () => {
+    for (const { kind, q, searchedFor } of secondLookQueries) {
+      assert.equal(searchedFor === undefined, kind === "nothing", q);
+      assert.notEqual(searchedFor, q);
+    }
+  });
+
   it("are typed words, in one plan pass, of kinds the search mix doesn't have", () => {
     assert.ok(secondLookQueries.every((query) => query.q));
     assert.ok(secondLookQueries.length <= planPassIterations);

@@ -85,8 +85,8 @@ internal sealed record SearchPlan
 /// <summary>
 /// One ring of the ladder (07 SR-2): its radius and its counts of relevant first-party matches and exact offers. A
 /// ring is enough when either count reaches its minimum (<see cref="SearchExpansion.IsEnough"/>); its other count may
-/// then be less than the ring holds. When shops are asked for, both counts are the shops' alone (DEC-110): a few of
-/// them are as good an answer as a few exact offers are to a search for a thing.
+/// then be less than the ring holds. When shops are asked for (DEC-110), offers count in neither, and the shops within
+/// the ring take the place of the exact offers: a few of them are as good an answer.
 /// </summary>
 internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCount)
 {
@@ -95,10 +95,10 @@ internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCou
     {
         var relevant = ring.Candidates.Where(candidate => candidate.MatchScore >= minRelevance).ToList();
         var offerCount = relevant.Count(candidate => candidate.DocKind == DocKinds.Offer);
-        var shopCount = relevant.Count - offerCount;
-        return listsShops
-            ? new RingCount(ring.RadiusKm, shopCount, shopCount)
-            : new RingCount(ring.RadiusKm, relevant.Count, offerCount);
+        if (!listsShops) return new RingCount(ring.RadiusKm, relevant.Count, offerCount);
+        var shopCount = relevant.Count(candidate =>
+            candidate.DocKind == DocKinds.Branch && candidate.HasPremisesNearby);
+        return new RingCount(ring.RadiusKm, relevant.Count - offerCount, shopCount);
     }
 }
 
@@ -118,6 +118,9 @@ internal sealed record SearchCandidate
 
     /// <summary>Only when the storefront point is within the radius (STOREFRONT, HYBRID).</summary>
     public double? DistanceKm { get; init; }
+
+    /// <summary>There is a place to go to within the radius. Without one, the business only comes to you.</summary>
+    public bool HasPremisesNearby => DistanceKm is not null;
 
     /// <summary>The service area covers the origin (SERVICE_AREA_ONLY, HYBRID).</summary>
     public bool CoversOrigin { get; init; }

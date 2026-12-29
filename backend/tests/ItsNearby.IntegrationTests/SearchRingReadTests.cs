@@ -15,9 +15,9 @@ public sealed class SearchRingReadTests(PostgresFixture database) : SearchApiTes
     [InlineData(5, false, 5, 3)]
     [InlineData(10, false, 9, 6)]
     [InlineData(20, false, 13, 9)]
-    [InlineData(5, true, 2, 2)] // DEC-110: when shops are asked for, only they count
-    [InlineData(10, true, 3, 3)]
-    [InlineData(20, true, 4, 4)]
+    [InlineData(5, true, 2, 1)] // DEC-110: when shops are asked for, no offer counts, and only those within the ring
+    [InlineData(10, true, 3, 2)] // are the shops of which three are enough
+    [InlineData(20, true, 4, 3)]
     public async Task The_relevant_candidates_of_a_ring_are_what_the_probe_counts(int radiusKm, bool asksForShop,
         int expectedFirstParty, int expectedExact)
     {
@@ -79,6 +79,24 @@ public sealed class SearchRingReadTests(PostgresFixture database) : SearchApiTes
         var candidates = await reader.FindCandidatesAsync(5, CancellationToken.None);
 
         Assert.Equal([keptKind, keptKind], candidates.Select(candidate => candidate.DocKind));
+    }
+
+    [Fact]
+    public async Task A_cut_ring_of_shops_keeps_them_before_the_businesses_that_only_come_to_you() // BUG-012
+    {
+        var shop = BranchAt(4, "Ceiling fans", Fans);
+        await SeedAsync([], [Visiting(BranchAt(1, "Ceiling fans", Fans)), shop]);
+        var plan = PlanOfOnlyAPlace() with
+        {
+            Keywords = [["ceiling"], ["fan"]],
+            TypedKeywords = ["ceiling", "fan"],
+            AsksForShop = true
+        };
+        await using var reader = await OpenReaderAsync(plan, new SearchOptions { RankCandidateLimit = 1 });
+
+        var candidates = await reader.FindCandidatesAsync(5, CancellationToken.None);
+
+        Assert.Equal(shop.Id, Assert.Single(candidates).Id);
     }
 
     [Fact]

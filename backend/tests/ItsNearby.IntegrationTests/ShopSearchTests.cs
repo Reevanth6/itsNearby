@@ -31,6 +31,22 @@ public sealed class ShopSearchTests(PostgresFixture database) : SearchApiTestBas
         Assert.Null(SearchedForOf(page));
     }
 
+    [Fact]
+    public async Task The_shops_come_before_a_business_that_has_none()
+    {
+        // BUG-012's own query: an electrician for the whole city came before the electrical shops nearby.
+        var visiting = Visiting(BranchAt(1, "Urban Electrical", Kirana));
+        var shop = BranchAt(4, "Balaji Works", Kirana) with { Description = "electrical" };
+        var offer = OfferAt(2, "Electrical tape", Kirana);
+        await SeedAsync([offer], [visiting, shop]);
+        await using var factory = Api();
+
+        var page = await SearchAsync(factory.CreateClient(), Near("electrical shop"));
+
+        Assert.Equal([shop.Id, visiting.Id, offer.Id], IdsOf(page));
+        Assert.Equal(["PROVIDER", "PROVIDER", "EXACT_OFFER"], KindsOf(page));
+    }
+
     [Theory]
     [InlineData("carpentar", "carpenter")] // misspelt
     [InlineData("carpentar shop", "carpenter shop")]

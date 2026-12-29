@@ -56,12 +56,14 @@ internal sealed record RankingContext(
 /// <summary>
 /// Ranking (07 §4.5, 01 §3.3/§3.6, D002): each candidate gets its kind (the tier), its features and score, and a
 /// deterministic position: tier, then the sort's value, score descending, distance, branch id, document id. When shops
-/// are asked for, they are the first tier, and offers the second (DEC-110).
+/// are asked for, they are the first tier, the businesses that only come to you the second, and offers the third
+/// (DEC-110).
 /// </summary>
 internal sealed class SearchRanker(SearchOptions options)
 {
-    /// <summary>Before every <see cref="ResultKind"/>'s own.</summary>
-    private const int ShopsFirstTier = -1;
+    /// <summary>Of a search that asks for shops: both come before every <see cref="ResultKind"/>'s own.</summary>
+    private const int ShopTier = -2;
+    private const int VisitingBusinessTier = -1;
 
     public IReadOnlyList<RankedResult> Rank(IReadOnlyList<SearchCandidate> candidates, RankingContext context)
     {
@@ -114,14 +116,17 @@ internal sealed class SearchRanker(SearchOptions options)
             Math.Clamp(candidate.MatchScore, 0, 1), GeoOf(candidate, context.RadiusKm),
             FreshnessOf(candidate, context), TrustOf(candidate, context), QualityOf(candidate));
         var score = features.ScoreWith(options.Weights);
-        var position = new ResultPosition(TierOf(kind, context), SortValueOf(candidate, context.Sort), score,
+        var position = new ResultPosition(TierOf(candidate, kind, context), SortValueOf(candidate, context.Sort), score,
             candidate.DistanceKm ?? 0, candidate.BranchId, candidate.Id);
         return new RankedResult(candidate, kind, features, score, position);
     }
 
     /// <summary>D002, but for a search that asks for shops (DEC-110).</summary>
-    private static int TierOf(ResultKind kind, RankingContext context) =>
-        context.ListsShops && kind == ResultKind.Provider ? ShopsFirstTier : (int)kind;
+    private static int TierOf(SearchCandidate candidate, ResultKind kind, RankingContext context)
+    {
+        if (!context.ListsShops || kind != ResultKind.Provider) return (int)kind;
+        return candidate.HasPremisesNearby ? ShopTier : VisitingBusinessTier;
+    }
 
     /// <summary>
     /// 07 §4.5 f_geo: a storefront within the radius 1 − distance/radius; a service area covering the origin 0.8 plus

@@ -1192,8 +1192,8 @@ Actual: only shops whose description says "electrical shop" (whitefield-volt-ele
   required keyword.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
 Fix: "shop" and the like ask for shops (DEC-110; `search_synonyms.kind = SHOP`, migration 0088), so the word leaves the keywords unless
-  it may be part of a name. "Electrical" finds these shops through their category.
-Regression test: `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus query eh-006
+  it may be part of a name. "Electrical" finds these shops through their category, and shops come before a business that only comes to you.
+Regression test: `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus queries eh-006 and eh-085
 Verification:
 
 ### BUG-011: A category query from a sparse area ranks offers 20 km away above the store 0.4 km away

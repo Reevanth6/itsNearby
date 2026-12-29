@@ -26,6 +26,8 @@ public sealed class SecondLookTests : IDisposable
     [InlineData("plumbar shop", "plumber shop: plumber shop")]
     [InlineData("lakshmi store", "lakshmi store: lakshmi")] // a name without its shop word
     [InlineData("havels fan cheapest", "havels fan: havels fan")] // a word the catalog doesn't know
+    [InlineData("fan and saree", "fan saree: fan saree")] // or one that names nothing
+    [InlineData("xyzabc and shop", "xyzabc and shop: xyzabc and")] // "shop" alone would list every shop there is
     [InlineData("best fan near me", "fan near me: fan")]
     [InlineData("plumbar urgent", "plumber urgent: plumber urgent", "plumber: plumber")]
     [InlineData("best fan shop", "best fan shop: best fan", "fan shop: fan shop")] // "best" may be in its name

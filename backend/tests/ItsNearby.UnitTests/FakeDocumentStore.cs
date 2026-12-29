@@ -80,6 +80,7 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
             if (store.HoldRead is { } hold) await hold(radiusKm, ct);
             return Within(documents, radiusKm)
                 .OrderByDescending(document => document.DocKind == DocKinds.Offer != plan.ListsShops)
+                .ThenByDescending(document => plan.ListsShops && document.DistanceKm is not null)
                 .ThenByDescending(document => document.MatchScore).ThenBy(document => document.DistanceKm ?? 0)
                 .Take(store.Options.RankCandidateLimit).ToList();
         }
@@ -108,7 +109,9 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
             var relevant = Within(documents, radiusKm)
                 .Where(document => document.MatchScore >= expansion.MinRelevance)
                 .Where(document => !plan.ListsShops || document.DocKind != DocKinds.Offer).ToList();
-            var wanted = relevant.Count(document => plan.ListsShops || document.DocKind == DocKinds.Offer);
+            var wanted = relevant.Count(document => plan.ListsShops
+                ? document.DistanceKm <= radiusKm
+                : document.DocKind == DocKinds.Offer);
             return new RingCount(radiusKm, Math.Min(relevant.Count, expansion.MinCount),
                 Math.Min(wanted, expansion.MinExact));
         }

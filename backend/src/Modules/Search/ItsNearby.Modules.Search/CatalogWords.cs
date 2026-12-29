@@ -13,14 +13,22 @@ public sealed class CatalogWords
     /// <summary>A shorter word is one edit away from too many others ("soda" and "sofa").</summary>
     public const int MinCorrectedLength = 5;
 
-    /// <summary>From this length a word may differ by two edits ("refrijerater").</summary>
-    public const int LongWordLength = 8;
+    /// <summary>
+    /// From this length a word may differ by two edits ("refrijerater"). At 8 and 9 letters, more words of the
+    /// relevance seed became another word ("emulsion" became "emission") than were put right.
+    /// </summary>
+    public const int LongWordLength = 10;
+
+    /// <summary>They are in the catalog's terms ("wedding and party wear") and name nothing.</summary>
+    private static readonly string[] JoiningWords =
+        ["and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"];
 
     /// <summary>Every word as it is written, misspellings and all: none of these is corrected.</summary>
     private readonly HashSet<string> writtenWords;
 
-    /// <summary>How the words that name something sound.</summary>
+    /// <summary>How the words that name something sound, and those that name nothing.</summary>
     private readonly HashSet<string> namingSounds;
+    private readonly HashSet<string> commonSounds;
 
     /// <summary>The Latin words worth correcting to, by first letter: people rarely mistype it.</summary>
     private readonly ILookup<char, CatalogWord> correctionsByFirstLetter;
@@ -29,32 +37,42 @@ public sealed class CatalogWords
     {
         var categoryTerms = source.Categories.SelectMany(TermsOf).ToList();
         var correctTerms = categoryTerms
-            .Concat(source.Synonyms.Where(synonym => !IsMisspelt(synonym)).Select(synonym => synonym.Term))
-            .Concat(source.Synonyms.SelectMany(synonym => synonym.ExpandsTo))
+            .Concat(source.Synonyms.Where(synonym => !IsMisspelt(synonym))
+                .Select(synonym => new CatalogTerm(synonym.Term, IsKannada(synonym.Locale))))
+            .Concat(source.Synonyms.SelectMany(synonym => synonym.ExpandsTo)
+                .Select(meaning => new CatalogTerm(meaning, IsKannada: false)))
             .ToList();
-        var synonymTerms = source.Synonyms.Select(synonym => synonym.Term);
-        writtenWords = correctTerms.Concat(synonymTerms).SelectMany(WordsOf).ToHashSet(StringComparer.Ordinal);
-        namingSounds = categoryTerms
-            .Concat(source.Synonyms.Where(NamesSomething).SelectMany(synonym => synonym.ExpandsTo.Append(synonym.Term)))
-            .SelectMany(WordsOf).Select(SoundKey.Of).ToHashSet(StringComparer.Ordinal);
+        writtenWords = correctTerms.Select(term => term.Text).Concat(source.Synonyms.Select(synonym => synonym.Term))
+            .SelectMany(WordsOf).ToHashSet(StringComparer.Ordinal);
+        commonSounds = SoundsOf(source.Synonyms.Where(synonym => !NamesSomething(synonym))
+            .Select(synonym => synonym.Term).Concat(JoiningWords));
+        namingSounds = SoundsOf(categoryTerms.Select(term => term.Text).Concat(source.Synonyms.Where(NamesSomething)
+            .SelectMany(synonym => synonym.ExpandsTo.Append(synonym.Term))));
+        namingSounds.ExceptWith(commonSounds);
         correctionsByFirstLetter = correctTerms
-            .SelectMany(term => WordsOf(term).Distinct(StringComparer.Ordinal))
-            .Where(word => word.Length >= MinCorrectedLength - 1 && QueryText.ScriptOf(word) == TokenScript.Latin)
-            .GroupBy(word => word, StringComparer.Ordinal)
-            .Select(same => new CatalogWord(same.Key, same.Count()))
+            .SelectMany(term => WordsOf(term.Text).Distinct(StringComparer.Ordinal)
+                .Select(word => (Text: word, term.IsKannada)))
+            .Where(word => word.Text.Length >= MinCorrectedLength - 1
+                && QueryText.ScriptOf(word.Text) == TokenScript.Latin)
+            .GroupBy(word => word.Text, StringComparer.Ordinal)
+            .Select(same => new CatalogWord(same.Key, same.Count(), IsKannada: same.All(word => word.IsKannada)))
             .ToLookup(word => word.Text[0]);
     }
 
     /// <summary>
-    /// Whether the word names something the catalog has, in any spelling that sounds the same. "Shop", "near" and
-    /// "rent" name nothing.
+    /// Whether the word names something the catalog has, in any spelling that sounds the same. "Shop", "near", "rent"
+    /// and "and" name nothing, though an alias has them ("plywood shop").
     /// </summary>
     public bool Knows(string word) => namingSounds.Contains(SoundKey.Of(word));
 
+    /// <summary>A word that names nothing and is no sign of a name either: "shop", "near", "rent", "and".</summary>
+    public bool IsCommon(string word) => commonSounds.Contains(SoundKey.Of(word));
+
     /// <summary>
     /// The catalog's word that a Latin word misspells, or null: the same first letter, and one edit away, or two for a
-    /// long word (a letter added, dropped, changed, or swapped with its neighbour). The nearest wins; of equals, the
-    /// word in more terms, then the alphabet's first, so a query always gives the same answer.
+    /// long word (a letter added, dropped, changed, or swapped with its neighbour). The nearest wins; of equals, an
+    /// English word before a Kannada one in Latin letters ("plumber", not "plumbar"), then the word in more terms, then
+    /// the alphabet's first, so a query always gives the same answer.
     /// </summary>
     public string? CorrectionOf(string word)
     {
@@ -63,12 +81,13 @@ public sealed class CatalogWords
         var maxEdits = word.Length >= LongWordLength ? 2 : 1;
         return correctionsByFirstLetter[word[0]]
             .Where(known => Math.Abs(known.Text.Length - word.Length) <= maxEdits)
-            .Select(known => (known.Text, known.TermCount, Edits: EditsBetween(word, known.Text)))
+            .Select(known => (Word: known, Edits: EditsBetween(word, known.Text)))
             .Where(known => known.Edits <= maxEdits)
             .OrderBy(known => known.Edits)
-            .ThenByDescending(known => known.TermCount)
-            .ThenBy(known => known.Text, StringComparer.Ordinal)
-            .Select(known => known.Text)
+            .ThenBy(known => known.Word.IsKannada)
+            .ThenByDescending(known => known.Word.TermCount)
+            .ThenBy(known => known.Word.Text, StringComparer.Ordinal)
+            .Select(known => known.Word.Text)
             .FirstOrDefault();
     }
 
@@ -98,11 +117,14 @@ public sealed class CatalogWords
         return previous[to.Length];
     }
 
-    private static IEnumerable<string> TermsOf(VocabularyCategory category) =>
-        category.Aliases.Select(alias => alias.Text)
-            .Concat(category.RentedItems.Select(item => item.Term))
-            .Append(category.NameEn)
-            .Append(category.NameKn ?? "");
+    private static IEnumerable<CatalogTerm> TermsOf(VocabularyCategory category) =>
+        category.Aliases.Select(alias => new CatalogTerm(alias.Text, IsKannada(alias.Locale)))
+            .Concat(category.RentedItems.Select(item => new CatalogTerm(item.Term, IsKannada(item.Locale))))
+            .Append(new CatalogTerm(category.NameEn, IsKannada: false))
+            .Append(new CatalogTerm(category.NameKn ?? "", IsKannada: true));
+
+    private static HashSet<string> SoundsOf(IEnumerable<string> terms) =>
+        terms.SelectMany(WordsOf).Select(SoundKey.Of).ToHashSet(StringComparer.Ordinal);
 
     private static string[] WordsOf(string term) =>
         QueryText.Normalize(term).Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -114,5 +136,11 @@ public sealed class CatalogWords
     private static bool NamesSomething(VocabularySynonym synonym) =>
         synonym.Kind is not (SynonymKinds.Filler or SynonymKinds.Rental or SynonymKinds.Shop);
 
-    private sealed record CatalogWord(string Text, int TermCount);
+    /// <summary>In Kannada letters or in Latin ones.</summary>
+    private static bool IsKannada(string locale) =>
+        locale is QueryVocabulary.Kannada or QueryVocabulary.KannadaInLatin;
+
+    private readonly record struct CatalogTerm(string Text, bool IsKannada);
+
+    private sealed record CatalogWord(string Text, int TermCount, bool IsKannada);
 }

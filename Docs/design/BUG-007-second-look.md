@@ -2,6 +2,8 @@
 
 Status: built, 2026-12-30. Reviewed by the architect before the code (2026-12-29: APPROVE WITH CHANGES; all 12 findings are taken in
 below). Changed while building: a second look makes two tries, not one (§3); what isn't part of a name (§2); a query of only a place (§2).
+Changed after the first relevance run: what a shop is (§2), and three rules of the catalog's words (§3.1): which name something, from which
+length two letters may differ, and which spelling is shown.
 Owner: "Go with 1, 2 and 3 in order. START" (2026-12-29), to the four search faults. Decision: DEC-110.
 Requirements: SRCH-01, 02, 03.2, 05; 01 §3.2 steps 5a, 6, 7; 01 §3.3; 07 SR-2, SR-5, SR-7, §4.5; NFR-01, NFR-05; D002.
 
@@ -11,8 +13,10 @@ Requirements: SRCH-01, 02, 03.2, 05; 01 §3.2 steps 5a, 6, 7; 01 §3.3; 07 SR-2,
 |---|---|---|
 | 012 | "electrical shop", Jayanagar | Two shops far away, whose description says "electrical shop". "shop" must be in the document, and Balaji Electricals has it nowhere |
 | 011 | "grocery store", Hesaraghatta | Three packets of atta and dal 20 km away, above the grocery store 0.4 km away: it is an offer against a "may sell" |
-| 009 | "havells ceiling fan cheapest" | Nothing: every word must be in a document |
+| 009 | "asian paints emulsion urgent" | Nothing: every word must be in a document |
 | 007 | "carpentar", "plywod" | Nothing, or only "Did you mean", when the word isn't one of migration 0030's rows |
+
+A query that names a category finds its shops whatever its other words ("havells ceiling fan cheapest", "best plumber"): that worked before.
 
 Migration 0030 fixed the corpus's own words by listing them. This is the general case.
 
@@ -22,20 +26,23 @@ Migration 0030 fixed the corpus's own words by listing them. This is the general
   Kannada in both scripts. Matched by exact text, as RENTAL is. The two Kannada rows stay FILLER too, so those words always leave the query.
 - **A query with a shop word outside its place asks for shops** ("medical store" too): `QueryInterpretation.AsksForShop`.
 - **The word is left out of the keywords** when other words remain and the catalog knows each of them (§3.1). "Electrical shop" searches
-  "electrical"; "Lakshmi store" keeps both words, as that may be a name. The words of a place that was only offered, and of a rental, are no
-  part of a name. Category matching still sees every word ("medical store" is the Pharmacy alias), and `Normalized` keeps it, as it keeps
+  "electrical"; "Lakshmi store" keeps both words, as that may be a name. The words of a place that was only offered, of a rental, and common
+  words ("for") are no part of a name. Category matching still sees every word ("medical store" is the Pharmacy alias), and `Normalized` keeps it, as it keeps
   rental words.
 - **`SearchPlan.ListsShops`** = the query asks for shops and names no brand (so no model either), it isn't a query of only a place ("angadi in
   Whitefield" lists what is there, as before), providers may be shown, no filter is one only an offer passes, and the sort isn't PRICE_LOW.
   Then:
   1. A branch is a PROVIDER, never "may sell": a shop is what was asked for (01 §3.3).
-  2. **Shops come first, then offers.** D002 puts a confirmed offer first because the item was asked for; here the shop was. This departs from
+  2. **Shops come first, then the businesses that only come to you, then offers.** A shop is a branch with premises within the radius
+     (`SearchCandidate.HasPremisesNearby`); a SERVICE_AREA_ONLY business has none, and a HYBRID one may have them farther away. The first run
+     took every branch for a shop: a repair service for the whole city, with no shop, came before the electrical shops nearby. D002 puts a confirmed offer first because the item was asked for; here the shop was. This departs from
      D002's order (07 §4.5, 03 §4.7, 01 §3.3) for these searches alone, and DEC-110 records it. "Havells dealer" and "Samsung showroom" name
      what is wanted, so they keep D002's order and the "may sell" label.
   3. An offer whose branch is on the list is left out, so a shop is listed once. It mirrors the rule that a branch with an offer on the list
      isn't also shown as one that "may sell" it. Decided over all candidates, before the page is cut, so paging is stable.
-  4. A ring is enough at 3 shops (`MinExact`), and offers don't count. Ten would send "medical store" with 4 pharmacies nearby to 50 km, where
-     distance hardly counts any more. The cut at `RankCandidateLimit` takes branches first.
+  4. A ring is enough at 3 shops (`MinExact`), or at 10 branches of both kinds (`MinCount`), and offers don't count. Ten shops would send
+     "medical store" with 4 pharmacies nearby to 50 km, where distance hardly counts any more. The cut at `RankCandidateLimit` takes them in
+     the order of item 2.
 - A search without a shop word is as before.
 - **Clients:** the web draws its groups in the order they come from the API, no longer in a fixed one. Android already does.
 
@@ -80,10 +87,16 @@ second reading understood.
 `CatalogWords` is built once per vocabulary snapshot and never changes: the words of category names, aliases, what categories rent out, and
 synonyms with what they stand for.
 
-- It **knows** a word when one of those sounds the same (`SoundKey`). Fillers, shop words and rental words don't count: they name nothing.
-- It **corrects** a Latin word that it doesn't have as typed: 5 to 7 letters by one edit, longer by two (a letter added, dropped, changed, or
-  swapped with its neighbour), and always with the same first letter. The nearest wins; then the word in more terms; then the alphabet. Known
-  misspellings are never corrected to. Under 5 letters nothing is: "nike" is one letter from "bike".
+- It **knows** a word when one of those sounds the same (`SoundKey`). The words of fillers, shop words, rental words, and joining words
+  ("and", "for") don't count, though aliases have them ("plywood shop"): they name nothing. While they counted, "best wood shop" was answered
+  with "shop", which is every shop there is.
+- It **corrects** a Latin word that it doesn't have as typed: 5 to 9 letters by one edit, longer by two (a letter added, dropped, changed, or
+  swapped with its neighbour), and always with the same first letter. The nearest wins; then an English word before a Kannada one in Latin
+  letters, as the page shows it ("plumber", not "plumbar"); then the word in more terms; then the alphabet. Known misspellings are never
+  corrected to. Under 5 letters nothing is: "nike" is one letter from "bike".
+- Two edits began at 8 letters until the first relevance run: "asian paints emulsion urgent" stayed empty, as "emulsion" became "emission". Of
+  the 10 words of the relevance seed's documents that two edits change, 5 of the 8 with 8 or 9 letters were right as typed ("delivered",
+  "starting"); both longer ones were misspelt.
 
 ### 3.2 Known limits
 

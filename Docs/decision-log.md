@@ -11,9 +11,11 @@ empties the answer.
 Decision:
 1. **"Shop", "store", "showroom" and "dealer" say what kind of result is wanted.** They needn't be in a shop's listing, unless they may be
    part of its name ("Lakshmi store").
-2. **A search with such a word lists shops first, then offers.** Each shop is listed once, without its offers, and none is marked "may
-   sell". This is the one exception to D002's order. Not when the search names a brand ("Havells dealer"), and not when the lowest price is asked for.
-3. **Three shops are enough** to stop looking further away, as three offers are for a thing.
+2. **A search with such a word lists shops first, then offers.** A shop is a place to go to within the distance searched. A business that
+   only comes to you is listed after the shops and before the offers. Each is listed once, without its offers, and none is marked "may
+   sell". This is the one exception to D002's order. Not when the search names a brand ("Havells dealer"), and not when the lowest price is
+   asked for.
+3. **Three shops are enough** to stop looking further away, as three offers are for a thing. Ten of both kinds are too.
 4. **A search that finds nothing at all tries other words:** first with misspelt words corrected and the shop word left out of a name, then
    without the words the catalog doesn't know ("best", "cheapest"). A word it knows is never left out: "dog food" never becomes "food".
 5. **The page says so:** *Nothing found for “carpentar”. Showing results for “carpenter”.* So nothing is applied silently (SRCH-03.2).

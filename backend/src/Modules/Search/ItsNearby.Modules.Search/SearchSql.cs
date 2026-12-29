@@ -157,16 +157,18 @@ internal static class SearchSql
     /// text, trigram or category index, each with its reach (0 m when its service area covers the origin, else its
     /// storefront distance), and every ring is counted from that set, capped at <c>MinCount</c> and <c>MinExact</c>.
     /// <see cref="CandidateFinder"/> asks for the rings wider than cells together, and for a ring within them only when
-    /// its candidates were cut. When shops are asked for, only they count, in both counts (DEC-110). Counting with a
-    /// <c>LIMIT</c>ed scan (as <see cref="PlaceSearchSql.PlaceProbeSql"/> does)
-    /// made the planner expect enough rows quickly from the location index and test the match on every document
-    /// in the ring: on 40,000 documents over a second for "plumber" (measured with JIT off, ADR-16). Don't add a
-    /// <c>LIMIT</c> to <c>matched</c>. Its work grows with the relevant matches in the ring's cells; a wider ring's
-    /// with those in the city: when that makes search p95 pass 400 ms, start the OpenSearch shadow (ADR-05).
+    /// its candidates were cut. When shops are asked for, no offer counts, and the second count is of the shops within
+    /// the ring (DEC-110, <see cref="RingCount"/>). Counting with a <c>LIMIT</c>ed scan (as
+    /// <see cref="PlaceSearchSql.PlaceProbeSql"/> does) made the planner expect enough rows quickly from the location
+    /// index and test the match on every document in the ring: on 40,000 documents over a second for "plumber"
+    /// (measured with JIT off, ADR-16). Don't add a <c>LIMIT</c> to <c>matched</c>. Its work grows with the relevant
+    /// matches in the ring's cells; a wider ring's with those in the city: when that makes search p95 pass 400 ms,
+    /// start the OpenSearch shadow (ADR-05).
     /// </summary>
     internal const string MatchProbeSql = $"""
         WITH matched AS MATERIALIZED (
-          SELECT d.doc_kind, CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END AS reach_meters
+          SELECT d.doc_kind, reach.storefront_meters,
+            CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END AS reach_meters
           FROM search.search_documents d {Relevance} {Reach}
           WHERE {Matches} AND {InRingCells} AND {WithinRadius} AND relevance.score >= @minRelevance
             AND (NOT @listsShops OR d.doc_kind <> '{DocKinds.Offer}'))
@@ -175,7 +177,8 @@ internal static class SearchSql
            WHERE matched.reach_meters <= ring.km * 1000.0)::int AS firstPartyCount,
           (SELECT least(count(*), @minExact) FROM matched
            WHERE matched.reach_meters <= ring.km * 1000.0
-             AND (@listsShops OR matched.doc_kind = '{DocKinds.Offer}'))::int AS exactCount
+             AND CASE WHEN @listsShops THEN matched.storefront_meters <= ring.km * 1000.0
+                 ELSE matched.doc_kind = '{DocKinds.Offer}' END)::int AS exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
         ORDER BY ring.km
         """;
@@ -200,10 +203,11 @@ internal static class SearchSql
             THEN reach.storefront_meters / 1000 END AS distance_km) AS storefront
         WHERE {Matches} AND {InRingCells} AND {WithinRadius}
         -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can
-        -- reach, or shops when those are asked for (DEC-110); then the match; then distance, a service area covering
-        -- the origin counting as 0 km. The DISTANCE and PRICE_LOW sorts use the same cut (ST-034 makes it follow the
-        -- sort's key).
-        ORDER BY (d.doc_kind = '{DocKinds.Offer}') <> @listsShops DESC, relevance.score DESC,
+        -- reach, or, when shops are asked for (DEC-110), the shops within the radius and then the businesses that only
+        -- come to you; then the match; then distance, a service area covering the origin counting as 0 km. The
+        -- DISTANCE and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
+        ORDER BY (d.doc_kind = '{DocKinds.Offer}') <> @listsShops DESC,
+          (@listsShops AND storefront.distance_km IS NOT NULL) DESC, relevance.score DESC,
           coalesce(storefront.distance_km, 0), d.id
         LIMIT @candidateLimit
         """;
