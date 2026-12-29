@@ -90,6 +90,43 @@ describe("the sign-in sheet", () => {
     expect(loadPage).toHaveBeenCalledWith("/en");
   });
 
+  it.each(["/en/grievance", "/en/b/ravi/report", "/kn/b/ravi/o/tap-1/report"])(
+    "BUG-052: on %s it only closes, so what was written stays, and the focus goes to Account",
+    (path) => {
+      nav.path = path;
+      const { rerender } = render(page(link(path)));
+      theLink().focus();
+      click();
+      // As the header does once the code is right: "Account" in the link's place.
+      rerender(
+        page(
+          <div className="account-menu">
+            <button>Account</button>
+          </div>,
+        ),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "signed in" }));
+
+      expect(sheet("Sign in")).toBeNull();
+      expect(loadPage).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Account" })).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ["to another page from there", "/en/grievance", "/en/account"],
+    ["on a page that keeps nothing typed", "/en/b/ravi", "/en/b/ravi"],
+  ])("loads the page %s", (_where, path, returnTo) => {
+    nav.path = path;
+    render(page(link(returnTo)));
+    click();
+
+    fireEvent.click(screen.getByRole("button", { name: "signed in" }));
+
+    expect(loadPage).toHaveBeenCalledExactlyOnceWith(returnTo);
+  });
+
   it.each([
     ["its button", () => fireEvent.click(screen.getByRole("button", { name: "Close sign-in" }))],
     ["Continue browsing", () => fireEvent.click(screen.getByRole("button", { name: "browse" }))],

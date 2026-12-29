@@ -327,9 +327,9 @@ describe("step 1: phone and consents", () => {
       "6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಆರಂಭವಾಗುವ 10 ಅಂಕಿಯ ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
       t("kn", "signin.consent.legalRequired"),
     ]);
-    expect(screen.getByRole("link", { name: "ಬಳಕೆಯ ನಿಯಮಗಳು" })).toHaveAttribute(
-      "href",
-      "/kn/legal/terms",
-    );
+    // The page is in English alone (DEC-047).
+    const terms = screen.getByRole("link", { name: "ಬಳಕೆಯ ನಿಯಮಗಳು" });
+    expect(terms).toHaveAttribute("href", "/en/legal/terms");
+    expect(terms).toHaveAttribute("hreflang", "en");
   });
 });

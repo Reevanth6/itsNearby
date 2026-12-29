@@ -261,6 +261,5 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 - **Do:** On the home screen press the shield.
 - **See:** Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser.
 - **Picture:** `a01-40-legal`
-- **Known problems:** [UX-14](ux-review.md#ux-14)
 
 <img src="img/android/a01-40-legal.webp" width="300" alt="a01-40-legal">

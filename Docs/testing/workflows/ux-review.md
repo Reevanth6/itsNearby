@@ -24,8 +24,9 @@ be better. The step names (`w04-10`) are the pictures in the [journey pages](REA
 5. **A new owner isn't led to the next step.** The overview says "Nothing needs your attention" while
    customers can't find the business (UX-34); the main button on a page is often the pale one (UX-06).
 6. **The owner's pages speak of shops and products to a PG, a plumber and a rental** (UX-40).
-7. **Two pages the requirements name aren't there**: "For business" (UX-15), and any link from the customer's
-   pages to the legal pages and the complaint form (UX-14).
+7. **Two things the requirements name aren't there**: the "For business" page (UX-15), and any link from the
+   customer's pages to the legal pages and the complaint form (UX-14). **The links are there since 29 December
+   2026.**
 
 What is good is at the [end](#what-already-works-well): keep it, and copy it where the list above says so.
 
@@ -206,16 +207,17 @@ legal pages give `grievance@itsnearby.example` (`w01-12`), already a launch bloc
 ### UX-13 · Minor · The home page says little
 
 `w01-01`, `w07-01`. On a desktop half the first screen is empty, and nothing says what PeekNear is or why to
-trust it (free, verified shops, prices the shop confirmed). No footer. On a phone the search box's hint is
-cut: "Search a product, service or shor". **Better:** a shorter hint; three lines of "how it works"; a footer.
+trust it (free, verified shops, prices the shop confirmed). On a phone the search box's hint is cut: "Search a
+product, service or shor". **Better:** a shorter hint; three lines of "how it works". (It had no footer either: UX-14.)
 
 <a id="ux-14"></a>
-### UX-14 · Major · No way from the customer's pages to the legal pages · BUG-052
+### UX-14 · Major · No way from the customer's pages to the legal pages · BUG-052 · Fixed 2026-12-29
 
 The Terms and the Privacy Notice are linked from the sign-in ticks only; the Grievance Officer and the
 complaint form only from those pages and from "Report wrong info". Home, results and shop pages have no link
 to any of them, and the legal pages have no header to go back by (`w01-10` to `w01-13`). LEG-01 asks for the
 officer to be published on the website. **Better:** a footer on every customer page with the four links.
+**Now:** that footer, and the site's header on the four pages.
 
 <a id="ux-15"></a>
 ### UX-15 · Major · "For businesses" leads to one line · BUG-051
@@ -548,7 +550,7 @@ under it says "JP Nagar…: Published" with a Suspend button.
 3. The first week of an owner: a checklist on the overview, the right main buttons, the branch page in tabs
    (UX-34, UX-06, UX-35), and the right words for a PG, a service and a rental (UX-40).
 4. The customer's trust: "few matches nearby" (UX-18), closed and available (UX-22), the footer with the
-   legal links and the "For business" page (UX-14, UX-15).
+   legal links (UX-14, **done on 29 December 2026**) and the "For business" page (UX-15).
 5. The staff's desk: the file beside the form, no choice made in advance, the price on a price report
    (UX-45, UX-48, UX-49).
 6. The rest, a page at a time, when that page is next opened for other work.

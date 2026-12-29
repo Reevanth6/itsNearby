@@ -38,7 +38,7 @@ header has "Account" with "Your data", "Sign out" and "Sign out of all devices",
 
 - **Owner:** the pages already begin anew for another person or none (`ProviderLocaleProvider`, S-11, S-28).
 - **Staff:** the pages kept what they had read, unseen, until the next person's own read. They now begin anew when a person
-  signs out, here or in another tab (`StaffPages`), so neither a case nor a half-written decision stays for the next one. They
+  signs out, here or in another tab (`ForOnePerson`), so neither a case nor a half-written decision stays for the next one. They
   don't begin anew when a page load finds its session, or what was typed meanwhile would go.
 - **Sent already:** a decision on its way when the person signs out may be carried out, as it was theirs. Its answer is dropped
   with the page, so nobody is told: the case shows it at the next sign-in.
@@ -59,7 +59,8 @@ own question (`beforeunload`) asks already. The logo led home without a question
 ## 5. Not in this change
 
 Other forms (the business profile, a branch, the hours, a staff decision) never asked before leaving, and don't for a sign-out.
-A footer with the legal links in the consoles is UX-14.
+The consoles have no footer. The legal links of BUG-052 (UX-14) are at the foot of the customer's pages, by way of "Back to
+customer site".
 
 ## 6. The UX review (ux-localization, 2026-12-28)
 

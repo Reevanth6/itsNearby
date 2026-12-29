@@ -1883,3 +1883,21 @@ developer got wrong, and the check that would have caught it.
 - **A constant gets no file of its own in `mobile/lib`: it goes where it is used, or in the theme.** Check: run
   `dart run tool/coverage_gate.dart` after `flutter test --coverage --branch-coverage`; it fails a file with nothing to run as
   "not loaded by any test". *(CI of #273, 2026-12-29: the hint's line count, with every line and branch covered)*
+- **What is put at the end of a page is tried under everything that stays at the window's foot.** Check: at a phone's width
+  scroll to the end and ask `document.elementFromPoint` at the middle of each new link or button; a test of its height, or of its
+  place below `main`, passes while a bar covers it. *(found by looking at a picture of BUG-052, 2026-12-29: a shop's Call bar
+  covered two of the footer's four links, after a reading of the styles had said it wasn't fixed)*
+- **A way out added to a page with a form is tried with the form half filled in.** Check: for each link, button or header that
+  the diff puts on a page, list the pages with a field; type there, use it, and look whether the words are still there. A link of
+  the same name on one page behaves in one way. *(UX review of BUG-052, 2026-12-29, MINOR 1 and 2: the site's header gave the
+  complaint page a "Sign in" that loaded it again and lost up to 2,000 characters, and "Terms of Use" opened a new tab in the
+  sign-in's tick and replaced the page in its footer)*
+- **A link to a page in one language says so to whoever reads another.** Check: each `/en/…` address in copy that exists in
+  Kannada has `hrefLang` and words near it that say the page is in English. *(same review, MINOR 3)*
+- **A page that gains "Sign out", or loses the reload after a sign-in, is tried with two people.** Check: with
+  `test/session-store`, write and read something as one person, `become(GUEST)`, and expect nothing of it on the page, an answer
+  still on its way included; a form of a customer is in `ForOnePerson`. *(security review of BUG-052, 2026-12-29, S-1: a complaint, its
+  contact and its ticket stayed on the screen for whoever came next; the consoles had learnt this in BUG-063)*
+- **A browser test looks for a list, a link or a button in the part of the page it means.** Check: `getByRole("main")` or the
+  region's name stands before `.first()`, `.last()` and `.nth()`; after a change of the page's frame, the whole browser suite runs
+  before the push. *(BUG-052, 2026-12-29: the last list of the home page was the new footer's, in `categories.spec.ts`)*

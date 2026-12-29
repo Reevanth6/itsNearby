@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StaffMenu } from "@/components/admin/StaffMenu";
-import { StaffPages } from "@/components/admin/StaffPages";
+import { ForOnePerson } from "@/components/ForOnePerson";
 import { ConsentsSheetHost } from "@/components/signin/ConsentsSheetHost";
 
 // The staff console's frame (ST-097 slice 6), in English as all of it (UX M1): its menu beside each
@@ -10,7 +10,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <ConsentsSheetHost locale="en">
       <div className="staff">
         <StaffMenu />
-        <StaffPages>{children}</StaffPages>
+        <ForOnePerson>{children}</ForOnePerson>
       </div>
     </ConsentsSheetHost>
   );

@@ -6,6 +6,7 @@ import { englishFault, kannadaFault } from "./copy-fault";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishReport, kannadaReport } from "./copy-report";
+import { englishSite, kannadaSite } from "./copy-site";
 import { englishStay, kannadaStay } from "./copy-stay";
 import { englishTrust, kannadaTrust } from "./copy-trust";
 
@@ -200,8 +201,6 @@ const english = {
   "signin.consent.age": "I am 18 or older",
   "signin.consent.ageRequired":
     "You need to be 18 or older to create an account. You can still search and browse.",
-  "signin.link.terms": "Terms of Use",
-  "signin.link.privacy": "Privacy Notice",
   "signin.browse": "Continue browsing",
   "signin.sendCode": "Send code",
   "signin.code.label": "6-digit code",
@@ -226,6 +225,7 @@ const english = {
   ...englishAccount,
   ...englishFault,
   ...englishOffers,
+  ...englishSite,
   ...englishStay,
   ...englishReport,
   ...englishProfile,
@@ -414,8 +414,6 @@ const kannada: Record<CopyKey, string> = {
   "signin.consent.age": "ನನಗೆ 18 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ವಯಸ್ಸಾಗಿದೆ",
   "signin.consent.ageRequired":
     "ಖಾತೆ ತೆರೆಯಲು ನಿಮಗೆ 18 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ವಯಸ್ಸಾಗಿರಬೇಕು. ನೀವು ಈಗಲೂ ಹುಡುಕಬಹುದು ಮತ್ತು ನೋಡಬಹುದು.",
-  "signin.link.terms": "ಬಳಕೆಯ ನಿಯಮಗಳು",
-  "signin.link.privacy": "ಗೌಪ್ಯತಾ ಸೂಚನೆ",
   "signin.browse": "ಬ್ರೌಸ್ ಮಾಡುವುದನ್ನು ಮುಂದುವರಿಸಿ",
   "signin.sendCode": "ಕೋಡ್ ಕಳುಹಿಸಿ",
   "signin.code.label": "6 ಅಂಕಿಯ ಕೋಡ್",
@@ -441,6 +439,7 @@ const kannada: Record<CopyKey, string> = {
   ...kannadaAccount,
   ...kannadaFault,
   ...kannadaOffers,
+  ...kannadaSite,
   ...kannadaStay,
   ...kannadaReport,
   ...kannadaProfile,

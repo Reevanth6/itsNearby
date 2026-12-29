@@ -86,7 +86,21 @@ describe("what a page shows and tells search engines", () => {
       "For businesses",
       "Sign in",
     ]);
-    expect(screen.getByRole("navigation")).toHaveTextContent(/^For businessesSign in$/);
+    expect(screen.getByRole("navigation", { name: "Main menu" })).toHaveTextContent(
+      /^For businessesSign in$/,
+    );
+  });
+
+  it.each([
+    ["/legal/privacy", 0],
+    ["/legal/terms", 0],
+    ["/legal/grievance-officer", 0],
+    ["/grievance", 0],
+    ["/categories", 1],
+  ])("with both languages on, the header of %s has %i switch (BUG-052)", (path, count) => {
+    vi.stubEnv("NEXT_PUBLIC_LANGUAGES", "en,kn");
+    render(<SiteHeader locale="en" path={path} />);
+    expect(screen.queryAllByRole("link", { name: "ಕನ್ನಡ" })).toHaveLength(count);
   });
 
   it("links no Kannada page as an alternate, nor lists one in the sitemap", () => {

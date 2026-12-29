@@ -4,11 +4,12 @@ import { Fragment, useState, type ReactNode } from "react";
 import { useSession } from "@/lib/auth";
 
 /**
- * The staff's pages begin anew once a person has signed out, here or in another tab (BUG-063): what
- * was read or typed for them, a case or a decision, isn't kept for the next (as S-11 for owners). A
- * page load that finds its session keeps what was typed meanwhile.
+ * What is in it begins anew once a person has signed out, here or in another tab: what was read or
+ * typed for them isn't kept for the next. Round the staff's pages (BUG-063, as S-11 for owners), a
+ * complaint and a report (BUG-052). What a guest typed stays when they sign in, and when a page
+ * load finds its session.
  */
-export function StaffPages({ children }: { children: ReactNode }) {
+export function ForOnePerson({ children }: { children: ReactNode }) {
   const userId = useSession().user?.id ?? null;
   const [lastUserId, setLastUserId] = useState(userId);
   const [timesLeft, setTimesLeft] = useState(0);

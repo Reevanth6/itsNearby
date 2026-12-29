@@ -8,7 +8,8 @@ type SheetProps = { title: string; closeLabel: string; onClose: () => void; chil
 
 /**
  * A sheet over the page: sign-in (ST-097d), or a code for one thing (ST-115). A native modal, so
- * focus stays in it, Esc closes it and focus goes back to what opened it.
+ * focus stays in it, Esc closes it and focus goes back to what opened it, or to "Account" when a
+ * sign-in has put that in its place.
  */
 export function Sheet({ title, closeLabel, onClose, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -22,7 +23,8 @@ export function Sheet({ title, closeLabel, onClose, children }: SheetProps) {
     return () => {
       element.close();
       // By hand: React has taken the dialog out by now, so the browser no longer does it.
-      opener.focus();
+      const account = document.querySelector<HTMLElement>(".account-menu > button");
+      (opener.isConnected ? opener : account)?.focus();
     };
   }, []);
 

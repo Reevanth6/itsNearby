@@ -987,7 +987,7 @@ scan, 2026-12-26)
   "Back to customer site" need no guard of ours: they are in the other root layout, so the browser loads a page and `beforeunload` asks.
 - In the staff's console the choices lie in the page (`staysOpen`), as over the links they half cover one. Such a menu must not
   close when the focus leaves it: the page would move between the press and the release, and the click land on nothing.
-- `StaffPages` begins the staff's pages anew when a person signs out, as `ProviderLocaleProvider` does for owners. State that must
+- `ForOnePerson` begins the staff's pages anew when a person signs out, as `ProviderLocaleProvider` does for owners. State that must
   outlive a sign-out can't live under it.
 - Tests: `src/test/session-store.ts` is a session that changes while the page is open. A fixed `useSession` can't show what a
   sign-out leaves behind.
@@ -1071,6 +1071,21 @@ scan, 2026-12-26)
 ## 5. Open items by story
 
 Remove a story's section once its items are done.
+
+### BUG-052 the footer of the customer pages (2026-12-29)
+
+- **`SiteFooter` is in the customer pages' root layout,** after `main`: a new customer page has it without doing anything.
+  Never put one in a page. The consoles have a root layout of their own, and no footer.
+- **What stays at a phone's foot leaves its room on `body`, not on `main`** (`profile.css`, the Call bar): the footer comes
+  after `main`, so room kept in `main` lets the bar cover the footer's links. `e2e/legal-links.spec.ts` looks what is on top of each.
+- **A page where people write is named in `isWritingPage`** (`lib/writing-pages.ts`: sign-in, a complaint, "Report wrong info").
+  What they wrote is in the page's memory alone. So signing in there only closes the sheet, where elsewhere it loads the page
+  again, and the footer's links open in a new tab. The form follows `useSession`, as no reload tells it who signed in, and is in
+  `ForOnePerson`, which empties it when that person signs out.
+- **Most customer pages are 960 px wide; the results and a shop's page are 1160.** The footer follows by the class of `main`
+  (`globals.css`); a third wide page is added to that rule.
+- **A page in English alone is named in `isEnglishOnlyPath`** (`lib/offered-locales.ts`): the middleware sends `/kn/…` there
+  with a 308, and the header offers no other language on it.
 
 ### ST-092 one-time key on every script (DEC-094, 2026-12-26)
 

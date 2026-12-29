@@ -47,4 +47,4 @@ a01-34-pg-shop | Press the PG. | "Rooms", "In Jayanagar 3rd Block. Call for the 
 a01-35-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" with "Change area" and "Browse categories". |
 
 == Legal
-a01-40-legal | On the home screen press the shield. | Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser. | UX-14
+a01-40-legal | On the home screen press the shield. | Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser. |

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FieldError } from "@/components/FieldError";
+import { ForOnePerson } from "@/components/ForOnePerson";
 import { useFieldProblems } from "@/components/use-field-problems";
 import type { FieldProblems } from "@/lib/field-problems";
 import { format, t, type CopyKey, type Locale } from "@/lib/i18n";
@@ -45,6 +46,14 @@ function problemsOf({ reason, details }: Typed): FieldProblems<CopyKey> {
 }
 
 export function ReportForm(props: ReportFormProps) {
+  return (
+    <ForOnePerson>
+      <Report {...props} />
+    </ForOnePerson>
+  );
+}
+
+function Report(props: ReportFormProps) {
   const { locale, target, choices, back } = props;
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
@@ -127,7 +136,9 @@ export function ReportForm(props: ReportFormProps) {
       {refusal !== null && <p role="alert">{refusal}</p>}
       <p className="muted">
         {t(locale, "report.grievance")} {/* English only in R0 (DEC-047 Q1), as the legal pages. */}
-        <Link href="/en/grievance">{t(locale, "report.grievance.link")}</Link>
+        <Link href="/en/grievance" hrefLang="en">
+          {t(locale, "report.grievance.link")}
+        </Link>
       </p>
     </form>
   );

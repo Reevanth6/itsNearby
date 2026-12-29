@@ -219,7 +219,7 @@ for (const [name, path] of [
     await expect
       .poll(async () => {
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        const last = await page.locator(".report-link").boundingBox();
+        const last = await page.locator(".site-footer a").last().boundingBox();
         const bar = await page.locator(".contact-bar").boundingBox();
         return last!.y + last!.height <= bar!.y;
       })
