@@ -2,6 +2,22 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-109 A stolen account is unlocked on two proofs of its owner; two more limits on staff wait   (2026-12-29)
+Status: APPROVED (by owner): items 1 and 3. PROVISIONAL (developer; the owner to confirm with the PR): item 2.
+Question: ST-081 was designed twice on 2026-12-23. The design that wasn't built had three safeguards that the owner had agreed to, and the
+built one (DEC-076) doesn't have them. Which are built, and when?
+Decision:
+1. **Before the launch (ST-122): an account locked because someone else was using it opens only on two of three proofs:** the phone
+   company's written confirmation that the number is back with its owner; an answer on a contact we had before the lock, other than
+   that number; the papers its claim was approved on. Never on a code or a call to the number: after a SIM swap a thief passes both.
+2. "It was a mistake" still opens it without proofs, for a wrong lock. The proofs are recorded as codes, never a document or a copy.
+3. **Later, with the rest of ST-081:** an appeal decided by a different admin than the one who acted, and at most 10 suspensions and
+   locks a day for each admin, with alerts. The pilot has one or two admins.
+Rationale / citations: owner, 2026-12-23: "Agree to all", on the first design; and 2026-12-29: "Agree to all", on building the proofs before
+the launch and leaving the other two. OPS-01.3, API-90.15, DEC-076.
+Affects: ST-122, ST-081; API-90.15 (`proofs`, `OWNER_CONFIRMED`, 409 `proofs_required`) for ST-086; the runbook `account-unlock.md`.
+Revisit when: a third admin joins, a stolen account's owner can't bring two proofs, or an account locked for this opens as a mistake.
+
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
 Status: APPROVED (by owner, 2026-12-29; items 3 and 4 with the drawing: "Yes to all"): items 1 to 4. PROVISIONAL (developer, from the
 design's review of the same day; the owner to confirm): items 5 to 7.

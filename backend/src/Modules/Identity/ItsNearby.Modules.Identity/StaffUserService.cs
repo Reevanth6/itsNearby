@@ -88,6 +88,10 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
         if (await reader.IsTiedAsync(scope, admin.UserId, change.UserId, ct))
             return Outcome<UserStatusDto>.Fail(IdentityErrors.UserConflictOfInterest);
         if (status != change.Move.From) return Outcome<UserStatusDto>.Fail(change.Move.WrongState);
+        // The user row is held, so the lock this reads is the one being opened.
+        if (change.Move == AccountMove.Unlock && !EnforcementRules.Opens(
+                await reader.LockReasonAsync(scope, change.UserId, ct), change.Request.ReasonCode))
+            return Outcome<UserStatusDto>.Fail(IdentityErrors.OwnershipProofsRequired);
         await writer.MoveAsync(scope, admin.UserId, change, ct);
         // A claim approved just before the lock left the business with no owner (design §6): the unlock mends it. The
         // user row is held, so the grant's own consumer comes wholly before or after this.
@@ -106,7 +110,7 @@ public sealed record AccountMove(string From, string To, IReadOnlySet<string> Re
         EnforcementRules.SuspendReasons, AuditActions.UserLocked, IdentityErrors.UserNotActive);
 
     public static readonly AccountMove Unlock = new(UserStatus.Locked, UserStatus.Active,
-        EnforcementRules.ReinstateReasons, AuditActions.UserUnlocked, IdentityErrors.UserNotLocked);
+        EnforcementRules.UnlockReasons, AuditActions.UserUnlocked, IdentityErrors.UserNotLocked);
 }
 
 public sealed record AccountChange(Guid UserId, AccountMove Move, EnforcementRequest Request);

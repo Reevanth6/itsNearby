@@ -94,6 +94,10 @@ public static class IdentityErrors
     public static readonly Error UserNotLocked =
         new(ErrorCodes.InvalidStateTransition, "This account isn't locked.", 422);
 
+    /// <summary>DEC-109: this account was locked because someone else was using it.</summary>
+    public static readonly Error OwnershipProofsRequired = new("proofs_required",
+        "Someone else was using this account. Unlock it with two proofs of its owner, or as a mistaken lock.", 409);
+
     public const string StaffFactorRequiredCode = "staff_factor_required";
 
     public static Error Validation(string message) => new(ErrorCodes.ValidationFailed, message, 400);

@@ -52,6 +52,81 @@ async function press(name: string) {
   await act(async () => fireEvent.click(screen.getByRole("button", { name })));
 }
 
+const unlockAfter = (lockReason: string | null): EnforcementChange => ({
+  kind: "users",
+  id: "user-9",
+  action: "unlock",
+  lockReason,
+});
+
+// ST-122, DEC-109: whoever holds the number after a SIM swap passes a code or a call.
+describe("unlocking an account that someone else was using", () => {
+  const proof = (name: RegExp) => screen.getByRole("checkbox", { name });
+  const papers = /papers their business was approved on/;
+
+  function openStolen() {
+    open(unlockAfter("ACCOUNT_COMPROMISED"), "Unlock this account");
+    fireEvent.change(noteField(), { target: { value: note } });
+    fireEvent.change(codeField(), { target: { value: "123456" } });
+  }
+  const choose = (value: string) => fireEvent.change(reasonField(), { target: { value } });
+
+  it("offers its owner's proofs or a mistake, and no other reason", () => {
+    openStolen();
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Choose a reason",
+      "The owner has shown it is their account",
+      "It was a mistake",
+    ]);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("asks for two proofs before it spends the code, and says why a call isn't one", async () => {
+    openStolen();
+    choose("OWNER_CONFIRMED");
+    expect(screen.getByRole("group", { name: /Choose at least two/ })).toHaveAccessibleDescription(
+      /a code or a call to it proves nothing/,
+    );
+    fireEvent.click(proof(papers));
+    await press("Unlock");
+    expect(fieldErrors()).toEqual(["Choose at least two. With fewer, the account stays locked."]);
+    expect(proof(/phone company/)).toHaveFocus();
+    expect(api.buyGrant).not.toHaveBeenCalled();
+
+    fireEvent.click(proof(/phone company/));
+    fireEvent.click(proof(/a contact we had before/));
+    fireEvent.click(proof(papers));
+    expect(fieldErrors()).toEqual([]);
+    await press("Unlock");
+    expect(api.enforce.mock.calls[0][1]).toEqual({
+      reasonCode: "OWNER_CONFIRMED",
+      note,
+      proofs: ["OPERATOR_CONFIRMED", "KNOWN_CONTACT"],
+    });
+  });
+
+  it("sends no proofs with a mistake, even when some were ticked first", async () => {
+    openStolen();
+    choose("OWNER_CONFIRMED");
+    fireEvent.click(proof(papers));
+    choose("MISTAKE");
+    await press("Unlock");
+    expect(api.enforce.mock.calls[0][1]).toEqual({ reasonCode: "MISTAKE", note });
+  });
+
+  it("reads the page again when the account was locked for this since it was opened", async () => {
+    api.enforce.mockResolvedValueOnce({ status: "refused", refusal: "proofs-required" });
+    open(unlockAfter(null), "Unlock this account");
+    fireEvent.change(noteField(), { target: { value: note } });
+    fireEvent.change(codeField(), { target: { value: "123456" } });
+    choose("RESOLVED");
+    await press("Unlock");
+    expect(screen.getByText(/unlock it with two proofs of its owner/)).toBeVisible();
+    await press("Reload");
+    expect(onReload).toHaveBeenCalled();
+  });
+});
+
 describe("EnforcementAction", () => {
   it("says what will happen before it asks for anything, and takes the keyboard", () => {
     open();
@@ -102,7 +177,7 @@ describe("EnforcementAction", () => {
   );
 
   it("offers only the reasons of what it does", () => {
-    open({ kind: "users", id: "user-9", action: "unlock" }, "Unlock this account");
+    open(unlockAfter("FRAUD"), "Unlock this account");
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
       "Choose a reason",
       "The problem is solved",

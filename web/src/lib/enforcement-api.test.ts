@@ -124,6 +124,7 @@ describe("enforcementRefusalOf", () => {
     [403, "consent_required", "consent-required"],
     [403, "conflict_of_interest", "conflict-of-interest"],
     [403, "step_up_required", "code-again"],
+    [409, "proofs_required", "proofs-required"],
     [429, "totp_locked", "code-locked"],
     [429, "rate_limited", "rate-limited"],
     [400, "validation_failed", "invalid"],

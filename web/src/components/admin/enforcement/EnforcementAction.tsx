@@ -13,7 +13,16 @@ import {
 import type { FieldProblems } from "@/lib/field-problems";
 import { randomId } from "@/lib/random-id";
 import { StaffRefusalNotice } from "../StaffRefusalNotice";
-import { FORM_COPY, REASON_LABELS, REFUSAL_TEXT, RETRY_LABELS, actionCopy } from "./labels";
+import {
+  FORM_COPY,
+  MIN_PROOFS,
+  OWNER_CONFIRMED,
+  REASON_LABELS,
+  REFUSAL_TEXT,
+  RETRY_LABELS,
+  actionCopy,
+} from "./labels";
+import { ProofChoices } from "./ProofChoices";
 
 // One suspension, lock, or its undoing (ST-081 slice 3; design §2, §7; UX-AD-03): a button opens
 // the form, which says what will happen before it asks for the reason, the note and a new code.
@@ -75,10 +84,18 @@ export function EnforcementAction(props: Props) {
   );
 }
 
-type Typed = { reasonCode: string; note: string; code: string; isRetry: boolean };
+type Typed = {
+  reasonCode: string;
+  proofs: readonly string[];
+  note: string;
+  code: string;
+  isRetry: boolean;
+};
 
-const problemsOf = ({ reasonCode, note, code, isRetry }: Typed): FieldProblems => ({
+const problemsOf = ({ reasonCode, proofs, note, code, isRetry }: Typed): FieldProblems => ({
   ...(reasonCode === "" && { reason: FORM_COPY.noReason }),
+  ...(reasonCode === OWNER_CONFIRMED &&
+    proofs.length < MIN_PROOFS && { proofs: FORM_COPY.fewProofs }),
   ...(note.trim().length < MIN_NOTE && { note: FORM_COPY.shortNote }),
   // A retry after a lost answer sends what was sent: its code is spent already.
   ...(!isRetry && code.length !== CODE_LENGTH && { code: FORM_COPY.noCode }),
@@ -89,13 +106,14 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   const ids = useId();
   const copy = actionCopy(change);
   const [reasonCode, setReasonCode] = useState("");
+  const [proofs, setProofs] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [code, setCode] = useState("");
   const { isSending, refusal, isRetry, send, clearRefusal } = useEnforcement(change, () =>
     onDone(copy.done),
   );
   const { form, problems, check } = useFieldProblems(
-    { reasonCode, note, code, isRetry },
+    { reasonCode, proofs, note, code, isRetry },
     problemsOf,
   );
   const heading = useRef<HTMLHeadingElement>(null);
@@ -113,7 +131,8 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSending || !check()) return;
-    void send({ reasonCode, note }, code);
+    const isOwnerConfirmed = reasonCode === OWNER_CONFIRMED;
+    void send({ reasonCode, note, ...(isOwnerConfirmed && { proofs }) }, code);
   }
 
   const isLocked = isSending || isRetry;
@@ -146,6 +165,18 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
             </select>
           )}
         </FormField>
+        {reasonCode === OWNER_CONFIRMED && (
+          <ProofChoices
+            id={`${ids}-proofs`}
+            chosen={proofs}
+            isDisabled={isLocked}
+            problem={problems.proofs}
+            onChange={(next) => {
+              setProofs(next);
+              clearRefusal();
+            }}
+          />
+        )}
         <FormField
           id={`${ids}-note`}
           label={FORM_COPY.note}
@@ -194,7 +225,7 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
             returnTo={returnTo}
             texts={isRetry ? { ...REFUSAL_TEXT, unavailable: FORM_COPY.lost } : REFUSAL_TEXT}
             // "Try again" is the form's own button, which sends the same change again.
-            retryLabels={refusal === "changed" ? RETRY_LABELS : {}}
+            retryLabels={RELOAD_REFUSALS.has(refusal) ? RETRY_LABELS : {}}
             onRetry={() => {
               clearRefusal();
               onReload();
@@ -215,6 +246,9 @@ function ActionForm(props: Props & { onCancel: (isUnknown: boolean) => void }) {
 
 /** The refusals a new code answers. */
 const CODE_REFUSALS: ReadonlySet<EnforcementRefusal> = new Set(["code-invalid", "code-again"]);
+
+/** The refusals that a page read again answers. */
+const RELOAD_REFUSALS: ReadonlySet<EnforcementRefusal> = new Set(["changed", "proofs-required"]);
 
 type Sent = { reason: EnforcementReason; grant: string; idempotencyKey: string };
 
