@@ -177,7 +177,8 @@ internal static class SearchSql
            WHERE matched.reach_meters <= ring.km * 1000.0)::int AS firstPartyCount,
           (SELECT least(count(*), @minExact) FROM matched
            WHERE matched.reach_meters <= ring.km * 1000.0
-             AND CASE WHEN @listsShops THEN matched.storefront_meters <= ring.km * 1000.0
+             AND CASE WHEN @listsShops
+                 THEN matched.doc_kind = '{DocKinds.Branch}' AND matched.storefront_meters <= ring.km * 1000.0
                  ELSE matched.doc_kind = '{DocKinds.Offer}' END)::int AS exactCount
         FROM unnest(@radiiKm::int[]) AS ring(km)
         ORDER BY ring.km

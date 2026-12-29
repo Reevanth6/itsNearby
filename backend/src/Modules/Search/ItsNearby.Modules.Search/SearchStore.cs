@@ -97,7 +97,7 @@ internal sealed record RingCount(int RadiusKm, int FirstPartyCount, int ExactCou
         var offerCount = relevant.Count(candidate => candidate.DocKind == DocKinds.Offer);
         if (!listsShops) return new RingCount(ring.RadiusKm, relevant.Count, offerCount);
         var shopCount = relevant.Count(candidate =>
-            candidate.DocKind != DocKinds.Offer && candidate.HasPremisesNearby);
+            candidate.DocKind == DocKinds.Branch && candidate.HasPremisesNearby);
         return new RingCount(ring.RadiusKm, relevant.Count - offerCount, shopCount);
     }
 }

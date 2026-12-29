@@ -147,8 +147,10 @@ public sealed class ShopSearchTests(PostgresFixture database) : SearchApiTestBas
             .SelectMany(term => QueryText.Normalize(term).Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Where(words.IsCommon).Distinct().Order(StringComparer.Ordinal);
 
-        Assert.Equal("and angadi at dealer for hire on rent rental rentals shop shops showroom store stores ಅಂಗಡಿ",
-            string.Join(' ', hidden));
+        Assert.Equal(
+            ["and", "angadi", "at", "dealer", "for", "hire", "on", "rent", "rental", "rentals", "shop", "shops",
+                "showroom", "store", "stores", "ಅಂಗಡಿ"],
+            hidden);
     }
 
     private static string? SearchedForOf(JsonElement page) =>
