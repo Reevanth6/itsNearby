@@ -315,6 +315,45 @@ describe("offline", () => {
   });
 });
 
+describe("a waiting website (ST-121, DEC-107)", () => {
+  const website = "https://meera.example.in";
+  const takeBack = () =>
+    act(async () => fireEvent.click(screen.getByRole("button", { name: "Take the link back" })));
+
+  it("says that customers don't see it yet, and takes a first link back to none", async () => {
+    await renderForm(aBusiness({ website, websiteReview: { approved: null } }));
+    expect(
+      screen.getByText(
+        `Waiting for our team to check your website: ${website}. ` +
+          "Customers don't see it until then.",
+      ),
+    ).toBeVisible();
+    expect(field("Website (starts with https://)")).toHaveValue(website);
+
+    type("Description", "Typed meanwhile");
+    await takeBack();
+    expect(api.updateBusiness).toHaveBeenCalledWith(expect.anything(), { website: "" });
+    expect(field("Description")).toHaveValue("Typed meanwhile");
+  });
+
+  it("says which link customers see meanwhile, and takes a new one back to it", async () => {
+    const approved = "https://old.example.in";
+    await renderForm(aBusiness({ website, websiteReview: { approved } }));
+    expect(screen.getByText(/^Waiting for our team/)).toHaveTextContent(
+      `check your website: ${website}. Customers see ${approved} until then.`,
+    );
+
+    await takeBack();
+    expect(api.updateBusiness).toHaveBeenCalledWith(expect.anything(), { website: approved });
+  });
+
+  it("says nothing of a link that doesn't wait", async () => {
+    await renderForm(aBusiness({ website }));
+    expect(screen.queryByRole("button", { name: "Take the link back" })).toBeNull();
+    expect(screen.queryByText(/check your website/)).toBeNull();
+  });
+});
+
 describe("a waiting rename", () => {
   it("DEC-055: shows the name asked for and takes it back, keeping other edits", async () => {
     await renderForm(

@@ -122,7 +122,7 @@ for (const path of [profile, `${profile}/offers`])
     expect(await pastTheWidth(page)).toEqual([]);
   });
 
-/** The contacts a signed-in customer's bar shows: a phone, WhatsApp and Directions. */
+/** The most a signed-in customer's bar shows: a phone, WhatsApp, Directions and the website. */
 const contacts = {
   id: storefrontId,
   slug: "sharma-hardware",
@@ -135,6 +135,8 @@ const contacts = {
   ],
   contactAccess: "AVAILABLE",
   directionsAvailable: true,
+  hasWebsite: true,
+  website: "https://sharma.example.in/shop",
 };
 
 for (const who of ["a guest", "a signed-in customer"])
@@ -151,7 +153,7 @@ for (const who of ["a guest", "a signed-in customer"])
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto(`/${WIDEST_LOCALE}${profile}`);
     const bar = page.locator(".contact-bar");
-    await expect(bar.getByRole("link")).toHaveCount(isSignedIn ? 3 : 2);
+    await expect(bar.getByRole("link")).toHaveCount(isSignedIn ? 4 : 3);
     const heights: number[] = [];
     for (const size of ["100%", "200%"]) {
       await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });

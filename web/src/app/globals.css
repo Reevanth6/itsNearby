@@ -973,7 +973,12 @@ table.report td {
 .enforcement-form textarea {
   min-height: 6rem;
 }
-.enforcement-reason {
+/* On a small phone the second button goes under the first. */
+.enforcement-form button {
+  margin-block: 4px;
+}
+.enforcement-reason,
+.address-text {
   overflow-wrap: anywhere;
 }
 .enforcement-branches > li {
@@ -2118,6 +2123,10 @@ main.provider:has(> .provider-steps) {
 }
 .provider form > label + button {
   margin-top: 8px;
+}
+/* What waits for staff, and the button that takes it back: apart from the form's own Save. */
+.provider .waiting-change {
+  margin-block: 16px;
 }
 
 /* The overview: the day's work, and beside it what stands (SCR-WP-01). */

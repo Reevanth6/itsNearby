@@ -773,6 +773,20 @@ scan, 2026-12-26)
 - `Uri.IdnHost` throws for a few hosts that `Uri.TryCreate` takes (a lone soft hyphen or combining mark). Read a host through
   `WebsiteLink.HostOf`. `Uri.Host` gives the host as it was typed, so never compare that with a list.
 - No consumer reads `BusinessWebsiteDecided` until ST-070 tells the owner; until then the waiting link is just gone after a refusal.
+- **The staff's review of a name and of a website are one page on the web:** `components/admin/reviews/` (the list, the item's page, the
+  decision) over `businessReview` in `lib/business-review-api.ts`. What differs is in `renames/labels.ts` and `websites/labels.ts`, each one
+  `ReviewCopy`, and in the two short pages. A change for one shows on both.
+- **What staff do against a business or a person with a reason** (a suspension, a lock, "Stop showing it") is built from three parts in
+  `components/admin/enforcement/`: `useOpener` (the button the form takes the place of, and the keyboard back on Cancel), `ReasonFields`
+  (the reason and the note), and `useKeptChange` (after a lost answer the same change and key go again). Only a suspension and a lock
+  ask for a code.
+- The staff's page of a business refuses an answer without `website`: a test's answer needs one, also `current: null`.
+- The shop's bar shows a website only where `ContactActions` is given `hasWebsite`; an item's page leaves it out on purpose. Whatever opens
+  the address goes through `websiteHrefOf` (https only), and after a sign-in through `openWithoutReferrer`.
+- On Android `contactBarOf` takes `isWebsiteShown`, which only the shop's own page passes. `ContactAction.website` has no `clickKind`:
+  what has none is never counted.
+- The browser tests' Sharma Hardware has a website, so its bar has three actions for a guest and up to four for a customer. The walkthrough's
+  shop has `https://sribalaji.example/shop`, a name nobody can register: no script opens it.
 - An integration test signs in two people for each ready shop, and one address may sign in ten a minute
   (`VerifyRequestsPerIpPerMinute`): a test of several states walks one shop through them.
 

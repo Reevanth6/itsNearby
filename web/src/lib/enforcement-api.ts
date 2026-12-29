@@ -1,4 +1,5 @@
 import { ApiError, getWithSession, sendWithSession } from "@/lib/auth";
+import { isStaffWebsite, type StaffWebsite } from "@/lib/business-website-api";
 import { reportUnreadable } from "@/lib/faults/unreadable";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 
@@ -59,6 +60,7 @@ export type StaffBusiness = {
   statuses: BusinessStatuses;
   suspension: StaffReason | null;
   hasRenameWaiting: boolean;
+  website: StaffWebsite;
   version: number;
   people: BusinessPerson[];
   branches: StaffBranch[];
@@ -324,6 +326,7 @@ function isStaffBusiness(value: unknown): value is StaffBusiness {
     isStatuses(value.statuses) &&
     isReasonOrNull(value.suspension) &&
     isFlag(value.hasRenameWaiting) &&
+    isStaffWebsite(value.website) &&
     typeof value.version === "number" &&
     isListOf(value.people, isPerson) &&
     isListOf(value.branches, isBranch) &&

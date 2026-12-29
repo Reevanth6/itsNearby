@@ -98,6 +98,13 @@ void main() {
     expect(find.text('Call +91 98450 12345'), findsOneWidget);
   });
 
+  testWidgets("its shop's website stays on the shop's own page (ST-121 design §8)", (tester) async {
+    await openOfferPage(tester, branch: {'hasWebsite': true});
+
+    expect(find.text('Sign in to call'), findsOneWidget);
+    expect(find.text('Website'), findsNothing);
+  });
+
   testWidgets('a price on enquiry shows no figure, whatever the API sent (AC-4)', (tester) async {
     await openOfferPage(
       tester,

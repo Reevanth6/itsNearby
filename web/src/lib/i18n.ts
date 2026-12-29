@@ -196,6 +196,7 @@ const english = {
   "signin.title": "Sign in",
   "signin.toCall": "Sign in to call {name}",
   "signin.forDirections": "Sign in for directions to {name}",
+  "signin.forWebsite": "Sign in to open the website of {name}",
   "signin.close": "Close sign-in",
   "signin.intro": "We'll send a 6-digit code to your WhatsApp.",
   "signin.phone.label": "Mobile number",
@@ -413,6 +414,7 @@ const kannada: Record<CopyKey, string> = {
   "signin.title": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.toCall": "{name} ಗೆ ಕರೆ ಮಾಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
   "signin.forDirections": "{name} ಗೆ ದಾರಿ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+  "signin.forWebsite": english["signin.forWebsite"], // English until Kannada work resumes (DEC-071)
   "signin.close": "ಸೈನ್ ಇನ್ ಮುಚ್ಚಿ",
   // English until Kannada work resumes: the Kannada line names no WhatsApp (DEC-061, DEC-071).
   "signin.intro": english["signin.intro"],

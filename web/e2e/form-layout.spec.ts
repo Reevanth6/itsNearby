@@ -46,6 +46,12 @@ const FORMS: Form[] = [
     open: (page) => page.getByRole("radio", { name: "Approve the new name" }).check(),
   },
   {
+    name: "a website's decision",
+    path: `/admin/business-websites/${BUSINESS_ID}`,
+    boxes: 2,
+    open: (page) => page.getByRole("radio", { name: "Show this website to customers" }).check(),
+  },
+  {
     name: "the business profile",
     path: `/provider/b/${BUSINESS_ID}/profile`,
     boxes: 5,

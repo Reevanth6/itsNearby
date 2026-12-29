@@ -35,7 +35,8 @@ public sealed class BusinessWebsiteDecider(IDbConnectionFactory database, Busine
         FOR NO KEY UPDATE
         """;
 
-    // UPDATE reads the row as it was, so the replaced link is kept for staff before the new one takes its place.
+    // UPDATE reads the row as it was, so the replaced link is kept for staff before the new one takes its place. Its
+    // end is the database's time, as the owner's own save writes it: one clock for one column.
     private const string ApproveSql = """
         UPDATE provider.businesses
         SET previous_website_url = coalesce(approved_website_url, previous_website_url),

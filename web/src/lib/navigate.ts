@@ -4,6 +4,17 @@ export function openExternal(href: string): void {
   window.location.assign(href);
 }
 
+/**
+ * Opens another site in this tab without telling it where the visitor was (ST-121 design §8): only
+ * a link can say so, not the address bar.
+ */
+export function openWithoutReferrer(href: string): void {
+  const link = document.createElement("a");
+  link.href = href;
+  link.rel = "noreferrer";
+  link.click();
+}
+
 type PageLocation = Pick<
   Location,
   "href" | "pathname" | "search" | "reload" | "replace" | "assign"

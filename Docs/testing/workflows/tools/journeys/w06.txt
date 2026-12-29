@@ -3,7 +3,7 @@ file: W-06-owners-run-the-shop
 who: Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women).
 before: W-05: all four businesses are verified, and Ravi's location is accepted.
 script: 06-owners-run-the-shop.mjs
-about: The owner's daily work. Publishing a branch, the live status, products with price and stock, the QR standee, a new name, closing; then the three other kinds of business: a home-visit service, a rental and a PG with its rooms.
+about: The owner's daily work. Publishing a branch, the live status, products with price and stock, the QR standee, a new name, a website, closing; then the three other kinds of business: a home-visit service, a rental and a PG with its rooms.
 
 == Publishing the branch
 w06-01-branches-draft | As Ravi, press "Branches". | One branch: "Draft – not published", "Ready to publish". |
@@ -37,8 +37,9 @@ w06-42-offer-edit | Press the fan's name. | Its own page, to change anything but
 w06-50-standee-a5 | Open the branch and press "Make a QR standee". | The page to print: the shop's name, "Verified business", the code, "Scan for prices and hours". A5 for the counter. | UX-41
 w06-51-standee-a4 | Choose "A4, for the wall". | The same page for A4. | UX-41
 
-== The business: a new name, closing
+== The business: a new name, a website, closing
 w06-60-rename-waiting | Press "Business profile", change the name to "Sri Balaji Electricals & Lights", press Save. | "Waiting for our team to check the new name … Customers see Sri Balaji Electricals until then." and "Keep the current name". | UX-43
+w06-63-website-waiting | Type the shop's website and press Save. | "Waiting for our team to check your website … Customers don't see it until then." and "Take the link back". |
 w06-61-temporarily-closed | Choose "Temporarily closed". | "Why? (required)" and "Reopens on (optional)". Not saved here: W-11 saves it. |
 w06-62-permanently-closed-confirm | Choose "Permanently closed" and press "Save business status". | A box asks first: it can't be undone by the owner. Press "Keep it open". | BUG-057
 w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks why, and says it can't be undone. Press "Keep it as it is". | BUG-057

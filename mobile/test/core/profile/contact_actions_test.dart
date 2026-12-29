@@ -14,8 +14,8 @@ import '../../support/url_launcher.dart';
 
 const _clicks = '/v1/events/contact-click';
 
-/// Call, WhatsApp and Directions as they leave the app, and the click each sends (design ST-043
-/// §4, API-21.6; architect §9, security review S-5).
+/// Call, WhatsApp, Directions and the website as they leave the app, and the click that each but
+/// the last sends (design ST-043 §4, API-21.6; architect §9, security review S-5; ST-121 §10).
 void main() {
   late FakeIdentityApi api;
   late ProviderContainer container;
@@ -119,10 +119,10 @@ void main() {
   });
 
   group('a contact action', () {
-    test('opens the dialer, WhatsApp or maps, and counts each', () async {
+    test('opens the dialer, WhatsApp, maps or the browser, and counts all but the last', () async {
       final opened = mockUrlLauncher();
       await signIn();
-      final branch = signedInBranch();
+      final branch = signedInBranch(websiteChanges);
 
       for (final action in ContactAction.values) {
         expect(await openContact(container.read, branch, action), ContactOutcome.opened);
@@ -133,8 +133,13 @@ void main() {
         'tel:+919845012345',
         'https://wa.me/919845012345',
         'geo:12.935,77.624?q=12.935,77.624',
+        'https://sriganesh.example.in/shop',
       ]);
-      expect(api.requestsTo(_clicks), hasLength(3));
+      expect(api.requestsTo(_clicks).map((click) => (click.data as Map)['kind']), [
+        'CALL',
+        'WHATSAPP',
+        'DIRECTIONS',
+      ]);
     });
 
     test('with nothing to open says why, and counts nothing', () async {
@@ -154,6 +159,10 @@ void main() {
       expect(
         await openContact(container.read, serviceArea, ContactAction.directions),
         ContactOutcome.noDirections,
+      );
+      expect(
+        await openContact(container.read, serviceArea, ContactAction.website),
+        ContactOutcome.noWebsite,
       );
       await pumpEventQueue();
 

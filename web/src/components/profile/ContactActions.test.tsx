@@ -114,6 +114,29 @@ describe("contact actions for guests (ADR-12, ID-01.1)", () => {
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
+  it("offers the website after the rest, behind sign-in, and says no address (ST-121)", () => {
+    auth.session = guest;
+    renderActions({ hasWebsite: true });
+
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Sign in to call Sharma Hardware",
+      "Directions Sharma Hardware, sign in first",
+      "Website Sharma Hardware, sign in first",
+    ]);
+    expect(links[2]).toHaveAttribute(
+      "href",
+      `/en/signin?returnTo=${encodeURIComponent(`${profilePath}?action=website`)}`,
+    );
+  });
+
+  it("shows the bar for a website alone (ST-121)", () => {
+    auth.session = guest;
+    renderActions({ hasPhone: false, hasWebsite: true, locationType: "SERVICE_AREA_ONLY" });
+
+    expect(screen.getByRole("link")).toHaveAccessibleName("Website Sharma Hardware, sign in first");
+  });
+
   it("offers sign-in that comes back with the action, and reads no contacts", () => {
     auth.session = guest;
     renderActions();
@@ -182,6 +205,43 @@ describe("contact actions for signed-in users (DEC-033)", () => {
     fireEvent.click(link);
 
     expect(sendContactClick).toHaveBeenLastCalledWith(branchId, kind);
+  });
+
+  it("opens the approved website in a new tab, untold of us and uncounted (ST-121)", async () => {
+    sendContactClick.mockClear();
+    auth.session = signedIn;
+    auth.getWithSession.mockResolvedValue(
+      signedInAnswer({ hasWebsite: true, website: "https://sharma.example.in/" }),
+    );
+    // The stored page may be older than the approval: the visitor's own read decides.
+    renderActions({ hasWebsite: false });
+
+    const website = await screen.findByRole("link", { name: "Website Sharma Hardware" });
+    expect(website).toHaveAttribute("href", "https://sharma.example.in/");
+    expect(website).toHaveAttribute("target", "_blank");
+    expect(website).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getAllByRole("link").at(-1)).toBe(website);
+    website.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(website);
+    expect(sendContactClick).not.toHaveBeenCalled();
+  });
+
+  it("shows no website on an item's page, nor one that is no https address (ST-121)", async () => {
+    auth.session = signedIn;
+    auth.getWithSession.mockResolvedValue(
+      signedInAnswer({ website: "https://sharma.example.in/" }),
+    );
+    const onItem = renderActions();
+    await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
+    expect(screen.queryByRole("link", { name: /Website/ })).not.toBeInTheDocument();
+    onItem.unmount();
+
+    auth.getWithSession.mockResolvedValue(signedInAnswer({ website: "javascript:alert(1)" }));
+    renderActions({ hasWebsite: true });
+    await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
+    expect(screen.queryByRole("link", { name: /Website/ })).not.toBeInTheDocument();
+    // Said only to someone who pressed Website before signing in.
+    expect(screen.queryByText("This business has no website here any more")).toBeNull();
   });
 
   it("hides what the branch hasn't shared", async () => {

@@ -32,7 +32,8 @@ vi.mock("@/lib/auth", async () => {
 const sendContactClick = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/contact-click", () => ({ sendContactClick }));
 const openExternal = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/navigate", () => ({ openExternal }));
+const openWithoutReferrer = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigate", () => ({ openExternal, openWithoutReferrer }));
 
 const profilePath = `/en/b/sharma-hardware-${branchId}`;
 const user = { id: "u-1", phoneMasked: "+91******0001", displayName: null, preferredLocale: "en" };
@@ -120,6 +121,45 @@ describe("the action chosen before sign-in (design §4, §8)", () => {
     },
   );
 
+  describe("the website (ST-121 design §8)", () => {
+    const asked = `${profilePath}?action=website`;
+    const website = "https://sharma.example.in/";
+
+    async function returnWith(answer: Partial<PublicBranch>, props: Partial<ContactActionsProps>) {
+      openWithoutReferrer.mockClear();
+      sendContactClick.mockClear();
+      window.history.replaceState(null, "", asked);
+      rememberChosenAction(asked);
+      auth.session = signedIn;
+      auth.getWithSession.mockImplementation(async () => signedInAnswer(answer));
+      renderActions({ pendingAction: "website", ...props }, true);
+      await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
+      await waitFor(() => expect(window.location.search).toBe(""));
+      await act(async () => {});
+    }
+
+    it("opens once in this tab without a referrer, uncounted, under strict mode", async () => {
+      await returnWith({ website }, { hasWebsite: true });
+
+      expect(openWithoutReferrer).toHaveBeenCalledExactlyOnceWith(website);
+      expect(sendContactClick).not.toHaveBeenCalled();
+      expect(screen.getByRole("link", { name: "Website Sharma Hardware" })).toBeVisible();
+    });
+
+    it("says so when the website has gone since", async () => {
+      await returnWith({}, { hasWebsite: true });
+
+      expect(openWithoutReferrer).not.toHaveBeenCalled();
+      expect(screen.getByText("This business has no website here any more")).toBeVisible();
+    });
+
+    it("opens nothing on an item's page, whose bar has no website", async () => {
+      await returnWith({ website }, {});
+
+      expect(openWithoutReferrer).not.toHaveBeenCalled();
+    });
+  });
+
   it("reads and runs nothing for a permanently closed branch (SCR-MC-07, DEC-034)", async () => {
     window.history.replaceState(null, "", `${profilePath}?action=call`);
     auth.session = signedIn;
@@ -132,17 +172,22 @@ describe("the action chosen before sign-in (design §4, §8)", () => {
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 
-  it.each(["call", "directions"] as const)(
+  it.each(["call", "directions", "website"] as const)(
     "runs no %s for an address alone: nobody in this tab tapped it (security scan 2026-12-26)",
     async (action) => {
       window.history.replaceState(null, "", `${profilePath}?action=${action}`);
       auth.session = signedIn;
-      renderActions({ pendingAction: action });
+      auth.getWithSession.mockResolvedValue(
+        signedInAnswer({ website: "https://sharma.example.in/" }),
+      );
+      openWithoutReferrer.mockClear();
+      renderActions({ pendingAction: action, hasWebsite: true });
 
       await screen.findByRole("link", { name: /^Call Sharma Hardware/ });
       await waitFor(() => expect(window.location.search).toBe(""));
       await act(async () => {});
       expect(openExternal).not.toHaveBeenCalled();
+      expect(openWithoutReferrer).not.toHaveBeenCalled();
       expect(sendContactClick).not.toHaveBeenCalled();
     },
   );

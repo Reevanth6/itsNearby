@@ -156,6 +156,8 @@ const branches = new Map([
       locationType: "STOREFRONT",
       publicLocation: { lat: 12.9254, lon: 77.5936, addressText: "12, 4th Main, Jayanagar" },
       directionsAvailable: true,
+      // A guest's answer says that there is a website, never which one (ST-121, DEC-107).
+      hasWebsite: true,
       offersPreview: storefrontOffers.slice(0, 10),
     }),
   ],
@@ -173,8 +175,11 @@ const branches = new Map([
         approxRadiusKm: 6,
       },
       directionsAvailable: false,
-      // Wrongly built on purpose, as an API bug would send it: a private point and address and a
-      // phone in a guest answer. The privacy scanner proves the pages drop them (LOC-05, S-1).
+      // Wrongly built on purpose, as an API bug would send it: a private point and address, a phone
+      // and a website in a guest answer. The privacy scanner proves the pages drop them (LOC-05,
+      // S-1, ST-121).
+      hasWebsite: true,
+      website: "https://ravi-plumbing.example.in/",
       publicLocation: { lat: 12.9111, lon: 77.5999, addressText: "9th Block private" },
       contacts: [{ kind: "PHONE", value: "+919812345678", isPrimary: true }],
       offersPreview: serviceAreaOffers,

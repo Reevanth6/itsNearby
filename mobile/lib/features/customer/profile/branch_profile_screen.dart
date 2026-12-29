@@ -57,7 +57,9 @@ class _BranchProfileScreenState extends ConsumerState<BranchProfileScreen> with 
     final share = isShown ? shareButtonOf(context, ref, profile.requireValue) : null;
     return _ProfileScaffold(
       actions: [?share],
-      bottomBar: isShown ? contactBarOf(context, ref, profile.requireValue) : null,
+      bottomBar: isShown
+          ? contactBarOf(context, ref, profile.requireValue, isWebsiteShown: true)
+          : null,
       // Also while reading again after a sign-in or sign-out: the last answer may hold the
       // previous user's contacts (security ST-043 S-1).
       child: profile.isLoading

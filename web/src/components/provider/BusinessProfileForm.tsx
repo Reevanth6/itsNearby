@@ -108,6 +108,7 @@ function EditableDetails({ business }: { business: ProviderBusiness }) {
         <RenamePending business={business} form={form} isOnline={isOnline} />
         <ProfileTextField field="description" form={form} problems={problems} />
         <ProfileTextField field="website" form={form} problems={problems} />
+        <WebsitePending business={business} form={form} isOnline={isOnline} />
         <SaveRefusal refusal={form.refusal} onReload={form.reloadLatest} />
         <button
           type="submit"
@@ -164,17 +165,35 @@ function ErrorSummary(props: {
   );
 }
 
+type PendingProps = { business: ProviderBusiness; form: ProfileForm; isOnline: boolean };
+
+/** DEC-107: a new website waits for staff; customers see the approved one, or none, until then. */
+function WebsitePending({ business, form, isOnline }: PendingProps) {
+  const { locale } = useProviderLocale();
+  const { website, websiteReview } = business;
+  if (websiteReview === undefined || website === null) return null;
+  const { approved } = websiteReview;
+  return (
+    <div className="waiting-change">
+      <p>
+        {approved === null
+          ? tp(locale, "wp.profile.websitePending", { website })
+          : tp(locale, "wp.profile.websitePendingNew", { website, approved })}
+      </p>
+      <button type="button" disabled={form.isSending || !isOnline} onClick={form.withdrawWebsite}>
+        {tp(locale, "wp.profile.websiteWithdraw")}
+      </button>
+    </div>
+  );
+}
+
 /** DEC-055: the new name waits for staff; customers see the public one until then (§21.4). */
-function RenamePending(props: {
-  business: ProviderBusiness;
-  form: ProfileForm;
-  isOnline: boolean;
-}) {
+function RenamePending(props: PendingProps) {
   const { locale } = useProviderLocale();
   const { pendingName, displayName } = props.business;
   if (pendingName === undefined) return null;
   return (
-    <div>
+    <div className="waiting-change">
       <p>
         {tp(locale, "wp.profile.renamePending", {
           name: pendingName.displayName,

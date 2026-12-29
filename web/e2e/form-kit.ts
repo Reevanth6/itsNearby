@@ -1,9 +1,12 @@
 import { BRANCH_ID, BUSINESS_ID, signedInAs } from "./catalog-kit";
 import { signedIn } from "./scripted-api";
 import type { BrowserContext, Page } from "./watched";
+import { aStaffBusiness } from "../src/components/admin/enforcement/fixtures";
 import { aGrievance } from "../src/components/admin/grievances/fixtures";
 import { aRename } from "../src/components/admin/renames/fixtures";
+import { aStaffWebsite, aWebsite } from "../src/components/admin/websites/fixtures";
 import { aClaim } from "../src/components/provider/claim-fixtures";
+import { aBusiness } from "../src/components/provider/fixtures";
 
 // What the tests of every form share: a person who sees them all, and where the boxes stand
 // (BUG-049, BUG-050).
@@ -16,6 +19,7 @@ const STAFF_ID = signedIn("access-1").user.id;
 export async function signedInBrowser(context: BrowserContext) {
   const api = await signedInAs(context, ["OWNER"]);
   api
+    .on(`GET /v1/provider/businesses/${BUSINESS_ID}`, () => ({ status: 200, body: aWaitingShop }))
     .on(`GET /v1/provider/branches/${BRANCH_ID}`, () => ({ status: 200, body: aShop }))
     .on(`GET /v1/provider/branches/${BRANCH_ID}/schedule`, () => ({ status: 200, body: noHours }))
     .on("GET /v1/provider/claims/claim-1", () => ({ status: 200, body: aClaimedListing }))
@@ -27,11 +31,44 @@ export async function signedInBrowser(context: BrowserContext) {
       status: 200,
       body: aRename({ businessId: BUSINESS_ID }),
     }))
+    .on(`GET /v1/admin/business-websites/${BUSINESS_ID}`, () => ({
+      status: 200,
+      body: aWebsite({ businessId: BUSINESS_ID, pending: aLongLink, current: aLongLink }),
+    }))
+    .on(`GET /v1/admin/businesses/${BUSINESS_ID}`, () => ({
+      status: 200,
+      body: aStaffBusiness({
+        id: BUSINESS_ID,
+        website: aStaffWebsite({
+          current: aLongLink,
+          previous: { url: aLongLink.url, endedAt: "2026-12-28T06:00:00Z" },
+        }),
+      }),
+    }))
     .on("GET /v1/localities", () => ({
       status: 200,
       body: { items: ["J P Nagar", "J C Road", "J J R Nagar"].map(anArea) },
     }));
 }
+
+/** The longest kind of address, with nowhere to break: it must not widen a small screen. */
+const aLongLink = {
+  url: `https://meera-tailoring-works-koramangala.example.in/${"shop".repeat(40)}`,
+  host: "meera-tailoring-works-koramangala.example.in",
+};
+
+/** Its new name and its new website wait for staff, so its form can take both back. */
+const aWaitingShop = aBusiness({
+  id: BUSINESS_ID,
+  displayName: "Lakshmi Stores",
+  pendingName: {
+    displayName: "Lakshmi Provision Stores",
+    displayNameKn: null,
+    requestedAt: "2026-12-29T04:30:00Z",
+  },
+  website: aLongLink.url,
+  websiteReview: { approved: "https://lakshmi.example.in" },
+});
 
 /** A claim on a listing that exists, being checked: its claimant can get the listing ready. */
 export const aClaimedListing = aClaim({

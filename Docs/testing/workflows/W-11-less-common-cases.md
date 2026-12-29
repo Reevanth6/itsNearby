@@ -259,9 +259,51 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-64-fraud-case-closed.webp" width="620" alt="w11-64-fraud-case-closed, desktop"> | <img src="img/phone/w11-64-fraud-case-closed.webp" width="230" alt="w11-64-fraud-case-closed, phone width"> |
 
-## Signing out on a shared device
+## A website that turned bad
 
 ### Step 24
+
+- **Do:** As Arjun, press "Businesses", type `Sri Balaji`, press Search and open the shop.
+- **See:** "Website": what customers see now, the address it opens, and "Stop showing it".
+- **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w11-65-website-card`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-65-website-card.webp" width="620" alt="w11-65-website-card, desktop"> | <img src="img/phone/w11-65-website-card.webp" width="230" alt="w11-65-website-card, phone width"> |
+
+### Step 25
+
+- **Do:** Press "Stop showing it", choose "Unsafe, or meant for adults" and write a note for other staff.
+- **See:** "Customers stop seeing this link straight away. The shop itself stays." No authenticator code is asked for, and a moderator can do it too.
+- **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w11-66-stop-showing`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-66-stop-showing.webp" width="620" alt="w11-66-stop-showing, desktop"> | <img src="img/phone/w11-66-stop-showing.webp" width="230" alt="w11-66-stop-showing, phone width"> |
+
+### Step 26
+
+- **Do:** Press "Stop showing it" in the form.
+- **See:** "Customers no longer see the website. The shop itself stays." The card says "No website" and, under "Before that", the last link and until when.
+- **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w11-67-website-gone`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-67-website-gone.webp" width="620" alt="w11-67-website-gone, desktop"> | <img src="img/phone/w11-67-website-gone.webp" width="230" alt="w11-67-website-gone, phone width"> |
+
+### Step 27
+
+- **Do:** As a signed-in customer, open the shop's page.
+- **See:** Call, WhatsApp and Directions, and no "Website". A guest's page follows within 5 minutes.
+- **Address:** `/en/b/sri-balaji-electricals-{id}` · **As:** divya · **Picture:** `w11-68-shop-without-website`
+
+| Desktop, 1280 px wide | Phone width, 412 px |
+|---|---|
+| <img src="img/desktop/w11-68-shop-without-website.webp" width="620" alt="w11-68-shop-without-website, desktop"> | <img src="img/phone/w11-68-shop-without-website.webp" width="230" alt="w11-68-shop-without-website, phone width"> |
+
+## Signing out on a shared device
+
+### Step 28
 
 - **Do:** As Ravi, on the overview press "Account", then "Sign out".
 - **See:** "Sign in to manage your business", and "Back to customer site" where the account was. Nothing of the business is left, here or in another tab.
@@ -271,7 +313,7 @@ What the main journeys don't reach: the category pages search engines send peopl
 |---|---|
 | <img src="img/desktop/w11-70-owner-signed-out.webp" width="620" alt="w11-70-owner-signed-out, desktop"> | <img src="img/phone/w11-70-owner-signed-out.webp" width="230" alt="w11-70-owner-signed-out, phone width"> |
 
-### Step 25
+### Step 29
 
 - **Do:** As Arjun, on the grievances press "Account", then "Sign out".
 - **See:** "Sign in to handle grievances." Nothing of the list is left.
