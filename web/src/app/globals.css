@@ -973,6 +973,10 @@ table.report td {
 .enforcement-form textarea {
   min-height: 6rem;
 }
+/* On a small phone the second button goes under the first. */
+.enforcement-form button {
+  margin-block: 4px;
+}
 .enforcement-reason,
 .address-text {
   overflow-wrap: anywhere;

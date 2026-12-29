@@ -51,25 +51,32 @@ type Parts<T extends WaitingItem> = {
   conflictRefusals?: Readonly<Partial<Record<string, BranchRefusal>>>;
 };
 
+/** How the answers of one review are read: `name` names it in a warning. */
+export function reviewAnswers(
+  name: string,
+  conflictRefusals?: Readonly<Partial<Record<string, BranchRefusal>>>,
+) {
+  return {
+    /** An answer of another shape is a fault, not a refusal: warned of, and unavailable (CS-17). */
+    shaped<V>(body: unknown, isExpected: (value: unknown) => value is V): V {
+      if (isExpected(body)) return body;
+      console.warn(`${name} answer could not be read`);
+      reportUnreadable("admin");
+      throw new Error(`Unexpected ${name.toLowerCase()} answer`);
+    },
+    async attempt<V>(call: () => Promise<V>): Promise<BranchOutcome<V>> {
+      try {
+        return { status: "done", value: await call() };
+      } catch (error) {
+        return { status: "refused", refusal: reviewRefusalOf(error, conflictRefusals) };
+      }
+    },
+  };
+}
+
 export function businessReview<T extends WaitingItem>(parts: Parts<T>): BusinessReview<T> {
-  const { path, name, isItem, fenceOf } = parts;
-
-  /** An answer of another shape is a fault, not a refusal: warned of, shown unavailable (CS-17). */
-  function shaped<V>(body: unknown, isExpected: (value: unknown) => value is V): V {
-    if (isExpected(body)) return body;
-    console.warn(`${name} answer could not be read`);
-    reportUnreadable("admin");
-    throw new Error(`Unexpected ${name.toLowerCase()} answer`);
-  }
-
-  async function attempt<V>(call: () => Promise<V>): Promise<BranchOutcome<V>> {
-    try {
-      return { status: "done", value: await call() };
-    } catch (error) {
-      return { status: "refused", refusal: reviewRefusalOf(error, parts.conflictRefusals) };
-    }
-  }
-
+  const { path, isItem, fenceOf } = parts;
+  const { shaped, attempt } = reviewAnswers(parts.name, parts.conflictRefusals);
   const itemPath = (businessId: string) => `${path}/${encodeURIComponent(businessId)}`;
   return {
     list: (cursor) =>
@@ -134,6 +141,6 @@ function isPageOf<T>(value: unknown, isItem: (item: unknown) => item is T): valu
   );
 }
 
-function isReviewSaved(value: unknown): value is ReviewSaved {
+export function isReviewSaved(value: unknown): value is ReviewSaved {
   return isObject(value) && isText(value.businessId) && isNumber(value.version);
 }

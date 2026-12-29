@@ -75,3 +75,29 @@ export const WEBSITE_COPY = {
   },
   retryLabels: { unavailable: "Try again", changed: "Reload the website" },
 } as const satisfies ReviewCopy & Record<string, unknown>;
+
+/** The website's card on the staff's page of a business (design §8 item 4; DEC-107 items 5, 6). */
+export const WEBSITE_CARD_COPY = {
+  title: "Website",
+  host: "Address it opens",
+  previous: "Before that",
+  waiting: "A website waits for a check",
+  stop: "Stop showing it",
+  heading: "Stop showing this website",
+  consequence:
+    "Customers stop seeing this link straight away. The shop itself stays. The owner can ask " +
+    "for a link again, and it waits for our team.",
+  done: "Customers no longer see the website. The shop itself stays.",
+  refusals: {
+    ...WEBSITE_COPY.refusals,
+    invalid: "This can't be saved. Check the reason and the note.",
+    "conflict-of-interest":
+      "You hold or held a role on this business, created it, claimed it, or asked for a link " +
+      "that waits, so another staff member must do this.",
+    "not-found":
+      "Customers see no website of this business now. Someone took it away, or the owner did.",
+    changed:
+      "Customers see another website since you opened this page. Reload it, and look at that one.",
+  },
+  retryLabels: { changed: "Reload", "not-found": "Reload" },
+} as const;

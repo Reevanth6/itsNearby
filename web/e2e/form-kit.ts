@@ -1,9 +1,10 @@
 import { BRANCH_ID, BUSINESS_ID, signedInAs } from "./catalog-kit";
 import { signedIn } from "./scripted-api";
 import type { BrowserContext, Page } from "./watched";
+import { aStaffBusiness } from "../src/components/admin/enforcement/fixtures";
 import { aGrievance } from "../src/components/admin/grievances/fixtures";
 import { aRename } from "../src/components/admin/renames/fixtures";
-import { aWebsite } from "../src/components/admin/websites/fixtures";
+import { aStaffWebsite, aWebsite } from "../src/components/admin/websites/fixtures";
 import { aClaim } from "../src/components/provider/claim-fixtures";
 import { aBusiness } from "../src/components/provider/fixtures";
 
@@ -33,6 +34,16 @@ export async function signedInBrowser(context: BrowserContext) {
     .on(`GET /v1/admin/business-websites/${BUSINESS_ID}`, () => ({
       status: 200,
       body: aWebsite({ businessId: BUSINESS_ID, pending: aLongLink, current: aLongLink }),
+    }))
+    .on(`GET /v1/admin/businesses/${BUSINESS_ID}`, () => ({
+      status: 200,
+      body: aStaffBusiness({
+        id: BUSINESS_ID,
+        website: aStaffWebsite({
+          current: aLongLink,
+          previous: { url: aLongLink.url, endedAt: "2026-12-28T06:00:00Z" },
+        }),
+      }),
     }))
     .on("GET /v1/localities", () => ({
       status: 200,

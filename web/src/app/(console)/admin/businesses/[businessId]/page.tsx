@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/enforcement/useStaffRead";
 import { RENAMES_PATH } from "@/components/admin/renames/labels";
 import { itemPathOf } from "@/components/admin/reviews/copy";
+import { WebsiteCard } from "@/components/admin/websites/WebsiteCard";
 import {
   readStaffBusiness,
   type BusinessStatuses,
@@ -38,7 +39,7 @@ import {
 } from "@/lib/enforcement-api";
 
 // SCR-AD-13, the part R0 needs (ST-081 slice 3; design §3, §7): one business, who is behind it,
-// its branches and history, and suspending it or one branch.
+// its website (ST-121), its branches and history, and suspending it or one branch.
 
 const SUSPENDED = "SUSPENDED";
 
@@ -139,6 +140,14 @@ function Business({
           onReload={onReload}
         />
       )}
+      <WebsiteCard
+        businessId={business.id}
+        website={business.website}
+        isArchived={statuses.isArchived}
+        returnTo={pagePath}
+        onDone={onDone}
+        onReload={onReload}
+      />
       <People business={business} canOpen={may !== false} />
       <Branches
         business={business}

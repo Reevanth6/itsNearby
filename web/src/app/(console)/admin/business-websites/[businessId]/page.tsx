@@ -2,13 +2,13 @@
 
 import { WaitingItemPage } from "@/components/admin/reviews/WaitingItemPage";
 import { WEBSITE_COPY } from "@/components/admin/websites/labels";
+import { OpenWebsiteLink } from "@/components/admin/websites/OpenWebsiteLink";
 import {
   decideWebsite,
   findWebsite,
   type WebsiteItem,
   type WebsiteLink,
 } from "@/lib/business-website-api";
-import { websiteHrefOf } from "@/lib/website-link";
 
 // ST-121 (design §8; DEC-107): one waiting website, both links with the host a browser opens, the
 // business's public facts, and the decision.
@@ -39,26 +39,15 @@ function BothLinks({ item }: { item: WebsiteItem }) {
   );
 }
 
-/**
- * The address as it was typed, where it leads, and a link that tells the site nothing of us. Only
- * a link whose host could be read is offered: nobody opens one without seeing where it leads.
- */
+/** The address as it was typed, where it leads, and the way there. */
 function LinkToOpen({ link }: { link: WebsiteLink }) {
-  const href = websiteHrefOf(link.url);
   return (
     <>
       <span className="address-text">{link.url}</span>
       <br />
       {WEBSITE_COPY.opens}{" "}
       <strong className="address-text">{link.host ?? WEBSITE_COPY.unreadable}</strong>
-      {href !== null && link.host !== null && (
-        <>
-          <br />
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            {WEBSITE_COPY.open} <span className="visually-hidden">({link.host})</span>
-          </a>
-        </>
-      )}
+      <OpenWebsiteLink link={link} />
     </>
   );
 }

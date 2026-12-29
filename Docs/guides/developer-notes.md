@@ -776,6 +776,11 @@ scan, 2026-12-26)
 - **The staff's review of a name and of a website are one page on the web:** `components/admin/reviews/` (the list, the item's page, the
   decision) over `businessReview` in `lib/business-review-api.ts`. What differs is in `renames/labels.ts` and `websites/labels.ts`, each one
   `ReviewCopy`, and in the two short pages. A change for one shows on both.
+- **What staff do against a business or a person with a reason** (a suspension, a lock, "Stop showing it") is built from three parts in
+  `components/admin/enforcement/`: `useOpener` (the button the form takes the place of, and the keyboard back on Cancel), `ReasonFields`
+  (the reason and the note), and `useKeptChange` (after a lost answer the same change and key go again). Only a suspension and a lock
+  ask for a code.
+- The staff's page of a business refuses an answer without `website`: a test's answer needs one, also `current: null`.
 - The shop's bar shows a website only where `ContactActions` is given `hasWebsite`; an item's page leaves it out on purpose. Whatever opens
   the address goes through `websiteHrefOf` (https only), and after a sign-in through `openWithoutReferrer`.
 - On Android `contactBarOf` takes `isWebsiteShown`, which only the shop's own page passes. `ContactAction.website` has no `clickKind`:

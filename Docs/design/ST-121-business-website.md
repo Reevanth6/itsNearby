@@ -140,9 +140,14 @@ can't become public: **the approval checks it again** and answers `422 website_n
 3. **Staff:** "Websites" in the menu after "Names", the list, and the page with the guidance and the decision. "Open it in a new tab"
    sends no referrer, so the site doesn't learn the console's address. The host stands on a line of its own, and a link whose host the
    API couldn't read isn't offered to open. The guidance adds two sentences to the drawing's: what "xn--" means, and that a short link
-   shows where it leads only once it is opened (security review S-2, S-3).
-4. **Staff, the business's page (new part, to be drawn):** the website customers see, the previous one, whether one waits, and "Stop
-   showing it" with a reason and a note.
+   shows where it leads only once it is opened (security review S-2, S-3; the owner agreed, 2026-12-29).
+4. **Staff, the business's page (drawing `9-stop-showing.png`, approved 2026-12-29):** a card "Website" between the suspension and the
+   people: what customers see now with "Open it in a new tab", the address it opens, "Before that" with its end, and a link to the check
+   when one waits. "Stop showing it" opens a form as the suspension's, with a refusal's reasons and a note, but no authenticator code:
+   the shop stays, and the owner can ask again. A moderator may do it too (§5). It names the link that was read; when customers get
+   another by then, the page is read again and the form is gone.
+   - No card for a business that never had a link, and no button on an archived one.
+   - After a lost answer the same change is sent again with the same key, and Cancel reads the page again.
 
 ## 9. Slices and tests
 
@@ -151,6 +156,7 @@ can't become public: **the approval checks it again** and answers `422 website_n
 | a | migration, API, audit, events, retention and the person's file |
 | b | the web: the shop's page, the owner's profile, the staff pages, the workflow pages |
 | c | Android's button |
+| d | the card with "Stop showing it" on the staff's page of a business |
 
 Tests beyond each address's own: an owner's PATCH against a decision, both ways; two staff at once; an approval against the last owner
 leaving; a link emptied by the previous release's SQL and another saved after it; a guest's answer has `hasWebsite` and no link; a waiting
@@ -171,4 +177,4 @@ Lists that grow: `ClientErrors.Pages`, `web/src/lib/faults/pages.ts`, `staff-pag
 1 removal by staff: §5. 2 a link emptied by the previous release: §3. 3 which links: §4. 4 after the sign-in: §8. 5 the last owner leaves:
 §6. 6 one condition: §2. 7 not VERIFIED, and a reclaim: §3, §5, §6. 8, 9 who asked: §3, §5. 10 the previous link: §3. 11 the second fence: §5.
 12 a role that can't edit: §5. 13 suspended or closed: §5. 14 the button's cases: §8. 15 the order of a deployment: §3. 16 tests and 17 lists: §9.
-Findings 1, 5 and 10 go beyond the owner's four items: DEC-107 items 5 to 7, provisional until the owner answers.
+Findings 1, 5 and 10 go beyond the owner's first four items: DEC-107 items 5 to 7, which the owner approved the same day.

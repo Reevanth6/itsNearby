@@ -79,6 +79,7 @@ describe("reading", () => {
   it.each([
     ["businesses", () => findBusinesses("abc"), { items: [{ id: 1 }] }],
     ["a business", () => readStaffBusiness("b"), { ...aStaffBusiness(), suspension: "FRAUD" }],
+    ["a website", () => readStaffBusiness("b"), { ...aStaffBusiness(), website: null }],
     ["a branch", () => readStaffBusiness("b"), { ...aStaffBusiness(), branches: [{}] }],
     ["a person", () => readStaffUser("u"), { ...aStaffUser(), lock: { at: 1 } }],
     ["nobody", () => readStaffUser("u"), null],

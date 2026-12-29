@@ -211,6 +211,18 @@ const FORMS: Form[] = [
     },
   },
   {
+    name: "a website that customers no longer get",
+    path: `/admin/businesses/${BUSINESS_ID}`,
+    within: "main .enforcement-form",
+    open: (page) => page.getByRole("button", { name: "Stop showing it" }).click(),
+    send: "Stop showing it",
+    says: ["Choose a reason.", "Say why, in at least 10 characters."],
+    correct: async (form) => {
+      await form.getByLabel("Reason").selectOption({ index: 1 });
+      await form.getByLabel(/^Note/).fill("The page belongs to another shop.");
+    },
+  },
+  {
     name: "a search for a business",
     path: "/admin/businesses",
     within: "main form",
