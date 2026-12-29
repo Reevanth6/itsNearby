@@ -28,6 +28,7 @@ const staffBusiness = (isSuspended: boolean) => ({
   statuses: statuses(isSuspended ? "SUSPENDED" : "ACTIVE"),
   suspension: isSuspended ? { reasonCode: "FRAUD", note: NOTE, at: "2026-12-23T06:00:00Z" } : null,
   hasRenameWaiting: false,
+  website: { current: null, previous: null, isWaiting: false },
   version: isSuspended ? 5 : 4,
   people: [
     {
@@ -182,6 +183,65 @@ test("an admin finds a business, suspends it with a new code, and sees why it is
   await expectSound(page);
   const [sent] = api.callsTo("POST", `/v1/admin/businesses/${BUSINESS_ID}/suspend`);
   expect(sent.headers["x-step-up-token"]).toBe("grant-1");
+  expect(sent.headers["idempotency-key"]).toBeTruthy();
+});
+
+test("a moderator opens a shop's website, and stops showing it to customers", async ({
+  context,
+}) => {
+  // ST-121 (design §8 item 4; DEC-107 items 5 and 6). The host is on two lines of the card.
+  const url = "https://lakshmi-stores-and-home-appliances.example.in/jayanagar-4th-block/offers";
+  const host = "lakshmi-stores-and-home-appliances.example.in";
+  let isShown = true;
+  const api = (await signedInApi(context))
+    .on("GET /v1/me", ok({ roles: [{ role: "MODERATOR" }] }))
+    .on(`GET /v1/admin/businesses/${BUSINESS_ID}`, () => ({
+      status: 200,
+      body: {
+        ...staffBusiness(false),
+        website: {
+          current: isShown ? { url, host } : null,
+          previous: isShown ? null : { url, endedAt: "2026-12-29T06:00:00Z" },
+          isWaiting: true,
+        },
+      },
+    }))
+    .on(`POST /v1/admin/business-websites/${BUSINESS_ID}/removal`, () => {
+      isShown = false;
+      return { status: 200, body: { businessId: BUSINESS_ID, version: 5 } };
+    });
+  const page = await context.newPage();
+  await page.goto(`/admin/businesses/${BUSINESS_ID}`);
+
+  const card = page.getByRole("region", { name: "Website", exact: true });
+  await expect(card.getByRole("link", { name: `Open it in a new tab (${host})` })).toHaveAttribute(
+    "rel",
+    "noopener noreferrer",
+  );
+  await expect(card.getByRole("link", { name: "A website waits for a check" })).toBeVisible();
+  const stop = card.getByRole("button", { name: "Stop showing it" });
+  expect((await stop.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await expectSound(page);
+
+  await stop.click();
+  await expect(card.getByRole("heading", { name: "Stop showing this website" })).toBeFocused();
+  await expectSound(page);
+  await card.getByLabel("Reason").selectOption("OTHER_BUSINESS");
+  await card.getByLabel("Note for other staff (required)").fill("It opens another shop's page.");
+  await card.getByRole("button", { name: "Stop showing it" }).click();
+
+  const done = page.getByRole("status").filter({ hasText: "Customers no longer see the website." });
+  await expect(done).toBeFocused();
+  await expect(card.getByText("No website")).toBeVisible();
+  await expect(card.getByText(/, until 29 Dec 2026/)).toBeVisible();
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expectSound(page);
+  const [sent] = api.callsTo("POST", `/v1/admin/business-websites/${BUSINESS_ID}/removal`);
+  expect(sent.body).toEqual({
+    website: url,
+    reasonCode: "OTHER_BUSINESS",
+    note: "It opens another shop's page.",
+  });
   expect(sent.headers["idempotency-key"]).toBeTruthy();
 });
 

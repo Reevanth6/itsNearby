@@ -1,8 +1,8 @@
 // Journey W-08: the rest of the staff console (run after 07). Reports of wrong information, grievances, a
-// verified business's new name, finding and suspending a business, finding and locking a person, and the
+// verified business's new name and website, finding and suspending a business, finding and locking a person, and the
 // searches that found nothing.
 import { PEOPLE, SHOPS } from "./cast.mjs";
-import { SITE, done, note, open, part, shot, signIn } from "./lib.mjs";
+import { SITE, done, note, open, openAs, part, shot, signIn } from "./lib.mjs";
 import { freshAuthenticatorCode, staffPage } from "./staff.mjs";
 
 const arjun = await open("arjun");
@@ -15,6 +15,7 @@ await part(1, arjun, async () => {
     ["02-reports-queue", "/admin/reports", "Reports of wrong information and possible fraud"],
     ["03-grievances-queue", "/admin/grievances", "Grievances"],
     ["04-names-queue", "/admin/business-renames", "Names to check"],
+    ["09-websites-queue", "/admin/business-websites", "Websites to check"],
     ["05-branches-queue", "/admin/branches", "Branches to check, with nothing waiting"],
     ["06-businesses", "/admin/businesses", "Find a business"],
     ["07-people", "/admin/users", "Find a person"],
@@ -142,6 +143,37 @@ await part(8, arjun, async () => {
 });
 
 await part(9, arjun, async () => {
+  // The shop's website: look at it, and show it to customers.
+  await staffPage(arjun, "/admin/business-websites");
+  await arjun.getByRole("link", { name: /Sri Balaji Electricals/ }).click();
+  await arjun.waitForURL(/\/admin\/business-websites\/.+/);
+  await arjun.getByRole("radio", { name: "Show this website to customers" }).waitFor();
+  await note(arjun, "w08-website-case");
+  await take("60-website-case", "A website to check", { maxScreens: 3 });
+  await arjun.getByRole("radio", { name: "Show this website to customers" }).check();
+  await arjun.getByRole("combobox", { name: "Reason", exact: true }).selectOption({ index: 1 });
+  await arjun.getByRole("button", { name: "Save decision" }).click();
+  await arjun.getByRole("button", { name: "Confirm" }).waitFor();
+  await take("61-website-confirm", "Show the website: Save decision, then Confirm", { maxScreens: 3 });
+  await arjun.getByRole("button", { name: "Confirm" }).click();
+  await arjun.getByRole("heading", { name: "Decision saved" }).waitFor();
+  await take("62-website-approved", "The website approved", { maxScreens: 3 });
+});
+
+const asha = await openAs("asha", PEOPLE.asha.phone, "/en");
+await part(10, asha, async () => {
+  // A customer's page of the shop, reached as in W-07: the product, then its shop.
+  await asha.goto(`${SITE}/en/search?q=havells+fan`);
+  await asha.getByRole("heading", { level: 3, name: /Havells Pacer/ }).getByRole("link").click();
+  await asha.waitForURL(/\/o\//);
+  await asha.getByRole("link", { name: /Sri Balaji Electricals/ }).first().click();
+  await asha.waitForURL(/\/en\/b\/[^/]+$/);
+  await asha.getByRole("link", { name: /^Website/ }).waitFor();
+  await shot(asha, "w08-63-website-for-customers", "The shop's page with its website, signed in", { maxScreens: 3 });
+  await note(asha, "w08-website-for-customers");
+});
+
+await part(11, arjun, async () => {
   // Suspend a business: a reason, a note for staff and a fresh authenticator code.
   await staffPage(arjun, "/admin/businesses");
   await arjun.getByLabel("Business name or id").fill("City Bike");
@@ -162,7 +194,7 @@ await part(9, arjun, async () => {
   await take("34-suspended", "The business suspended", { maxScreens: 4 });
 });
 
-await part(10, arjun, async () => {
+await part(12, arjun, async () => {
   // Lock a person. A made-up account signs in once, so there is someone to lock.
   const troll = await open("troll", { fresh: true });
   await signIn(troll, "9999900041", "/en");

@@ -65,10 +65,10 @@ public sealed class StaffUserService(IDbConnectionFactory database, StaffUserRea
         CancellationToken ct) => ChangeAsync(admin, new AccountChange(userId, AccountMove.Unlock, request), ct);
 
     /// <summary>
-    /// The user row is held <c>FOR NO KEY UPDATE</c>, then the sessions: a refresh holds its session and needs only
-    /// <c>KEY SHARE</c> on the user, so the two can't deadlock (CS-45). The sessions are ended in a later statement
-    /// than the lock, so a sign-in that came first is seen. No version is asked, on unlock too: signing in raises it
-    /// even for a locked account, so the person could keep an admin at 412 (D-4).
+    /// The user row is held <c>FOR NO KEY UPDATE</c>, then the sessions, in the order a refresh takes them, so the
+    /// two can't deadlock (CS-45) and a refresh that waited finds the account locked (BUG-080). The sessions are
+    /// ended in a later statement than the lock, so a sign-in that came first is seen. No version is asked, on unlock
+    /// too: signing in raises it even for a locked account, so the person could keep an admin at 412 (D-4).
     /// </summary>
     private async Task<Outcome<UserStatusDto>> ChangeAsync(EnforcingAdmin admin, AccountChange change,
         CancellationToken ct)

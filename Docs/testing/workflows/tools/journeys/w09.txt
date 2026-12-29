@@ -10,7 +10,7 @@ w09-01-suspended-overview | As Imran, open "For businesses". | "PeekNear has sus
 w09-02-suspended-branch | Open the branch. | The same notice; the page can be read, and nothing can be changed. | UX-42
 w09-03-suspended-catalog | Press "Products and services". | The list, without its buttons. | UX-42
 w09-10-search-after-suspension | As a guest, search for `scooter on rent`. | "No business in “Self-drive rentals” nearby yet." | UX-21
-w09-11-suspended-shop-page | Open the shop's own address. | Taken 90 seconds after the suspension, the picture still shows the shop: a guest's page is kept for up to 5 minutes (DEC-041). After that expect "We can't find this page". | UX-30
+w09-11-suspended-shop-page | Open the shop's own address. | Taken 90 seconds after the suspension, the picture still shows the shop: a guest's page is kept for up to 5 minutes (DEC-041). After that it says "This listing is no longer available". | UX-30
 
 == A locked account
 w09-20-locked-sign-in | As the locked person, ask for a code. | The code is sent as usual. | UX-28

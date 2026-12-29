@@ -20,6 +20,8 @@ export const SHOPS = {
     main: ["fan", "Fans"],
     also: [["switch", "Switches, sockets & wiring"], ["cables", "Cables & wires"]],
     description: "Fans, switches, wires and lights. Havells, Crompton and Anchor dealer since 1998.",
+    // A name nobody can register (RFC 2606): the walkthrough never opens it.
+    website: "https://sribalaji.example/shop",
     note: "The shop is next to the Jayanagar 4th Block bus stand.",
   },
   meena: {

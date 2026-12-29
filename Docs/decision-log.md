@@ -19,8 +19,8 @@ Affects: ST-122, ST-081; API-90.15 (`proofs`, `OWNER_CONFIRMED`, 409 `proofs_req
 Revisit when: a third admin joins, a stolen account's owner can't bring two proofs, or an account locked for this opens as a mistake.
 
 ## DEC-107 Customers see a business's website, once our staff have approved the link   (2026-12-29)
-Status: APPROVED (by owner, 2026-12-29; items 3 and 4 with the drawing: "Yes to all"): items 1 to 4. PROVISIONAL (developer, from the
-design's review of the same day; the owner to confirm): items 5 to 7.
+Status: APPROVED (by owner, 2026-12-29): items 3 and 4 with the drawings ("Yes to all"); items 5 to 7, which came from the design's
+review, with the drawing of "Stop showing it" ("Yes to all 3").
 Question: A business's website is asked for and kept, but no customer sees it (left open by DEC-105). Show it, or stop asking?
 Decision:
 1. **A "Website" button stands beside Call and Directions.** A guest is asked to sign in first, as for Call (ADR-12).

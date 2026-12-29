@@ -14,18 +14,20 @@ import '../session.dart';
 import 'contact_links.dart';
 import 'public_branch.dart';
 
-// Call, WhatsApp and Directions as they leave the app (design ST-043 §4, ADR-12, API-21.6).
+// Call, WhatsApp, Directions and the website as they leave the app (design ST-043 §4, ADR-12,
+// API-21.6, ST-121 §8).
 
-/// API-21.6's `kind`.
-enum ContactAction with ApiNamed {
+/// What a contact button opens. [clickKind] is API-21.6's `kind`; null for the website, whose taps
+/// aren't counted (ST-121 design §10).
+enum ContactAction {
   call('CALL'),
   whatsApp('WHATSAPP'),
-  directions('DIRECTIONS');
+  directions('DIRECTIONS'),
+  website(null);
 
-  const ContactAction(this.apiName);
+  const ContactAction(this.clickKind);
 
-  @override
-  final String apiName;
+  final String? clickKind;
 }
 
 /// `ref.read` of a widget's or a provider's ref: what these functions need of either.
@@ -61,15 +63,16 @@ void recordContactClick(
   ContactAction action, [
   ContactPlacement? placement,
 ]) {
+  final kind = action.clickKind;
   final token = read(sessionProvider.notifier).currentAccessToken();
-  if (token == null) return;
+  if (kind == null || token == null) return;
   unawaited(
     read(dioProvider)
         .post<void>(
           '/v1/events/contact-click',
           data: {
             'branchId': branchId,
-            'kind': action.apiName,
+            'kind': kind,
             'anonSessionId': read(anonSessionIdProvider),
             'resultKind': ?placement?.resultKind.apiName,
             'rankPosition': ?placement?.rankPosition,
@@ -93,9 +96,9 @@ Future<bool> openCardCall(
   return opening;
 }
 
-/// What a tap leads to: the app opened, or nothing to open (no phone, no point), or nothing done
-/// (sign-in left, the screen gone, no app to open it).
-enum ContactOutcome { opened, noPhone, noDirections, notOpened }
+/// What a tap leads to: the app opened, or nothing to open (no phone, no point, no website), or
+/// nothing done (sign-in left, the screen gone, no app to open it).
+enum ContactOutcome { opened, noPhone, noDirections, noWebsite, notOpened }
 
 /// Opens [action] for [branch], which the API answered for a signed-in user, and counts it.
 Future<ContactOutcome> openContact(
@@ -122,6 +125,10 @@ Future<ContactOutcome> openContact(
       final point = directionsPointOf(branch);
       if (point == null) return ContactOutcome.noDirections;
       opening = openDirections(point);
+    case ContactAction.website:
+      final website = branch.website;
+      if (website == null) return ContactOutcome.noWebsite;
+      opening = openExternally(website);
   }
   recordContactClick(read, branch.id, action, placement);
   return await opening ? ContactOutcome.opened : ContactOutcome.notOpened;

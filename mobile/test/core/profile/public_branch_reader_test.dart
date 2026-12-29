@@ -139,6 +139,44 @@ void main() {
       expect(reported, hasLength(1));
       expect('${reported.single.exception}', isNot(contains('9845')));
     });
+
+    test("a guest's answer never keeps a website, and is reported (ST-121)", () {
+      final reported = collectReportedErrors();
+
+      final branch = read(websiteChanges);
+
+      expect(branch.hasWebsite, isTrue);
+      expect(branch.website, isNull);
+      expect(reported, hasLength(1));
+      expect('${reported.single.exception}', isNot(contains('sriganesh')));
+    });
+  });
+
+  group('the website staff approved (ST-121)', () {
+    test('is kept for a signed-in user; an API that says nothing of one has none', () {
+      final branch = read(const {...signedInChanges, ...websiteChanges});
+
+      expect(branch.hasWebsite, isTrue);
+      expect(branch.website.toString(), 'https://sriganesh.example.in/shop');
+      expect(read(signedInChanges).hasWebsite, isFalse);
+      expect(read(signedInChanges).website, isNull);
+    });
+
+    for (final sent in [
+      'http://sriganesh.example.in',
+      'tel:+919845012345',
+      'intent://scan/#Intent;scheme=zxing;end',
+      'https:///shop',
+      'https://[broken',
+    ]) {
+      test('$sent is no page to open: left out, and reported without it', () {
+        final reported = collectReportedErrors();
+
+        expect(read({...signedInChanges, 'website': sent}).website, isNull);
+        expect('${reported.single.exception}', contains('PublicBranch.website: '));
+        expect('${reported.single.exception}', isNot(contains(sent)));
+      });
+    }
   });
 
   group(

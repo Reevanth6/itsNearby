@@ -3,8 +3,8 @@ import { expect, test, type APIRequestContext } from "./watched";
 
 // The privacy scanner over the public pages a guest gets (ST-042, LOC-05, ADR-12, security review
 // S-1, UX-WEB-04): everything the server sends for the page, its HTML (markup, metadata, JSON-LD)
-// and its RSC payload, holds no point, no private address and no phone. The web server reads the
-// fixtures of stub-api.mjs, where the service-area plumber has localities only.
+// and its RSC payload, holds no point, no private address, no phone and no website. The web server
+// reads the fixtures of stub-api.mjs, where the service-area plumber has localities only.
 
 const serviceAreaProfile = "/b/ravi-plumbing-0193b000-0000-7000-8000-0000000000cc";
 /** ST-066 s2: the plumber's own offer, whose answer wrongly holds all that must never be sent. */
@@ -35,6 +35,8 @@ const leaks: { what: string; pattern: RegExp }[] = [
     pattern: /SKU-PRIVATE|"sku"|"quantity"|(?<!\d)4321(?!\d)/,
   },
   { what: "a dialer link", pattern: /tel:/i },
+  // A guest is told that there is a website, never which (ST-121, DEC-107).
+  { what: "a website", pattern: /ravi-plumbing\.example|"website":/ },
   { what: "a phone number", pattern: /\+91|"telephone"|(?<![\d.])[6-9]\d{9}(?!\d)/ },
 ];
 
@@ -92,7 +94,7 @@ test("the scanner tells a quantity from a moment that holds its digits", () => {
 });
 
 for (const path of scannedPages) {
-  test(`${path} sends no point, address or phone to a guest`, async ({ request }) => {
+  test(`${path} sends no point, address, phone or website to a guest`, async ({ request }) => {
     for (const body of await served(request, path)) expect(leaksIn(body), path).toEqual([]);
   });
 }

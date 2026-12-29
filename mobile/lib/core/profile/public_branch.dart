@@ -182,6 +182,8 @@ class PublicBranch {
     required this.operationalStatus,
     required this.offersPreview,
     this.hasPhone = true,
+    this.hasWebsite = false,
+    this.website,
     this.nameKn,
     this.businessNameKn,
     this.description,
@@ -213,6 +215,12 @@ class PublicBranch {
 
   /// There is a number to call, though a guest isn't told which (BUG-035).
   final bool hasPhone;
+
+  /// There is a website that staff approved, though a guest isn't told which (ST-121).
+  final bool hasWebsite;
+
+  /// That website, an https page; null unless [isContactAvailable].
+  final Uri? website;
 
   /// `contactAccess` AVAILABLE: the API answered a signed-in user with the consents.
   final bool isContactAvailable;

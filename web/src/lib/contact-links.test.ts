@@ -21,6 +21,7 @@ describe("contact links", () => {
       call: { phone: "+919800000002", href: "tel:+919800000002" },
       whatsAppHref: "https://wa.me/919800000003",
       directionsHref: "https://www.google.com/maps/dir/?api=1&destination=12.9254,77.5936",
+      websiteHref: null,
     });
     expect(contactLinksOf(storefront({ contacts: [phone("+919800000001")] })).call).toEqual({
       phone: "+919800000001",
@@ -45,6 +46,13 @@ describe("contact links", () => {
       ],
     });
     expect(contactLinksOf(laterWhatsApp).whatsAppHref).toBe("https://wa.me/919800000004");
+  });
+
+  it("links the website staff approved, and only an https one (ST-121)", () => {
+    expect(contactLinksOf(storefront({ website: "https://meera.example.in/shop" }))).toMatchObject({
+      websiteHref: "https://meera.example.in/shop",
+    });
+    expect(contactLinksOf(storefront({ website: "javascript:alert(1)" })).websiteHref).toBeNull();
   });
 
   it("gives no Directions to a service area, or without a point or the right (LOC-05.1)", () => {

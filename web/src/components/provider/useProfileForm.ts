@@ -35,6 +35,8 @@ export type ProfileForm = {
   takeListingWords: () => Promise<boolean>;
   save: () => void;
   withdrawRename: () => void;
+  /** Takes a waiting website back: customers keep the approved one, or none (ST-121). */
+  withdrawWebsite: () => void;
   reloadLatest: () => void;
 };
 
@@ -105,6 +107,7 @@ export function useProfileForm(): ProfileForm {
     },
     save: () => send(changes, claimDraft.used),
     withdrawRename: () => send(withdrawal(business)),
+    withdrawWebsite: () => send({ website: business.websiteReview?.approved ?? "" }),
     reloadLatest: reload,
   };
 }
