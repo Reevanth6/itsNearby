@@ -12,7 +12,7 @@ Last updated: 2026-12-29
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 16 | 6 | 23 |
+| S3 minor | 14 | 8 | 23 |
 | S4 cosmetic | 12 | 1 | 5 |
 
 ## Lifecycle
@@ -60,8 +60,8 @@ NEW → TRIAGED → IN_PROGRESS → FIXED → VERIFIED → CLOSED
 | BUG-053 | A shop's screen is headed by the branch's name on Android and by the business's name on the web | S3 | NEW | ST-043, ST-042 | 02 (branch profile header) | 2026-12-27, Android, drawn by the test engine; web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | NEW | ST-080 | LEG-01, LEG-04 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | NEW | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | NEW | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | NEW | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-050 | A form's errors are plain text, and stay on screen after the field is put right | S3 | FIXED | ST-051, ST-052, ST-080 | NFR-11 (errors tied to fields), 02 §11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-050-form-errors` | web `e2e/form-errors.spec.ts` | |
+| BUG-049 | Seven forms have no layout: labels touch their boxes and nothing lines up; two run off a phone's screen | S3 | FIXED | ST-053, ST-051, ST-080, ST-091, ST-081 | 02 §1 (design system), NFR-11 | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-049-form-layout` | web `e2e/form-layout.spec.ts` | |
 | BUG-046 | The last day to reply or to appeal ends at the hour it began, though the page names the whole day | S3 | FIXED | ST-050, ST-053 | SM-02, PROV-03.2, UX U30, U36 | 2026-12-27, by reading (security review of ST-116's code, C-1) | `fix/claim-last-day` | `IntegrationTests/ClaimFollowUpApiTests.The_last_day_to_reply_is_the_claimants_to_its_end_in_India` and `The_last_day_to_appeal_…` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-018 | Every API test host stays in memory after its test: a full integration run's test process reaches about 18 GB | S3 | IN_PROGRESS | ST-001 | CS-40, CS-42 (test harness) | 2026-12-18, backend tests on st-082-alerts 9f76a1b (developer, during ST-082 slice 3) | fix/bug-018-test-hosts-not-released | `ApiTests/ApiHostReleaseTests`, `IntegrationTests/ApiHostReleaseTests` | |
@@ -341,7 +341,7 @@ Severity: S2        Status: VERIFIED → CLOSED 2026-12-28        Story: ST-005,
 
 ### BUG-049: Seven forms have no layout
 
-Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-080, ST-091, ST-081
+Severity: S3        Status: FIXED        Story: ST-053, ST-051, ST-080, ST-091, ST-081
 
 - **IDs violated:** 02 §1 (design system), NFR-11
 - **Role / client:** visitor, owner, staff / web at 1280 px and at 412 px
@@ -351,13 +351,20 @@ Severity: S3        Status: NEW        Story: ST-053, ST-051, ST-080, ST-091, ST
 - **Expected:** As the product form is (`w06-22`): the label above its box, a hint below, one width.
 - **Actual:** The label is on the box's line and touches it, so each box starts where its label ends and none line up;
   rows touch. At 412 px the complaint form's first box and the new name's reason are wider than the screen.
-- **Evidence:** `Docs/testing/workflows`: `w01-13`, `w01-14`, `w03-05` to `w03-08`, `w04-03`, `w04-10`, `w04-15`,
-  `w04-30`, `w08-10`, `w08-21` (phone)
+- **Evidence:** `Docs/testing/workflows`, as the pictures were before the fix: `w01-13`, `w01-14`, `w03-05` to `w03-08`,
+  `w04-03`, `w04-10`, `w04-15`, `w04-30`, `w08-10`, `w08-21` (phone)
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Cause:** a form laid itself out by its markup, and each of these had a shape the style sheet had no rule for: a bare
+  `label` and `input` beside each other. No test measured a form.
+- **Fix (2026-12-28):** one class, `.field`, for the label, the box, the hint and the problem. A grid column that
+  may be narrower than a select's longest option keeps the boxes on a phone's screen, also in the older staff forms.
+  The hours page's "Add service hours" and "Add emergency hours", which touched each other on a phone, have a row of
+  their own.
+- **Regression test:** `web/e2e/form-layout.spec.ts`; its first version failed 15 of 18 times on the old forms.
 
 ### BUG-050: A form's errors are plain text and stay after the field is put right
 
-Severity: S3        Status: NEW        Story: ST-051, ST-052, ST-080
+Severity: S3        Status: FIXED        Story: ST-051, ST-052, ST-080
 
 - **IDs violated:** NFR-11 (errors tied to their fields), 02 §11
 - **Steps:** 1. As an owner press "Add branch" on the empty form. 2. Fill in the name, the address and the pincode.
@@ -365,8 +372,20 @@ Severity: S3        Status: NEW        Story: ST-051, ST-052, ST-080
 - **Actual:** "Use 2 to 120 characters.", "Enter this." and "Enter a Bengaluru pincode…" are plain black text and stay
   under the filled-in boxes until the next press of the button. The same on the staff's Escalate ("Choose a reason."
   beside a chosen reason), the claim's decision, the complaint form and the report form.
-- **Evidence:** `w04-11`, `w04-13`, `w04-14`, `w03-23`, `w03-51`, `w01-14`, `w07-52`
+- **Evidence:** `Docs/testing/workflows`, as the pictures were before the fix: `w04-11`, `w04-13`, `w04-14`,
+  `w03-23`, `w03-51`, `w01-14`, `w07-52`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Cause:** each form kept the messages of its last press in a state of its own and drew them its own way. Nothing
+  asked again whether a field was still wrong, and only the product form had a style for an error.
+- **Fix (2026-12-29):** one message (`FieldError`), one field (`FormField`) and one rule for when a message goes
+  (`useFieldProblems`), on every form of the web that checks a field. A refused press says everything that is missing
+  at once, each thing under its box in the error colour, with the box's edge in it too; the focus goes to the first; a
+  message goes as soon as its field is right. Signing in says it at the number, the tick and the code, no longer under the
+  button; a closure's date is checked in the page's words, not in the browser's bubble. "Enter this." is now "Enter the
+  shop number, building and street." (a home's: "the house or flat number") or "Enter a phone number.", and "Choose the
+  locality." is "Type your area, then choose it from the list."
+- **Regression test:** `web/e2e/form-errors.spec.ts` (twelve forms, desktop, phone and 320 px, light and dark; its first
+  ten failed at both widths on the old forms), `field-problems.test.ts`, `use-focus-on-refusal.test.tsx`
 
 ### BUG-051: The "For business" page isn't built
 

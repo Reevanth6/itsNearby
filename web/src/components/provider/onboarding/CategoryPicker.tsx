@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { FieldError } from "@/components/FieldError";
 import { MAX_CATEGORY_QUERY_LENGTH } from "@/lib/api";
 import { tp } from "@/lib/copy-provider";
 import { useProviderLocale } from "../ProviderLocale";
@@ -63,7 +64,7 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
     onMore(isOn ? [...more, category] : more.filter((item) => item.id !== category.id));
 
   return (
-    <fieldset aria-describedby={`${id}-hint${error === null ? "" : ` ${id}-error`}`}>
+    <fieldset aria-describedby={`${id}-hint`}>
       <legend>{tp(locale, "wp.onb.basics.categories")}</legend>
       <p id={`${id}-hint`}>{tp(locale, "wp.onb.categoryHint")}</p>
       <p>
@@ -75,6 +76,7 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
           maxLength={MAX_CATEGORY_QUERY_LENGTH}
           // A missing main category is fixed by searching, so the refusal focuses the search (U51).
           aria-invalid={error !== null}
+          aria-describedby={error === null ? undefined : `${id}-error`}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             // Enter searches here instead of sending the whole step.
@@ -92,7 +94,7 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
         {tp(locale, "wp.onb.basics.more")}:{" "}
         {tp(locale, "wp.onb.basics.moreCount", { count: more.length, max: MAX_MORE_CATEGORIES })}
       </p>
-      {error !== null && <p id={`${id}-error`}>{error}</p>}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
       {/* U53: what each column's control means; each control's own name says it too. */}
       {rows.length > 0 && (
         <p aria-hidden="true" className="provider-category-columns">

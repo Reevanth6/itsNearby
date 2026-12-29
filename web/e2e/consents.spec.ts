@@ -133,7 +133,10 @@ test("axe finds nothing on the question, which fits 320 px", async ({ context })
   await page.goto(`${OVERVIEW}/branches/${BRANCH_ID}/hours`);
   await expect(sheet(page)).toBeVisible();
   await sheet(page).getByRole("button", { name: "Continue" }).click();
-  await expect(sheet(page).getByRole("alert")).toBeVisible();
+  const terms = sheet(page).getByRole("checkbox", { name: /Terms of Use/ });
+  await expect(terms).toBeFocused();
+  await expect(terms).toHaveAccessibleDescription(/^Accept the Terms of Use/);
+  await expect(sheet(page).getByText(/^Accept the Terms of Use/)).toBeVisible();
 
   expect(await pastTheWidth(page)).toEqual([]);
   for (const colorScheme of ["light", "dark"] as const) {

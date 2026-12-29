@@ -5,6 +5,7 @@ import type { CallGuard } from "@/lib/auth";
 import type { AreaInput, ServiceAreasAnswer } from "@/lib/branch-settings-api";
 import type { BranchChanges, BranchOutcome, ProviderBranch, ServiceArea } from "@/lib/branches-api";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
+import { fieldErrors } from "@/test/field-errors";
 import { aBranch, aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { BusinessContext } from "../useProviderBusiness";
@@ -73,14 +74,19 @@ vi.mock("@/lib/branch-settings-api", async (importOriginal) => ({
 }));
 vi.mock("@/lib/branch-preview-api", () => ({ readPreview: () => new Promise(() => {}) }));
 vi.mock("@/components/location/LocalitySearch", () => ({
-  // As the real one: its box is marked invalid with the form's error (c1's errorId).
-  LocalitySearch: (props: { onChoose: (choice: unknown) => void; errorId?: string }) => (
+  // As the real one: its box is marked invalid with what the form says is wrong (c1).
+  LocalitySearch: (props: { onChoose: (choice: unknown) => void; problem?: string }) => (
     <>
       <input
         aria-label="Search for a locality"
-        aria-invalid={props.errorId === undefined ? undefined : true}
-        aria-describedby={props.errorId}
+        aria-invalid={props.problem === undefined ? undefined : true}
+        aria-describedby={props.problem === undefined ? undefined : "locality-error"}
       />
+      {props.problem !== undefined && (
+        <span id="locality-error" className="field-error">
+          {props.problem}
+        </span>
+      )}
       <button
         type="button"
         onClick={() =>
@@ -260,6 +266,8 @@ describe("the service area", () => {
     type("Distance around your locality (km)", "");
     await click("Save", area());
     expect(distance()).toHaveAccessibleDescription(/Enter a distance from 2 to 25 km\./);
+    type("Distance around your locality (km)", "5");
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("refuses more than 30 localities under the list", async () => {

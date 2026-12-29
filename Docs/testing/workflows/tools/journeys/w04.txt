@@ -8,23 +8,23 @@ about: What each owner sees after staff decided. Ravi fills in the business: pro
 == Approved: the business
 w04-01-overview-approved | As Ravi, open "For businesses". | Verification: "Verified – we've confirmed you run this business." and "Customers can't find it yet – it has no shop location." | UX-34
 w04-02-claim-approved | Press "See your claim". | "Status: Approved – you're verified", and the four steps under "What happened". |
-w04-03-business-profile | Press "Go to your business", then "Business profile". | Name, description, website; categories (changed only through support); "Is your business open?" | UX-03, BUG-049, UX-43
+w04-03-business-profile | Press "Go to your business", then "Business profile". | Name, description, website; categories (changed only through support); "Is your business open?" | UX-43
 w04-04-branches-none | Press "Branches". | "No branches yet. Add your first branch so customers can find you." | UX-06
 
 == The first branch
-w04-10-branch-form | Press "Add branch". | Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at my shop now – use my location". | UX-03, BUG-049
-w04-11-branch-form-errors | Press "Add branch" with nothing filled in. | A message under each box that needs filling. | UX-04, BUG-050
+w04-10-branch-form | Press "Add branch". | Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at my shop now – use my location".
+w04-11-branch-form-errors | Press "Add branch" with nothing filled in. | A red message under each box that needs filling. |
 w04-12-branch-form-service | Choose "Service at the customer's place". | The address part changes: "Private – never shown to customers". |
-w04-13-branch-area | Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area". | Matching areas, each a button. The earlier messages are still there. | BUG-050
-w04-14-branch-located | Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location". | "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". | BUG-050
-w04-15-branch-page | Press "Add branch". | The branch's page: Name, Type, Location ("Waiting for our team to check this location"), Contacts, Before you publish, What customers will see, QR standee, Hide or archive. | UX-35, BUG-049
+w04-13-branch-area | Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area". | Matching areas, each a button. Only what is still missing has a message: the area and the pincode. |
+w04-14-branch-located | Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location". | "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left. |
+w04-15-branch-page | Press "Add branch". | The branch's page: Name, Type, Location ("Waiting for our team to check this location"), Contacts, Before you publish, What customers will see, QR standee, Hide or archive. | UX-35
 
 == Contacts and publishing too early
 w04-20-contacts-refused | Type `98450` as the phone number and press Save. | "Enter a 10-digit mobile number or a Bengaluru landline." |
 w04-21-publish-too-early | Type the whole number, choose it for WhatsApp, add an email, Save; then press "Publish branch". | "This branch can't be published yet: Your location is waiting for a check by our team." | UX-35
 
 == Hours
-w04-30-hours-empty | Press "Hours and holidays". | Each day with Closed, Set times, Open 24 hours; every day starts as Closed. Under it, holidays and special hours. | UX-36, BUG-049
+w04-30-hours-empty | Press "Hours and holidays". | Each day with Closed, Set times, Open 24 hours; every day starts as Closed. Under it, holidays and special hours. | UX-36
 w04-31-hours-filled | For Monday choose "Set times", 09:30 to 21:00; press "Copy Monday to all days"; set Sunday to Closed. | "Monday's hours copied to all days." with Undo. | UX-36
 w04-32-hours-saved | Press "Save Opening hours". Then add a holiday: 14 to 15 January, Closed, "Closed for Sankranti". | "Saved", and the holiday in the list with a Delete button. | UX-36
 
@@ -35,5 +35,5 @@ w04-42-claim-replied | Press Send. | "Status: Being reviewed". | UX-07
 
 == Refused: the appeal
 w04-50-claim-refused | As Imran, open the claim. | "Status: Not approved", why, "You can appeal until …" (30 days from the decision), the message from the team, "Send appeal". |
-w04-51-appeal-too-short | Write `Please check.` and press "Send appeal". | "Write at least 20 characters." | UX-04
+w04-51-appeal-too-short | Write `Please check.` and press "Send appeal". | "Write at least 20 characters." in red under the box. |
 w04-52-appeal-sent | Write the reason in full and press "Send appeal". | "Status: Appeal sent – being reviewed again". |

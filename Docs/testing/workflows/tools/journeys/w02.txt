@@ -7,10 +7,10 @@ about: An owner signs in for the first time, adds the business in three steps, u
 
 == Signing in
 w02-01-sign-in | Press "For businesses", then "Sign in to manage your business". | The sign-in page: mobile number, two ticks (Terms and Privacy; 18 or older), Send code. | UX-27
-w02-02-sign-in-empty | Press Send code with nothing filled in. | "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." under the button. | UX-04
-w02-03-sign-in-refused | Type `12345`, tick only the first box, press Send code. | The same message: no code is sent. | UX-04
+w02-02-sign-in-empty | Press Send code with nothing filled in. | Both at once, each in red at its place: "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9." under the number, "Accept the Terms of Use and the Privacy Notice to continue." under the first tick. |
+w02-03-sign-in-refused | Type `12345`, tick only the first box, press Send code. | The number's message is still there, the other has gone: no code is sent. |
 w02-04-code | Type the mobile number, tick both boxes, press Send code. | "We sent a code to +91XXXXXX0021", six boxes for the code, "Resend code in 30 s", "Change number". | UX-27
-w02-05-code-wrong | Type `000000` and press "Verify and sign in". | "Incorrect code. 4 attempts left." |
+w02-05-code-wrong | Type `000000` and press "Verify and sign in". | "Incorrect code. 4 attempts left." under the code. |
 w02-06-no-business | Type the right code (on a test stack: `GET /dev/otp-inbox`). | Signed in: "You don't run a business on PeekNear yet." and "Create or claim your business". | UX-33
 
 == Adding the business, in three steps

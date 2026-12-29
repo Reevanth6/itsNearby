@@ -159,6 +159,53 @@ a.action.primary,
   background: var(--bg);
   color: var(--fg);
   font: inherit;
+  font-weight: 400;
+}
+/* A field of a form (BUG-049): its name, its box and its hint, one under the other. Every box is as
+   wide as the others, and never wider than its form, however long a select's options are. */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-width: 34rem;
+  margin-block: 16px;
+}
+form > .field:first-child {
+  margin-top: 0;
+}
+.field > label {
+  font-weight: 600;
+}
+.field > p {
+  margin: 0;
+}
+.field > .muted {
+  font-size: 0.875rem;
+}
+/* What is wrong with a field (BUG-050): one look on every form, always in words, at the field. */
+.field-error {
+  display: block;
+  color: var(--error);
+  font-weight: 700;
+}
+fieldset > .field-error {
+  margin-block: 8px;
+}
+/* By the colour every box draws its edge in, so that no form's own rule for its boxes beats it. */
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea)[aria-invalid="true"] {
+  --edge: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.error-summary {
+  margin-block: 16px;
+  padding: 12px 16px;
+  border: 2px solid var(--error);
+  border-radius: 12px;
+}
+.error-summary > p {
+  margin: 0;
+  color: var(--error);
+  font-weight: 700;
 }
 ::placeholder {
   color: var(--muted);
@@ -564,6 +611,14 @@ header.top nav button.link {
 .signin p {
   margin: 0;
 }
+/* Nearer to its own field than to the next one. */
+.signin > .field-error {
+  margin-block-start: -8px;
+}
+/* Clear of the outline round the six boxes. */
+.signin > .code-boxes + .field-error {
+  margin-block-start: 0;
+}
 /* Six boxes behind one field: each letter is as wide as a box and its gap. The field is wider than
    the boxes by the caret's room, or the sixth digit would push the first out of its box. */
 .signin input.code-boxes {
@@ -585,6 +640,7 @@ header.top nav button.link {
 .signin input.code-boxes[aria-invalid="true"] {
   outline: 2px solid var(--error);
   outline-offset: 4px;
+  box-shadow: none;
 }
 .signin-page {
   max-width: 452px;
@@ -903,16 +959,6 @@ table.report td {
   max-width: 40rem;
   padding: 1rem;
   border: 2px solid currentColor;
-}
-.enforcement-form label {
-  display: grid;
-  /* A select is as wide as its longest option unless the column may be narrower. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  margin-block: 0.75rem;
-}
-.enforcement-form label :is(select, input, textarea) {
-  width: 100%;
 }
 .enforcement-open,
 .enforcement-form :is(select, input, textarea, button) {
@@ -1279,7 +1325,7 @@ table.report td {
 .filter-form .prices input {
   width: 100%;
 }
-.filter-form .prices .error {
+.filter-form .prices .field-error {
   flex-basis: 100%;
   margin: 0;
 }
@@ -1739,6 +1785,9 @@ main.provider:has(> .provider-steps) {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
+.staff main > button {
+  margin-bottom: 16px;
+}
 .staff main > :is(section, form) > h2:first-child {
   margin-top: 0;
 }
@@ -1778,7 +1827,19 @@ main.provider:has(> .provider-steps) {
   margin: 0 0 12px;
   overflow-wrap: anywhere;
 }
-.staff fieldset {
+.complaint-form {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.complaint-form h2 {
+  margin-top: 0;
+}
+/* A group's box. A group with a class has a look of its own. */
+:where(.staff, .complaint-form, .provider) fieldset:not([class]) {
   min-width: 0;
   margin: 0 0 16px;
   padding: 8px 16px;
@@ -1789,15 +1850,19 @@ main.provider:has(> .provider-steps) {
   width: 100%;
   max-width: 40rem;
 }
+.staff .field {
+  max-width: 40rem;
+}
 /* A field in a staff form: its name over its box; a choice in reach of a finger. */
 .staff
   main
   form:not(.case-filters, .report-range)
   label:has(> :is(select, textarea, input:not([type="checkbox"], [type="radio"]))) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   max-width: 40rem;
-  margin-block: 12px;
+  margin-block: 16px;
   font-weight: 600;
 }
 .staff label:has(> input:is([type="checkbox"], [type="radio"])) {
@@ -1895,6 +1960,38 @@ main.provider:has(> .provider-steps) {
   display: grid;
   gap: 4px;
 }
+.provider .locality-search {
+  display: grid;
+  gap: 4px;
+  max-width: 34rem;
+}
+.provider .locality-search > label {
+  font-weight: 600;
+}
+.provider .locality-search > p {
+  margin: 0;
+}
+.provider .locality-search .choices {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.provider .locality-search .choices button {
+  width: 100%;
+  text-align: start;
+}
+/* The ways to say where the shop is: apart from the boxes above, whose hints stand under them. */
+.shop-location {
+  margin-top: 24px;
+}
+.shop-location > p:first-child {
+  margin-bottom: 4px;
+}
+.provider .shop-location > button {
+  margin: 4px 8px 4px 0;
+}
 .provider p > label[for] {
   font-weight: 600;
 }
@@ -1915,6 +2012,12 @@ main.provider:has(> .provider-steps) {
 }
 .provider button + button {
   margin-inline-start: 8px;
+}
+.provider div + fieldset:not([class]) {
+  margin-top: 16px;
+}
+.provider form > label + button {
+  margin-top: 8px;
 }
 
 /* The overview: the day's work, and beside it what stands (SCR-WP-01). */
@@ -2116,6 +2219,12 @@ main.provider:has(> .provider-steps) {
   margin: 12px 0 0;
   padding: 0;
   border: 0;
+}
+.hours-day + button {
+  margin-top: 12px;
+}
+.hours-kinds:not(:empty) {
+  margin-bottom: 16px;
 }
 .hours-day legend {
   width: 100%;
@@ -2609,14 +2718,8 @@ html:lang(kn) {
 }
 
 .offer-hint,
-.offer-problem,
 .offer-counter {
   display: block;
-}
-
-.offer-problem {
-  color: var(--error);
-  font-weight: 700;
 }
 
 .offer-picker-rows {

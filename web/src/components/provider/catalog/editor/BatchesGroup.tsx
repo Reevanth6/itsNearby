@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FieldError } from "@/components/FieldError";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { dayName } from "@/lib/hours-text";
 import { Group, idsOf, SelectField, TextField, type FieldFrame } from "./fields";
@@ -160,11 +161,7 @@ function Days({ index, batch, parts, change }: Omit<BatchProps, "remove">) {
           {dayName(locale, isoDayOf(day))}
         </label>
       ))}
-      {problem !== null && (
-        <span id={`${id}-error`} className="offer-problem">
-          {problem}
-        </span>
-      )}
+      <FieldError id={`${id}-error`}>{problem}</FieldError>
     </fieldset>
   );
 }
@@ -189,11 +186,7 @@ function Time(props: { frame: FieldFrame; value: string; onChange: (value: strin
         )}
         onChange={(event) => props.onChange(event.target.value)}
       />
-      {frame.problem !== null && (
-        <span id={`${frame.id}-error`} className="offer-problem">
-          {frame.problem}
-        </span>
-      )}
+      <FieldError id={`${frame.id}-error`}>{frame.problem}</FieldError>
     </p>
   );
 }

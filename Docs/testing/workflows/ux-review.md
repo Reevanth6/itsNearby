@@ -16,7 +16,7 @@ be better. The step names (`w04-10`) are the pictures in the [journey pages](REA
 1. **The Android app can't open a shop or a product, and shows boxes where its icons should be** (UX-01,
    UX-02). Both passed the app's tests. **Fixed on 28 December 2026.**
 2. **Seven web forms have no layout** (UX-03): labels touch their boxes, edges don't line up, and two run off
-   a phone's screen. The public complaint form is one of them. The product form shows how they should look.
+   a phone's screen. The public complaint form is one of them. **Fixed on 28 December 2026.**
 3. **An owner or a staff member can't sign out**, and nothing says who is signed in (UX-05). **Fixed on 28
    December 2026.**
 4. **The search results tell almost every customer "few matches nearby"** (UX-18), and a closed shop can say
@@ -104,7 +104,7 @@ explains. `a01-28`: a two-line button label that touches the button's edges.
 | Freshness | Confirmed now | Confirmed just now |
 | A shop's title | The business | The branch |
 | The sign-in code | Six boxes | One box |
-| An error | Under the button, far from the field | At the field, in red (better) |
+| An error | At the field, in red, since 29 December 2026 (BUG-050); it was under the button | At the field, in red |
 | How long a status lasts | Behind "For how long" | Shown (better) |
 | Nothing found | A link to the categories | "Change area" and "Browse categories" (better) |
 
@@ -113,7 +113,7 @@ Choose one of each and use it on both.
 ## The whole web
 
 <a id="ux-03"></a>
-### UX-03 · Major · Seven forms have no layout · BUG-049
+### UX-03 · Major · Seven forms have no layout · BUG-049 · fixed on 28 December 2026
 
 The label sits on the same line as its box and touches it, so every box starts where its label happens to end
 and no two line up; rows touch each other.
@@ -128,7 +128,7 @@ and no two line up; rows touch each other.
 for all of them.
 
 <a id="ux-04"></a>
-### UX-04 · Major · Errors are easy to miss, and stay when they are put right · BUG-050
+### UX-04 · Major · Errors are easy to miss, and stay when they are put right · BUG-050 · fixed on 29 December 2026
 
 - An error is plain black text, the same as a hint: `w01-14`, `w04-11`, `w04-51`, `w07-52`, `w03-23`.
 - It stays after the field is filled in: "Use 2 to 120 characters." under a full name (`w04-13`, `w04-14`),
@@ -205,7 +205,7 @@ legal pages give `grievance@itsnearby.example` (`w01-12`), already a launch bloc
 <a id="ux-13"></a>
 ### UX-13 · Minor · The home page says little
 
-`w01-01`, `w07-01`. On a desktop half the first screen is empty, and nothing says what StepNear is or why to
+`w01-01`, `w07-01`. On a desktop half the first screen is empty, and nothing says what PeekNear is or why to
 trust it (free, verified shops, prices the shop confirmed). No footer. On a phone the search box's hint is
 cut: "Search a product, service or shor". **Better:** a shorter hint; three lines of "how it works"; a footer.
 
@@ -532,7 +532,7 @@ under it says "JP Nagar…: Published" with a Suspend button.
   under 18 kindly.
 - **Privacy on the screen**: a plumber's and a women's PG's address never shows; "Serves your area", "Call
   for the address"; the owner reads "Private – never shown to customers" (`w06-70`, `w06-91`, `w07-32`).
-- **Honest answers**: "StepNear doesn't list single houses or rooms" (`w07-12`); "Near Jayanagar, from your
+- **Honest answers**: "PeekNear doesn't list single houses or rooms" (`w07-12`); "Near Jayanagar, from your
   search" with a way out (`w07-13`); "This business already has a verified owner" (`w11-10`).
 - **The owner's answer to a report** (`w09-30`) and **the week's hours** (`w04-31`).
 - **The product form's errors** (`w06-23`) and its "Customers will see: ₹2,499, MRP ₹2,890" (`w06-24`).
@@ -543,8 +543,8 @@ under it says "JP Nagar…: Published" with a Suspend button.
 
 1. BUG-047 and BUG-048, then take the Android pictures again without the two corrections. **Done on 28 December
    2026.**
-2. One field and one way of showing errors for every form (UX-03, UX-04), and an account menu for owners and
-   staff (UX-05, **done on 28 December 2026**).
+2. One field (UX-03) and an account menu for owners and staff (UX-05), **both done on 28 December 2026**; and
+   one way of showing errors for every form (UX-04).
 3. The first week of an owner: a checklist on the overview, the right main buttons, the branch page in tabs
    (UX-34, UX-06, UX-35), and the right words for a PG, a service and a rental (UX-40).
 4. The customer's trust: "few matches nearby" (UX-18), closed and available (UX-22), the footer with the

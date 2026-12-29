@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/lib/auth";
 import type { ClaimsOutcome, DuplicateCandidate } from "@/lib/claims-api";
+import { fieldErrors } from "@/test/field-errors";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { FindStep, nationalPhone, type FindForm } from "./FindStep";
 
@@ -113,6 +114,8 @@ describe("FindStep", () => {
     expect(nameBox()).toHaveAccessibleDescription(
       "As it is written on your shop's board. Use at least 2 characters.",
     );
+    await fill("Meera");
+    expect(fieldErrors()).toEqual([]);
   });
 
   it("says a name over 120 characters is too long", async () => {
