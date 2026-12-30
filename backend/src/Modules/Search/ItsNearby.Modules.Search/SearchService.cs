@@ -37,8 +37,8 @@ internal sealed class SearchService(
             new(words, SearchPlanner.PlanOf(words, query, origin, vocabulary, now));
         // A later page is of what the first one searched for: it never looks again (DEC-110).
         var secondLooks = cursor is null && typed is not null
-            ? reader.SecondReadingsOf(typed, vocabulary, query.QueryPlace).Select(LookFor)
-            : [];
+            ? SecondLooksOf(typed, vocabulary, query.QueryPlace, LookFor)
+            : SecondLooks.None;
         var firstLook = LookFor(typed);
         if (await candidates.FindAsync(firstLook.Plan, cursor?.RadiusKm ?? FixedRadiusOf(query), secondLooks, ct)
             is not { } ring)
@@ -90,6 +90,19 @@ internal sealed class SearchService(
             ? reader.ReadAgain(typed, text, vocabulary, query.QueryPlace)
             : typed;
     }
+
+    private SecondLooks SecondLooksOf(QueryInterpretation typed, QueryVocabulary vocabulary, QueryPlaceChoice? place,
+        Func<QueryInterpretation, SearchLook> lookFor) =>
+        new(reader.SecondReadingsOf(typed, vocabulary, place).Select(lookFor))
+        {
+            OfListedWords = typed.ListedWordsQuestion is not { } question
+                ? null
+                : new ListedWordsLook(question.AskedWords, listedWords =>
+                    question.TextWith(listedWords) is { } text
+                    && reader.SecondReadingOf(typed, text, vocabulary, place) is { } again
+                        ? lookFor(again)
+                        : null)
+        };
 
     /// <summary>
     /// The page's branch details from the Provider module, then its offers' price details (ST-060 design §13.6), then
