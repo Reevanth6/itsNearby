@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 6 | 0 | 21 |
+| S4 cosmetic | 5 | 1 | 21 |
 
 ## Lifecycle
 
@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | NEW | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | | | |
+| BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
@@ -155,7 +155,7 @@ Verification: <date, client, result>
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
 
-Severity: S4        Status: NEW        Story: ST-053, ST-097
+Severity: S4        Status: FIXED        Story: ST-053, ST-097
 
 - **IDs violated:** SCR-WP-05 (the preview shows what customers will see)
 - **Role / language / client:** owner / en / web, 1280 and 412 px
@@ -163,6 +163,8 @@ Severity: S4        Status: NEW        Story: ST-053, ST-097
 - **Expected:** As on the customer's page: a phone shows today and opens the week on a tap; a wide window shows the week and no button.
 - **Actual:** Every day shows at both widths, and the button only changes its own words to "Show less".
 - **Cause:** the week is folded by `profile.css`, for what stands in `.profile`. The preview draws the same hours without either.
+- **Fix:** the preview has the shop page's style. The hours fold as there, and open or closed stands in its coloured box; on a wide window the
+  preview is at most 640 px wide, so a day and its hours read as one line.
 - **Found:** 2026-12-30, while verifying BUG-058
 
 ### BUG-087: Rooms, services and items for rent can be filtered by stock

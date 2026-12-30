@@ -49,6 +49,7 @@ export async function signedInBrowser(context: BrowserContext) {
       status: 200,
       body: { items: ["J P Nagar", "J C Road", "J J R Nagar"].map(anArea) },
     }));
+  return api;
 }
 
 /** The longest kind of address, with nowhere to break: it must not widen a small screen. */
