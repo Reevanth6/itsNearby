@@ -13,7 +13,7 @@ await part(1, ravi, async () => {
   await ravi.getByRole("heading", { name: "Overview" }).waitFor();
   business = new URL(ravi.url()).pathname;
   await take("01-overview-approved", "Approved: verified, but customers can't find the business without a branch");
-  await ravi.getByRole("link", { name: "See your claim" }).click();
+  await ravi.getByRole("link", { name: "Message from our team" }).click();
   await ravi.getByRole("heading", { name: /Your claim/ }).waitFor();
   await take("02-claim-approved", "The claim after approval, with the reviewer's note", { maxScreens: 3 });
   await note(ravi, "w04-claim-approved");

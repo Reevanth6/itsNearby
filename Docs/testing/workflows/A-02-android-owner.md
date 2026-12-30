@@ -32,7 +32,7 @@ The business side of the Android app: Today, the live status, hours and holidays
 ### Step 3
 
 - **Do:** Press "Switch to business mode".
-- **See:** Today: verification, the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention".
+- **See:** Today: verification with "Message from our team", the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention".
 - **Picture:** `a02-03-today`
 - **Known problems:** [UX-57](ux-review.md#ux-57)
 

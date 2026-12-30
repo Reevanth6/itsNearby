@@ -23,9 +23,12 @@ final class NotSubmitted extends Verification {
 /// Sent and waiting on the team; [claimId] is the caller's open claim, which they can open to
 /// follow or withdraw (AC-m3.4), or null when the business is pending without one.
 final class BeingChecked extends Verification {
-  const BeingChecked([this.claimId]);
+  const BeingChecked({this.claimId, this.hasMessage = false});
 
   final String? claimId;
+
+  /// Our team wrote something with an upheld appeal, and the claim's screen has it (BUG-045).
+  final bool hasMessage;
 }
 
 /// The caller's claim waits on their answer: "Reply" (SM-02 INFO_REQUESTED).
@@ -43,7 +46,10 @@ final class NotApproved extends Verification {
 }
 
 final class Verified extends Verification {
-  const Verified();
+  const Verified({this.messageClaimId});
+
+  /// The caller's approved claim, when our team wrote something with the approval (BUG-045).
+  final String? messageClaimId;
 }
 
 final class Revoked extends Verification {
@@ -76,13 +82,15 @@ Verification verificationOf(MyBusiness business, ClaimSummary? claim) {
       case 'REJECTED':
         return NotApproved(claim!.id);
       case final claimStatus when _openClaimStatuses.contains(claimStatus):
-        return BeingChecked(claim!.id);
+        return BeingChecked(claimId: claim!.id, hasMessage: claim.hasMessage);
     }
   }
   return switch (status) {
     'UNVERIFIED' => const NotSubmitted(),
     'PENDING' => const BeingChecked(),
-    'VERIFIED' => const Verified(),
+    'VERIFIED' => Verified(
+      messageClaimId: claim?.status == 'APPROVED' && claim!.hasMessage ? claim.id : null,
+    ),
     // A rejected claim of the caller's was taken above; this one was someone else's.
     'REJECTED' => const NotApproved(null),
     'REVOKED' => const Revoked(),

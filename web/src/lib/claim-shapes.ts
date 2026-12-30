@@ -16,6 +16,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTextOrNull = (value: unknown): boolean => value === null || isText(value);
+/** A flag that the previous API doesn't send. */
+const isFlagOrMissing = (value: unknown): boolean =>
+  value === undefined || typeof value === "boolean";
 const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
 const isListOf = (value: unknown, isItem: (item: unknown) => boolean): boolean =>
   Array.isArray(value) && value.every(isItem);
@@ -69,7 +72,8 @@ function isSummary(value: unknown): value is ClaimSummary {
     isObject(value) &&
     hasTexts(value, ["id", "status", "claimType", "createdAt"]) &&
     isTarget(value.target) &&
-    (value.appealable === undefined || typeof value.appealable === "boolean")
+    isFlagOrMissing(value.appealable) &&
+    isFlagOrMissing(value.hasMessage)
   );
 }
 
