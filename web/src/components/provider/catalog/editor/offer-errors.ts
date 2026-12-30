@@ -1,8 +1,8 @@
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { AttributeDefinition, OfferCategory } from "@/lib/offer-category";
 import { isRentalCategory, MAX_SHORTEST_RENTAL, RENTAL_TERMS } from "@/lib/rental";
-import { isStayCategory } from "@/lib/stay";
 import { isolated } from "../catalog-text";
 import { MAX_BATCHES, MAX_NOTE_LENGTH } from "./offer-batches";
 import { MAX_ATTRIBUTE_TEXT, TEXT_RULES, type Problem } from "./offer-checks";
@@ -17,6 +17,8 @@ export const MAX_ATTRIBUTE_KEYS = 30;
 export type ErrorContext = {
   /** null before a category is chosen: no detail is named then. */
   category: OfferCategory | null;
+  /** Whose words the form speaks (DEC-112). */
+  words: BusinessKind;
   locale: Locale;
   /** The last day "valid until" takes, as the page shows dates (D-E2-8). */
   lastDayText: string;
@@ -35,7 +37,7 @@ const OUTDATED = new Set(["only_one", "identity_attribute", "not_identity_attrib
 export function wordsOf(problem: Problem, context: ErrorContext): string {
   const { locale } = context;
   const key = keyOf(problem, context);
-  if (typeof key === "string") return tp(locale, key);
+  if (typeof key === "string") return tpAs(locale, context.words, key);
   return tp(locale, key.key, key.values);
 }
 
@@ -58,9 +60,7 @@ function keyOf({ field, code }: Problem, context: ErrorContext): Words {
       if (field === "sku") return "wp.offer.err.conflict.sku";
       // Only edit draws a conflict at the brand: its 409 on `catalogItemId` (E3-UX6 d).
       if (field === "newItem.brand") return "wp.offer.err.conflict.catalogItemIdEdit";
-      if (field !== "catalogItemId") return FALLBACK;
-      // ST-114: its name alone tells one room from another, as its form draws nothing else.
-      return isRoom(context.category) ? "wp.stay.sameName" : "wp.offer.err.conflict.catalogItemId";
+      return field === "catalogItemId" ? "wp.offer.err.conflict.catalogItemId" : FALLBACK;
     case "owner_required":
       return "wp.catalog.check.owner_required";
     case "required_for_price_type":
@@ -77,7 +77,6 @@ const FALLBACK = "wp.offer.err.fallback";
 
 const isRental = (category: OfferCategory | null) =>
   category !== null && isRentalCategory(category);
-const isRoom = (category: OfferCategory | null) => category !== null && isStayCategory(category);
 
 /** A key of `wp.offer.err.<code>` that is a code's own sentence, not a variant's. */
 function isOwnCode(key: string): key is ProviderCopyKey {
@@ -207,6 +206,21 @@ export function refusalOf(code: string): Refusal {
   return Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] as Refusal) : FALLBACK_REFUSAL;
 }
 
+/** What the branch or the business has too much of, not what the form's category takes. */
+const LIMITS: ReadonlySet<ProviderCopyKey> = new Set([
+  "wp.offer.refused.offerLimit",
+  "wp.offer.refused.itemLimit",
+]);
+
+/** A refusal in the words of the form's category, a limit in the business's own (DEC-112). */
+export function refusalWords(
+  locale: Locale,
+  { key }: Refusal,
+  kinds: { form: BusinessKind; business: BusinessKind },
+): string {
+  return tpAs(locale, LIMITS.has(key) ? kinds.business : kinds.form, key);
+}
+
 /** A fixed field's input id: "offer-newItem-name" for "newItem.name". */
 export const fieldIdOf = (field: string) => `offer-${field.replaceAll(".", "-")}`;
 
@@ -242,12 +256,19 @@ const BATCH_INPUT = /^batches\[(\d+)\]\.(days|startTime|endTime|ageGroup|level|n
 /**
  * The id of the input a field's problem is drawn under, so the summary can focus it by script; null
  * for a field the page draws nothing for. An attribute's input is id'd by its index, never by its
- * key (S-90): the key is the Taxonomy's text, not the page's.
+ * key (S-90): the key is the Taxonomy's text, not the page's. A room or a service listed already
+ * is one of the same name (ST-114, DEC-112), as its form asks for nothing else. The edit page never
+ * asks for that field: it draws a listed one at the brand (`edit-fields.ts`), the box it has then.
  */
-export function inputIdOf(field: string, category: OfferCategory | null): string | null {
+export function inputIdOf(
+  field: string,
+  category: OfferCategory | null,
+  words: BusinessKind,
+): string | null {
   const fixed = FIELD_IDS.get(field);
   if (fixed !== undefined) return fixed;
-  if (field === "catalogItemId" && isRoom(category)) return fieldIdOf("newItem.name");
+  if (field === "catalogItemId" && (words === "stay" || words === "service"))
+    return fieldIdOf("newItem.name");
   const batch = BATCH_INPUT.exec(field);
   if (batch !== null) return batchInputId(Number(batch[1]), batch[2] as string);
   const key = ATTRIBUTE.exec(field)?.[1];

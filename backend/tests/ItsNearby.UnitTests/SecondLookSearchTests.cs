@@ -14,6 +14,7 @@ namespace ItsNearby.UnitTests;
 public sealed class SecondLookSearchTests
 {
     private readonly FakeDocumentStore store = new();
+    private SearchVocabulary vocabulary = TestVocabulary.Source;
 
     [Fact]
     public async Task A_misspelt_word_is_answered_with_what_it_misspells_and_the_answer_says_so()
@@ -100,6 +101,53 @@ public sealed class SecondLookSearchTests
     }
 
     [Fact]
+    public async Task Words_only_the_listings_know_are_searched_and_paged_without_the_others() // BUG-084
+    {
+        store.OfferedWords.UnionWith(["toor", "dal"]);
+        store.SecondLookDocuments["toor dal"] = [.. Enumerable.Range(1, 3).Select(km => Offer(distanceKm: km))];
+        var search = Near("toor dal urgent") with { Limit = 2 };
+
+        var first = await PageAsync(search);
+        store.Documents = store.SecondLookDocuments["toor dal"];
+        var second = await PageAsync(search with { Cursor = first.NextCursor });
+
+        Assert.Equal((2, 1), (first.Results.Count, second.Results.Count));
+        Assert.Equal(("toor dal urgent", "toor dal"), (first.Query.Normalized, first.Query.SearchedFor));
+        Assert.Equal("toor dal", second.Query.SearchedFor);
+        Assert.Equal(["toor dal urgent"], store.AskedWords); // the second page asks nothing
+    }
+
+    [Fact]
+    public async Task Words_that_are_sold_but_not_here_have_nothing_else_to_search_for()
+    {
+        store.OfferedWords.UnionWith(["toor", "dal"]);
+
+        var page = await PageAsync(Near("toor dal"));
+
+        Assert.Empty(page.Results);
+        Assert.Null(page.Query.SearchedFor);
+        Assert.Empty(store.SecondLookPlans);
+    }
+
+    [Fact]
+    public async Task Words_that_name_a_place_once_another_is_left_out_are_another_search()
+    {
+        const string typed = "zubaida urgentlywanted mandira bestestbargain kolluru";
+        vocabulary = vocabulary with
+        {
+            Localities = [.. vocabulary.Localities, new VocabularyLocality(Guid.CreateVersion7(), "Zubaida Mandira Kolluru", null,
+                [], 12.9, 77.6, true, 0)]
+        };
+        store.OfferedWords.UnionWith(["zubaida", "mandira", "kolluru"]);
+
+        var page = await PageAsync(Near(typed));
+
+        Assert.Equal([typed], store.AskedWords);
+        Assert.Null(page.Query.SearchedFor);
+        Assert.Empty(store.SecondLookPlans);
+    }
+
+    [Fact]
     public async Task A_browse_that_finds_nothing_has_no_words_to_change()
     {
         var page = await PageAsync(Near("") with { Filters = new SearchFilters { CategoryId = TestVocabulary.Fans } });
@@ -159,14 +207,14 @@ public sealed class SecondLookSearchTests
             new SearchResults(options, new TestFlags()), log, clock, new TestBranchCards(), new TestOfferCardPrices(),
             new TestRentalCards(), new TestSeriousReports());
         var service = new SearchService(
-            new QueryVocabularyCache(new FixedVocabularySource(), NullLogger<QueryVocabularyCache>.Instance),
+            new QueryVocabularyCache(new FixedVocabularySource(vocabulary), NullLogger<QueryVocabularyCache>.Instance),
             new QueryReader(new SearchQueryOptions(), metrics, NullLogger<QueryReader>.Instance),
             new CandidateFinder(store, options, metrics, NullLogger<CandidateFinder>.Instance), collaborators);
         return (await service.SearchAsync(query, Task.FromResult<Guid?>(null), CancellationToken.None)).Result!;
     }
 
-    private sealed class FixedVocabularySource : ISearchVocabularySource
+    private sealed class FixedVocabularySource(SearchVocabulary vocabulary) : ISearchVocabularySource
     {
-        public Task<SearchVocabulary> GetAsync(CancellationToken ct) => Task.FromResult(TestVocabulary.Source);
+        public Task<SearchVocabulary> GetAsync(CancellationToken ct) => Task.FromResult(vocabulary);
     }
 }

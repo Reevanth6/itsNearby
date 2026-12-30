@@ -8,7 +8,7 @@ about: What the people on the other side of a staff decision see; the owner's an
 == A suspended business
 w09-01-suspended-overview | As Imran, open "For businesses". | "PeekNear has suspended this business. Customers can't see it. Contact support." | UX-42
 w09-02-suspended-branch | Open the branch. | The same notice; the page can be read, and nothing can be changed. | UX-42
-w09-03-suspended-catalog | Press "Products and services". | The list, without its buttons. | UX-42
+w09-03-suspended-catalog | Press "Items for rent". | The list, without its buttons. | UX-42
 w09-10-search-after-suspension | As a guest, search for `scooter on rent`. | "No business in “Self-drive rentals” nearby yet." | UX-21
 w09-11-suspended-shop-page | Open the shop's own address. | Taken 90 seconds after the suspension, the picture still shows the shop: a guest's page is kept for up to 5 minutes (DEC-041). After that it says "This listing is no longer available". | UX-30
 

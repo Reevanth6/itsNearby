@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { OfferOutcome, ProviderOffer, Written } from "@/lib/offers-api";
 import type { ProviderBusiness } from "@/lib/provider-api";
+import type { BusinessWords } from "../../business-words";
 import { useProviderLocale } from "../../ProviderLocale";
 import { anOffer } from "../catalog-fixtures";
 import { frame } from "../catalog-test-kit";
@@ -49,11 +50,12 @@ function Seeded({ before }: { before: (store: OfferNoticeStore) => void }) {
 
 /**
  * The route as the app renders it, inside the shell's notice store for "user-1"; `before` seeds
- * the store as the list would (e3b: "Change price", "Renew").
+ * the store as the list would (e3b: "Change price", "Renew"); `words` are the business's.
  */
 export async function renderEdit(
   business: ProviderBusiness,
   before?: (store: OfferNoticeStore) => void,
+  words?: BusinessWords,
 ) {
   const { default: Route } = await import(`${CATALOG_ROUTE}/[offerId]/page`);
   const tree = () =>
@@ -64,6 +66,7 @@ export async function renderEdit(
         {before !== undefined && <Seeded before={before} />}
         <Route />
       </OfferNoticeProvider>,
+      words,
     );
   const drawn = await act(async () => render(tree()));
   return {

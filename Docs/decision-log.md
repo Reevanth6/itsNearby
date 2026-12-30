@@ -2,6 +2,23 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-112 The owner's pages speak in each business's own words   (2026-12-30)
+Status: APPROVED (by owner, 2026-12-30: "Yes to all")
+Question: The owner's pages speak of shops, products and stock to a plumber, a scooter rental and a PG (BUG-054). Which words does each get?
+Decision:
+1. **The list of what a business sells, and the Today page, go by everything the business does,** as the QR standee does (DEC-083 item 7):
+   "Services" when all of it is services, "Items for rent" when all of it is rentals, "Rooms" when all of it is places to stay. Rooms and
+   bikes together are items for rent. Any other business keeps "Products and services".
+2. **The add and edit forms go by the category chosen in them.**
+3. **The branch page says one thing that is true of every business** ("I'm at this branch now", "Shop or door number"). A branch that shows
+   only its area is told when customers call, not when they come. A PG's branch says what customers see of its address.
+4. **The service form has no Brand and Model boxes.** One saved before can still be corrected.
+5. **A PG's QR page prints "Scan for rooms and rent"** in place of "Scan for rental prices" (DEC-085).
+6. A PG that keeps its address back isn't told to put the page at its gate: that would tie the listing to the address.
+Rationale / citations: DEC-077 and DEC-091 (a PG is a listing of its own kind), LOC-05. Every word: `Docs/design/BUG-054-owner-words.md`.
+Affects: SCR-WP-01, 05, 06, 09, 10; SCR-MP-01; ADR-13's labels; ST-098's page; the Kannada words (ST-106).
+Revisit when: owners in the pilot don't know a word, or a new kind of category opens (ST-064).
+
 ## DEC-111 Who can join is said with the reason, on the "For businesses" page and in the form   (2026-12-30)
 Status: APPROVED (by owner, 2026-12-30: "I agree with 2nd point", then "Words are right")
 Question: The page said that clinics can't join, while eye clinics and vets can (BUG-081). What does it say, and what does the form say to
@@ -34,6 +51,8 @@ Decision:
 3. **Three shops are enough** to stop looking further away, as three offers are for a thing. Ten of both kinds are too.
 4. **A search that finds nothing at all tries other words:** first with misspelt words corrected and the shop word left out of a name, then
    without the words the catalog doesn't know ("best", "cheapest"). A word it knows is never left out: "dog food" never becomes "food".
+   Added for BUG-084 (2026-12-30, developer; the owner to confirm with the PR): when it knows none of the words, those that no offer is
+   named with are left out instead, so "toor dal urgent" finds toor dal.
 5. **The page says so:** *Nothing found for “carpentar”. Showing results for “carpenter”.* So nothing is applied silently (SRCH-03.2).
 6. **The report of searches that found nothing still counts the typed words.**
 Rationale / citations: SRCH-01, SRCH-02, SRCH-03.2, SRCH-05; 01 §3.2 to 3.4; NFR-05; D002, RENT-10. The relevance corpus graded the shop first

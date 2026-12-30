@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import type { CategoryFacts } from "@/lib/catalog-categories";
 import type { OfferOutcome, OfferPage, ProviderOffer, Written } from "@/lib/offers-api";
 import type { ProviderBusiness } from "@/lib/provider-api";
+import { BusinessWordsContext, GENERAL_WORDS, type BusinessWords } from "../business-words";
 import { aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { BusinessContext } from "../useProviderBusiness";
@@ -22,12 +23,17 @@ export const aDraftCreator = () =>
     managementStatus: "UNMANAGED",
   });
 
-export const frame = (business: ProviderBusiness, children: React.ReactNode) => (
+/** `words`: whose words the shell found the business speaks (DEC-112). */
+export const frame = (
+  business: ProviderBusiness,
+  children: React.ReactNode,
+  words: BusinessWords = GENERAL_WORDS,
+) => (
   <ProviderLocaleProvider>
     <BusinessContext.Provider
       value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
     >
-      {children}
+      <BusinessWordsContext.Provider value={words}>{children}</BusinessWordsContext.Provider>
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
 );
@@ -47,13 +53,18 @@ export const foundOffer = (offer: ProviderOffer): OfferOutcome<ProviderOffer> =>
   value: offer,
 });
 
-export const fans: CategoryFacts = { status: "found", name: "Fans", takesOffers: true };
+export const fans: CategoryFacts = {
+  status: "found",
+  name: "Fans",
+  takesOffers: true,
+  kind: "general",
+};
 
 /** The route as the app renders it: the branch id comes from the URL. */
-export async function renderRoute(business: ProviderBusiness) {
+export async function renderRoute(business: ProviderBusiness, words?: BusinessWords) {
   const { default: Route } =
     await import("@/app/(console)/provider/b/[businessId]/branches/[branchId]/catalog/page");
-  return act(async () => render(frame(business, <Route />)));
+  return act(async () => render(frame(business, <Route />, words)));
 }
 
 /** The table's row for an offer, by its title. */

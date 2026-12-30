@@ -725,7 +725,7 @@
   "@mpTodayAttentionLocationWaiting": {"description":"Web: wp.overview.attention.locationWaiting.","placeholders":{"branch":{"type":"String"}}},
   "mpTodayAttentionNoHours": "{branch}: add opening hours",
   "@mpTodayAttentionNoHours": {"description":"Web: wp.overview.attention.noHours.","placeholders":{"branch":{"type":"String"}}},
-  "mpTodayAttentionConfirmLocation": "{branch}: confirm your shop location. Tap once when you're at the shop, so distances are exact",
+  "mpTodayAttentionConfirmLocation": "{branch}: confirm its location. Tap once when you're there, so distances are exact",
   "@mpTodayAttentionConfirmLocation": {"description":"Web: wp.overview.attention.confirmLocation. Opens the location part of the branch's web page.","placeholders":{"branch":{"type":"String"}}},
   "mpTodayAttentionClaimInfo": "{business}: our team needs more information for your claim",
   "@mpTodayAttentionClaimInfo": {"description":"A claim of the caller's is INFO_REQUESTED.","placeholders":{"business":{"type":"String"}}},

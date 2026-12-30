@@ -48,25 +48,25 @@ w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks
 w06-70-service-branch-form | As Meena, add a branch: "Service at the customer's place", her home address, area, pincode. | "Private – never shown to customers." |
 w06-71-service-branch-page | Press "Add branch". | "Your address" (private), "Areas you serve", Contacts, and what is missing before publishing. |
 w06-72-service-areas-saved | Under "Areas you serve" type `8` and Save; add the phone number and Save. | "About 8 km around Jayanagar 9th Block". |
-w06-73-service-published | Press "Publish branch". | Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address. | UX-40, BUG-054
-w06-74-service-form | Press "Products and services", add one in "Plumbing". | The form for a service: no stock. | UX-40, BUG-054
+w06-73-service-published | Press "Publish branch". | Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address. |
+w06-74-service-form | Press "Services", then "Add your first service", and choose "Plumbing". | "Add a service": no brand or model, and no stock. |
 w06-75-service-filled | "Starting price" ₹300 per `visit`; a description; the name. | "Customers will see: Starting at ₹300 / visit". |
-w06-76-service-list | Press "Save and publish". | The service in the list. | UX-39
+w06-76-service-list | Press "Save and publish". | The service in the list "Services". | UX-39
 w06-77-emergency-hours | Open the branch's "Hours and holidays", press "Add emergency hours", choose "Open 24 hours" for Monday, "Copy Monday to all days" and "Save Emergency hours". | "Saved". Customers see it as "Emergency service" (W-07). |
 
 == Something on rent (Imran)
 w06-80-rental-form | As Imran, add a shop branch and publish it once staff accept its location; then add an item in "Self-drive rentals". | The form for a rental: rent per hour, day, week or month; shortest rental; deposit; what the customer must bring. |
 w06-81-rental-filled | Name it, ₹450 per Day, shortest rental 1 day, deposit ₹2000, tick driving licence and ID proof. | "Customers will see: ₹450 / day". |
-w06-82-rental-list | Press "Save and publish". | The rental in the list, with "Available now", "From a date", "Not available". | UX-26
+w06-82-rental-list | Press "Save and publish". | The rental in the list "Items for rent", with "Available now", "From a date", "Not available". | UX-26
 w06-83-rental-from-date | Press "From a date". | A date to choose, and "Save the date". |
 w06-84-rental-available | Press "Available now". | "Confirmed just now. Customers see it until …" |
 w06-85-rental-overview | Press "Overview". | The rental owner's overview. |
 
 == A PG and its rooms (Lakshmi)
-w06-90-pg-branch-form | As Lakshmi, press "Add branch". | For a PG the first question is "What do customers see of your address?": the address with directions, or only the area. | UX-40, BUG-054
+w06-90-pg-branch-form | As Lakshmi, press "Add branch". | For a PG the first question is "What do customers see of your address?": the address with directions, or only the area. |
 w06-91-pg-branch-area-only | Choose "Only the area. Choose this for a women's PG." and fill in the address. | The address becomes private: "Customers see your area, not this address, and call you for it." |
-w06-92-pg-branch-page | Press "Add branch". | The branch's page, with "Where people find you". | UX-40, BUG-054
-w06-93-pg-published | Set 5 km, add the phone, press "Publish branch". | Published: the preview shows the area, never the address. | BUG-054
-w06-94-room-form | Press "Products and services" and add one in "PG, hostels & co-living". | "Add a room type": sharing, who can stay, rent for one person, what is included, what to bring. |
+w06-92-pg-branch-page | Press "Add branch". | The branch's page: "What customers see of your address: Only the area", and "Where people find you". |
+w06-93-pg-published | Set 5 km, add the phone, press "Publish branch". | Published: the preview says "In Jayanagar 3rd Block. Call for the address.", never the address. |
+w06-94-room-form | Press "Rooms", then "Add your first room type", and choose "PG, hostels & co-living". | "Add a room type": sharing, who can stay, rent for one person, what is included, what to bring. |
 w06-95-room-filled | Double, Women, ₹9500 per Month, shortest stay 3 months, deposit ₹10000, Food and Wi-Fi. | "Customers will see: ₹9,500 / month". |
-w06-96-room-list | Press "Save and publish". | The room type in the list. | UX-26, BUG-054
+w06-96-room-list | Press "Save and publish". | The room type in the list "Rooms". | UX-26

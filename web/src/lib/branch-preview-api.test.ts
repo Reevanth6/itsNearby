@@ -56,6 +56,8 @@ describe("the preview read", () => {
         businessName: "Meera Tailors",
         businessNameKn: "ಮೀರಾ ಟೈಲರ್ಸ್",
         locationType: "STOREFRONT",
+        isStay: false,
+        hasPhone: true,
         publicLocation: { lat: 12.93, lon: 77.58, addressText: "12, 4th Block" },
         serviceArea: undefined,
         contacts: [{ kind: "PHONE", value: "+919876543210", isPrimary: true }],
@@ -63,6 +65,14 @@ describe("the preview read", () => {
         liveStatus: aPublicBody().liveStatus,
         operationalStatus: "ACTIVE",
       },
+    });
+  });
+
+  it("DEC-112: says that a branch is a place to stay, and that it has no phone", async () => {
+    auth.getWithSession.mockResolvedValue(json(aPublicBody({ isStay: true, hasPhone: false })));
+    expect(await readPreview(shop(), "en", guard)).toMatchObject({
+      status: "found",
+      value: { isStay: true, hasPhone: false },
     });
   });
 

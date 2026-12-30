@@ -415,6 +415,9 @@ test without a database can sit in `IntegrationTests`, as `BranchAvailabilityTra
   runs before the setup file's, so the unmount would otherwise call a missing `close()`.
 - **A "drops the late answer" test must keep the receiver mounted.** React 19 ignores a set on an unmounted
   component, so unmounting the whole tree proves nothing; unmount only the form, and check the shell's state.
+- **`beforeEach(() => mock.mockReset())` calls the mock after each test.** The arrow returns the mock, and Vitest calls whatever a hook
+  returns as its clean-up: a mock that rejects or never answers then fails or hangs the next step. Put the reset in braces (BUG-054,
+  2026-12-30).
 
 **Mobile category lists are auto-disposed** (ST-022, CS-42)
 - `categoriesProvider` is `autoDispose` because every search text is its own key. A test that reads it must keep it
@@ -1263,6 +1266,19 @@ Remove a story's section once its items are done.
   chosen (`withCategory`); the edit form keeps a saved one, because clearing it there would change which item it is.
 - The periods a rent can be in are the category's own (`rental_min_period`'s values): a PG has none by the hour.
 
+### BUG-054 the owner's pages in each business's own words (DEC-112, 2026-12-30)
+
+- **Write the general sentence first, in the page's own copy table; a kind's own goes into `copy-owner-kinds.ts` under the same key with
+  `.service`, `.rental`, `.stay` or `.areaOnly`.** `tpAs(locale, speaker, key)` says the kind's words where there are any, else the general
+  ones. So a new sentence with "product", "stock", "SKU" or "shop" in it needs its endings, and nothing reports a missing one.
+- **Three things decide whose words, and they differ on purpose.** The list and Today: the business, by all its categories
+  (`useBusinessWords`, read once by the shell). A form or a row: its category (`categoryKindOf`). Hours, the QR page and the branch page:
+  whether customers see the address (`addressSpeakerOf`).
+- Until the categories are read, or when they can't be, the pages say the general words. A component drawn without the shell in a test does
+  too: pass `words` to `renderNew` and `renderEdit`, or wrap it in `BusinessWordsContext`.
+- **A service has no Brand and Model boxes** (`takesBrand`), but the edit form draws them for one saved with either (`drawsBrand`): clearing a
+  brand there would change which item it is.
+
 ### Shop words, and the second look of a search that finds nothing (BUG-007, 009, 011, 012, DEC-110, 2026-12-30)
 
 - **"Shop", "store" and the like are rows** (`search_synonyms.kind = SHOP`, migration 0088), read by `ShopWordFinder`. "Angadi" and "ಅಂಗಡಿ" are
@@ -1279,6 +1295,8 @@ Remove a story's section once its items are done.
   finds the category's shops at the first look, whatever its other words.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
   another connection there (DEC-025).
+- **Words the catalog doesn't have are looked up in the offers' titles, but only when it knows none of the query's words** (BUG-084,
+  `ListedWordsQuestion`, `SearchSql.OfferedWordsSql`). So a new alias for one of them ("dal") changes what "toor dal urgent" searches: only "dal".
 - **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
   keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
   answers 400 `invalid_cursor` during a rolling deploy, as with every version before.
@@ -1336,7 +1354,7 @@ Remove a story's section once its items are done.
   language, and the profile page to the address with the name. A domain change needs a redirect from the old domain.
 - The browser tests print to PDF in Chromium only. Before switching it on, print both sizes from a real Android phone and
   an iPhone, and scan the paper: Safari has its own rules for paper sizes.
-- `costume-ethnic-wear-rental` is a service, so it says "Scan for services and prices" until ST-110 decides.
+- A business that is all places to stay prints "Scan for rooms and rent" (DEC-112).
 
 ### ST-088 error reporting (DEC-080, ADR-18; the API and the web built, 2026-12-24)
 

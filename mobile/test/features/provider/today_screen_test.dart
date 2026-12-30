@@ -96,8 +96,7 @@ void main() {
     tester,
   ) async {
     const row =
-        "Indiranagar: confirm your shop location. Tap once when you're at the shop, so distances "
-        'are exact';
+        "Indiranagar: confirm its location. Tap once when you're there, so distances are exact";
     final semantics = tester.ensureSemantics();
     final opened = mockUrlLauncher();
     await openToday(

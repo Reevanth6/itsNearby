@@ -1,3 +1,4 @@
+import { categoryKindOf, type BusinessKind } from "@/lib/business-kind";
 import type { OfferCategory, OfferRules } from "@/lib/offer-category";
 import type { PriceType } from "@/lib/price-types";
 import { isRentalCategory, rentPeriodsOf } from "@/lib/rental";
@@ -85,6 +86,10 @@ export function kindOf(category: OfferCategory, draft: OfferDraft): OfferKind | 
   return category.kind === "MIXED" ? draft.kind : category.kind;
 }
 
+/** Whose words the form speaks (DEC-112): its category's, and the kind chosen in a MIXED one. */
+export const wordsFor = (category: OfferCategory, draft: OfferDraft): BusinessKind =>
+  categoryKindOf({ kind: kindOf(category, draft), attributes: category.attributes });
+
 /** AC-e1: the profile's types the kind takes; HOURLY is for services only (01 §5.2). */
 export function priceTypesFor(rules: OfferRules, kind: OfferKind): PriceType[] {
   return rules.allowedPriceTypes.filter((type) => type !== "HOURLY" || kind === SERVICE);
@@ -130,6 +135,13 @@ export const takesStock = (category: OfferCategory, kind: OfferKind | null) =>
 export const takesBatches = (category: OfferCategory, kind: OfferKind | null) =>
   kind === SERVICE && category.rules.areBatchesAllowed;
 
+/**
+ * A brand and a model only for a thing: a product, or an item for rent. A room (ST-114) and a
+ * service (DEC-112) have none.
+ */
+export const takesBrand = (category: OfferCategory, kind: OfferKind | null) =>
+  isRentalCategory(category) ? !isStayCategory(category) : kind !== SERVICE;
+
 /** What a change of category cleared, said in one line (E2-UX2). */
 export type ClearedPart =
   "kind" | "priceType" | "maxAmount" | "unit" | "mrp" | "stock" | "batches" | "brand" | "details";
@@ -159,8 +171,7 @@ export function withCategory(
   const isRental = isRentalCategory(next);
   const keepsUnit = !isRental || rentPeriodsOf(next).some((period) => period === base.unit);
   const keepsMrp = kind !== SERVICE;
-  // ST-114: a room has no brand or model, and its form doesn't draw them.
-  const keepsBrand = !isStayCategory(next);
+  const keepsBrand = takesBrand(next, kind);
   const keepsStock = takesStock(next, kind);
   const keepsBatches = takesBatches(next, kind);
   const defined = new Set(next.attributes.map((attribute) => attribute.key));

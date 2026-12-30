@@ -76,9 +76,12 @@ beforeEach(() => {
   provider.readBranch.mockReset();
   taxonomy.getCategories.mockReset().mockResolvedValue({ status: "found", value: [] });
   taxonomy.getClusters.mockReset().mockResolvedValue({ status: "found", value: [] });
-  facts.readCategoryFacts
-    .mockReset()
-    .mockResolvedValue({ status: "found", name: "Self-drive rentals", takesOffers: true });
+  facts.readCategoryFacts.mockReset().mockResolvedValue({
+    status: "found",
+    name: "Self-drive rentals",
+    takesOffers: true,
+    kind: "rental",
+  });
   detail.readOfferCategory
     .mockReset()
     .mockResolvedValue({ status: "found", value: aRentalCategory() });

@@ -155,7 +155,7 @@ describe("the checklist", () => {
       ["Your business is hidden or suspended.", "/provider/b/business-1/profile"],
       ["Our team has suspended this branch. Contact support to ask why.", undefined],
       ["Add a phone number customers can call.", "#branch-contacts"],
-      ["Set your shop's location.", "#branch-location"],
+      ["Set this branch's location.", "#branch-location"],
       ["Set the areas you serve.", "#branch-area"],
       ["Your location is waiting for a check by our team.", "#branch-location"],
       ["Something else needs fixing. Reload the page to see what.", undefined],

@@ -4,6 +4,7 @@ import BranchesPage from "@/app/(console)/provider/b/[businessId]/branches/page"
 import type { Session } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { BusinessWordsContext, GENERAL_WORDS } from "../business-words";
 import { aBranch, aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { BusinessContext } from "../useProviderBusiness";
@@ -40,14 +41,16 @@ async function renderList(branches: BranchSummary[], business: ProviderBusiness 
   return mount(business);
 }
 
-async function mount(business: ProviderBusiness = aBusiness()) {
+async function mount(business: ProviderBusiness = aBusiness(), words = GENERAL_WORDS) {
   return act(async () =>
     render(
       <ProviderLocaleProvider>
         <BusinessContext.Provider
           value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
         >
-          <BranchesPage />
+          <BusinessWordsContext.Provider value={words}>
+            <BranchesPage />
+          </BusinessWordsContext.Provider>
         </BusinessContext.Provider>
       </ProviderLocaleProvider>,
     ),
@@ -125,6 +128,22 @@ describe("BranchList", () => {
     );
     // The narrow screens' cards name each cell by its column.
     expect(within(first!).getAllByRole("cell")[3]).toHaveAttribute("data-label", "Locality");
+  });
+
+  it("a PG's rows say what customers see of each address (BUG-054)", async () => {
+    api.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch(), aBranch({ id: "b-2", locationType: "SERVICE_AREA_ONLY" })],
+    });
+    await mount(aBusiness(), { kind: "stay", isStay: true });
+
+    const [header, ...rows] = screen.getAllByRole("row");
+    expect(within(header!).getAllByRole("columnheader")[2]).toHaveTextContent("Customers see");
+    expect(rows.map((row) => cellsOf(row)[2])).toEqual([
+      "The address, with directions",
+      "Only the area",
+    ]);
+    expect(within(rows[0]!).getAllByRole("cell")[2]).toHaveAttribute("data-label", "Customers see");
   });
 
   it("ST-053 e1: a catalog editor's rows open the catalog, never the branch (S-77)", async () => {

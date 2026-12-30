@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { ProviderOffer } from "@/lib/offers-api";
 import type { BranchSummary } from "@/lib/provider-api";
 import { useHeldBranches, useScope, useUnsavedGuard } from "./editor-page-parts";
 import { EditView } from "./EditView";
+import { wordsFor } from "./offer-draft";
 import { useOfferEdit } from "./useOfferEdit";
 import { branchName } from "../../attention";
+import { useBusinessWords } from "../../business-words";
 import { catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
 import { LoadingState, usePageTitle } from "../../ProviderParts";
@@ -83,10 +86,16 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
     canPublish: rights.canPublish,
     onSaved,
   });
+  // DEC-112: the category's words; the business's until it is read, and where it is gone.
+  const businessKind = useBusinessWords().kind;
+  const words =
+    edit.model === null || edit.categoryRead?.status === "gone"
+      ? businessKind
+      : wordsFor(edit.model.base.category, edit.model.draft);
   const branch = isolated(branchName(summary, locale));
   // S-110: the page title names no offer, no SKU: it goes to the browser's history.
   usePageTitle(
-    tp(locale, "wp.offer.edit.pageTitle", {
+    tpAs(locale, words, "wp.offer.edit.pageTitle", {
       branch,
       business: isolated(businessName(business, locale)),
     }),
@@ -99,8 +108,9 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
     return (
       <>
         <p role="alert">
-          {tp(
+          {tpAs(
             locale,
+            words,
             edit.read === "not-found" ? "wp.offer.edit.notFound" : "wp.offer.edit.readFailed",
           )}
         </p>
@@ -129,6 +139,7 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
     <EditView
       edit={edit}
       model={edit.model}
+      words={words}
       rights={rights}
       summary={summary}
       now={now}

@@ -359,7 +359,6 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Publish branch".
 - **See:** Published. The preview says "Serves: Jayanagar 9th Block. Up to about 8 km away", never the address.
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** meena · **Picture:** `w06-73-service-published`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -367,10 +366,9 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 
 ### Step 34
 
-- **Do:** Press "Products and services", add one in "Plumbing".
-- **See:** The form for a service: no stock.
+- **Do:** Press "Services", then "Add your first service", and choose "Plumbing".
+- **See:** "Add a service": no brand or model, and no stock.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog/new` · **As:** meena · **Picture:** `w06-74-service-form`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -389,7 +387,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 ### Step 36
 
 - **Do:** Press "Save and publish".
-- **See:** The service in the list.
+- **See:** The service in the list "Services".
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** meena · **Picture:** `w06-76-service-list`
 - **Known problems:** [UX-39](ux-review.md#ux-39)
 
@@ -432,7 +430,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 ### Step 40
 
 - **Do:** Press "Save and publish".
-- **See:** The rental in the list, with "Available now", "From a date", "Not available".
+- **See:** The rental in the list "Items for rent", with "Available now", "From a date", "Not available".
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** imran · **Picture:** `w06-82-rental-list`
 - **Known problems:** [UX-26](ux-review.md#ux-26)
 
@@ -477,7 +475,6 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** As Lakshmi, press "Add branch".
 - **See:** For a PG the first question is "What do customers see of your address?": the address with directions, or only the area.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** lakshmi · **Picture:** `w06-90-pg-branch-form`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -496,9 +493,8 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 ### Step 46
 
 - **Do:** Press "Add branch".
-- **See:** The branch's page, with "Where people find you".
+- **See:** The branch's page: "What customers see of your address: Only the area", and "Where people find you".
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** lakshmi · **Picture:** `w06-92-pg-branch-page`
-- **Known problems:** [UX-40](ux-review.md#ux-40), [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -507,9 +503,8 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 ### Step 47
 
 - **Do:** Set 5 km, add the phone, press "Publish branch".
-- **See:** Published: the preview shows the area, never the address.
+- **See:** Published: the preview says "In Jayanagar 3rd Block. Call for the address.", never the address.
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** lakshmi · **Picture:** `w06-93-pg-published`
-- **Known problems:** [BUG-054](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -517,7 +512,7 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 
 ### Step 48
 
-- **Do:** Press "Products and services" and add one in "PG, hostels & co-living".
+- **Do:** Press "Rooms", then "Add your first room type", and choose "PG, hostels & co-living".
 - **See:** "Add a room type": sharing, who can stay, rent for one person, what is included, what to bring.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog/new` · **As:** lakshmi · **Picture:** `w06-94-room-form`
 
@@ -538,9 +533,9 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 ### Step 50
 
 - **Do:** Press "Save and publish".
-- **See:** The room type in the list.
+- **See:** The room type in the list "Rooms".
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** lakshmi · **Picture:** `w06-96-room-list`
-- **Known problems:** [UX-26](ux-review.md#ux-26), [BUG-054](../../delivery/bugs.md)
+- **Known problems:** [UX-26](ux-review.md#ux-26)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

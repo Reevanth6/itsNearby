@@ -21,10 +21,12 @@ import {
   type BranchRefusal,
   type ProviderBranch,
 } from "@/lib/branches-api";
+import { addressSpeakerOf, tpAs } from "@/lib/business-kind";
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
 import { randomId } from "@/lib/random-id";
 import { branchName } from "../attention";
+import { useBusinessWords } from "../business-words";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { branchesPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
@@ -66,12 +68,13 @@ function checkTarget(code: string, businessId: string): string | null {
 function CheckList({ codes }: { codes: readonly string[] }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const speaker = useBusinessWords().isStay ? "stay" : "general";
   return (
     <ul>
       {codes.map((code) => {
         const key = `wp.publish.check.${code}`;
         // A check this page doesn't know is still said, never dropped.
-        const text = tp(locale, isProviderCopyKey(key) ? key : "wp.publish.check.other");
+        const text = tpAs(locale, speaker, isProviderCopyKey(key) ? key : "wp.publish.check.other");
         const target = checkTarget(code, business.id);
         return <li key={code}>{target === null ? text : <Link href={target}>{text}</Link>}</li>;
       })}
@@ -130,7 +133,9 @@ export function PublishSection(props: PublicationProps) {
             <CheckList codes={blockers} />
           </>
         ))}
-      {isHoursMissing && <p role="note">{tp(locale, "wp.publish.hoursMissing")}</p>}
+      {isHoursMissing && (
+        <p role="note">{tpAs(locale, addressSpeakerOf(branch), "wp.publish.hoursMissing")}</p>
+      )}
       {!canPublish && <p>{tp(locale, "wp.publish.ownerOnly")}</p>}
       {canPublish && PUBLISHABLE_STATUSES.has(branch.status) && (
         <button

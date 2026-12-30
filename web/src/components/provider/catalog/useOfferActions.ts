@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CallGuard } from "@/lib/auth";
+import type { BusinessKind } from "@/lib/business-kind";
 import type { ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -109,7 +110,12 @@ export type ShownNotice = { notice: RowNotice; retry: () => void };
  */
 type KeptNotice = { version: number; notice: RowNotice; attempt: Attempt };
 
-export function useOfferActions(list: OfferList, locale: Locale): OfferActions {
+export function useOfferActions(
+  list: OfferList,
+  locale: Locale,
+  /** Whose words say what was done to an offer (DEC-112). */
+  kindOf: (offer: ProviderOffer) => BusinessKind = () => "general",
+): OfferActions {
   const writes = useBranchWrites();
   const [notices, setNotices] = useState<Record<string, KeptNotice>>({});
   const [status, setStatus] = useState<Said | null>(null);
@@ -126,7 +132,11 @@ export function useOfferActions(list: OfferList, locale: Locale): OfferActions {
 
   const done = (attempt: Attempt, offer: ProviderOffer) => {
     noticeOn(offer.id, null);
-    setStatus({ key: DONE[attempt.part], name: offerNameOf(offer, locale) });
+    setStatus({
+      key: DONE[attempt.part],
+      name: offerNameOf(offer, locale),
+      kind: kindOf(offer),
+    });
   };
   const gone = (offerId: string, words: Said) => {
     list.remove(offerId);

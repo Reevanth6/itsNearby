@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useId, type ReactNode } from "react";
 import { PriceLine } from "@/components/PriceLine";
 import { readSchedule } from "@/lib/branch-hours-api";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import { offerPriceText } from "@/lib/offer-price";
 import { NO_FILTER, type ProviderOffer } from "@/lib/offers-api";
@@ -13,6 +14,7 @@ import { stockTone } from "@/lib/result-text";
 import { branchName } from "../attention";
 import { StatusPanel } from "../branch/hours/StatusPanel";
 import { useKeyedRead } from "../branch/hours/useKeyedRead";
+import { useBusinessWords } from "../business-words";
 import { canOpenBranch, catalogRightsOf } from "../catalog/catalog-access";
 import { offerNameOf, priceInputOf, statusWords, stockWords } from "../catalog/catalog-text";
 import { readRefusalOf, useOfferList } from "../catalog/useOfferList";
@@ -68,6 +70,7 @@ function TodayStatus({ summary }: { summary: BranchSummary }) {
 function TodayOffers({ summary }: { summary: BranchSummary }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const { kind } = useBusinessWords();
   const pathname = usePathname();
   const titleId = useId();
   const list = useOfferList(summary.id, NO_FILTER);
@@ -77,10 +80,10 @@ function TodayOffers({ summary }: { summary: BranchSummary }) {
   return (
     <section aria-labelledby={titleId}>
       <div className="section-head">
-        <h2 id={titleId}>{tp(locale, "wp.catalog.title")}</h2>
+        <h2 id={titleId}>{tpAs(locale, kind, "wp.catalog.title")}</h2>
         {canAdd && (
           <Link className="action primary" href={newOfferPath(business.id, summary.id)}>
-            {tp(locale, "wp.catalog.add")}
+            {tpAs(locale, kind, "wp.catalog.add")}
           </Link>
         )}
       </div>
@@ -92,7 +95,9 @@ function TodayOffers({ summary }: { summary: BranchSummary }) {
           onRetry={list.reload}
         />
       )}
-      {read?.status === "found" && offers.length === 0 && <p>{tp(locale, "wp.catalog.empty")}</p>}
+      {read?.status === "found" && offers.length === 0 && (
+        <p>{tpAs(locale, kind, "wp.catalog.empty")}</p>
+      )}
       {offers.length > 0 && (
         <ul className="today-offers">
           {offers.slice(0, OFFERS_SHOWN).map((offer) => (
@@ -101,7 +106,9 @@ function TodayOffers({ summary }: { summary: BranchSummary }) {
         </ul>
       )}
       <p>
-        <Link href={catalogPath(business.id, summary.id)}>{tp(locale, "wp.today.allOffers")}</Link>
+        <Link href={catalogPath(business.id, summary.id)}>
+          {tpAs(locale, kind, "wp.today.allOffers")}
+        </Link>
       </p>
     </section>
   );

@@ -18,7 +18,12 @@ const note: AttributeDefinition = {
 };
 const flag: AttributeDefinition = { ...note, key: "flag", kind: "BOOLEAN", label: "Flag" };
 const category = aCategory({ attributes: [...aCategory().attributes, note, flag] });
-const english = { category, locale: "en" as const, lastDayText: "20 Dec 2027" };
+const english = {
+  category,
+  words: "general" as const,
+  locale: "en" as const,
+  lastDayText: "20 Dec 2027",
+};
 const words = (field: string, code: string) => wordsOf({ field, code }, english);
 
 describe("wordsOf", () => {
@@ -175,17 +180,17 @@ describe("inputIdOf", () => {
     ["attributes.__proto__", null],
     ["status", null],
   ])("gives %s the id %s", (field, id) => {
-    expect(inputIdOf(field, category)).toBe(id);
+    expect(inputIdOf(field, category, "general")).toBe(id);
   });
 
   it("draws no detail before a category is chosen, but every fixed field", () => {
-    expect(inputIdOf("attributes.flag", null)).toBeNull();
-    expect(inputIdOf("newItem.categoryId", null)).toBe("offer-newItem-categoryId");
+    expect(inputIdOf("attributes.flag", null, "general")).toBeNull();
+    expect(inputIdOf("newItem.categoryId", null, "general")).toBe("offer-newItem-categoryId");
   });
 });
 
 describe("a rental's words (ST-110)", () => {
-  const context = { category: aRentalCategory(), locale: "en" as const, lastDayText: "" };
+  const context = { ...english, category: aRentalCategory(), words: "rental" as const };
 
   it("asks for the rent, and for the price of anything else (BUG-042)", () => {
     const missing = { field: "priceAmount", code: "required_for_price_type" };

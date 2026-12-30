@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
+import type { ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
 import type { FieldFrame } from "./fields";
@@ -16,6 +17,8 @@ export type PartProps = {
   draft: OfferDraft;
   category: OfferCategory;
   kind: OfferKind | null;
+  /** Whose words the form speaks: its category's (DEC-112). */
+  words: BusinessKind;
   /** Each problem's words, by the API's field name. */
   problems: ReadonlyMap<string, string>;
   isLocked: boolean;
@@ -30,6 +33,8 @@ export type EditParts = {
   headerOf: (group: EditGroup) => ReactNode;
   /** What else describes a field: its group's flag, and identity's hint (E3b-UX-m3). */
   describedByOf: (field: string) => string | undefined;
+  /** Whether the brand and model are drawn (`drawsBrand`). */
+  hasBrand: boolean;
   /** E3-UX7 d: "Ended on {date}." for an ended offer, drawn in its date field. */
   endedOn: string | null;
 };
@@ -48,13 +53,13 @@ export function frameOf(
   label: ProviderCopyKey,
   extra: FrameExtra = {},
 ): FieldFrame {
-  const { locale } = props;
+  const { locale, words } = props;
   const hints = extra.hint === undefined ? [] : [extra.hint].flat();
   return {
     id: extra.id ?? fieldIdOf(field),
     locale,
-    label: tp(locale, label),
-    hint: hints.length === 0 ? undefined : hints.map((key) => tp(locale, key)).join(" "),
+    label: tpAs(locale, words, label),
+    hint: hints.length === 0 ? undefined : hints.map((key) => tpAs(locale, words, key)).join(" "),
     isRequired: extra.isRequired,
     problem: props.problems.get(field) ?? null,
     isLocked: props.isLocked,

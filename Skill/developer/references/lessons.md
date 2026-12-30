@@ -1558,7 +1558,8 @@ developer got wrong, and the check that would have caught it.
   exist, and the test data had been renamed with it)*
 - **A planted value that must never appear is one that chance can't write.** Check: match it as a whole value, or plant
   a word; then scan a moment and an id that hold its digits. *(browser suite of ST-097 slice 3, 2026-12-24: "4321" was
-  found inside the page's time in milliseconds)*
+  found inside the page's time in milliseconds; again on BUG-054, 2026-12-30: "4321" was in the hash that names a script,
+  so the owner's catalog plants six digits now, and `self-check.sh` lists a shorter one)*
 - **A shorter label keeps its meaning for a screen reader.** Check: for each word taken off a link or a button, the
   accessible name still says where it leads or what it does. *(architect hook on ST-097 slice 3, 37519a50: "Sign in for
   directions" became "Directions" and led to sign-in unsaid)*
@@ -2046,6 +2047,10 @@ developer got wrong, and the check that would have caught it.
 - **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on
   the laptop; leave the work uncommitted until it can be reviewed. *(BUG-055, 2026-12-30: tried once to save work half way, stopped by
   the session's own safety check before anything was committed)*
+- **A test that something is refused has a twin, one step inside the rule, that is let through.** Check: for each test that expects null, empty
+  or an error, change only the thing under test and see the other answer; without it another rule may be what refuses. *(BUG-084,
+  2026-12-30: nine made-up words were turned away by an earlier rule, so the limit of eight was never tried, and only CI's
+  coverage gate saw it)*
 - **A "done once" mark is cleared when the thing it covers changes.** Check: for each column that says work was done (`…_swept_at`,
   `…_sent_at`), grep every statement that changes the row to a state in which the work is due again, and have a test go through both states.
   *(security review of BUG-078, 2026-12-30, S-1: a file swept while it was kept was passed over once it was deleted)*
@@ -2053,6 +2058,9 @@ developer got wrong, and the check that would have caught it.
   out by its status, make the step that did the work set the mark instead. The same change takes what was left behind before it, in its
   migration, with a test. *(architect hook on BUG-078, 2026-12-30: the sweep passed over every FAILED file, and nothing went back to the
   files deleted earlier)*
+- **Count again after a merge.** A total that two branches both changed can merge without a conflict and be wrong: each wrote the same new
+  number, for a different row. Machine check: `self-check.sh` compares the summary of `bugs.md` with its rows; run it after merging main
+  too. *(BUG-054, 2026-12-30: both sides said "3 open, 3 fixed", and the rows said 2 and 4)*
 - **Our words with a name inside them are one element.** Check: `splitSentences` (`web/e2e/catalog-kit.ts`) on a page that shows the new
   sentence. *(BUG-056 and BUG-061, 2026-12-27: in a flex box the words and the name are two boxes, so "Choose Fans" read "ChooseFans" and a
   claim's line stood in two columns; the page's text was right, so every unit test passed)* Enforced by: `web/e2e/accessibility.spec.ts`

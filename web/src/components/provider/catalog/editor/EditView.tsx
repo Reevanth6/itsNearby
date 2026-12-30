@@ -2,10 +2,12 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
+import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { PAUSED, PUBLISHED, SUSPENDED, EXPIRED } from "@/lib/offers-api";
 import type { BranchSummary } from "@/lib/provider-api";
+import { useBusinessWords } from "../../business-words";
 import { ConfirmSheet } from "../../ConfirmSheet";
 import { useProviderLocale } from "../../ProviderLocale";
 import { useBusiness } from "../../useProviderBusiness";
@@ -15,7 +17,7 @@ import {
   type CardActions,
   type CatalogRights,
 } from "../catalog-access";
-import { offerNameOf } from "../catalog-text";
+import { checkWords, offerNameOf } from "../catalog-text";
 import { useOfferNotice, type StartFocus } from "../offer-notice";
 import { Titled } from "../Titled";
 import { readOnlyOf } from "./edit-answers";
@@ -27,9 +29,8 @@ import { focusStart, RenewBox } from "./EditRenew";
 import { CONFIRMS_ONLY_ID, useStampFocus, type StampContext } from "./EditStamps";
 import { ErrorSummary, focusInput, type SummaryItem } from "./ErrorSummary";
 import { idsOf } from "./fields";
-import { SERVICE, kindOf } from "./offer-draft";
 import { isSameGroup } from "./offer-edit";
-import { inputIdOf } from "./offer-errors";
+import { inputIdOf, refusalWords } from "./offer-errors";
 import { ReadOnlyOffer } from "./ReadOnlyOffer";
 import { SaveButton } from "./SavePanel";
 import type { Model, OfferEdit } from "./useOfferEdit";
@@ -45,6 +46,8 @@ export const EDIT_TITLE_ID = "offer-edit-title";
 type Props = {
   edit: OfferEdit;
   model: Model;
+  /** Whose words the page speaks (DEC-112). */
+  words: BusinessKind;
   rights: CatalogRights;
   summary: BranchSummary;
   now: number;
@@ -69,7 +72,8 @@ export function EditView(props: Props) {
   // A closed category still confirms (D-E8); a business or offer that takes no change doesn't.
   const isRefusedNow = edit.notice.kind === "locked" && edit.notice.reason !== "category";
   const actions = isRefusedNow ? NO_CONFIRMS : cardActionsOf(offer, rights, use);
-  const context: StampContext = { locale, edit, model, actions, now: props.now };
+  const { words, now } = props;
+  const context: StampContext = { locale, edit, model, words, actions, now };
   const pathname = usePathname();
   useStampFocus(edit.stampShown);
   useSavedFocus(edit, model);
@@ -89,7 +93,7 @@ export function EditView(props: Props) {
           <bdi lang={name.lang}>{name.text}</bdi>
         )}
       </h1>
-      <FixedFacts offer={offer} category={model.base.category} locale={locale} />
+      <FixedFacts offer={offer} category={model.base.category} words={words} locale={locale} />
       {reason === null && <p className="offer-hint">{tp(locale, "wp.offer.edit.fixedHint")}</p>}
       {reason !== null && <Reason {...props} reason={reason} />}
       {edit.notice.kind === "signed-out" && <SignInLink returnTo={pathname} />}
@@ -112,7 +116,7 @@ const NO_CONFIRMS: CardActions = {
 /** E3-UX4 d, E3-UX-B2: "Use the saved version" takes the flag away, so focus goes to its group. */
 function useSavedFocus(edit: OfferEdit, model: Model) {
   const { group } = edit.savedTaken;
-  const inputId = group === null ? null : firstInputOf(group, model.base.category, model.draft);
+  const inputId = group === null ? null : firstInputOf(group, model);
   useEffect(() => {
     if (inputId !== null) focusInput(inputId);
     // Each press moves focus once, even to the same group; nothing else moves it.
@@ -142,6 +146,9 @@ const SAYS_NOTHING_SAVED: ReadonlySet<ProviderCopyKey> = new Set([
 /** E3-UX5 b, d: a static note; a lock found during an edit takes focus and says nothing saved. */
 function Reason(props: Props & { reason: ProviderCopyKey }) {
   const { locale } = useProviderLocale();
+  // What the category takes is said in its own words; what the person may do, in the business's.
+  const businessKind = useBusinessWords().kind;
+  const words = props.reason === "wp.offer.edit.readOnly.category" ? props.words : businessKind;
   const note = useRef<HTMLDivElement>(null);
   const isLockedNow = props.edit.notice.kind === "locked";
   useEffect(() => {
@@ -152,7 +159,7 @@ function Reason(props: Props & { reason: ProviderCopyKey }) {
       {isLockedNow && !SAYS_NOTHING_SAVED.has(props.reason) && (
         <p>{tp(locale, "wp.offer.edit.lockedNow")}</p>
       )}
-      <p>{tp(locale, props.reason)}</p>
+      <p>{tpAs(locale, words, props.reason)}</p>
       <p>{props.back}</p>
     </div>
   );
@@ -163,10 +170,12 @@ function Editing(props: Props & { context: StampContext }) {
   const router = useRouter();
   const notices = useOfferNotice();
   const [isLeaving, setIsLeaving] = useState(false);
-  const { edit, model } = props;
+  const business = useBusinessWords().kind;
+  const { edit, model, words } = props;
   const worded = wordedProblems(edit.problems, {
     category: model.base.category,
     priceType: model.draft.priceType,
+    words,
     lastDay: edit.validity.lastDay,
     locale,
   });
@@ -176,7 +185,10 @@ function Editing(props: Props & { context: StampContext }) {
   };
   return (
     <>
-      <EditNotices {...props} items={summaryItemsOf(edit, worded, model, locale)} />
+      <EditNotices
+        {...props}
+        items={summaryItemsOf(props, worded, { form: words, business }, locale)}
+      />
       {edit.categoryRead?.status === "unavailable" && (
         <div role="alert">
           <p>{tp(locale, "wp.offer.category.readFailed")}</p>
@@ -210,26 +222,23 @@ function Editing(props: Props & { context: StampContext }) {
 
 /** A blocked publish's checks in the list's words, each at the field that fixes it (AC-e10). */
 function summaryItemsOf(
-  edit: OfferEdit,
+  { edit, model }: Pick<Props, "edit" | "model">,
   worded: ReturnType<typeof wordedProblems>,
-  model: Model,
+  kinds: { form: BusinessKind; business: BusinessKind },
   locale: Locale,
 ): SummaryItem[] {
   const category = model.base.category;
   const problems = edit.isPublishBlocked
-    ? edit.problems.map((problem) => {
-        const key = `wp.catalog.check.${problem.code}`;
-        return {
-          inputId: inputIdOf(problem.field, category),
-          words: tp(locale, isProviderCopyKey(key) ? key : "wp.catalog.check.other"),
-        };
-      })
+    ? edit.problems.map((problem) => ({
+        inputId: inputIdOf(problem.field, category, kinds.form),
+        words: checkWords(locale, problem.code, kinds.form),
+      }))
     : worded.map(({ inputId, entry }) => ({ inputId, words: entry }));
   return [
     ...problems,
     ...edit.refusals.map((refusal) => ({
-      inputId: refusal.field === null ? null : inputIdOf(refusal.field, category),
-      words: tp(locale, refusal.key),
+      inputId: refusal.field === null ? null : inputIdOf(refusal.field, category, kinds.form),
+      words: refusalWords(locale, refusal, kinds),
     })),
   ];
 }
@@ -247,9 +256,9 @@ function EditNotices(props: Props & { items: SummaryItem[] }) {
         how={notice.how}
         flags={model.flags}
         shownAt={edit.shownAt}
-        inputOf={(group) => firstInputOf(group, model.base.category, model.draft)}
+        inputOf={(group) => firstInputOf(group, model)}
         isSavedNotPublished={notice.isSavedNotPublished}
-        isService={kindOf(model.base.category, model.draft) === SERVICE}
+        words={props.words}
       />
     );
   const isSavedNotPublished = notice.kind === "summary" && notice.isSavedNotPublished;
@@ -310,7 +319,6 @@ function EditSave(props: Props & { onCancel: () => void }) {
   const { base, draft } = model;
   const isIdentityChanged = !isSameGroup("identity", draft, base.held, base.category);
   const describedBy = idsOf(CONFIRMS_ONLY_ID, isIdentityChanged ? IDENTITY_CHANGED_ID : undefined);
-  const isService = kindOf(base.category, draft) === SERVICE;
   const isPublic = props.summary.status === PUBLISHED && business.publicationStatus === PUBLISHED;
   return (
     <>
@@ -351,10 +359,7 @@ function EditSave(props: Props & { onCancel: () => void }) {
       {/* Static, not live: it is read with the buttons that name it (E3-UX6 c, E3-UX16). */}
       {isIdentityChanged && (
         <p id={IDENTITY_CHANGED_ID} className="offer-hint">
-          {tp(
-            locale,
-            isService ? "wp.offer.edit.identityChangedService" : "wp.offer.edit.identityChanged",
-          )}
+          {tpAs(locale, props.words, "wp.offer.edit.identityChanged")}
         </p>
       )}
     </>

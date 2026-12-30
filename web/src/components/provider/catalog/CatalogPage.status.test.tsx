@@ -215,6 +215,7 @@ describe("what a row offers (D-E6, D-E8, S-77)", () => {
       status: "found",
       name: "Pets",
       takesOffers: false,
+      kind: "general",
     });
     api.readOffers.mockResolvedValue(aPage([anOffer({ status: "PAUSED" })]));
     await renderRoute(anOwner());

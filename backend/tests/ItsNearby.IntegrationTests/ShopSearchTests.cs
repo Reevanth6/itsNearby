@@ -64,6 +64,48 @@ public sealed class ShopSearchTests(PostgresFixture database) : SearchApiTestBas
         Assert.Equal((shown, query), (SearchedForOf(page), page.GetProperty("query").GetProperty("raw").GetString()));
     }
 
+    [Theory] // BUG-084: "toor" and "dal" are in no category, brand or synonym, but shops list them.
+    [InlineData("toor dal bestest", "toor dal")]
+    [InlineData("bestest TOOR dal 2 kg", "toor dal")] // "2" and "kg" are no reason to find anything
+    [InlineData("toor dal in whitefield bestest", "toor dal")]
+    [InlineData("toor dal bestest shop", "toor dal")] // it still asks for shops, though the words shown don't say so
+    public async Task Words_only_the_listings_know_are_searched_without_the_ones_nobody_knows(string query, string shown)
+    {
+        var whitefield = await WhitefieldCentreAsync();
+        var near = OfferAt(2, "Toor dal, 1 kg", Kirana);
+        await SeedAsync([near, OfferAt(2, "Toor dal, 5 kg", Kirana) with { PublicPoint = whitefield }], []);
+        await using var factory = Api();
+
+        var page = await SearchAsync(factory.CreateClient(), Near(query));
+
+        Assert.NotEmpty(ResultsOf(page));
+        Assert.Equal(shown, SearchedForOf(page));
+    }
+
+    [Theory]
+    [InlineData("zubaida bestest")] // no listing has either
+    [InlineData("zubaida 2 kg")] // listings have "kg", which names nothing
+    [InlineData("delivered bestest")] // only a description has it, not the name of what is sold
+    [InlineData("expired bestest")] // the only offer named so is over
+    [InlineData("branchname bestest")] // a shop's name is not a thing for sale
+    [InlineData("toor basmati")] // both are sold, but not together: nothing found is the truth
+    public async Task Nothing_stays_the_answer_when_no_listed_thing_is_left(string query)
+    {
+        await SeedAsync(
+            [
+                OfferAt(2, "Dal, 1 kg", Kirana) with { Description = "delivered" },
+                OfferAt(2, "Toor lentils", Kirana), OfferAt(2, "Basmati", Kirana),
+                OfferAt(2, "Expired hamper", Kirana) with { ValidUntil = DateTimeOffset.UtcNow.AddDays(-1) }
+            ],
+            [BranchAt(2, "Branchname Works", Kirana)]);
+        await using var factory = Api();
+
+        var page = await SearchAsync(factory.CreateClient(), Near(query));
+
+        Assert.Empty(ResultsOf(page));
+        Assert.Null(SearchedForOf(page));
+    }
+
     [Fact]
     public async Task A_name_with_its_shop_word_is_searched_whole_first_and_then_without_it()
     {

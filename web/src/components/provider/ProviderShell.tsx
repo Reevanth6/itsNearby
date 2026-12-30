@@ -6,6 +6,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { MyBusiness, ProviderBusiness } from "@/lib/provider-api";
+import { BusinessWordsContext, useReadWords } from "./business-words";
 import { OfferNoticeProvider, useOfferNotice } from "./catalog/offer-notice";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { branchesPath, PROVIDER_HOME_PATH } from "./paths";
@@ -62,6 +63,7 @@ export function ProviderShell({
 }) {
   const { locale, session } = useProviderLocale();
   const reads = useShellReads(businessId, session.user?.id ?? null);
+  const words = useReadWords(reads.business?.status === "found" ? reads.business.value : null);
   const pathname = usePathname();
   if (session.status !== "signed-in") {
     return (
@@ -111,7 +113,7 @@ export function ProviderShell({
           }}
         >
           {isSuspended(business.value) && <SuspendedNotice text="wp.suspended.business" />}
-          {children}
+          <BusinessWordsContext.Provider value={words}>{children}</BusinessWordsContext.Provider>
         </BusinessContext.Provider>
       </main>
     </OfferNoticeProvider>

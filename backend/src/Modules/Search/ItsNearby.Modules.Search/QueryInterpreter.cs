@@ -69,6 +69,7 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
             SecondLookTexts = isSecondLook
                 ? []
                 : SecondLookWords.TextsOf(scan, phrases, settledWords, shopWords.IsPartOfName),
+            ListedWordsQuestion = isSecondLook ? null : SecondLookWords.QuestionOf(scan, phrases, settledWords),
             Categories = categories,
             CategorySuggestion = categorySuggestion,
             Rental = rental.Rental,

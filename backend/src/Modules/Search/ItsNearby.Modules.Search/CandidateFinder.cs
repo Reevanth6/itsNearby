@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ItsNearby.Infrastructure;
 using Microsoft.Extensions.Logging;
 
@@ -27,6 +28,24 @@ internal sealed record SearchRing(int RadiusKm, IReadOnlyList<SearchCandidate> C
 internal sealed record SearchLook(QueryInterpretation? Words, SearchPlan Plan);
 
 /// <summary>
+/// The looks to make, one after the other, when the typed words find nothing (DEC-110): the catalog's
+/// <paramref name="OfCatalogWords"/>, then <see cref="OfListedWords"/>.
+/// </summary>
+internal sealed record SecondLooks(IEnumerable<SearchLook> OfCatalogWords)
+{
+    public static readonly SecondLooks None = new([]);
+
+    public ListedWordsLook? OfListedWords { get; init; }
+}
+
+/// <summary>
+/// A look that depends on which of <paramref name="AskedWords"/> the offers are named with (BUG-084):
+/// <paramref name="LookWith"/> makes it of those, or null when it would be no other search.
+/// </summary>
+internal sealed record ListedWordsLook(
+    IReadOnlyList<string> AskedWords, Func<IReadOnlySet<string>, SearchLook?> LookWith);
+
+/// <summary>
 /// Settles a search's radius and reads its candidates (LOC-03, 01 §3.4, 07 SR-2), over one connection. DEC-025: a
 /// narrow ring (<see cref="IsReadAtOnce"/>) is read at once and counted from the candidates read, so a search whose
 /// first ring is enough, as most are, reads its matches once, not once to count them and again to rank them. Wider
@@ -45,13 +64,13 @@ internal sealed class CandidateFinder(
     /// finds something (DEC-110; design Docs/design/BUG-007-second-look.md §3), over the same connection and within the
     /// same time.
     /// </summary>
-    public async Task<SearchRing?> FindAsync(SearchPlan plan, int? fixedRadiusKm, IEnumerable<SearchLook> secondLooks,
+    public async Task<SearchRing?> FindAsync(SearchPlan plan, int? fixedRadiusKm, SecondLooks secondLooks,
         CancellationToken ct)
     {
         try
         {
             List<SearchPlan> plansLookedFor = [plan];
-            var ring = await FindWithinLimitsAsync(plan, fixedRadiusKm, NotedIn(plansLookedFor, secondLooks), ct);
+            var ring = await FindWithinLimitsAsync(plansLookedFor, fixedRadiusKm, secondLooks, ct);
             RecordExactModel(plansLookedFor, ring);
             return ring;
         }
@@ -64,14 +83,14 @@ internal sealed class CandidateFinder(
         }
     }
 
-    /// <summary>The looks, each plan added to <paramref name="plans"/> as its look is taken to be made.</summary>
-    private static IEnumerable<SearchLook> NotedIn(List<SearchPlan> plans, IEnumerable<SearchLook> looks)
+    /// <summary>The looks as they are taken to be made; the listings are asked only after the others.</summary>
+    private static async IAsyncEnumerable<SearchLook> InOrderAsync(ISearchDocumentReader reader, SecondLooks looks,
+        [EnumeratorCancellation] CancellationToken ct)
     {
-        foreach (var look in looks)
-        {
-            plans.Add(look.Plan);
-            yield return look;
-        }
+        foreach (var look in looks.OfCatalogWords) yield return look;
+        if (looks.OfListedWords is not { } listed) yield break;
+        if (listed.LookWith(await reader.FindOfferedWordsAsync(listed.AskedWords, ct)) is { } lastLook)
+            yield return lastLook;
     }
 
     /// <summary>
@@ -86,18 +105,20 @@ internal sealed class CandidateFinder(
 
     /// <summary>
     /// Opens the one connection of a search and reads over it, each within its own time; the first look, then the
-    /// second ones. A time that runs out is a <see cref="TimeoutException"/> for the caller.
+    /// second ones, whose plans are added to <paramref name="plansLookedFor"/>. A time that runs out is a
+    /// <see cref="TimeoutException"/> for the caller.
     /// </summary>
-    private async Task<SearchRing> FindWithinLimitsAsync(SearchPlan plan, int? fixedRadiusKm,
-        IEnumerable<SearchLook> secondLooks, CancellationToken ct)
+    private async Task<SearchRing> FindWithinLimitsAsync(List<SearchPlan> plansLookedFor, int? fixedRadiusKm,
+        SecondLooks secondLooks, CancellationToken ct)
     {
+        var plan = plansLookedFor[0];
         await using var reader = await TimeLimit.RunAsync("Waiting for a database connection",
             options.ConnectionWaitMs, limit => store.OpenAsync(plan, limit), ct);
         return await TimeLimit.RunAsync("Reading the search documents", options.ReadTimeoutMs, async limit =>
         {
             var ring = await ReadRingAsync(reader, plan, fixedRadiusKm, limit);
             if (ring.Candidates.Count > 0 || ring.IsProbeFallback) return ring;
-            return await LookAgainAsync(reader, secondLooks, fixedRadiusKm, limit, ct) ?? ring;
+            return await LookAgainAsync(reader, secondLooks, plansLookedFor, fixedRadiusKm, limit, ct) ?? ring;
         }, ct);
     }
 
@@ -107,15 +128,16 @@ internal sealed class CandidateFinder(
     /// in time, and its empty answer is true, so the search isn't refused. <paramref name="limit"/> ends with the
     /// search's time, or with <paramref name="ct"/>.
     /// </summary>
-    private async Task<SearchRing?> LookAgainAsync(ISearchDocumentReader reader, IEnumerable<SearchLook> looks,
-        int? fixedRadiusKm, CancellationToken limit, CancellationToken ct)
+    private async Task<SearchRing?> LookAgainAsync(ISearchDocumentReader reader, SecondLooks looks,
+        List<SearchPlan> plansLookedFor, int? fixedRadiusKm, CancellationToken limit, CancellationToken ct)
     {
         var hasLooked = false;
         try
         {
-            foreach (var look in looks)
+            await foreach (var look in InOrderAsync(reader, looks, limit))
             {
                 hasLooked = true;
+                plansLookedFor.Add(look.Plan);
                 // Not disposed here: it reads over the connection of the reader it came from.
                 var ring = await ReadRingAsync(reader.For(look.Plan), look.Plan, fixedRadiusKm, limit);
                 if (ring.Candidates.Count > 0)

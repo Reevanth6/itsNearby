@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { tp } from "@/lib/copy-provider";
+import { tpAs } from "@/lib/business-kind";
+import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { NO_FILTER, type OfferFilter, type ProviderOffer } from "@/lib/offers-api";
 import type { BranchSummary } from "@/lib/provider-api";
 import { canOpenBranch, catalogRightsOf, unmanagedNoticeOf } from "./catalog-access";
@@ -13,11 +14,12 @@ import { AddLink, SavedLine } from "./CatalogAdd";
 import { CatalogFilters } from "./CatalogFilters";
 import { OfferRow } from "./OfferRow";
 import { SaidWords, Titled, type Said } from "./Titled";
-import { useCategoryNames } from "./useCategoryNames";
+import { offerKindOf, useCategoryNames } from "./useCategoryNames";
 import { CATALOG_TITLE_ID, titleIdOf, useOfferActions, type OfferActions } from "./useOfferActions";
 import { readRefusalOf, useOfferList } from "./useOfferList";
 import { branchName } from "../attention";
 import { useBusinessBranches } from "../branch/useBusinessBranches";
+import { useBusinessWords } from "../business-words";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { branchesPath, branchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
@@ -59,6 +61,7 @@ export function CatalogPage({ branchId }: { branchId: string }) {
 function CatalogDetails({ summary }: { summary: BranchSummary }) {
   const { locale, session } = useProviderLocale();
   const { business } = useBusiness();
+  const { kind } = useBusinessWords();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -70,7 +73,6 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
   const [q, setQ] = useState<string | null>(null);
   const filter: OfferFilter = { ...filterOf(params, choices), q };
   const list = useOfferList(summary.id, filter);
-  const actions = useOfferActions(list, locale);
   const [deleting, setDeleting] = useState<ProviderOffer | null>(null);
   // The filter whose count the status region is waiting to say (UX review 5).
   const [asked, setAsked] = useState<string | null>(null);
@@ -80,9 +82,10 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
     [...business.categoryIds, ...rows.map((offer) => offer.categoryId)],
     locale,
   );
+  const actions = useOfferActions(list, locale, (offer) => offerKindOf(categoryName, offer, kind));
   const name = branchName(summary, locale);
   usePageTitle(
-    tp(locale, "wp.catalog.pageTitle", {
+    tpAs(locale, kind, "wp.catalog.pageTitle", {
       branch: isolated(name),
       business: isolated(businessName(business, locale)),
     }),
@@ -121,14 +124,16 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
         )}
       </p>
       <h1 id={CATALOG_TITLE_ID} tabIndex={-1}>
-        {tp(locale, "wp.catalog.title")}:{" "}
+        {tpAs(locale, kind, "wp.catalog.title")}:{" "}
         <bdi lang={isKannadaName(summary.nameKn, locale) ? "kn" : undefined}>{name}</bdi>
       </h1>
       <SuspendedBranchNotice business={business} branchStatus={summary.status} />
       {!isPublic && !rights.isSuspended && (
         <p className="notice">{tp(locale, "wp.catalog.notPublic")}</p>
       )}
-      {notice !== null && !rights.isSuspended && <p className="notice">{tp(locale, notice)}</p>}
+      {notice !== null && !rights.isSuspended && (
+        <p className="notice">{tpAs(locale, kind, notice)}</p>
+      )}
       <SavedLine scope={scope} isWriting={actions.sending !== null} />
       {/* B18: a filter that finds nothing leaves the way to add, too. */}
       {canAdd && (rows.length > 0 || hasFilter(filter)) && (
@@ -212,6 +217,7 @@ type ListProps = {
 
 function CatalogList({ list, filter, addFirst, onClear, row }: ListProps) {
   const { locale } = useProviderLocale();
+  const { kind } = useBusinessWords();
   const pathname = usePathname();
   const read = list.read;
   const firstNew = useFocusOnShown(read);
@@ -230,19 +236,19 @@ function CatalogList({ list, filter, addFirst, onClear, row }: ListProps) {
       </>
     ) : (
       <>
-        <p>{tp(locale, "wp.catalog.empty")}</p>
+        <p>{tpAs(locale, kind, "wp.catalog.empty")}</p>
         {addFirst}
       </>
     );
-  const column = (key: Parameters<typeof tp>[1]) => (
+  const column = (key: ProviderCopyKey) => (
     <th role="columnheader" scope="col">
-      {tp(locale, key)}
+      {tpAs(locale, kind, key)}
     </th>
   );
   return (
     <>
       <table className="branch-table catalog-table" role="table">
-        <caption>{tp(locale, "wp.catalog.caption")}</caption>
+        <caption>{tpAs(locale, kind, "wp.catalog.caption")}</caption>
         <thead role="rowgroup">
           <tr role="row">
             {column("wp.catalog.column.item")}

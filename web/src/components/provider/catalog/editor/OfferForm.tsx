@@ -1,5 +1,6 @@
 "use client";
 
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { isRentalCategory } from "@/lib/rental";
@@ -9,7 +10,7 @@ import { DetailsGroup } from "./AttributesGroup";
 import { BatchesGroup } from "./BatchesGroup";
 import type { PartProps } from "./form-parts";
 import { LeafPicker } from "./LeafPicker";
-import { SERVICE, closedReasonOf, kindOf } from "./offer-draft";
+import { SERVICE, closedReasonOf, kindOf, wordsFor } from "./offer-draft";
 import {
   DescriptionGroup,
   IdentityGroup,
@@ -72,6 +73,7 @@ export function OfferForm({
           draft={editor.draft}
           category={category}
           kind={kindOf(category, editor.draft)}
+          words={wordsFor(category, editor.draft)}
           problems={problems}
           isLocked={isLocked}
           isServiceArea={isServiceArea}
@@ -89,7 +91,7 @@ function Groups(props: PartProps & { validity: { firstDay: string; lastDay: stri
     <>
       <KindGroup {...props} />
       {reason !== null ? (
-        <p role="alert">{tp(props.locale, `wp.offer.category.${reason}`)}</p>
+        <p role="alert">{tpAs(props.locale, props.words, `wp.offer.category.${reason}`)}</p>
       ) : (
         <BodyGroups {...props} />
       )}
@@ -130,8 +132,7 @@ function BodyGroups(props: PartProps & { validity: { firstDay: string; lastDay: 
       )}
       {!isRental && <NameGroup {...props} />}
       {!isService && <DescriptionGroup {...props} />}
-      {/* A room has no brand or model: its category clears them (`withCategory`). */}
-      {!isStayCategory(props.category) && <IdentityGroup {...props} />}
+      <IdentityGroup {...props} />
       {!isService && <DetailsGroup {...props} />}
       <MoreGroup {...props} {...props.validity} />
     </>

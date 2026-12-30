@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { BusinessKind } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
@@ -49,6 +50,8 @@ export type Worded = { field: string; inputId: string | null; words: string; ent
 export type WordingContext = {
   category: OfferCategory | null;
   priceType: PriceType | null;
+  /** Whose words the form speaks (DEC-112). */
+  words: BusinessKind;
   /** The last day "valid until" takes. */
   lastDay: string;
   locale: Locale;
@@ -56,15 +59,15 @@ export type WordingContext = {
 
 /** Each problem in words, with the input it is drawn under (S-90: by lookup, never by key). */
 export function wordedProblems(problems: readonly Problem[], context: WordingContext): Worded[] {
-  const { category, locale } = context;
-  const errors = { category, locale, lastDayText: longDateText(locale, context.lastDay) };
-  const labels = { category, priceType: context.priceType, locale };
+  const { category, words, locale } = context;
+  const errors = { category, words, locale, lastDayText: longDateText(locale, context.lastDay) };
+  const labels = { category, priceType: context.priceType, words, locale };
   return problems.map((problem) => {
     const problemWords = wordsOf(problem, errors);
     const field = fieldLabelOf(problem.field, labels);
     return {
       field: problem.field,
-      inputId: inputIdOf(problem.field, category),
+      inputId: inputIdOf(problem.field, category, words),
       words: problemWords,
       entry:
         field === null

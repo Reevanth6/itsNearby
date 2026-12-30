@@ -305,10 +305,9 @@ describe("the read-only views (D-E6, D-E8, S-105, E3-UX5)", () => {
     expect(within(details).getByRole("group", { name: /Class batches/ })).toBeVisible();
     expect(within(details).getByText(/confirmed together/)).toBeVisible();
     expect(within(details).getByText(/Not recently confirmed/)).toBeVisible();
-    expect(screen.getByRole("group", { name: "What makes it this service" })).toBeVisible();
-    expect(
-      screen.getByText(/^The brand, model and these details decide which service/),
-    ).toBeVisible();
+    // It has no brand and no detail that decides which service it is: nothing to ask (DEC-112).
+    expect(screen.queryByRole("group", { name: "What makes it this service" })).toBeNull();
+    expect(screen.queryByLabelText(/^Brand/)).toBeNull();
     expect(within(details).getByRole("button", { name: "Details still correct" })).toBeVisible();
     expect(within(details).queryByText(/^Saving confirms the service details/)).toBeNull();
   });
