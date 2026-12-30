@@ -853,6 +853,10 @@ Severity: S4        Status: FIXED        Story: ST-052, ST-115
   and Android's Today has a button to it: an approved claim had no way there at all. The person's file has every message that is kept, an
   appeal's own among them, also once the page has gone on to the next step; a question stays a question there.
 - **Security review** (2026-12-30): `Docs/security/reviews/BUG-045.md`, APPROVE.
+- **UX review** (2026-12-31, from a walk through the web at two widths and the app): U-1, the way to the message stays for as long as
+  the message is kept, read or not. On the web it only renames a link that was always there; in the app it is one more button, above
+  the live status, which stays in sight. Kept so: nothing records what was read. U-2, on an approved claim the message stands below
+  our own lines, which would read as part of it under its heading. No new words.
 - **Found:** 2026-12-27 (security review of ST-116's design, S-14)
 
 ### BUG-044: The alert for late claim papers reads only its first measure
