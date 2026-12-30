@@ -1,0 +1,110 @@
+{
+  "scenario": "offer-pages",
+  "profile": "smoke",
+  "date": "2026-12-30T20:43:50.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-1",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 10.9,
+    "p95": 32.3,
+    "p99": 46.6
+  },
+  "rps": 290.9,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 11.8,
+    "api": 4.1
+  },
+  "byQueryKind": {
+    "detail": {
+      "p95": 15.8
+    },
+    "full_list": {
+      "p95": 40.5
+    },
+    "small_list": {
+      "p95": 15.5
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "260399cde85e",
+        "sql": "SELECT offer.offer_id AS id, offer.branch_id AS branchId, offer.category_id AS categoryId, offer.kind, offer.brand, offe",
+        "calls": 18,
+        "maxMs": 20.19,
+        "maxSharedBlocks": 7036,
+        "shapes": [
+          {
+            "shape": "Limit(Sort(Nested Loop(Nested Loop(Nested Loop(Index Scan on offers using ux_offer_branch_item_active, Materialize(Index Scan on branches using branches_pkey)), Index Scan on catalog_items using catalog_items_pkey), Index Scan on businesses using businesses_pkey)))",
+            "calls": 18,
+            "maxMs": 20.19,
+            "maxSharedBlocks": 7036
+          }
+        ]
+      },
+      {
+        "statementId": "41ce0aa1e806",
+        "sql": "SELECT offer.offer_id AS id, offer.branch_id AS branchId, offer.category_id AS categoryId, offer.kind, offer.brand, offe",
+        "calls": 9,
+        "maxMs": 0.18,
+        "maxSharedBlocks": 14,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Nested Loop(Nested Loop(Index Scan on offers using offers_pkey, Index Scan on catalog_items using catalog_items_pkey), Index Scan on branches using ix_branch_business_status), Index Scan on businesses using businesses_pkey)",
+            "calls": 9,
+            "maxMs": 0.18,
+            "maxSharedBlocks": 14
+          }
+        ]
+      },
+      {
+        "statementId": "ce64d1c1da97",
+        "sql": "SELECT branch_id AS id, name, name_kn AS nameKn, business_name AS businessName, business_name_kn AS businessNameKn, slug",
+        "calls": 9,
+        "maxMs": 0.17,
+        "maxSharedBlocks": 6,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Index Scan on branches using branches_pkey, Index Scan on businesses using businesses_pkey)",
+            "calls": 9,
+            "maxMs": 0.17,
+            "maxSharedBlocks": 6
+          }
+        ]
+      },
+      {
+        "statementId": "fa5930fe79f4",
+        "sql": "SELECT EXISTS (SELECT 1 FROM provider.v_public_branches WHERE branch_id = $1)",
+        "calls": 18,
+        "maxMs": 0.16,
+        "maxSharedBlocks": 6,
+        "shapes": [
+          {
+            "shape": "Result(Nested Loop(Index Scan on branches using branches_pkey, Index Scan on businesses using businesses_pkey))",
+            "calls": 18,
+            "maxMs": 0.16,
+            "maxSharedBlocks": 6
+          }
+        ]
+      }
+    ]
+  }
+}

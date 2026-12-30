@@ -1845,3 +1845,44 @@ named below where they changed the plan.
    come from a smoke run with `PERF_SEARCH_DOCUMENTS=500000` (V-10). The notes say what else ran on the machine. A
    miss of a target is reported and becomes a bug; nothing is accepted without a decision (DEC-022).
 9. **CI is unchanged** apart from its tests: the new shape and scenarios run by hand, as `search-second-look` does.
+
+### 23.17 Slice 7: what the runs show (2026-12-31)
+
+All at 8db06145, 5 lakh documents, on a stack of its own on a quiet laptop (no Defender scan fell into them; k6 shares
+the processor). The records are in `perf/history`, dated 2026-12-30T20:19Z to 22:04Z. p95 in ms; a search and the home
+may take 500, an offer page or change 300.
+
+| Scenario | Shape | 10 req/s | 20 req/s | 40 req/s |
+|---|---|---|---|---|
+| `search` | launch-like | 97 | 169 | 180 |
+| `search` | stocked | 298 | 362 | **870** |
+| `search-signed-in` | launch-like | 100 | 144 | 168 |
+| `search-signed-in` | stocked | 322 | 370 | **1,599** |
+| `discovery-home` | launch-like | 220 | 294 | **3,315**, 11 % failed |
+| `discovery-home` | stocked | 79 | 95 | 121 |
+| `search-models` | stocked | 85 | 88 | 103 |
+| `offer-pages` | stocked | 19 | 20 | 19 |
+| `provider-offer-update` | stocked | 39 | 44 | 56 |
+
+1. **Up to 20 req/s everything holds its limit, on both shapes.** The nearest to it is a search of only a place over the
+   stocked shape: 499 ms at 20 req/s, and 510 ms in the smoke run, which failed for it.
+2. **Missed at 40 req/s, and filed:** `discovery-home` over the launch-like shape (BUG-089), and `search` and
+   `search-signed-in` over the stocked one, with the place searches (BUG-090). Nothing is accepted here.
+3. **The exact-model path costs little** (§23.14): the popular model 104 ms, a misspelt brand 131 ms and a model nobody
+   sells, which climbs the whole ladder, 126 ms, each at its highest of the three rates. The popular model has 1,224
+   offers, 959 of them within 50 km of the centre: 31 ms to read, by hand.
+4. **0062's index builds in 1.2 s** on 5 lakh documents (its limit: 30 s), and takes 16 MB. An upper bound: see item 8.
+5. **20,000 confirmations**, one document a transaction, through the worker: 255 s, 8.5 ms and 8.6 kB of WAL for each
+   write of the document, 84 % of them HOT. The first rewrite of the seeded documents took 276 s and 26 kB each, none HOT.
+6. **A `BranchUpdated` of a shop with 999 offers** is through in 2.3 s, from the event to the last of its 5 reindex jobs;
+   the writes of the documents took 11 MB of WAL. Until their job has written them its offers are hidden (§23.4.4), here for
+   under 2 s.
+7. **The daily availability refresh** of 15,000 branches a day later: 76 batches in 10 s, no document written, 13 MB of
+   WAL. When 34,871 documents' live status had run out as well, 27 s and 333 MB.
+8. **The stocked seed was wrong in one column**, seen while these ran: it gave the 241,968 offers without a brand and a
+   model an `identity_key` too, which the indexer leaves empty (§13.2, A-2), and `PerfSeedTests` asked for just that. No
+   scenario looks for such a key (a model query reads the range of its brand and model), so the table above stands; the
+   index of item 4 was about twice as full as it would be, and item 5's first rewrite had to empty those keys. The seed
+   is now shape version 2 (`stocked-2`), which no run has measured yet, so the next run starts its series.
+9. **Seen beside it:** with 40,000 events published in ten minutes, the dispatcher's look for new ones took 64 to 69 ms
+   on average. Not looked into.

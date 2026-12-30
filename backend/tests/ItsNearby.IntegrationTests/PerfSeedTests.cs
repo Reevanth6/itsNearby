@@ -68,16 +68,18 @@ public sealed class PerfSeedTests(PostgresFixture database)
         Assert.Equal(DocumentCount + 1, documentNumber);
     }
 
-    /// <summary>Each offer's document agrees with the catalog row behind it, whose key is the catalog's own.</summary>
+    /// <summary>
+    /// Each offer's document agrees with the catalog row behind it, whose key is the catalog's own; the document has it
+    /// only with a brand and a model, as OfferDocumentSource writes it (ST-060 design §13.2, A-2).
+    /// </summary>
     private static async Task OffersAreTheCatalogsAsync(NpgsqlConnection connection)
     {
         var items = (await connection.QueryAsync<SeededItem>("""
             SELECT item.category_id AS categoryId, item.kind, item.canonical_name AS name, item.brand, item.model,
-              item.identity_key AS identityKey
+              item.identity_key AS identityKey, document.identity_key AS documentKey
             FROM search.search_documents document
             JOIN catalog.offers offer ON offer.id = document.id AND offer.branch_id = document.branch_id
             JOIN catalog.catalog_items item ON item.id = offer.catalog_item_id
-              AND item.identity_key = document.identity_key
             WHERE document.doc_kind = 'OFFER' AND document.id BETWEEN @first AND @last
             """, new { first = DocumentIdOf(1), last = DocumentIdOf(DocumentCount) })).ToList();
 
@@ -86,6 +88,9 @@ public sealed class PerfSeedTests(PostgresFixture database)
             ItemIdentity.KeyOf(new ItemIdentityParts(item.CategoryId, item.Kind, item.Name, item.Brand, item.Model,
                 new Dictionary<string, string>())),
             item.IdentityKey));
+        Assert.All(items, item => Assert.Equal(
+            item.Brand is not null && item.Model is not null ? item.IdentityKey : null, item.DocumentKey));
+        Assert.Contains(items, item => item.DocumentKey is null);
     }
 
     /// <summary>What search-models.js asks for: the popular fan in several shops, the rare model in few.</summary>
@@ -124,5 +129,5 @@ public sealed class PerfSeedTests(PostgresFixture database)
     }
 
     private sealed record SeededItem(Guid CategoryId, string Kind, string Name, string? Brand, string? Model,
-        string IdentityKey);
+        string IdentityKey, string? DocumentKey);
 }
