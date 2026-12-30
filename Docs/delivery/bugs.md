@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 3 | 3 | 44 |
-| S4 cosmetic | 11 | 2 | 11 |
+| S3 minor | 3 | 0 | 47 |
+| S4 cosmetic | 12 | 0 | 13 |
 
 ## Lifecycle
 
@@ -41,12 +41,9 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-086 | Android's Today tells a verified owner with no published branch that nothing needs their attention, and not that customers can't find the business | S4 | NEW | ST-054 | DEC-059 item 3, SCR-MP-01 | 2026-12-30, Android 17 emulator, main 159c1e39 (tester, verifying BUG-079) | | | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
-| BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | FIXED | ST-032 | NFR-05, SRCH-01 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-009) | `fix/bug-084-listing-words` | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` (BUG-084); corpus er-067, er-068 | |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | NEW | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | | | |
-| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | FIXED | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | `fix/bug-082-code-error` | mobile `code_step_test.dart` (BUG-082) | |
-| BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | FIXED | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | `fix/bug-078-scan-copy` | web `ClaimPage.test.tsx`, `Overview.test.tsx`; mobile `claim_screen_test.dart` | |
-| BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | FIXED | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | `fix/bug-078-scan-copy` | `IntegrationTests/StoredCopyDeletionTests` | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -55,7 +52,6 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | FIXED | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-055-report-price` | `StaffReportTests.A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it`, web `admin/reports/[caseId]/page.test.tsx` | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -65,6 +61,11 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | ST-032 | `fix/bug-084-listing-words` (merged) | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` (BUG-084); corpus er-067, er-068 | 2026-12-30 (tester, main 159c1e39 on a stack of its own, web and API with the relevance seed: "toor dal urgent", "toor dal bestest" and "rose bouquet today" find the item, and the page says which words it used; "zubaida 2 kg" and nonsense stay empty) |
+| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | ST-014 | `fix/bug-082-code-error` (merged) | mobile `code_step_test.dart` (BUG-082) | 2026-12-30 (tester, main 159c1e39 on a stack of its own, Android 17 emulator: the error after an empty box and after a wrong code both stay at five digits and go at the sixth; the right code signs in) |
+| BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | ST-053, ST-054 | `fix/bug-078-scan-copy` (merged) | web `ClaimPage.test.tsx`, `Overview.test.tsx`; mobile `claim_screen_test.dart` | 2026-12-30 (tester, main 159c1e39 on a stack of its own, web and Android 17 emulator: a plumber with no shop, approved and with no branch, reads the new sentence on the overview and the claim. Kannada isn't offered yet (ST-096), so its sentence was read in the two dictionaries only) |
+| BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | ST-050, ST-052 | `fix/bug-078-scan-copy` (merged) | `IntegrationTests/StoredCopyDeletionTests` | 2026-12-30 (tester, main 159c1e39 on a stack of its own, web, the worker's scanner pointed at nothing: the scan gave up after 10 tries and left both objects, the copy with the photo's own data; at 29 days both stay, at 31 days both are gone; a deleted file whose deletion job never ran stays at 60 minutes and is swept at 75) |
+| BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | ST-071 | `fix/bug-055-report-price` (merged) | `StaffReportTests.A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it`, web `admin/reports/[caseId]/page.test.tsx` | 2026-12-30 (tester, main 159c1e39 on a stack of its own, web: staff read the fan's ₹2,499, its stock and "Price confirmed by the shop: 30 Dec 2026, 1:41 pm", the same as the item's page and the database; an item taken off sale says that customers can't see it) |
 | BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | ST-013 | `fix/bug-070-renewal` (merged) | web `e2e/leaving-page.spec.ts`, `lib/left-renewal.test.ts`, `lib/auth.test.ts` | 2026-12-30 (tester, main b356c2a9 on a stack of its own, Chromium: with the answer held back 150 ms, an imitation of the old web signed out in 8 of 8 tries and the fixed web in none of 16; none of 34 more at 0 ms, 1 s, 2.5 s and right after signing in) |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | ST-032 | `fix/bug-007-012-search` (merged) | `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus eh-006 | 2026-12-30 (tester, main b356c2a9 on a stack of its own, web and API: "electrical shop" in Jayanagar puts Balaji Electricals first; 13 shop searches list shops before offers, and "havells dealer" keeps offers first) |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | ST-032 | `fix/bug-007-012-search` (merged) | `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx`; corpus er-013, er-032 | 2026-12-30 (tester, main b356c2a9 on a stack of its own, API: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" in Hesaraghatta put the village store, 0.13 km away, first) |
@@ -150,6 +151,20 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-086: Android's Today says nothing of a business that customers can't find
+
+Severity: S4        Status: NEW        Story: ST-054
+
+- **IDs violated:** DEC-059 item 3 (a new business isn't found until a branch is published, and its owner is told), SCR-MP-01
+- **Role / language / client:** owner / en / Android 17 emulator
+- **Steps:** 1. Get a new business verified and add no branch. 2. Open the app in business mode.
+- **Expected:** As on the web's overview: "Customers can't find it until you publish your shop's address or the areas you serve."
+- **Actual:** "Verified – we've confirmed you run this business." and "Needs your attention (0)  Nothing needs your attention." The app says the
+  sentence on the claim only, and Today no longer links to a claim once it is approved.
+- **For the fix:** the web shows it when the business is verified and `publishedBranchCount` is 0. A branch is added on the web, so the app
+  could offer "Open on web" beside it.
+- **Found:** 2026-12-30, while verifying BUG-079
+
 ### BUG-085: "cement" also lists "replacement" offers
 
 Severity: S4        Status: NEW        Story: ST-032
@@ -165,7 +180,7 @@ Severity: S4        Status: NEW        Story: ST-032
 
 ### BUG-084: An everyday item with one more word finds nothing
 
-Severity: S3        Status: FIXED        Story: ST-032
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-032
 
 - **IDs violated:** NFR-05, SRCH-01
 - **Role / language / location:** guest / en / Bengaluru, API with the relevance seed
@@ -193,7 +208,7 @@ Severity: S4        Status: NEW        Story: ST-053, ST-054
 
 ### BUG-082: Android sign-in: the code's error stays after the code is typed
 
-Severity: S4        Status: FIXED        Story: ST-014
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-014
 
 - **IDs violated:** NFR-11. BUG-068 was the same at the number and the Terms; its fix left the code's box out.
 - **Steps:** 1. Ask for a code. 2. Press "Verify and sign in" with the box empty. 3. Type the six digits.
@@ -241,7 +256,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010,
 
 ### BUG-079: "It has no shop location", said to someone who has no shop
 
-Severity: S4        Status: FIXED        Story: ST-053, ST-054
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-053, ST-054
 
 - **Steps:** As a plumber who goes to customers, get a new business verified and open its overview, or the claim in the app.
 - **Expected:** What to do so that customers find it, in words that fit someone without a shop.
@@ -255,7 +270,7 @@ Severity: S4        Status: FIXED        Story: ST-053, ST-054
 
 ### BUG-078: A file whose check fails for good leaves a copy that is never deleted
 
-Severity: S3        Status: FIXED        Story: ST-050, ST-052
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-050, ST-052
 
 - **IDs violated:** DEC-036 (a file that reaches no claim is deleted after 30 days), LOC-05 (the location is taken out of every photo)
 - **Steps:** Upload a photo with a location on the web while the malware scanner doesn't answer, until the job has used up its tries.
@@ -655,7 +670,7 @@ Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST
 
 ### BUG-055: A price report shows staff no price
 
-Severity: S3        Status: FIXED        Story: ST-071
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-071
 
 - **IDs violated:** DEC-071 (the report queue R0 needs), OPS-01
 - **Role / client:** platform admin / web
