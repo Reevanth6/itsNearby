@@ -125,9 +125,9 @@ internal static class SearchSql
     /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
     /// title scores the word similarity of the keyword it resembles least (<c>&lt;%</c> is that similarity at the
     /// threshold), and nothing when a keyword is only inside a longer word (<see cref="InsideAWord"/>). On 5 lakh
-    /// documents each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its
-    /// scale times 1): a text match, when any scores at least what a similar title, a category or a browse can
-    /// (DEC-024), and a document in a category that scores at least what any similar title can (DEC-025).
+    /// documents each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is
+    /// at most its scale times 1): a text match, when any scores at least what a similar title, a category or a
+    /// browse can (DEC-024), and a document in a category that scores at least what any similar title can (DEC-025).
     /// </summary>
     private static readonly string Relevance = $$"""
         CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
