@@ -83,13 +83,16 @@ internal sealed class CandidateFinder(
         }
     }
 
-    /// <summary>The looks as they are taken to be made; the listings are asked only after the others.</summary>
+    /// <summary>
+    /// The looks as they are taken to be made. The listings, those within <paramref name="widestRadiusKm"/>, are asked
+    /// only when the other looks found nothing: a caller that found something takes no further look.
+    /// </summary>
     private static async IAsyncEnumerable<SearchLook> InOrderAsync(ISearchDocumentReader reader, SecondLooks looks,
-        [EnumeratorCancellation] CancellationToken ct)
+        int widestRadiusKm, [EnumeratorCancellation] CancellationToken ct)
     {
         foreach (var look in looks.OfCatalogWords) yield return look;
         if (looks.OfListedWords is not { } listed) yield break;
-        if (listed.LookWith(await reader.FindOfferedWordsAsync(listed.AskedWords, ct)) is { } lastLook)
+        if (listed.LookWith(await reader.FindOfferedWordsAsync(listed.AskedWords, widestRadiusKm, ct)) is { } lastLook)
             yield return lastLook;
     }
 
@@ -134,7 +137,7 @@ internal sealed class CandidateFinder(
         var hasLooked = false;
         try
         {
-            await foreach (var look in InOrderAsync(reader, looks, limit))
+            await foreach (var look in InOrderAsync(reader, looks, WidestOf(fixedRadiusKm), limit))
             {
                 hasLooked = true;
                 plansLookedFor.Add(look.Plan);
@@ -158,6 +161,9 @@ internal sealed class CandidateFinder(
         }
     }
 
+    /// <summary>The widest radius the search may use: the one asked for, or the ladder's last.</summary>
+    private int WidestOf(int? fixedRadiusKm) => fixedRadiusKm ?? options.Expansion.Ladder[^1];
+
     /// <summary>
     /// 07 SR-4: the exact-model offers are read first, once, at the widest radius the search may use; every ring then
     /// takes its own from them. Their time counts against <see cref="SearchOptions.ReadTimeoutMs"/>, not the probe's.
@@ -166,7 +172,7 @@ internal sealed class CandidateFinder(
         CancellationToken ct)
     {
         var models = plan.HasModelSearch
-            ? new ExactModels(await reader.FindExactModelsAsync(fixedRadiusKm ?? options.Expansion.Ladder[^1], ct),
+            ? new ExactModels(await reader.FindExactModelsAsync(WidestOf(fixedRadiusKm), ct),
                 options)
             : ExactModels.None(options);
         return fixedRadiusKm is { } radiusKm

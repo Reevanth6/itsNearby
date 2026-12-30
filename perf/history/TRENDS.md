@@ -4,6 +4,12 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-30 | 93f879ef | search-second-look | smoke @ local | postgres | p95 134.8 (control median 132.05, +2.1%) | ok | BUG-084 title question within reach |
+| 2026-12-30 | 93f879ef | search | smoke @ local | postgres | p95 91.5 (control median 98.4, -7.0%) | ok | BUG-084 title question within reach |
+| 2026-12-30 | 9acbc7de | search-second-look | smoke @ local | postgres | p95 130.7 (control) | control | BUG-084 title question within reach |
+| 2026-12-30 | 9acbc7de | search | smoke @ local | postgres | p95 89.2 (control) | control | BUG-084 title question within reach |
+| 2026-12-30 | 9acbc7de | search-second-look | smoke @ local | postgres | p95 133.4 (control) | control | BUG-084 title question within reach |
+| 2026-12-30 | 9acbc7de | search | smoke @ local | postgres | p95 107.6 (control) | control | BUG-084 title question within reach |
 | 2026-12-30 | 4d3873e4 | search-second-look | smoke @ local | postgres | p95 133.8 (control median 130.3, +2.7%) | ok | BUG-084: the listings are asked which words they have |
 | 2026-12-30 | 4d3873e4 | search | smoke @ local | postgres | p95 88.6 (control median 89.55000000000001, -1.1%) | ok | BUG-084: the listings are asked which words they have |
 | 2026-12-30 | 67e8d622 | search-second-look | smoke @ local | postgres | p95 129.9 (control) | control | BUG-084: the listings are asked which words they have |

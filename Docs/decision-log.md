@@ -51,8 +51,8 @@ Decision:
 3. **Three shops are enough** to stop looking further away, as three offers are for a thing. Ten of both kinds are too.
 4. **A search that finds nothing at all tries other words:** first with misspelt words corrected and the shop word left out of a name, then
    without the words the catalog doesn't know ("best", "cheapest"). A word it knows is never left out: "dog food" never becomes "food".
-   Added for BUG-084 (2026-12-30, developer; the owner to confirm with the PR): when it knows none of the words, those that no offer is
-   named with are left out instead, so "toor dal urgent" finds toor dal.
+   Added for BUG-084 (2026-12-30, developer; the owner to confirm with the PR): when it knows none of the words, those that no offer
+   within reach is named with are left out instead, so "toor dal urgent" finds toor dal.
 5. **The page says so:** *Nothing found for “carpentar”. Showing results for “carpenter”.* So nothing is applied silently (SRCH-03.2).
 6. **The report of searches that found nothing still counts the typed words.**
 Rationale / citations: SRCH-01, SRCH-02, SRCH-03.2, SRCH-05; 01 §3.2 to 3.4; NFR-05; D002, RENT-10. The relevance corpus graded the shop first

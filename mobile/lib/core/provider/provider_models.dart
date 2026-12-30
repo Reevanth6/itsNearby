@@ -126,8 +126,11 @@ class BranchSummary {
   final String name;
   final String? nameKn;
 
-  /// DRAFT, PUBLISHED or HIDDEN.
+  /// DRAFT, PUBLISHED, HIDDEN or SUSPENDED.
   final String status;
+
+  /// Whether its owner can still publish it: not a published branch, nor one that staff suspended.
+  bool get isPublishable => status == 'DRAFT' || status == 'HIDDEN';
 
   /// In the screen's language (API-40.6b `lang`); null for a branch with no locality yet.
   final String? localityName;
