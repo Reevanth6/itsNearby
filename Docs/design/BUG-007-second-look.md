@@ -128,6 +128,19 @@ Shops sell far more than the catalog has words for: "toor dal" and "rose bouquet
 than 1,000 offers of a word and asks about no more than 8 words. Measured on 5 lakh documents (local, 2026-12-30): 1 ms for words nobody has, 43 ms with
 "repair" among them, and 123 ms for a word in half of the descriptions and no title, which took 1.1 s without the bound.
 
+Those are from before it was limited to the search's reach. With that limit, on the same 5 lakh documents (it reads by `gix_sd_tsv_cells`, and in a
+ring of up to 10 km by that index's location cells too):
+
+| Searched from | One word that a third of the offers have, in no title | Eight of the most common words |
+|---|---|---|
+| Inside the city, 20 or 50 km | 30 to 38 ms | 60 to 68 ms |
+| Inside the city, 5 km | 5 ms | 17 to 20 ms |
+| 50 km or more from every offer, or all but a few | 114 to 189 ms | 560 to 633 ms |
+
+The last row is the worst case: every offer with the word is read and none is near enough, so the bound of 1,000 never ends the read. Today only a
+search from far outside Bengaluru meets it, inside the search's 2 s. **Measure it again when a second city's offers join** (ADR-14): a
+word common there and rare here would then cost this from inside the city.
+
 Only a first page that found nothing pays, with one or two more searches inside the same time limit. In a shop search offers don't count
 towards a ring, so it may look further. The `search` scenario has a shop search ("ಸೀರೆ ಅಂಗಡಿ") and none that looks again; those have a
 scenario of their own, `search-second-look`, whose worst case reads the whole ladder to 50 km in all three searches.
@@ -142,6 +155,9 @@ its regulator first).
 **With BUG-084** (2026-12-30, 4d3873e4 against main 67e8d622 in one session): `search` p95 88.6 ms (main 89.6), `search-second-look` 133.8 ms (main
 130.3, +2.7 %); its queries all have a word the catalog knows, so it doesn't measure the question itself. Relevance: 99.3 % of 270 queries (corpus
 dfb9a89c2b94), nDCG@10 0.787; er-067 and er-068 pass, and the two that fail are the same as before.
+
+**Limited to the search's reach** (2026-12-30, 93f879ef against main 9acbc7de in one session): `search` p95 91.5 ms (main 98.4), `search-second-look`
+134.8 ms (main 132.1, +2.1 %), and in it the searches that ask the listings 103.0 ms (main 101.7 and 105.0). Relevance as before, 99.3 % and 0.787.
 
 ## 5. Tests
 
