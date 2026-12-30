@@ -1043,6 +1043,16 @@ scan, 2026-12-26)
   tabs, or turns within the tab where there is none (iOS before 15.4) or it is refused (storage denied). It can't be nested:
   a call inside waits for itself.
 - With storage full or blocked the note lives in the page only: after a reload the browser is a guest, but the cookie stays.
+- **A page can be left while it renews the session** (BUG-070, 2026-12-30). The API takes each refresh token once and ends the
+  session at a second use, so the renewal is sent with `keepalive` and noted while it runs (`lib/left-renewal.ts`,
+  `itsnearby.renewalBegan`). A page that finds another page's note waits until 3 s after that renewal began, inside
+  `oneTabAtATime`, before it uses the cookie: the lock is no help, as a page that is left gives it back at once. Whatever new
+  call uses the cookie goes through `oneTabAtATime`, and one that changes it needs `keepalive` too. The 3 s are a judgement, not
+  a measurement: a person whose renewal was lost on the way waits that long at the next page, and one whose answer takes longer
+  still has to sign in again. A renewal that failed leaves its note too, as the API may have taken the cookie: a sign-in or
+  sign-out on another page then waits out the rest of the 3 s. Tried in Chromium only; Safari and Firefox are for the tester before the launch.
+- A test of this can't use `page.route`: a scripted answer goes to the page that is gone. `e2e/leaving-page.spec.ts` runs an API
+  of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
 
 **The account menu is one component in three headers** (BUG-063, 2026-12-28)
@@ -1767,6 +1777,8 @@ Remove a story's section once its items are done.
   - **image_picker uses Android's photo picker only from Android 16 on** (its CHANGELOG, 0.8.13+22); below, the
     gallery is `ACTION_GET_CONTENT`, which may keep a photo's location. Only a storefront photo keeps it (its
     geotag is evidence); every other type is stripped on the phone, so this costs no privacy.
+    The picker of Android 17 takes the location out itself: a storefront photo from the gallery comes as `NO_GPS`
+    (seen 2026-12-30), so staff can't expect a distance from it.
   - **The upload store's origin is a build setting:** `--dart-define=EVIDENCE_UPLOAD_ORIGIN`, default
     `http://localhost:9000` (the compose MinIO). On the emulator run `adb reverse tcp:9000 tcp:9000`: the URL is
     signed for `localhost`, so 10.0.2.2 won't do. A release build refuses to start without an https origin.

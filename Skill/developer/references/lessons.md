@@ -1688,6 +1688,10 @@ developer got wrong, and the check that would have caught it.
   #300, 2026-12-30: the self-check had said that 21 files weren't measured, and I left it to GitHub's run, which failed after
   33 minutes on `SearchedFor?.Shown` and on the closing brace of a `try` that opens an `await using` and returns, a trap the
   developer notes name. Run the measurement when the self-check asks for it; it now names such a `try` too)*
+- **A step that starts to run more than once takes its counters along.** Check: when a method gets a second caller or a loop round it,
+  list every metric, log line and audit row it writes, and say for each whether it counts the step or the whole request; a test runs
+  the step twice and reads the count. *(DEC-110, 2026-12-30: a search that looked again was counted twice in
+  `search_exact_model_total`; found by the review of a later merge)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the

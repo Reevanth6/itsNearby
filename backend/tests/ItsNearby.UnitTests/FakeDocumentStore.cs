@@ -27,6 +27,9 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
     /// </summary>
     public List<SearchCandidate> ExactModelDocuments { get; set; } = [];
 
+    /// <summary>What it finds for a second look; null for the same as <see cref="ExactModelDocuments"/>.</summary>
+    public List<SearchCandidate>? SecondLookExactModelDocuments { get; set; }
+
     /// <summary>The radius of each exact-model read.</summary>
     public List<int> ExactModelRadiiKm { get; } = [];
 
@@ -88,7 +91,9 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
         public Task<IReadOnlyList<SearchCandidate>> FindExactModelsAsync(int radiusKm, CancellationToken ct)
         {
             store.ExactModelRadiiKm.Add(radiusKm);
-            IReadOnlyList<SearchCandidate> models = store.ExactModelDocuments
+            var isSecondLook = store.SecondLookPlans.Contains(plan);
+            var documentsOfModels = isSecondLook ? store.SecondLookExactModelDocuments : null;
+            IReadOnlyList<SearchCandidate> models = (documentsOfModels ?? store.ExactModelDocuments)
                 .Where(model => model.CoversOrigin || model.StorefrontMeters <= radiusKm * 1000.0)
                 .OrderBy(model => model.CoversOrigin ? 0 : model.StorefrontMeters)
                 .Take(store.Options.ModelCandidateLimit)
