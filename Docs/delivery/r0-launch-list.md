@@ -20,7 +20,7 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 
 **Decided:** two steps, each with its own gate.
 
-1. **Closed pilot:** invited providers in one area, on three conditions (marketing strategy §12, no. 3): listing built and tested, the lawyer's sign-off on the notice and the
+1. **Closed pilot:** invited providers in three areas (DEC-113), on three conditions (marketing strategy §12, no. 3): listing built and tested, the lawyer's sign-off on the notice and the
    terms (C5), and the security review of how evidence is handled.
 2. **Public launch:** when `launch-readiness.md` reads READY.
 
@@ -41,7 +41,7 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 | 8 | ST-088 Crash and error reporting | yes | App faults reach only the phone's own log today |
 | 9 | ST-060, the rest: the search speed runs with offers | yes | A gate before that part is deployed |
 | 10 | ST-071, trimmed: "Report wrong info" and its staff queue | no | P0. In the pilot, the grievance form covers it |
-| 11 | ST-083 Seed listings for the pilot area | no | An empty search gives a new visitor no reason to return |
+| 11 | ST-083 Seed listings, for all of Bengaluru (DEC-113) | no | An empty search gives a new visitor no reason to return |
 | 12 | ST-092 Safer scripts on customer pages | no | B6; the owner accepted the risk only until launch (DEC-059) |
 | 13 | ST-087 Play Store release setup | if on Android | The app's permanent ID. Start early if the 14-day test applies |
 | 14 | ST-085 Full regression (its privacy crawl and access checks are done, 2026-12-30) | part | A1, A2, B1; last, on staging |
@@ -76,7 +76,7 @@ The slow ones first, as each holds up something above.
 6. **People:** the Grievance Officer is the product owner (DEC-079); the name, email and postal
    address to publish come just before deployment (ask then: ST-084). Still needed: who moderates, answers
    support and is on call (C2, D5).
-7. **Pilot area:** the marketing plan proposes Jayanagar (OD-02, A8).
+7. **Pilot areas:** decided 2026-12-30 (DEC-113): Jayanagar, Bellandur and Koramangala. Still open: A8's thresholds.
 
 ## 5. Decisions (all approved, DEC-071)
 
