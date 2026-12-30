@@ -137,6 +137,10 @@ and no fallbacks. `search-second-look`, whose every query looks again, p95 132.1
 (349a3456), nDCG@10 0.765, 0.781 and 0.787. The two that fail failed before: er-033 (BUG-010, a Kannada word form) and eh-064 ("hs1200" puts
 its regulator first).
 
+**With BUG-084** (2026-12-30, 4d3873e4 against main 67e8d622 in one session): `search` p95 88.6 ms (main 89.6), `search-second-look` 133.8 ms (main
+130.3, +2.7 %); its queries all have a word the catalog knows, so it doesn't measure the question itself. Relevance: 99.3 % of 270 queries (corpus
+dfb9a89c2b94), nDCG@10 0.787; er-067 and er-068 pass, and the two that fail are the same as before.
+
 ## 5. Tests
 
 - Corpus, before the code: general typos and unknown words that aren't rows of 0030, name + shop, a shop search in a sparse area, and the
