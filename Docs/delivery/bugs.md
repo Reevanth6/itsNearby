@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 5 | 6 | 38 |
-| S4 cosmetic | 10 | 2 | 10 |
+| S3 minor | 3 | 7 | 39 |
+| S4 cosmetic | 11 | 1 | 11 |
 
 ## Lifecycle
 
@@ -41,21 +41,20 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | FIXED | none (BUG-051's page) | DEC-078, DEC-106 | 2026-12-30, web, main 2b344ef0 on a stack of its own (tester, verifying BUG-051) | `fix/bug-081-who-can-join` | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | NEW | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | | | |
+| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | NEW | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | | | |
 | BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | FIXED | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | `fix/bug-078-scan-copy` | web `ClaimPage.test.tsx`, `Overview.test.tsx`; mobile `claim_screen_test.dart` | |
 | BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | FIXED | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | `fix/bug-078-scan-copy` | `IntegrationTests/StoredCopyDeletionTests` | |
-| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | FIXED | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | `fix/bug-077-ids-in-logs` | `UnitTests/LogRedactorTests` (BUG-077) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
-| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | FIXED | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-070-renewal` | web `e2e/leaving-page.spec.ts`, `lib/left-renewal.test.ts`, `lib/auth.test.ts` | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | FIXED | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-055-report-price` | `StaffReportTests.A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it`, web `admin/reports/[caseId]/page.test.tsx` | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | FIXED | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus eh-006 | |
@@ -69,6 +68,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | none (BUG-051's page) | `fix/bug-081-who-can-join` (merged) | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | 2026-12-30 (tester, main 689accbf on a stack of its own: 15 searches in the form, each closed kind named with its reason and who can join instead; "clinic" offers vets and opticians and says why doctors' clinics are closed; the link opens "Who can join" and the form keeps what was typed) |
+| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | ST-082 | `fix/bug-077-ids-in-logs` (merged) | `UnitTests/LogRedactorTests` (BUG-077) | 2026-12-30 (tester, main 689accbf on a stack of its own: the worker failed 60 deliveries whose event ids hold ten digits like a mobile number, the report's own among them: all 60 whole in the job, its attempt and its dead letter, and in the log; the API's log of the journeys masks 51 numbers and shows none) |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-30 (tester, main 2b344ef0 on a stack of its own: "For businesses" opens the page from seven kinds of page, without scripts too, at 320, 412 and 1280 px; a new owner went from it through the sign-in to a claim sent in, with one document and one photo; an owner still gets their business; "Claim it" leads there; its promises hold, but for BUG-081. English only, as offered) |
 | BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | ST-010, ST-081 | `fix/bug-080-sign-out` (merged) | `IntegrationTests/SessionRaceTests` | 2026-12-30 (tester, API and web of main 9e23e5df on a stack of its own, and the same checks on f8c08d35, before the fix: one device, all devices and another device signed out as it renewed are out, where each stayed in before; in 60 races with nothing held none stayed in, before all 60; two browsers, 10 times of 10; the other devices stay; a deletion beside a renewal goes through, before it deadlocked) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
@@ -147,9 +148,32 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-083: The claim's page says what to publish first, to a business that has published
+
+Severity: S4        Status: NEW        Story: ST-053, ST-054
+
+- **Steps:** Get a new business verified, publish its first branch, then open its claim again ("See your claim").
+- **Expected:** Nothing about being found, or that customers can find it.
+- **Actual:** "Customers can't find it until you publish your shop's address or the areas you serve." on the web and in the app. The words
+  before BUG-079 stayed as well, and said something untrue ("it has no shop location"). The business's overview is right: it looks at the
+  branches.
+- **Cause:** the claim's page knows the claim only, and shows the sentence for every approved claim of a new business.
+- **Found:** 2026-12-30, by reading (UX review of BUG-079, U-2)
+
+### BUG-082: Android sign-in: the code's error stays after the code is typed
+
+Severity: S4        Status: NEW        Story: ST-014
+
+- **IDs violated:** NFR-11. BUG-068 was the same at the number and the Terms; its fix left the code's box out.
+- **Steps:** 1. Ask for a code. 2. Press "Verify and sign in" with the box empty. 3. Type the six digits.
+- **Expected:** The error goes when six digits are typed.
+- **Actual:** "Enter the 6-digit code." stays, in red, until the button is pressed again. The code is accepted then.
+- **For the fix:** `code_step.dart` doesn't tell the flow of a change, as `phone_step.dart` does with `changeMobile`.
+- **Found:** 2026-12-30, Android 17 emulator, main 689accbf
+
 ### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
 
-Severity: S4        Status: FIXED        Story: none (BUG-051's page)
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: none (BUG-051's page)
 
 - **IDs violated:** DEC-078 (which kinds are closed for the pilot), DEC-106 (the page's words are true of what is built)
 - **Role / language / client:** guest / en / web
@@ -179,18 +203,6 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010,
 - **Fix:** both take the user's row first, so they come one after the other, and a device is its whole refresh family. This is also the
   order in which a deletion takes them, so it no longer deadlocks with a renewal.
 - **Found:** 2026-12-29. The first design of ST-081 had this fix (its finding S-1); the design that was built instead left it out.
-
-### BUG-083: The claim's page says what to publish first, to a business that has published
-
-Severity: S4        Status: NEW        Story: ST-053, ST-054
-
-- **Steps:** Get a new business verified, publish its first branch, then open its claim again ("See your claim").
-- **Expected:** Nothing about being found, or that customers can find it.
-- **Actual:** "Customers can't find it until you publish your shop's address or the areas you serve." on the web and in the app. The words
-  before BUG-079 stayed as well, and said something untrue ("it has no shop location"). The business's overview is right: it looks at the
-  branches.
-- **Cause:** the claim's page knows the claim only, and shows the sentence for every approved claim of a new business.
-- **Found:** 2026-12-30, by reading (UX review of BUG-079, U-2)
 
 ### BUG-079: "It has no shop location", said to someone who has no shop
 
@@ -224,7 +236,7 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
 
 ### BUG-077: The phone mask breaks random ids
 
-Severity: S3        Status: FIXED        Story: ST-082
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-082
 
 - **IDs violated:** ARC-09.1: its mask is for phones. Who looks for a failed job's event finds a broken id
 - **Steps:** Run `OutboxDispatcherTests.A_delivery_for_an_event_no_longer_stored_fails_and_is_retried` until its random id has ten digits in a
@@ -319,7 +331,7 @@ Severity: S4        Status: NEW        Story: ST-024, ST-088
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out
 
-Severity: S3        Status: NEW        Story: ST-013
+Severity: S3        Status: FIXED        Story: ST-013
 
 - **IDs violated:** ID-01 (a session lasts until it ends or is ended), API-10.4
 - **Role / client:** anybody signed in / web
@@ -331,7 +343,18 @@ Severity: S3        Status: NEW        Story: ST-013
   makes the window longer: not measured. The renewal's code is older than BUG-063's fix, which didn't touch it.
 - **For the fix:** `keepalive` on the renewal, so its answer is taken when the page has gone, or a few seconds in which the API takes the
   token just used. The second loosens a protection: security-privacy decides.
+- **Seen again:** 2026-12-30, main 689accbf, three times in the tester's scripts: signed out on going to another page the moment the
+  sign-in ended, as the first page was renewing. 0 of 4 when tried on purpose with other people; 0 of 2 after a wait of 3 s.
 - **Found:** 2026-12-28, while testing BUG-063
+- **Fix:** on the web only. The renewal is sent with `keepalive`, so the browser takes the new cookie after the page is left. The
+  page also notes that a renewal began; the next page waits for its answer, 3 seconds from that moment at the most, before it
+  uses the cookie. The API still takes each token once, with no grace (DEC-098 item 1).
+- **Checked on a real API** (developer, 2026-12-30, the API of #300 on a stack of its own, Chromium), the page left 5 and 15 ms after
+  it asked: with the answer held back by 150 ms, as a slower network does, the old web signed out in 8 of 8 tries and the fixed one
+  in none of 48 (left at 0 to 40 ms); with 1 s in none of 24, with 2.5 s in none of 12. With no delay the old web did it in none of
+  84, so a check on a fast machine alone proves nothing.
+- **Still possible:** in a browser that ignores `keepalive` (Firefox before 133), and when the answer takes longer than 3 seconds
+  or is lost on the way.
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
 
@@ -591,7 +614,7 @@ Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST
 
 ### BUG-055: A price report shows staff no price
 
-Severity: S3        Status: NEW        Story: ST-071
+Severity: S3        Status: FIXED        Story: ST-071
 
 - **IDs violated:** DEC-071 (the report queue R0 needs), OPS-01
 - **Role / client:** platform admin / web
@@ -601,6 +624,9 @@ Severity: S3        Status: NEW        Story: ST-071
   staff must open the shop's own page to judge.
 - **Evidence:** `w08-51`
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
+- **Fix:** "What customers see" begins with the item: its name, a link to its page, its price and stock in the customers'
+  words, and "Price confirmed by the shop" with the day and hour, to compare with the reports' own. An item customers can't
+  see says so. The API gives the item's public card (`offerNow`), the one the item's own page has.
 
 ### BUG-056: The buttons that choose a product's category read "ChooseFans"
 

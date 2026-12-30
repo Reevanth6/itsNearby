@@ -3,8 +3,9 @@ using System.Text.Json.Serialization;
 namespace ItsNearby.Modules.Catalog.Contracts;
 
 /// <summary>
-/// The public cards of a branch's offers (ST-060 design §12): API-21.1's <c>offersPreview</c>, read by Provider's
-/// profile through this contract (ARC-02.1), so Catalog builds every public offer answer and Provider only places it.
+/// The public cards of offers (ST-060 design §12): API-21.1's <c>offersPreview</c>, read by Provider's profile, and
+/// the item of a report, read by Trust for staff (BUG-055), through this contract (ARC-02.1). So Catalog builds every
+/// public offer answer, and the others only place it.
 /// </summary>
 public interface IOfferCardSource
 {
@@ -13,6 +14,9 @@ public interface IOfferCardSource
     /// branch that isn't public or has no public offer.
     /// </summary>
     Task<IReadOnlyList<OfferCard>> PreviewAsync(Guid branchId, string locale, CancellationToken ct);
+
+    /// <summary>The offer as customers see it now; null when they can't.</summary>
+    Task<OfferCard?> CardAsync(Guid offerId, string locale, CancellationToken ct);
 
     /// <summary>§12: the profile shows up to 10 offers.</summary>
     const int PreviewSize = 10;

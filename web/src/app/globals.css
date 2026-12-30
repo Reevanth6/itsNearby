@@ -1962,6 +1962,10 @@ main.provider:has(> .provider-steps) {
   margin: 0 0 12px;
   overflow-wrap: anywhere;
 }
+/* A price or a stock is a paragraph on the customers' pages (OfferFacts): here it stands under its name. */
+.staff dl:not(.totals) > dd > p {
+  margin: 0;
+}
 .complaint-form {
   margin: 0 0 16px;
   padding: 16px;

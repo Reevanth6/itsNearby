@@ -64,6 +64,8 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
             DetectedLocale = LocaleOf(scan),
             Keywords = shopWords.Keywords.Select(phrase => phrase.Keyword).ToList(),
             AsksForShop = asksForShop,
+            // Worked out for every query, though few need them: the scan isn't kept, and the cost doesn't show in a
+            // search's time (perf/history/search, 2026-12-29: p95 91.3 ms with it, 91.0 and 93.5 without).
             SecondLookTexts = isSecondLook
                 ? []
                 : SecondLookWords.TextsOf(scan, phrases, settledWords, shopWords.IsPartOfName),

@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Text;
 using Dapper;
 using ItsNearby.Infrastructure;
+using ItsNearby.Modules.Catalog.Contracts;
 using ItsNearby.Modules.Provider.Contracts;
 using ItsNearby.Modules.Trust.Contracts;
 using ItsNearby.SharedKernel;
@@ -15,10 +16,13 @@ namespace ItsNearby.Modules.Trust;
 /// </summary>
 internal sealed class StaffReports(
     IDbConnectionFactory database, IClock clock, ReportOptions options, FieldEncryptor encryptor,
-    IBusinessParties parties, IUserBusinesses businesses)
+    IBusinessParties parties, IUserBusinesses businesses, IOfferCardSource offerCards)
 {
     public const int DefaultPageSize = 25;
     public const int MaximumPageSize = 100;
+
+    /// <summary>The staff console is in English.</summary>
+    private const string StaffLocale = "en";
 
     /// <summary>For a business that isn't there: one such row must not take the whole list away (CS-17).</summary>
     private const string NoName = "A business that is gone";
@@ -78,6 +82,17 @@ internal sealed class StaffReports(
     }
 
     public async Task<Result<ReportCaseDto>> GetAsync(Guid caller, Guid id, CancellationToken ct)
+    {
+        var read = await ReadAsync(caller, id, ct);
+        if (read.Value is not { Summary.Offer: { } offer } report) return read;
+        // Catalog opens a connection of its own: only once the case's is given back.
+        return Result<ReportCaseDto>.Ok(report with
+        {
+            OfferNow = await offerCards.CardAsync(offer.Id, StaffLocale, ct)
+        });
+    }
+
+    private async Task<Result<ReportCaseDto>> ReadAsync(Guid caller, Guid id, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
         var row = await connection.QuerySingleOrDefaultAsync<ReportCaseRow>(new CommandDefinition(

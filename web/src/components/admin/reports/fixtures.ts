@@ -1,3 +1,4 @@
+import type { PublicOffer } from "@/lib/public-offers";
 import type { ReportCase, ReportSummary } from "@/lib/report-admin-api";
 
 /** A phone number three people say is wrong, and the shop that it is right (ST-071). */
@@ -18,6 +19,29 @@ export const aReportSummary = (overrides: Partial<ReportSummary> = {}): ReportSu
   ...overrides,
 });
 
+/** The fan of a price report, as customers see it now (BUG-055). */
+export const anOfferNow = (overrides: Partial<PublicOffer> = {}): PublicOffer => ({
+  id: "0193b000-0000-7000-8000-0000000000bb",
+  slug: "havells-ceiling-fan",
+  title: "Havells ceiling fan",
+  brand: "Havells",
+  model: null,
+  price: {
+    type: "FIXED",
+    amountInr: 2499,
+    maxAmountInr: null,
+    unit: null,
+    minHours: null,
+    confirmedAt: "2026-12-20T05:00:00Z",
+    freshness: "FRESH",
+  },
+  stock: { status: "IN_STOCK", confirmedAt: "2026-12-20T05:00:00Z", freshness: "FRESH" },
+  validUntil: null,
+  availability: null,
+  stay: null,
+  ...overrides,
+});
+
 export const aReportCase = (
   overrides: Partial<ReportCase> = {},
   summary: Partial<ReportSummary> = {},
@@ -33,6 +57,7 @@ export const aReportCase = (
     phone: "+919845012340",
     operationalStatus: "ACTIVE",
   },
+  offerNow: null,
   shopAnswer: "RIGHT",
   shopAnsweredAt: "2026-12-24T06:30:00Z",
   canAskShop: true,

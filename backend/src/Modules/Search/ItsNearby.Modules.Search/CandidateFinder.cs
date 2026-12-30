@@ -50,7 +50,10 @@ internal sealed class CandidateFinder(
     {
         try
         {
-            return await FindWithinLimitsAsync(plan, fixedRadiusKm, secondLooks, ct);
+            List<SearchPlan> plansLookedFor = [plan];
+            var ring = await FindWithinLimitsAsync(plan, fixedRadiusKm, NotedIn(plansLookedFor, secondLooks), ct);
+            RecordExactModel(plansLookedFor, ring);
+            return ring;
         }
         catch (TimeoutException tooBusy)
         {
@@ -61,6 +64,30 @@ internal sealed class CandidateFinder(
         }
     }
 
+    /// <summary>The looks, each plan added to <paramref name="plans"/> as its look is taken to be made.</summary>
+    private static IEnumerable<SearchLook> NotedIn(List<SearchPlan> plans, IEnumerable<SearchLook> looks)
+    {
+        foreach (var look in looks)
+        {
+            plans.Add(look.Plan);
+            yield return look;
+        }
+    }
+
+    /// <summary>
+    /// Counts the search once, however often it looked, by the first of its looks that had a model to look up: the
+    /// typed one, or one whose brand was corrected. A hit is a model in the answer, whichever look found it.
+    /// </summary>
+    private void RecordExactModel(IEnumerable<SearchPlan> plansLookedFor, SearchRing answer)
+    {
+        if (plansLookedFor.FirstOrDefault(plan => plan.HasModelSearch) is { } looked)
+            metrics.RecordExactModel(answer.ExactModelCount > 0, looked.ModelPrefixes.Count);
+    }
+
+    /// <summary>
+    /// Opens the one connection of a search and reads over it, each within its own time; the first look, then the
+    /// second ones. A time that runs out is a <see cref="TimeoutException"/> for the caller.
+    /// </summary>
     private async Task<SearchRing> FindWithinLimitsAsync(SearchPlan plan, int? fixedRadiusKm,
         IEnumerable<SearchLook> secondLooks, CancellationToken ct)
     {
@@ -89,6 +116,7 @@ internal sealed class CandidateFinder(
             foreach (var look in looks)
             {
                 hasLooked = true;
+                // Not disposed here: it reads over the connection of the reader it came from.
                 var ring = await ReadRingAsync(reader.For(look.Plan), look.Plan, fixedRadiusKm, limit);
                 if (ring.Candidates.Count > 0)
                 {
@@ -119,11 +147,9 @@ internal sealed class CandidateFinder(
             ? new ExactModels(await reader.FindExactModelsAsync(fixedRadiusKm ?? options.Expansion.Ladder[^1], ct),
                 options)
             : ExactModels.None(options);
-        var ring = fixedRadiusKm is { } radiusKm
+        return fixedRadiusKm is { } radiusKm
             ? await ReadAsync(reader, models, radiusKm, ct)
             : await ClimbLadderAsync(reader, plan, models, ct);
-        if (plan.HasModelSearch) metrics.RecordExactModel(ring.ExactModelCount > 0, plan.ModelPrefixes.Count);
-        return ring;
     }
 
     /// <summary>

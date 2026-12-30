@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { call, type CallOptions } from "@/lib/api-call";
 import { ApiError } from "@/lib/api-problem";
 import { deviceId, rememberSignedIn, signedInBefore } from "@/lib/auth-storage";
+import { noting } from "@/lib/left-renewal";
 import { forgetArea } from "@/lib/location";
 import { notingMissingConsents } from "@/lib/missing-consents";
 import { loadPage } from "@/lib/navigate";
@@ -298,16 +299,20 @@ export function refreshSession(): Promise<string | null> {
   return inFlightRefresh;
 }
 
-/** A new access token for the cookie; null when the cookie is gone or opens no session. */
-async function renewed(): Promise<Access | null> {
-  try {
-    const response = await call("/v1/auth/token/refresh", { body: {} });
-    return accessOf(await response.json());
-  } catch (error) {
-    if (isUnauthenticated(error)) return null;
-    throw error;
-  }
-}
+/**
+ * A new access token for the cookie; null when it opens no session. The API takes each refresh
+ * token once, so its answer must reach the browser though the page is left (BUG-070).
+ */
+const renewed = (): Promise<Access | null> =>
+  noting(async () => {
+    try {
+      const response = await call("/v1/auth/token/refresh", { body: {}, keepalive: true });
+      return accessOf(await response.json());
+    } catch (error) {
+      if (isUnauthenticated(error)) return null;
+      throw error;
+    }
+  });
 
 const isUnauthenticated = (error: unknown) => error instanceof ApiError && error.status === 401;
 

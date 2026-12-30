@@ -1688,6 +1688,10 @@ developer got wrong, and the check that would have caught it.
   #300, 2026-12-30: the self-check had said that 21 files weren't measured, and I left it to GitHub's run, which failed after
   33 minutes on `SearchedFor?.Shown` and on the closing brace of a `try` that opens an `await using` and returns, a trap the
   developer notes name. Run the measurement when the self-check asks for it; it now names such a `try` too)*
+- **A step that starts to run more than once takes its counters along.** Check: when a method gets a second caller or a loop round it,
+  list every metric, log line and audit row it writes, and say for each whether it counts the step or the whole request; a test runs
+  the step twice and reads the count. *(DEC-110, 2026-12-30: a search that looked again was counted twice in
+  `search_exact_model_total`; found by the review of a later merge)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the
@@ -1763,6 +1767,9 @@ developer got wrong, and the check that would have caught it.
 - **A limit against load is put where the time goes.** Check: before choosing it, time each step of the request (reading the words,
   the database, the cards) with a small and a large input, and look at the answers' status first. *(DEC-097, 2026-12-27: a review
   proposed to limit the words sent to the database, which hardly noticed them; reading them took the processor 2 ms each)*
+- **A note that tabs share is taken back only by the page that wrote it.** Check: for each `removeItem` of a shared key, let another
+  tab write between this page's write and its removal, and look for the other's value afterwards. *(BUG-070, architect hook,
+  2026-12-30: without the browser's lock, one tab's answered renewal removed the note of another's that was still running)*
 - **What is kept in two places is tested with each of them failing alone.** Check: for a value in storage with a copy in memory,
   one test refuses only the write and one refuses everything. *(security review of DEC-097, 2026-12-27: with the storage full,
   the read still worked and found nothing, so "Sign out" did nothing)*
@@ -2033,6 +2040,12 @@ developer got wrong, and the check that would have caught it.
   in C#, the ranking), put them side by side, and name a row that one takes and another leaves, a new kind of row included. *(architect hook
   on BUG-012, twice on 2026-12-30: a shop was "a branch" in C# and "not an offer" in SQL; the first fix made those two alike and left the
   ranking apart)*
+- **A shared piece is looked at in its new place, not only tested there.** Check: when a component of the customers' pages goes into the
+  console or a list, take its picture before the pull request: it brings its own margins along. *(BUG-055, 2026-12-30: the price stood a
+  line below its name; every test was green)*
+- **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on
+  the laptop; leave the work uncommitted until it can be reviewed. *(BUG-055, 2026-12-30: tried once to save work half way, stopped by
+  the session's own safety check before anything was committed)*
 - **A "done once" mark is cleared when the thing it covers changes.** Check: for each column that says work was done (`…_swept_at`,
   `…_sent_at`), grep every statement that changes the row to a state in which the work is due again, and have a test go through both states.
   *(security review of BUG-078, 2026-12-30, S-1: a file swept while it was kept was passed over once it was deleted)*

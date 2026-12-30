@@ -93,6 +93,11 @@ public sealed class PublicOfferCards(PublicOfferStore store, ICategoryRuleSource
         return rows.Select(reading.CardOf).ToList();
     }
 
+    public async Task<OfferCard?> CardAsync(Guid offerId, string locale, CancellationToken ct) =>
+        await store.OfferAsync(offerId, ct) is var (offer, _)
+            ? new Reading(await rules.GetAsync(ct), clock.UtcNow, locale).CardOf(offer)
+            : null;
+
     /// <summary>API-21.2's page: <paramref name="take"/> cards and the next page's position, if there is one.</summary>
     public async Task<(IReadOnlyList<OfferCard> Cards, PublicOfferPosition? Next)> PageAsync(Guid branchId,
         string locale, PublicOfferPosition? after, int take, CancellationToken ct)

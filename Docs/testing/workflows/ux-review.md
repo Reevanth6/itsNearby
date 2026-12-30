@@ -498,10 +498,11 @@ A location and a new name need "Save decision" and then "Confirm", with a line s
 complainant the wrong answer. The "Acknowledge" button floats between two cards.
 
 <a id="ux-49"></a>
-### UX-49 · Major · A price report shows no price · BUG-055
+### UX-49 · Major · A price report shows no price · BUG-055 · fixed on 30 December 2026
 
 `w08-51`. Staff see the branch, its phone and address, and what the reporter wrote ("2299"), but not the
-price customers see now (₹2,499): the one thing in dispute.
+price customers see now (₹2,499): the one thing in dispute. **Now** the page names the item, its price in the customers'
+words, and the day and hour the shop confirmed it.
 
 <a id="ux-50"></a>
 ### UX-50 · Minor · The owner's word closes a report

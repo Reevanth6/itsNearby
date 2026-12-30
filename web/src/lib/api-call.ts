@@ -13,6 +13,8 @@ export type CallOptions = {
   signal?: AbortSignal;
   /** Longer than `API_TIMEOUT_MS`, for a big answer. */
   timeoutMs?: number;
+  /** The browser finishes the call, and takes a cookie it brings, though the page is left. */
+  keepalive?: boolean;
 };
 
 /** A call to the API with the refresh cookie (DEC-009); an ApiError for every other answer. */
@@ -29,6 +31,7 @@ export async function call(path: string, options: CallOptions = {}): Promise<Res
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal === undefined ? timeout : firstSignal([options.signal, timeout]),
+      keepalive: options.keepalive,
     });
   } catch {
     // Unreachable, or timed out: either way the user should check the connection and retry.
