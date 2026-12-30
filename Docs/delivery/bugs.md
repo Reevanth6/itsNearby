@@ -214,6 +214,10 @@ Severity: S4        Status: FIXED        Story: ST-032
   beginning of a word ("photo" for "photographer") and a part of a model number ("1200" for "HS1200") are found as before.
 - **What it costs:** "lock" no longer finds "padlock" by its title alone, nor "brush" "toothbrush" or "bike" "motorbike". Their categories'
   names and aliases find them; where one doesn't, it needs an alias.
+- **Measured** (2026-12-31, local): relevance 98.9 % before (568386c5), 99.3 % after (a24f7868), nDCG@10 0.782 and 0.784, corpus a6aa4aa037d0 of
+  272 queries. eh-087 ("cement", 11.4 km away) failed and passes; no query got to fail, but the brand queries' nDCG went from 0.745 to 0.734.
+  Speed, 40,000 documents: `search` p95 92.0 ms (main 90.6 and 92.9), `search-second-look` 143.8 ms (main 133.5 and 141.1). Two earlier
+  sessions, one of them failed, had other work on the laptop; they are in the history with that note.
 - **Found:** 2026-12-30, while verifying BUG-007
 
 ### BUG-084: An everyday item with one more word finds nothing
