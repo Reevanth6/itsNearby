@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 3 | 7 | 39 |
-| S4 cosmetic | 11 | 1 | 11 |
+| S3 minor | 4 | 2 | 44 |
+| S4 cosmetic | 11 | 2 | 11 |
 
 ## Lifecycle
 
@@ -41,14 +41,15 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
+| BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-009) | | | |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | NEW | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | | | |
-| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | NEW | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | | | |
+| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | FIXED | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | `fix/bug-082-code-error` | mobile `code_step_test.dart` (BUG-082) | |
 | BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | FIXED | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | `fix/bug-078-scan-copy` | web `ClaimPage.test.tsx`, `Overview.test.tsx`; mobile `claim_screen_test.dart` | |
 | BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | FIXED | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | `fix/bug-078-scan-copy` | `IntegrationTests/StoredCopyDeletionTests` | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
-| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | FIXED | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-070-renewal` | web `e2e/leaving-page.spec.ts`, `lib/left-renewal.test.ts`, `lib/auth.test.ts` | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -57,17 +58,18 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | FIXED | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-055-report-price` | `StaffReportTests.A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it`, web `admin/reports/[caseId]/page.test.tsx` | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
-| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | FIXED | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus eh-006 | |
-| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | FIXED | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx`; corpus er-013, er-032 | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | FIXED | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web `SearchNotices.test.tsx`; mobile `results_other_words_test.dart` | |
 
 ## Closed bugs
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | ST-013 | `fix/bug-070-renewal` (merged) | web `e2e/leaving-page.spec.ts`, `lib/left-renewal.test.ts`, `lib/auth.test.ts` | 2026-12-30 (tester, main b356c2a9 on a stack of its own, Chromium: with the answer held back 150 ms, an imitation of the old web signed out in 8 of 8 tries and the fixed web in none of 16; none of 34 more at 0 ms, 1 s, 2.5 s and right after signing in) |
+| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | ST-032 | `fix/bug-007-012-search` (merged) | `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus eh-006 | 2026-12-30 (tester, main b356c2a9 on a stack of its own, web and API: "electrical shop" in Jayanagar puts Balaji Electricals first; 13 shop searches list shops before offers, and "havells dealer" keeps offers first) |
+| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | ST-032 | `fix/bug-007-012-search` (merged) | `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx`; corpus er-013, er-032 | 2026-12-30 (tester, main b356c2a9 on a stack of its own, API: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" in Hesaraghatta put the village store, 0.13 km away, first) |
+| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | ST-032 | `fix/bug-007-012-search` (merged) | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` | 2026-12-30 (tester, main b356c2a9 on a stack of its own, web and API: the six reported searches find the shops they should; so do words of the tester's own, such as "laptop repair zubaida"; what stays empty is BUG-084) |
+| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | ST-032 | `fix/bug-007-012-search` (merged) | `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web `SearchNotices.test.tsx`; mobile `results_other_words_test.dart` | 2026-12-30 (tester, main b356c2a9 on a stack of its own, web, API and Android 17 emulator: the six reported searches and 10 misspellings of the tester's own find what was meant, and the page says which words it used) |
 | BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | none (BUG-051's page) | `fix/bug-081-who-can-join` (merged) | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | 2026-12-30 (tester, main 689accbf on a stack of its own: 15 searches in the form, each closed kind named with its reason and who can join instead; "clinic" offers vets and opticians and says why doctors' clinics are closed; the link opens "Who can join" and the form keeps what was typed) |
 | BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | ST-082 | `fix/bug-077-ids-in-logs` (merged) | `UnitTests/LogRedactorTests` (BUG-077) | 2026-12-30 (tester, main 689accbf on a stack of its own: the worker failed 60 deliveries whose event ids hold ten digits like a mobile number, the report's own among them: all 60 whole in the job, its attempt and its dead letter, and in the log; the API's log of the journeys masks 51 numbers and shows none) |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-30 (tester, main 2b344ef0 on a stack of its own: "For businesses" opens the page from seven kinds of page, without scripts too, at 320, 412 and 1280 px; a new owner went from it through the sign-in to a claim sent in, with one document and one photo; an owner still gets their business; "Claim it" leads there; its promises hold, but for BUG-081. English only, as offered) |
@@ -148,6 +150,33 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-085: "cement" also lists "replacement" offers
+
+Severity: S4        Status: NEW        Story: ST-032
+
+- **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos)
+- **Role / language / location:** guest / en / Bengaluru, API with the relevance seed
+- **Steps:** 1. Search "cement" or "cement dealer".
+- **Expected:** Cement, and the shops that sell it.
+- **Actual:** These come, and with them "Tap or washer replacement" and the laptop replacements.
+- **For the fix:** worked out, not measured: five of the seven three-letter pieces of "cement" are in "replacement", so its likeness is 0.71, over the
+  0.6 that `<%` in `SearchSql.cs` asks for. It doesn't come from BUG-007's fix: the word is typed right, and no second look is made.
+- **Found:** 2026-12-30, while verifying BUG-007
+
+### BUG-084: An everyday item with one more word finds nothing
+
+Severity: S3        Status: NEW        Story: ST-032
+
+- **IDs violated:** NFR-05, SRCH-01
+- **Role / language / location:** guest / en / Bengaluru, API with the relevance seed
+- **Steps:** 1. Search "toor dal": offers come. 2. Search "toor dal urgent", "toor dal bestest" or "rose bouquet today".
+- **Expected:** What "toor dal" finds, and the page says which words it used, as for "laptop repair zubaida".
+- **Actual:** Nothing. The second look keeps the words the catalog knows, from its categories, brands and synonyms. It knows neither "toor" nor "dal",
+  though shops list them, so it has nothing left to search for.
+- **For the fix:** `Docs/design/BUG-007-second-look.md` §3.2 names this limit. Either words for such items (grocery first), or a second look that also
+  knows the words of the listings.
+- **Found:** 2026-12-30, while verifying BUG-009
+
 ### BUG-083: The claim's page says what to publish first, to a business that has published
 
 Severity: S4        Status: NEW        Story: ST-053, ST-054
@@ -162,7 +191,7 @@ Severity: S4        Status: NEW        Story: ST-053, ST-054
 
 ### BUG-082: Android sign-in: the code's error stays after the code is typed
 
-Severity: S4        Status: NEW        Story: ST-014
+Severity: S4        Status: FIXED        Story: ST-014
 
 - **IDs violated:** NFR-11. BUG-068 was the same at the number and the Terms; its fix left the code's box out.
 - **Steps:** 1. Ask for a code. 2. Press "Verify and sign in" with the box empty. 3. Type the six digits.
@@ -170,6 +199,10 @@ Severity: S4        Status: NEW        Story: ST-014
 - **Actual:** "Enter the 6-digit code." stays, in red, until the button is pressed again. The code is accepted then.
 - **For the fix:** `code_step.dart` doesn't tell the flow of a change, as `phone_step.dart` does with `changeMobile`.
 - **Found:** 2026-12-30, Android 17 emulator, main 689accbf
+- **Fix:** the error at the box goes once six digits are typed; "No attempts left" stays until a new code is asked for. The web's code boxes
+  did this already.
+- **Checked before the merge:** 2026-12-30, Android 17 emulator, the branch's own build: the error stays at five digits and goes at the
+  sixth, after an empty box and after a wrong code; the right code then signs in.
 
 ### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
 
@@ -331,7 +364,7 @@ Severity: S4        Status: NEW        Story: ST-024, ST-088
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out
 
-Severity: S3        Status: FIXED        Story: ST-013
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-013
 
 - **IDs violated:** ID-01 (a session lasts until it ends or is ended), API-10.4
 - **Role / client:** anybody signed in / web
@@ -355,6 +388,12 @@ Severity: S3        Status: FIXED        Story: ST-013
   84, so a check on a fast machine alone proves nothing.
 - **Still possible:** in a browser that ignores `keepalive` (Firefox before 133), and when the answer takes longer than 3 seconds
   or is lost on the way.
+- **Verified:** 2026-12-30, main b356c2a9 on a stack of its own, Chromium, with a proxy that holds the answer back. An imitation of the old web
+  signed out in 8 of 8 tries at 150 ms. The fixed web did in none of 16 at 150 ms, 16 at 0 ms, 8 at 1 s, 4 at 2.5 s and 6 right after signing in, nor
+  over six pages in a row or in two tabs. A sign-out just after leaving a page signs out both tabs. The next page can take up to 3 s longer, as
+  designed.
+- **Also still possible, rare:** in a browser without Web Locks, one page left as it renews **and** two tabs that load at the same instant: signed
+  out in the one try. Either alone: 0 of 8. Firefox and Safari were not tested.
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
 
@@ -1268,7 +1307,7 @@ Regression test: `IntegrationTests/SearchLocationCellTests::A_search_from_the_ed
 Verification:
 
 ### BUG-012: "electrical shop" misses shops named "… Electricals"
-Severity: S3        Status: FIXED        Story: ST-032
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-032
 IDs violated: NFR-05, SRCH-01
 Client / version: API e05e37e
 Role / language / location: guest / en / Jayanagar (12.9265, 77.584)
@@ -1283,10 +1322,12 @@ Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
 Fix: "shop" and the like ask for shops (DEC-110; `search_synonyms.kind = SHOP`, migration 0088), so the word leaves the keywords unless
   it may be part of a name. "Electrical" finds these shops through their category, and shops come before a business that only comes to you.
 Regression test: `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus queries eh-006 and eh-085
-Verification:
+Verification: 2026-12-30, main b356c2a9 on a stack of its own, web and API: eh-006 puts jayanagar-balaji-electricals first. 13 shop searches list shops
+  before offers, show no shop's offers a second time and none as "may sell". A brand ("havells dealer"), a product, a service and the
+  lowest price keep their order.
 
 ### BUG-011: A category query from a sparse area ranks offers 20 km away above the store 0.4 km away
-Severity: S3        Status: FIXED        Story: ST-032
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-032
 IDs violated: NFR-05, 01 §3.6 (tiers first, then score with geo), D002
 Client / version: API e05e37e
 Role / language / location: guest / en and kn / Hesaraghatta (13.138, 77.48)
@@ -1300,7 +1341,7 @@ Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
 Fix: a search that asks for a shop lists shops before offers, and three shops end the widening (DEC-110, the exception to D002).
 Regression test: `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx` (the
   groups in the API's order); corpus queries er-013 and er-032
-Verification:
+Verification: 2026-12-30, main b356c2a9 on a stack of its own, API: er-013 and er-032 both put hesaraghatta-village-store first, at 0.13 km.
 
 ### BUG-010: Kannada word forms don't match their stem
 Severity: S3        Status: DEFERRED (DEC-031)        Story: ST-031
@@ -1319,7 +1360,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-009: One keyword that matches nothing empties the answer
-Severity: S3        Status: FIXED        Story: ST-032
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-032
 IDs violated: NFR-05, SRCH-02.1 (mixed-language queries)
 Client / version: API e05e37e
 Role / language / location: guest / mixed and kn-Latn / the query's origin
@@ -1335,7 +1376,9 @@ Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
 Fix: when nothing is found, the words are searched again without those the catalog doesn't know, and the page says so (DEC-110). The words
   listed above have had rows of their own since migration 0030; this is for the unknown word in general.
 Regression test: `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`
-Verification:
+Verification: 2026-12-30, main b356c2a9 on a stack of its own, web and API: the six queries above find the results graded good. So do "laptop repair
+  zubaida", "exide battery hurryup", "havells festiva immediately" and "colgate toothbrush pleasee", and the page says what it searched.
+  A page at a time gives the same results as all at once. Still empty: a query none of whose words the catalog knows (BUG-084).
 
 ### BUG-008: Kannada typed in Latin letters finds nothing unless it is a curated alias
 Severity: S3        Status: DEFERRED (DEC-031)        Story: ST-031
@@ -1354,7 +1397,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-007: A typo finds nothing when no title resembles it
-Severity: S3        Status: FIXED        Story: ST-032
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-032
 IDs violated: NFR-05, 07 SD-5 (typo tolerance)
 Client / version: API e05e37e
 Role / language / location: guest / en and kn-Latn / the query's origin
@@ -1371,7 +1414,10 @@ Fix: when nothing is found, each word is corrected to the catalog's nearest one,
   listed above have had rows of their own since migration 0030; this is for a misspelling in general.
 Regression test: `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web
   `SearchNotices.test.tsx`; mobile `results_other_words_test.dart`
-Verification:
+Verification: 2026-12-30, main b356c2a9 on a stack of its own: the six queries above find the results graded good, and so do 10 misspellings of the
+  tester's own ("locksmyth", "refridgerator gaas", "cemant dealer"). "Nothing found for “carpentar”. Showing results for “carpenter”."
+  shows on the web at 412 and 1280 px and on the Android 17 emulator. Still empty: "weldding work", though "weldding" and "welding
+  work" are found; probably corrected to another word ("wedding"), not confirmed.
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up
 Severity: S4        Status: VERIFIED → CLOSED 2026-12-27        Story: ST-002

@@ -74,6 +74,46 @@ void main() {
       expect(api.requestsTo('/v1/auth/otp/verify'), isEmpty);
     });
 
+    testWidgets('the error at the code goes once six digits are typed, not before (BUG-082)', (
+      tester,
+    ) async {
+      await openSignIn(tester);
+      await toCodeStep(tester);
+      const error = 'Enter the 6-digit code.';
+      await verify(tester, '');
+      expect(find.text(error), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '12345');
+      await tester.pump();
+      expect(find.text(error), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pump();
+      expect(find.text(error), findsNothing);
+    });
+
+    testWidgets('a wrong code says so until another is typed; a spent one goes on saying it', (
+      tester,
+    ) async {
+      final (:api, container: _) = await openSignIn(tester);
+      api.answers['/v1/auth/otp/verify'] = (_) => problem(401, 'otp_invalid');
+      await toCodeStep(tester);
+      const error = 'Incorrect code. 4 attempts left.';
+      await verify(tester, '000000');
+      expect(find.text(error), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '111111');
+      await tester.pump();
+      expect(find.text(error), findsNothing);
+
+      for (var attempt = 2; attempt <= 5; attempt++) {
+        await verify(tester, '000000');
+      }
+      await tester.enterText(find.byType(TextField), '111111');
+      await tester.pump();
+      expect(find.text('No attempts left. Request a new code.'), findsOneWidget);
+    });
+
     testWidgets('wrong codes count down the attempts; the fifth asks for a new code', (
       tester,
     ) async {

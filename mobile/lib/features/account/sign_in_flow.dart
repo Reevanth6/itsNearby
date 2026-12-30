@@ -112,6 +112,13 @@ class SignInFlow extends ChangeNotifier {
     _changed();
   }
 
+  /// Another code was typed: the error at the box goes once [code] has its six digits (BUG-082).
+  void changeCode(String code) {
+    if (!_codePattern.hasMatch(code)) return;
+    _clearNoticeFor(InvalidField.code);
+    _changed();
+  }
+
   void _clearNoticeFor(InvalidField field) {
     if (_notice?.field == field) _notice = null;
   }
