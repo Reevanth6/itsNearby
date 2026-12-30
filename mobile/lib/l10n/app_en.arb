@@ -313,6 +313,8 @@
   "@resultsExpanded": {"description":"The radius widened (LOC-03.1, trust.expanded_radius).","placeholders":{"km":{"type":"String"}}},
   "resultsThirdParty": "Some nearby businesses may be missing.",
   "@resultsThirdParty": {"description":"Third-party data unavailable (UX-ST-10)."},
+  "resultsOtherWords": "Nothing found for “{typed}”. Showing results for “{shown}”.",
+  "@resultsOtherWords": {"description":"The typed words found nothing, and others were searched for (DEC-110).","placeholders":{"typed":{"type":"String"},"shown":{"type":"String"}}},
   "resultsPlaceFromQuery": "Near {place}, from your search",
   "@resultsPlaceFromQuery": {"description":"A place named in the query was used (SRCH-03.1).","placeholders":{"place":{"type":"String"}}},
   "resultsRadius": "Distance",

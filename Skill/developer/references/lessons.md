@@ -28,7 +28,8 @@ developer got wrong, and the check that would have caught it.
   expected order. *(survived mutant, ST-035 search-filters, 2026-12-12)*
 - **Run each CI format check on the files you touched, not only the tests.** Check: before pushing perf changes, run
   `npx --yes prettier@3.10.1 --check --end-of-line auto <your perf files>` (CI's `perf` job runs it with LF; the
-  Windows checkout's CRLF makes the plain check flag every file). *(PR #58's perf job, 2026-12-12)*
+  Windows checkout's CRLF makes the plain check flag every file). `self-check.sh` lists unformatted perf files too since
+  the second time. *(PR #58's perf job, 2026-12-12; again PR #300's, 2026-12-30)*
 - **A wait or a size the server names is bounded on the client.** Check: every `Retry-After`, expiry or count read
   from an answer is clamped to a named limit, with a test that sends a value far above it. *(architect review,
   ST-036 slice 1, 2026-12-12)*
@@ -1683,7 +1684,10 @@ developer got wrong, and the check that would have caught it.
   `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
   cut its list with `head`; again in ST-115 the same day, on `error.TargetSite?.` and a new setting whose check had no test;
   again in #281, 2026-12-29, so the self-check now says when the change's files weren't measured, and the gate names the line.
-  A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run)*
+  A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run; again in
+  #300, 2026-12-30: the self-check had said that 21 files weren't measured, and I left it to GitHub's run, which failed after
+  33 minutes on `SearchedFor?.Shown` and on the closing brace of a `try` that opens an `await using` and returns, a trap the
+  developer notes name. Run the measurement when the self-check asks for it; it now names such a `try` too)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the
@@ -2004,3 +2008,28 @@ developer got wrong, and the check that would have caught it.
 - **When one design replaces another, each finding of the old one's reviews is taken, answered or filed.** Check: before the old one is
   dropped, list its findings beside the new design, each with where it went. *(ST-081, 2026-12-29: the first design's fix for BUG-080
   and three staff safeguards stayed on one laptop for six days)*
+- **A rule for a query is tried on the ways people really ask, not only on the reported one.** Check: before the code, write what each step of
+  the rule makes of the thing alone, "best … near me", "… shop near me", a shop's name, a brand, a place and a rental; each becomes a test.
+  *(BUG-009 and BUG-012, 2026-12-30: the reviewed design changed the words once, and "best electrical shop near me" would have stayed
+  empty; a rental's "scoter on rent" would have lost its "on rent")*
+- **A test of a fallback proves that the first way failed.** Check: the same test, with the fallback off, finds nothing; for a search, look at
+  what else is in the document: its category's name and aliases, and a title that resembles the word. *(BUG-007 and BUG-012, 2026-12-30: two
+  tests' shops were found by the first look, through "Carpenter works" and "Kirana & general store"; and five of the eight queries of the
+  second look's speed scenario had never looked again, seen when they were tried on the real catalog)* Enforced by: the `setup()` of
+  `perf/k6/search-second-look.js`, which stops the run when a query is answered at the first look.
+- **A rule that reads the catalog's words is tried on the real catalog.** Check: list what the rule says of the words of the migrated
+  taxonomy, commonest first, and read the first fifty. *(BUG-009, 2026-12-30: "shop" is a word of 44 aliases and "and" of 7, so
+  "best wood shop" was answered with "shop"; the unit tests' small vocabulary had neither)*
+- **A test that isn't about a time limit runs with one it can't reach.** Check: for each new test through code with a `…TimeoutMs`, its options
+  set the limit to a minute (`SearchTestKit.PatientOptions`); one that is about the limit leaves what must end in time a second or more.
+  *(BUG-011, 2026-12-30: on a busy laptop the probe's real 200 ms ran out, and a test of the shops' order read a 10 km ring for 50)*
+- **A new path through the search has a speed scenario that takes it.** Check: name the query of `perf/k6/lib/search-queries.js` that reaches the
+  new code; when there is none, add a mix of its own, with its worst case, beside the stable one. *(architect hook on BUG-007, 2026-12-30: the
+  design said that the `search` scenario measures the second look, and not one of its queries has one)*
+- **A migration that adds rows of a new kind says what the running release makes of them.** Check: read the reader of that table on
+  `origin/main` (what it leaves out, what it does with the rest) and write the answer in the migration. *(architect hook on BUG-012,
+  2026-12-30: 0088 said it of the Kannada shop words and not of the English ones)*
+- **A rule written in several places words its condition the same way in each.** Check: grep every place that decides it (the SQL, the count
+  in C#, the ranking), put them side by side, and name a row that one takes and another leaves, a new kind of row included. *(architect hook
+  on BUG-012, twice on 2026-12-30: a shop was "a branch" in C# and "not an offer" in SQL; the first fix made those two alike and left the
+  ranking apart)*

@@ -18,6 +18,29 @@ choosed". The reasons are 08 §5's rules and DEC-078's list; nothing opens or cl
 Affects: SCR-WC-13, SCR-WP-03; ST-064 (a kind that opens leaves `closed-kinds.ts`, and a test asks for it); the Kannada words (ST-106).
 Revisit when: ST-064 opens a kind, or people still pick a wrong one.
 
+## DEC-110 A search that asks for a shop lists shops first, and one that finds nothing tries other words   (2026-12-30)
+Status: ACCEPTED (owner: "Go with 1, 2 and 3 in order. START", 2026-12-29, to the four search faults BUG-012, 009, 007 and 011; item 2,
+which departs from D002, was told to the owner the same day)
+Question: "Electrical shop" misses a shop that says "shop" nowhere. "Grocery store" lists packets of atta 20 km away above the store
+0.4 km away, as a confirmed offer always comes first (D002); BUG-011 asked for a ruling on that. And one misspelt or unknown word
+empties the answer.
+Decision:
+1. **"Shop", "store", "showroom" and "dealer" say what kind of result is wanted.** They needn't be in a shop's listing, unless they may be
+   part of its name ("Lakshmi store").
+2. **A search with such a word lists shops first, then offers.** A shop is a place to go to within the distance searched. A business that
+   only comes to you is listed after the shops and before the offers. Each is listed once, without its offers, and none is marked "may
+   sell". This is the one exception to D002's order. Not when the search names a brand ("Havells dealer"), and not when the lowest price is
+   asked for.
+3. **Three shops are enough** to stop looking further away, as three offers are for a thing. Ten of both kinds are too.
+4. **A search that finds nothing at all tries other words:** first with misspelt words corrected and the shop word left out of a name, then
+   without the words the catalog doesn't know ("best", "cheapest"). A word it knows is never left out: "dog food" never becomes "food".
+5. **The page says so:** *Nothing found for “carpentar”. Showing results for “carpenter”.* So nothing is applied silently (SRCH-03.2).
+6. **The report of searches that found nothing still counts the typed words.**
+Rationale / citations: SRCH-01, SRCH-02, SRCH-03.2, SRCH-05; 01 §3.2 to 3.4; NFR-05; D002, RENT-10. The relevance corpus graded the shop first
+for these searches before this change. Design and its review: `Docs/design/BUG-007-second-look.md`.
+Affects: 01 §3.2 (5d, 7), §3.3, §3.4; 03 §3.3 (kind SHOP), §4.7 (`query.searchedFor`, ranking); 07 §4.2, §4.5; migration 0088.
+Revisit when: people judge the corpus (DEC-022), or the counts of second looks (`search_second_looks_total`) show misses.
+
 ## DEC-109 A stolen account is unlocked on two proofs of its owner; two more limits on staff wait   (2026-12-29)
 Status: APPROVED (by owner): items 1 and 3. PROVISIONAL (developer; the owner to confirm with the PR): item 2.
 Question: ST-081 was designed twice on 2026-12-23. The design that wasn't built had three safeguards that the owner had agreed to, and the

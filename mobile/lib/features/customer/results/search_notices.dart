@@ -5,9 +5,9 @@ import '../../../core/search/search_page.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'results_controller.dart';
 
-/// What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2), above the
-/// cards or in the empty state, with the two choices a reader can make about it (ST-036 design
-/// §11): search without the place the words name, or take what "Did you mean" offers.
+/// What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2, DEC-110),
+/// above the cards or in the empty state, with the two choices a reader can make about it (ST-036
+/// design §11): search without the place the words name, or take what "Did you mean" offers.
 class SearchNotices extends StatelessWidget {
   const SearchNotices({
     super.key,
@@ -35,6 +35,8 @@ class SearchNotices extends StatelessWidget {
     final isExpanded =
         summary.radiusExpandedFromKm != null || notices.contains(SearchNotice.radiusExpanded);
     final children = [
+      if (summary.otherWords case final words? when hasCards)
+        NoticeText(strings.resultsOtherWords(words.typed, words.shown), isError: false),
       if (summary.placeFromQuery case final place?) ...[
         NoticeText(strings.resultsPlaceFromQuery(place), isError: false),
         _Choice(text: strings.resultsUseMyLocation, onPressed: onSearchWithoutPlace),

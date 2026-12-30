@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { format, t, type Locale } from "@/lib/i18n";
-import { RESULT_KINDS } from "@/lib/search-answer";
 import type { MoreState, SearchRun } from "@/lib/search-run";
 import type { StoredSearch } from "@/lib/search-store";
 import { RADII_KM, type RadiusKm } from "@/lib/search-url";
@@ -27,8 +26,9 @@ type ResultListProps = {
 };
 
 /**
- * The results in their groups, best first (D002, SRCH-01.1): offers the providers confirmed, then
- * businesses, then shops that may sell it. The API sends them in this order, page after page.
+ * The results in their groups, in the order the API sends them, page after page: offers the
+ * providers confirmed, then businesses, then shops that may sell it (D002, SRCH-01.1); businesses
+ * first when a shop is what was asked for (DEC-110).
  */
 export function ResultList({
   locale,
@@ -45,13 +45,13 @@ export function ResultList({
   const hasOnlyPotentialSellers = cards.every((card) => card.kind === "POTENTIAL_SELLER");
   // Each card's 1-based place in the answer's order, counted once (a Call tap sends it, ENG-04).
   const rankedCards = cards.map((card, index) => ({ card, rankPosition: index + 1 }));
+  const kinds = [...new Set(cards.map((card) => card.kind))];
 
   return (
     <>
       {hasOnlyPotentialSellers && <p role="status">{t(locale, "results.noneConfirmed")}</p>}
-      {RESULT_KINDS.map((kind) => {
+      {kinds.map((kind) => {
         const group = rankedCards.filter(({ card }) => card.kind === kind);
-        if (group.length === 0) return null;
         return (
           <section key={kind}>
             <h2>{t(locale, `results.group.${kind}`)}</h2>

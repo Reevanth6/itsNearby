@@ -151,6 +151,9 @@ void main() {
     await phone.settle();
     await search('xyzzy gadget');
     await phone.shot('a01-35-results-none', 'Nothing found');
+    await search('best electrical shop');
+    expect(find.textContaining('Showing results for “electrical shop”'), findsOneWidget);
+    await phone.shot('a01-41-results-other-words', 'Nothing found: other words were searched');
   });
 
   testWidgets('a guest names a place while typing, and comes back to the home', (tester) async {

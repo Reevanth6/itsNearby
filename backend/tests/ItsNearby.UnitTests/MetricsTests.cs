@@ -62,6 +62,17 @@ public sealed class MetricsTests : IDisposable
     }
 
     [Fact]
+    public void The_second_look_counter_starts_at_zero_for_every_outcome() // DEC-110
+    {
+        var search = new SearchMetrics(metrics.Factory);
+        search.RecordZeros();
+        search.RecordSecondLook(SearchMetrics.Late);
+
+        Assert.Equal(["hit 0", "miss 0", "late 0", "late 1"], metrics.All(SearchMetrics.SecondLooks)
+            .Select(measurement => $"{measurement.Tags["outcome"]} {measurement.Value}"));
+    }
+
+    [Fact]
     public void A_search_without_a_key_is_not_an_exact_model_search_to_count()
     {
         var search = new SearchMetrics(metrics.Factory);

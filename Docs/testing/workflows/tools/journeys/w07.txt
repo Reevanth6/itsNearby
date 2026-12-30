@@ -20,6 +20,8 @@ w07-11-results-rental | Search for `scooter on rent`. | "₹450 / day", "Availab
 w07-12-results-house | Search for `house for rent`. | "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address". | UX-26
 w07-13-results-place-in-query | Search for `wire in jayanagar`. | "Near Jayanagar, from your search" with "Use my location instead". |
 w07-14-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" and "Browse categories". | UX-21
+w07-15-results-other-words | Search for `best electrical shop`. | "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it. A misspelt word is corrected the same way. |
+w07-16-results-shop | Search for `electrical shop`. | The shop itself, not its products one by one. Where shops and products of others are both found, the shops come first. |
 
 == The pages
 w07-20-product-page | Search for `havells fan` and press the product's name. | The product: price and when it was confirmed, MRP, stock, "Sold by", the shop's status, "Sign in to call", Directions, description, "Report wrong info". | UX-22
