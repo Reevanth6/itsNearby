@@ -2527,7 +2527,8 @@ Remove a story's section once its items are done.
 - **Which message a claim shows is `ClaimMessages`' one rule** (BUG-045), for the claim's read and for the list's `hasMessage`. After an
   upheld appeal and after a reply the claim is IN_REVIEW alike, with a note in `decision_note` alike: only `decision_reason_code` tells them
   apart. A new decision that leaves a claim IN_REVIEW with a note needs its reason codes there. The person's file has every message that is
-  kept, whatever the page shows.
+  kept, whatever the page shows, a question as `infoRequested` by its reason codes. The web and the app show the note they are given and
+  ask for no status: don't put the status checks back.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 

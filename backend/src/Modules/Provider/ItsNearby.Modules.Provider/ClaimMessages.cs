@@ -23,8 +23,18 @@ internal static class ClaimMessages
         CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END
         """;
 
+    /// <summary>True while the claim's page shows either of the two.</summary>
     public const string HasMessageSql = $"(coalesce({DecisionNoteSql}, {InfoRequestedSql}) IS NOT NULL)";
+
+    /// <summary>
+    /// Whether the note that is kept asked for information, whatever has happened since: only a decision writes the
+    /// reason, always with its note. Null without a decision. Reads <c>@questionReasons</c>, REQUEST_INFO's.
+    /// </summary>
+    public const string IsQuestionSql = "(claim.decision_reason_code = ANY(@questionReasons))";
 
     /// <summary>The value of <c>@upheldReasons</c>.</summary>
     public static string[] UpheldReasons() => [.. Decisions.ReasonCodes[Decisions.Uphold]];
+
+    /// <summary>The value of <c>@questionReasons</c>.</summary>
+    public static string[] QuestionReasons() => [.. Decisions.ReasonCodes[Decisions.RequestInfo]];
 }

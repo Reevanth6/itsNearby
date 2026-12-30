@@ -46,7 +46,7 @@ public sealed class ClaimMessageTests(PostgresFixture database) : DataFileTestBa
 
         Assert.Equal(new Message(read, null, read is not null), await MessageAsync(steps, claim));
         var text = await FileTextAsync(host, claim.ClaimantId);
-        Assert.Equal([read], InFile(text));
+        Assert.Equal([read, null], InFile(text));
         // S-5, DEC-092 item 2: the note between staff stays between staff.
         Assert.DoesNotContain(Internal, text);
     }
@@ -67,23 +67,24 @@ public sealed class ClaimMessageTests(PostgresFixture database) : DataFileTestBa
         // While the appeal waits, the page speaks of the appeal; the file still has what was written.
         await SentAsync(host, claim, "appeals", new { reason = "The shop has been ours since 2015, see the licence." });
         Assert.Equal(new Message(null, null, false), await MessageAsync(steps, claim));
-        Assert.Equal([Refusal, null], InFile(await FileTextAsync(host, claim.ClaimantId)));
+        Assert.Equal([Refusal, null, null], InFile(await FileTextAsync(host, claim.ClaimantId)));
 
         await DecidedAsync(steps, second, claim, "UPHOLD", "NEW_EVIDENCE", Upheld);
         Assert.Equal(new Message(Upheld, null, true), await MessageAsync(steps, claim));
-        Assert.Equal([Upheld, Upheld], InFile(await FileTextAsync(host, claim.ClaimantId)));
+        Assert.Equal([Upheld, null, Upheld], InFile(await FileTextAsync(host, claim.ClaimantId)));
 
         await DecidedAsync(steps, second, claim, "REQUEST_INFO", "MORE_EVIDENCE_NEEDED", Question);
         Assert.Equal(new Message(null, Question, true), await MessageAsync(steps, claim));
 
-        // Answered, the claim is in review again, as after the upheld appeal; the question isn't said to be a decision.
+        // Answered, the claim is in review again, as after the upheld appeal; the question isn't said to be a decision,
+        // on the page or in the file.
         await SentAsync(host, claim, "respond", new { note = "Here it is." });
         Assert.Equal(new Message(null, null, false), await MessageAsync(steps, claim));
-        Assert.Equal([Question, Upheld], InFile(await FileTextAsync(host, claim.ClaimantId)));
+        Assert.Equal([null, Question, Upheld], InFile(await FileTextAsync(host, claim.ClaimantId)));
 
         await DecidedAsync(steps, second, claim, "APPROVE", "DOCUMENTS_VERIFIED", null);
         Assert.Equal(new Message(null, null, false), await MessageAsync(steps, claim));
-        Assert.Equal([null, Upheld], InFile(await FileTextAsync(host, claim.ClaimantId)));
+        Assert.Equal([null, null, Upheld], InFile(await FileTextAsync(host, claim.ClaimantId)));
     }
 
     [Fact]
@@ -98,7 +99,7 @@ public sealed class ClaimMessageTests(PostgresFixture database) : DataFileTestBa
         await DecidedAsync(steps, await steps.AdminAsync(), claim, "DENY", "DECISION_CONFIRMED", Denied);
 
         Assert.Equal(new Message(Denied, null, true), await MessageAsync(steps, claim));
-        Assert.Equal([Denied, Denied], InFile(await FileTextAsync(host, claim.ClaimantId)));
+        Assert.Equal([Denied, null, Denied], InFile(await FileTextAsync(host, claim.ClaimantId)));
     }
 
     private static async Task DecidedAsync(VerificationSteps steps, StaffMember staff, SubmittedClaim claim,
@@ -126,11 +127,11 @@ public sealed class ClaimMessageTests(PostgresFixture database) : DataFileTestBa
             Only(list.GetProperty("items")).GetProperty("hasMessage").GetBoolean());
     }
 
-    /// <summary>The message with the claim's last decision, then the one with each of its appeals.</summary>
+    /// <summary>The message with the last decision, the last question, then the message with each appeal.</summary>
     private static List<string?> InFile(string text)
     {
         var claim = Only(JsonDocument.Parse(text).RootElement.GetProperty("claims"));
-        return [Text(claim, "decisionNote") ?? Text(claim, "infoRequested"),
+        return [Text(claim, "decisionNote"), Text(claim, "infoRequested"),
             .. claim.GetProperty("appeals").EnumerateArray().Select(appeal => Text(appeal, "decisionNote"))];
     }
 }

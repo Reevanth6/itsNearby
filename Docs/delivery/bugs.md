@@ -851,7 +851,7 @@ Severity: S4        Status: FIXED        Story: ST-052, ST-115
   page while its decision stands: with an approval, and after an upheld appeal until the person answers or the next decision. The list of
   claims says that there is one (`hasMessage`), so the web's overview calls its link "Message from our team" in place of "See your claim",
   and Android's Today has a button to it: an approved claim had no way there at all. The person's file has every message that is kept, an
-  appeal's own among them, also once the page has gone on to the next step.
+  appeal's own among them, also once the page has gone on to the next step; a question stays a question there.
 - **Security review** (2026-12-30): `Docs/security/reviews/BUG-045.md`, APPROVE.
 - **Found:** 2026-12-27 (security review of ST-116's design, S-14)
 
