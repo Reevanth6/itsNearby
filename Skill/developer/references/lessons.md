@@ -2046,3 +2046,7 @@ developer got wrong, and the check that would have caught it.
 - **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on
   the laptop; leave the work uncommitted until it can be reviewed. *(BUG-055, 2026-12-30: tried once to save work half way, stopped by
   the session's own safety check before anything was committed)*
+- **A test that something is refused has a twin, one step inside the rule, that is let through.** Check: for each test that expects null, empty
+  or an error, change only the thing under test and see the other answer; without it another rule may be what refuses. *(BUG-084,
+  2026-12-30: nine made-up words were turned away because one resembled a catalog word, so the limit of eight was never tried, and only CI's
+  coverage gate saw it)*

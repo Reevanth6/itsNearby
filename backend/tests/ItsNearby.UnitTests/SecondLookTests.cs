@@ -111,11 +111,20 @@ public sealed class SecondLookTests : IDisposable
     [InlineData("toor store")]
     [InlineData("toor near whitfild")] // an offered place's words aren't the thing's
     [InlineData("and 25")]
-    [InlineData("toora toorb toorc toord toore toorf toorg toorh toori")] // too many to be a thing's name
     [InlineData("?!")]
     public void Of_any_other_query_they_are_not_asked(string query)
     {
         Assert.Null(Interpret(query).ListedWordsQuestion);
+    }
+
+    [Fact]
+    public void They_are_asked_about_eight_words_at_the_most()
+    {
+        const string eight = "zubaida mandira kolluru gangotri xyzabc pqrstuv wvutsrq lmnopqr";
+
+        Assert.Equal(eight, string.Join(' ', Interpret(eight).ListedWordsQuestion!.AskedWords));
+        Assert.Null(Interpret(eight + " hijklmn").ListedWordsQuestion);
+        Assert.Equal(8, Interpret(eight + " 25").ListedWordsQuestion!.AskedWords.Count); // only those asked about count
     }
 
     [Theory]
