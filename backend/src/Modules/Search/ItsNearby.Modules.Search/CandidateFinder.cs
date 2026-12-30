@@ -50,8 +50,9 @@ internal sealed class CandidateFinder(
     {
         try
         {
-            var ring = await FindWithinLimitsAsync(plan, fixedRadiusKm, secondLooks, ct);
-            RecordExactModel(plan, ring);
+            List<SearchPlan> plansLookedFor = [plan];
+            var ring = await FindWithinLimitsAsync(plan, fixedRadiusKm, NotedIn(plansLookedFor, secondLooks), ct);
+            RecordExactModel(plansLookedFor, ring);
             return ring;
         }
         catch (TimeoutException tooBusy)
@@ -63,14 +64,24 @@ internal sealed class CandidateFinder(
         }
     }
 
-    /// <summary>
-    /// Counts the search once, however often it looked: by the model it was typed with, or by the one its answer was
-    /// found with (a brand corrected by a second look).
-    /// </summary>
-    private void RecordExactModel(SearchPlan typed, SearchRing answer)
+    /// <summary>The looks, each plan added to <paramref name="plans"/> as its look is taken to be made.</summary>
+    private static IEnumerable<SearchLook> NotedIn(List<SearchPlan> plans, IEnumerable<SearchLook> looks)
     {
-        var plan = typed.HasModelSearch ? typed : answer.SecondLook?.Plan ?? typed;
-        if (plan.HasModelSearch) metrics.RecordExactModel(answer.ExactModelCount > 0, plan.ModelPrefixes.Count);
+        foreach (var look in looks)
+        {
+            plans.Add(look.Plan);
+            yield return look;
+        }
+    }
+
+    /// <summary>
+    /// Counts the search once, however often it looked, by the first of its looks that had a model to look up: the
+    /// typed one, or one whose brand was corrected. A hit is a model in the answer, whichever look found it.
+    /// </summary>
+    private void RecordExactModel(IEnumerable<SearchPlan> plansLookedFor, SearchRing answer)
+    {
+        if (plansLookedFor.FirstOrDefault(plan => plan.HasModelSearch) is { } looked)
+            metrics.RecordExactModel(answer.ExactModelCount > 0, looked.ModelPrefixes.Count);
     }
 
     /// <summary>

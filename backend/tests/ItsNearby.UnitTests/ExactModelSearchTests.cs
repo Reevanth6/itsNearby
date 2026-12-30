@@ -180,18 +180,35 @@ public sealed class ExactModelSearchTests : IDisposable
             (SearchMetrics.OutcomeTag, SearchMetrics.Miss), (SearchMetrics.KeysTag, "2")));
     }
 
-    [Fact]
-    public async Task A_model_only_the_second_look_could_look_up_is_counted_by_what_it_found()
+    [Theory]
+    [InlineData(1, SearchMetrics.Hit)]
+    [InlineData(0, SearchMetrics.Miss)]
+    public async Task A_model_only_the_second_look_could_look_up_is_counted_whether_it_is_found_or_not(int offerCount,
+        string expectedOutcome)
     {
         // "havels hs1200": without its brand there is no key to look up.
-        store.ExactModelDocuments = [ModelAt(4)];
+        store.ExactModelDocuments = [.. Enumerable.Range(0, offerCount).Select(_ => ModelAt(4))];
 
         var ring = await FindAsync(Plan with { ModelPrefixes = [] }, secondPlan: Plan);
+
+        Assert.Equal(offerCount, ring.ExactModelCount);
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels));
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels,
+            (SearchMetrics.OutcomeTag, expectedOutcome), (SearchMetrics.KeysTag, "1")));
+    }
+
+    [Fact]
+    public async Task A_model_the_second_look_finds_is_a_hit_of_the_one_typed()
+    {
+        // The typed key names another model; the offers are read again with the corrected one.
+        store.SecondLookExactModelDocuments = [ModelAt(4)];
+
+        var ring = await FindAsync(Plan with { ModelPrefixes = ["a|1|%", "b|2|%"] }, secondPlan: Plan);
 
         Assert.Equal(1, ring.ExactModelCount);
         Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels));
         Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels,
-            (SearchMetrics.OutcomeTag, SearchMetrics.Hit), (SearchMetrics.KeysTag, "1")));
+            (SearchMetrics.OutcomeTag, SearchMetrics.Hit), (SearchMetrics.KeysTag, "2")));
     }
 
     private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null, SearchPlan? secondPlan = null)
