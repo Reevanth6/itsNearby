@@ -1145,7 +1145,8 @@ scan, 2026-12-26)
 - **A statement that marks a file deleted also sets `upload_key_swept_at = NULL`.** That puts the file back in reach of the hourly
   `media.unfinished-upload-cleanup`, which deletes both objects again 70 minutes after the deletion: a scan may still have been running, the
   upload address may have been used again, or `media.delete-object` may have given up. Without it a file that had been swept while it was
-  kept is passed over.
+  kept is passed over. The purge of uploads never completed is the one exception: it marks them swept, as their addresses had long expired
+  and none was ever scanned.
 - The sweep's `WHERE` and the index `ix_media_unswept` (0089) say the same thing: change them together.
 - **For ST-084:** deleting is final only while the store keeps no older versions and no backup of the evidence. Keep versions off for the
   evidence bucket, or give them an end (security review BUG-078, S-3 and S-4).

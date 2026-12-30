@@ -219,7 +219,7 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
 - **Fix:** whatever deletes a file deletes both of its objects (`StoredObjectKeys.DeleteFileAsync`), and the hourly sweep goes over each
   deleted file once more (migration 0089). Three more ways to the same end were found on the way and are closed by that sweep: a scan that
   still runs when the file is deleted, an upload sent again before its address expires, and a deletion job that gives up while the store is
-  down. Copies made before the fix are taken by the sweep's first runs. Security review: `Docs/security/reviews/BUG-078.md`.
+  down. The migration sends the files deleted before it through the sweep as well. Security review: `Docs/security/reviews/BUG-078.md`.
 - **Found:** 2026-12-29, by reading (security review of ST-120, S-3); then seen in a test with a scanner that always fails, 2026-12-30
 
 ### BUG-077: The phone mask breaks random ids

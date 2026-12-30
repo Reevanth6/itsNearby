@@ -48,7 +48,8 @@ public sealed class UnfinishedUploadCleanup(IObjectStorage storage, IClock clock
         foreach (var upload in expired) await storage.DeleteAsync(upload.ObjectKey, ct);
         await job.Connection.ExecuteAsync(new CommandDefinition("""
             UPDATE media.media_assets
-            SET processing_status = 'FAILED', deleted_at = @now, updated_at = @now, version = version + 1
+            SET processing_status = 'FAILED', deleted_at = @now, upload_key_swept_at = @now, updated_at = @now,
+                version = version + 1
             WHERE id = ANY(@ids)
             """, new { ids = expired.Select(upload => upload.Id).ToArray(), now = now.UtcDateTime },
             job.Transaction, cancellationToken: ct));
@@ -56,14 +57,14 @@ public sealed class UnfinishedUploadCleanup(IObjectStorage storage, IClock clock
 
     /// <summary>
     /// A scanned file loses its upload key once, and a deleted one both objects: its deletion marks it unswept again.
-    /// An upload purged as FAILED is left out: its URL had long expired by then. The conditions match
-    /// ix_media_unswept (0089).
+    /// Only the purge above marks its uploads swept itself: their URLs had long expired, and none was ever scanned.
+    /// The conditions match ix_media_unswept (0089).
     /// </summary>
     private async Task SweepAsync(JobExecution job, DateTimeOffset now, CancellationToken ct)
     {
         var unswept = await LockBatchAsync(job, """
             SELECT id, original_object_key AS ObjectKey, deleted_at IS NOT NULL AS IsDeleted FROM media.media_assets
-            WHERE upload_key_swept_at IS NULL AND processing_status <> 'FAILED' AND created_at < @before
+            WHERE upload_key_swept_at IS NULL AND created_at < @before
               AND (deleted_at < @before OR (deleted_at IS NULL AND processing_status IN ('READY','BLOCKED')))
             ORDER BY created_at LIMIT @batchSize
             FOR UPDATE SKIP LOCKED
