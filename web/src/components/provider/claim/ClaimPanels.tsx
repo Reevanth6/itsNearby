@@ -203,12 +203,12 @@ export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
   }
 }
 
-/** DEC-059 item 3: a business created here has no shop until slice c: customers can't find it. */
+/** DEC-059 item 3: a business created here isn't found until its owner publishes a branch. */
 function Approved({ claim, locale }: { claim: Claim; locale: Locale }) {
   return (
     <>
       {claim.claimType === "NEW_BUSINESS_VERIFICATION" && (
-        <p>{tp(locale, "wp.claim.approvedNoShop")}</p>
+        <p>{tp(locale, "wp.claim.approvedUnpublished")}</p>
       )}
       <p>
         <Link href={businessPath(claim.target.businessId)}>

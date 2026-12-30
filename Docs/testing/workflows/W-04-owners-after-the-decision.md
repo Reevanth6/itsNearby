@@ -15,7 +15,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 1
 
 - **Do:** As Ravi, open "For businesses".
-- **See:** Verification: "Verified – we've confirmed you run this business." and "Customers can't find it yet – it has no shop location."
+- **See:** Verification: "Verified – we've confirmed you run this business." and "Customers can't find it until you publish your shop's address or the areas you serve."
 - **Address:** `/provider/b/{id}` · **As:** ravi · **Picture:** `w04-01-overview-approved`
 - **Known problems:** [UX-34](ux-review.md#ux-34)
 

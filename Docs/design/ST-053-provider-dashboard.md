@@ -2558,7 +2558,7 @@ wizard with slices c and d.
   security headers (S-33, DEC-059 item 4).
   §27.3's two-tab line reads "two tabs attach two copies; the person removes one" (A4, A9).
 - **Q3 / AC-f5:** changed by DEC-059 to §28.5's `CONFLICT_RESOLVED` line; the create path is offered with
-  `wp.claim.approvedNoShop` until slice c (DEC-059 item 3). **Q5:** no proposed
+  `wp.claim.approvedUnpublished` until slice c (DEC-059 item 3). **Q5:** no proposed
   category in f, on ST-053's row. **Q7:** no viewer in f, on ST-053's row. **Q8:** analytics on ANA's story.
 
 ### 28.5 Copy for f (UX review; KN are DEC-031 drafts for the fluent reader)
@@ -2612,7 +2612,7 @@ wizard with slices c and d.
 | wp.claim.appealUsed / appealExpired | You've already appealed this decision. / The 30 days to appeal have passed. | ಈ ನಿರ್ಧಾರಕ್ಕೆ ನೀವು ಈಗಾಗಲೇ ಮೇಲ್ಮನವಿ ಸಲ್ಲಿಸಿದ್ದೀರಿ. / ಮೇಲ್ಮನವಿಯ 30 ದಿನಗಳ ಅವಧಿ ಮುಗಿದಿದೆ. |
 | wp.claim.reviewTime | We usually review within 3 working days. Your listing doesn't change meanwhile. | ಸಾಮಾನ್ಯವಾಗಿ 3 ಕೆಲಸದ ದಿನಗಳಲ್ಲಿ ಪರಿಶೀಲಿಸುತ್ತೇವೆ. ಅಲ್ಲಿಯವರೆಗೆ ನಿಮ್ಮ ಪಟ್ಟಿ ಬದಲಾಗುವುದಿಲ್ಲ. |
 | wp.claim.teamMessage | Message from our team | ನಮ್ಮ ತಂಡದ ಸಂದೇಶ |
-| wp.claim.approvedNoShop | Customers can't find it yet – it has no shop location. | ಗ್ರಾಹಕರಿಗೆ ಇದು ಇನ್ನೂ ಕಾಣುವುದಿಲ್ಲ – ಇದಕ್ಕೆ ಅಂಗಡಿಯ ಸ್ಥಳ ಇಲ್ಲ. |
+| wp.claim.approvedUnpublished (BUG-079: new words, 2026-12-30) | Customers can't find it until you publish your shop's address or the areas you serve. | ನಿಮ್ಮ ಅಂಗಡಿಯ ವಿಳಾಸ ಅಥವಾ ನೀವು ಸೇವೆ ನೀಡುವ ಪ್ರದೇಶಗಳನ್ನು ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಇದು ಕಾಣುವುದಿಲ್ಲ. |
 
 For the fluent reader: "ಕ್ಲೇಮ್" is kept as a loanword ("ಹಕ್ಕು ಸಲ್ಲಿಕೆ" is the formal alternative); Karnataka's shop
 document is a registration certificate (Shops and Commercial Establishments Act), so the EN label says
@@ -2859,7 +2859,7 @@ a fluent reader confirms it (ST-106).
   has its own heading, `pre-line` and `dir="auto"`, and is never HTML. The counters are in `aria-describedby`, not in
   a live region, and the appeal hint gives the minimum.
 - **U30, DEC-059:** every reason code, the appeal decisions and an unknown code have their lines (on REJECTED).
-  `CONFLICT_RESOLVED` uses the reworded line with support. `approvedNoShop` shows on an approved new business and on
+  `CONFLICT_RESOLVED` uses the reworded line with support. `approvedUnpublished` shows on an approved new business and on
   the overview of a verified business with no published branch.
 - **Labels:** `describedBy` puts the hint first, then the error. Every radio group (relationship, evidence type) is a
   `fieldset` with a visible legend. The attestation checkbox is described by the privacy notice, and the Kannada name

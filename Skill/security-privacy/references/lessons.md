@@ -22,3 +22,7 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   open" item that asks the owner to accept a risk, grep `Docs/decision-log.md` for its finding id and say which
   decision settles it, or that none does. *(ST-052 design review, 2026-12-15: listed ST-090 S-4 as awaiting the
   owner, though DEC-039 had accepted it the day before)*
+- **Follow every copy of personal data to its deletion, on each way the work can end.** Check: for each file, row or
+  cache entry a step writes, the review names who deletes it when the step fails for good, when it is still running
+  at the deletion, and when the deletion itself gives up. *(BUG-078, 2026-12-30: ST-050's review approved a scan
+  that copies the photo first, and nobody owned that copy when the scan failed)*

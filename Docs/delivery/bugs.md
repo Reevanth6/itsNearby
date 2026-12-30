@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 4 | 2 | 44 |
-| S4 cosmetic | 11 | 1 | 11 |
+| S3 minor | 3 | 3 | 44 |
+| S4 cosmetic | 11 | 2 | 11 |
 
 ## Lifecycle
 
@@ -43,9 +43,10 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-009) | | | |
+| BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | NEW | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | | | |
 | BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | FIXED | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | `fix/bug-082-code-error` | mobile `code_step_test.dart` (BUG-082) | |
-| BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | NEW | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | | | |
-| BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | NEW | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | | | |
+| BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | FIXED | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | `fix/bug-078-scan-copy` | web `ClaimPage.test.tsx`, `Overview.test.tsx`; mobile `claim_screen_test.dart` | |
+| BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | FIXED | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | `fix/bug-078-scan-copy` | `IntegrationTests/StoredCopyDeletionTests` | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -176,6 +177,18 @@ Severity: S3        Status: NEW        Story: ST-032
   knows the words of the listings.
 - **Found:** 2026-12-30, while verifying BUG-009
 
+### BUG-083: The claim's page says what to publish first, to a business that has published
+
+Severity: S4        Status: NEW        Story: ST-053, ST-054
+
+- **Steps:** Get a new business verified, publish its first branch, then open its claim again ("See your claim").
+- **Expected:** Nothing about being found, or that customers can find it.
+- **Actual:** "Customers can't find it until you publish your shop's address or the areas you serve." on the web and in the app. The words
+  before BUG-079 stayed as well, and said something untrue ("it has no shop location"). The business's overview is right: it looks at the
+  branches.
+- **Cause:** the claim's page knows the claim only, and shows the sentence for every approved claim of a new business.
+- **Found:** 2026-12-30, by reading (UX review of BUG-079, U-2)
+
 ### BUG-082: Android sign-in: the code's error stays after the code is typed
 
 Severity: S4        Status: FIXED        Story: ST-014
@@ -226,18 +239,21 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010,
 
 ### BUG-079: "It has no shop location", said to someone who has no shop
 
-Severity: S4        Status: NEW        Story: ST-053, ST-054
+Severity: S4        Status: FIXED        Story: ST-053, ST-054
 
 - **Steps:** As a plumber who goes to customers, get a new business verified and open its overview, or the claim in the app.
 - **Expected:** What to do so that customers find it, in words that fit someone without a shop.
 - **Actual:** "Customers can't find it yet – it has no shop location." (web `wp.claim.approvedNoShop`, Android `mpClaimApprovedNoShop`). The
   sentence is older than ST-120, but since then more of the people who read it have no shop.
-- **Idea:** "Customers can't find it until you publish your shop's address or the areas you serve."
+- **Fix:** "Customers can't find it until you publish your shop's address or the areas you serve." (the owner's word, 2026-12-30), in both
+  places and on Android, in Kannada as well. The keys are now `wp.claim.approvedUnpublished` and `mpClaimApprovedUnpublished`.
+- **UX review** (2026-12-30): U-1, it names what to do, in words that fit a shop, a home service and both: done. U-2: on the claim's page it
+  stays after the business has published: BUG-083.
 - **Found:** 2026-12-29, by reading (UX review of ST-120, UX-9)
 
 ### BUG-078: A file whose check fails for good leaves a copy that is never deleted
 
-Severity: S3        Status: NEW        Story: ST-050, ST-052
+Severity: S3        Status: FIXED        Story: ST-050, ST-052
 
 - **IDs violated:** DEC-036 (a file that reaches no claim is deleted after 30 days), LOC-05 (the location is taken out of every photo)
 - **Steps:** Upload a photo with a location on the web while the malware scanner doesn't answer, until the job has used up its tries.
@@ -245,9 +261,11 @@ Severity: S3        Status: NEW        Story: ST-050, ST-052
 - **Actual:** `MediaScanJob` first copies the upload to `scanned/…` and takes the location out only after the scan. If the job never gets that far, the row
   keeps the upload's key, and `MediaObjectDeletionJob` deletes that key alone. The copy stays, with the location in it.
 - **Who can see it:** nobody through the product: the store is private, and no address is given out for a file that isn't READY.
-- **For the fix:** when the row still has the upload's key, delete `scanned/` and that key as well. An integration test in which the scanner fails until
-  the job is DEAD looks that the store is empty after the deletion. Look also for copies made before the fix.
-- **Found:** 2026-12-29, by reading (security review of ST-120, S-3); not tried on a running system
+- **Fix:** whatever deletes a file deletes both of its objects (`StoredObjectKeys.DeleteFileAsync`), and the hourly sweep goes over each
+  deleted file once more (migration 0089). Three more ways to the same end were found on the way and are closed by that sweep: a scan that
+  still runs when the file is deleted, an upload sent again before its address expires, and a deletion job that gives up while the store is
+  down. The migration sends the files deleted before it through the sweep as well. Security review: `Docs/security/reviews/BUG-078.md`.
+- **Found:** 2026-12-29, by reading (security review of ST-120, S-3); then seen in a test with a scanner that always fails, 2026-12-30
 
 ### BUG-077: The phone mask breaks random ids
 

@@ -1150,6 +1150,20 @@ scan, 2026-12-26)
   SOS) and evidence is size-capped, so it is left as is; pass the walked segments in if the strip shows in scan
   timings (architect NIT on the slice 4 follow-up, 2026-12-16).
 
+**An uploaded file can be two objects in the store, and its row names one** (`StoredObjectKeys`, BUG-078, 2026-12-30)
+
+- The upload lies at the key its owner got a URL for; the scan makes a copy under `scanned/`, and the row names the copy only once the file
+  is READY. To delete a file, call `storage.DeleteFileAsync(objectKey, ct)`, which takes both from either key. `DeleteAsync` deletes the one
+  key it is given: right for the upload of a file that is kept, wrong for a file that goes.
+- **A statement that marks a file deleted also sets `upload_key_swept_at = NULL`.** That puts the file back in reach of the hourly
+  `media.unfinished-upload-cleanup`, which deletes both objects again 70 minutes after the deletion: a scan may still have been running, the
+  upload address may have been used again, or `media.delete-object` may have given up. Without it a file that had been swept while it was
+  kept is passed over. The purge of uploads never completed is the one exception: it marks them swept, as their addresses had long expired
+  and none was ever scanned.
+- The sweep's `WHERE` and the index `ix_media_unswept` (0089) say the same thing: change them together.
+- **For ST-084:** deleting is final only while the store keeps no older versions and no backup of the evidence. Keep versions off for the
+  evidence bucket, or give them an end (security review BUG-078, S-3 and S-4).
+
 ## 5. Open items by story
 
 Remove a story's section once its items are done.

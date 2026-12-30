@@ -56,6 +56,10 @@ internal static class EvidenceFiles
     {
         await using var connection = await database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("""
+            DELETE FROM platform.job_attempts
+              WHERE job_id IN (SELECT id FROM platform.jobs WHERE type LIKE 'media.%');
+            DELETE FROM platform.dead_letters
+              WHERE source_id IN (SELECT id FROM platform.jobs WHERE type LIKE 'media.%');
             DELETE FROM platform.jobs WHERE type LIKE 'media.%';
             DELETE FROM media.media_assets;
             """);

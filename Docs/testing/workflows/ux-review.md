@@ -381,7 +381,7 @@ the same words. **Better:** one card a business: its name, its claim's state, on
 ### UX-34 · Major · "Nothing needs your attention" when something does
 
 `w04-01`: verified, and "Customers can't find it yet – it has no shop location", beside "Needs your
-attention (0)". `w02-31`: while the claim waits, nothing says the owner can add the address and hours
+attention (0)" (since BUG-079 the sentence says what to publish; the count is as it was). `w02-31`: while the claim waits, nothing says the owner can add the address and hours
 meanwhile. `a02-30`: a refused claim with a month to appeal, and "(0)". The card for a customer's report
 (`w09-30`) is the model: what happened, by when, and the buttons. **Better:** a short list until the business
 is live: add your shop's location, add a phone number, set your hours, publish; and the appeal while it is open.

@@ -231,7 +231,7 @@ describe("Overview", () => {
         value: [aBranch({ status, hasHours: false, publishBlockers: ["branch_not_publishable"] })],
       });
       await renderOverview(business);
-      expect(screen.queryByText(/no shop location/)).toBeNull();
+      expect(screen.queryByText(/Customers can't find it/)).toBeNull();
       expect(screen.queryByText(/Jayanagar/)).toBeNull();
     },
   );
@@ -293,7 +293,7 @@ describe("Overview", () => {
   it("DEC-059 item 3: verified with no published branch, customers can't find it", async () => {
     await renderOverview(aBusiness({ publishedBranchCount: 0 }));
     expect(screen.getByRole("region", { name: "Verification" })).toHaveTextContent(
-      "Customers can't find it yet – it has no shop location.",
+      "Customers can't find it until you publish your shop's address or the areas you serve.",
     );
   });
 
