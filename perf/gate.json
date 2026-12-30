@@ -6,6 +6,7 @@
     "search-filters": 500,
     "search-availability": 500,
     "search-second-look": 500,
+    "search-models": 500,
     "discovery-home": 500,
     "suggestions": 150,
     "suggestions-signed-in": 150,
@@ -23,7 +24,8 @@
     "search-signed-in",
     "search-filters",
     "search-availability",
-    "search-second-look"
+    "search-second-look",
+    "search-models"
   ],
   "skippedWorkRateFail": 0.01,
   "skippedWorkScenarios": [
@@ -32,6 +34,7 @@
     "search-filters",
     "search-availability",
     "search-second-look",
+    "search-models",
     "suggestions-signed-in"
   ],
   "comparableRunCount": 5

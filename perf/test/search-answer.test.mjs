@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { lookedAgainAsExpected, searchAnswerOf } from "../k6/lib/search-answer.js";
+import { lookedAgainAsExpected, searchAnswerOf, startsWithModel } from "../k6/lib/search-answer.js";
 
 /** A k6 response stand-in whose json() gives the body, or throws as k6's does on a body that isn't JSON. */
 function responseWith(body) {
@@ -66,5 +66,29 @@ describe("lookedAgainAsExpected (DEC-110)", () => {
       lookedAgainAsExpected(corrected, responseWith({ results: [{}], location: { radiusKm: 5 } })),
       false,
     );
+  });
+});
+
+describe("startsWithModel (ST-060)", () => {
+  const fan = { brand: "Havells", model: "HS-1200" };
+  const answerWith = (...results) => responseWith({ results, location: { radiusKm: 5 } });
+  const fanOffer = { resultKind: "EXACT_OFFER", ...fan };
+
+  it("is true when the first card is an offer of the model", () =>
+    assert.equal(startsWithModel(fan, answerWith(fanOffer, { resultKind: "PROVIDER" })), true));
+
+  it("is false when another card comes first, or it is another brand's or model's", () => {
+    for (const first of [
+      { resultKind: "PROVIDER" },
+      { ...fanOffer, resultKind: "POTENTIAL_SELLER" },
+      { ...fanOffer, brand: "Usha" },
+      { ...fanOffer, model: "HS-12000" },
+    ])
+      assert.equal(startsWithModel(fan, answerWith(first, fanOffer)), false, JSON.stringify(first));
+  });
+
+  it("is false for no result, and for anything that isn't a search answer", () => {
+    assert.equal(startsWithModel(fan, answerWith()), false);
+    assert.equal(startsWithModel(fan, responseWith(new SyntaxError("not JSON"))), false);
   });
 });

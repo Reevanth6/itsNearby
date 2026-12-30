@@ -1,11 +1,14 @@
 // The searches of the perf mixes (perf/k6/lib/search-queries.js imports nothing of k6's, so Node can
 // run it): the URL search sends, the filters search-filters adds (DEC-026 item 5; design note
-// ST-035 section 4d), and the searches that look again (DEC-110).
+// ST-035 section 4d), the searches that look again (DEC-110) and those for a model (ST-060).
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import {
   availabilityFilterSets,
   filterSets,
+  modelKinds,
+  modelQueries,
   queries,
   searchUrlOf,
   secondLookKinds,
@@ -51,7 +54,7 @@ describe("searchUrlOf", () => {
   });
 
   it("never sends a parameter twice, which the API refuses with a 400, for any query and set", () => {
-    for (const query of [...queries, ...secondLookQueries])
+    for (const query of [...queries, ...secondLookQueries, ...modelQueries])
       for (const filterSet of [{ parameters: {} }, ...filterSets, ...availabilityFilterSets]) {
         const url = new URL(searchUrlOf(baseUrl, query, koramangala, filterSet.parameters));
         const names = [...url.searchParams.keys()];
@@ -78,5 +81,36 @@ describe("secondLookQueries", () => {
       secondLookKinds.filter((kind) => searchKinds.has(kind)),
       [],
     );
+  });
+});
+
+describe("modelQueries (ST-060 design §23.16 item 4)", () => {
+  it("are typed words, in one plan pass, of kinds no other mix has", () => {
+    assert.ok(modelQueries.every((query) => query.q));
+    assert.ok(modelQueries.length <= planPassIterations);
+    const otherKinds = new Set([...queries, ...secondLookQueries].map((query) => query.kind));
+    assert.deepEqual(
+      modelKinds.filter((kind) => otherKinds.has(kind)),
+      [],
+    );
+  });
+
+  it("name the first card of a model on sale, and none for a brand alone or a model nobody sells", async () => {
+    const shape = await readFile(new URL("../data/stocked-shops.sql", import.meta.url), "utf8");
+    const withFirstCard = modelQueries.filter((query) => query.firstCard);
+    assert.deepEqual(
+      withFirstCard.map((query) => query.kind),
+      ["popular_model", "rare_model", "misspelt_brand"],
+    );
+    // The SQL gives the offer with this number in its shop the brand at number % 30 and the model MX-<100 + number>.
+    const [brandList] = shape.match(/\(ARRAY\[\s*'Anchor'[^\]]*\]\)\[offer_index % 30 \+ 1\]/);
+    const brands = [...brandList.matchAll(/'([^']+)'/g)].map(([, brand]) => brand);
+    const rare = withFirstCard.find((query) => query.kind === "rare_model").firstCard;
+    const offerIndex = Number(rare.model.replace("MX-", "")) - 100;
+    assert.equal(brands.length, 30);
+    assert.equal(brands[offerIndex % 30], rare.brand);
+    assert.ok(offerIndex % 10 < 6, "6 in 10 product offers have a model");
+    assert.ok(offerIndex > 189 && offerIndex <= 999, "only the largest shops have the rare one");
+    assert.match(shape, /WHEN is_popular THEN 'HS-1200'/);
   });
 });

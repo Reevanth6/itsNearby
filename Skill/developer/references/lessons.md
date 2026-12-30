@@ -2081,3 +2081,7 @@ developer got wrong, and the check that would have caught it.
 - **A test that expects a request to be let through names the answers that count.** Check: no assertion takes "anything below 500" for a
   pass; a 400 for a badly written body then looks like a door that opened, or like one that said nothing. *(architect hook on ST-085,
   2026-12-30: the access matrix took any 4xx for an answer to the caller's own requests)*
+- **Read a guard to its last condition before writing that it forbids something.** Check: a design or a note that says "can't be
+  deleted" or "never" cites the trigger or the check, with the case it lets through. *(architect's design review of ST-060 slice 7,
+  2026-12-30, V-1: the plan gave up catalog rows for the perf shops because offers "can't be deleted"; 0056 lets one go that was
+  REMOVED over 30 days ago)*

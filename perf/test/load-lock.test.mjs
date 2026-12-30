@@ -1,5 +1,5 @@
-// The lock the two search-document loads share (ST-034, CS-46/CS-48):
-// perf/data/search-documents.sql and perf/relevance/seed.sql take the same transaction-scoped
+// The lock the search-document loads share (ST-034, CS-46/CS-48): perf/data/search-documents.sql,
+// perf/data/stocked-shops.sql and perf/relevance/seed.sql take the same transaction-scoped
 // advisory lock, inside a READ COMMITTED transaction that lasts until their documents are written,
 // as a statement of its own before they check for each other's documents, and before they change
 // anything. A key that drifted in one file, or a lock outside the transaction (released at the end
@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
-const loadFiles = ["data/search-documents.sql", "relevance/seed.sql"];
+const loadFiles = ["data/search-documents.sql", "data/stocked-shops.sql", "relevance/seed.sql"];
 const lockPattern = /pg_try_advisory_xact_lock\(hashtextextended\('([^']+)', 0\)\)/g;
 // The check's snapshot follows the lock only under READ COMMITTED (a statement's own snapshot).
 const transactionStart = "BEGIN ISOLATION LEVEL READ COMMITTED;";
@@ -25,14 +25,14 @@ async function statementsOf(loadFile) {
 }
 
 describe("the search-document load lock", () => {
-  it("is the same key in both loads", async () => {
+  it("is the same key in every load", async () => {
     const keys = [];
     for (const loadFile of loadFiles) {
       const locks = [...(await statementsOf(loadFile)).matchAll(lockPattern)];
       assert.equal(locks.length, 1, `${loadFile} takes the lock once`);
       keys.push(locks[0][1]);
     }
-    assert.deepEqual(keys, ["perf:search-documents-load", "perf:search-documents-load"]);
+    assert.deepEqual(new Set(keys), new Set(["perf:search-documents-load"]));
   });
 
   for (const loadFile of loadFiles) {

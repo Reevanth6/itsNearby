@@ -3,8 +3,9 @@
 # Usage: perf/run.sh <scenario>... [--profile smoke|baseline | --rates <req/s>,<req/s>...] [--note "text"]
 #          [--control <git ref>] [--accept-regression "DEC-nnn: reason"]
 #   scenarios: localities, categories, category-search, reverse-geocode, search, search-signed-in, search-filters,
-#   search-availability, search-second-look, discovery-home, suggestions, suggestions-signed-in,
-#   provider-offer-update (branch-profile is still to come); a name is lowercase words joined by hyphens and has a perf/k6/<name>.js
+#   search-availability, search-second-look, discovery-home, suggestions, suggestions-signed-in and, over the stocked
+#   shops only (PERF_STOCKED_SHOPS=1), search-models, offer-pages and provider-offer-update (branch-profile is still to
+#   come); a name is lowercase words joined by hyphens and has a perf/k6/<name>.js
 #   --rates 10,20,30: find the rate a scenario gives out at (ST-034, DEC-024 "Under load"). Holds each rate for 45 s,
 #     lowest first, over the baseline's documents, records each as the profile steady-<rate>, and prints what each
 #     cost (p95, errors, fallbacks, CPU per request) with the highest rate held. Each is judged on the limits alone,
@@ -36,6 +37,9 @@
 #      PERF_SPECIAL_PERCENT (0 to 100, default 0) is the share of those branches with special hours today, whose
 #      open-now filter reads their open periods instead of their weekly pattern (design note ST-040 slice 2 §11).
 #      Runs with a share carry the dataset version "<n>-special-<percent>" after any open share.
+#      PERF_STOCKED_SHOPS=1 loads shops that list 5 to 999 offers, with their catalog rows (perf/data/stocked-shops.sql),
+#      in place of the launch-like shape, whose shops list a few (ST-060 design §23.16). Its runs carry the dataset
+#      version "stocked-<n>" and are never compared with the others.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,7 +51,13 @@ k6_image="grafana/k6:2.4.0"
 compose_network="${COMPOSE_PROJECT_NAME:-itsnearby}_default"
 api_base_url_in_network="http://api:8080"
 perf_environment="${PERF_ENVIRONMENT:-local}"
+is_stocked="${PERF_STOCKED_SHOPS:-}"
+if [[ -n "$is_stocked" && "$is_stocked" != 1 ]]; then
+  echo "PERF_STOCKED_SHOPS is 1 or unset, not \"$is_stocked\"." >&2
+  exit 2
+fi
 search_documents_sql="$repo_root/perf/data/search-documents.sql"
+if [[ "$is_stocked" == 1 ]]; then search_documents_sql="$repo_root/perf/data/stocked-shops.sql"; fi
 decision_log="$repo_root/Docs/decision-log.md"
 # The version of the synthetic documents' shape, from the SQL's "-- shape-version: <n>" line: runs over another
 # version are never compared.
@@ -56,6 +66,8 @@ if [[ ! "$search_documents_version" =~ ^[0-9]+$ ]]; then
   echo "$search_documents_sql has no '-- shape-version: <n>' line." >&2
   exit 2
 fi
+# The two shapes have versions of their own, so a change of one leaves the other's history as it is.
+if [[ "$is_stocked" == 1 ]]; then search_documents_version="stocked-$search_documents_version"; fi
 
 # Whether $1 lists whole numbers from 1 up, joined by commas, each higher than the one before.
 is_rising_list() {
@@ -100,6 +112,14 @@ for scenario in "${scenarios[@]}"; do
     exit 2
   fi
 done
+# These read rows that only perf/data/stocked-shops.sql and provider-owners.sql write.
+stocked_scenarios=" search-models offer-pages provider-offer-update "
+for scenario in "${scenarios[@]}"; do
+  if [[ "$stocked_scenarios" == *" $scenario "* && "$is_stocked" != 1 ]]; then
+    echo "$scenario runs over the stocked shops only: set PERF_STOCKED_SHOPS=1." >&2
+    exit 2
+  fi
+done
 if [[ -n "$control_ref" && -n "$accepted_regression" ]]; then
   echo "--accept-regression records a slowdown against the history; a --control run is judged against its controls." >&2
   exit 2
@@ -129,6 +149,10 @@ if [[ "$profile" == baseline || -n "$rates" ]]; then default_document_count=5000
 document_count="${PERF_SEARCH_DOCUMENTS:-$default_document_count}"
 if [[ ! "$document_count" =~ ^[0-9]+$ ]]; then
   echo "PERF_SEARCH_DOCUMENTS must be a whole number, not \"$document_count\"." >&2
+  exit 2
+fi
+if [[ "$is_stocked" == 1 && ! "$document_count" =~ ^[1-9][0-9]*0000$ ]]; then
+  echo "PERF_SEARCH_DOCUMENTS must be a multiple of 10000 with PERF_STOCKED_SHOPS, not \"$document_count\"." >&2
   exit 2
 fi
 is_stock_stale="${PERF_STALE_STOCK:-}"
@@ -236,10 +260,10 @@ reads_api_log() {
   counts_probe_fallbacks "$1" || counts_skipped_work "$1"
 }
 
-# The scenarios whose record keeps the CPU time per request: those without a k6 setup(), whose sign-ins and searches
-# the containers' CPU time would include.
+# The scenarios whose record keeps the CPU time per request: those without a k6 setup() that signs users in, whose
+# sign-ins and searches the containers' CPU time would include.
 keeps_cpu_time() {
-  [[ "$1" != *-signed-in ]]
+  [[ "$1" != *-signed-in && "$1" != provider-offer-update ]]
 }
 
 count_rows() {
@@ -274,14 +298,20 @@ control_worktree=""
 control_sha=""
 session=""
 are_documents_loaded=false
+
+# Takes away what this run, or one killed before it could, loaded: the owners first, as the worker stops for them.
+remove_loaded_rows() {
+  remove_provider_owners
+  remove_provider_branches "$synthetic_business_slug_prefix"
+  remove_search_documents "$synthetic_document_id_prefix"
+  remove_catalog_rows "$synthetic_document_id_prefix"
+  remove_seed_index_states "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix"
+}
+
 clean_up() {
   # Plan logging left on would log every statement of every later session.
   if [[ "$is_plan_pass_running" == true ]]; then end_plan_pass || true; fi
-  if [[ "$are_documents_loaded" == true ]]; then
-    remove_provider_branches "$synthetic_business_slug_prefix"
-    remove_search_documents "$synthetic_document_id_prefix"
-    remove_seed_index_states "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix"
-  fi
+  if [[ "$are_documents_loaded" == true ]]; then remove_loaded_rows; fi
   if [[ -n "$control_worktree" ]]; then
     # Leave the stack running this checkout's code, as a run without --control does.
     if [[ "$stack_source" == "$control_worktree" ]]; then start_stack_from "$repo_root" || true; fi
@@ -301,6 +331,14 @@ if [[ -n "$control_ref" ]]; then
   # unrelated code, and an older schema would only run on this checkout's migrations by luck.
   if ! git -C "$repo_root" merge-base --is-ancestor "$control_sha" HEAD; then
     echo "--control $control_ref must be an ancestor of HEAD, e.g. \"\$(git merge-base main HEAD)\"." >&2
+    exit 2
+  fi
+  # A control's API starts from its own compose file: one without the port's variable publishes 5080 whatever this run
+  # asks for, and the run would call the wrong port, or another stack's API.
+  if [[ "$api_host_port" != 5080 ]] &&
+    ! git -C "$repo_root" grep --quiet API_HOST_PORT "$control_sha" -- infra/docker-compose.yml; then
+    echo "--control $control_ref publishes its API on port 5080 only, not on $api_host_port:" \
+      "leave API_HOST_PORT out for this run." >&2
     exit 2
   fi
   control_directory="$repo_root/../$(basename "$repo_root")-perf-control"
@@ -334,16 +372,18 @@ if [[ "$relevance_seed_count" != 0 ]]; then
 fi
 # A run killed before its clean-up left its documents; remove them, and their dead rows, before loading.
 are_documents_loaded=true
-remove_provider_branches "$synthetic_business_slug_prefix"
-remove_search_documents "$synthetic_document_id_prefix"
-remove_seed_index_states "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix"
-echo "Loading $document_count synthetic search documents (perf/data/search-documents.sql)..."
+remove_loaded_rows
+echo "Loading $document_count synthetic search documents (${search_documents_sql#"$repo_root/"})..."
 psql_in_stack -v document_count="$document_count" < "$search_documents_sql"
 # ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the documents need branches.
 echo "Loading their businesses and branches, $open_percent % open now and $special_percent % with special hours" \
   "today (perf/data/provider-branches.sql)..."
 load_provider_branches "$synthetic_document_id_prefix" "$synthetic_business_slug_prefix" "$open_percent" \
   "$special_percent"
+if [[ " ${scenarios[*]} " == *" provider-offer-update "* ]]; then
+  echo "Loading 100 shop owners (perf/data/provider-owners.sql)..."
+  psql_in_stack < "$provider_owners_sql"
+fi
 if [[ "$open_percent" != "$default_open_percent" ]]; then
   search_documents_version="$search_documents_version-open-$open_percent"
 fi
@@ -374,7 +414,7 @@ run_k6() {
   local scenario="$1" k6_profile="$2"
   shift 2
   MSYS_NO_PATHCONV=1 docker run --rm --network "$compose_network" -v "$host_perf_directory:/perf" \
-    -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$k6_profile" \
+    -e BASE_URL="$api_base_url_in_network" -e PERF_PROFILE="$k6_profile" -e PERF_SEARCH_DOCUMENTS="$document_count" \
     "$k6_image" run --quiet "$@" "/perf/k6/$scenario.js"
 }
 
@@ -422,6 +462,11 @@ measure_scenario() {
   local phase="$1" scenario="$2" phase_directory="$3"
   local run_marker="" mark_exit_code=0 cpu_usec_before="" k6_exit_code=0
   echo "== $phase: $scenario ($profile @ $perf_environment, dataset $dataset)"
+  if ! wait_for_indexing; then
+    leave_unmeasured "$phase_directory" "$scenario" \
+      "The index wasn't up to date before the $scenario run; not measuring it."
+    return
+  fi
   warm_up_scenario "$phase_directory" "$scenario" || return 0
   if reads_api_log "$scenario"; then
     run_marker="perf-run-mark $phase $scenario $(date +%s%N)-$RANDOM"
@@ -546,7 +591,7 @@ record_scenario() {
 # §18).
 record_phase() {
   local phase="$1" phase_sha="$2" role="${3:-}" scenario record_exit_code
-  refuse_reindexed_seed "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix" || exit 1
+  refuse_reindexed_seed "$synthetic_document_id_prefix" "$synthetic_seed_last_prefix" "$document_count" || exit 1
   local phase_directory="$repo_root/perf/out/$phase" judging_arguments=()
   if [[ -n "$role" ]]; then judging_arguments+=(--role "$role" --session "$session"); fi
   if [[ -n "$accepted_regression" ]]; then judging_arguments+=(--accept-regression "$accepted_regression"); fi

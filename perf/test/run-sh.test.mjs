@@ -3,7 +3,7 @@
 // past the stack start by stand-ins for docker and curl (stack-shims.mjs). PERF_RUN_LOCK points
 // the lock at a temporary directory, never at a real run's lock. Each lock test names a --control
 // ref that doesn't exist, so even a broken lock check stops at `git rev-parse` before touching the
-// stack.
+// stack. And what it refuses about the stocked shops and a stack's own port (ST-060 design §23.16).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -28,7 +28,8 @@ const realGit = spawnSync("bash", ["-c", "command -v git"], { encoding: "utf8" }
 // the lock) makes the lock hold run.sh's own process id ($PPID here is run.sh's $$), as a pid
 // reused or shared across shell environments would. When run.sh looks up the missing control ref
 // (after taking the lock), it writes the lock's process id and its own $PPID to a side file and
-// fails as git would. Anything else goes to git.
+// fails as git would. With GIT_GREP_EXIT set, a search of a commit's files for API_HOST_PORT ends
+// with it. Anything else goes to git.
 const gitShim = `#!/usr/bin/env bash
 if [[ -n "$CLAIM_LOCK_AS_RUN" && "$*" == *"rev-parse --short HEAD"* ]]; then
   mkdir -p "$PERF_RUN_LOCK" && echo "$PPID" >"$PERF_RUN_LOCK/pid"
@@ -38,6 +39,7 @@ if [[ "$*" == *${missingControlRef}* ]]; then
   echo "fatal: Needed a single revision" >&2
   exit 128
 fi
+if [[ -n "$GIT_GREP_EXIT" && "$*" == *"grep --quiet API_HOST_PORT "* ]]; then exit "$GIT_GREP_EXIT"; fi
 exec "$REAL_GIT" "$@"
 `;
 
@@ -168,5 +170,69 @@ describe("perf/run.sh next to the relevance seed", () => {
     assert.match(dockerCalls, / up -d --build /);
     assert.doesNotMatch(dockerCalls, /DELETE|document_count/);
     assert.equal(existsSync(runLock), false);
+  });
+});
+
+describe("perf/run.sh's refusals before the stack starts (ST-060 design §23.16)", () => {
+  /** Runs run.sh with stand-ins for the stack; a run that got past its refusals would call docker. */
+  function runWithSettings(runArguments, settings) {
+    const dockerCallsFile = path.join(workDirectory, "docker-calls");
+    const environment = stackShimEnvironment(
+      runEnvironment(),
+      path.join(workDirectory, "stack-bin"),
+      dockerCallsFile,
+      settings,
+    );
+    // The stand-in for git goes before the stack's, which stackShimEnvironment puts first.
+    environment.PATH = `${shimDirectory}${path.delimiter}${environment.PATH}`;
+    const result = spawnSync("bash", [runScript, ...runArguments], {
+      env: environment,
+      encoding: "utf8",
+      timeout: runTimeoutMs,
+    });
+    return { ...result, hasCalledDocker: existsSync(dockerCallsFile) };
+  }
+
+  beforeEach(() => writeStackShims(path.join(workDirectory, "stack-bin")));
+
+  it("refuses a control that can't publish its API on this run's port", () => {
+    const result = runWithSettings(["localities", "--control", "HEAD"], {
+      API_HOST_PORT: "5460",
+      GIT_GREP_EXIT: "1",
+    });
+
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /--control HEAD publishes its API on port 5080 only, not on 5460/);
+    assert.equal(result.hasCalledDocker, false);
+  });
+
+  it("refuses a scenario that needs the stocked shops without them", () => {
+    for (const scenario of ["search-models", "offer-pages", "provider-offer-update"]) {
+      const result = runWithSettings(["localities", scenario], {});
+
+      assert.equal(result.status, 2, scenario);
+      assert.match(
+        result.stderr,
+        new RegExp(`^${scenario} runs over the stocked shops only: set PERF_STOCKED_SHOPS=1`),
+      );
+      assert.equal(result.hasCalledDocker, false, scenario);
+    }
+  });
+
+  it("refuses PERF_STOCKED_SHOPS other than 1, and documents that don't fill its blocks", () => {
+    const refusals = [
+      [{ PERF_STOCKED_SHOPS: "yes" }, /PERF_STOCKED_SHOPS is 1 or unset, not "yes"/],
+      ...["0", "15000", "010000"].map((count) => [
+        { PERF_STOCKED_SHOPS: "1", PERF_SEARCH_DOCUMENTS: count },
+        new RegExp(`must be a multiple of 10000 with PERF_STOCKED_SHOPS, not "${count}"`),
+      ]),
+    ];
+    for (const [settings, message] of refusals) {
+      const result = runWithSettings(["localities"], settings);
+
+      assert.equal(result.status, 2, JSON.stringify(settings));
+      assert.match(result.stderr, message);
+      assert.equal(result.hasCalledDocker, false, JSON.stringify(settings));
+    }
   });
 });

@@ -1,5 +1,5 @@
-// What search-filters.js (DEC-026 item 5) and search-second-look.js (DEC-110) read from a search's 200. No k6
-// imports, so node tests it.
+// What search-filters.js (DEC-026 item 5), search-second-look.js (DEC-110) and search-models.js (ST-060) read from a
+// search's 200. No k6 imports, so node tests it.
 
 /**
  * The answer's body when it has results and a radius, or null. A 200 whose body isn't a search
@@ -28,4 +28,10 @@ export function lookedAgainAsExpected(query, response) {
   return (
     hasResults === Boolean(query.searchedFor) && answer.query?.searchedFor === query.searchedFor
   );
+}
+
+/** Whether a search's first card is an offer of this brand and model, as perf/data/stocked-shops.sql writes them. */
+export function startsWithModel({ brand, model }, response) {
+  const first = searchAnswerOf(response)?.results[0];
+  return first?.resultKind === "EXACT_OFFER" && first.brand === brand && first.model === model;
 }

@@ -76,6 +76,8 @@ wait_for_ready_api
 remove_provider_branches "$relevance_business_slug_prefix"
 remove_search_documents "$relevance_seed_id_prefix"
 remove_seed_index_states "$relevance_seed_id_prefix" "$relevance_seed_last_prefix"
+# A speed run killed outright left its shop owners' offers, which the worker keeps in the index (lib/stack.sh).
+remove_provider_owners
 echo "Loading the relevance seed (perf/relevance/documents.json)..."
 # seed.sql reads the documents from relevance_input, in the same psql session. The JSON goes in a dollar-quoted
 # literal, so it must not hold the quote's tag.
@@ -92,6 +94,7 @@ fi
 # ST-040 slice 2: a search drops a card whose branch isn't public (07 SR-2 step 4), so the seed needs branches. The
 # corpus sets no openNow or liveStatus filter, so the open share doesn't change what it judges.
 load_provider_branches "$relevance_seed_id_prefix" "$relevance_business_slug_prefix" 50
+seed_count="$(count_search_documents "$relevance_seed_id_prefix")"
 
 evaluate=(node "$repo_root/perf/relevance/evaluate.mjs")
 # A cold API or database is slow on its first searches: a probe slower than Search:ProbeTimeoutMs makes the search
@@ -118,7 +121,7 @@ if ! log_counts="$(count_api_log_lines_after "$run_marker")"; then
   exit 1
 fi
 read -r probe_fallbacks _ <<<"$log_counts"
-refuse_reindexed_seed "$relevance_seed_id_prefix" "$relevance_seed_last_prefix" || exit 1
+refuse_reindexed_seed "$relevance_seed_id_prefix" "$relevance_seed_last_prefix" "$seed_count" || exit 1
 
 "${evaluate[@]}" record --results "$results_path" --git-sha "$git_sha" --probe-fallbacks "$probe_fallbacks" \
   ${require_reference[@]+"${require_reference[@]}"} --relevance-dir "$relevance_directory" --note "$note"
