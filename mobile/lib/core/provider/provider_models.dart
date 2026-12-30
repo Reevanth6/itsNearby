@@ -122,16 +122,15 @@ class BranchSummary {
     liveStatusTag: json['liveStatusTag'] as String,
   );
 
-  /// What its owner can still publish, so customers don't find it yet. A suspended branch isn't:
-  /// it is for our team to open again.
-  bool get isPublishable => const {'DRAFT', 'HIDDEN'}.contains(status);
-
   final String id;
   final String name;
   final String? nameKn;
 
-  /// DRAFT, PUBLISHED or HIDDEN.
+  /// DRAFT, PUBLISHED, HIDDEN or SUSPENDED.
   final String status;
+
+  /// Whether its owner can still publish it: not a published branch, nor one that staff suspended.
+  bool get isPublishable => status == 'DRAFT' || status == 'HIDDEN';
 
   /// In the screen's language (API-40.6b `lang`); null for a branch with no locality yet.
   final String? localityName;

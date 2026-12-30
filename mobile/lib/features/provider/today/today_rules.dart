@@ -90,6 +90,16 @@ Verification verificationOf(MyBusiness business, ClaimSummary? claim) {
   };
 }
 
+/// DEC-059 item 3, as the web's overview says it: a verified business that customers can't find, as
+/// none of its [branches] is published (BUG-086). Its owner only: a branch manager sees their own
+/// branches, and another may be published. Not of a branch staff suspended, which isn't its owner's
+/// to publish. False until the branches are read (null).
+bool isNotFindable(MyBusiness business, Verification verification, List<BranchSummary>? branches) =>
+    verification is Verified &&
+    business.isOwner &&
+    branches != null &&
+    branches.every((branch) => branch.isPublishable);
+
 /// 02 PROV-02 (AC-m1.5): while a business isn't verified, the provider's changes are theirs only.
 bool isPrivateUntilVerified(MyBusiness business) => business.verificationStatus != 'VERIFIED';
 

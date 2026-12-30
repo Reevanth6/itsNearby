@@ -141,6 +141,88 @@ void main() {
     });
   }
 
+  // DEC-059 item 3, as the web's overview says it.
+  group('a verified business that customers cannot find (BUG-086)', () {
+    const line =
+        "Customers can't find it until you publish your shop's address or the areas you serve.";
+
+    Future<void> openWith(
+      WidgetTester tester, {
+      required List<String> branchStatuses,
+      List<String> roles = const ['OWNER'],
+      String verificationStatus = 'VERIFIED',
+      String operationalStatus = 'ACTIVE',
+    }) => openToday(
+      tester,
+      answers: {
+        businessesPath: (_) => {
+          'items': [
+            businessJson(
+              roles: roles,
+              verificationStatus: verificationStatus,
+              operationalStatus: operationalStatus,
+            ),
+          ],
+        },
+        branchesPath(): (_) => {
+          'items': [
+            for (final (index, status) in branchStatuses.indexed)
+              branchJson(id: 'branch-$index', status: status),
+          ],
+        },
+      },
+    );
+
+    for (final branchStatuses in [
+      <String>[],
+      ['DRAFT', 'HIDDEN'],
+    ]) {
+      testWidgets('branches $branchStatuses: its owner is told, and can go on on the web', (
+        tester,
+      ) async {
+        final opened = mockUrlLauncher();
+        await openWith(tester, branchStatuses: branchStatuses);
+
+        expect(find.text("Verified – we've confirmed you run this business."), findsOneWidget);
+        expect(find.text(line), findsOneWidget);
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Open on web'));
+        await tester.pumpAndSettle();
+        expect(opened, ['$webBaseUrl/provider/b/business-1']);
+      });
+    }
+
+    testWidgets('nothing is said once a branch is published', (tester) async {
+      await openWith(tester, branchStatuses: ['DRAFT', 'PUBLISHED']);
+      expect(find.text(line), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Open on web'), findsNothing);
+    });
+
+    testWidgets('nor of a branch staff suspended: its owner can add nothing', (tester) async {
+      await openWith(tester, branchStatuses: ['DRAFT', 'SUSPENDED']);
+      expect(find.text(line), findsNothing);
+    });
+
+    testWidgets('nor to a branch manager, who sees their own branches only', (tester) async {
+      await openWith(tester, branchStatuses: ['DRAFT'], roles: ['BRANCH_MANAGER']);
+      expect(find.text(line), findsNothing);
+    });
+
+    testWidgets('nor before it is verified', (tester) async {
+      await openWith(tester, branchStatuses: [], verificationStatus: 'PENDING');
+      expect(find.text(line), findsNothing);
+    });
+
+    testWidgets('nor while the business is suspended', (tester) async {
+      await openWith(tester, branchStatuses: [], operationalStatus: 'SUSPENDED');
+      expect(find.text(line), findsNothing);
+    });
+
+    testWidgets("nor while its branches can't be read", (tester) async {
+      await openToday(tester, answers: {branchesPath(): (_) => throw StateError('no answer')});
+      expect(find.text(line), findsNothing);
+    });
+  });
+
   testWidgets('a suspended business says so and its status buttons are gone (UX M1)', (
     tester,
   ) async {
