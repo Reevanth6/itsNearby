@@ -75,3 +75,19 @@ the same on this loaded laptop, so it isn't filed as a bug; watch the start on a
 | TC-D-034 The appeal's hint is read to its end, also at 200 % text | BUG-060 | PASS |
 
 "Sign in to call" was slow here: the dialler opened well after the code was accepted, on a laptop at full load. Watch it on a real phone.
+
+## Fourth run, 2026-12-30: a photo from someone who has no shop (ST-120)
+
+**App and API:** `main` at 689accbf, the same emulator, a new stack with W-01 to W-06. The photo sent holds a location, written into it for
+the test.
+
+| Case | Covers | Result |
+|---|---|---|
+| TC-D-035 Asked for more, a claimant without a shop picks "Photo of your tools, or of you at work", reads what to leave out, sends it and replies | ST-120, SCR-MP-03 | PASS |
+| TC-D-036 The work photo reaches the server without its location | ST-120, LOC-05 | PASS: `NO_GPS`. Android's photo picker had taken the location out already, so the app's own step was run on the same photo as well: location gone, picture whole |
+| TC-D-037 An upload to a store the build doesn't name is refused | ST-053 S-9 | PASS, met by chance: "This file couldn't be uploaded. Try again." |
+
+**A shop front's location** was `NO_GPS` too: the picker of Android 17 leaves none for the check against the shop's place (S-8). The check is a
+signal and never proof, so nothing breaks.
+
+**Still not covered:** a work photo taken with a real phone's camera.

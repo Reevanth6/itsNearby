@@ -44,3 +44,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A script that waits for a line reads this run's log only.** Check: delete the log, or read its start time, before the wait begins.
   *(walkthrough of ST-120, 2026-12-29: the Android journeys started 10 minutes early on the line of an earlier run, and the report
   they sent stopped journey 09)*
+- **A fixed fault is tried on every field of the same form, not only the reported one.** Check: before closing, list the form's fields and
+  its next steps, and do the bug's steps on each. *(BUG-082, 2026-12-30: BUG-068 was closed with the number and the Terms put right,
+  while the code box of the same sign-in kept its error)*
