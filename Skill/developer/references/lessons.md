@@ -1767,6 +1767,9 @@ developer got wrong, and the check that would have caught it.
 - **A limit against load is put where the time goes.** Check: before choosing it, time each step of the request (reading the words,
   the database, the cards) with a small and a large input, and look at the answers' status first. *(DEC-097, 2026-12-27: a review
   proposed to limit the words sent to the database, which hardly noticed them; reading them took the processor 2 ms each)*
+- **A note that tabs share is taken back only by the page that wrote it.** Check: for each `removeItem` of a shared key, let another
+  tab write between this page's write and its removal, and look for the other's value afterwards. *(BUG-070, architect hook,
+  2026-12-30: without the browser's lock, one tab's answered renewal removed the note of another's that was still running)*
 - **What is kept in two places is tested with each of them failing alone.** Check: for a value in storage with a copy in memory,
   one test refuses only the write and one refuses everything. *(security review of DEC-097, 2026-12-27: with the storage full,
   the read still worked and found nothing, so "Sign out" did nothing)*
