@@ -2085,3 +2085,8 @@ developer got wrong, and the check that would have caught it.
   deleted" or "never" cites the trigger or the check, with the case it lets through. *(architect's design review of ST-060 slice 7,
   2026-12-30, V-1: the plan gave up catalog rows for the perf shops because offers "can't be deleted"; 0056 lets one go that was
   REMOVED over 30 days ago)*
+- **A number that a data file and a script both hold has a test that reads both, and one that asks for the most.** Check: for each count a
+  seed fixes (owners, shops, phones), a test compares it with the script's, and with the largest profile or caller. *(architect hook on
+  ST-060 slice 7, 2026-12-30: 100 owners in the SQL, and nothing that stopped a profile of 101 users but an unclear 404)*
+- **A callback handed to `map` by name takes the element only.** Check: a function with a second parameter is called in an arrow that names
+  what it passes. *(architect hook on ST-060 slice 7, 2026-12-30: `tokens.map(offerOf)` made the array's index an owner's number unsaid)*

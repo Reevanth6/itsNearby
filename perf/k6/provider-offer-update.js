@@ -14,14 +14,13 @@ import { maxVusOf, optionsFor } from "./lib/profiles.js";
 import { bearer, signInSetupTimeout, signInUsers } from "./lib/session.js";
 import { summaryWriter, timedSetup } from "./lib/summary.js";
 import { offerVersionOf } from "./lib/offer-answer.js";
+import { firstOwnerPhone, ownerOfferIdOf, ownersFor } from "./lib/provider-owners.js";
 
 const baseUrl = __ENV.BASE_URL || "http://api:8080";
 const gate = JSON.parse(open("../gate.json"));
 const profile = __ENV.PERF_PROFILE || "smoke";
 const writeKinds = ["patch", "confirm"];
 const stockStatuses = ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"];
-// Owner n of provider-owners.sql has the nth phone of the test range from this one, and the offer with n in its id.
-const firstOwnerPhone = 0;
 
 export const options = {
   ...optionsFor(profile, gate, "provider-offer-update", writeKinds),
@@ -34,7 +33,7 @@ function json(token, extraHeaders = {}) {
 
 /** An owner's own offer, with the version an earlier run's writes left it at. */
 function offerOf(token, ownerNumber) {
-  const offerId = `00000000-0000-7000-9002-${ownerNumber.toString(16).padStart(12, "0")}`;
+  const offerId = ownerOfferIdOf(ownerNumber);
   const response = http.get(`${baseUrl}/v1/provider/offers/${offerId}`, json(token));
   const version = offerVersionOf(response);
   if (version === null)
@@ -43,7 +42,9 @@ function offerOf(token, ownerNumber) {
 }
 
 export const setup = timedSetup(() => ({
-  offers: signInUsers(baseUrl, maxVusOf(profile), firstOwnerPhone).map(offerOf),
+  offers: signInUsers(baseUrl, ownersFor(maxVusOf(profile)), firstOwnerPhone).map(
+    (token, ownerNumber) => offerOf(token, ownerNumber),
+  ),
 }));
 
 // Each virtual user's own offer, and the version its next write names (If-Match). k6 gives every virtual user its own

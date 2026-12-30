@@ -19,7 +19,8 @@ PERF_SEARCH_DOCUMENTS=2000000 bash perf/run.sh search --profile baseline  # the 
 PERF_STOCKED_SHOPS=1 bash perf/run.sh search search-models offer-pages  # shops with up to 999 offers (see step 2)
 ```
 
-A run replaces the containers of the shared stack. To leave them alone, give it a project and ports of its own, and
+A run replaces the containers of the shared stack, and stops its worker for the plan pass and while it removes shop
+owners. To leave them alone, give it a project and ports of its own, and
 take that project down with `-v` afterwards (ST-060 design §23.16):
 
 ```bash

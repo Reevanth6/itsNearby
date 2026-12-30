@@ -104,7 +104,8 @@ provider_owners_sql="$repo_root/perf/data/provider-owners.sql"
 
 # Deletes everything perf/data/provider-owners.sql wrote but the users, and the documents the worker made of it; does
 # nothing when there is none. The worker is stopped meanwhile: a delivery that had read an offer before its delete
-# would write the document back after it. What still waits in the outbox then finds no offer and writes nothing. Never
+# would write the document back after it. What still waits in the outbox then finds no offer and writes nothing. On the
+# shared stack that pauses the worker for every session (perf/README.md says how a run gets a stack of its own). Never
 # fails, as it also runs on exit.
 remove_provider_owners() {
   local owner_count id_range="BETWEEN '$provider_owner_id_prefix-000000000000' AND
