@@ -152,6 +152,8 @@ describe("GrievancePage", () => {
     await renderPage();
     expect(screen.getByText(", by a signed-in user", { exact: false })).toBeInTheDocument();
     expect(screen.queryByText("Acknowledge by")).not.toBeInTheDocument();
+    // BUG-062: worded and coloured as in the queue, and as a claim's state is.
+    expect(screen.getByText("Met")).toHaveClass("state", "good");
     expect(screen.queryByText("About")).not.toBeInTheDocument();
     expect(screen.getByText("Content removed: The photo was removed.")).toBeInTheDocument();
     expect(screen.getByText("case-7")).toBeInTheDocument();

@@ -103,7 +103,7 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
           <span>{tp(locale, "wp.onb.basics.also")}</span>
         </p>
       )}
-      <ul>
+      <ul className="provider-category-rows">
         {rows.map((category) => (
           <li key={category.id}>
             <label>

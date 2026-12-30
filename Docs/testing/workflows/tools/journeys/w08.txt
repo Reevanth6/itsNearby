@@ -8,7 +8,7 @@ about: Every list of the staff console, then five pieces of work: a grievance, a
 == The lists
 w08-01-console-home | Open `/admin`. | A tile for each list. |
 w08-02-reports-queue | Press "Reports". | Three tabs: "Needs you", "With the shop", "Closed". |
-w08-03-grievances-queue | Press "Grievances". | The tickets, with the date each must be acknowledged or resolved by. | UX-51, BUG-062
+w08-03-grievances-queue | Press "Grievances". | The tickets, with the date each must be acknowledged or resolved by. | UX-51
 w08-04-names-queue | Press "Names". | New names of verified businesses waiting for a check. |
 w08-09-websites-queue | Press "Websites". | Websites of verified businesses waiting for a check: the link asked for, and what customers see now. |
 w08-05-branches-queue | Press "Branches". | Nothing to check now. |
@@ -35,7 +35,7 @@ w08-63-website-for-customers | As a signed-in customer, open the shop's page. | 
 
 == Suspending a business
 w08-30-business-found | Press "Businesses", type `City Bike`, press Search. | One business found. |
-w08-31-business-page | Open it. | State, shown to customers, verification, management; People; Branches; History. | BUG-062
+w08-31-business-page | Open it. | State, shown to customers, verification, management; People; Branches; History.
 w08-32-suspend-empty | Press "Suspend this business", then Suspend with nothing filled in. | What suspending does, and a red message under each of the three boxes: the reason, the note and the code. |
 w08-33-suspend-filled | Choose a reason, write a note for other staff, and type a new code from the authenticator app. | The form filled in. |
 w08-34-suspended | Press Suspend. | "The business is suspended. Search and its pages follow within a few minutes." | UX-52

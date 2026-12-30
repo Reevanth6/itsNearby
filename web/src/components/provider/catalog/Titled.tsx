@@ -18,14 +18,15 @@ export type Said = {
   kind?: BusinessKind;
 };
 
+/** One <span>: in a flex button, loose words and a name are two boxes with no space (BUG-056). */
 export function Titled({ text, name }: { text: string; name: OfferName }) {
   const at = text.indexOf(TITLE_PLACE);
   return (
-    <>
+    <span>
       {text.slice(0, at)}
       <bdi lang={name.lang}>{name.text}</bdi>
       {text.slice(at + TITLE_PLACE.length)}
-    </>
+    </span>
   );
 }
 

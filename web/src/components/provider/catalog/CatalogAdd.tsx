@@ -41,10 +41,17 @@ export function AddLink({ scope, isFirst }: { scope: NoticeScope; isFirst: boole
   );
 }
 
-/** The editor's notice for this branch, read once when the list opens. */
-export function SavedLine({ scope }: { scope: NoticeScope }) {
+/**
+ * The editor's notice for this branch, read once when the list opens. Its words go for good once a
+ * row is written to (`isWriting`): that write's result is the last one (BUG-058).
+ */
+export function SavedLine({ scope, isWriting }: { scope: NoticeScope; isWriting: boolean }) {
   const notices = useOfferNotice();
   const [saved, setSaved] = useState<SavedNotice | null>(null);
+  const [isPast, setIsPast] = useState(false);
+  useEffect(() => {
+    if (isWriting) setIsPast(true);
+  }, [isWriting]);
   useEffect(() => {
     const notice = notices.takeSaved(scope);
     if (notice !== null) setSaved(notice);
@@ -55,7 +62,7 @@ export function SavedLine({ scope }: { scope: NoticeScope }) {
   // (E2-UX-B2); "Add another" stays outside it.
   return (
     <div className="offer-saved">
-      <p role="status">{saved !== null && <SavedWords saved={saved} />}</p>
+      <p role="status">{saved !== null && !isPast && <SavedWords saved={saved} />}</p>
       {saved?.outcome !== undefined && saved.outcome !== "edited" && (
         <AddAnother scope={scope} saved={saved} />
       )}

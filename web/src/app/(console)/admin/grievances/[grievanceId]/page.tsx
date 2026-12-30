@@ -13,6 +13,7 @@ import {
   GRIEVANCE_STATUS_LABELS,
   GRIEVANCE_TARGET_LABELS,
 } from "@/components/admin/grievances/labels";
+import { SlaState } from "@/components/admin/SlaState";
 import { labelOf } from "@/components/admin/verification/labels";
 import { restoreSession, useSession } from "@/lib/auth";
 import {
@@ -225,13 +226,18 @@ function TicketFacts({ ticket, holderText }: { ticket: StaffGrievance; holderTex
         <>
           <dt>Acknowledge by</dt>
           <dd>
-            {when(summary.acknowledgeBy)} ({GRIEVANCE_SLA_LABELS[summary.acknowledgeSla]})
+            {when(summary.acknowledgeBy)}{" "}
+            <SlaState
+              state={summary.acknowledgeSla}
+              label={GRIEVANCE_SLA_LABELS[summary.acknowledgeSla]}
+            />
           </dd>
         </>
       )}
       <dt>Resolve by</dt>
       <dd>
-        {when(summary.resolveBy)} ({GRIEVANCE_SLA_LABELS[summary.resolveSla]})
+        {when(summary.resolveBy)}{" "}
+        <SlaState state={summary.resolveSla} label={GRIEVANCE_SLA_LABELS[summary.resolveSla]} />
       </dd>
       <dt>Taken by</dt>
       <dd>{holderText}</dd>

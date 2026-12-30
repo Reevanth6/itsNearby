@@ -1178,6 +1178,9 @@ scan, 2026-12-26)
   kept is passed over. The purge of uploads never completed is the one exception: it marks them swept, as their addresses had long expired
   and none was ever scanned.
 - The sweep's `WHERE` and the index `ix_media_unswept` (0089) say the same thing: change them together.
+- 0089 marks files deleted earlier to be swept again. The release before it would take one of them for a file it kept: delete its
+  upload only and mark it swept, so a scanned copy would stay. That matters only where the old worker still runs after 0089. No
+  such place exists, as nothing was deployed by then; run the migration's `UPDATE` once more if one ever does.
 - **For ST-084:** deleting is final only while the store keeps no older versions and no backup of the evidence. Keep versions off for the
   evidence bucket, or give them an end (security review BUG-078, S-3 and S-4).
 
@@ -2274,7 +2277,12 @@ Remove a story's section once its items are done.
   - **A refused send focuses the form's first `aria-invalid` field** (`components/use-focus-on-refusal.ts`, U51); a new
     form gets it from `useFieldProblems` (BUG-050, under ST-097 above).
   - **A name someone typed, inside our copy, goes through `namedLine`** (`named-line.tsx`): a `<bdi>`, `lang="kn"`
-    for Kannada script (U57). The copy key must have a `{business}` slot.
+    for Kannada script (U57). The copy key must have a `{business}` slot. It and `Titled` give one `<span>`: our
+    buttons and many links are flex boxes, where loose words and a `<bdi>` lose the space between them or stand in
+    two columns (BUG-056, BUG-061). A `<bdi>` written by hand needs the same; `splitSentences` (`e2e/catalog-kit.ts`)
+    finds one without it, on the catalog's pages in `accessibility.spec.ts` (`STATES`).
+  - **`ConfirmSheet` has one look on every page**, the sign-in sheet's (`globals.css`, `.confirm-sheet`, BUG-057). A
+    closed sheet is still a child of its section, so a rule by position (`:last-child`, `button + button`) reaches it.
   - **The upload is an XHR PUT, not `fetch`**, for progress. It can't refuse a redirect, so `connect-src` stops a
     hop to another origin and a `responseURL` other than the URL sent counts as failed. Only 200 is success.
   - **The claim page and the wizard key their state by the signed-in user**, so a sign-out or another person

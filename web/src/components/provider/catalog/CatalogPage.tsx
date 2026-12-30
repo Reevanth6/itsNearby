@@ -134,7 +134,7 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
       {notice !== null && !rights.isSuspended && (
         <p className="notice">{tpAs(locale, kind, notice)}</p>
       )}
-      <SavedLine scope={scope} />
+      <SavedLine scope={scope} isWriting={actions.sending !== null} />
       {/* B18: a filter that finds nothing leaves the way to add, too. */}
       {canAdd && (rows.length > 0 || hasFilter(filter)) && (
         <AddLink scope={scope} isFirst={false} />

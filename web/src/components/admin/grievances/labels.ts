@@ -27,10 +27,10 @@ export const GRIEVANCE_CATEGORY_LABELS: Readonly<Record<string, string>> = {
 };
 
 export const GRIEVANCE_SLA_LABELS: Readonly<Record<GrievanceSla, string>> = {
-  ON_TRACK: "on track",
-  DUE_SOON: "due soon",
-  BREACHED: "overdue",
-  MET: "met",
+  ON_TRACK: "On track",
+  DUE_SOON: "Due soon",
+  BREACHED: "Overdue",
+  MET: "Met",
 };
 
 export const GRIEVANCE_TARGET_LABELS: Readonly<Record<string, string>> = {
