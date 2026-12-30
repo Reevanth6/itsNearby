@@ -12,6 +12,7 @@ import {
   type BranchOutcome,
   type ProviderBranch,
 } from "@/lib/branches-api";
+import { tpAs } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { isBusinessClosed, shopTitleOf } from "@/lib/profile-names";
 import { useProviderLocale } from "../ProviderLocale";
@@ -64,7 +65,9 @@ function PreviewCard({ preview }: { preview: BranchPreview }) {
       <h3>{title}</h3>
       {branchLine !== null && <p>{branchLine}</p>}
       <OpenNowLine locale={locale} branch={preview} isBusinessClosed={isBusinessClosed(preview)} />
-      {isServiceArea && <p>{tp(locale, "wp.preview.noAddress")}</p>}
+      {isServiceArea && (
+        <p>{tpAs(locale, preview.isStay ? "stay" : "general", "wp.preview.noAddress")}</p>
+      )}
       <ProfileLocation locale={locale} branch={preview} />
       <PreviewContacts contacts={preview.contacts} />
       <ProfileHours locale={locale} hours={preview.hours} />

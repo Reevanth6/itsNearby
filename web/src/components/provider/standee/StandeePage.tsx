@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { addressSpeakerOf, tpAs, type Speaker } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
 import { canMakeStandee, standeeAddress } from "@/lib/standee";
@@ -67,7 +68,7 @@ function Standee({ site, branch }: { site: string; branch: BranchSummary }) {
         <span lang={isKannadaName(branch.nameKn, locale) ? "kn" : undefined}>{name}</span>
       </h1>
       {canMakeStandee(business, branch.status) ? (
-        <Sheet address={standeeAddress(site, branch.id)} />
+        <Sheet address={standeeAddress(site, branch.id)} speaker={addressSpeakerOf(branch)} />
       ) : (
         <p>{tp(locale, "wp.standee.notYet")}</p>
       )}
@@ -75,7 +76,8 @@ function Standee({ site, branch }: { site: string; branch: BranchSummary }) {
   );
 }
 
-function Sheet({ address }: { address: string }) {
+/** `speaker`: a branch that shows only its area has no counter or wall to put it on (DEC-112). */
+function Sheet({ address, speaker }: { address: string; speaker: Speaker }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const pathname = usePathname();
@@ -99,7 +101,7 @@ function Sheet({ address }: { address: string }) {
                 checked={option === size}
                 onChange={() => setSize(option)}
               />
-              {tp(locale, `wp.standee.size.${option}`)}
+              {tpAs(locale, speaker, `wp.standee.size.${option}`)}
             </label>
           ))}
         </fieldset>

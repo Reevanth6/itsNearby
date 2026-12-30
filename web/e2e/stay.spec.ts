@@ -147,6 +147,24 @@ test("a PG's owner is asked what customers see of the address", async ({ context
   await expectAccessible(page);
 });
 
+test("a PG's owner reads of rooms, not of products (BUG-054)", async ({ context }) => {
+  const api = await signedInAs(context, ["OWNER"]);
+  api
+    .on("GET /v1/categories/category-1", () => ({ status: 200, body: pgs }))
+    .on(`GET /v1/provider/branches/${BRANCH_ID}/offers`, () => ({
+      status: 200,
+      body: { items: [], nextCursor: null },
+    }));
+  const [page] = await openCatalog(context, CATALOG_PATH);
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Rooms: /);
+  await expect(page).toHaveTitle(/^Rooms – /);
+  await expect(page.getByText("No rooms here yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add your first room type" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/product/i);
+  await expectAccessible(page);
+});
+
 test("a customer reads a women-only PG's rooms, its area, and no address", async ({ page }) => {
   await new ScriptedApi().attach(page);
   await page.goto(PG);

@@ -89,8 +89,8 @@ afterEach(() => {
 });
 
 describe("the card on the branch's page", () => {
-  const renderCard = (status = "PUBLISHED", business = aBusiness()) =>
-    render(tree(<StandeeCard branchId="branch-1" status={status} />, business));
+  const renderCard = (status = "PUBLISHED", locationType = "STOREFRONT") =>
+    render(tree(<StandeeCard branch={aBranch({ status, locationType })} />, aBusiness()));
 
   it("leads to the standee's page", () => {
     renderCard();
@@ -98,6 +98,18 @@ describe("the card on the branch's page", () => {
       "href",
       "/provider/b/business-1/branches/branch-1/standee",
     );
+  });
+
+  it("names a counter and a wall only where customers come (BUG-054)", () => {
+    const { unmount } = renderCard();
+    expect(screen.getByText(/^Print a page for your counter or wall\./)).toBeInTheDocument();
+    unmount();
+    renderCard("PUBLISHED", "SERVICE_AREA_ONLY");
+    expect(
+      screen.getByText(
+        "Print a page to show or hand out. Customers scan it to see your prices and hours.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("says when it will be there, while the branch isn't shown to customers", () => {
@@ -149,6 +161,27 @@ describe("the standee's page", () => {
     expect(paper()).toBe("standee-sheet standee-A4");
     expect(rule()).toContain("@page{size:A4;margin:0}");
     expect(print).toHaveBeenCalledOnce();
+  });
+
+  it("names the sizes without a counter or a wall where customers never come", async () => {
+    list.readBusinessBranches.mockResolvedValue({
+      status: "found",
+      value: [aBranch({ locationType: "SERVICE_AREA_ONLY" })],
+    });
+    await renderPage();
+    const sizes = screen.getAllByRole("radio").map((size) => size.closest("label")?.textContent);
+    expect(sizes).toEqual(["A5, small", "A4, large"]);
+  });
+
+  it("prints a PG's own line, not a rental's (BUG-054)", async () => {
+    taxonomy.getCategory.mockResolvedValue(
+      aCategory({
+        kind: "SERVICE",
+        attributes: [{ key: "rental_min_period" }, { key: "stay_food" }],
+      }),
+    );
+    await renderPage();
+    expect(within(drawing()).getByText("Scan for rooms and rent")).toBeInTheDocument();
   });
 
   it("asks again for a category it couldn't read, and never guesses the words", async () => {

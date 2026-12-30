@@ -26,6 +26,10 @@ const rental = {
   ...category("self-drive-rentals", "SERVICE", "AUTOMOTIVE"),
   attributes: [{ key: "rental_min_period" }],
 };
+const pg = {
+  ...category("pg-hostels", "SERVICE", "SERVICE_PROVIDERS"),
+  attributes: [{ key: "rental_min_period" }, { key: "stay_food" }],
+};
 const salon = category("salon-barber", "SERVICE", "BEAUTY_WELLNESS");
 
 describe("what the standee says (DEC-083 items 1 and 7)", () => {
@@ -38,6 +42,9 @@ describe("what the standee says (DEC-083 items 1 and 7)", () => {
     ["a plumber and salon", [plumber, salon], "service"],
     ["a bike rental (DEC-085)", [rental], "rental"],
     ["a bike rental that also repairs bikes", [rental, plumber], "service"],
+    ["a PG (DEC-112)", [pg], "rooms"],
+    ["a PG that also rents bikes", [pg, rental], "rental"],
+    ["a PG with a category customers can't see", [pg, null], "shop"],
     ["a rental with a category customers can't see", [rental, null], "shop"],
     ["a shop that also repairs", [grocer, plumber], "shop"],
     ["a restaurant that is also a salon", [restaurant, salon], "shop"],

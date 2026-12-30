@@ -516,7 +516,7 @@ Provider mode is optimised for frequent, quick upkeep tasks (status, reconfirmat
 | Primary category | Required, from taxonomy. Up to 5 additional categories (PROV-07) |
 | Proposed new category | Optional free text 3–50 characters. Saved as a proposal and **not** added to the taxonomy (PROV-07 AC) |
 | Location model | Required: Storefront / Service-area only / Hybrid (PROV-04) |
-| Shop address + shop location | Required for Storefront/Hybrid. **No map and no Google** (ADR-13.1, ADR-13.3). **1.** Primary button "I'm at my shop now – use my location" (one-shot GPS; if accuracy is worse than 100 m: "Move closer to your shop entrance and try again"). **2.** Address fields: line, landmark, locality (our locality search), pincode. This is the text customers see. **3.** Not at the shop → "Use my address instead": the point is geocoded from the address, and the owner later gets the task "Confirm your shop location: open the app at your shop and tap once". The point must be inside the service boundary, otherwise "Outside Bengaluru service area" (J06 exception). A GPS point > 300 m from the address is accepted but flagged for moderator review |
+| Shop address + shop location | Required for Storefront/Hybrid. **No map and no Google** (ADR-13.1, ADR-13.3). **1.** Primary button "I'm at this branch now – use my location" (its words: DEC-112; one-shot GPS; if accuracy is worse than 100 m: "Move closer to the entrance and try again"). **2.** Address fields: line, landmark, locality (our locality search), pincode. This is the text customers see. **3.** Not at the shop → "Use my address instead": the point is geocoded from the address, and the owner later gets the task "Confirm its location. Tap once when you're there, so distances are exact". The point must be inside the service boundary, otherwise "Outside Bengaluru service area" (J06 exception). A GPS point > 300 m from the address is accepted but flagged for moderator review |
 | Private base address | Service-area only, optional, with the label "Private – never shown to customers" and a lock icon (LOC-05) |
 | Service area | Required for Service-area/Hybrid: choose localities (multi-select) or a radius from a public base locality (2–25 km, Build default (provisional)) |
 | Public phone | Required, E.164 +91 mobile or landline, with an optional OTP check of the phone number (Build default (provisional): verify the mobile by OTP, landlines by moderator) |
@@ -621,9 +621,11 @@ Global: business switcher; branch switcher (scoped); role badge (Owner, Branch m
 
 ### SCR-WP-09 Catalog list
 - Data grid: column sort, filters (category, stock state, freshness state, published, has promotion), inline edit price/stock with confirmation stamps, bulk actions, export CSV (own branch data). Empty state: "Add your first product or service" with three options: Manual, From template, Import file (D026).
+- *(DEC-112:)* the page speaks of what the business does: "Services", "Items for rent" or "Rooms" when everything it does is that, else "Products and services".
 
 ### SCR-WP-10 Offer editor
 - Fields as SCR-MP-06. Adds "Duplicate to branches" and an attribute editor driven by category attribute definitions.
+- *(DEC-112:)* its words go by the category chosen. A service and a room have no Brand and Model; one saved before can still be corrected.
 
 ### SCR-WP-11 Imports / SCR-WP-12 Import preview and result (CAT-04, CAT-05, J05)
 - **Step 1:** download template (CSV/XLSX, EN headers plus KN header comments).

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { OfferStamp } from "@/lib/offers-api";
@@ -8,7 +9,6 @@ import type { CardActions } from "../catalog-access";
 import type { ConfirmPart } from "../catalog-writes";
 import { Freshness } from "../Stamp";
 import { groupNameOf, savedNowOf } from "./EditParts";
-import { SERVICE, kindOf } from "./offer-draft";
 import type { EditGroup } from "./offer-edit";
 import type { Model, OfferEdit } from "./useOfferEdit";
 
@@ -39,6 +39,8 @@ export type StampContext = {
   locale: Locale;
   edit: OfferEdit;
   model: Model;
+  /** Whose words the page speaks (DEC-112). */
+  words: BusinessKind;
   actions: CardActions;
   now: number;
 };
@@ -64,7 +66,7 @@ export function StampLine(props: StampProps) {
           isStock={part === "stock"}
         />
       </p>
-      {props.isChanged && <p className="offer-hint">{tp(locale, CONFIRMS[part])}</p>}
+      {props.isChanged && <p className="offer-hint">{tpAs(locale, props.words, CONFIRMS[part])}</p>}
       {!props.isChanged && props.canConfirm && (
         <p>
           <button
@@ -114,8 +116,7 @@ export function FlagLine(props: StampContext & { group: EditGroup }) {
         type="button"
         aria-disabled={edit.isLocked}
         onClick={() => {
-          const isService = kindOf(model.base.category, model.draft) === SERVICE;
-          if (!edit.isLocked) edit.takeSaved(group, groupNameOf(group, locale, isService));
+          if (!edit.isLocked) edit.takeSaved(group, groupNameOf(group, locale, props.words));
         }}
       >
         {tp(locale, "wp.offer.edit.flag.useSaved")}

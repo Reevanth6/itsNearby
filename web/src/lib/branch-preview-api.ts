@@ -30,6 +30,8 @@ export type BranchPreview = Pick<
   | "businessName"
   | "businessNameKn"
   | "locationType"
+  | "isStay"
+  | "hasPhone"
   | "publicLocation"
   | "serviceArea"
   | "contacts"
@@ -126,6 +128,9 @@ function previewOf(body: PublicBody): BranchPreview {
     businessName: body.businessName,
     businessNameKn: body.businessNameKn,
     locationType: body.locationType,
+    // A PG that shows only its area is to be called for the address, never "Serves" (DEC-112).
+    isStay: body.isStay === true,
+    hasPhone: body.hasPhone !== false,
     publicLocation:
       publicLocation === undefined
         ? undefined

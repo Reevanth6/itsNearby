@@ -94,7 +94,7 @@ async function renderPage(business = aBusiness()) {
 
 async function fillShop() {
   type("Branch name", " Jayanagar ");
-  type("Shop number, building and street", "12, 4th Block");
+  type("Shop or door number, building and street", "12, 4th Block");
   type("Landmark (optional)", "Near the temple");
   type("Pincode", "560011");
   await click("Choose Jayanagar");
@@ -129,7 +129,7 @@ describe("AddBranch", () => {
     expect(document.title).toBe(`Add branch – Meera Tailors – ${BRAND_NAME}`);
     await fillShop();
     expect(gps.takeShopFix).not.toHaveBeenCalled();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     expect(screen.getByText("Accurate to about 12 m")).toBeVisible();
     await click("Add branch");
     expect(api.createBranch).toHaveBeenCalledWith(
@@ -158,7 +158,7 @@ describe("AddBranch", () => {
     gps.takeShopFix.mockResolvedValue(fixed(12));
     await renderPage();
     await fillShop();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     const add = screen.getByRole("button", { name: "Add branch" });
     await act(async () => {
       fireEvent.click(add);
@@ -172,7 +172,7 @@ describe("AddBranch", () => {
     gps.takeShopFix.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     const view = await renderPage();
     await fillShop();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     // Another person signs in while the phone looks for the fix: the page starts again for them.
     auth.session = signedIn("en", "user-2");
     await act(async () => view.rerender(pageElement()));
@@ -186,9 +186,9 @@ describe("AddBranch", () => {
     gps.takeShopFix.mockResolvedValue(fixed(101));
     await renderPage();
     await fillShop();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Move closer to your shop entrance and try again.",
+      "Move closer to the entrance and try again.",
     );
     await click("Add branch");
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -200,14 +200,14 @@ describe("AddBranch", () => {
   it("a blocked or failed fix offers the address instead, which takes the focus", async () => {
     gps.takeShopFix.mockResolvedValueOnce({ status: "blocked" });
     await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Location is blocked in your browser. Use your address instead.",
     );
     await click("Use my address instead");
     expect(screen.getByRole("button", { name: "Find this address" })).toHaveFocus();
     gps.takeShopFix.mockResolvedValueOnce({ status: "failed" });
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     expect(screen.getByRole("alert")).toHaveTextContent("We couldn't find your location.");
   });
 
@@ -215,7 +215,7 @@ describe("AddBranch", () => {
     let answer: (outcome: ShopFixOutcome) => void = () => {};
     gps.takeShopFix.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     await renderPage();
-    const button = screen.getByRole("button", { name: "I'm at my shop now – use my location" });
+    const button = screen.getByRole("button", { name: "I'm at this branch now – use my location" });
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);
@@ -240,7 +240,7 @@ describe("AddBranch", () => {
       },
       PERSON,
     );
-    expect(screen.getByRole("heading", { name: "Confirm your shop location" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Confirm this branch's location" })).toBeVisible();
     expect(screen.getByText(/We found 12, 4th Block, Near the temple\./)).toBeVisible();
     expect(screen.getByText("19 address checks left today")).toBeVisible();
     await click("Add branch");
@@ -257,7 +257,7 @@ describe("AddBranch", () => {
     await click("Find this address");
     expect(screen.queryByText(/address checks left today/)).toBeNull();
     type("Pincode", "560012");
-    expect(screen.queryByRole("heading", { name: "Confirm your shop location" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Confirm this branch's location" })).toBeNull();
     await click("Add branch");
     expect(api.createBranch).not.toHaveBeenCalled();
   });
@@ -288,13 +288,13 @@ describe("AddBranch", () => {
     await click("Find this address");
     expect(screen.getByLabelText("Branch name")).toHaveFocus();
     expect(screen.getByText("Use 2 to 120 characters.")).toBeVisible();
-    expect(screen.getByText("Enter the shop number, building and street.")).toBeVisible();
+    expect(screen.getByText("Enter the shop or door number, building and street.")).toBeVisible();
     expect(screen.getByLabelText("Locality search")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Locality search")).toHaveAccessibleDescription(
       "Type your area, then choose it from the list.",
     );
     gps.takeShopFix.mockResolvedValue(fixed(5));
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Add branch");
     expect(api.lookUpAddress).not.toHaveBeenCalled();
     expect(api.createBranch).not.toHaveBeenCalled();
@@ -303,13 +303,13 @@ describe("AddBranch", () => {
   it.each([
     ["coverage_outside_service_region", "Outside Bengaluru service area"],
     ["branch_limit_reached", "This business has as many branches as it can."],
-    ["location_accuracy_too_low", "Move closer to your shop entrance and try again."],
+    ["location_accuracy_too_low", "Move closer to the entrance and try again."],
   ])("AC-c4: says the API's %s beside the button", async (code, line) => {
     gps.takeShopFix.mockResolvedValue(fixed(12));
     api.createBranch.mockResolvedValue({ status: "refused", code });
     await renderPage();
     await fillShop();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Add branch");
     expect(screen.getByRole("alert")).toHaveTextContent(line);
     expect(router.push).not.toHaveBeenCalled();
@@ -323,7 +323,7 @@ describe("AddBranch", () => {
     });
     await renderPage();
     await fillShop();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Add branch");
     expect(screen.getByLabelText("Branch name")).toHaveFocus();
     expect(screen.getByText(/Remove phone numbers/)).toBeVisible();
@@ -331,7 +331,7 @@ describe("AddBranch", () => {
     const keys = api.createBranch.mock.calls.map((call) => call[1]);
     expect(keys[1]).toBe(keys[0]);
     gps.takeShopFix.mockResolvedValue(fixed(9));
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Add branch");
     expect(api.createBranch.mock.calls[2]![1]).not.toBe(keys[0]);
   });
@@ -341,7 +341,7 @@ describe("AddBranch", () => {
     fireEvent.click(screen.getByLabelText("Service at the customer's place"));
     type("House or flat number, building and street", "2nd Cross, my home");
     fireEvent.click(screen.getByLabelText("Shop – customers visit"));
-    expect(screen.getByLabelText("Shop number, building and street")).toHaveValue("");
+    expect(screen.getByLabelText("Shop or door number, building and street")).toHaveValue("");
     fireEvent.click(screen.getByLabelText("Service at the customer's place"));
     expect(screen.getByLabelText("House or flat number, building and street")).toHaveValue(
       "2nd Cross, my home",
@@ -384,7 +384,7 @@ describe("AddBranch", () => {
       "Enter the house or flat number, building and street.",
     );
     fireEvent.click(screen.getByLabelText("Shop – customers visit"));
-    expect(screen.getByText("Enter the shop number, building and street.")).toBeVisible();
+    expect(screen.getByText("Enter the shop or door number, building and street.")).toBeVisible();
     fireEvent.click(screen.getByLabelText("Service at the customer's place"));
     type("Branch name", "Ravi Plumbing");
     type("House or flat number, building and street", "2nd Cross");

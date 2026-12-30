@@ -262,7 +262,7 @@ Status: **Approved by product owner on 2026-11-27.**
 - − Users can't see results spatially or browse an area visually. The distance figure and locality name carry that job.
 - − Providers can't fine-tune their shop pin on a map. That needs a non-map method (ADR-13.1).
 
-**ADR-13.1 Shop location without a map (approved by product owner on 2026-11-27):** the provider enters the address (line, locality, pincode). The point is captured by **"I'm at my shop now – use my location"** (one-shot GPS, recommended), or by geocoding the typed address (`IGeocoder`) when they are not at the shop. The 300 m address-vs-point check (PROV-04) still applies, and a mismatch goes to moderator review instead of a map confirmation.
+**ADR-13.1 Shop location without a map (approved by product owner on 2026-11-27):** the provider enters the address (line, locality, pincode). The point is captured by **"I'm at this branch now – use my location"** (one-shot GPS, recommended; its words: DEC-112), or by geocoding the typed address (`IGeocoder`) when they are not at the shop. The 300 m address-vs-point check (PROV-04) still applies, and a mismatch goes to moderator review instead of a map confirmation.
 
 ~~**ADR-13.2 Google Maps in business registration**~~: **withdrawn on 2026-11-27** by the product owner, because Google's terms restrict storing Google-derived coordinates (legal risk).
 
@@ -274,9 +274,9 @@ Status: **Approved by product owner on 2026-11-27.**
 
 | # | Safeguard |
 |---|---|
-| 1 | **GPS first.** The registration screen leads with "I'm at my shop now – use my location". Points are stored with `location_source = OWNER_GPS` and the GPS accuracy (m). Accuracy worse than 100 m asks the owner to retry outdoors or near the entrance. |
+| 1 | **GPS first.** The registration screen leads with "I'm at this branch now – use my location". Points are stored with `location_source = OWNER_GPS` and the GPS accuracy (m). Accuracy worse than 100 m asks the owner to retry outdoors or near the entrance. |
 | 2 | **Address fallback.** Not at the shop → type the address (line, landmark, locality, pincode). The point comes from our `IGeocoder` (self-hosted Photon on OpenStreetMap + `localities`), with `location_source = GEOCODED_ADDRESS`. |
-| 3 | **Confirm later.** A branch with `GEOCODED_ADDRESS` can be published, but the owner gets a "Confirm your shop location" task: open the app at the shop and tap once. Until then, the customer card shows distance as "~1.2 km". |
+| 3 | **Confirm later.** A branch with `GEOCODED_ADDRESS` can be published, but the owner gets a "Confirm this branch's location" task: open the app there and tap once. Until then, the customer card shows distance as "~1.2 km". |
 | 4 | **Sanity checks.** Inside the Bengaluru boundary; not (0,0); GPS point > 300 m from the geocoded address → moderator review flag (PROV-04). |
 | 5 | **Customer correction.** "Wrong location" reports (RPT-01) raise the branch for review. 3 independent reports → the owner is asked to reconfirm (RPT-02.1). |
 

@@ -6,6 +6,7 @@ import type { Session } from "@/lib/auth";
 import type { ClaimsOutcome, ClaimSummary } from "@/lib/claims-api";
 import type { ProviderOffer } from "@/lib/offers-api";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { BusinessWordsContext, GENERAL_WORDS, type BusinessWords } from "./business-words";
 import { aRental, daysAgo, NOW } from "./catalog/catalog-fixtures";
 import { aBranch, aBusiness } from "./fixtures";
 import { ProviderLocaleProvider } from "./ProviderLocale";
@@ -81,18 +82,20 @@ function signedIn(preferredLocale = "en"): Session {
   };
 }
 
-const overview = (business: ProviderBusiness) => (
+const overview = (business: ProviderBusiness, words: BusinessWords) => (
   <ProviderLocaleProvider>
     <BusinessContext.Provider
       value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
     >
-      <OverviewPage />
+      <BusinessWordsContext.Provider value={words}>
+        <OverviewPage />
+      </BusinessWordsContext.Provider>
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
 );
 
-async function renderOverview(business = aBusiness()) {
-  return act(async () => render(overview(business)));
+async function renderOverview(business = aBusiness(), words = GENERAL_WORDS) {
+  return act(async () => render(overview(business, words)));
 }
 
 beforeEach(() => {
@@ -204,6 +207,13 @@ describe("rentals to check", () => {
       "href",
       "/provider/b/business-1/branches/branch-1/catalog",
     );
+  });
+
+  it("lead a rental business to its items for rent (BUG-054)", async () => {
+    const many = Array.from({ length: 6 }, (_, at) => ({ ...old, id: `old-${at}` }));
+    offersApi.readOffers.mockResolvedValue(page(many));
+    await renderOverview(aBusiness(), { kind: "rental", isStay: false });
+    expect(screen.getByRole("link", { name: "See all items for rent" })).toBeVisible();
   });
 
   it("leave out what customers already read, whatever the API lists", async () => {

@@ -12,11 +12,11 @@ w04-03-business-profile | Press "Go to your business", then "Business profile". 
 w04-04-branches-none | Press "Branches". | "No branches yet. Add your first branch so customers can find you." | UX-06
 
 == The first branch
-w04-10-branch-form | Press "Add branch". | Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at my shop now – use my location".
+w04-10-branch-form | Press "Add branch". | Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at this branch now – use my location".
 w04-11-branch-form-errors | Press "Add branch" with nothing filled in. | A red message under each box that needs filling. |
 w04-12-branch-form-service | Choose "Service at the customer's place". | The address part changes: "Private – never shown to customers". |
 w04-13-branch-area | Choose "Shop – customers visit" again, fill in the name and address, type `Jayanagar` in "Search for an area". | Matching areas, each a button. Only what is still missing has a message: the area and the pincode. |
-w04-14-branch-located | Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location". | "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left. |
+w04-14-branch-located | Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at this branch now – use my location". | "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left. |
 w04-15-branch-page | Press "Add branch". | The branch's page: Name, Type, Location ("Waiting for our team to check this location"), Contacts, Before you publish, What customers will see, QR standee, Hide or archive. | UX-35
 
 == Contacts and publishing too early

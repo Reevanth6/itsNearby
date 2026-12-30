@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CREATE_BRANCH_PERMISSION } from "@/lib/branches-api";
+import { tpAs, type Speaker } from "@/lib/business-kind";
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary } from "@/lib/provider-api";
 import { branchName } from "../attention";
+import { useBusinessWords } from "../business-words";
 import { canOpenBranch } from "../catalog/catalog-access";
 import { branchPath, catalogPath, newBranchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
@@ -58,8 +60,10 @@ export function BranchList() {
 function BranchTable({ branches }: { branches: BranchSummary[] }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  // DEC-112: a place to stay reads what customers see of each branch's address.
+  const speaker = useBusinessWords().isStay ? "stay" : "general";
   const label = (column: (typeof COLUMNS)[number]) =>
-    tp(locale, `wp.branches.column.${column}` as ProviderCopyKey);
+    tpAs(locale, speaker, `wp.branches.column.${column}` as ProviderCopyKey);
   const canSeeBranch = canOpenBranch(business);
   const pathOf = canSeeBranch ? branchPath : catalogPath;
   // Explicit roles: the narrow screens' CSS shows rows as cards, which drops a table's own.
@@ -89,7 +93,12 @@ function BranchTable({ branches }: { branches: BranchSummary[] }) {
               {codeText(`wp.branches.status.${branch.status}`, branch.status, locale)}
             </td>
             <td role="cell" data-label={label("type")}>
-              {codeText(`wp.branch.type.${branch.locationType}`, branch.locationType, locale)}
+              {codeText(
+                `wp.branch.type.${branch.locationType}`,
+                branch.locationType,
+                locale,
+                speaker,
+              )}
             </td>
             <td role="cell" data-label={label("locality")}>
               {branch.localityName ?? tp(locale, "wp.branches.noLocality")}
@@ -111,8 +120,8 @@ function BranchTable({ branches }: { branches: BranchSummary[] }) {
 }
 
 /** A code's words; one this page doesn't know is shown as sent, never dropped. */
-function codeText(key: string, code: string, locale: Locale): string {
-  return isProviderCopyKey(key) ? tp(locale, key) : code;
+function codeText(key: string, code: string, locale: Locale, speaker: Speaker = "general"): string {
+  return isProviderCopyKey(key) ? tpAs(locale, speaker, key) : code;
 }
 
 /** The live status while it is current; an ended one is "Not recently confirmed" (INV-06). */

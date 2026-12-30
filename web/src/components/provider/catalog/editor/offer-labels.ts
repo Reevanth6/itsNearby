@@ -1,3 +1,4 @@
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
@@ -60,6 +61,8 @@ const ATTRIBUTE = /^(?:newItem\.)?attributes\.(.+)$/;
 export type LabelContext = {
   category: OfferCategory | null;
   priceType: PriceType | null;
+  /** Whose words the form speaks (DEC-112). */
+  words: BusinessKind;
   locale: Locale;
 };
 
@@ -71,7 +74,7 @@ export function fieldLabelOf(field: string, context: LabelContext): string | nul
       ? RENTAL_LABELS.get(field)
       : undefined;
   const key = rental ?? FIELD_LABELS.get(field) ?? amountKeyOf(field, context.priceType);
-  if (key !== null) return withoutOptional(tp(locale, key), locale);
+  if (key !== null) return withoutOptional(tpAs(locale, context.words, key), locale);
   const batch = BATCH_PART.exec(field);
   if (batch !== null)
     return tp(locale, "wp.offer.summary.batchField", {

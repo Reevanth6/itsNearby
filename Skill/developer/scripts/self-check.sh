@@ -22,6 +22,8 @@
 #     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting");
 #   - for the author to confirm, not a failure: a change to what a shop's page answers, while its recording that the
 #     clients' tests read didn't change (lessons.md, "The tests of a changed answer").
+#   - for the author to confirm, not a failure: a number of under six digits planted in a browser test, which chance can
+#     write into a moment or a file's name (lessons.md, "A planted value that must never appear").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
 # review round isn't spent on these. It only reads.
 #
@@ -250,6 +252,16 @@ orders_by_time_and_id() {
   '
 }
 
+# Prints "path:line: text" for each constant of the browser tests' changed files that is a number of three to five digits.
+short_planted_numbers() {
+  changed_files 'web/e2e/*.ts' | while IFS= read -r file; do
+    awk -v file="$file" '
+      { sub(/\r$/, "") }
+      /^(export )?const [A-Z][A-Z_]* = "?[0-9][0-9][0-9][0-9]?[0-9]?"?;/ { printf "%s:%d: %s\n", file, FNR, $0 }
+    ' "$file"
+  done
+}
+
 # The files of the change under $@ (pathspecs), new ones too; a deleted one is left out.
 changed_files() {
   git diff --name-only --diff-filter=AMR "$start" -- "$@"
@@ -361,6 +373,12 @@ if [[ -n "$(changed_files 'backend/src/Modules/Search/*.cs')" && -z "$(changed_f
 fi
 if [[ -n "$(changed_files 'backend/src/*/PublicProfiles.cs')"   && -z "$(changed_files 'backend/tests/fixtures/public-branch-answers.json')" ]]; then
   echo "self-check: PublicProfiles.cs changed and public-branch-answers.json didn't; run RecordedBranchAnswerTests and"     "record the answers again if it fails (not counted as a failure)." >&2
+fi
+planted_numbers="$(short_planted_numbers)"
+if [[ -n "$planted_numbers" ]]; then
+  echo "$planted_numbers"
+  echo "self-check: $(wc -l <<<"$planted_numbers" | tr -d ' ') short number(s) in the browser tests; one that must never" \
+    "appear needs six digits or more, or a word (not counted as a failure)." >&2
 fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then

@@ -6,7 +6,6 @@
 import { BRAND_NAME } from "./brand";
 
 export const englishOffer = {
-  "wp.offer.new.title": "Add a product or service",
   "wp.offer.new.pageTitle": `Add a product or service – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.new.unverified": "Until your business is verified, you can't add products or services.",
   "wp.offer.new.notManaged":
@@ -120,7 +119,6 @@ export const englishOffer = {
   "wp.offer.level.ALL_LEVELS": "All levels",
   "wp.offer.attrs.legend": "Details",
   "wp.offer.attrs.identity": "What makes it this product",
-  "wp.offer.attrs.identityService": "What makes it this service",
   "wp.offer.attrs.identityHint":
     "The name, brand, model and these details decide which product it is.",
   "wp.offer.field.required": "Required",
@@ -164,7 +162,6 @@ export type OfferCopyKey = keyof typeof englishOffer;
 // (CS-31) back into one; this table is wrapped by hand.
 // prettier-ignore
 export const kannadaOffer: Record<OfferCopyKey, string> = {
-  "wp.offer.new.title": "ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ",
   "wp.offer.new.pageTitle": `ಉತ್ಪನ್ನ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಿ – {branch} – {business} – ${BRAND_NAME}`,
   "wp.offer.new.unverified":
     "ನಿಮ್ಮ ವ್ಯಾಪಾರ ಪರಿಶೀಲನೆಯಾಗುವವರೆಗೆ " +
@@ -309,7 +306,6 @@ export const kannadaOffer: Record<OfferCopyKey, string> = {
   "wp.offer.level.ALL_LEVELS": "ಎಲ್ಲಾ ಹಂತಗಳು",
   "wp.offer.attrs.legend": "ವಿವರಗಳು",
   "wp.offer.attrs.identity": "ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ತಿಳಿಸುವ ವಿವರಗಳು",
-  "wp.offer.attrs.identityService": "ಇದು ಯಾವ ಸೇವೆ ಎಂದು ತಿಳಿಸುವ ವಿವರಗಳು",
   "wp.offer.attrs.identityHint":
     "ಹೆಸರು, ಬ್ರ್ಯಾಂಡ್, ಮಾಡೆಲ್ ಮತ್ತು ಈ ವಿವರಗಳು " +
     "ಇದು ಯಾವ ಉತ್ಪನ್ನ ಎಂದು ನಿರ್ಧರಿಸುತ್ತವೆ.",

@@ -168,7 +168,7 @@ These exist in the product and have no step here. Test them by hand until a scri
 - [ ] "Use the listing's own words" pressed; the words kept on two devices, and "Reload the latest"
 - [ ] A claim closed by time: never submitted for 90 days, or no reply for 14 ("Closed – we didn't hear from you in time")
 - [ ] A branch of the kind "Both"; a second branch; archiving a branch for good
-- [ ] A shop placed by its typed address: "confirm your shop location" on the overview and on the app's Today, and the location part it opens (a local stack's stand-in for the address lookup finds no whole address)
+- [ ] A shop placed by its typed address: "confirm its location" on the overview and on the app's Today, and the location part it opens (a local stack's stand-in for the address lookup finds no whole address)
 - [ ] Service hours beside opening hours; special hours that aren't "Closed"
 - [ ] A price "per hour" and "Price on enquiry"; pausing and deleting an item; "Still correct"
 - [ ] Marking the business permanently closed (the question is pictured, the answer isn't)

@@ -145,7 +145,7 @@ describe("the branch forms' checks", () => {
   it("wants line 1, short lines, a Bengaluru pincode and a locality", () => {
     expect(addressProblems(shop, "shop", "en")).toEqual({});
     expect(addressProblems(EMPTY_ADDRESS, "shop", "en")).toEqual({
-      line1: "Enter the shop number, building and street.",
+      line1: "Enter the shop or door number, building and street.",
       pincode: "Enter a Bengaluru pincode (560xxx or 562xxx).",
       locality: "Type your area, then choose it from the list.",
     });
@@ -185,7 +185,7 @@ describe("the branch forms' checks", () => {
     const line = (refusal: Parameters<typeof locationRefusalLine>[0]) =>
       locationRefusalLine(refusal, "en");
     expect(line({ status: "refused", code: "location_accuracy_too_low" })).toBe(
-      "Move closer to your shop entrance and try again.",
+      "Move closer to the entrance and try again.",
     );
     expect(line({ status: "refused", code: "coverage_outside_service_region" })).toBe(
       "Outside Bengaluru service area",

@@ -274,11 +274,11 @@ async function quietShopBranch(page, name, street, area, pincode, phone) {
   }
   await page.getByRole("link", { name: "Add branch" }).click();
   await page.getByLabel("Branch name", { exact: true }).fill(name);
-  await page.getByLabel("Shop number, building and street").fill(street);
+  await page.getByLabel("Shop or door number, building and street").fill(street);
   await page.getByRole("searchbox", { name: "Search for an area" }).fill(area);
   await page.getByRole("button", { name: area, exact: true }).click();
   await page.getByLabel("Pincode").fill(pincode);
-  await page.getByRole("button", { name: /I'm at my shop now/ }).click();
+  await page.getByRole("button", { name: /I'm at this branch now/ }).click();
   await page.waitForTimeout(1500);
   await page.getByRole("button", { name: "Add branch" }).click();
   await page.waitForURL(/\/branches\/[0-9a-f-]{36}$/, { timeout: 20000 });

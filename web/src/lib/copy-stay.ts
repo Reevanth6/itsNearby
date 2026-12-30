@@ -60,7 +60,6 @@ export const kannadaStay: Record<keyof typeof englishStay, string> = {
 };
 
 export const englishStayForm = {
-  "wp.stay.newTitle": "Add a room type",
   "wp.stay.once": "Add each kind of room once, not every room.",
   "wp.stay.room": "Room",
   "wp.stay.sharing": "Sharing",
@@ -68,11 +67,6 @@ export const englishStayForm = {
   "wp.stay.guestsHint":
     "A women's PG shows only its area, never its address. This branch shows its address, so list " +
     "women's rooms in a branch that shows only the area.",
-  "wp.stay.nameHint":
-    "If you have two of a kind, say what differs, e.g. Double sharing room with AC.",
-  "wp.stay.sameName":
-    "This branch already lists a room with this name. Give this one another name, such as " +
-    "“Double sharing room with AC”.",
   "wp.stay.name.SINGLE": "Single room",
   "wp.stay.name.DOUBLE": "Double sharing room",
   "wp.stay.name.TRIPLE": "Triple sharing room",
@@ -103,7 +97,6 @@ export type StayFormCopyKey = keyof typeof englishStayForm;
 
 // prettier-ignore
 export const kannadaStayForm: Record<StayFormCopyKey, string> = {
-  "wp.stay.newTitle": "ಕೋಣೆಯ ವಿಧ ಸೇರಿಸಿ",
   "wp.stay.once": "ಪ್ರತಿ ವಿಧದ ಕೋಣೆಯನ್ನು ಒಮ್ಮೆ ಮಾತ್ರ ಸೇರಿಸಿ, ಪ್ರತಿ ಕೋಣೆಯನ್ನಲ್ಲ.",
   "wp.stay.room": "ಕೋಣೆ",
   "wp.stay.sharing": "ಹಂಚಿಕೆ",
@@ -112,12 +105,6 @@ export const kannadaStayForm: Record<StayFormCopyKey, string> = {
     "ಮಹಿಳಾ ಪಿಜಿ ತನ್ನ ಪ್ರದೇಶವನ್ನು ಮಾತ್ರ ತೋರಿಸುತ್ತದೆ, ವಿಳಾಸವನ್ನಲ್ಲ. " +
     "ಈ ಶಾಖೆ ವಿಳಾಸ ತೋರಿಸುತ್ತದೆ, ಆದ್ದರಿಂದ " +
     "ಮಹಿಳೆಯರ ಕೋಣೆಗಳನ್ನು ಪ್ರದೇಶ ಮಾತ್ರ ತೋರಿಸುವ ಶಾಖೆಯಲ್ಲಿ ಸೇರಿಸಿ.",
-  "wp.stay.nameHint":
-    "ಒಂದೇ ರೀತಿಯ ಎರಡು ಇದ್ದರೆ, ವ್ಯತ್ಯಾಸ ಹೇಳಿ, " +
-    "ಉದಾ: ಎಸಿ ಇರುವ ಇಬ್ಬರ ಹಂಚಿಕೆ ಕೋಣೆ.",
-  "wp.stay.sameName":
-    "ಈ ಶಾಖೆಯಲ್ಲಿ ಈ ಹೆಸರಿನ ಕೋಣೆ ಈಗಾಗಲೇ ಇದೆ. " +
-    "ಇದಕ್ಕೆ ಬೇರೆ ಹೆಸರು ಕೊಡಿ, ಉದಾ: “ಎಸಿ ಇರುವ ಇಬ್ಬರ ಹಂಚಿಕೆ ಕೋಣೆ”.",
   "wp.stay.name.SINGLE": "ಒಬ್ಬರ ಕೋಣೆ",
   "wp.stay.name.DOUBLE": "ಇಬ್ಬರ ಹಂಚಿಕೆ ಕೋಣೆ",
   "wp.stay.name.TRIPLE": "ಮೂವರ ಹಂಚಿಕೆ ಕೋಣೆ",

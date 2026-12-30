@@ -45,8 +45,7 @@ describe("attentionOf", () => {
 describe("confirmLocationOf (ADR-13 safeguard 3, ST-119 slice 5)", () => {
   it("asks for a published shop whose place came from its typed address", () => {
     expect(confirmLocationOf(aBranch({ isLocationApproximate: true }), "en")).toBe(
-      "Jayanagar: confirm your shop location. Tap once when you're at the shop, so distances are " +
-        "exact",
+      "Jayanagar: confirm its location. Tap once when you're there, so distances are exact",
     );
   });
 

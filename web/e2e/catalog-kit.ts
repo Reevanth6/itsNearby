@@ -17,7 +17,8 @@ const privateAddress = {
   pincode: PRIVATE_PINCODE,
 };
 export const SKU = "FAN-SKU-77";
-export const QUANTITY = 4321;
+/** Six digits: four stood by chance in the name of one of the site's own files. */
+export const QUANTITY = 654321;
 export const NO_STORE = { "Cache-Control": "no-store" };
 export const CATALOG_PATH = `/provider/b/${BUSINESS_ID}/branches/${BRANCH_ID}/catalog`;
 

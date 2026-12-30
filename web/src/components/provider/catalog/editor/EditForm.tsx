@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import { EXPIRED, type ProviderOffer } from "@/lib/offers-api";
@@ -14,7 +15,7 @@ import { Group, idsOf } from "./fields";
 import type { PartProps } from "./form-parts";
 import { longDateText } from "./offer-dates";
 import { SERVICE, kindOf } from "./offer-draft";
-import { indiaDayOf, isSameGroup, type EditGroup } from "./offer-edit";
+import { drawsBrand, indiaDayOf, isSameGroup, type EditGroup } from "./offer-edit";
 import {
   DescriptionGroup,
   IDENTITY_HINT_ID,
@@ -48,6 +49,7 @@ export function EditForm(props: Props) {
     draft,
     category: base.category,
     kind,
+    words: props.words,
     problems: props.problems,
     isLocked: edit.isLocked,
     isServiceArea: props.isServiceArea,
@@ -59,6 +61,7 @@ export function EditForm(props: Props) {
         const flag = group !== null && flags.get(group) === "kept" ? flagIdOf(group) : undefined;
         return idsOf(flag, group === "identity" ? IDENTITY_HINT_ID : undefined);
       },
+      hasBrand: drawsBrand(base, draft),
       endedOn: endedOnOf(locale, base.offer),
     },
   };
@@ -71,8 +74,6 @@ export function EditForm(props: Props) {
   const isService = kind === SERVICE;
   const isRental = isRentalCategory(base.category);
   const isStay = isStayCategory(base.category);
-  // A room has no brand or model; one saved with them can still be corrected.
-  const hasIdentity = !isStay || base.held.brand !== "" || base.held.model !== "";
   return (
     <form noValidate onSubmit={(event) => event.preventDefault()}>
       {isRental ? (
@@ -102,7 +103,7 @@ export function EditForm(props: Props) {
       )}
       {!isRental && <NameGroup {...parts} />}
       {!isService && <DescriptionGroup {...parts} />}
-      {hasIdentity && <IdentityGroup {...parts} />}
+      <IdentityGroup {...parts} />
       {!isService && <DetailsGroup {...parts} note={dropped} />}
       <MoreGroup {...parts} {...edit.validity} />
     </form>
@@ -155,7 +156,7 @@ function ServiceDetails(
   // identity restates them too (D-E3-11), though that group is drawn apart from this one.
   const isChanged = model.base.isDetailsForced || DETAILS_GROUPS.some(props.isChanged);
   return (
-    <Group legend={tp(locale, "wp.catalog.details")}>
+    <Group legend={tpAs(locale, props.words, "wp.catalog.details")}>
       {stamp !== null && (
         <StampLine
           {...props}

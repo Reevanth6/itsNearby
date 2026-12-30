@@ -99,8 +99,8 @@ describe("the card's words", () => {
   });
 
   it("names every publish check, and one it doesn't know as something to fix", () => {
-    expect(checkWords("en", "stock_missing")).toBe("Say whether it's in stock.");
-    expect(checkWords("en", "new_check")).toBe("Something else needs fixing first.");
+    expect(checkWords("en", "stock_missing", "general")).toBe("Say whether it's in stock.");
+    expect(checkWords("en", "new_check", "stay")).toBe("Something else needs fixing first.");
   });
 
   it("titles an offer by the branch's own name first, in the page's language", () => {

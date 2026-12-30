@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { ProviderOffer } from "@/lib/offers-api";
@@ -25,16 +26,24 @@ import { useProviderLocale } from "../ProviderLocale";
 
 const DAY_MS = 86_400_000;
 
-type Props = { offer: ProviderOffer; now: number; canSet: boolean; actions: OfferActions };
+type Props = {
+  offer: ProviderOffer;
+  /** A room's words, or a rental's (DEC-112). */
+  kind: BusinessKind;
+  now: number;
+  canSet: boolean;
+  actions: OfferActions;
+};
 
-export function AvailabilityControl({ offer, now, canSet, actions }: Props) {
+export function AvailabilityControl({ offer, kind, now, canSet, actions }: Props) {
   const { locale } = useProviderLocale();
   const [isPicking, setPicking] = useState(offer.availability?.state === FROM_DATE);
   const { availability } = offer;
   if (availability === null) return null;
   const { state } = availability;
   const isSending = actions.sending !== null;
-  const note = <span className="catalog-line muted">{seenText(locale, availability, now)}</span>;
+  const seen = seenText(locale, kind, availability, now);
+  const note = <span className="catalog-line muted">{seen}</span>;
   if (!canSet) return note;
   const say = (change: RentalChange) => {
     setPicking(change.availability === FROM_DATE);
@@ -132,7 +141,12 @@ export function FromDate({ offer, now, isSending, onSave }: FromDateProps) {
 }
 
 /** What customers read now, and for how long. */
-function seenText(locale: Locale, availability: RentalAvailability, now: number): string {
+function seenText(
+  locale: Locale,
+  kind: BusinessKind,
+  availability: RentalAvailability,
+  now: number,
+): string {
   const { availableFrom, currentUntil, confirmedAt } = availability;
   const time = timeAgo(locale, confirmedAt, now);
   const day = availableFrom ?? currentUntil;
@@ -140,7 +154,7 @@ function seenText(locale: Locale, availability: RentalAvailability, now: number)
   switch (availability.state) {
     case AVAILABLE:
     case NOT_CONFIRMED:
-      if (time === null) return tp(locale, "wp.rental.seen.never");
+      if (time === null) return tpAs(locale, kind, "wp.rental.seen.never");
       return availability.state === AVAILABLE
         ? tp(locale, "wp.rental.seen.available", { time, date })
         : tp(locale, "wp.rental.seen.notConfirmed", { time });

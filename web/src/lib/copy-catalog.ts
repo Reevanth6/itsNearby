@@ -8,7 +8,6 @@ export const englishCatalog = {
   "wp.catalog.title": "Products and services",
   "wp.catalog.pageTitle": `Products and services – {branch} – {business} – ${BRAND_NAME}`,
   "wp.catalog.back": "Back to {branch}",
-  "wp.catalog.link": "Products and services",
   "wp.catalog.caption": "Products and services, newest first",
   "wp.catalog.notPublic":
     "Customers can't see this branch yet, so they don't see these either, even when published.",
@@ -128,7 +127,6 @@ export const kannadaCatalog: Record<CatalogCopyKey, string> = {
   "wp.catalog.title": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು",
   "wp.catalog.pageTitle": `ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು – {branch} – {business} – ${BRAND_NAME}`,
   "wp.catalog.back": "{branch}ಗೆ ಹಿಂತಿರುಗಿ",
-  "wp.catalog.link": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು",
   "wp.catalog.caption": "ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳು, ಹೊಸದು ಮೊದಲು",
   "wp.catalog.notPublic":
     "ಗ್ರಾಹಕರಿಗೆ ಈ ಶಾಖೆ ಇನ್ನೂ ಕಾಣುವುದಿಲ್ಲ, ಹಾಗಾಗಿ ಪ್ರಕಟಿಸಿದರೂ ಇವುಗಳೂ ಕಾಣುವುದಿಲ್ಲ.",

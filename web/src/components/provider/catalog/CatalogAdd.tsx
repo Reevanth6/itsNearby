@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { tpAs } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { useBusinessWords } from "../business-words";
 import { newOfferPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import {
@@ -29,10 +31,11 @@ const CATEGORY_PLACE = "{title}";
 
 export function AddLink({ scope, isFirst }: { scope: NoticeScope; isFirst: boolean }) {
   const { locale } = useProviderLocale();
+  const { kind } = useBusinessWords();
   return (
     <p className="catalog-add">
       <Link href={newOfferPath(scope.businessId, scope.branchId)}>
-        {tp(locale, isFirst ? "wp.catalog.addFirst" : "wp.catalog.add")}
+        {tpAs(locale, kind, isFirst ? "wp.catalog.addFirst" : "wp.catalog.add")}
       </Link>
     </p>
   );
@@ -77,12 +80,13 @@ const EDITED_KEYS: Readonly<Record<string, ProviderCopyKey>> = {
 /** E3-UX1, E3-UX15: an edit's words by the status saved, and what the visit confirmed. */
 function EditedWords({ saved }: { saved: EditedNotice }) {
   const { locale } = useProviderLocale();
+  const { kind } = useBusinessWords();
   const key = saved.isPublished
     ? "wp.offer.edit.saved.published"
     : Object.hasOwn(EDITED_KEYS, saved.status)
       ? (EDITED_KEYS[saved.status] as ProviderCopyKey)
       : "wp.offer.edit.saved.other";
-  const parts = saved.confirmed.map((part) => tp(locale, `wp.offer.edit.part.${part}`));
+  const parts = saved.confirmed.map((part) => tpAs(locale, kind, `wp.offer.edit.part.${part}`));
   return (
     <>
       <Titled text={tp(locale, key)} name={saved.title} />

@@ -376,7 +376,7 @@ describe("the name", () => {
     api.updateBranch.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     gps.takeShopFix.mockResolvedValue(fixed(10));
     const view = await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     type("Branch name", "Jayanagar 4th Block");
     // Both taps before the page renders again: only the page-wide ref can refuse the second.
     await act(async () => {

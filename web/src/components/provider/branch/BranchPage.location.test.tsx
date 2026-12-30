@@ -127,7 +127,7 @@ describe("the location", () => {
     window.location.hash = "";
   });
 
-  it('takes the focus when the overview\'s "confirm your shop location" led here', async () => {
+  it('takes the focus when the overview\'s "confirm its location" led here', async () => {
     window.location.hash = "#branch-location";
     await renderPage();
     expect(screen.getByRole("heading", { name: "Location" })).toHaveFocus();
@@ -191,7 +191,7 @@ describe("the location", () => {
       ),
     );
     await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Save location");
     expect(api.updateBranch).toHaveBeenCalledWith(
       { id: "branch-1", version: 3 },
@@ -219,7 +219,7 @@ describe("the location", () => {
     let answer: (outcome: ShopFixOutcome) => void = () => {};
     gps.takeShopFix.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     const view = await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     auth.session = signedIn("en", "user-2");
     await act(async () => view.rerender(page()));
     expect(api.readBranch).toHaveBeenLastCalledWith(
@@ -236,7 +236,7 @@ describe("the location", () => {
     let answer: (outcome: ShopFixOutcome) => void = () => {};
     gps.takeShopFix.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     const view = await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     view.unmount();
     await act(async () => answer(fixed(8)));
     expect(api.updateBranch).not.toHaveBeenCalled();
@@ -258,19 +258,19 @@ describe("the location", () => {
     });
     expect(screen.getByText("0 address checks left today")).toBeVisible();
     gps.takeShopFix.mockResolvedValue(fixed(8));
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Save location");
     expect(screen.getByText("0 address checks left today")).toBeVisible();
   });
 
   it.each([
     ["coverage_outside_service_region", "Outside Bengaluru service area"],
-    ["location_accuracy_too_low", "Move closer to your shop entrance and try again."],
+    ["location_accuracy_too_low", "Move closer to the entrance and try again."],
   ])("AC-c4: says the API's %s", async (code, line) => {
     gps.takeShopFix.mockResolvedValue(fixed(8));
     api.updateBranch.mockResolvedValue({ status: "refused", code });
     await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Save location");
     expect(within(section("Location")).getByRole("alert")).toHaveTextContent(line);
   });
@@ -289,9 +289,9 @@ describe("the location", () => {
       fields: [{ field: "publicLocation.addressText", code: "contact_details_not_allowed" }],
     });
     await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Save location");
-    expect(screen.getByLabelText("Shop number, building and street")).toHaveFocus();
+    expect(screen.getByLabelText("Shop or door number, building and street")).toHaveFocus();
   });
 
   it("moves the shop to another locality with its new pincode", async () => {
@@ -300,7 +300,7 @@ describe("the location", () => {
     await click("Change locality");
     await click("Choose Koramangala", section("Location"));
     type("Pincode", "560034");
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Save location");
     expect(api.updateBranch.mock.calls[0]![1]).toMatchObject({
       localityId: "loc-2",
@@ -370,7 +370,7 @@ describe("a refused location save", () => {
     gps.takeShopFix.mockResolvedValue(fixed(8));
     api.updateBranch.mockResolvedValue({ status: "conflict" });
     await renderPage();
-    await click("I'm at my shop now – use my location");
+    await click("I'm at this branch now – use my location");
     await click("Save location");
     await click("Reload the latest (your unsaved changes will be lost)");
     expect(within(section("Location")).queryByRole("alert")).toBeNull();
