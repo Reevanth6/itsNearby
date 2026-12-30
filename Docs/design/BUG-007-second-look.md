@@ -116,8 +116,10 @@ Shops sell far more than the catalog has words for: "toor dal" and "rose bouquet
 - **Never enough on its own:** a word under 3 letters, one with a digit, or a common one ("zubaida 2 kg" doesn't become "kg").
 - **Nothing changes** when no offer has any of the words, or when offers have them all: "toor basmati" are two things, and "toor dal" with none
   near is the truth. The place, the rental words and the shop word stay, as in every try.
-- **Limits:** the whole city's offers are asked, not those near. If one offer is named "Urgent …", "urgent" stays in the query, which is then
-  empty as before. A misspelling of such a word isn't corrected.
+- **Within reach only:** the offers asked are those within the widest radius the search may use: the one chosen, or the ladder's last. One
+  further away couldn't be listed, and another city's offers are no part of this search (ADR-14).
+- **Limits:** if one offer within reach is named "Urgent …", "urgent" stays in the query, which is then empty as before. A misspelling of
+  such a word isn't corrected.
 - Rejected: adding such words to the catalog by hand. The list would never be complete, and each new item would fail until it is added.
 
 ## 4. Cost

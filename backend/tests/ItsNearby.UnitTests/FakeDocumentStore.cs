@@ -24,6 +24,9 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
     /// <summary>The words of each question which of them offers are named with.</summary>
     public List<string> AskedWords { get; } = [];
 
+    /// <summary>How far each question looked.</summary>
+    public List<int> AskedRadiiKm { get; } = [];
+
     /// <summary>Runs inside that question, with its own cancellation.</summary>
     public Func<CancellationToken, Task>? HoldQuestion { get; set; }
 
@@ -117,9 +120,11 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
             return radiiKm.Select(CountOf).ToList();
         }
 
-        public async Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, CancellationToken ct)
+        public async Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, int radiusKm,
+            CancellationToken ct)
         {
             store.AskedWords.Add(string.Join(' ', words));
+            store.AskedRadiiKm.Add(radiusKm);
             if (store.HoldQuestion is { } hold) await hold(ct);
             return words.Where(store.OfferedWords.Contains).ToHashSet();
         }

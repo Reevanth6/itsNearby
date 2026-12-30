@@ -49,7 +49,11 @@ class TodayBusinessView extends ConsumerWidget {
         if (business.isCatalogEditorOnly)
           Text(strings.mpTodayCatalogEditor)
         else ...[
-          VerificationCard(businessId: business.id, verification: verification),
+          VerificationCard(
+            businessId: business.id,
+            verification: verification,
+            isNotFindable: isNotFindable(business, verification, branches.value),
+          ),
           if (isPrivateUntilVerified(business)) const _PrivateBanner(),
           _BranchPart(business: business, branches: branches, verification: verification),
           if (business.isOwner)

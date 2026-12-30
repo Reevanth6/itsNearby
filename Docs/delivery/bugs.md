@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 1 | 47 |
-| S4 cosmetic | 12 | 0 | 13 |
+| S4 cosmetic | 11 | 1 | 13 |
 
 ## Lifecycle
 
@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-086 | Android's Today tells a verified owner with no published branch that nothing needs their attention, and not that customers can't find the business | S4 | NEW | ST-054 | DEC-059 item 3, SCR-MP-01 | 2026-12-30, Android 17 emulator, main 159c1e39 (tester, verifying BUG-079) | | | |
+| BUG-086 | Android's Today tells a verified owner with no published branch that nothing needs their attention, and not that customers can't find the business | S4 | FIXED | ST-054 | DEC-059 item 3, SCR-MP-01 | 2026-12-30, Android 17 emulator, main 159c1e39 (tester, verifying BUG-079) | `fix/bug-086-today-unpublished` | mobile `today_verification_test.dart` (BUG-086) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | NEW | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
@@ -153,7 +153,7 @@ Verification: <date, client, result>
 
 ### BUG-086: Android's Today says nothing of a business that customers can't find
 
-Severity: S4        Status: NEW        Story: ST-054
+Severity: S4        Status: FIXED        Story: ST-054
 
 - **IDs violated:** DEC-059 item 3 (a new business isn't found until a branch is published, and its owner is told), SCR-MP-01
 - **Role / language / client:** owner / en / Android 17 emulator
@@ -163,6 +163,8 @@ Severity: S4        Status: NEW        Story: ST-054
   sentence on the claim only, and Today no longer links to a claim once it is approved.
 - **For the fix:** the web shows it when the business is verified and `publishedBranchCount` is 0. A branch is added on the web, so the app
   could offer "Open on web" beside it.
+- **Fix:** the verification card says the web's sentence and offers "Open on web", when the business is verified, the user is its owner and
+  no branch is published. Not while the branches can't be read, and not when one is suspended, as on the web.
 - **Found:** 2026-12-30, while verifying BUG-079
 
 ### BUG-085: "cement" also lists "replacement" offers

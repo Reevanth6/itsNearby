@@ -238,7 +238,8 @@ internal static class SearchSql
         """;
 
     /// <summary>
-    /// BUG-084: the words that a searchable offer has in its title, brand or model. Not a description's, which say much
+    /// BUG-084: the words that an offer within the search's reach has in its title, brand or model: one further away
+    /// could not be listed, and another city's are no part of this search (ADR-14). Not a description's, which say much
     /// that isn't for sale ("free delivery"), nor a shop's name. The whole <c>tsv</c> is matched too, as only that has
     /// an index. At most <see cref="OffersLookedAtPerWord"/> offers of a word are looked at: one in half of the
     /// descriptions and in no title took 176 ms on 40,000 documents without that bound.
@@ -251,9 +252,10 @@ internal static class SearchSql
         CROSS JOIN LATERAL (SELECT plainto_tsquery('public.itsnearby_simple', asked.word) AS lexeme) AS query
         WHERE EXISTS (
           SELECT 1 FROM (
-            SELECT d.tsv FROM search.search_documents AS d
+            SELECT d.tsv FROM search.search_documents AS d {{Reach}}
             WHERE d.is_searchable AND d.tsv @@ query.lexeme
               AND d.doc_kind = '{{DocKinds.Offer}}' AND (d.valid_until IS NULL OR d.valid_until > @now)
+              AND {{InRingCells}} AND {{WithinRadius}}
             LIMIT {{OffersLookedAtPerWord}}) AS offer
           WHERE ts_filter(offer.tsv, '{a}') @@ query.lexeme)
         """;

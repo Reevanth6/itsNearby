@@ -106,6 +106,20 @@ public sealed class ShopSearchTests(PostgresFixture database) : SearchApiTestBas
         Assert.Null(SearchedForOf(page));
     }
 
+    [Theory] // An offer the search could never list says nothing of its words (ADR-14: a search stays in its city).
+    [InlineData(120, "")] // in another city
+    [InlineData(8, "&radiusKm=5")] // outside the distance that was asked for
+    public async Task A_word_only_an_offer_out_of_reach_is_named_with_is_left_out(double kilometres, string distance)
+    {
+        await SeedAsync([OfferAt(2, "Toor dal, 1 kg", Kirana), OfferAt(kilometres, "Bestest hamper", Kirana)], []);
+        await using var factory = Api();
+
+        var page = await SearchAsync(factory.CreateClient(), Near("toor dal bestest", distance));
+
+        Assert.Single(ResultsOf(page));
+        Assert.Equal("toor dal", SearchedForOf(page));
+    }
+
     [Fact]
     public async Task A_name_with_its_shop_word_is_searched_whole_first_and_then_without_it()
     {
