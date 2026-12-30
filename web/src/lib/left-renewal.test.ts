@@ -56,6 +56,20 @@ describe("a renewal the page was left with", () => {
     expect(await waited()).toBe(0);
   });
 
+  it("is still waited for when another tab's earlier one is answered", async () => {
+    let answerTheFirst = (_: string) => {};
+    const first = page.noting(() => new Promise<string>((resolve) => (answerTheFirst = resolve)));
+    await vi.advanceTimersByTimeAsync(400);
+    await loadPage(); // the other tab, which is left in the middle of its own
+    void page.noting(never);
+
+    answerTheFirst("the new token");
+    await first;
+    await loadPage();
+
+    expect(await waited()).toBe(3_000);
+  });
+
   it("is waited for after it failed, as the API may have taken the cookie", async () => {
     await expect(page.noting(() => Promise.reject(new Error("offline")))).rejects.toThrow();
     await loadPage();

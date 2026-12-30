@@ -95,7 +95,7 @@ await part(6, arjun, async () => {
   if (await item.count()) {
     await item.click();
     await arjun.waitForURL(/\/admin\/reports\/.+/);
-    await arjun.getByRole("heading", { level: 1 }).waitFor();
+    await arjun.getByText("Price confirmed by the shop").waitFor({ timeout: 15000 });
     await arjun.waitForTimeout(800);
     await note(arjun, "w08-report-case");
     await take("51-report-case", "A report for staff", { maxScreens: 3.4 });

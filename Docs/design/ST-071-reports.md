@@ -73,7 +73,7 @@ twenty people don't make twenty rows of work. Two things are stored, and no job 
 | `POST /v1/provider/reports/{id}/response` `{ answer: FIXED\|RIGHT }` | the same, `If-Match` | `204`; `404` (never asked too), `412`, `422` when suspended or already answered |
 | `GET /v1/admin/reports?view=STAFF\|SHOP\|CLOSED&cursor` | staff | a page, by `staff_due_at`; closed ones newest first. Each names the shop and its public locality |
 | `GET /v1/admin/reports/counts` | staff | `{ staff, shop }`: how many are theirs now, and with the shops |
-| `GET /v1/admin/reports/{id}` | staff, no party to it | what customers see now, the texts with their dates, the history |
+| `GET /v1/admin/reports/{id}` | staff, no party to it | what customers see now, the texts with their dates, the history. For a report on an item also `offerNow` (BUG-055): the item's public card, with its price and when the shop confirmed it; null when customers can't see the item. The two actions below answer the same |
 | `POST /v1/admin/reports/{id}/decision` `{ outcome, note? }` | the same, `If-Match` | audited `REPORT_DECIDED`, the note as its masked reason text |
 | `POST /v1/admin/reports/{id}/ask-shop` | the same, `If-Match` | audited `REPORT_SHOP_ASKED`; `422` for a fraud, "something else", or a shop nobody answers for |
 

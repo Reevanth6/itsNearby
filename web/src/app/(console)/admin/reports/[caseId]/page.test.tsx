@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { aReportCase } from "@/components/admin/reports/fixtures";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { anOfferNow, aReportCase } from "@/components/admin/reports/fixtures";
 import type { Session } from "@/lib/auth";
 import type { ReportCase, ReportOutcome } from "@/lib/report-admin-api";
 import { fieldErrors } from "@/test/field-errors";
@@ -48,6 +48,10 @@ beforeEach(() => {
   api.readReport.mockReset().mockResolvedValue(done(aReportCase()));
   api.decideReport.mockReset().mockResolvedValue(done(closed));
   api.askShop.mockReset().mockResolvedValue(done(aReportCase()));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("a report", () => {
@@ -103,6 +107,82 @@ describe("a report", () => {
     await renderPage();
     expect(screen.getByText("None")).toBeVisible();
     expect(screen.getByText("Only its area is shown")).toBeVisible();
+  });
+
+  describe("about an item (BUG-055)", () => {
+    const priceReport = (offerNow: ReportCase["offerNow"]) =>
+      done(
+        aReportCase(
+          { offerNow },
+          { reason: "WRONG_PRICE", offer: { id: "offer-1", title: "Ceiling fan" } },
+        ),
+      );
+    /** What stands under a term of "What customers see"; null when the term isn't there. */
+    const under = (term: string) =>
+      screen.queryByText(term, { selector: "dt" })?.nextElementSibling?.textContent ?? null;
+
+    it("shows its price as customers see it, and when the shop confirmed it", async () => {
+      vi.useFakeTimers({ now: new Date("2026-12-24T05:00:00Z"), toFake: ["Date"] });
+      api.readReport.mockResolvedValue(priceReport(anOfferNow()));
+
+      await renderPage();
+
+      expect(under("Price")).toBe("₹2,499 · Confirmed 4 days ago");
+      expect(under("Price confirmed by the shop")).toMatch(/^20 Dec 2026, 10:30/);
+      expect(under("Stock")).toBe("In stock · Confirmed 4 days ago");
+      expect(screen.getByRole("link", { name: "Havells ceiling fan" })).toHaveAttribute(
+        "href",
+        `/en/b/${aReportCase().branchId}/o/havells-ceiling-fan-${anOfferNow().id}`,
+      );
+    });
+
+    it("says that no confirmation counts, and nothing of a stock there isn't", async () => {
+      const price = { ...anOfferNow().price, confirmedAt: null, freshness: "STALE" as const };
+      api.readReport.mockResolvedValue(priceReport(anOfferNow({ price, stock: null })));
+
+      await renderPage();
+
+      expect(under("Price")).toBe("₹2,499 · Not recently confirmed");
+      expect(under("Price confirmed by the shop")).toBe("Not yet");
+      expect(under("Stock")).toBeNull();
+    });
+
+    it.each([
+      ["MEN" as const, "₹9,500 for one person · Confirmed"],
+      [null, "₹9,500 · Confirmed"],
+    ])(
+      "says whose rent it is only where the item's own page does (guests: %s)",
+      async (guests, shown) => {
+        const price = { ...anOfferNow().price, amountInr: 9500 };
+        const room = anOfferNow({ price, stock: null, stay: { guests, included: [] } });
+        api.readReport.mockResolvedValue(priceReport(room));
+
+        await renderPage();
+
+        expect(under("Price")).toContain(shown);
+      },
+    );
+
+    it("says nothing of a stock the shop doesn't know", async () => {
+      const stock = { status: "UNKNOWN" as const, confirmedAt: null, freshness: "STALE" as const };
+      api.readReport.mockResolvedValue(priceReport(anOfferNow({ stock })));
+
+      await renderPage();
+
+      expect(under("Stock")).toBeNull();
+    });
+
+    it("says when customers can't see the item now, and names none for a shop", async () => {
+      api.readReport.mockResolvedValue(priceReport(null));
+      const { unmount } = await renderPage();
+      expect(under("Item")).toBe("Customers can't see this item now.");
+      expect(under("Price")).toBeNull();
+      unmount();
+
+      api.readReport.mockResolvedValue(done(aReportCase()));
+      await renderPage();
+      expect(under("Item")).toBeNull();
+    });
   });
 
   it("is closed with an outcome and a note, and then says so", async () => {

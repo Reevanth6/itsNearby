@@ -59,7 +59,29 @@ describe("reads", () => {
     expect(await listReports("STAFF", null)).toEqual(unavailable);
   });
 
+  it("reads the item a case is about as customers see it (BUG-055)", async () => {
+    const offerNow = {
+      id: "offer-1",
+      title: "Ceiling fan",
+      price: {
+        type: "FIXED",
+        amount: 2499,
+        confirmedAt: "2026-12-20T05:00:00Z",
+        freshness: "FRESH",
+      },
+    };
+    auth.getWithSession.mockResolvedValue(json({ ...aReportCase(), offerNow }));
+
+    const read = await readReport("case-1");
+
+    expect(read).toMatchObject({
+      status: "done",
+      value: { offerNow: { title: "Ceiling fan", price: { amountInr: 2499 }, stock: null } },
+    });
+  });
+
   it.each([
+    [{ ...aReportCase(), offerNow: { id: "offer-1", title: "Ceiling fan" } }],
     [{ ...aReportCase(), summary: null }],
     [{ ...aReportCase(), businessId: 1 }],
     [{ ...aReportCase(), now: { name: "Ravi" } }],

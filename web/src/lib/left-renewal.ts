@@ -15,7 +15,8 @@ export async function noting<T>(renewal: () => Promise<T>): Promise<T> {
   own = String(Date.now());
   store(own);
   const answer = await renewal();
-  store(null);
+  // Without the browser's lock another tab may have begun its own meanwhile, and noted that.
+  if (stored() === own) store(null);
   return answer;
 }
 
