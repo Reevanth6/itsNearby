@@ -76,6 +76,7 @@ class SearchSummary {
   SearchSummary.of(SearchPage page)
     : radiusKm = page.radiusKm,
       notices = page.notices,
+      otherWords = page.otherWords,
       placeFromQuery = page.placeFromQuery,
       didYouMean = page.didYouMean,
       rental = page.rental,
@@ -83,6 +84,7 @@ class SearchSummary {
 
   final num radiusKm;
   final List<SearchNotice> notices;
+  final OtherWords? otherWords;
   final String? placeFromQuery;
   final DidYouMean? didYouMean;
   final RentalSearch? rental;

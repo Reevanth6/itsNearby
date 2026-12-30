@@ -203,7 +203,7 @@ public sealed class CandidateFinderTests : IDisposable
         store.Options = Options(change => change.ConnectionWaitMs = 20);
         store.HoldOpen = EndlessWork.UntilCancelledAsync;
 
-        var ring = await Finder().FindAsync(Keywords, fixedRadiusKm: null, CancellationToken.None);
+        var ring = await Finder().FindAsync(Keywords, fixedRadiusKm: null, NoSecondLook, CancellationToken.None);
 
         Assert.Null(ring);
         Assert.Equal(0, store.OpenedCount);
@@ -221,7 +221,7 @@ public sealed class CandidateFinderTests : IDisposable
         store.HoldRead = (radiusKm, readCancelled) =>
             radiusKm == 5 ? Task.CompletedTask : EndlessWork.UntilCancelledAsync(readCancelled);
 
-        var ring = await Finder().FindAsync(Keywords, fixedRadiusKm, CancellationToken.None);
+        var ring = await Finder().FindAsync(Keywords, fixedRadiusKm, NoSecondLook, CancellationToken.None);
 
         Assert.Null(ring);
         Assert.Equal(expectedReads, string.Join(',', store.ReadRadiiKm));
@@ -247,7 +247,7 @@ public sealed class CandidateFinderTests : IDisposable
             countCancelled.ThrowIfCancellationRequested();
         };
 
-        var ring = await Finder().FindAsync(OnlyAPlace, fixedRadiusKm: null, CancellationToken.None);
+        var ring = await Finder().FindAsync(OnlyAPlace, fixedRadiusKm: null, NoSecondLook, CancellationToken.None);
 
         Assert.Null(ring);
         Assert.Equal([5], store.ReadRadiiKm);
@@ -265,7 +265,7 @@ public sealed class CandidateFinderTests : IDisposable
         };
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Finder().FindAsync(Keywords, fixedRadiusKm: null, callerCancels.Token));
+            () => Finder().FindAsync(Keywords, fixedRadiusKm: null, NoSecondLook, callerCancels.Token));
 
         Assert.Equal([5, 10], store.ReadRadiiKm);
         Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
@@ -323,7 +323,7 @@ public sealed class CandidateFinderTests : IDisposable
     /// <summary>The ring of a search the database has time for.</summary>
     private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null)
     {
-        var ring = await Finder().FindAsync(plan, fixedRadiusKm, CancellationToken.None);
+        var ring = await Finder().FindAsync(plan, fixedRadiusKm, NoSecondLook, CancellationToken.None);
         Assert.NotNull(ring);
         return ring;
     }

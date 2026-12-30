@@ -34,8 +34,12 @@ public sealed class QueryVocabulary
         Fillers = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind == SynonymKinds.Filler));
         RentalWords = SynonymIndex(source.Synonyms.Where(synonym => synonym.Kind == SynonymKinds.Rental));
         RentedItems = new TermIndex<RentedItemTerm>(source.Categories.SelectMany(RentedItemsOf));
+        ShopWords = source.Synonyms.Where(synonym => synonym.Kind == SynonymKinds.Shop)
+            .ToLookup(synonym => QueryText.Normalize(synonym.Term), synonym => synonym.Locale,
+                StringComparer.Ordinal);
         Expansions = SynonymIndex(source.Synonyms.Where(synonym =>
-            synonym.Kind is not (SynonymKinds.Filler or SynonymKinds.Rental)));
+            synonym.Kind is not (SynonymKinds.Filler or SynonymKinds.Rental or SynonymKinds.Shop)));
+        CatalogWords = new CatalogWords(source);
         CategoriesById = source.Categories.ToDictionary(category => category.Id);
         LocalitiesById = source.Localities.ToDictionary(locality => locality.Id);
         categoryTrees = CategoryTreesOf(source.Categories);
@@ -59,8 +63,16 @@ public sealed class QueryVocabulary
     /// <summary>What the categories rent out (ST-113): read only beside a rental word.</summary>
     public TermIndex<RentedItemTerm> RentedItems { get; }
 
+    /// <summary>
+    /// "Shop", "store" and the like (BUG-012), each with its locales, to match by exact text: "stove" sounds like none.
+    /// </summary>
+    public ILookup<string, string> ShopWords { get; }
+
     /// <summary>Joined/split forms, synonyms, transliterations, spellings, brands and units (steps 5b and 6).</summary>
     public TermIndex<VocabularySynonym> Expansions { get; }
+
+    /// <summary>Every word the catalog's terms are made of (BUG-007).</summary>
+    public CatalogWords CatalogWords { get; }
 
     /// <summary>The visible categories by id.</summary>
     public IReadOnlyDictionary<Guid, VocabularyCategory> CategoriesById { get; }

@@ -89,9 +89,9 @@ public sealed record VocabularyLocality(
 }
 
 /// <summary>
-/// An active <c>taxonomy.search_synonyms</c> row (01 §3.2 steps 5a, 5b and 6): a FILLER expands to nothing; a
-/// COMPOUND to the joined or split form; a SYNONYM, TRANSLITERATION, SPELLING, BRAND or UNIT to equivalent terms. A
-/// RENTAL ("on rent", ST-113) expands to nothing.
+/// An active <c>taxonomy.search_synonyms</c> row (01 §3.2 steps 5a to 5d and 6): a FILLER, a RENTAL ("on rent",
+/// ST-113) and a SHOP ("store", DEC-110) expand to nothing; a COMPOUND to the joined or split form; a SYNONYM,
+/// TRANSLITERATION, SPELLING, BRAND or UNIT to equivalent terms.
 /// </summary>
 public sealed record VocabularySynonym(string Locale, string Term, IReadOnlyList<string> ExpandsTo, string Kind);
 
@@ -123,4 +123,5 @@ public static class SynonymKinds
     public const string Compound = "COMPOUND";
     public const string Filler = "FILLER";
     public const string Rental = "RENTAL";
+    public const string Shop = "SHOP";
 }

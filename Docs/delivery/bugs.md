@@ -12,7 +12,7 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 0 | 39 |
+| S3 minor | 5 | 5 | 39 |
 | S4 cosmetic | 11 | 0 | 11 |
 
 ## Lifecycle
@@ -47,7 +47,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
-| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | FIXED | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-070-renewal` | web `e2e/leaving-page.spec.ts`, `lib/left-renewal.test.ts`, `lib/auth.test.ts` | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
@@ -56,12 +56,12 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | NEW | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
-| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | FIXED | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus eh-006 | |
+| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | FIXED | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx`; corpus er-013, er-032 | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | FIXED | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web `SearchNotices.test.tsx`; mobile `results_other_words_test.dart` | |
 
 ## Closed bugs
 
@@ -313,7 +313,7 @@ Severity: S4        Status: NEW        Story: ST-024, ST-088
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out
 
-Severity: S3        Status: NEW        Story: ST-013
+Severity: S3        Status: FIXED        Story: ST-013
 
 - **IDs violated:** ID-01 (a session lasts until it ends or is ended), API-10.4
 - **Role / client:** anybody signed in / web
@@ -328,6 +328,15 @@ Severity: S3        Status: NEW        Story: ST-013
 - **Seen again:** 2026-12-30, main 689accbf, three times in the tester's scripts: signed out on going to another page the moment the
   sign-in ended, as the first page was renewing. 0 of 4 when tried on purpose with other people; 0 of 2 after a wait of 3 s.
 - **Found:** 2026-12-28, while testing BUG-063
+- **Fix:** on the web only. The renewal is sent with `keepalive`, so the browser takes the new cookie after the page is left. The
+  page also notes that a renewal began; the next page waits for its answer, 3 seconds from that moment at the most, before it
+  uses the cookie. The API still takes each token once, with no grace (DEC-098 item 1).
+- **Checked on a real API** (developer, 2026-12-30, the API of #300 on a stack of its own, Chromium), the page left 5 and 15 ms after
+  it asked: with the answer held back by 150 ms, as a slower network does, the old web signed out in 8 of 8 tries and the fixed one
+  in none of 48 (left at 0 to 40 ms); with 1 s in none of 24, with 2.5 s in none of 12. With no delay the old web did it in none of
+  84, so a check on a fast machine alone proves nothing.
+- **Still possible:** in a browser that ignores `keepalive` (Firefox before 133), and when the answer takes longer than 3 seconds
+  or is lost on the way.
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form
 
@@ -1238,7 +1247,7 @@ Regression test: `IntegrationTests/SearchLocationCellTests::A_search_from_the_ed
 Verification:
 
 ### BUG-012: "electrical shop" misses shops named "… Electricals"
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, SRCH-01
 Client / version: API e05e37e
 Role / language / location: guest / en / Jayanagar (12.9265, 77.584)
@@ -1250,11 +1259,13 @@ Actual: only shops whose description says "electrical shop" (whitefield-volt-ele
   far). "electricals" in a name doesn't match "electrical" (no stemming in `itsnearby_simple`), and "shop" is a
   required keyword.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: "shop" and the like ask for shops (DEC-110; `search_synonyms.kind = SHOP`, migration 0088), so the word leaves the keywords unless
+  it may be part of a name. "Electrical" finds these shops through their category, and shops come before a business that only comes to you.
+Regression test: `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus queries eh-006 and eh-085
 Verification:
 
 ### BUG-011: A category query from a sparse area ranks offers 20 km away above the store 0.4 km away
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, 01 §3.6 (tiers first, then score with geo), D002
 Client / version: API e05e37e
 Role / language / location: guest / en and kn / Hesaraghatta (13.138, 77.48)
@@ -1262,10 +1273,12 @@ Steps to reproduce:
   1. `bash perf/relevance/run.sh`; queries er-013 "grocery store" and er-032 "ದಿನಸಿ ಅಂಗಡಿ".
 Expected (cite doc §): the village store 0.4 km away (hesaraghatta-village-store, graded 3) in the top 3.
 Actual: three grocery offers about 20 km away (Indiranagar, Koramangala, Whitefield) fill the top 3: EXACT_OFFER is
-  the first tier (D002) even when the query names a category, not a product. **Needs a product-owner ruling** on
-  whether D002's tiers apply to a category query before it is fixed.
+  the first tier (D002) even when the query names a category, not a product. It needed a ruling on whether
+  D002's tiers apply to such a query: DEC-110.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: a search that asks for a shop lists shops before offers, and three shops end the widening (DEC-110, the exception to D002).
+Regression test: `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx` (the
+  groups in the API's order); corpus queries er-013 and er-032
 Verification:
 
 ### BUG-010: Kannada word forms don't match their stem
@@ -1285,7 +1298,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-009: One keyword that matches nothing empties the answer
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, SRCH-02.1 (mixed-language queries)
 Client / version: API e05e37e
 Role / language / location: guest / mixed and kn-Latn / the query's origin
@@ -1298,7 +1311,9 @@ Actual: nothing. Every keyword must match a document, so one word that matches n
   "ಬದಲಾವಣೆ", "ಬಣ್ಣ", "ಬಲ್ಬ್", "ಬ್ಯಾಟರಿ") empties the answer. ST-031's filler and synonym rows would cover some of
   these words, but not an unknown word in general.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: when nothing is found, the words are searched again without those the catalog doesn't know, and the page says so (DEC-110). The words
+  listed above have had rows of their own since migration 0030; this is for the unknown word in general.
+Regression test: `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`
 Verification:
 
 ### BUG-008: Kannada typed in Latin letters finds nothing unless it is a curated alias
@@ -1318,7 +1333,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-007: A typo finds nothing when no title resembles it
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, 07 SD-5 (typo tolerance)
 Client / version: API e05e37e
 Role / language / location: guest / en and kn-Latn / the query's origin
@@ -1331,7 +1346,10 @@ Actual: nothing. Trigram similarity covers document titles only, not category na
   category word ("grocry", "bakary") matches no title. ST-033's "Did you mean" may offer the correction, but the
   answer itself is empty.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: when nothing is found, each word is corrected to the catalog's nearest one, searched again, and the page says so (DEC-110). The words
+  listed above have had rows of their own since migration 0030; this is for a misspelling in general.
+Regression test: `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web
+  `SearchNotices.test.tsx`; mobile `results_other_words_test.dart`
 Verification:
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up

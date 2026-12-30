@@ -54,6 +54,20 @@ public sealed class RentalQueryTests
     private static string KeywordsOf(string query) =>
         string.Join(' ', Read(query).Keywords.Select(keyword => keyword.Text));
 
+    [Fact]
+    public void A_misspelt_item_on_rent_is_still_asked_for_on_rent_in_a_second_look() // DEC-110
+    {
+        var typed = Read("scoter on rent");
+        var text = Assert.Single(typed.SecondLookTexts);
+        var again = QueryInterpreter.InterpretAgain(text, Vocabulary, new SearchQueryOptions());
+
+        Assert.Equal("scooter on rent", text);
+        Assert.Equal([SelfDrive], TestVocabulary.CategoryIds(again));
+        Assert.Equal(new RentalQuery(IsHome: false), again.Rental);
+        Assert.Empty(Read("bike on rent").SecondLookTexts);
+        Assert.Equal(["bike on rent"], Read("cheapest bike on rent").SecondLookTexts);
+    }
+
     [Theory]
     [InlineData("bike on rent", "bike")]
     [InlineData("bike for rent", "bike")]

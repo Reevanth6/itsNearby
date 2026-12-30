@@ -48,6 +48,12 @@ public enum PlaceChoiceEffect
 }
 
 /// <summary>
+/// What a second look searched for: the whole <paramref name="Text"/>, its place included, and the words to
+/// <paramref name="Shown">show</paramref>, without it.
+/// </summary>
+public sealed record SearchedWords(string Text, string Shown);
+
+/// <summary>
 /// The understanding of one query (01 §3.2 steps 1–6 and 8, 07 SR-1, SRCH-02/03), for retrieval and the response's
 /// <c>query</c> block (ST-032). <see cref="Normalized"/> is the query without the place and the
 /// filler phrases ("tap repair near Whitefield" is "tap repair"). Confidences are not rounded: the thresholds compare
@@ -65,6 +71,24 @@ public sealed record QueryInterpretation
     public string? DetectedLocale { get; init; }
 
     public required IReadOnlyList<QueryKeyword> Keywords { get; init; }
+
+    /// <summary>
+    /// A shop word stands in the query (DEC-110): shops are asked for, not things. Often it is no keyword then
+    /// (<see cref="ShopWordFinder"/>); <see cref="Normalized"/> has it.
+    /// </summary>
+    public bool AsksForShop { get; init; }
+
+    /// <summary>
+    /// The queries to search for, one after the other, when this one finds nothing (<see cref="SecondLookWords"/>,
+    /// DEC-110): each the whole text, its place included. Empty when there is nothing to change.
+    /// </summary>
+    public IReadOnlyList<string> SecondLookTexts { get; init; } = [];
+
+    /// <summary>
+    /// Set when this is a second look (DEC-110): these words were searched for instead of the typed ones, which are in
+    /// <see cref="Raw"/> and <see cref="Normalized"/>.
+    /// </summary>
+    public SearchedWords? SearchedFor { get; init; }
 
     /// <summary>Categories matched at or above the confidence threshold, the best first.</summary>
     public required IReadOnlyList<InterpretedCategory> Categories { get; init; }

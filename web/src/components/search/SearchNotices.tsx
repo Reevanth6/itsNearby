@@ -17,12 +17,15 @@ type OfferLinkProps = {
   onSearchOffered: (offered: DidYouMean) => void;
 };
 
-/** What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2). */
+/** What the API says about the search it ran (LOC-03.1, LOC-01.6, SRCH-03, SRCH-X2, DEC-110). */
 export function SearchNotices(props: NoticesProps) {
   const { locale, search, onSearchWithoutPlace, ...offerLink } = props;
-  const { placeFromQuery, didYouMean, notices, radiusKm, rental, cards } = search;
+  const { otherWords, placeFromQuery, didYouMean, notices, radiusKm, rental, cards } = search;
   return (
     <>
+      {otherWords !== null && cards.length > 0 && (
+        <p role="status">{format(t(locale, "results.otherWords"), otherWords)}</p>
+      )}
       {placeFromQuery !== null && (
         <p>
           {format(t(locale, "results.placeFromQuery"), { place: placeFromQuery })}{" "}

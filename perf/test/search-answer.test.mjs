@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { searchAnswerOf } from "../k6/lib/search-answer.js";
+import { lookedAgainAsExpected, searchAnswerOf } from "../k6/lib/search-answer.js";
 
 /** A k6 response stand-in whose json() gives the body, or throws as k6's does on a body that isn't JSON. */
 function responseWith(body) {
@@ -31,5 +31,40 @@ describe("searchAnswerOf (DEC-026 item 5)", () => {
     ]) {
       assert.equal(searchAnswerOf(responseWith(body)), null, JSON.stringify(body));
     }
+  });
+});
+
+describe("lookedAgainAsExpected (DEC-110)", () => {
+  const answerOf = (resultCount, searchedFor) =>
+    responseWith({
+      results: Array.from({ length: resultCount }, () => ({})),
+      location: { radiusKm: 5 },
+      query: searchedFor ? { searchedFor } : {},
+    });
+  const corrected = { q: "carpentar", searchedFor: "carpenter" };
+  const nothing = { q: "best plumber shop" };
+
+  it("is true when the answer names the words searched instead, or nothing was found at all", () => {
+    assert.equal(lookedAgainAsExpected(corrected, answerOf(3, "carpenter")), true);
+    assert.equal(lookedAgainAsExpected(nothing, answerOf(0)), true);
+  });
+
+  it("is false for a search that was answered at the first look, or with other words", () => {
+    assert.equal(lookedAgainAsExpected(corrected, answerOf(3)), false);
+    assert.equal(lookedAgainAsExpected(corrected, answerOf(0)), false);
+    assert.equal(lookedAgainAsExpected(corrected, answerOf(3, "carpet")), false);
+    assert.equal(lookedAgainAsExpected(nothing, answerOf(3)), false);
+    assert.equal(lookedAgainAsExpected(nothing, answerOf(3, "plumber shop")), false);
+  });
+
+  it("is false for anything that isn't a search answer", () => {
+    assert.equal(
+      lookedAgainAsExpected(corrected, responseWith(new SyntaxError("not JSON"))),
+      false,
+    );
+    assert.equal(
+      lookedAgainAsExpected(corrected, responseWith({ results: [{}], location: { radiusKm: 5 } })),
+      false,
+    );
   });
 });

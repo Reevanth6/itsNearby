@@ -1043,6 +1043,15 @@ scan, 2026-12-26)
   tabs, or turns within the tab where there is none (iOS before 15.4) or it is refused (storage denied). It can't be nested:
   a call inside waits for itself.
 - With storage full or blocked the note lives in the page only: after a reload the browser is a guest, but the cookie stays.
+- **A page can be left while it renews the session** (BUG-070, 2026-12-30). The API takes each refresh token once and ends the
+  session at a second use, so the renewal is sent with `keepalive` and noted while it runs (`lib/left-renewal.ts`,
+  `itsnearby.renewalBegan`). A page that finds another page's note waits until 3 s after that renewal began, inside
+  `oneTabAtATime`, before it uses the cookie: the lock is no help, as a page that is left gives it back at once. Whatever new
+  call uses the cookie goes through `oneTabAtATime`, and one that changes it needs `keepalive` too. The 3 s are a judgement, not
+  a measurement: a person whose renewal was lost on the way waits that long at the next page, and one whose answer takes longer
+  still has to sign in again. Tried in Chromium only; Safari and Firefox are for the tester before the launch.
+- A test of this can't use `page.route`: a scripted answer goes to the page that is gone. `e2e/leaving-page.spec.ts` runs an API
+  of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
 
 **The account menu is one component in three headers** (BUG-063, 2026-12-28)
@@ -1232,6 +1241,30 @@ Remove a story's section once its items are done.
 - **A room has no brand or model**, so two rooms of a kind need two names. The new form clears a typed brand when a stay is
   chosen (`withCategory`); the edit form keeps a saved one, because clearing it there would change which item it is.
 - The periods a rent can be in are the category's own (`rental_min_period`'s values): a PG has none by the hour.
+
+### Shop words, and the second look of a search that finds nothing (BUG-007, 009, 011, 012, DEC-110, 2026-12-30)
+
+- **"Shop", "store" and the like are rows** (`search_synonyms.kind = SHOP`, migration 0088), read by `ShopWordFinder`. "Angadi" and "ಅಂಗಡಿ" are
+  FILLER rows too, so they never become keywords. A new word for a shop is a row, not code.
+- **In a search for shops, a branch isn't yet a shop.** A SERVICE_AREA_ONLY business has nowhere to go to, and a HYBRID one's premises may be
+  outside the radius. `SearchCandidate.HasPremisesNearby` tells them apart, in the order, in the count of a ring, and as
+  `storefront_meters` in the SQL of the count and the cut: change them together.
+- **`CatalogWords` decides what a word is**, from the names and aliases of categories, what they rent out, and the synonyms. It is built with
+  the vocabulary, so a new alias changes three things: which shop word is part of a name, what a misspelt word becomes, and which words a
+  second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere, unless it is a filler, a
+  shop word, a rental word or one of `JoiningWords`. A new word of those kinds hides every category word that sounds the same: when it does,
+  `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these` fails and shows it.
+- **To try a query for the second look, take one that names no category.** One that does ("best plumber", "plumbar", which is an alias too)
+  finds the category's shops at the first look, whatever its other words.
+- **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
+  another connection there (DEC-025).
+- **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
+  keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
+  answers 400 `invalid_cursor` during a rolling deploy, as with every version before.
+- **The groups are drawn in the order the API sends them.** Web had its own fixed order until now; Android never did.
+- **Test data for a second look:** a branch's document also holds its category's name and aliases ("Kirana & general store" puts "store" in it),
+  and a title that only resembles the typo already matches ("carpentar" finds "Carpenter works"). Put the word in the description, in a
+  category without it, or the first look finds the document and the second never runs.
 
 ### ST-113 rental words in search (DEC-090, 2026-12-25)
 
@@ -3848,9 +3881,8 @@ Remove a story's section once its items are done.
   reader (launch item A6).
   - A query of only "ಅಂಗಡಿ" or "angadi" is now empty and finds nothing, as "near me" alone does; before, it found
     the documents whose Kannada name holds "ಅಂಗಡಿ".
-  - Still failing, all ranking: "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" (offers first, D002's tiers), "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a
-    supermarket ungraded above the fruit shop) and "electrical shop" (English "shop" is still required; it is in
-    category aliases such as "medical shop", so it isn't a filler).
+  - Still failing then, all ranking: "grocery store", "ದಿನಸಿ ಅಂಗಡಿ" and "electrical shop" (BUG-011 and BUG-012, since fixed: DEC-110), and
+    "ಹಣ್ಣಿನ ಅಂಗಡಿ" (a supermarket ungraded above the fruit shop).
   - Recorded on 4377407 (`perf/relevance/history`). Search speed unchanged: `search` smoke p95 72.7 ms against 73.6
     ms for main (16f5b4b) in the same session, with the rows and the migration's journal row deleted for main's run
     (`--control` swaps only the code, and the rows were already in the local database).

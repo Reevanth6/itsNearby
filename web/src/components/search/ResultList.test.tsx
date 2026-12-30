@@ -89,6 +89,20 @@ describe("the groups", () => {
     expect(screen.queryByText("No provider has confirmed this item nearby")).toBeNull();
   });
 
+  it("a search for a shop lists the shops first, as the API sends them (DEC-110, BUG-011)", () => {
+    render(list(searchOf([providerCard(), ...fans(6)], { nextCursor: "cursor-2" })));
+
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Businesses and services",
+      "Confirmed by providers",
+    ]);
+    // The next page is asked for at the fifth card from the end of the page (SRCH-X3).
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(within(observers[0].element as HTMLElement).getByRole("heading")).toHaveTextContent(
+      titles.at(-5)!,
+    );
+  });
+
   it("only shops that may sell it: says first that nobody has confirmed it", () => {
     render(list(searchOf([potentialSellerCard()])));
 

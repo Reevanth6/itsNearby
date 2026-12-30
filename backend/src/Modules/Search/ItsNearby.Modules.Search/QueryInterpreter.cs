@@ -6,8 +6,8 @@ namespace ItsNearby.Modules.Search;
 /// <summary>
 /// Query understanding (ST-031; 01 §3.2 steps 2–6 and 8; SRCH-02, SRCH-03), in process and in memory (ARC-01.4): every
 /// query is interpreted against the taxonomy's vocabulary prepared by <see cref="QueryVocabularyCache"/>, so no
-/// interpretation cache is needed (07 SR-1). Steps 1 (input validation) and 9 onwards are retrieval's (ST-032);
-/// step 7 (spelling suggestions when results are few) is ST-033's.
+/// interpretation cache is needed (07 SR-1). Steps 1 (input validation) and 9 onwards are retrieval's (ST-032).
+/// Step 7, for a query that finds nothing, is <see cref="SecondLookWords"/>' (DEC-110).
 /// </summary>
 public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQueryOptions options)
 {
@@ -22,14 +22,31 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
     /// (DEC-026 item 4). A pure function.
     /// </summary>
     public static QueryInterpretation Interpret(string raw, QueryVocabulary vocabulary, SearchQueryOptions options,
-        QueryPlaceChoice? placeChoice = null)
+        QueryPlaceChoice? placeChoice = null) =>
+        Read(raw, QueryScan.Of(QueryText.Normalize(raw), vocabulary, options), placeChoice, isSecondLook: false);
+
+    /// <summary>
+    /// One of a query's <see cref="QueryInterpretation.SecondLookTexts"/>, read as any query is, but a shop word always
+    /// leaves the keywords, and it has no second look of its own (DEC-110).
+    /// </summary>
+    public static QueryInterpretation InterpretAgain(string secondLookText, QueryVocabulary vocabulary,
+        SearchQueryOptions options, QueryPlaceChoice? placeChoice = null) =>
+        Read(secondLookText, QueryScan.Of(QueryText.Normalize(secondLookText), vocabulary, options), placeChoice,
+            isSecondLook: true);
+
+    private static QueryInterpretation Read(string raw, QueryScan scan, QueryPlaceChoice? placeChoice,
+        bool isSecondLook)
     {
-        var scan = QueryScan.Of(QueryText.Normalize(raw), vocabulary, options);
         var place = TakePlace(scan, placeChoice);
+        var asksForShop = ShopWordFinder.AsksForShop(scan);
         RemoveFillerPhrases(scan);
         var phrases = KeywordFinder.Find(scan);
-        var normalized = string.Join(' ', phrases.Select(phrase => phrase.Keyword.Text));
         var rental = RentalFinder.Find(scan);
+        // Neither a part of a name nor words to correct or leave out.
+        IReadOnlyList<TokenSpan> settledWords = [.. place.OfferedWords, .. rental.Words];
+        // Rental words are shown but removed from the keywords below. Because they are settled, they never change
+        // whether a shop word counts as part of a name.
+        var typedPhrases = phrases;
         if (rental.Rental is not null)
         {
             // "bike on rent" searches for "bike", among who rents them out (ST-113 design §3).
@@ -39,12 +56,19 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
         var (categories, categorySuggestion) = ChooseCategories(scan, phrases, rental);
         var brand = phrases.Select(phrase => phrase.Brand).FirstOrDefault(phraseBrand => phraseBrand is not null);
         var (intent, intentConfidence) = IntentRules.Of(categories, brand, phrases, scan);
+        var shopWords = ShopWordFinder.Read(scan, phrases, settledWords, isSecondLook);
         return new QueryInterpretation
         {
             Raw = raw,
-            Normalized = normalized,
+            Normalized = NormalizedOf(scan, typedPhrases, isSecondLook && shopWords.IsPartOfName),
             DetectedLocale = LocaleOf(scan),
-            Keywords = phrases.Select(phrase => phrase.Keyword).ToList(),
+            Keywords = shopWords.Keywords.Select(phrase => phrase.Keyword).ToList(),
+            AsksForShop = asksForShop,
+            // Worked out for every query, though few need them: the scan isn't kept, and the cost doesn't show in a
+            // search's time (perf/history/search, 2026-12-29: p95 91.3 ms with it, 91.0 and 93.5 without).
+            SecondLookTexts = isSecondLook
+                ? []
+                : SecondLookWords.TextsOf(scan, phrases, settledWords, shopWords.IsPartOfName),
             Categories = categories,
             CategorySuggestion = categorySuggestion,
             Rental = rental.Rental,
@@ -56,6 +80,16 @@ public sealed class QueryInterpreter(QueryVocabularyCache vocabularies, SearchQu
             Intent = intent,
             IntentConfidence = intentConfidence
         };
+    }
+
+    /// <summary>
+    /// The query without its place and fillers. A second look says which words it searched for, so a shop word it left
+    /// out of a name isn't among them.
+    /// </summary>
+    private static string NormalizedOf(QueryScan scan, IReadOnlyList<KeywordPhrase> phrases, bool isNameCut)
+    {
+        var shown = isNameCut ? ShopWordFinder.WithoutShopWords(scan, phrases) : phrases;
+        return string.Join(' ', shown.Select(phrase => phrase.Keyword.Text));
     }
 
     /// <summary>
@@ -175,7 +209,7 @@ internal static class IntentRules
     {
         if (categories.Count > 0) return (IntentOfKinds(categories), categories[0].Confidence);
         if (brand is not null) return (QueryIntent.Product, BrandConfidence);
-        var hasModelOrMeasure = phrases.SelectMany(phrase => Enumerable.Range(phrase.Words.Start, phrase.Words.Length))
+        var hasModelOrMeasure = phrases.SelectMany(phrase => phrase.Words.Indexes())
             .Any(index => scan.Tokens[index].Script == TokenScript.Alphanumeric);
         if (hasModelOrMeasure) return (QueryIntent.Product, ModelOrMeasureConfidence);
         return (QueryIntent.Mixed, phrases.Count > 0 ? KeywordsOnlyConfidence : 0);
