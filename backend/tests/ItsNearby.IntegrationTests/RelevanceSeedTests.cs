@@ -87,6 +87,7 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
     private async Task<IReadOnlyList<string>> DetailWordsOfAsync(string documentKey)
     {
         var position = Documents().FindIndex(document => Text(document, "key") == documentKey) + 1;
+        Assert.True(position > 0, $"documents.json has no {documentKey}");
         return (await QueryAsync<string[]>($$"""
             SELECT tsvector_to_array(ts_filter(tsv, '{c}')) FROM search.search_documents
             WHERE id = '{{SeededIdOf(position)}}'
