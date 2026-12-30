@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 10 | 1 | 38 |
-| S4 cosmetic | 10 | 1 | 10 |
+| S3 minor | 10 | 0 | 39 |
+| S4 cosmetic | 11 | 0 | 11 |
 
 ## Lifecycle
 
@@ -41,10 +41,9 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | FIXED | none (BUG-051's page) | DEC-078, DEC-106 | 2026-12-30, web, main 2b344ef0 on a stack of its own (tester, verifying BUG-051) | `fix/bug-081-who-can-join` | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | |
+| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | NEW | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | | | |
 | BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | NEW | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | | | |
 | BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | NEW | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | | | |
-| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | FIXED | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | `fix/bug-077-ids-in-logs` | `UnitTests/LogRedactorTests` (BUG-077) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -68,6 +67,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | none (BUG-051's page) | `fix/bug-081-who-can-join` (merged) | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | 2026-12-30 (tester, main 689accbf on a stack of its own: 15 searches in the form, each closed kind named with its reason and who can join instead; "clinic" offers vets and opticians and says why doctors' clinics are closed; the link opens "Who can join" and the form keeps what was typed) |
+| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | ST-082 | `fix/bug-077-ids-in-logs` (merged) | `UnitTests/LogRedactorTests` (BUG-077) | 2026-12-30 (tester, main 689accbf on a stack of its own: the worker failed 60 deliveries whose event ids hold ten digits like a mobile number, the report's own among them: all 60 whole in the job, its attempt and its dead letter, and in the log; the API's log of the journeys masks 51 numbers and shows none) |
 | BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-30 (tester, main 2b344ef0 on a stack of its own: "For businesses" opens the page from seven kinds of page, without scripts too, at 320, 412 and 1280 px; a new owner went from it through the sign-in to a claim sent in, with one document and one photo; an owner still gets their business; "Claim it" leads there; its promises hold, but for BUG-081. English only, as offered) |
 | BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | ST-010, ST-081 | `fix/bug-080-sign-out` (merged) | `IntegrationTests/SessionRaceTests` | 2026-12-30 (tester, API and web of main 9e23e5df on a stack of its own, and the same checks on f8c08d35, before the fix: one device, all devices and another device signed out as it renewed are out, where each stayed in before; in 60 races with nothing held none stayed in, before all 60; two browsers, 10 times of 10; the other devices stay; a deletion beside a renewal goes through, before it deadlocked) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
@@ -146,9 +147,20 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-082: Android sign-in: the code's error stays after the code is typed
+
+Severity: S4        Status: NEW        Story: ST-014
+
+- **IDs violated:** NFR-11. BUG-068 was the same at the number and the Terms; its fix left the code's box out.
+- **Steps:** 1. Ask for a code. 2. Press "Verify and sign in" with the box empty. 3. Type the six digits.
+- **Expected:** The error goes when six digits are typed.
+- **Actual:** "Enter the 6-digit code." stays, in red, until the button is pressed again. The code is accepted then.
+- **For the fix:** `code_step.dart` doesn't tell the flow of a change, as `phone_step.dart` does with `changeMobile`.
+- **Found:** 2026-12-30, Android 17 emulator, main 689accbf
+
 ### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
 
-Severity: S4        Status: FIXED        Story: none (BUG-051's page)
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: none (BUG-051's page)
 
 - **IDs violated:** DEC-078 (which kinds are closed for the pilot), DEC-106 (the page's words are true of what is built)
 - **Role / language / client:** guest / en / web
@@ -206,7 +218,7 @@ Severity: S3        Status: NEW        Story: ST-050, ST-052
 
 ### BUG-077: The phone mask breaks random ids
 
-Severity: S3        Status: FIXED        Story: ST-082
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-082
 
 - **IDs violated:** ARC-09.1: its mask is for phones. Who looks for a failed job's event finds a broken id
 - **Steps:** Run `OutboxDispatcherTests.A_delivery_for_an_event_no_longer_stored_fails_and_is_retried` until its random id has ten digits in a
@@ -313,6 +325,8 @@ Severity: S3        Status: NEW        Story: ST-013
   makes the window longer: not measured. The renewal's code is older than BUG-063's fix, which didn't touch it.
 - **For the fix:** `keepalive` on the renewal, so its answer is taken when the page has gone, or a few seconds in which the API takes the
   token just used. The second loosens a protection: security-privacy decides.
+- **Seen again:** 2026-12-30, main 689accbf, three times in the tester's scripts: signed out on going to another page the moment the
+  sign-in ended, as the first page was renewing. 0 of 4 when tried on purpose with other people; 0 of 2 after a wait of 3 s.
 - **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-069: Android: to a screen reader the sign-in number box covers the whole form

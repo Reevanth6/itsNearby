@@ -1740,6 +1740,8 @@ Remove a story's section once its items are done.
   - **image_picker uses Android's photo picker only from Android 16 on** (its CHANGELOG, 0.8.13+22); below, the
     gallery is `ACTION_GET_CONTENT`, which may keep a photo's location. Only a storefront photo keeps it (its
     geotag is evidence); every other type is stripped on the phone, so this costs no privacy.
+    The picker of Android 17 takes the location out itself: a storefront photo from the gallery comes as `NO_GPS`
+    (seen 2026-12-30), so staff can't expect a distance from it.
   - **The upload store's origin is a build setting:** `--dart-define=EVIDENCE_UPLOAD_ORIGIN`, default
     `http://localhost:9000` (the compose MinIO). On the emulator run `adb reverse tcp:9000 tcp:9000`: the URL is
     signed for `localhost`, so 10.0.2.2 won't do. A release build refuses to start without an https origin.
