@@ -23,6 +23,11 @@ import {
   kannadaOfferErrors,
   type OfferErrorsCopyKey,
 } from "@/lib/copy-offer-errors";
+import {
+  englishOwnerKinds,
+  kannadaOwnerKinds,
+  type OwnerKindsCopyKey,
+} from "@/lib/copy-owner-kinds";
 import { englishRental, kannadaRental, type RentalCopyKey } from "@/lib/copy-rental";
 import { englishShopReports, kannadaShopReports, type ShopReportsCopyKey } from "@/lib/copy-report";
 import { englishStandee, kannadaStandee, type StandeeCopyKey } from "@/lib/copy-standee";
@@ -93,8 +98,7 @@ export const englishProvider = {
   "wp.overview.attention.locationWaiting": "{branch}: waiting for our team to check the location",
   "wp.overview.attention.noHours": "{branch}: add opening hours",
   "wp.overview.attention.confirmLocation":
-    "{branch}: confirm your shop location. Tap once when you're at the shop, " +
-    "so distances are exact",
+    "{branch}: confirm its location. Tap once when you're there, so distances are exact",
   "wp.overview.attention.statusExpired":
     "{branch}: Not recently confirmed (last: {status}, {time})",
   "wp.today.allOffers": "See all products and services",
@@ -174,6 +178,7 @@ export type ProviderCopyKey =
   | OfferCopyKey
   | OfferEditCopyKey
   | OfferErrorsCopyKey
+  | OwnerKindsCopyKey
   | RentalCopyKey
   | ShopReportsCopyKey
   | StayFormCopyKey
@@ -243,8 +248,7 @@ export const kannadaProvider: Record<keyof typeof englishProvider, string> = {
   "wp.overview.attention.noHours": "{branch}: ತೆರೆಯುವ ಸಮಯ ಸೇರಿಸಿ",
   // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
   "wp.overview.attention.confirmLocation":
-    "{branch}: confirm your shop location. Tap once when you're at the shop, " +
-    "so distances are exact",
+    englishProvider["wp.overview.attention.confirmLocation"],
   "wp.overview.attention.statusExpired":
     "{branch}: ಇತ್ತೀಚೆಗೆ ದೃಢೀಕರಿಸಿಲ್ಲ " + "(ಕೊನೆಯದು: {status}, {time})",
   "wp.today.allOffers": "ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಸೇವೆಗಳನ್ನು ನೋಡಿ",
@@ -325,6 +329,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...englishOffer,
     ...englishOfferEdit,
     ...englishOfferErrors,
+    ...englishOwnerKinds,
     ...englishRental,
     ...englishShopReports,
     ...englishStayForm,
@@ -342,6 +347,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
     ...kannadaOffer,
     ...kannadaOfferEdit,
     ...kannadaOfferErrors,
+    ...kannadaOwnerKinds,
     ...kannadaRental,
     ...kannadaShopReports,
     ...kannadaStayForm,

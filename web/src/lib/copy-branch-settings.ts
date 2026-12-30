@@ -60,7 +60,7 @@ export const englishBranchSettings = {
   "wp.publish.check.branch_not_publishable":
     "Our team has suspended this branch. Contact support to ask why.",
   "wp.publish.check.public_phone_missing": "Add a phone number customers can call.",
-  "wp.publish.check.public_location_missing": "Set your shop's location.",
+  "wp.publish.check.public_location_missing": "Set this branch's location.",
   "wp.publish.check.service_area_missing": "Set the areas you serve.",
   "wp.publish.check.location_under_review": "Your location is waiting for a check by our team.",
   "wp.publish.check.other": "Something else needs fixing. Reload the page to see what.",

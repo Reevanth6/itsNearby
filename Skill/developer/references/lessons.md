@@ -1558,7 +1558,8 @@ developer got wrong, and the check that would have caught it.
   exist, and the test data had been renamed with it)*
 - **A planted value that must never appear is one that chance can't write.** Check: match it as a whole value, or plant
   a word; then scan a moment and an id that hold its digits. *(browser suite of ST-097 slice 3, 2026-12-24: "4321" was
-  found inside the page's time in milliseconds)*
+  found inside the page's time in milliseconds; again on BUG-054, 2026-12-30: "4321" was in the hash that names a script,
+  so the owner's catalog plants six digits now, and `self-check.sh` lists a shorter one)*
 - **A shorter label keeps its meaning for a screen reader.** Check: for each word taken off a link or a button, the
   accessible name still says where it leads or what it does. *(architect hook on ST-097 slice 3, 37519a50: "Sign in for
   directions" became "Directions" and led to sign-in unsaid)*
@@ -2057,3 +2058,6 @@ developer got wrong, and the check that would have caught it.
   out by its status, make the step that did the work set the mark instead. The same change takes what was left behind before it, in its
   migration, with a test. *(architect hook on BUG-078, 2026-12-30: the sweep passed over every FAILED file, and nothing went back to the
   files deleted earlier)*
+- **Count again after a merge.** A total that two branches both changed can merge without a conflict and be wrong: each wrote the same new
+  number, for a different row. Machine check: `self-check.sh` compares the summary of `bugs.md` with its rows; run it after merging main
+  too. *(BUG-054, 2026-12-30: both sides said "3 open, 3 fixed", and the rows said 2 and 4)*

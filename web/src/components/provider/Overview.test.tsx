@@ -174,7 +174,7 @@ describe("Overview", () => {
     await renderOverview();
     expect(screen.getByRole("heading", { name: "Needs your attention (2)" })).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /^Jayanagar: confirm your shop location\./ }),
+      screen.getByRole("link", { name: /^Jayanagar: confirm its location\./ }),
     ).toHaveAttribute("href", "/provider/b/business-1/branches/branch-1#branch-location");
   });
 

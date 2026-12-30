@@ -3,6 +3,7 @@ import {
   kindOf,
   priceFieldsOf,
   takesBatches,
+  takesBrand,
   takesStock,
   type BatchDraft,
   type OfferDraft,
@@ -34,6 +35,8 @@ export function createBodyOf(
   isPublish: boolean,
 ): Body {
   const kind = kindOf(category, draft);
+  // Typed as a product's, then the kind changed: the form no longer draws them.
+  const hasBrand = takesBrand(category, kind);
   const body: Record<string, unknown> = {
     branchId,
     newItem: {
@@ -41,8 +44,8 @@ export function createBodyOf(
       kind,
       name: draft.name.trim(),
       nameKn: textOrNull(draft.nameKn),
-      brand: textOrNull(draft.brand),
-      model: textOrNull(draft.model),
+      brand: hasBrand ? textOrNull(draft.brand) : null,
+      model: hasBrand ? textOrNull(draft.model) : null,
       attributes: attributesOf(draft, category.attributes, true),
     },
     description: textOrNull(draft.description),

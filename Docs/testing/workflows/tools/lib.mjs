@@ -101,16 +101,22 @@ async function toWebp(png, quality) {
 
 // A long page is photographed in a window as tall as the page (up to `maxScreens` windows), not stitched:
 // stitching draws a bar that sticks to the bottom of the window across the middle of the picture.
+// A card that loads late makes the page longer after it was measured, so it is measured again in the tall window.
 async function capture(page, file, size, { viewportOnly, maxScreens }, quality) {
   const options = { type: "png", animations: "disabled" };
-  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  const measure = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const pageHeight = await measure();
   let png;
   if (viewportOnly || pageHeight <= size.height + 4) {
     png = await page.screenshot(options);
   } else {
-    const height = Math.min(pageHeight, Math.round(size.height * maxScreens));
-    await page.setViewportSize({ width: size.width, height });
-    await page.waitForTimeout(200);
+    const limit = Math.round(size.height * maxScreens);
+    let height = 0;
+    for (let needed = Math.min(pageHeight, limit); needed > height; needed = Math.min(await measure(), limit)) {
+      height = needed;
+      await page.setViewportSize({ width: size.width, height });
+      await page.waitForTimeout(200);
+    }
     png = await page.screenshot(options);
     await page.setViewportSize(size);
   }

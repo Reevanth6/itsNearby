@@ -120,13 +120,13 @@ const FORMS: Form[] = [
     send: "Add branch",
     says: [
       "Use 2 to 120 characters.",
-      "Enter the shop number, building and street.",
+      "Enter the shop or door number, building and street.",
       "Type your area, then choose it from the list.",
       "Enter a Bengaluru pincode (560xxx or 562xxx).",
     ],
     correct: async (form) => {
       await form.getByLabel("Branch name", { exact: true }).fill("Jayanagar");
-      await form.getByLabel("Shop number, building and street").fill("14, 2nd Cross");
+      await form.getByLabel("Shop or door number, building and street").fill("14, 2nd Cross");
       await form.getByRole("searchbox", { name: "Search for an area" }).fill("j nagar");
       await form.getByRole("button", { name: "J P Nagar" }).click();
       await form.getByLabel("Pincode").fill("560047");

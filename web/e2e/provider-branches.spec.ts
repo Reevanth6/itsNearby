@@ -141,13 +141,13 @@ test("AC-c2: an owner adds a shop from the phone's GPS, asked for only on the ta
   await page.goto(`/provider/b/${BUSINESS_ID}/branches/new`);
 
   await page.getByLabel("Branch name", { exact: true }).fill("Jayanagar 4th Block");
-  await page.getByLabel("Shop number, building and street").fill("12, 11th Main Road");
+  await page.getByLabel("Shop or door number, building and street").fill("12, 11th Main Road");
   await page.getByLabel("Pincode").fill("560011");
   await page.getByRole("searchbox", { name: "Search for an area" }).fill("Jaya");
   await page.getByRole("button", { name: /^Jayanagar/ }).click();
   await expect(page.getByText("Locality: Jayanagar")).toBeVisible();
 
-  await page.getByRole("button", { name: "I'm at my shop now – use my location" }).click();
+  await page.getByRole("button", { name: "I'm at this branch now – use my location" }).click();
   await expect(page.getByText("Accurate to about 12 m")).toBeVisible();
   await page.getByRole("button", { name: "Add branch" }).click();
 

@@ -60,7 +60,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 ### Step 5
 
 - **Do:** Press "Add branch".
-- **See:** Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at my shop now – use my location".
+- **See:** Branch name; how customers reach you (shop, service at the customer's place, both); address; area; pincode; "I'm at this branch now – use my location".
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-10-branch-form`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
@@ -99,7 +99,7 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 
 ### Step 9
 
-- **Do:** Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at my shop now – use my location".
+- **Do:** Press "Jayanagar 4th Block", type pincode `560011`, press "I'm at this branch now – use my location".
 - **See:** "Locality: Jayanagar 4th Block" and "Accurate to about 12 m". No message is left.
 - **Address:** `/provider/b/{id}/branches/new` · **As:** ravi · **Picture:** `w04-14-branch-located`
 

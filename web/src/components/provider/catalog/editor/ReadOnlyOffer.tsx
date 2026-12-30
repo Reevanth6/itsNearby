@@ -1,9 +1,11 @@
 "use client";
 
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import {
   attributeEntries,
   batchEntries,
+  brandEntries,
   descriptionEntries,
   moreEntries,
   nameEntries,
@@ -14,14 +16,15 @@ import {
 } from "./EditParts";
 import { canConfirmOf, StampLine, type StampContext } from "./EditStamps";
 import { Group } from "./fields";
-import { SERVICE, kindOf } from "./offer-draft";
+import { SERVICE } from "./offer-draft";
+import { drawsBrand } from "./offer-edit";
 
 // The offer drawn as text (ST-053 slice e3a; design §43.11 item 3; E3-UX5, S-105): each group's
 // legend, its stamp, and a list of label and value; no input and no Save. "Still correct" follows
 // the list's rules (`cardActionsOf`): a closed category still confirms, a SUSPENDED offer doesn't.
 
 export function ReadOnlyOffer(props: StampContext) {
-  const { locale, model } = props;
+  const { locale, model, words } = props;
   const { offer, held, category } = model.base;
   const isService = offer.kind === SERVICE;
   const list = (entries: readonly Entry[]) => <ValueList locale={locale} entries={entries} />;
@@ -52,7 +55,7 @@ export function ReadOnlyOffer(props: StampContext) {
         </Group>
       )}
       {isService && (
-        <Group legend={tp(locale, "wp.catalog.details")}>
+        <Group legend={tpAs(locale, words, "wp.catalog.details")}>
           {stamp !== null && (
             <StampLine
               {...props}
@@ -77,23 +80,24 @@ export function ReadOnlyOffer(props: StampContext) {
       {!isService && details.length > 0 && (
         <Group legend={tp(locale, "wp.offer.attrs.legend")}>{list(details)}</Group>
       )}
-      <Group legend={tp(locale, "wp.offer.more.legend")}>{list(moreEntries(held, locale))}</Group>
+      <Group legend={tp(locale, "wp.offer.more.legend")}>
+        {list(moreEntries(held, words, locale))}
+      </Group>
     </>
   );
 }
 
-/** What makes it this product, as text: the brand, the model and the identity details. */
-function IdentityText(props: StampContext) {
-  const { locale, model } = props;
-  const isService = kindOf(model.base.category, model.draft) === SERVICE;
+/** What makes it this product, as text, where the form would draw it (DEC-112). */
+function IdentityText({ locale, model, words }: StampContext) {
+  const { held, category } = model.base;
+  const entries = [
+    ...(drawsBrand(model.base, held) ? brandEntries(held, locale) : []),
+    ...attributeEntries(held, category, locale, true),
+  ];
+  if (entries.length === 0) return null;
   return (
-    <Group
-      legend={tp(locale, isService ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity")}
-    >
-      <ValueList
-        locale={locale}
-        entries={attributeEntries(model.base.held, model.base.category, locale, true)}
-      />
+    <Group legend={tpAs(locale, words, "wp.offer.attrs.identity")}>
+      <ValueList locale={locale} entries={entries} />
     </Group>
   );
 }

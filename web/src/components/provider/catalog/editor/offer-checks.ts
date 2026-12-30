@@ -5,6 +5,7 @@ import {
   kindOf,
   priceFieldsOf,
   takesBatches,
+  takesBrand,
   takesStock,
   type BatchDraft,
   type OfferDraft,
@@ -31,6 +32,8 @@ export type CheckContext = {
   category: OfferCategory;
   /** "Save and publish": stock is needed then (`PublishChecks`, `stock_missing`). */
   isPublish: boolean;
+  /** On edit: a brand saved before is drawn and checked, whatever the category takes. */
+  isEdit?: boolean;
   /** "yyyy-mm-dd" in Asia/Kolkata: the first and last day "valid until" may take (D-E2-8). */
   firstDay: string;
   lastDay: string;
@@ -54,7 +57,7 @@ export function checkDraft(draft: OfferDraft, context: CheckContext): Problem[] 
   const kind = kindOf(category, draft);
   if (kind === null) return [{ field: "newItem.kind", code: "required" }];
   return [
-    ...textProblems(draft),
+    ...textProblems(draft, context.isEdit === true || takesBrand(category, kind)),
     ...priceProblems(draft, kind),
     ...(takesStock(category, kind) ? stockProblems(draft, context.isPublish) : []),
     ...(takesBatches(category, kind) ? draft.batches.flatMap(batchProblems) : []),
@@ -64,9 +67,11 @@ export function checkDraft(draft: OfferDraft, context: CheckContext): Problem[] 
   ];
 }
 
-function textProblems(draft: OfferDraft): Problem[] {
-  const fields = ["name", "nameKn", "brand", "model", "description", "descriptionKn"] as const;
-  return fields.flatMap((key) => {
+function textProblems(draft: OfferDraft, hasBrand: boolean): Problem[] {
+  const names = ["name", "nameKn"] as const;
+  const brand = hasBrand ? (["brand", "model"] as const) : [];
+  const descriptions = ["description", "descriptionKn"] as const;
+  return [...names, ...brand, ...descriptions].flatMap((key) => {
     const code = textCodeOf(draft[key], TEXT_RULES[key]);
     return code === null ? [] : [{ field: TEXT_RULES[key].field, code }];
   });

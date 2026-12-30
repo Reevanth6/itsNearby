@@ -20,10 +20,10 @@ await part(1, imran, async () => {
   await imran.waitForTimeout(800);
   await shot(imran, "w09-02-suspended-branch", "The branch's page while suspended", { maxScreens: 5 });
   await note(imran, "w09-suspended-branch");
-  await imran.getByRole("link", { name: "Products and services" }).click();
-  await imran.getByRole("heading", { name: /Products and services/ }).waitFor();
+  await imran.getByRole("link", { name: "Items for rent" }).click();
+  await imran.getByRole("heading", { name: /Items for rent/ }).waitFor();
   await imran.waitForTimeout(800);
-  await shot(imran, "w09-03-suspended-catalog", "Products and services while suspended", { maxScreens: 3 });
+  await shot(imran, "w09-03-suspended-catalog", "The items for rent while suspended", { maxScreens: 3 });
 });
 
 const guest = await open("guest", { fresh: true });

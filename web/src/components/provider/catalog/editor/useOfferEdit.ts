@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { tpAs } from "@/lib/business-kind";
+import type { ProviderCopyKey } from "@/lib/copy-provider";
 import {
   readOfferCategory,
   type OfferCategory,
@@ -38,7 +39,7 @@ import {
 } from "./edit-model";
 import { NO_SUMMARY, type Summary } from "./editor-answers";
 import { validityWindowAt } from "./offer-dates";
-import type { OfferDraft } from "./offer-draft";
+import { wordsFor, type OfferDraft } from "./offer-draft";
 import {
   baseOf,
   changedGroupsOf,
@@ -101,8 +102,11 @@ export function useOfferEdit(options: EditOptions) {
     setNotice(next);
     setShownAt((count) => count + 1);
   };
-  const say = (key: ProviderCopyKey, values: Record<string, string> = {}) =>
-    setSaid((now) => ({ words: tp(locale, key, values), count: now.count + 1 }));
+  /** In the words of what the form is about (DEC-112). */
+  const say = (key: ProviderCopyKey, values?: Record<string, string>) => {
+    const words = tpAs(locale, wordsFor(held().base.category, held().draft), key, values);
+    setSaid((now) => ({ words, count: now.count + 1 }));
+  };
   /** S-102: the route's offer, of its branch and business. */
   const isRouteOffer = (offer: ProviderOffer) =>
     offer.id === offerId &&
@@ -336,24 +340,22 @@ export function useOfferEdit(options: EditOptions) {
     // E3-UX-B4: why it was refused, and never "reload", which would lose what was typed.
     if (refusal.kind === "summary") {
       const key = refusal.summary.refusals[0]?.key;
-      return say(
-        key === undefined || key === FALLBACK_REFUSAL.key ? "wp.catalog.couldntSave" : key,
-      );
+      const isNamed = key !== undefined && key !== FALLBACK_REFUSAL.key;
+      return say(isNamed ? key : "wp.catalog.couldntSave");
     }
     return afterRefusal(outcome, { kind: "confirm", how: "conflict" });
   };
 
-  const current = model;
   const shown = shownProblemsOf(
     refused,
-    current,
+    model,
     validity,
     notice.kind === "summary" ? notice.summary : NO_SUMMARY,
   );
   return {
     read,
-    offer: current?.base.offer ?? first.current,
-    model: current,
+    offer: model?.base.offer ?? first.current,
+    model,
     categoryRead,
     notice,
     shownAt,
@@ -369,7 +371,7 @@ export function useOfferEdit(options: EditOptions) {
     savedTaken,
     /** What this visit has confirmed so far: a renew's step 2 (D-E3-10). */
     confirmedParts: confirmed.current,
-    isDirty: current !== null && isTouched(current.base, current.draft),
+    isDirty: model !== null && isTouched(model.base, model.draft),
     update: (change: Partial<OfferDraft>) => {
       const now = held();
       setModel({ ...now, draft: { ...now.draft, ...change } });

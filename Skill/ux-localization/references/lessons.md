@@ -12,3 +12,7 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   widened-search note were noted as wrong and are as written; they went into the review as advice, not as bugs)*
 - **An example in a sentence is as true as a rule.** Check: for each "such as", look each example up in the data it comes from, by the word a
   person would search, and read what else has that word. *(BUG-081, 2026-12-30: "clinics can't join yet", while eye clinics and vets could)*
+- **A sentence for owners is true of every kind of business, or each kind has its own.** Check: read it as a shop, a plumber who visits homes, a
+  scooter rental and a PG that hides its address. Where "shop", "product", "stock", "SKU", "come" or "counter" is wrong for one of them, give that
+  kind its own ending in `web/src/lib/copy-owner-kinds.ts` (DEC-112). *(BUG-054, 2026-12-27: the pages were written for a shop, and each kind that
+  opened later got its own words only in its own form)*

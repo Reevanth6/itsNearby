@@ -1,3 +1,4 @@
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { PriceInput } from "@/lib/offer-price";
@@ -67,14 +68,19 @@ function endedText(locale: Locale, validUntil: string | null): string {
 }
 
 /** A code's words; one this page doesn't know is shown as sent, never dropped. */
-export function codeWords(locale: Locale, key: string, code: string): string {
-  return isProviderCopyKey(key) ? tp(locale, key) : code;
+export function codeWords(
+  locale: Locale,
+  key: string,
+  code: string,
+  kind: BusinessKind = "general",
+): string {
+  return isProviderCopyKey(key) ? tpAs(locale, kind, key) : code;
 }
 
 /** A publish check's words; one this page doesn't know still says something needs fixing. */
-export function checkWords(locale: Locale, code: string): string {
+export function checkWords(locale: Locale, code: string, kind: BusinessKind): string {
   const key = `wp.catalog.check.${code}`;
-  return tp(locale, isProviderCopyKey(key) ? key : "wp.catalog.check.other");
+  return tpAs(locale, kind, isProviderCopyKey(key) ? key : "wp.catalog.check.other");
 }
 
 export function statusWords(locale: Locale, status: string): string {

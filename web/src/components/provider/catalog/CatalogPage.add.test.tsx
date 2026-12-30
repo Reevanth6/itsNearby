@@ -306,6 +306,7 @@ describe("Change price and Renew", () => {
       status: "found",
       name: "Pets",
       takesOffers: false,
+      kind: "general",
     });
     api.readOffers.mockResolvedValue(aPage([ended()]));
     await renderList(anOwner());

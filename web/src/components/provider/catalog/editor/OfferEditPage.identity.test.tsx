@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OfferCategoryRead } from "@/lib/offer-category";
 import type { OfferOutcome, ProviderOffer, Written } from "@/lib/offers-api";
@@ -137,8 +137,24 @@ describe("what makes it this product (D-E3-3, E3-UX6)", () => {
     expect(screen.getByLabelText(BRAND)).toHaveAccessibleDescription(expect.stringContaining("60"));
   });
 
+  it("DEC-112: a service's saved brand is drawn, in a service's words, and can go", async () => {
+    const yoga = aService({ id: "offer-1", categoryId: "category-yoga", brand: "Prana" });
+    offers.readOffer.mockResolvedValue(read(yoga));
+    detail.readOfferCategory.mockResolvedValue({ status: "found", value: aServiceCategory() });
+    offers.updateOffer.mockResolvedValue(wrote({ ...yoga, brand: null, version: 6 }));
+    await renderEdit(anOwner());
+    expect(screen.getByRole("group", { name: "What makes it this service" })).toBeVisible();
+    expect(
+      screen.getByText(/^The brand, model and these details decide which service it is\./),
+    ).toBeVisible();
+    await type(BRAND, "");
+    expect(screen.getByLabelText(BRAND)).toHaveValue("");
+    await press("Save changes");
+    expect(sentBody(offers.updateOffer.mock.calls[0]!)).toMatchObject({ newItem: { brand: null } });
+  });
+
   it("D-E3-11: a service's identity change confirms its details", async () => {
-    const yoga = aService({ id: "offer-1", categoryId: "category-yoga", brand: null });
+    const yoga = aService({ id: "offer-1", categoryId: "category-yoga", brand: "Prana" });
     offers.readOffer.mockResolvedValue(read(yoga));
     detail.readOfferCategory.mockResolvedValue({ status: "found", value: aServiceCategory() });
     offers.updateOffer.mockResolvedValue(wrote({ ...yoga, brand: "Shanti", version: 6 }));
@@ -176,7 +192,7 @@ describe("what makes it this product (D-E3-3, E3-UX6)", () => {
   });
 
   it("E3b-UX-m2: a service's 412 names its identity as its legend does", async () => {
-    const yoga = aService({ id: "offer-1", categoryId: "category-yoga", brand: null });
+    const yoga = aService({ id: "offer-1", categoryId: "category-yoga", brand: "Isha" });
     offers.readOffer.mockResolvedValue(read(yoga));
     detail.readOfferCategory.mockResolvedValue({ status: "found", value: aServiceCategory() });
     offers.updateOffer.mockResolvedValueOnce({ status: "conflict" });
@@ -199,10 +215,17 @@ describe("what makes it this product (D-E3-3, E3-UX6)", () => {
 
   it("a suspended service shows what makes it this service, as text", async () => {
     const yoga = aService({ id: "offer-1", categoryId: "category-yoga", status: "SUSPENDED" });
-    offers.readOffer.mockResolvedValue(read(yoga));
+    offers.readOffer.mockResolvedValue(read({ ...yoga, brand: "Prana" }));
     detail.readOfferCategory.mockResolvedValue({ status: "found", value: aServiceCategory() });
     await renderEdit(anOwner());
-    expect(screen.getByRole("group", { name: "What makes it this service" })).toBeVisible();
+    const identity = () => screen.queryByRole("group", { name: "What makes it this service" });
+    expect(within(identity()!).getByText("Prana")).toBeVisible();
     expect(screen.queryByLabelText(BRAND)).toBeNull();
+    cleanup();
+    // With no brand and no such detail there is nothing to say (DEC-112).
+    offers.readOffer.mockResolvedValue(read(yoga));
+    await renderEdit(anOwner());
+    expect(screen.getByRole("group", { name: "Service details" })).toBeVisible();
+    expect(identity()).toBeNull();
   });
 });

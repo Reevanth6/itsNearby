@@ -87,7 +87,7 @@ beforeEach(() => {
   taxonomy.getClusters.mockReset().mockResolvedValue({ status: "found", value: [] });
   facts.readCategoryFacts
     .mockReset()
-    .mockResolvedValue({ status: "found", name: "Fans", takesOffers: true });
+    .mockResolvedValue({ status: "found", name: "Fans", takesOffers: true, kind: "general" });
   detail.readOfferCategory.mockReset().mockResolvedValue({ status: "found", value: fansCategory });
   offers.createOffer.mockReset().mockResolvedValue(savedOffer());
 });
@@ -104,7 +104,7 @@ const NAMES: Record<string, string> = { "category-1": "Fans", "category-2": "Yog
 async function renderWith(categories: OfferCategory[], branch = aBranch()) {
   provider.readBusinessBranches.mockResolvedValue({ status: "found", value: [branch] });
   facts.readCategoryFacts.mockImplementation((id) =>
-    Promise.resolve({ status: "found", name: NAMES[id] ?? id, takesOffers: true }),
+    Promise.resolve({ status: "found", name: NAMES[id] ?? id, takesOffers: true, kind: "general" }),
   );
   detail.readOfferCategory.mockImplementation((id) => {
     const found = categories.find((category) => category.id === id);

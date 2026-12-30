@@ -11,6 +11,7 @@ import {
 } from "./offer-body";
 import {
   kindOf,
+  takesBrand,
   withCategory,
   type BatchDraft,
   type ClearedPart,
@@ -127,8 +128,8 @@ export function baseOf(offer: ProviderOffer, category: OfferCategory): EditBase 
     offer,
     category,
     held,
-    // ST-114: a room saved with a brand keeps it until its owner changes it: to clear it here would
-    // change which item this is on the next save, whatever was edited.
+    // ST-114, DEC-112: a room or a service saved with a brand keeps it until its owner changes it:
+    // to clear it here would change which item this is on the next save, whatever was edited.
     shown: { ...change.draft, brand: held.brand, model: held.model },
     cleared: change.cleared.filter((part) => part !== "brand"),
     dropped,
@@ -250,6 +251,18 @@ export function changedGroupsOf(base: EditBase, draft: OfferDraft): EditGroup[] 
     (group) =>
       (group === "details" && base.isDetailsForced) ||
       !isSameGroup(group, draft, base.held, base.category),
+  );
+}
+
+/**
+ * Whether the brand and model are drawn: where the category takes them, or one is saved or typed.
+ * A room or a service saved with one before can still be corrected (DEC-112).
+ */
+export function drawsBrand(base: Pick<EditBase, "category" | "held">, draft: OfferDraft): boolean {
+  const { category, held } = base;
+  return (
+    takesBrand(category, kindOf(category, draft)) ||
+    [held, draft].some(({ brand, model }) => brand !== "" || model !== "")
   );
 }
 

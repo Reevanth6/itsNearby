@@ -17,8 +17,10 @@ import {
   type ProviderBranch,
   type ShopLocationInput,
 } from "@/lib/branches-api";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import { randomId } from "@/lib/random-id";
+import { useBusinessWords } from "../business-words";
 import { branchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { usePageTitle } from "../ProviderParts";
@@ -41,7 +43,6 @@ import {
 import { BranchRefusalLine } from "./BranchRefusalLine";
 import { NameFields } from "./NameFields";
 import { ShopLocation } from "./ShopLocation";
-import { useIsStay } from "./use-is-stay";
 import { useBranchWrites } from "./useBranchWrites";
 
 // "Add branch" (ST-053 slice c1; design §33.2; AC-c1): an owner's new draft branch, with its
@@ -73,17 +74,15 @@ export function AddBranch() {
       {isSuspended(business) ? (
         <p>{tp(locale, "wp.suspended.readOnly")}</p>
       ) : (
-        <NewBranchForm businessId={business.id} primaryCategoryId={business.primaryCategoryId} />
+        <NewBranchForm businessId={business.id} />
       )}
     </>
   );
 }
 
-type NewBranchProps = { businessId: string; primaryCategoryId: string };
-
-function NewBranchForm({ businessId, primaryCategoryId }: NewBranchProps) {
+function NewBranchForm({ businessId }: { businessId: string }) {
   const { locale } = useProviderLocale();
-  const isStayBusiness = useIsStay(primaryCategoryId);
+  const { isStay: isStayBusiness } = useBusinessWords();
   const router = useRouter();
   const writes = useBranchWrites();
   const [names, setNames] = useState<NameValues>({ name: "", nameKn: "" });
@@ -274,7 +273,7 @@ function TypeChoice(props: {
           )}
         </label>
       ))}
-      <p>{tp(locale, "wp.branch.typeFixed")}</p>
+      <p>{tpAs(locale, isStay ? "stay" : "general", "wp.branch.typeFixed")}</p>
     </fieldset>
   );
 }

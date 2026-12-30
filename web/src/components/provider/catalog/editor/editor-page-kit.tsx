@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { OfferCategory } from "@/lib/offer-category";
 import type { OfferOutcome, Written } from "@/lib/offers-api";
 import type { ProviderBusiness } from "@/lib/provider-api";
+import type { BusinessWords } from "../../business-words";
 import { useProviderLocale, type ProviderLocaleState } from "../../ProviderLocale";
 import { anOffer } from "../catalog-fixtures";
 import { frame } from "../catalog-test-kit";
@@ -24,10 +25,14 @@ function Probe() {
   return null;
 }
 
-/** The route as the app renders it, inside the shell's notice store for "user-1". */
+/**
+ * The route as the app renders it, inside the shell's notice store for "user-1"; `words` are the
+ * business's, as the shell read them.
+ */
 export async function renderNew(
   business: ProviderBusiness,
   before?: (store: OfferNoticeStore) => void,
+  words?: BusinessWords,
 ) {
   const { default: Route } =
     await import("@/app/(console)/provider/b/[businessId]/branches/[branchId]/catalog/new/page");
@@ -46,6 +51,7 @@ export async function renderNew(
           {before !== undefined && <Seeded />}
           <Route />
         </OfferNoticeProvider>,
+        words,
       ),
     ),
   );

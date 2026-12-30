@@ -42,7 +42,12 @@ const COPY_ONLY = [
 const CONFIRM_ONLY = ["not_a_rental"];
 const ELSEWHERE = [...COPY_ONLY, ...CONFIRM_ONLY];
 const fallback = tp("en", "wp.offer.err.fallback");
-const english = { category: aCategory(), locale: "en" as const, lastDayText: "20 Dec 2027" };
+const english = {
+  category: aCategory(),
+  words: "general" as const,
+  locale: "en" as const,
+  lastDayText: "20 Dec 2027",
+};
 
 describe("the API's codes", () => {
   it("are read from the C# sources", () => {

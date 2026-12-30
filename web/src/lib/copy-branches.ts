@@ -40,7 +40,7 @@ export const englishBranches = {
   "wp.branch.privateAddress": "Private – never shown to customers",
   "wp.branch.privateHint":
     "We use it only to check where you work. Customers see the areas you serve, not this address.",
-  "wp.branch.line1": "Shop number, building and street",
+  "wp.branch.line1": "Shop or door number, building and street",
   "wp.branch.privateLine1": "House or flat number, building and street",
   "wp.branch.line2": "Floor, block or more (optional)",
   "wp.branch.landmark": "Landmark (optional)",
@@ -48,34 +48,35 @@ export const englishBranches = {
   "wp.branch.locality": "Locality: {locality}",
   "wp.branch.changeLocality": "Change locality",
   "wp.branch.chooseLocality": "Type your area, then choose it from the list.",
-  "wp.branch.error.line1": "Enter the shop number, building and street.",
+  "wp.branch.error.line1": "Enter the shop or door number, building and street.",
   "wp.branch.error.privateLine1": "Enter the house or flat number, building and street.",
   "wp.branch.current": "Saved location: {address}",
   "wp.branch.noLocation": "No location saved yet.",
   "wp.branch.approximate":
     "Found from the address, so customers see distances as approximate (~). Confirm it by GPS " +
-    "when you're at the shop.",
-  "wp.branch.gps": "I'm at my shop now – use my location",
-  "wp.branch.gpsHint": "Use this only when you're at your shop.",
+    "when you're at the branch.",
+  "wp.branch.gps": "I'm at this branch now – use my location",
+  "wp.branch.gpsHint": "Use this only when you're there.",
   "wp.branch.gpsWaiting": "Finding your location…",
   "wp.branch.gpsAccuracy": "Accurate to about {m} m",
-  "wp.branch.gpsTooFar": "Move closer to your shop entrance and try again.",
+  "wp.branch.gpsTooFar": "Move closer to the entrance and try again.",
   "wp.branch.gpsBlocked": "Location is blocked in your browser. Use your address instead.",
   "wp.branch.gpsFailed": "We couldn't find your location. Try again, or use your address instead.",
   "wp.branch.useAddress": "Use my address instead",
   "wp.branch.lookUp": "Find this address",
   "wp.branch.lookingUp": "Finding the address…",
   "wp.branch.lookupsLeft": "{count} address checks left today",
-  "wp.branch.confirmTitle": "Confirm your shop location",
+  "wp.branch.confirmTitle": "Confirm this branch's location",
   "wp.branch.confirmBody":
     "We found {address}. Customers will see distances to it as approximate (~) until you confirm " +
-    "it by GPS at the shop.",
+    "it by GPS at the branch.",
   "wp.branch.tooRough":
-    "We could find only the locality, not your shop. Use your location when you're at the shop.",
+    "We could find only the locality, not the exact place. Use your location when you're at the " +
+    "branch.",
   "wp.branch.lookupLimit":
-    "You've used today's address checks. Try again tomorrow, or use your location at the shop.",
+    "You've used today's address checks. Try again tomorrow, or use your location at the branch.",
   "wp.branch.lookupDown":
-    "Addresses can't be checked right now. If you're at your shop, use your location instead.",
+    "Addresses can't be checked right now. If you're at the branch, use your location instead.",
   "wp.branch.outsideRegion": "Outside Bengaluru service area",
   "wp.branch.limitReached":
     "This business has as many branches as it can. Archive one to add another.",

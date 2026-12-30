@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { AttributeDefinition } from "@/lib/offer-category";
 import { aService, anOffer } from "../catalog-fixtures";
 import { aCategory, aServiceCategory, fabric, sweep } from "./editor-fixtures";
-import { baseOf, changedGroupsOf, goneCategoryOf, isTouched, patchBodyOf } from "./offer-edit";
+import {
+  baseOf,
+  changedGroupsOf,
+  drawsBrand,
+  goneCategoryOf,
+  isTouched,
+  patchBodyOf,
+} from "./offer-edit";
 
 // ST-053 slice e3a (design §43.11 items 4 to 6 and 13; D-E3-1, D-E3-2, D-E3-4, D-E3-7, S-108):
 // the offer read as a draft, the groups changed, the PATCH body and the rebase.
@@ -196,6 +203,31 @@ describe("the offer read as a draft (draftOf)", () => {
     const gone = goneCategoryOf("category-1");
     expect(gone).toMatchObject({ id: "category-1", attributes: [], kind: "MIXED" });
     expect(gone.rules.isRestricted).toBe(true);
+  });
+});
+
+describe("drawsBrand (DEC-112)", () => {
+  const none = { brand: null, model: null };
+  const service = (saved: Parameters<typeof aService>[0]) =>
+    baseOf(aService(saved), aServiceCategory());
+
+  it("draws a product's always, and a service's only where one was saved", () => {
+    const product = baseOf(fan(none), aCategory());
+    expect(drawsBrand(product, product.shown)).toBe(true);
+    const bare = service(none);
+    expect(drawsBrand(bare, bare.shown)).toBe(false);
+    for (const saved of [{ brand: "Prana" }, { model: "Mat 2" }]) {
+      const base = service({ ...none, ...saved });
+      expect(drawsBrand(base, base.shown), JSON.stringify(saved)).toBe(true);
+      // It stays while the owner takes it off, and until that is saved.
+      expect(drawsBrand(base, { ...base.shown, brand: "", model: "" })).toBe(true);
+    }
+  });
+
+  it("keeps one that was typed while someone else took the saved one off", () => {
+    const bare = service(none);
+    expect(drawsBrand(bare, { ...bare.shown, brand: "Prana" })).toBe(true);
+    expect(drawsBrand(bare, { ...bare.shown, model: "Mat 2" })).toBe(true);
   });
 });
 

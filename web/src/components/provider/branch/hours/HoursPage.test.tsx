@@ -7,6 +7,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import type { BranchSummary, ProviderOutcome } from "@/lib/provider-api";
 import { aSchedule, hours } from "./hours-fixtures";
 import { HoursPage } from "./HoursPage";
+import { BusinessWordsContext, GENERAL_WORDS } from "../../business-words";
 import { aBranch, aBusiness } from "../../fixtures";
 import { ProviderLocaleProvider } from "../../ProviderLocale";
 import { BusinessContext } from "../../useProviderBusiness";
@@ -52,12 +53,12 @@ vi.mock("@/lib/branch-hours-api", async (importOriginal) => ({
   ...api,
 }));
 
-const frame = (children: React.ReactNode) => (
+const frame = (children: React.ReactNode, words = GENERAL_WORDS) => (
   <ProviderLocaleProvider>
     <BusinessContext.Provider
       value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
     >
-      {children}
+      <BusinessWordsContext.Provider value={words}>{children}</BusinessWordsContext.Provider>
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
 );
@@ -156,6 +157,16 @@ describe("the hours page", () => {
     expect(region("Opening hours")).toBeVisible();
     expect(screen.queryByRole("region", { name: "Service hours" })).toBeNull();
     expect(region("Holidays and special hours")).toBeVisible();
+  });
+
+  it("names the list as its business does (BUG-054)", async () => {
+    api.readSchedule.mockResolvedValue(found(aSchedule()));
+    const words = { kind: "service", isStay: false } as const;
+    await act(async () => render(frame(<BranchHoursPage />, words)));
+    expect(screen.getByRole("link", { name: "Services" })).toHaveAttribute(
+      "href",
+      "/provider/b/business-1/branches/branch-1/catalog",
+    );
   });
 
   it("offers at most 50 other branches, and says how many there are (S-70)", async () => {

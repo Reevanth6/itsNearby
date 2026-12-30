@@ -10,6 +10,7 @@ import type {
   ProviderBranch,
 } from "@/lib/branches-api";
 import type { ShopFixOutcome } from "@/lib/shop-fix";
+import { BusinessWordsContext, GENERAL_WORDS, type BusinessWords } from "../business-words";
 import { aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { BusinessContext } from "../useProviderBusiness";
@@ -18,9 +19,6 @@ import { click, signedIn, type } from "./branch-test-kit";
 
 // ST-114 (DEC-091 item 4): a PG is asked what customers see of its address, not how they reach a
 // shop.
-
-const category = vi.hoisted(() => ({ isStay: true }));
-vi.mock("./use-is-stay", () => ({ useIsStay: () => category.isStay }));
 
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,
@@ -81,22 +79,24 @@ vi.mock("@/components/location/LocalitySearch", () => ({
   ),
 }));
 
-const pageElement = (business = aBusiness()) => (
+const A_STAY = { kind: "stay", isStay: true } as const;
+
+/** The page of a PG, or before the shell has read what it is. */
+const pageElement = (words: BusinessWords = A_STAY) => (
   <ProviderLocaleProvider>
     <BusinessContext.Provider
-      value={{ business, replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
+      value={{ business: aBusiness(), replace: vi.fn(), reload: vi.fn(), refresh: vi.fn() }}
     >
-      <NewBranchPage />
+      <BusinessWordsContext.Provider value={words}>
+        <NewBranchPage />
+      </BusinessWordsContext.Provider>
     </BusinessContext.Provider>
   </ProviderLocaleProvider>
 );
 
-async function renderPage(business = aBusiness()) {
-  return act(async () => render(pageElement(business)));
-}
+const renderPage = (words?: BusinessWords) => act(async () => render(pageElement(words)));
 
 beforeEach(() => {
-  category.isStay = true;
   auth.session = signedIn();
   router.push.mockReset();
   api.createBranch.mockReset().mockResolvedValue({ status: "found", value: aProviderBranch() });
@@ -109,6 +109,9 @@ describe("adding a PG's branch", () => {
     const choice = screen.getByRole("group", { name: "What do customers see of your address?" });
     expect(within(choice).getAllByRole("radio")).toHaveLength(2);
     expect(within(choice).getByLabelText("The address, with directions")).toBeChecked();
+    expect(
+      within(choice).getByText("This can't be changed. For the other choice, add a new branch."),
+    ).toBeVisible();
   });
 
   it("sends an area-only branch with the address kept private", async () => {
@@ -128,14 +131,16 @@ describe("adding a PG's branch", () => {
   });
 
   it("keeps in sight a choice made before the category was read", async () => {
-    category.isStay = false;
-    await renderPage();
+    const { rerender } = await renderPage(GENERAL_WORDS);
     const both = screen.getByLabelText("Both");
-    category.isStay = true;
-    await act(async () => fireEvent.click(both));
+    fireEvent.click(both);
+    await act(async () => rerender(pageElement()));
 
     expect(both).toBeInTheDocument();
     expect(both).toBeChecked();
     expect(screen.queryByText("What do customers see of your address?")).toBeNull();
+    expect(
+      screen.getByText("This can't be changed. For another type, add a new branch."),
+    ).toBeVisible();
   });
 });

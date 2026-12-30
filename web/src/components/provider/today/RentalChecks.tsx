@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -18,6 +19,7 @@ import {
   type RentalAvailability,
   type RentalChange,
 } from "@/lib/rental-availability";
+import { useBusinessWords } from "../business-words";
 import { FromDate } from "../catalog/AvailabilityControl";
 import { offerNameOf } from "../catalog/catalog-text";
 import { NoticeLine } from "../catalog/OfferNotice";
@@ -66,6 +68,7 @@ export function useRentalChecks(branchId: string): RentalChecks {
 export function RentalCheckRows(props: { checks: RentalChecks; onAnswered: () => void }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const { kind } = useBusinessWords();
   const { rentals, actions, now, branchId } = props.checks;
   const answer = async (offer: ProviderOffer, change: RentalChange) => {
     await actions.setAvailability(offer, change);
@@ -85,7 +88,9 @@ export function RentalCheckRows(props: { checks: RentalChecks; onAnswered: () =>
       ))}
       {rentals.length > CHECKS_SHOWN && (
         <li>
-          <Link href={catalogPath(business.id, branchId)}>{tp(locale, "wp.today.allOffers")}</Link>
+          <Link href={catalogPath(business.id, branchId)}>
+            {tpAs(locale, kind, "wp.today.allOffers")}
+          </Link>
         </li>
       )}
     </>
@@ -101,6 +106,7 @@ type CheckProps = {
 
 function RentalCheck({ rental, now, actions, onAnswer }: CheckProps) {
   const { locale } = useProviderLocale();
+  const { kind } = useBusinessWords();
   const [isPicking, setPicking] = useState(false);
   const { offer, availability } = rental;
   const { words, yes, date } = questionOf(locale, availability, now);
@@ -132,7 +138,12 @@ function RentalCheck({ rental, now, actions, onAnswer }: CheckProps) {
         </button>
       </div>
       {isPicking && <FromDate offer={offer} now={now} isSending={isSending} onSave={onAnswer} />}
-      <NoticeLine offer={offer} shown={actions.noticeFor(offer)} sending={actions.sending} />
+      <NoticeLine
+        offer={offer}
+        kind={kind}
+        shown={actions.noticeFor(offer)}
+        sending={actions.sending}
+      />
     </li>
   );
 }

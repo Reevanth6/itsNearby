@@ -23,7 +23,8 @@ be better. The step names (`w04-10`) are the pictures in the [journey pages](REA
    "Available now" in the same box as "Closed now" (UX-22). Both make honest data look wrong.
 5. **A new owner isn't led to the next step.** The overview says "Nothing needs your attention" while
    customers can't find the business (UX-34); the main button on a page is often the pale one (UX-06).
-6. **The owner's pages speak of shops and products to a PG, a plumber and a rental** (UX-40).
+6. **The owner's pages speak of shops and products to a PG, a plumber and a rental** (UX-40). **Fixed on 30
+   December 2026.**
 7. **Two things the requirements name aren't there**: the "For business" page (UX-15), and any link from the
    customer's pages to the legal pages and the complaint form (UX-14). **Both are there since 29 December
    2026.**
@@ -428,7 +429,7 @@ style. Five filters are stacked full width and push the list 600 px down. For a 
 the words "Service details".
 
 <a id="ux-40"></a>
-### UX-40 · Major · A PG, a plumber and a rental are spoken to as shops · BUG-054
+### UX-40 · Major · A PG, a plumber and a rental are spoken to as shops · BUG-054 · Fixed 2026-12-30
 
 - A women's PG that shows only its area: "Type: Service at the customer's place", "We use it only to check
   where you work", "Set the areas you serve" (`w06-92`). The form before it had the right words (`w06-91`).
@@ -440,6 +441,8 @@ the words "Service details".
   (`w06-74`, `w06-80`).
 - A plumber who visits homes: "Add opening hours so customers know when to come", and a QR page "for your
   counter or wall" (`w06-73`).
+
+**Now:** each reads its own words (DEC-112): "Services", "Items for rent" or "Rooms", and "I'm at this branch now" for everyone.
 
 <a id="ux-41"></a>
 ### UX-41 · Polish · The QR standee

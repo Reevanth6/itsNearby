@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { OfferCategory } from "@/lib/offer-category";
 import { PUBLISHED, type Written } from "@/lib/offers-api";
 import type { BranchSummary, ProviderBusiness } from "@/lib/provider-api";
-import { isStayCategory } from "@/lib/stay";
 import { branchName } from "../../attention";
+import { useBusinessWords } from "../../business-words";
 import { ConfirmSheet } from "../../ConfirmSheet";
 import { catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
@@ -34,7 +35,8 @@ import {
   type Worded,
 } from "./editor-page-parts";
 import { ErrorSummary } from "./ErrorSummary";
-import { inputIdOf } from "./offer-errors";
+import { wordsFor } from "./offer-draft";
+import { inputIdOf, refusalWords } from "./offer-errors";
 import { OfferForm } from "./OfferForm";
 import { SavePanel } from "./SavePanel";
 import { useOfferEditor, type OfferEditor } from "./useOfferEditor";
@@ -77,6 +79,7 @@ function CannotAdd(props: {
   rights: CatalogRights;
 }) {
   const { locale } = useProviderLocale();
+  const { kind } = useBusinessWords();
   const key = props.rights.isSuspended
     ? "wp.suspended.readOnly"
     : !props.rights.canEdit
@@ -86,8 +89,8 @@ function CannotAdd(props: {
         : "wp.offer.new.notManaged";
   return (
     <>
-      <h1>{tp(locale, "wp.offer.new.title")}</h1>
-      <p role="alert">{tp(locale, key)}</p>
+      <h1>{tpAs(locale, kind, "wp.catalog.add")}</h1>
+      <p role="alert">{tpAs(locale, kind, key)}</p>
       <Link href={catalogPath(props.business.id, props.summary.id)}>
         {tp(locale, "wp.catalog.back", { branch: isolated(branchName(props.summary, locale)) })}
       </Link>
@@ -141,8 +144,12 @@ function Editor({ summary, rights, scope, startCategoryId }: EditorProps) {
   };
   const editor = useOfferEditor({ branchId: summary.id, locale, startCategoryId, onSaved });
   useUnsavedGuard(editor.isDirty);
+  // DEC-112: the category's words once one is chosen, the business's until then.
+  const businessKind = useBusinessWords().kind;
+  const formWords =
+    editor.category === null ? businessKind : wordsFor(editor.category, editor.draft);
   usePageTitle(
-    tp(locale, "wp.offer.new.pageTitle", {
+    tpAs(locale, formWords, "wp.offer.new.pageTitle", {
       branch: isolated(branchName(summary, locale)),
       business: isolated(businessName(business, locale)),
     }),
@@ -156,17 +163,22 @@ function Editor({ summary, rights, scope, startCategoryId }: EditorProps) {
   const worded = wordedProblems(editor.problems, {
     category: editor.category,
     priceType: editor.draft.priceType,
+    words: formWords,
     lastDay: editor.validity.lastDay,
     locale,
   });
   const words = wordsByField(worded);
-  const isRoom = editor.category !== null && isStayCategory(editor.category);
   return (
     <>
       <h1 id={EDITOR_TITLE_ID} tabIndex={-1}>
-        {tp(locale, isRoom ? "wp.stay.newTitle" : "wp.offer.new.title")}
+        {tpAs(locale, formWords, "wp.catalog.add")}
       </h1>
-      <Summary editor={editor} worded={worded} isLocked={isLocked} />
+      <Summary
+        editor={editor}
+        worded={worded}
+        isLocked={isLocked}
+        kinds={{ form: formWords, business: businessKind }}
+      />
       <OfferForm
         locale={locale}
         editor={editor}
@@ -207,14 +219,20 @@ function outcomeOf(status: string, rights: CatalogRights): SavedOutcome {
   return rights.canPublish ? "draft" : "draftCreator";
 }
 
-function Summary(props: { editor: OfferEditor; worded: readonly Worded[]; isLocked: boolean }) {
+function Summary(props: {
+  editor: OfferEditor;
+  worded: readonly Worded[];
+  isLocked: boolean;
+  kinds: { form: BusinessKind; business: BusinessKind };
+}) {
   const { locale } = useProviderLocale();
-  const { editor } = props;
+  const { editor, kinds } = props;
   const items = [
     ...props.worded.map(({ inputId, entry }) => ({ inputId, words: entry })),
     ...editor.refusals.map((refusal) => ({
-      inputId: refusal.field === null ? null : inputIdOf(refusal.field, editor.category),
-      words: tp(locale, refusal.key),
+      inputId:
+        refusal.field === null ? null : inputIdOf(refusal.field, editor.category, kinds.form),
+      words: refusalWords(locale, refusal, kinds),
     })),
   ];
   if (items.length === 0) return null;

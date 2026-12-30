@@ -14,7 +14,9 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation((id: string) =>
       Promise.resolve(
-        id === "gone" ? { status: "gone" } : { status: "found", name: id, takesOffers: true },
+        id === "gone"
+          ? { status: "gone" }
+          : { status: "found", name: id, takesOffers: true, kind: "general" },
       ),
     );
   api.getCategories.mockReset().mockImplementation((_: string, filter: { parentId: string }) =>

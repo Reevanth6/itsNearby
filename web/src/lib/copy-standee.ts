@@ -25,6 +25,7 @@ export const englishStandee = {
   "wp.standee.print.verified": "Verified business",
   "wp.standee.print.menu": "Scan for menu",
   "wp.standee.print.rental": "Scan for rental prices",
+  "wp.standee.print.rooms": "Scan for rooms and rent",
   "wp.standee.print.shop": "Scan for prices and hours",
   "wp.standee.print.service": "Scan for services and prices",
   "wp.standee.print.poweredBy": "Powered by",
@@ -54,6 +55,8 @@ export const kannadaStandee: Record<StandeeCopyKey, string> = {
   "wp.standee.print.verified": "ಪರಿಶೀಲಿಸಿದ ವ್ಯಾಪಾರ",
   "wp.standee.print.menu": "ಮೆನುಗಾಗಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
   "wp.standee.print.rental": "ಬಾಡಿಗೆ ದರಗಳಿಗಾಗಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
+  // English until Kannada work resumes (DEC-071).
+  "wp.standee.print.rooms": englishStandee["wp.standee.print.rooms"],
   "wp.standee.print.shop": "ಬೆಲೆ ಮತ್ತು ಸಮಯಕ್ಕಾಗಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
   "wp.standee.print.service": "ಸೇವೆ ಮತ್ತು ಬೆಲೆಗಾಗಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
   "wp.standee.print.poweredBy": "ಸೇವೆ:",

@@ -79,7 +79,7 @@ export function ShopLocation(props: Props) {
   );
 }
 
-/** "Confirm your shop location", or why this address can't be saved by itself (confidence 0). */
+/** "Confirm this branch's location", or why this address can't be saved alone (confidence 0). */
 function Confirmation({ lookup, addressText }: { lookup: Lookup | null; addressText: string }) {
   const { locale } = useProviderLocale();
   if (lookup === null) return null;
