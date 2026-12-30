@@ -2048,5 +2048,5 @@ developer got wrong, and the check that would have caught it.
   the session's own safety check before anything was committed)*
 - **A test that something is refused has a twin, one step inside the rule, that is let through.** Check: for each test that expects null, empty
   or an error, change only the thing under test and see the other answer; without it another rule may be what refuses. *(BUG-084,
-  2026-12-30: nine made-up words were turned away because one resembled a catalog word, so the limit of eight was never tried, and only CI's
+  2026-12-30: nine made-up words were turned away by an earlier rule, so the limit of eight was never tried, and only CI's
   coverage gate saw it)*
