@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 4 | 2 | 21 |
+| S4 cosmetic | 3 | 3 | 21 |
 
 ## Lifecycle
 
