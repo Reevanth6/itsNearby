@@ -56,6 +56,7 @@ class _CodeStepState extends State<CodeStep> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(_codeLength),
               ],
+              onChanged: flow.changeCode,
               decoration: InputDecoration(
                 labelText: strings.codeLabel,
                 error: codeError == null ? null : NoticeText(codeError),

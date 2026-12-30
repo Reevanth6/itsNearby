@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 5 | 1 | 44 |
-| S4 cosmetic | 12 | 0 | 11 |
+| S4 cosmetic | 11 | 1 | 11 |
 
 ## Lifecycle
 
@@ -43,7 +43,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-009) | | | |
-| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | NEW | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | | | |
+| BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | FIXED | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | `fix/bug-082-code-error` | mobile `code_step_test.dart` (BUG-082) | |
 | BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | NEW | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | | | |
 | BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | NEW | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
@@ -178,7 +178,7 @@ Severity: S3        Status: NEW        Story: ST-032
 
 ### BUG-082: Android sign-in: the code's error stays after the code is typed
 
-Severity: S4        Status: NEW        Story: ST-014
+Severity: S4        Status: FIXED        Story: ST-014
 
 - **IDs violated:** NFR-11. BUG-068 was the same at the number and the Terms; its fix left the code's box out.
 - **Steps:** 1. Ask for a code. 2. Press "Verify and sign in" with the box empty. 3. Type the six digits.
@@ -186,6 +186,10 @@ Severity: S4        Status: NEW        Story: ST-014
 - **Actual:** "Enter the 6-digit code." stays, in red, until the button is pressed again. The code is accepted then.
 - **For the fix:** `code_step.dart` doesn't tell the flow of a change, as `phone_step.dart` does with `changeMobile`.
 - **Found:** 2026-12-30, Android 17 emulator, main 689accbf
+- **Fix:** the error at the box goes once six digits are typed; "No attempts left" stays until a new code is asked for. The web's code boxes
+  did this already.
+- **Checked before the merge:** 2026-12-30, Android 17 emulator, the branch's own build: the error stays at five digits and goes at the
+  sixth, after an empty box and after a wrong code; the right code then signs in.
 
 ### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
 
