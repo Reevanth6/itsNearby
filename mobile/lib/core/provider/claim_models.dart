@@ -82,7 +82,8 @@ class ProviderClaim {
   /// Why it was rejected, or what an information request asks for.
   final String? decisionReasonCode;
 
-  /// The reviewer's note to the claimant on a rejection (PROV-03.1).
+  /// The reviewer's note to the claimant with an approval, a rejection or an upheld appeal, while
+  /// that decision stands (PROV-03.1, BUG-045).
   final String? decisionNote;
 
   /// The reviewer's note with an information request.

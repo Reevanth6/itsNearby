@@ -2355,8 +2355,8 @@ API is ST-050's, unchanged unless a question below says so.
   `claimType` (own draft `NEW_BUSINESS_VERIFICATION`, unmanaged `RECLAIM_UNMANAGED`, else `CLAIM_EXISTING`) and
   refuses another value. 409 `ownership_transfer_required` (VERIFIED), `claim_already_open`, `conflict` (3 open).
 - **Read:** API-40.21 list (`{ items, nextCursor }`, newest first) and item (`ClaimDto`: status, target, required
-  evidence, evidence items with status, `decisionReasonCode`, `decisionNote` when REJECTED, `infoRequested` when
-  INFO_REQUESTED, `appealable`, `history[]`). No reviewer, no file, no other claimant.
+  evidence, evidence items with status, `decisionReasonCode`, `decisionNote` when REJECTED (since BUG-045 also when
+  APPROVED and after an upheld appeal), `infoRequested` when INFO_REQUESTED, `appealable`, `history[]`). No reviewer, no file, no other claimant.
 - **Evidence:** API-60.1 create upload (`CLAIM_EVIDENCE`, PDF/JPEG/PNG ≤ 10 MB, 20 a day) → presigned `PUT` (10 min)
   → API-60.2 complete with the file's SHA-256 → poll API-60.3 until `READY` or `BLOCKED` → API-40.19 attach
   `{ evidenceType, mediaAssetId, reference? }` (GSTIN only with GST_CERTIFICATE; at most 5; DRAFT or INFO_REQUESTED).
@@ -2385,7 +2385,9 @@ API is ST-050's, unchanged unless a question below says so.
   - **REJECTED:** the reason code's text, the team's note, and Appeal with its reason (20–2000) while `appealable`;
     otherwise the line that says why not (window passed, appealed once);
   - **SUBMITTED, IN_REVIEW, APPEALED:** "We'll review this within 3 working days" (DEC-045's due date) and Withdraw;
-  - **APPROVED:** "Verified" and a link to the business's overview; **WITHDRAWN, EXPIRED, REVOKED:** the state and a
+    after an upheld appeal, the team's note first (BUG-045);
+  - **APPROVED:** "Verified" and a link to the business's overview, then the team's note if there is one (BUG-045: the
+    overview's link to the claim reads "Message from our team" then); **WITHDRAWN, EXPIRED, REVOKED:** the state and a
     link to start again;
   - Withdraw goes through slice b's `ConfirmSheet`.
 - **`/provider` home:** "Your claims" lists open claims (API-40.21, first page) above the businesses; the none state's

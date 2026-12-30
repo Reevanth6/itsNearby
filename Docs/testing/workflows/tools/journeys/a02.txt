@@ -9,7 +9,7 @@ about: The business side of the Android app: Today, the live status, hours and h
 == Business mode
 a02-01-home-owner | Sign in as Ravi. | The customer's home, with an account button in place of "Sign in". |
 a02-02-account-menu | Press the account button. | "Switch to business mode", "Sign out", "Sign out of all devices". | UX-56
-a02-03-today | Press "Switch to business mode". | Today: verification, the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention". | UX-57
+a02-03-today | Press "Switch to business mode". | Today: verification with "Message from our team", the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention". | UX-57
 
 == Live status
 a02-04-status-duration | Press "Change" under the status. | "For how long?": 1, 2, 4, 8, 12 or 24 hours; beside it, the length chosen and the time it ends. "Until closing (9:00 PM)" is offered while the branch is open. |

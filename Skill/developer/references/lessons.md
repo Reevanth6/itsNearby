@@ -2084,3 +2084,13 @@ developer got wrong, and the check that would have caught it.
 - **A part whose behaviour is in a style sheet brings that sheet to every page that draws it.** Check: when a style hides or folds something,
   list who renders the component (`grep "<Name"`), and see each of them load the sheet and stand in the scope its rules name.
   *(BUG-088, 2026-12-30: the shop page's week was folded by `profile.css`; the owner's preview drew it without, and its button did nothing)*
+- **A box whose text we say somebody reads has a test in which that person reads it.** Check: for each text field of a form, name who its
+  hint says will see it and on which page; a test sends the form once for every choice it offers, and reads the page as that person.
+  *(BUG-045, 2026-12-27: the staff's form said "The claimant sees this note." for every decision, and the page showed it for three
+  of the five)*
+- **A written reason for leaving something out is a claim like any other.** Check: for each "left out because…" in a list that a test holds,
+  open the place it points to and see the thing there, or name the test that does. *(BUG-045, 2026-12-27: the coverage of the person's file
+  said of an appeal's message that "the same is said in the claim", and it wasn't)*
+- **A test's helper never falls back from one field of an answer to another.** Check: no `??` between two fields in what a test reads; it
+  returns both, and each case says which one is empty. *(architect hook on BUG-045, 2026-12-30: the file gave an answered question as a
+  decision's message, and the test read "the one or the other")*

@@ -264,7 +264,8 @@ the claimant's note (slices 2–3). S-6: EXIF stripped in slice 4.
 - APPROVE: business VERIFIED and MANAGED with two `business_status_history` rows; the group's other pending claims
   REJECTED with CONFLICT_RESOLVED and their cases CLOSED; `ProviderVerified` and `ClaimDecided` in the outbox.
 - Internal notes go to `provider.verification_case_notes` (S-5). The claimant reads the note as `decisionNote` on a
-  REJECTED claim (owner, 2026-12-15) and as `infoRequested` while information is requested.
+  REJECTED claim (owner, 2026-12-15), on an APPROVED one and after an upheld appeal (BUG-045), and as `infoRequested`
+  while information is requested.
 - Identity's `OwnerRoleGrant` consumer grants OWNER on `ProviderVerified`; a user no longer ACTIVE (or unknown) gets
   no role and `ROLE_GRANT_SKIPPED` is audited (added to 03).
 - S-2 at submit: CONFLICT if grouped; else HIGH_RISK for someone else's published listing without a business-phone

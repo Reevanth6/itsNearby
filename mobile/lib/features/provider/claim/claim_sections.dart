@@ -117,8 +117,8 @@ String? _appealLineOf(AppLocalizations strings, ProviderClaim claim) {
   };
 }
 
-/// The team's note: an information request's, or a rejection's (PROV-03.1). Plain text, never a
-/// link (security ST-053 S-38).
+/// The team's note with a request or a decision (PROV-03.1, UX-AD-03). Plain text, never a link
+/// (security ST-053 S-38).
 class TeamNote extends StatelessWidget {
   const TeamNote({super.key, required this.note});
 
@@ -140,13 +140,10 @@ class TeamNote extends StatelessWidget {
   }
 }
 
-/// The note a status shows: the request's while INFO_REQUESTED, the decision's while REJECTED.
+/// The note to show: the request's or the decision's. The API sends one only while it stands, so no
+/// status is asked for here (BUG-045).
 String? teamNoteOf(ProviderClaim claim) {
-  final note = switch (claim.status) {
-    'INFO_REQUESTED' => claim.infoRequested,
-    'REJECTED' => claim.decisionNote,
-    _ => null,
-  };
+  final note = claim.infoRequested ?? claim.decisionNote;
   return note == null || note.trim().isEmpty ? null : note;
 }
 

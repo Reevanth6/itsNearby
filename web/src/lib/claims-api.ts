@@ -74,6 +74,7 @@ export type Claim = {
   requiredEvidence: { kind: string; anyOf: string[] }[];
   evidence: ClaimEvidence[];
   decisionReasonCode: string | null;
+  /** Our team's message with an approval, a rejection or an upheld appeal, while it stands. */
   decisionNote: string | null;
   infoRequested: string | null;
   appealable: boolean;
@@ -88,11 +89,14 @@ export type Claim = {
   listingDraft?: ListingDraft;
 };
 
-/** API-40.21's item; `appealable` from the read's own rule (§33.1), false from the previous API. */
+/**
+ * API-40.21's item. `appealable` by the read's own rule (§33.1), and `hasMessage` while the claim's
+ * page has a message from our team (BUG-045): both false from an API that doesn't say.
+ */
 export type ClaimSummary = Pick<
   Claim,
   "id" | "status" | "claimType" | "target" | "createdAt" | "appealable"
->;
+> & { hasMessage: boolean };
 
 export type NewClaim = { businessId: string; relationship: string; note: string | null };
 
@@ -161,7 +165,11 @@ export function listClaims(): Promise<ClaimsOutcome<ClaimSummary[]>> {
   return attempt(async () => {
     const path = `${PROVIDER}/claims?${new URLSearchParams({ limit: String(CLAIM_LIST_LIMIT) })}`;
     const items = shaped(await (await getWithSession(path)).json(), isClaimList).items;
-    return items.map((item) => ({ ...item, appealable: item.appealable === true }));
+    return items.map((item) => ({
+      ...item,
+      appealable: item.appealable === true,
+      hasMessage: item.hasMessage === true,
+    }));
   });
 }
 
