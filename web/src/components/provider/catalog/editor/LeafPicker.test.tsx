@@ -141,7 +141,7 @@ describe("LeafPicker", () => {
   it("opens a category's children, deeper, and back, moving focus to what it opened", async () => {
     const { harness } = await renderPicker();
     await click("See categories in Home");
-    expect(screen.getByText(/has more specific categories/)).toHaveFocus();
+    expect(document.activeElement?.textContent).toMatch(/^Home has more specific/);
     expect(api.getCategories).toHaveBeenLastCalledWith("en", { parentId: "home" });
     await click("See categories in Kitchen");
     expect(document.activeElement?.textContent).toMatch(/^Kitchen has more specific/);

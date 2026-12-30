@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { PUBLISHABLE_STATUSES } from "@/lib/branches-api";
 import type { Claim } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
+import { useBusinessBranches } from "../branch/useBusinessBranches";
 import { ONBOARDING_PATH } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { SupportLink } from "../ProviderParts";
@@ -203,12 +205,23 @@ export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
   }
 }
 
-/** DEC-059 item 3: a business created here isn't found until its owner publishes a branch. */
+/**
+ * DEC-059 item 3: a business created here isn't found until its owner publishes a branch. The claim
+ * can be opened long after that, so its branches say whether it still holds (BUG-083); until they
+ * are read, or when they can't be, nothing is said that may be wrong.
+ */
+function WhatToPublish({ businessId, locale }: { businessId: string; locale: Locale }) {
+  const { read } = useBusinessBranches(businessId, locale);
+  if (read?.status !== "found") return null;
+  if (!read.value.every((branch) => PUBLISHABLE_STATUSES.has(branch.status))) return null;
+  return <p>{tp(locale, "wp.claim.approvedUnpublished")}</p>;
+}
+
 function Approved({ claim, locale }: { claim: Claim; locale: Locale }) {
   return (
     <>
       {claim.claimType === "NEW_BUSINESS_VERIFICATION" && (
-        <p>{tp(locale, "wp.claim.approvedUnpublished")}</p>
+        <WhatToPublish businessId={claim.target.businessId} locale={locale} />
       )}
       <p>
         <Link href={businessPath(claim.target.businessId)}>

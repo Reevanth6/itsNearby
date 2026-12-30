@@ -2859,8 +2859,8 @@ a fluent reader confirms it (ST-106).
   has its own heading, `pre-line` and `dir="auto"`, and is never HTML. The counters are in `aria-describedby`, not in
   a live region, and the appeal hint gives the minimum.
 - **U30, DEC-059:** every reason code, the appeal decisions and an unknown code have their lines (on REJECTED).
-  `CONFLICT_RESOLVED` uses the reworded line with support. `approvedUnpublished` shows on an approved new business and on
-  the overview of a verified business with no published branch.
+  `CONFLICT_RESOLVED` uses the reworded line with support. `approvedUnpublished` shows on an approved new business, while
+  no branch of it is published or suspended (BUG-083), and on the overview of a verified business with no published branch.
 - **Labels:** `describedBy` puts the hint first, then the error. Every radio group (relationship, evidence type) is a
   `fieldset` with a visible legend. The attestation checkbox is described by the privacy notice, and the Kannada name
   input has `lang="kn"` (U47).

@@ -20,7 +20,7 @@ w06-14-live-status-durations | Press "For how long". | 1, 2, 4, 8, 12 and 24 hou
 
 == Products
 w06-20-catalog-empty | Open the branch and press "Products and services". | "No products or services here yet." |
-w06-21-offer-category | Press "Add your first product or service". | The category comes first: the business's own categories, or a search. | BUG-056
+w06-21-offer-category | Press "Add your first product or service". | The category comes first: the business's own categories, or a search.
 w06-22-offer-form | Press "Fans". | The form for a product: price, stock, name, description, brand and model, your own code, valid until. | UX-38, UX-11
 w06-23-offer-form-errors | Press "Save and publish" with nothing filled in. | A red box "This wasn't saved. Fix 3 things:" and a red line at each of the three. |
 w06-24-offer-form-filled | Choose "Fixed price", ₹2499, MRP ₹2890, "In stock"; name, description, brand and model. | "Customers will see: ₹2,499, MRP ₹2,890". |
@@ -28,7 +28,7 @@ w06-25-catalog-one | Press "Save and publish". | The list: the item, its price a
 w06-30-offer-starting-price | Add another in "Cables & wires": "Starting price", ₹18, per `metre`, "Low stock". | "Customers will see: Starting at ₹18 / metre". |
 w06-31-catalog-with-draft | Press "Save as draft". | The new item is "Draft": customers don't see it. |
 w06-32-more-menu | Press "More for …" on the draft's row. | Publish and Delete. | UX-39
-w06-33-draft-published | Press Publish. | "… is published." | BUG-058
+w06-33-draft-published | Press Publish. | "… is published."
 w06-40-stock-changed | On the fan's row choose "Out of stock" and press "Save stock". | "Stock saved for …"; the row says "Out of stock". |
 w06-41-catalog-filters | Press "Filters". | Status, Needs confirming, Category, Stock, and a search by name. | UX-39
 w06-42-offer-edit | Press the fan's name. | Its own page, to change anything but its category and kind. |
@@ -41,8 +41,8 @@ w06-51-standee-a4 | Choose "A4, for the wall". | The same page for A4. | UX-41
 w06-60-rename-waiting | Press "Business profile", change the name to "Sri Balaji Electricals & Lights", press Save. | "Waiting for our team to check the new name … Customers see Sri Balaji Electricals until then." and "Keep the current name". | UX-43
 w06-63-website-waiting | Type the shop's website and press Save. | "Waiting for our team to check your website … Customers don't see it until then." and "Take the link back". |
 w06-61-temporarily-closed | Choose "Temporarily closed". | "Why? (required)" and "Reopens on (optional)". Not saved here: W-11 saves it. |
-w06-62-permanently-closed-confirm | Choose "Permanently closed" and press "Save business status". | A box asks first: it can't be undone by the owner. Press "Keep it open". | BUG-057
-w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks why, and says it can't be undone. Press "Keep it as it is". | BUG-057
+w06-62-permanently-closed-confirm | Choose "Permanently closed" and press "Save business status". | A box asks first: it can't be undone by the owner. Press "Keep it open".
+w06-97-archive-dialog | Open the branch and press "Archive branch". | A box asks why, and says it can't be undone. Press "Keep it as it is".
 
 == A home-visit service (Meena)
 w06-70-service-branch-form | As Meena, add a branch: "Service at the customer's place", her home address, area, pincode. | "Private – never shown to customers." |

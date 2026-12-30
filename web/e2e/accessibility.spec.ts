@@ -7,6 +7,7 @@ import {
   openCatalog,
   pastTheWidth,
   signedInAs,
+  splitSentences,
 } from "./catalog-kit";
 import { LOCALES, WIDEST_LOCALE } from "./languages";
 import { signedIn } from "./scripted-api";
@@ -122,6 +123,7 @@ for (const locale of LOCALES) {
         const page = await openAs(context, locale, path, change);
         await expect(page.locator(shows).first()).toBeVisible();
         await expectAccessible(page);
+        expect(await splitSentences(page)).toEqual([]);
       });
 
     test("the edit form after a 412", async ({ context }) => {

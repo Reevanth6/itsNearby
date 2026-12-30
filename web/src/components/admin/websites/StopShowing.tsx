@@ -32,7 +32,7 @@ export function StopShowing(props: Props) {
   const { isOpen, opener, open, close, cancel } = useOpener();
   if (!isOpen) {
     return (
-      <button ref={opener} type="button" className="enforcement-open" onClick={open}>
+      <button ref={opener} type="button" onClick={open}>
         {WEBSITE_CARD_COPY.stop}
       </button>
     );

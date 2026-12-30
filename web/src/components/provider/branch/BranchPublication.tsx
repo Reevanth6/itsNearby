@@ -13,6 +13,8 @@ import {
   unpublishBranch,
 } from "@/lib/branch-settings-api";
 import {
+  HIDDEN,
+  PUBLISHABLE_STATUSES,
   PUBLISHED,
   readBranch,
   type BranchOutcome,
@@ -38,8 +40,6 @@ import type { SectionProps } from "./BranchSections";
 // each line linking to what fixes it; no opening hours is a warning, never a blocker. Only the
 // owner's permission shows the buttons (S-57, m4); the API decides either way.
 
-const PUBLISHABLE = ["DRAFT", "HIDDEN"];
-const HIDDEN = "HIDDEN";
 const HOURS_MISSING = "hours_missing";
 /** API-40.14's refusal of a hide on a branch that isn't published (`BranchNotPublished`). */
 const NOT_PUBLISHED = "invalid_state_transition";
@@ -137,7 +137,7 @@ export function PublishSection(props: PublicationProps) {
         <p role="note">{tpAs(locale, addressSpeakerOf(branch), "wp.publish.hoursMissing")}</p>
       )}
       {!canPublish && <p>{tp(locale, "wp.publish.ownerOnly")}</p>}
-      {canPublish && PUBLISHABLE.includes(branch.status) && (
+      {canPublish && PUBLISHABLE_STATUSES.has(branch.status) && (
         <button
           type="button"
           disabled={props.writes.sending !== null}
@@ -154,7 +154,10 @@ export function PublishSection(props: PublicationProps) {
         </div>
       )}
       <BranchRefusalLine refusal={refusal} onReload={props.onReload} />
-      <p role="status">{isPublished ? tp(locale, "wp.publish.published") : ""}</p>
+      {/* Not once it is hidden again, which the part below says (BUG-058). */}
+      <p role="status">
+        {isPublished && branch.status === PUBLISHED ? tp(locale, "wp.publish.published") : ""}
+      </p>
     </section>
   );
 }
@@ -260,7 +263,9 @@ export function ManageSection(props: SectionProps) {
       <button type="button" disabled={sending !== null} onClick={() => open("archive")}>
         {tp(locale, "wp.publish.archive")}
       </button>
-      <p role="status">{isHidden ? tp(locale, "wp.publish.hidden") : ""}</p>
+      <p role="status">
+        {isHidden && branch.status === HIDDEN ? tp(locale, "wp.publish.hidden") : ""}
+      </p>
       <ConfirmSheet
         isOpen={sheet !== null}
         title={tp(locale, sheet === "hide" ? "wp.publish.hideTitle" : "wp.publish.archiveTitle", {

@@ -37,7 +37,7 @@ Every list of the staff console, then five pieces of work: a grievance, a new bu
 - **Do:** Press "Grievances".
 - **See:** The tickets, with the date each must be acknowledged or resolved by.
 - **Address:** `/admin/grievances` · **As:** arjun · **Picture:** `w08-03-grievances-queue`
-- **Known problems:** [UX-51](ux-review.md#ux-51), [BUG-062](../../delivery/bugs.md)
+- **Known problems:** [UX-51](ux-review.md#ux-51)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -240,7 +240,6 @@ Every list of the staff console, then five pieces of work: a grievance, a new bu
 - **Do:** Open it.
 - **See:** State, shown to customers, verification, management; People; Branches; History.
 - **Address:** `/admin/businesses/{id}` · **As:** arjun · **Picture:** `w08-31-business-page`
-- **Known problems:** [BUG-062](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

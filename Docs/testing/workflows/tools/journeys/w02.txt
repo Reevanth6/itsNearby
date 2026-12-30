@@ -16,7 +16,7 @@ w02-06-no-business | Type the right code (on a test stack: `GET /dev/otp-inbox`)
 == Adding the business, in three steps
 w02-10-find-empty | Press "Create or claim your business". | Step 1 of 3, "Find your business": name and phone, Search. | UX-10
 w02-11-find-none | Type `Sri Balaji Electricals` and `9845012345`, press Search. | "We didn't find your business. You can add it now." and "Add your business". | UX-06
-w02-12-basics-empty | Press "Add your business". | Step 2 of 3, "Basics": name, categories (a search box and every category under it), description. | UX-31, UX-11, BUG-061
+w02-12-basics-empty | Press "Add your business". | Step 2 of 3, "Basics": name, categories (a search box and every category under it), description. | UX-31, UX-11
 w02-13-basics-filled | Find `fan` and choose "Fans" as the main category; find and tick "Switches, sockets & wiring" and "Cables & wires"; write a description. | "More categories (optional): 2 of 5 chosen". | UX-17
 w02-14-relationship-empty | Press Continue. | Step 3 of 3, "Your relationship": own it, or run it for the owner; a note for the team. |
 w02-15-relationship-filled | Choose "I own this business" and write a note. | The form filled in. |
@@ -30,7 +30,7 @@ w02-24-claim-withdraw-asks | Press "Withdraw claim", read the question, then pre
 w02-25-claim-submitted | Press "Submit for review". | "Status: Submitted – waiting for review. We usually review within 3 working days." | UX-07
 
 == Afterwards
-w02-30-home-with-claim | Press "Your businesses and claims". | "Choose a business": the claim with its status, and the business. | UX-33, BUG-061
+w02-30-home-with-claim | Press "Your businesses and claims". | "Choose a business": the claim with its status, and the business. | UX-33
 w02-31-overview-waiting | Press the business. | Its overview: "Needs your attention (0)", Verification "Being checked". | UX-34
 w02-32-account-menu | Press "Account". It is on every page of an owner. | "Signed in as" and Ravi's number, masked; "Your data", "Back to customer site" (the shops as people see them), "Sign out", "Sign out of all devices". |
 

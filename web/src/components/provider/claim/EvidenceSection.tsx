@@ -63,7 +63,7 @@ export function EvidenceSection({ claim, onReload, onBusy }: Props) {
       {claim.evidence.length === 0 ? (
         <p>{tp(locale, isEditable ? "wp.claim.evidence.none" : "wp.claim.evidence.noneKept")}</p>
       ) : (
-        <ul>
+        <ul className="claim-files">
           {claim.evidence.map((item) => (
             <EvidenceRow
               key={item.id}
@@ -160,15 +160,17 @@ function EvidenceRow({ claim, item, onRemoved, onReload, onBusy }: RowProps) {
   };
   return (
     <li>
-      {type} –{" "}
-      {/* W-UX3: a reply's or an appeal's new files are named, beside the files sent before. */}
-      {isInRound(claim, item) && claim.status !== "DRAFT" && (
-        <>{tp(locale, "wp.claim.evidence.new")} </>
-      )}
-      {tp(locale, "wp.claim.evidence.added", {
-        status: evidenceStatusText(item.status, locale),
-        date: dateText(item.createdAt, locale),
-      })}
+      <span>
+        {type} –{" "}
+        {/* W-UX3: a reply's or an appeal's new files are named, beside the files sent before. */}
+        {isInRound(claim, item) && claim.status !== "DRAFT" && (
+          <>{tp(locale, "wp.claim.evidence.new")} </>
+        )}
+        {tp(locale, "wp.claim.evidence.added", {
+          status: evidenceStatusText(item.status, locale),
+          date: dateText(item.createdAt, locale),
+        })}
+      </span>
       {isInRound(claim, item) && (
         <button
           type="button"
