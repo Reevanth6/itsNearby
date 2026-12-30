@@ -1,6 +1,7 @@
 import {
   NEEDS_CONFIRMING,
   OFFER_STATUSES,
+  STALE_STOCK,
   STOCK_STATUSES,
   type OfferFilter,
 } from "@/lib/offers-api";
@@ -22,8 +23,15 @@ export type UrlFilter = Omit<OfferFilter, "q">;
 type UrlKey = keyof UrlFilter;
 const URL_KEYS: readonly UrlKey[] = ["status", "freshness", "categoryId", "stockStatus"];
 
-/** What the page may offer: the reconfirm filters only for a managed business (D-E6). */
-export type FilterChoices = { categoryIds: readonly string[]; isManaged: boolean };
+/**
+ * What the page may offer: the reconfirm filters only for a managed business (D-E6), and those by
+ * stock only where something listed can have it: rooms, services and rentals never do (BUG-087).
+ */
+export type FilterChoices = {
+  categoryIds: readonly string[];
+  isManaged: boolean;
+  hasStock: boolean;
+};
 
 /** The values a filter may take. */
 export function filterChoicesOf(key: UrlKey, choices: FilterChoices): readonly string[] {
@@ -32,12 +40,15 @@ export function filterChoicesOf(key: UrlKey, choices: FilterChoices): readonly s
       return OFFER_STATUSES;
     case "freshness":
       // Unmanaged prices and stock all read STALE, so the filter would say nothing (D-E6).
-      return choices.isManaged ? NEEDS_CONFIRMING : [];
+      if (!choices.isManaged) return [];
+      return choices.hasStock
+        ? NEEDS_CONFIRMING
+        : NEEDS_CONFIRMING.filter((value) => value !== STALE_STOCK);
     case "categoryId":
       // Only the business's own categories (S-81): a category id typed into the URL is dropped.
       return choices.categoryIds;
     case "stockStatus":
-      return STOCK_STATUSES;
+      return choices.hasStock ? STOCK_STATUSES : [];
   }
 }
 

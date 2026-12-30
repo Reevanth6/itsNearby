@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 6 | 7 | 13 |
+| S4 cosmetic | 5 | 7 | 14 |
 
 ## Lifecycle
 
@@ -41,8 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-087 | The list of a PG, a plumber or a rental can be filtered by stock, which nothing in it has: every choice empties the list | S4 | NEW | ST-060 | DEC-112, SCR-WP-09 | 2026-12-30, web, main 1f97a2a6's code on a stack of its own (tester, verifying BUG-054) | | | |
-| BUG-086 | Android's Today tells a verified owner with no published branch that nothing needs their attention, and not that customers can't find the business | S4 | FIXED | ST-054 | DEC-059 item 3, SCR-MP-01 | 2026-12-30, Android 17 emulator, main 159c1e39 (tester, verifying BUG-079) | `fix/bug-086-today-unpublished` | mobile `today_verification_test.dart` (BUG-086) | |
+| BUG-087 | The list of a PG, a plumber or a rental can be filtered by stock, which nothing in it has: every choice empties the list | S4 | FIXED | ST-060 | DEC-112, SCR-WP-09 | 2026-12-30, web, main 1f97a2a6's code on a stack of its own (tester, verifying BUG-054) | `fix/bug-087-stock-filters` | web `catalog-rules.test.ts`, `CatalogPage.words.test.tsx` (BUG-087) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | FIXED | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | `fix/bug-056-057-058-061-062-083` | web `ClaimPage.approved.test.tsx` (BUG-083); mobile `claim_screen_test.dart` (BUG-083) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
@@ -61,6 +60,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-086 | Android's Today tells a verified owner with no published branch that nothing needs their attention, and not that customers can't find the business | S4 | ST-054 | `fix/bug-086-today-unpublished` (merged) | mobile `today_verification_test.dart` (BUG-086) | 2026-12-30 (tester, main 7f24377c on a stack of its own, Android 17 emulator: a verified plumber with no branch and a verified shop with a draft one both read the sentence, and "Open on web" opens the business's page. It is gone once a branch is published, and while the branches can't be read) |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | ST-114, ST-051, ST-060, ST-110, ST-098 | `fix/bug-054-owner-words` (merged) | web `business-kind.test.ts`, `CatalogPage.words.test.tsx`, `OfferEditorPage.words.test.tsx`, `OfferEditPage.words.test.tsx`, `BranchPage.stay.test.tsx`, `Standee.test.tsx`, `e2e/stay.spec.ts` (BUG-054) | 2026-12-30 (tester, main 1f97a2a6's code on a stack of its own, web: a plumber who visits homes, scooters on rent, a PG for women and a shop, each with a published branch and an empty one. Overview, branches, branch page, list, add and edit forms, the refusal of the same thing twice and the QR page all have DEC-112's words, and none of the old ones. The PG and the plumber still show no address to customers. 45 of the regression tests fail with the words switched off) |
 | BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | ST-032 | `fix/bug-084-listing-words` (merged) | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` (BUG-084); corpus er-067, er-068 | 2026-12-30 (tester, main 159c1e39 on a stack of its own, web and API with the relevance seed: "toor dal urgent", "toor dal bestest" and "rose bouquet today" find the item, and the page says which words it used; "zubaida 2 kg" and nonsense stay empty) |
 | BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | ST-014 | `fix/bug-082-code-error` (merged) | mobile `code_step_test.dart` (BUG-082) | 2026-12-30 (tester, main 159c1e39 on a stack of its own, Android 17 emulator: the error after an empty box and after a wrong code both stay at five digits and go at the sixth; the right code signs in) |
@@ -154,7 +154,7 @@ Verification: <date, client, result>
 
 ### BUG-087: Rooms, services and items for rent can be filtered by stock
 
-Severity: S4        Status: NEW        Story: ST-060
+Severity: S4        Status: FIXED        Story: ST-060
 
 - **IDs violated:** DEC-112 (each business's own words), SCR-WP-09
 - **Role / language / client:** owner / en / web
@@ -162,13 +162,13 @@ Severity: S4        Status: NEW        Story: ST-060
 - **Expected:** Only filters that can find something in this list.
 - **Actual:** "Stock: In stock, Low stock, Out of stock, More stock on the way, Not sure", and "Stock needs confirming" under "Needs confirming".
   Rooms, services and items for rent have no stock, so each of them empties the list.
-- **For the fix:** leave both out where everything the business does is a service, a rental or a stay (`useBusinessWords().kind` isn't "general").
-  An address that already holds the filter should still show it, so that it can be taken off.
+- **Fix:** both are left out where everything the business does is a service, a rental or a stay. An address that already holds one lists
+  everything, as with every filter the page doesn't offer (D-E6, S-81). Seen on a stack of its own with a plumber, a rental, a PG and a shop.
 - **Found:** 2026-12-30, while verifying BUG-054
 
 ### BUG-086: Android's Today says nothing of a business that customers can't find
 
-Severity: S4        Status: FIXED        Story: ST-054
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-054
 
 - **IDs violated:** DEC-059 item 3 (a new business isn't found until a branch is published, and its owner is told), SCR-MP-01
 - **Role / language / client:** owner / en / Android 17 emulator
