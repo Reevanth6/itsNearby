@@ -6,7 +6,7 @@ script: 04-owners-after-the-decision.mjs
 about: What each owner sees after staff decided. Ravi fills in the business: profile, the first branch with its address and location, contacts and hours. Meena answers the reviewer. Imran appeals.
 
 == Approved: the business
-w04-01-overview-approved | As Ravi, open "For businesses". | Verification: "Verified – we've confirmed you run this business." and "Customers can't find it yet – it has no shop location." | UX-34
+w04-01-overview-approved | As Ravi, open "For businesses". | Verification: "Verified – we've confirmed you run this business." and "Customers can't find it until you publish your shop's address or the areas you serve." | UX-34
 w04-02-claim-approved | Press "See your claim". | "Status: Approved – you're verified", and the four steps under "What happened". |
 w04-03-business-profile | Press "Go to your business", then "Business profile". | Name, description, website; categories (changed only through support); "Is your business open?" | UX-43
 w04-04-branches-none | Press "Branches". | "No branches yet. Add your first branch so customers can find you." | UX-06

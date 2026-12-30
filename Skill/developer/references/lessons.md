@@ -2033,3 +2033,6 @@ developer got wrong, and the check that would have caught it.
   in C#, the ranking), put them side by side, and name a row that one takes and another leaves, a new kind of row included. *(architect hook
   on BUG-012, twice on 2026-12-30: a shop was "a branch" in C# and "not an offer" in SQL; the first fix made those two alike and left the
   ranking apart)*
+- **A "done once" mark is cleared when the thing it covers changes.** Check: for each column that says work was done (`…_swept_at`,
+  `…_sent_at`), grep every statement that changes the row to a state in which the work is due again, and have a test go through both states.
+  *(security review of BUG-078, 2026-12-30, S-1: a file swept while it was kept was passed over once it was deleted)*

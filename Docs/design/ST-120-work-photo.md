@@ -46,8 +46,8 @@ listing it was linked to.
 
 - **Who sees it:** staff who review claims, as with every evidence file: opened one by one, logged, limited per hour. Never public.
 - **Its location:** Android removes it before the upload, as from a document; only a storefront photo keeps it, as only that is
-  compared with a shop. On the web the scan removes it, as from every photo, and keeps no point. If a scan never finishes, a copy with
-  its location stays: an older fault that every photo has, BUG-078.
+  compared with a shop. On the web the scan removes it, as from every photo, and keeps no point. If a scan never finishes, its
+  copy goes with the file (BUG-078, fixed 2026-12-30).
 - **No distance is shown:** the evidence row gets no geotag band, as "within 100 m" would say something about a home. The file's own
   row in Media keeps what the scan measured for every photo (`NO_GPS`, `NO_STOREFRONT`); nothing reads it for a work photo.
 - **How long:** as the other files of a claim (OD-11, DEC-099, DEC-100). The person's data file names it by its kind.
@@ -84,7 +84,7 @@ try again; reading works in both, as the kind is passed through. An older page s
 - **After the approval an owner can add a first shop without a photo of it.** Until now every approved claim had come with a photo of a
   shop front. Accepted for the launch (DEC-108 item 5, the owner's word of 2026-12-30): a verified owner can add another branch without a
   photo today as well, and customers can report a wrong address.
-- "It has no shop location", said to a verified person who has no shop: BUG-079.
+- "It has no shop location", said to a verified person who has no shop: BUG-079, fixed 2026-12-30.
 - What the utility bill's label calls "the shop's address" (OD-09).
 
 ## 7. Tests

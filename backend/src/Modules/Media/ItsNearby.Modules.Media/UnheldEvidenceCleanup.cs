@@ -14,7 +14,8 @@ namespace ItsNearby.Modules.Media;
 /// UnheldEvidenceDays (30, DEC-036) old, and at once when its owner's account is closed (EVT-04). A file a claim
 /// holds is left to the claim's retention (OD-11). One owner at a time, each in its own transaction: the owner's
 /// claimant lock first (the lock attach takes), then the files, then which of them a claim holds; the rest are
-/// marked deleted and a <see cref="MediaObjectDeletionJob"/> deletes each object (no storage call under the lock).
+/// marked deleted and a <see cref="MediaObjectDeletionJob"/> deletes each one's objects (no storage call under the
+/// lock). They are also marked unswept, so the hourly sweep deletes them if that job gives up (BUG-078).
 /// </summary>
 public sealed class UnheldEvidence(IClaimEvidenceHolds holds, JobScheduler jobs)
 {
@@ -34,7 +35,8 @@ public sealed class UnheldEvidence(IClaimEvidenceHolds holds, JobScheduler jobs)
         var held = await holds.FindHeldAsync(connection, transaction, candidates, ct);
         var unheld = candidates.Where(id => !held.Contains(id)).ToArray();
         await connection.ExecuteAsync(new CommandDefinition("""
-            UPDATE media.media_assets SET deleted_at = now(), updated_at = now(), version = version + 1
+            UPDATE media.media_assets
+            SET deleted_at = now(), upload_key_swept_at = NULL, updated_at = now(), version = version + 1
             WHERE id = ANY(@unheld)
             """, new { unheld }, transaction, cancellationToken: ct));
         foreach (var mediaAssetId in unheld)

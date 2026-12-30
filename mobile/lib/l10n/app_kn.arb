@@ -434,7 +434,7 @@
   "mpClaimAppealTooShort": "ಕನಿಷ್ಠ 20 ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಿರಿ.",
   "mpClaimAppeal": "ಮೇಲ್ಮನವಿ ಕಳುಹಿಸಿ",
   "mpClaimApproved": "ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ನಾವು ದೃಢಪಡಿಸಿದ್ದೇವೆ.",
-  "mpClaimApprovedNoShop": "ಗ್ರಾಹಕರಿಗೆ ಇದು ಇನ್ನೂ ಕಾಣುವುದಿಲ್ಲ – ಇದಕ್ಕೆ ಅಂಗಡಿಯ ಸ್ಥಳ ಇಲ್ಲ.",
+  "mpClaimApprovedUnpublished": "ನಿಮ್ಮ ಅಂಗಡಿಯ ವಿಳಾಸ ಅಥವಾ ನೀವು ಸೇವೆ ನೀಡುವ ಪ್ರದೇಶಗಳನ್ನು ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಇದು ಕಾಣುವುದಿಲ್ಲ.",
   "mpClaimStartAgain": "ಹೊಸ ಕ್ಲೇಮ್ ಆರಂಭಿಸಿ",
   "mpClaimCharacters": "{max} ರಲ್ಲಿ {count} ಅಕ್ಷರಗಳು",
   "mpClaimWithdraw": "ಕ್ಲೇಮ್ ಹಿಂಪಡೆಯಿರಿ",
