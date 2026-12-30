@@ -157,12 +157,13 @@ outlines, while a lesser action is yellow. "Add branch" and "Create or claim you
 (`w04-04`, `w02-06`). **Better:** one yellow button a page: the step the person came to take.
 
 <a id="ux-07"></a>
-### UX-07 · Minor · "Saved", "Sent", "Added" as loose words · BUG-058
+### UX-07 · Minor · "Saved", "Sent", "Added" as loose words · BUG-058 (fixed 2026-12-30)
 
 The answer to a press is a small plain word somewhere under the button (`w02-22`, `w02-25`, `w04-21`,
 `w06-60`), or at the foot of a long page ("The decision was saved.", `w03-25`). Two can contradict each
 other: "Saved … as a draft – customers don't see it" stays above "… is published." (`w06-33`), and
-"Hidden. Customers can't find this branch now." stays after it is published again (W-11) (BUG-058).
+"Hidden. Customers can't find this branch now." stays after it is published again (W-11) (BUG-058: now only the
+last result is said).
 **Better:** one place at the top of the page for the last result, replaced by the next.
 
 <a id="ux-08"></a>
@@ -174,12 +175,13 @@ characters (`w08-51`), and a watermark with the staff member's id, not a name (`
 the same claim says "Not submitted yet", "Being reviewed" (`w04-02`). **Better:** the owner's words for both.
 
 <a id="ux-09"></a>
-### UX-09 · Polish · The browser's own look shows through · BUG-057, BUG-061
+### UX-09 · Polish · The browser's own look shows through · BUG-057, BUG-061 (both fixed 2026-12-30)
 
 Bullets beside links and radio buttons (`w01-10`, `w02-12`, `w02-30`, `w04-13`); grey frames round groups
 (`w02-14`, `w04-03`); indented lists of hours (`w06-03`, `w01-16`); and the two questions "Archive branch?"
 and "Permanently closed?" in a square black box (`w06-62`, `w06-97`, BUG-057), while the sign-in sheet
-(`w07-40`) shows how a dialog should look.
+(`w07-40`) shows how a dialog should look. **Now** every such question looks as that sheet does, and the categories
+have no bullets.
 
 <a id="ux-10"></a>
 ### UX-10 · Polish · The page changes width between steps of one job
@@ -354,12 +356,12 @@ has a search box.
 ## Owners on the web
 
 <a id="ux-31"></a>
-### UX-31 · Major · Choosing categories · BUG-061
+### UX-31 · Major · Choosing categories · BUG-061 (fixed 2026-12-30)
 
 `w02-12`, `w02-13`. Every one of about 250 categories is listed under the search before anything is typed:
 a page 25,000 px long. Each takes two rows (the main choice, then "Also" under it) though the heading reads
 as two columns, with a bullet beside each. **Better:** an empty list until the owner types; one row a
-category with the two choices side by side.
+category with the two choices side by side. **Now** the second is done; the list still shows them all.
 
 <a id="ux-32"></a>
 ### UX-32 · Minor · Uploading proof
@@ -367,13 +369,13 @@ category with the two choices side by side.
 `w02-20` to `w02-23`. After an upload the kind stays chosen ("Trade licence") and the permission tick
 clears, so the next file is easily sent under the wrong kind. A file shows no name and no small picture.
 The file box is the browser's tiny one. "Uploads in progress stop if you leave or reload this page." shows
-all the time. On a phone a circle shrinks when its label takes two lines (BUG-061).
+all the time. On a phone a circle shrinks when its label takes two lines (BUG-061, fixed).
 
 <a id="ux-33"></a>
 ### UX-33 · Minor · "Choose a business"
 
 `w02-30`. The same business is listed twice, under "Your claims" and "Your businesses", as bare links; on a
-phone the claim's link breaks into two columns (BUG-061). `w02-06`: the page's heading and its only link say
+phone the claim's link breaks into two columns (BUG-061, fixed). `w02-06`: the page's heading and its only link say
 the same words. **Better:** one card a business: its name, its claim's state, one button.
 
 <a id="ux-34"></a>
@@ -413,7 +415,7 @@ standard) aren't built: BUG-041, already reported.
 <a id="ux-38"></a>
 ### UX-38 · Minor · The product form
 
-`w06-21` to `w06-24`, `w06-74`, `w06-80`. The buttons to choose a category read "ChooseFans" (BUG-056). The
+`w06-21` to `w06-24`, `w06-74`, `w06-80`. The buttons to choose a category read "ChooseFans" (BUG-056, fixed). The
 order of the parts differs by kind: price, stock, name for a product; price, description, name for a service;
 name first for a rental. The name should always come first. Two hints run together without a full stop
 ("…1200 mm No phone numbers, emails or links."). The page is 2,800 to 4,000 px long. Save, Save as draft and
@@ -512,13 +514,13 @@ is right" and no member of staff looks. For a price that may be what is wanted; 
 or a wrong address it may not be. For the product owner to confirm.
 
 <a id="ux-51"></a>
-### UX-51 · Polish · Small things in the console · BUG-062
+### UX-51 · Polish · Small things in the console · BUG-062 (fixed 2026-12-30)
 
 On a phone the lists are cut at the right and their rows are tall and empty (`w03-10`, `w03-53`, `w05-01`).
 The four numbers and the table under them say the same (`w03-10`). An empty list says so two or three times
 (`w05-44`, `w08-05`). "Overdue only" has its tick above its label, and "on track" is "On track" elsewhere
 (`w08-03`). Suspend, Lock and their Cancel are in lighter type than every other button and touch the card
-under them (`w08-31`, `w08-41`) (BUG-062).
+under them (`w08-31`, `w08-41`). The tick, the words and the buttons are put right (BUG-062); the lists are not.
 
 <a id="ux-52"></a>
 ### UX-52 · Minor · After a suspension the branch still says "Published"

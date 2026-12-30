@@ -2053,3 +2053,13 @@ developer got wrong, and the check that would have caught it.
   out by its status, make the step that did the work set the mark instead. The same change takes what was left behind before it, in its
   migration, with a test. *(architect hook on BUG-078, 2026-12-30: the sweep passed over every FAILED file, and nothing went back to the
   files deleted earlier)*
+- **Our words with a name inside them are one element.** Check: `splitSentences` (`web/e2e/catalog-kit.ts`) on a page that shows the new
+  sentence. *(BUG-056 and BUG-061, 2026-12-27: in a flex box the words and the name are two boxes, so "Choose Fans" read "ChooseFans" and a
+  claim's line stood in two columns; the page's text was right, so every unit test passed)* Enforced by: `web/e2e/accessibility.spec.ts`
+  for the pages in its `STATES`.
+- **A style given by position is tried on everything that can stand there.** Check: for each `:last-child` or `+` in a new rule, list what else
+  the element holds: a closed dialog, a button that a phone puts on the next row. *(BUG-057, 2026-12-30: a rule for a section's last child
+  took a dialog's margin, so it stood at the window's foot; the gap between two buttons indented the one on the second row)*
+- **A sentence about how something stands is shown only while it stands so.** Check: for each, name what makes it untrue (the next action, another
+  page, another device), and have a test do that. *(BUG-058 and BUG-083, 2026-12-30: "Hidden" stayed after publishing again; the first fix
+  for the app read a list that Today had kept from before)*

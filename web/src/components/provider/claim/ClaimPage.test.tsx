@@ -12,7 +12,8 @@ import { ProviderLocaleProvider } from "../ProviderLocale";
 const PERSON = expect.objectContaining({ userId: "user-1" });
 
 // ST-053 slice f, SCR-WP-03 (design §27.2, §28.3 U30, U35–U39, U41; DEC-059 items 2 and 3;
-// AC-f3, AC-f4, AC-f5, AC-f6): a claim's status, its one next action and its history.
+// AC-f3, AC-f4, AC-f5, AC-f6): a claim's status, its one next action and its history. An approved
+// one is in ClaimPage.approved.test.tsx.
 
 const auth = vi.hoisted(() => ({
   session: { status: "unknown", user: null } as unknown,
@@ -537,26 +538,7 @@ describe("a rejected claim (U30, DEC-059 item 2)", () => {
   });
 });
 
-describe("decided and closed", () => {
-  it("APPROVED: verified, with a link to the business", async () => {
-    await renderPage(aClaim({ status: "APPROVED" }));
-    expect(screen.getByText("We've confirmed you run this business.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Go to your business" })).toHaveAttribute(
-      "href",
-      "/provider/b/business-1",
-    );
-    expect(screen.queryByText(/Customers can't find it/)).toBeNull();
-  });
-
-  it("DEC-059 item 3: a business created here says customers can't find it yet", async () => {
-    await renderPage(aClaim({ status: "APPROVED", claimType: "NEW_BUSINESS_VERIFICATION" }));
-    expect(
-      screen.getByText(
-        "Customers can't find it until you publish your shop's address or the areas you serve.",
-      ),
-    ).toBeVisible();
-  });
-
+describe("closed", () => {
   it.each([
     ["EXPIRED", "Closed – we didn't hear from you in time", false],
     ["REVOKED", "Verification withdrawn", true],

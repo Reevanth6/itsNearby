@@ -49,7 +49,6 @@ export function EnforcementAction(props: Props) {
       <button
         ref={opener}
         type="button"
-        className="enforcement-open"
         aria-label={props.subject === undefined ? undefined : `${copy.open}: ${props.subject}`}
         onClick={open}
       >

@@ -1,5 +1,5 @@
-import { act, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BranchDetailsPage from "@/app/(console)/provider/b/[businessId]/branches/[branchId]/page";
 import type { CallGuard } from "@/lib/auth";
 import type { Publication } from "@/lib/branch-settings-api";
@@ -9,7 +9,15 @@ import { aBranch, aBusiness } from "../fixtures";
 import { ProviderLocaleProvider } from "../ProviderLocale";
 import { BusinessContext } from "../useProviderBusiness";
 import { aProviderBranch } from "./branch-fixtures";
-import { click, found, PERSON, section, serviceArea, signedIn } from "./branch-test-kit";
+import {
+  click,
+  found,
+  PERSON,
+  section,
+  serviceArea,
+  signedIn,
+  standInForDialogs,
+} from "./branch-test-kit";
 
 // ST-053 slice c2, publishing (AC-c8; design §33.3, §33.10 item 7; architect m2, m4; security
 // S-57): the checklist from API-40.6b with a link to each fix, and publish with one key per
@@ -300,5 +308,35 @@ describe("View public listing (02 §8, DEC-102)", () => {
     await renderPage(aProviderBranch({ status }));
     expect(screen.getByRole("link", { name: "Live status" })).toBeVisible();
     expect(publicPage()).toBeNull();
+  });
+});
+
+describe("published, hidden and published again", () => {
+  let dropDialogs = () => {};
+
+  afterEach(() => {
+    // The unmount closes a sheet, so the stand-ins go after it.
+    cleanup();
+    dropDialogs();
+  });
+
+  it("BUG-058: only the last result is said", async () => {
+    dropDialogs = standInForDialogs();
+    const said = (part: HTMLElement) => within(part).getByRole("status");
+    await renderPage(published({ status: "DRAFT", version: 3 }));
+    await click("Publish branch", publishing());
+    expect(said(publishing())).toHaveTextContent("Published. Customers can find this branch now.");
+
+    await click("Hide from customers", manage());
+    await act(async () =>
+      within(screen.getByRole("dialog")).getByRole("radio", { name: "Another reason" }).click(),
+    );
+    await click("Hide branch", screen.getByRole("dialog"));
+    expect(said(manage())).toHaveTextContent("Hidden. Customers can't find this branch now.");
+    expect(said(publishing())).toBeEmptyDOMElement();
+
+    await click("Publish branch", publishing());
+    expect(said(publishing())).toHaveTextContent("Published. Customers can find this branch now.");
+    expect(said(manage())).toBeEmptyDOMElement();
   });
 });

@@ -126,7 +126,6 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press "Add your first product or service".
 - **See:** The category comes first: the business's own categories, or a search.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog/new` · **As:** ravi · **Picture:** `w06-21-offer-category`
-- **Known problems:** [BUG-056](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -210,7 +209,6 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Press Publish.
 - **See:** "… is published."
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** ravi · **Picture:** `w06-33-draft-published`
-- **Known problems:** [BUG-058](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -309,7 +307,6 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Choose "Permanently closed" and press "Save business status".
 - **See:** A box asks first: it can't be undone by the owner. Press "Keep it open".
 - **Address:** `/provider/b/{id}/profile` · **As:** ravi · **Picture:** `w06-62-permanently-closed-confirm`
-- **Known problems:** [BUG-057](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -320,7 +317,6 @@ The owner's daily work. Publishing a branch, the live status, products with pric
 - **Do:** Open the branch and press "Archive branch".
 - **See:** A box asks why, and says it can't be undone. Press "Keep it as it is".
 - **Address:** `/provider/b/{id}/branches/{id}` · **As:** ravi · **Picture:** `w06-97-archive-dialog`
-- **Known problems:** [BUG-057](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|

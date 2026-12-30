@@ -229,19 +229,72 @@ void main() {
       expect(app.api.requestsTo(claimsPath).length, claimsReads + 1);
     });
 
-    testWidgets('a new business says how customers find it (BUG-079)', (tester) async {
-      await openClaimScreen(
-        tester,
-        claim: claimDetailJson(status: 'APPROVED', claimType: 'NEW_BUSINESS_VERIFICATION'),
-      );
+    // DEC-059 item 3, BUG-079, BUG-083: a business created here isn't found until a branch is
+    // published, and the claim stays there to be opened long after.
+    final newBusiness = claimDetailJson(status: 'APPROVED', claimType: 'NEW_BUSINESS_VERIFICATION');
+    final whatToPublish = find.text(
+      "Customers can't find it until you publish your shop's address or the areas you serve.",
+    );
 
-      expect(
-        find.textContaining(
-          "Customers can't find it until you publish your shop's address or the areas you serve.",
-        ),
-        findsOneWidget,
-      );
-    });
+    for (final (name, statuses) in [
+      ('it has no branch', <String>[]),
+      ('its branches wait to be published', ['DRAFT', 'HIDDEN']),
+    ]) {
+      testWidgets('a new business says what to publish while $name', (tester) async {
+        await openClaimScreen(
+          tester,
+          claim: newBusiness,
+          answers: {
+            branchesPath(): (_) => {
+              'items': [for (final status in statuses) branchJson(id: status, status: status)],
+            },
+          },
+        );
+
+        expect(whatToPublish, findsOneWidget);
+      });
+    }
+
+    for (final (name, answer) in [
+      (
+        'a branch is published',
+        {
+          'items': [branchJson(status: 'HIDDEN'), branchJson(id: 'branch-2')],
+        },
+      ),
+      (
+        'our team suspended its branch',
+        {
+          'items': [branchJson(status: 'SUSPENDED')],
+        },
+      ),
+      ("the branches can't be read", const FakeResponse(503)),
+    ]) {
+      testWidgets('a new business says nothing of it when $name', (tester) async {
+        await openClaimScreen(tester, claim: newBusiness, answers: {branchesPath(): (_) => answer});
+
+        expect(find.text("We've confirmed you run this business."), findsOneWidget);
+        expect(whatToPublish, findsNothing);
+      });
+    }
+  });
+
+  testWidgets('BUG-083: published on the web since Today was opened: the claim reads it again', (
+    tester,
+  ) async {
+    var reads = 0;
+    await openClaimScreen(
+      tester,
+      claim: claimDetailJson(status: 'APPROVED', claimType: 'NEW_BUSINESS_VERIFICATION'),
+      answers: {
+        branchesPath(): (_) => {
+          'items': [branchJson(status: reads++ == 0 ? 'DRAFT' : 'PUBLISHED')],
+        },
+      },
+    );
+
+    expect(reads, 2);
+    expect(find.textContaining("Customers can't find it"), findsNothing);
   });
 
   group('REJECTED (AC-m3.3)', () {

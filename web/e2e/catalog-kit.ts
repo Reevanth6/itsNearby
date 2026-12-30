@@ -191,3 +191,19 @@ export function pastTheWidth(page: Page) {
       );
   });
 }
+
+/**
+ * Each sentence whose words and name are boxes of their own in a flex or grid box: the space
+ * between them is lost ("ChooseFans", BUG-056), or they stand in two columns (BUG-061).
+ */
+export function splitSentences(page: Page) {
+  return page.evaluate(() => {
+    const hasWords = (node: Node) =>
+      node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== "";
+    return [...document.querySelectorAll("bdi")]
+      .map((name) => name.parentElement!)
+      .filter((around) => /flex|grid/.test(getComputedStyle(around).display))
+      .filter((around) => [...around.childNodes].some(hasWords))
+      .map((around) => around.textContent);
+  });
+}

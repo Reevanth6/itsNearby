@@ -45,6 +45,14 @@ final branchesProvider = FutureProvider.autoDispose.family<List<BranchSummary>, 
   return ref.watch(providerApiProvider).branches(query.businessId, query.languageCode);
 });
 
+/// The same, as it is when a claim is opened: its owner publishes on the web, and Today may still
+/// hold what it read before that (BUG-083).
+final claimedBranchesProvider = FutureProvider.autoDispose
+    .family<List<BranchSummary>, BranchesQuery>((ref, query) {
+      ref.watch(providerAccountProvider);
+      return ref.watch(providerApiProvider).branches(query.businessId, query.languageCode);
+    });
+
 /// What customers say is wrong with a business (ST-071).
 final shopReportsProvider = FutureProvider.autoDispose.family<List<ShopReport>, String>((
   ref,

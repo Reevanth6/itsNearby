@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CategoryFacts } from "@/lib/catalog-categories";
-import type { OfferOutcome, OfferPage } from "@/lib/offers-api";
+import type { OfferOutcome, OfferPage, ProviderOffer } from "@/lib/offers-api";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
 import { signedIn } from "../branch/branch-test-kit";
 import { aBranch } from "../fixtures";
@@ -40,7 +40,10 @@ const list = vi.hoisted(() => ({
   saveLanguage: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("@/lib/provider-api", () => list);
-const api = vi.hoisted(() => ({ readOffers: vi.fn<() => Promise<OfferOutcome<OfferPage>>>() }));
+const api = vi.hoisted(() => ({
+  readOffers: vi.fn<() => Promise<OfferOutcome<OfferPage>>>(),
+  changeOfferStatus: vi.fn<() => Promise<OfferOutcome<ProviderOffer>>>(),
+}));
 vi.mock("@/lib/offers-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/offers-api")>()),
   ...api,
@@ -168,6 +171,20 @@ describe("the editor's notice (S-91 to S-93)", () => {
   ] as const)("words a %s save", async (outcome, words) => {
     await renderList(anOwner(), saved({ outcome }));
     expect(savedLine().textContent).toContain(words);
+  });
+
+  it("BUG-058: goes once a row is written to; Add another stays", async () => {
+    const draft = anOffer({ status: "DRAFT", publishedAt: null });
+    api.readOffers.mockResolvedValue(aPage([draft]));
+    api.changeOfferStatus.mockResolvedValue({ status: "found", value: anOffer({ version: 6 }) });
+    await renderList(anOwner(), saved());
+    expect(savedLine()).toHaveTextContent(/^Saved .* as a draft/);
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Publish" })));
+
+    expect(document.querySelector(".catalog-status")).toHaveTextContent(/is published/);
+    expect(savedLine()).toBeEmptyDOMElement();
+    expect(screen.getByRole("button", { name: "Add another in Fans" })).toBeVisible();
   });
 
   it("shows no notice left for another branch", async () => {

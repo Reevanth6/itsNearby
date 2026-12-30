@@ -21,6 +21,9 @@ export const STOREFRONT = "STOREFRONT";
 /** A branch that was never published. */
 export const DRAFT = "DRAFT";
 export const PUBLISHED = "PUBLISHED";
+export const HIDDEN = "HIDDEN";
+/** What its owner can publish: customers don't find it until then. */
+export const PUBLISHABLE_STATUSES: ReadonlySet<string> = new Set([DRAFT, HIDDEN]);
 export const SERVICE_AREA_ONLY = "SERVICE_AREA_ONLY";
 export const HYBRID = "HYBRID";
 export const LOCATION_TYPES = [STOREFRONT, SERVICE_AREA_ONLY, HYBRID] as const;

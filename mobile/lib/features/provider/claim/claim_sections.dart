@@ -1,7 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../today/today_providers.dart';
 import 'claim_text.dart';
 
 // The parts of SCR-MP-03 that show the claim (ST-054 m3; UX SCR-MP-03; PO AC-m3.1, AC-m3.3; the
@@ -49,8 +51,36 @@ class ClaimDetails extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         for (final line in summaryLinesOf(strings, claim)) Text(line),
+        if (claim.status == 'APPROVED' && claim.claimType == 'NEW_BUSINESS_VERIFICATION')
+          _WhatToPublish(businessId: claim.businessId),
       ],
     );
+  }
+}
+
+/// DEC-059 item 3: a business created here isn't found until its owner publishes a branch. The
+/// claim can be opened long after that, so its branches say whether it still holds (BUG-083);
+/// until they are read, or when they can't be, nothing is said that may be wrong.
+class _WhatToPublish extends ConsumerWidget {
+  const _WhatToPublish({required this.businessId});
+
+  final String businessId;
+
+  /// What an owner can publish; a suspended branch is for our team to open again.
+  static const _publishableStatuses = {'DRAFT', 'HIDDEN'};
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final branches = ref.watch(
+      claimedBranchesProvider((businessId: businessId, languageCode: languageCode)),
+    );
+    return switch (branches) {
+      AsyncData(:final value)
+          when value.every((branch) => _publishableStatuses.contains(branch.status)) =>
+        Text(AppLocalizations.of(context).mpClaimApprovedUnpublished),
+      _ => const SizedBox.shrink(),
+    };
   }
 }
 
@@ -72,10 +102,7 @@ List<String> summaryLinesOf(AppLocalizations strings, ProviderClaim claim) {
     ],
     'SUBMITTED' || 'IN_REVIEW' || 'APPEALED' => [strings.mpClaimReviewTime],
     'REJECTED' => [?reason, ?_appealLineOf(strings, claim)],
-    'APPROVED' => [
-      strings.mpClaimApproved,
-      if (claim.claimType == 'NEW_BUSINESS_VERIFICATION') strings.mpClaimApprovedUnpublished,
-    ],
+    'APPROVED' => [strings.mpClaimApproved],
     _ => const [],
   };
 }

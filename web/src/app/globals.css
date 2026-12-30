@@ -651,7 +651,10 @@ header.top nav button.link {
   min-height: 48px;
   color: var(--fg);
 }
-.signin-sheet {
+/* A sheet: at the foot of a phone, in the middle of a wider screen. The sign-in, and the question
+   before an action people will feel (BUG-057). */
+.signin-sheet,
+.confirm-sheet {
   width: 100%;
   max-width: 452px;
   max-height: 94dvh;
@@ -663,10 +666,10 @@ header.top nav button.link {
   color: var(--fg);
   overflow-wrap: anywhere;
 }
-.signin-sheet::backdrop {
+:is(.signin-sheet, .confirm-sheet)::backdrop {
   background: rgb(15 20 30 / 60%);
 }
-.signin-sheet h2 {
+:is(.signin-sheet, .confirm-sheet) h2 {
   margin: 12px 0 8px;
   font-size: 1.375rem;
 }
@@ -679,10 +682,38 @@ header.top nav button.link {
   border-color: transparent;
 }
 @media (min-width: 641px) {
-  .signin-sheet {
+  .signin-sheet,
+  .confirm-sheet {
     margin: auto;
     border-radius: 24px;
   }
+}
+/* No bar over the title, as the sign-in's has. */
+.confirm-sheet {
+  padding-top: 20px;
+}
+.confirm-sheet h2 {
+  margin-top: 0;
+}
+/* The question's buttons, one under the other: what keeps things as they are, then what doesn't.
+   As strong as the owner's pages, which move a second button to the right. */
+.confirm-sheet-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.confirm-sheet .confirm-sheet-actions > button {
+  margin: 0;
+  font-weight: 700;
+}
+.confirm-sheet .confirm-sheet-actions > button:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.confirm-sheet .confirm-sheet-actions > button:last-child {
+  border-color: var(--error);
+  color: var(--error);
 }
 /* "Your data" (ST-115): two boxes, each with one thing to do. */
 .account {
@@ -757,44 +788,6 @@ header.top nav button.link {
   padding: 12px 0;
   font-weight: 600;
   cursor: pointer;
-}
-/* The question looks as the sheet for the code that follows it. */
-.account .confirm-sheet {
-  width: 100%;
-  max-width: 452px;
-  margin: auto auto 0;
-  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
-  border: 0;
-  border-radius: 24px 24px 0 0;
-  background: var(--bg);
-  color: var(--fg);
-}
-.account .confirm-sheet::backdrop {
-  background: rgb(15 20 30 / 60%);
-}
-.account .confirm-sheet h2 {
-  margin: 0 0 8px;
-  font-size: 1.375rem;
-}
-@media (min-width: 641px) {
-  .account .confirm-sheet {
-    margin: auto;
-    border-radius: 24px;
-  }
-}
-.account .confirm-sheet-actions button {
-  flex: 1 1 100%;
-  border-radius: 12px;
-  font-weight: 700;
-}
-.account .confirm-sheet-actions button:first-child {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.account .confirm-sheet-actions button:last-child {
-  border-color: var(--error);
-  color: var(--error);
 }
 .error {
   color: var(--error);
@@ -931,7 +924,7 @@ button.link {
   margin: 16px 0;
 }
 .report-range label,
-.case-filters label {
+.case-filters label:has(> select) {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -958,17 +951,11 @@ table.report td {
   text-align: start;
 }
 
-/* Suspending and locking (ST-081 slice 3): each form's fields one under the other, 48 px high. */
+/* Suspending and locking (ST-081 slice 3): each form's fields one under the other. */
 .enforcement-form {
   max-width: 40rem;
   padding: 1rem;
   border: 2px solid currentColor;
-}
-.enforcement-open,
-.enforcement-form :is(select, input, textarea, button) {
-  min-height: 48px;
-  padding: 8px 12px;
-  font: inherit;
 }
 .enforcement-form textarea {
   min-height: 6rem;
@@ -1797,8 +1784,8 @@ main.provider:has(> .provider-steps) {
 .overview-layout section > h2:first-child {
   margin-top: 0;
 }
-.provider > :is(section, form) > :last-child,
-.provider .read-only > section > :last-child,
+.provider > :is(section, form) > :last-child:not(dialog),
+.provider .read-only > section > :last-child:not(dialog),
 .overview-layout section > :last-child,
 .card-section > :last-child {
   margin-bottom: 0;
@@ -2151,6 +2138,15 @@ main.provider:has(> .provider-steps) {
 }
 .provider button + button {
   margin-inline-start: 8px;
+}
+/* The item editor's: three, which a phone puts on two rows (BUG-057). */
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.provider .offer-actions button {
+  margin: 0;
 }
 .provider div + fieldset:not([class]) {
   margin-top: 16px;
@@ -2530,19 +2526,6 @@ html:lang(kn) {
   background: var(--sunken);
 }
 
-/* Inside the viewport at 320 px, long Kannada words included (WCAG 1.4.10, UX §26 U21). */
-.confirm-sheet {
-  max-width: min(32rem, calc(100vw - 2rem));
-  overflow-wrap: anywhere;
-}
-
-/* Buttons that wrap rather than overflow at 320 px (design §12 M3). */
-.confirm-sheet-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 /* 48 px targets on every provider control, as on the rest of the site (UX-DS-13, UX §26 U12). */
 .provider button,
 .provider nav a,
@@ -2641,11 +2624,43 @@ html:lang(kn) {
   font-weight: 700;
 }
 
-/* U53: the category picker's two columns, named above them. */
+/* U53: the category picker's two columns, named above them: a row for each category (BUG-061). */
+.provider-category-columns,
+.provider-category-rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
 .provider-category-columns {
-  display: flex;
-  gap: 1rem;
+  margin-bottom: 4px;
   font-weight: 700;
+}
+.provider-category-rows,
+.claim-files {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.provider-category-rows > li {
+  padding-block: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* A claim's files: each line with its Remove beside it, apart from it at any width (BUG-061). */
+.claim-files > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.claim-files > li > span {
+  flex: 1 1 10rem;
+}
+.claim-files > li > [role="alert"] {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 /* SCR-WP-05 (ST-053 slice c1): the branch table, which reads as cards under 600 px, each cell

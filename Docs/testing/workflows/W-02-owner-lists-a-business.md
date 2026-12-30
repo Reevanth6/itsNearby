@@ -104,7 +104,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press "Add your business".
 - **See:** Step 2 of 3, "Basics": name, categories (a search box and every category under it), description.
 - **Address:** `/provider/onboarding?step=basics` · **As:** ravi · **Picture:** `w02-12-basics-empty`
-- **Known problems:** [UX-31](ux-review.md#ux-31), [UX-11](ux-review.md#ux-11), [BUG-061](../../delivery/bugs.md)
+- **Known problems:** [UX-31](ux-review.md#ux-31), [UX-11](ux-review.md#ux-11)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
@@ -213,7 +213,7 @@ An owner signs in for the first time, adds the business in three steps, uploads 
 - **Do:** Press "Your businesses and claims".
 - **See:** "Choose a business": the claim with its status, and the business.
 - **Address:** `/provider` · **As:** ravi · **Picture:** `w02-30-home-with-claim`
-- **Known problems:** [UX-33](ux-review.md#ux-33), [BUG-061](../../delivery/bugs.md)
+- **Known problems:** [UX-33](ux-review.md#ux-33)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
