@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-113 Shops are signed up in Jayanagar, Bellandur and Koramangala first; starter listings cover all of Bengaluru   (2026-12-30)
+Status: APPROVED (by owner, 2026-12-30: "Okay make it 2 jayanagar and Bellandur", then "Even kormangla")
+Question: Can the whole of Bengaluru be the pilot area?
+Decision:
+1. **Shops are visited, signed up and verified in three areas first: Jayanagar, Bellandur and Koramangala.** Other areas follow one at a time.
+2. **The starter listings (ST-083) are imported for all of Bengaluru,** so a search anywhere in the city isn't empty. They are shown as
+   unverified, with OpenStreetMap's attribution, until an owner claims them (DEC-051). This was the recommendation the owner's "Okay" answered.
+3. Search and the service boundary stay as they are: all of Bengaluru.
+Rationale / citations: signing up shops takes visits and paper checks, so three areas done well help more than a whole city done thinly;
+an import by script costs little more for the city than for one area.
+Affects: OD-02 and launch row A8 (which areas count; its thresholds are still to be agreed); ST-083; the closed pilot, which said "one area"
+(DEC-071); `Docs/marketing/strategy.md`, which is still written for Jayanagar alone and isn't changed by this. DEC-074's 300 sign-in codes
+a day stay, and are shared by the three areas.
+Revisit when: one of the areas can't be covered with the people there are, or ST-083's check of the data finds it too poor for the city.
+
 ## DEC-112 The owner's pages speak in each business's own words   (2026-12-30)
 Status: APPROVED (by owner, 2026-12-30: "Yes to all")
 Question: The owner's pages speak of shops, products and stock to a plumber, a scooter rental and a PG (BUG-054). Which words does each get?
