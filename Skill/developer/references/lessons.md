@@ -2071,3 +2071,10 @@ developer got wrong, and the check that would have caught it.
 - **A sentence about how something stands is shown only while it stands so.** Check: for each, name what makes it untrue (the next action, another
   page, another device), and have a test do that. *(BUG-058 and BUG-083, 2026-12-30: "Hidden" stayed after publishing again; the first fix
   for the app read a list that Today had kept from before)*
+- **A rule given one home on one client gets one on the other too.** Check: when a constant moves to `web/src/lib`, grep `mobile/lib` for its
+  values, and put them on the model there. *(architect hook on BUG-083, 2026-12-30: "what an owner can publish" was one set on the web and
+  a private copy inside a widget in the app)*
+- **A copy made on purpose says what breaks when it is merged with the first.** Check: two providers or functions with the same body: the
+  second one's comment names the first and the bug. *(architect hook on BUG-083, 2026-12-30: a second provider with the first one's body)*
+- **A browser test states the rule, not the number it measured.** Check: no `toBe(<pixels>)` for a size; "at least 48", "beside", "under"
+  instead. *(architect hook on BUG-062, 2026-12-30: a label's height was compared with exactly 48)*

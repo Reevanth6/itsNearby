@@ -66,9 +66,6 @@ class _WhatToPublish extends ConsumerWidget {
 
   final String businessId;
 
-  /// What an owner can publish; a suspended branch is for our team to open again.
-  static const _publishableStatuses = {'DRAFT', 'HIDDEN'};
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final languageCode = Localizations.localeOf(context).languageCode;
@@ -76,9 +73,9 @@ class _WhatToPublish extends ConsumerWidget {
       claimedBranchesProvider((businessId: businessId, languageCode: languageCode)),
     );
     return switch (branches) {
-      AsyncData(:final value)
-          when value.every((branch) => _publishableStatuses.contains(branch.status)) =>
-        Text(AppLocalizations.of(context).mpClaimApprovedUnpublished),
+      AsyncData(:final value) when value.every((branch) => branch.isPublishable) => Text(
+        AppLocalizations.of(context).mpClaimApprovedUnpublished,
+      ),
       _ => const SizedBox.shrink(),
     };
   }

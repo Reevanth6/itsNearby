@@ -11,6 +11,7 @@ import { aClaim, aClaimSummary, anEvidence } from "../src/components/provider/cl
 
 const PHONE = { width: 320, height: 800 };
 const MIN_GAP_PX = 8;
+const MIN_TARGET_PX = 48;
 const ok = (body: unknown) => () => ({ status: 200, body });
 
 const boxOf = async (part: Locator) => (await part.boundingBox())!;
@@ -242,23 +243,31 @@ async function asPlatformAdmin(context: BrowserContext): Promise<Page> {
   return context.newPage();
 }
 
-test("BUG-062: the buttons that suspend are as heavy as every other", async ({ context }) => {
+test("BUG-062: the buttons that suspend are as heavy and as high as every other", async ({
+  context,
+}) => {
   const page = await asPlatformAdmin(context);
   await page.goto(`/admin/businesses/${BUSINESS_ID}`);
   const buttons = page.locator("main button");
-  const lighter = () =>
-    buttons.evaluateAll((all) =>
-      all
-        .filter((one) => Number(getComputedStyle(one).fontWeight) < 600)
-        .map((one) => one.textContent),
+  const lighterOrLower = () =>
+    buttons.evaluateAll(
+      (all, height) =>
+        all
+          .filter(
+            (one) =>
+              Number(getComputedStyle(one).fontWeight) < 600 ||
+              one.getBoundingClientRect().height < height,
+          )
+          .map((one) => one.textContent),
+      MIN_TARGET_PX,
     );
   const suspend = page.getByRole("button", { name: "Suspend this business" });
   await expect(suspend).toBeVisible();
-  expect(await lighter()).toEqual([]);
+  expect(await lighterOrLower()).toEqual([]);
 
   await suspend.click();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
-  expect(await lighter()).toEqual([]);
+  expect(await lighterOrLower()).toEqual([]);
 });
 
 test("BUG-062: 'Overdue only' has its tick beside it", async ({ context }) => {
@@ -269,8 +278,8 @@ test("BUG-062: 'Overdue only' has its tick beside it", async ({ context }) => {
   const at = await boxOf(tick);
   const label = await boxOf(page.locator("label", { has: tick }));
 
-  // The label is one line high, with the tick at its start and in its middle.
-  expect(label.height).toBe(48);
+  // The label is a target of its own, with the tick at its start and in its middle.
+  expect(label.height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
   expect(at.x - label.x).toBeLessThan(at.width);
   expect(Math.abs(at.y + at.height / 2 - (label.y + label.height / 2))).toBeLessThan(2);
   await expect(page.getByRole("row", { name: /On track/ })).toBeVisible();

@@ -45,8 +45,8 @@ final branchesProvider = FutureProvider.autoDispose.family<List<BranchSummary>, 
   return ref.watch(providerApiProvider).branches(query.businessId, query.languageCode);
 });
 
-/// The same, as it is when a claim is opened: its owner publishes on the web, and Today may still
-/// hold what it read before that (BUG-083).
+/// The same, read again when a claim is opened. Keep it apart from [branchesProvider], which Today
+/// holds: the owner publishes on the web, and the claim would say what was true before (BUG-083).
 final claimedBranchesProvider = FutureProvider.autoDispose
     .family<List<BranchSummary>, BranchesQuery>((ref, query) {
       ref.watch(providerAccountProvider);

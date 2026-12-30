@@ -122,6 +122,10 @@ class BranchSummary {
     liveStatusTag: json['liveStatusTag'] as String,
   );
 
+  /// What its owner can still publish, so customers don't find it yet. A suspended branch isn't:
+  /// it is for our team to open again.
+  bool get isPublishable => const {'DRAFT', 'HIDDEN'}.contains(status);
+
   final String id;
   final String name;
   final String? nameKn;

@@ -282,18 +282,18 @@ void main() {
   testWidgets('BUG-083: published on the web since Today was opened: the claim reads it again', (
     tester,
   ) async {
-    var reads = 0;
+    final asTodayThenTheClaimRead = ['DRAFT', 'PUBLISHED'];
     await openClaimScreen(
       tester,
       claim: claimDetailJson(status: 'APPROVED', claimType: 'NEW_BUSINESS_VERIFICATION'),
       answers: {
         branchesPath(): (_) => {
-          'items': [branchJson(status: reads++ == 0 ? 'DRAFT' : 'PUBLISHED')],
+          'items': [branchJson(status: asTodayThenTheClaimRead.removeAt(0))],
         },
       },
     );
 
-    expect(reads, 2);
+    expect(asTodayThenTheClaimRead, isEmpty);
     expect(find.textContaining("Customers can't find it"), findsNothing);
   });
 
