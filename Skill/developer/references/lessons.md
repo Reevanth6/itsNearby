@@ -2058,3 +2058,6 @@ developer got wrong, and the check that would have caught it.
   out by its status, make the step that did the work set the mark instead. The same change takes what was left behind before it, in its
   migration, with a test. *(architect hook on BUG-078, 2026-12-30: the sweep passed over every FAILED file, and nothing went back to the
   files deleted earlier)*
+- **Count again after a merge.** A total that two branches both changed can merge without a conflict and be wrong: each wrote the same new
+  number, for a different row. Machine check: `self-check.sh` compares the summary of `bugs.md` with its rows; run it after merging main
+  too. *(BUG-054, 2026-12-30: both sides said "3 open, 3 fixed", and the rows said 2 and 4)*
