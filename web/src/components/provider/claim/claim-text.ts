@@ -1,5 +1,6 @@
 import type { Claim, ClaimEvidence } from "@/lib/claims-api";
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { WORK_PHOTO } from "@/lib/evidence-upload";
 import type { Locale } from "@/lib/i18n";
 
 // What a claim's codes say, and what it still needs (ST-053 slice f; design §28.5, UX U30, U37).
@@ -67,6 +68,17 @@ export function dateTimeText(instant: string, locale: Locale): string {
   }).format(new Date(instant));
 }
 
+/** True when a photo of their work will do, as the business has no shop on record (ST-120). */
+export function takesWorkPhoto(claim: Pick<Claim, "requiredEvidence">): boolean {
+  return attachableTypes(claim).includes(WORK_PHOTO);
+}
+
+/** The missing photo's line; a work photo that counts no more says why (ST-120). */
+function photoNeedOf(claim: Pick<Claim, "requiredEvidence">, attached: ReadonlySet<string>) {
+  if (takesWorkPhoto(claim)) return "wp.claim.needPhotoOrWork";
+  return attached.has(WORK_PHOTO) ? "wp.claim.needPhotoNotWork" : "wp.claim.needPhoto";
+}
+
 /** What a submission still needs (U37): a missing group's line, in the API's order. */
 export function missingEvidence(
   claim: Pick<Claim, "requiredEvidence" | "evidence">,
@@ -74,10 +86,12 @@ export function missingEvidence(
   const attached = new Set(claim.evidence.map((item) => item.evidenceType));
   return claim.requiredEvidence
     .filter((group) => !group.anyOf.some((type) => attached.has(type)))
-    .map((group) => (group.kind === "PRESENCE" ? "wp.claim.needPhoto" : "wp.claim.needDocument"));
+    .map((group) =>
+      group.kind === "PRESENCE" ? photoNeedOf(claim, attached) : "wp.claim.needDocument",
+    );
 }
 
-/** The document types a claim takes, then the photo: the upload's radios (U33). */
+/** The document types a claim takes, then the photos: the upload's radios (U33). */
 export function attachableTypes(claim: Pick<Claim, "requiredEvidence">): string[] {
   return claim.requiredEvidence.flatMap((group) => group.anyOf);
 }

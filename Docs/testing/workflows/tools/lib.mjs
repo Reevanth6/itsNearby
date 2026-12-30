@@ -226,14 +226,16 @@ export async function openAs(person, phone, returnTo = "/en", options = {}) {
 }
 
 /**
- * Two made-up files to upload as proof: a shop-board photo and a one-page licence, drawn here so that no real
- * document is ever in the repository.
+ * Made-up files to upload as proof: a shop-board photo, a photo of tools for someone who has no shop, and a
+ * one-page licence, drawn here so that no real document is ever in the repository.
  */
 export async function sampleFiles(page) {
   const folder = path.join(STATE, "files");
   const photo = path.join(folder, "shop-board.jpg");
+  const tools = path.join(folder, "tools.jpg");
   const licence = path.join(folder, "trade-licence.pdf");
-  if (fs.existsSync(photo) && fs.existsSync(licence)) return { photo, licence };
+  const files = { photo, tools, licence };
+  if (Object.values(files).every((file) => fs.existsSync(file))) return files;
   fs.mkdirSync(folder, { recursive: true });
   const sheet = await page.context().newPage();
   await sheet.setViewportSize({ width: 900, height: 600 });
@@ -244,12 +246,18 @@ export async function sampleFiles(page) {
   );
   await sheet.screenshot({ path: photo, type: "jpeg", quality: 80 });
   await sheet.setContent(
+    `<body style="margin:0;display:grid;place-items:center;height:100vh;background:#8fb8a8;font:700 64px sans-serif">
+       <div style="text-align:center">WRENCH, PIPES, TAPS<br><span style="font:400 28px sans-serif">
+       Sample photo of tools for the walkthrough</span></div></body>`,
+  );
+  await sheet.screenshot({ path: tools, type: "jpeg", quality: 80 });
+  await sheet.setContent(
     `<body style="font:16px sans-serif;padding:48px"><h1>Sample trade licence</h1>
        <p>Made for the workflow walkthrough. Not a real document.</p></body>`,
   );
   await sheet.pdf({ path: licence, format: "A4" });
   await sheet.close();
-  return { photo, licence };
+  return files;
 }
 
 /** The 6-digit code an authenticator app shows for a base32 secret (RFC 6238: SHA-1, 30 s). */

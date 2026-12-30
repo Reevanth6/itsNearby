@@ -42,6 +42,48 @@ public sealed class LogRedactorTests
     public void Ordinary_text_is_left_as_it_is(string text) => Assert.Equal(text, LogRedactor.Redact(text));
 
     [Theory]
+    [InlineData("Outbox event 01a2c117-5875-7440-8e24-67a083434d4e is no longer stored.")]
+    [InlineData("01A2C117-5875-7440-8E24-67A083434D4E")]
+    [InlineData("scanned/01984501-2345-4598-8501-234598450123.jpg")]
+    [InlineData("try 7 01984501-2345-4598-8501-234598450123 2")]
+    [InlineData("job-01a2c117-5875-7440-8e24-67a083434d4e_1")]
+    public void An_id_is_left_whole(string text) => Assert.Equal(text, LogRedactor.Redact(text)); // BUG-077
+
+    [Fact]
+    public void No_random_id_is_taken_for_a_phone_number()
+    {
+        // BUG-077: about 1 in 30 was. The same ids at every run.
+        var random = new Random(77);
+        var bytes = new byte[16];
+        var broken = 0;
+        for (var i = 0; i < 20_000; i++)
+        {
+            random.NextBytes(bytes);
+            var text = $"event {new Guid(bytes)} failed";
+            if (LogRedactor.Redact(text) != text) broken++;
+        }
+        Assert.Equal(0, broken);
+    }
+
+    [Theory]
+    [InlineData("01a2c117-5875-7440-8e24-67a083434d4e 9845012345",
+        "01a2c117-5875-7440-8e24-67a083434d4e +91XXXXXX2345")]
+    [InlineData("+919845012345-01a2c117-5875-7440-8e24-67a083434d4e-098450 12345",
+        "+91XXXXXX2345-01a2c117-5875-7440-8e24-67a083434d4e-+91XXXXXX2345")]
+    [InlineData("01a2c117-5875-7440-8e24-67a083434d4e,98450 12345,01a2c117-5875-7440-8e24-67a083434d4e",
+        "01a2c117-5875-7440-8e24-67a083434d4e,+91XXXXXX2345,01a2c117-5875-7440-8e24-67a083434d4e")]
+    public void A_phone_beside_an_id_is_masked(string text, string expected) =>
+        Assert.Equal(expected, LogRedactor.Redact(text));
+
+    [Theory]
+    [InlineData("019845012-3456-4598-8501-234598450123")] // nine digits first
+    [InlineData("01984501-2345-4598-8501-2345984501230")] // thirteen last
+    [InlineData("01984501-2345-4598-8501")] // no last part
+    [InlineData("01984501 2345 4598 8501 234598450123")] // no hyphens
+    public void What_only_looks_like_an_id_is_masked_as_before(string text) =>
+        Assert.Contains(LogRedactor.MaskedPhonePrefix, LogRedactor.Redact(text));
+
+    [Theory]
     [InlineData("mail ravi.kumar@example.com.", "mail ***@example.com.")]
     [InlineData("<ravi+x@mail.example.in>", "<***@mail.example.in>")]
     [InlineData("ravi＠example.com", "***@example.com")]

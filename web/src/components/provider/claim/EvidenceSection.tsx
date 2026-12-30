@@ -19,6 +19,7 @@ import {
   MAX_EVIDENCE,
   roundFiles,
   takesFiles,
+  takesWorkPhoto,
 } from "./claim-text";
 import { ClaimsRefusalLine } from "./ClaimsRefusalLine";
 import { EvidenceUpload } from "./EvidenceUpload";
@@ -102,7 +103,12 @@ function RoundLines({ claim, inRound }: { claim: Claim; inRound: number }) {
   if (claim.status === "DRAFT")
     return (
       <>
-        <p>{tp(locale, "wp.claim.evidence.need")}</p>
+        <p>
+          {tp(
+            locale,
+            takesWorkPhoto(claim) ? "wp.claim.evidence.needOrWork" : "wp.claim.evidence.need",
+          )}
+        </p>
         <p>{tp(locale, "wp.claim.evidence.count", { count: inRound })}</p>
       </>
     );

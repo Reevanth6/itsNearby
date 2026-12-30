@@ -11,6 +11,11 @@ import {
 import { englishBranches, kannadaBranches, type BranchesCopyKey } from "@/lib/copy-branches";
 import { englishCatalog, kannadaCatalog, type CatalogCopyKey } from "@/lib/copy-catalog";
 import { englishClaims, kannadaClaims, type ClaimsCopyKey } from "@/lib/copy-claims";
+import {
+  englishClosedKinds,
+  kannadaClosedKinds,
+  type ClosedKindsCopyKey,
+} from "@/lib/copy-closed-kinds";
 import { englishOffer, kannadaOffer, type OfferCopyKey } from "@/lib/copy-offer";
 import { englishOfferEdit, kannadaOfferEdit, type OfferEditCopyKey } from "@/lib/copy-offer-edit";
 import {
@@ -161,6 +166,7 @@ export const englishProvider = {
 export type ProviderCopyKey =
   | keyof typeof englishProvider
   | ClaimsCopyKey
+  | ClosedKindsCopyKey
   | BranchesCopyKey
   | BranchSettingsCopyKey
   | BranchHoursCopyKey
@@ -311,6 +317,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
   en: {
     ...englishProvider,
     ...englishClaims,
+    ...englishClosedKinds,
     ...englishBranches,
     ...englishBranchSettings,
     ...englishBranchHours,
@@ -327,6 +334,7 @@ const dictionaries: Record<Locale, Record<ProviderCopyKey, string>> = {
   kn: {
     ...kannadaProvider,
     ...kannadaClaims,
+    ...kannadaClosedKinds,
     ...kannadaBranches,
     ...kannadaBranchSettings,
     ...kannadaBranchHours,

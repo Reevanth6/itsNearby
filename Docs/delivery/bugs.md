@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 9 | 2 | 37 |
-| S4 cosmetic | 9 | 0 | 10 |
+| S3 minor | 9 | 2 | 38 |
+| S4 cosmetic | 10 | 1 | 10 |
 
 ## Lifecycle
 
@@ -41,19 +41,21 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | NEW | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | | | |
+| BUG-081 | The "For businesses" page says that clinics can't join yet, but eye clinics and vets can | S4 | FIXED | none (BUG-051's page) | DEC-078, DEC-106 | 2026-12-30, web, main 2b344ef0 on a stack of its own (tester, verifying BUG-051) | `fix/bug-081-who-can-join` | web `closed-kinds.test.ts`, `CategoryPicker.test.tsx`, `for-business/page.test.tsx`, `e2e/for-business.spec.ts` (BUG-081) | |
+| BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | NEW | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | | | |
+| BUG-078 | When the check of an uploaded file fails for good, a copy of it stays in our private store with its location, and nothing deletes it | S3 | NEW | ST-050, ST-052 | DEC-036, LOC-05 | 2026-12-29, by reading (security review of ST-120, S-3) | | | |
+| BUG-077 | About 1 id in 30 is broken in logs and job errors: the phone mask takes ten of its digits for a mobile number | S3 | FIXED | ST-082 | ARC-09.1 | 2026-12-29, backend tests on `fix/bug-051-for-business` (developer, during BUG-051) | `fix/bug-077-ids-in-logs` | `UnitTests/LogRedactorTests` (BUG-077) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-070 | Leaving a page just as it renews the session signs the person out | S3 | NEW | ST-013 | ID-01, API-10.4 | 2026-12-28, web, `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | NEW | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, circles that shrink, Remove touching its text | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | NEW | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | FIXED | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-055-report-price` | `StaffReportTests.A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it`, web `admin/reports/[caseId]/page.test.tsx` | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | FIXED | none (02 names the page; no story has it) | 02 §4 `/for-business`, SCR-WC-13, ENT-01, D010 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-051-for-business` | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -66,6 +68,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-051 | The "For business" page isn't built: "For businesses" leads a visitor to one line | S3 | none (02 names the page; no story has it) | `fix/bug-051-for-business` (merged) | `web/e2e/for-business.spec.ts`, web `for-business/page.test.tsx`, `business/BusinessLinks.test.tsx` | 2026-12-30 (tester, main 2b344ef0 on a stack of its own: "For businesses" opens the page from seven kinds of page, without scripts too, at 320, 412 and 1280 px; a new owner went from it through the sign-in to a claim sent in, with one document and one photo; an owner still gets their business; "Claim it" leads there; its promises hold, but for BUG-081. English only, as offered) |
 | BUG-080 | Signing out at the moment a device renews its session can leave that device signed in | S3 | ST-010, ST-081 | `fix/bug-080-sign-out` (merged) | `IntegrationTests/SessionRaceTests` | 2026-12-30 (tester, API and web of main 9e23e5df on a stack of its own, and the same checks on f8c08d35, before the fix: one device, all devices and another device signed out as it renewed are out, where each stayed in before; in 60 races with nothing held none stayed in, before all 60; two browsers, 10 times of 10; the other devices stay; a deletion beside a renewal goes through, before it deadlocked) |
 | BUG-052 | No customer page links to the Terms, the Privacy Notice, the Grievance Officer or the complaint form, and the legal pages have no header | S3 | ST-080 | `fix/bug-052-legal-links` (merged) | `web/e2e/legal-links.spec.ts`, web `components/SiteFooter.test.tsx`, `legal-pages.test.tsx`, `grievance-page.test.tsx`, `grievance-sign-out.test.tsx` | 2026-12-29 (tester, main 6dda947b on a stack of its own: the four links end 22 kinds of page at 1280 and 412 px; each opens from the home, the results and a shop, with the header and the way back; at 320, 360 and 412 px the Call bar covers none; on a complaint and a report the words stay at sign-in and go at sign-out; the owner's and staff's pages have no footer. English only, as offered) |
 | BUG-074 | Android: an item whose deposit is typed as a number of 20 digits or more doesn't open | S3 | ST-114, ST-066 | `st-119-s4b-home-android` (merged) | mobile `offer_text_test.dart`, web `rental-text.test.ts` (BUG-074) | 2026-12-29 (tester, Android 17 emulator, debug APK and API of main 3025c59a on a stack of its own: a room whose stored deposit is "1,000,000,000,000,000,000,000" opens and shows it as stored, with no error in the log; the same on the web. An owner can't type it any more: the form takes a number that long for a phone number, so it was put in the database) |
@@ -143,6 +146,22 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-081: "Clinics" on the "For businesses" page is wider than what is closed
+
+Severity: S4        Status: FIXED        Story: none (BUG-051's page)
+
+- **IDs violated:** DEC-078 (which kinds are closed for the pilot), DEC-106 (the page's words are true of what is built)
+- **Role / language / client:** guest / en / web
+- **Steps:** 1. Open `/en/for-business` and read step 2. 2. Sign in, add a business, and find the category "clinic".
+- **Expected:** The page names only kinds that can't join.
+- **Actual:** "Some kinds of business can't join yet, such as clinics, home tutors and home-made food." The form offers "Veterinary clinics" and
+  "Eye clinics & opticians"; only "Clinics & doctors" is closed. A vet or an optician may leave after reading it.
+- **For the fix:** name the closed kind, such as "doctors' clinics". The words are the owner's to approve (DEC-106).
+- **Found:** 2026-12-30, main 2b344ef0 on a stack of its own
+- **Fix:** the page says "doctors' clinics", and under "Who can join" names each closed kind with the reason and who close to it can join, and
+  what is never allowed. The form's category search says the same for what it finds (owner, 2026-12-30, DEC-111). One list serves both, and
+  a test compares it with the migrations.
+
 ### BUG-080: A sign-out can miss a device that is renewing its session
 
 Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010, ST-081
@@ -160,9 +179,34 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-010,
   order in which a deletion takes them, so it no longer deadlocks with a renewal.
 - **Found:** 2026-12-29. The first design of ST-081 had this fix (its finding S-1); the design that was built instead left it out.
 
+### BUG-079: "It has no shop location", said to someone who has no shop
+
+Severity: S4        Status: NEW        Story: ST-053, ST-054
+
+- **Steps:** As a plumber who goes to customers, get a new business verified and open its overview, or the claim in the app.
+- **Expected:** What to do so that customers find it, in words that fit someone without a shop.
+- **Actual:** "Customers can't find it yet – it has no shop location." (web `wp.claim.approvedNoShop`, Android `mpClaimApprovedNoShop`). The
+  sentence is older than ST-120, but since then more of the people who read it have no shop.
+- **Idea:** "Customers can't find it until you publish your shop's address or the areas you serve."
+- **Found:** 2026-12-29, by reading (UX review of ST-120, UX-9)
+
+### BUG-078: A file whose check fails for good leaves a copy that is never deleted
+
+Severity: S3        Status: NEW        Story: ST-050, ST-052
+
+- **IDs violated:** DEC-036 (a file that reaches no claim is deleted after 30 days), LOC-05 (the location is taken out of every photo)
+- **Steps:** Upload a photo with a location on the web while the malware scanner doesn't answer, until the job has used up its tries.
+- **Expected:** After 30 days nothing of the file is left.
+- **Actual:** `MediaScanJob` first copies the upload to `scanned/…` and takes the location out only after the scan. If the job never gets that far, the row
+  keeps the upload's key, and `MediaObjectDeletionJob` deletes that key alone. The copy stays, with the location in it.
+- **Who can see it:** nobody through the product: the store is private, and no address is given out for a file that isn't READY.
+- **For the fix:** when the row still has the upload's key, delete `scanned/` and that key as well. An integration test in which the scanner fails until
+  the job is DEAD looks that the store is empty after the deletion. Look also for copies made before the fix.
+- **Found:** 2026-12-29, by reading (security review of ST-120, S-3); not tried on a running system
+
 ### BUG-077: The phone mask breaks random ids
 
-Severity: S3        Status: NEW        Story: ST-082
+Severity: S3        Status: FIXED        Story: ST-082
 
 - **IDs violated:** ARC-09.1: its mask is for phones. Who looks for a failed job's event finds a broken id
 - **Steps:** Run `OutboxDispatcherTests.A_delivery_for_an_event_no_longer_stored_fails_and_is_retried` until its random id has ten digits in a
@@ -172,8 +216,8 @@ Severity: S3        Status: NEW        Story: ST-082
   every log line that goes through `LogRedactor.Redact`. The test fails in as many runs, on GitHub too.
 - **How often:** 3.4 % of the ids made on the day it was found, 4 % over a year of them (the pattern of `PhoneRegex` on 300,000 random ids each).
 - **Cause:** `PhoneRegex` allows a hyphen between any two digits, and an id is mostly digits and hyphens.
-- **For the fix:** leave an id in its whole shape (8-4-4-4-12) alone, and nothing else: a phone number beside one is still masked. A unit test holds
-  the id above. It touches the log's privacy net, so it needs a security review.
+- **Fix:** an id in its whole shape (8-4-4-4-12) is left alone, and nothing else: the text before, between and after the ids is masked as before, so a
+  phone number beside one still goes. Security review: `Docs/security/reviews/BUG-077.md`.
 - **Found:** 2026-12-29, one failure in the full backend suite while testing BUG-051
 
 ### BUG-075: On a first visit a customer page jumps as its font arrives
@@ -462,7 +506,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-051,
 
 ### BUG-051: The "For business" page isn't built
 
-Severity: S3        Status: FIXED        Story: none
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: none
 
 - **IDs violated:** 02 §4, the route `/for-business` and SCR-WC-13: "Explains the free tier (ENT-01), states that paid
   plans never affect search ranking (D010), and links to sign-in → onboarding"
@@ -601,7 +645,7 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-054,
 - **Found:** 2026-12-27, main cd2a28bb, drawn by the test engine
 - **Fix:** the character count has a line of its own under the appeal and the reply: beside the hint it left it little room, and none in large text. A hint may take 10 lines.
 
-### BUG-061: Owner's first pages: four small faults of layout
+### BUG-061: Owner's first pages: four small faults of layout, three left
 
 Severity: S4        Status: NEW        Story: ST-050, ST-053
 
@@ -610,6 +654,7 @@ Severity: S4        Status: NEW        Story: ST-050, ST-053
   Electricals" and ": Submitted – waiting for / review" (`w02-30`). 3. On a phone a circle or a tick shrinks when its
   label takes two lines (`w02-14`, `w02-20`). 4. "Remove" touches the file's line on a desktop and breaks into it on a
   phone (`w02-22`, `w02-23`).
+- **Done:** 3, by ST-120 (`globals.css`: a circle and a tick keep their size), as its new choice has the longest label.
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own
 
 ### BUG-062: Staff console: three small faults of layout

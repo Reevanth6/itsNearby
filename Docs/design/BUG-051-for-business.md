@@ -51,7 +51,9 @@ Not said, as it isn't built or isn't sure: reviews, visitor numbers, the Android
 
 - An owner opens the dashboard from the header every day, so for them it stays one press.
 - A signed-in person with no business comes to "You don't run a business on PeekNear yet": it gets a link to this page.
-- Until the session is known the links are a guest's, as the server draws them. Without scripts they work as they are.
+- Until the session is known the links are a guest's, as the server draws them. Without scripts they work as they are. So for a
+  signed-in person the address of "For businesses" changes once, a moment after the page opens: that is meant, and pressed before
+  it changes, it opens this page.
 
 ## 4. What else changes with it
 
@@ -65,8 +67,8 @@ Not said, as it isn't built or isn't sure: reviews, visitor numbers, the Android
 ## 5. Decided on the way
 
 - **A tradesperson who works from home has no shop front to photograph**, though every claim needs that photo (API-40.20). They
-  may send a photo of their tools or of them at work instead (owner, 2026-12-29, DEC-106). That is ST-120; until it is built the
-  page says what is asked today, and step 3 of the page changes with it.
+  may send a photo of their tools or of them at work instead (owner, 2026-12-29, DEC-106). ST-120 built it, and changed step 3 of
+  the page with it.
 
 ## 6. What the review changed
 
@@ -81,3 +83,9 @@ Not said, as it isn't built or isn't sure: reviews, visitor numbers, the Android
 
 Left as it was, for later: the link that a signed-in person has the focus on is drawn anew when the session becomes known (as every
 `SignInLink`).
+
+## 7. Who can join (BUG-081, 2026-12-30, DEC-111)
+
+Under the steps, a section "Who can join": most kinds; "Who can't join yet, and why", folded, as it is long and about few people; and what is
+never allowed. The words of each closed kind are `copy-closed-kinds.ts`, which the form's category search uses too. It reads without
+scripts, as the fold is the browser's own.

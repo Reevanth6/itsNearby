@@ -105,14 +105,22 @@ The business side of the Android app: Today, the live status, hours and holidays
 ### Step 11
 
 - **Do:** Scroll down.
-- **See:** "Choose a file", "Take a photo", "Your reply", "Send to our team", "Withdraw claim".
+- **See:** "Choose a file", "Take a photo", "Your reply", "Send to our team".
 - **Picture:** `a02-22-claim-more-info-lower`
 
 <img src="img/android/a02-22-claim-more-info-lower.webp" width="300" alt="a02-22-claim-more-info-lower">
 
+### Step 12
+
+- **Do:** Choose "Photo of your tools, or of you at work (only if you have no shop)": for someone who works from home or goes to customers.
+- **See:** What to leave out of the photo (other people, and anything that shows where you or a customer lives), and "Take a photo" first. "Withdraw claim" is at the foot.
+- **Picture:** `a02-23-claim-work-photo`
+
+<img src="img/android/a02-23-claim-work-photo.webp" width="300" alt="a02-23-claim-work-photo">
+
 ## A refused claim
 
-### Step 12
+### Step 13
 
 - **Do:** Sign in as Farid and switch to business mode.
 - **See:** "Verification: Not approved." with "See details"; "Needs your attention (0)".
@@ -121,7 +129,7 @@ The business side of the Android app: Today, the live status, hours and holidays
 
 <img src="img/android/a02-30-today-claim-refused.webp" width="300" alt="a02-30-today-claim-refused">
 
-### Step 13
+### Step 14
 
 - **Do:** Press "See details".
 - **See:** "Status: Not approved", why, "You can appeal until …", the message from the team.
@@ -129,16 +137,16 @@ The business side of the Android app: Today, the live status, hours and holidays
 
 <img src="img/android/a02-31-claim-refused.webp" width="300" alt="a02-31-claim-refused">
 
-### Step 14
+### Step 15
 
 - **Do:** Scroll down.
-- **See:** "Write your appeal", "Your documents", "What happened".
+- **See:** "Write your appeal", "Your documents".
 - **Picture:** `a02-32-claim-refused-lower`
 - **Known problems:** [UX-58](ux-review.md#ux-58)
 
 <img src="img/android/a02-32-claim-refused-lower.webp" width="300" alt="a02-32-claim-refused-lower">
 
-### Step 15
+### Step 16
 
 - **Do:** Scroll to the foot.
 - **See:** The whole history, newest first.
@@ -146,7 +154,7 @@ The business side of the Android app: Today, the live status, hours and holidays
 
 <img src="img/android/a02-33-claim-appeal.webp" width="300" alt="a02-33-claim-appeal">
 
-### Step 16
+### Step 17
 
 - **Do:** Press "Write your appeal".
 - **See:** "Send appeal": why we should look again (20 to 2000 characters), and "Send appeal".

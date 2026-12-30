@@ -39,4 +39,4 @@ w01-16-grievance-status | Type the ticket number and the same email under "Check
 w01-17-not-found | Open an address that doesn't exist, such as `/en/nothing-here`. | "We can't find this page" with a link to search. |
 
 == For a shop or a service
-w01-18-for-businesses | Press "For businesses" in the header. | "List your shop or service for free": for businesses in Bengaluru, four promises, four steps to start with the documents we take, and "List your business". |
+w01-18-for-businesses | Press "For businesses" in the header. | "List your shop or service for free": for businesses in Bengaluru, four promises, four steps to start with the documents we take, who can join and who can't yet, and "List your business". |

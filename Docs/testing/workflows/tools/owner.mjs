@@ -56,17 +56,21 @@ export async function addProof(page, kind, file, expectedCount) {
   await page.getByText(`${expectedCount} of 5 files`).waitFor({ timeout: 45000 });
 }
 
-/** From the claim page: a document, a shop photo, and Submit for review. */
-export async function submitClaim(page, take = quiet) {
+/** The kind of photo that someone who has no shop chooses in place of the shop front (ST-120). */
+export const WORK_PHOTO = /Photo of your tools, or of you at work/;
+
+/** From the claim page: a document, a photo of the shop (of the tools, `hasNoShop`), and Submit for review. */
+export async function submitClaim(page, take = quiet, { hasNoShop = false } = {}) {
   const files = await sampleFiles(page);
+  const [kind, photo] = hasNoShop ? [WORK_PHOTO, files.tools] : [/Photo of your shop front/, files.photo];
   await take("claim-new", "The claim page: what is still needed, the documents, Submit and Withdraw", { maxScreens: 3 });
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.getByText(/Not submitted\. Fix/).waitFor();
   await take("claim-too-early", "Submit before the documents are there: the two missing items", { maxScreens: 3 });
   await addProof(page, "Trade licence", files.licence, 1);
   await take("claim-one-file", "One document added", { maxScreens: 3 });
-  await addProof(page, /Photo of your shop front/, files.photo, 2);
-  await take("claim-two-files", "The shop photo added: nothing is missing now", { maxScreens: 3 });
+  await addProof(page, kind, photo, 2);
+  await take("claim-two-files", "The photo added: nothing is missing now", { maxScreens: 3 });
   // DEC-100: before it is submitted, withdrawing deletes the files and the note, so the sheet says so.
   await page.getByRole("button", { name: "Withdraw claim" }).click();
   await page.getByText(/We'll delete its files and your note/).waitFor();

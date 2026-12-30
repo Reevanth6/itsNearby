@@ -73,8 +73,10 @@ describe("StaffBusinessPage", () => {
             id: "branch-2",
             name: "Home visits",
             status: "DRAFT",
+            locationType: "SERVICE_AREA_ONLY",
             localityName: null,
           }),
+          aStaffBranch({ id: "branch-3", name: "Workshop", locationType: "HYBRID" }),
         ],
         history: [
           {
@@ -110,9 +112,10 @@ describe("StaffBusinessPage", () => {
         .getAllByRole("listitem")
         .map((item) => item.querySelector("p")?.textContent),
     ).toEqual([
-      "Meera Tailoring Koramangala, Koramangala: Published. " +
+      "Meera Tailoring Koramangala, Koramangala (shop): Published. " +
         "To check: 4th location change in 30 days; NEW_FLAG",
-      "Home visits: Draft",
+      "Home visits (no shop, service at the customer's place): Draft",
+      "Workshop, Koramangala (shop, and service at the customer's place): Published",
     ]);
     expect(
       section("History")

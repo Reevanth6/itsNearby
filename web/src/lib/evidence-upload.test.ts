@@ -129,6 +129,7 @@ describe("the file checks before anything is asked (S-35)", () => {
     expect(fileProblem(file("application/pdf", EVIDENCE_MAX_BYTES), "UTILITY_BILL")).toBeNull();
     expect(fileProblem(file("image/png", 10), "STOREFRONT_PHOTO")).toBeNull();
     expect(acceptedTypes("STOREFRONT_PHOTO")).toEqual(["image/jpeg", "image/png"]);
+    expect(acceptedTypes("WORK_PHOTO")).toEqual(["image/jpeg", "image/png"]);
     expect(acceptedTypes("GST_CERTIFICATE")).toEqual([
       "application/pdf",
       "image/jpeg",
@@ -138,6 +139,7 @@ describe("the file checks before anything is asked (S-35)", () => {
 
   it.each([
     ["a PDF as the photo", "application/pdf", 10, "STOREFRONT_PHOTO", "wrong-type"],
+    ["a PDF as the work photo", "application/pdf", 10, "WORK_PHOTO", "wrong-type"],
     ["a file of no known type", "", 10, "UTILITY_BILL", "wrong-type"],
     ["a HEIC photo", "image/heic", 10, "STOREFRONT_PHOTO", "wrong-type"],
     ["a file over 10 MB", "application/pdf", EVIDENCE_MAX_BYTES + 1, "UTILITY_BILL", "too-big"],
