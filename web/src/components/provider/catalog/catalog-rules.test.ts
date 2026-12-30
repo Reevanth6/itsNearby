@@ -164,7 +164,7 @@ describe("the URL's filters (E-UX10, S-78, S-81)", () => {
     expect(filterOf(new URLSearchParams("needs=STALE_PRICE"), unmanaged).freshness).toBeNull();
   });
 
-  it("offers no stock filter where nothing listed has stock, and drops one in the URL (BUG-087)", () => {
+  it("offers and takes no stock filter where nothing listed has stock (BUG-087)", () => {
     const stockless = { ...choices, hasStock: false };
 
     expect(filterChoicesOf("stockStatus", stockless)).toEqual([]);
