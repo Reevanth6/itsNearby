@@ -190,6 +190,7 @@ public sealed class DataFileBusinessTests(PostgresFixture database) : DataFileTe
 
         var role = Only(JsonDocument.Parse(text).RootElement.GetProperty("account").GetProperty("roles"));
         Assert.Equal(("BRANCH_MANAGER", shop.BranchId), (Text(role, "role"), role.GetProperty("branchId").GetGuid()));
+        Assert.DoesNotContain("2nd Cross", text); // LOC-05: the private address is the owner's alone
         Assert.DoesNotContain(OwnersNumber, text);
         Assert.DoesNotContain("Meera Tailoring Works", text);
     }

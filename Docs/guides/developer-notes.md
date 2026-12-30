@@ -551,6 +551,23 @@ leaves them there: CI's trace of `profile-offers.spec.ts` shows the profile's `i
 `noindex` in the head. Local runs, with a slow API too, always removed it, so a pass here proves nothing. Load the address
 itself, as a crawler does.
 
+**A new endpoint fails two security tests until it is in them** (ST-085, 2026-12-30)
+Both read the list of endpoints from the host (`ApiEndpoints`), so a new one can't be forgotten.
+- **It needs a sign-in:** add it to `ShopRequests` with the shop's own ids and a body its owner could send. `AccessMatrixTests` then sends it
+  as another owner, the staff of a sibling branch, a former manager, the draft's creator and a customer: each must get 404 `not_found`, and
+  no row of the shop may change. Mark it `IsTheCallersOwn` only if it names nobody's thing or lists what is the caller's: then it may answer,
+  but nothing of the shop. The owner's test sends the same request and must get past every check; put what ends something in `Endings`. A new
+  table that holds something of a shop goes in `AccessMatrixTestBase.TablesOfTheShop`, and `ShopAsync` gives it a row.
+- **Staff endpoints** (`/v1/admin/…`) need nothing: the tests call each without a session and as a customer, an owner and a manager.
+- **A write without a JSON body answers 404, not 401:** the router leaves out an endpoint that takes JSON, and the page that isn't there
+  answers. Send `{}` when a test, or a check by hand, wants the endpoint's own refusal.
+- **A guest may read it:** add its paths to `PrivacyCrawlTests.PathsOf`, with ones that lead to the home-visit shop. A new public answer that
+  names the shop goes in `AnswersWithTheShop`.
+- **The crawl also reads every column of every table** for the owner's home address, its point (200 m around it) and its words. If your
+  change makes `Nothing_stored_holds…` fail, the address was written outside its sealed table: don't add an exception.
+- The home's words (Zebrawood, Quillfeather, Marzipan) and its pincode 562199 are used nowhere else. Keep it so: another test's use of them
+  would look like a leak.
+
 ## 4. Runtime behaviour that surprises people
 
 **A phone's sign-in codes are counted in three lanes** (`OtpLimits`, DEC-096, security scan SR-01, 2026-12-27)
@@ -4386,10 +4403,9 @@ Remove a story's section once its items are done.
   So 5 % of first pages pay one more insert. The worker's hourly `search.retention-cleanup` deletes rows older than
   `Search:Retention:QueryInterpretationDays` (30) in one statement (about 54,000 rows an hour at 300 QPS); batch it
   when volume grows, as the platform purge does.
-- **Security-privacy sign-off (ST-085):** `raw_query` is kept 30 days and free text can hold a name (a search with
-  a phone number, an email address or a UPI ID is not sampled, `PersonalDetails`); `searchStateId` carries the unrounded `lat`/`lon` (the client's own data, but clients must keep it out of
-  shareable links and analytics); "signed in" is any authenticated identity, so confirm a revoked session fails
-  token validation; signed-in deep paging has only the per-IP limiter, no per-user limit yet (SRCH-X4, 05 T-06).
+- **Signed off in ST-085** (`Docs/security/reviews/ST-085.md`): what a sampled search keeps, `searchStateId`, a signed-out token and deep
+  paging. Two rules stay: clients keep `searchStateId` out of links and analytics, and "signed in" in search is any valid token, so it may
+  decide how far one can page and nothing more. What needs a live session asks `ContactViewers` or the policy.
 - **Which request limit counts a call is `RequestLimits`' to say** (BUG-030, DEC-087): the person on `/v1/provider`, `/v1/admin`,
   `/v1/me` and `/v1/media`, else the address. A new read under those four fails `ApiTests/RequestLimitTests` until it is on its
   list: keep anything with another person's phone off them. A test host that lifts `RateLimiting:Guest` for one person's many
