@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 5 | 7 | 14 |
+| S4 cosmetic | 6 | 0 | 21 |
 
 ## Lifecycle
 
@@ -41,17 +41,11 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-087 | The list of a PG, a plumber or a rental can be filtered by stock, which nothing in it has: every choice empties the list | S4 | FIXED | ST-060 | DEC-112, SCR-WP-09 | 2026-12-30, web, main 1f97a2a6's code on a stack of its own (tester, verifying BUG-054) | `fix/bug-087-stock-filters` | web `catalog-rules.test.ts`, `CatalogPage.words.test.tsx` (BUG-087) | |
+| BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | NEW | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | | | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
-| BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | FIXED | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | `fix/bug-056-057-058-061-062-083` | web `ClaimPage.approved.test.tsx` (BUG-083); mobile `claim_screen_test.dart` (BUG-083) | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
-| BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | FIXED | ST-081, ST-052 | UX layout | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `e2e/small-parts.spec.ts` (BUG-062), both `admin/grievances` page tests | |
-| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | FIXED | ST-050, ST-053 | UX layout | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `e2e/small-parts.spec.ts` (BUG-061) | |
-| BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | FIXED | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `CatalogPage.add.test.tsx`, `BranchPage.publish.test.tsx` (BUG-058) | |
-| BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | FIXED | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `e2e/small-parts.spec.ts` (BUG-057) | |
-| BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | FIXED | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `e2e/small-parts.spec.ts` (BUG-056), `e2e/accessibility.spec.ts` (`splitSentences`) | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -60,6 +54,13 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-087 | The list of a PG, a plumber or a rental can be filtered by stock, which nothing in it has: every choice empties the list | S4 | ST-060 | `fix/bug-087-stock-filters` (merged) | web `catalog-rules.test.ts`, `CatalogPage.words.test.tsx` (BUG-087) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web: a plumber, a rental and a PG are offered no stock filter and no "Stock needs confirming", an old address with either lists everything, and a shop keeps both. 4 of the regression tests fail without the fix) |
+| BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | ST-053, ST-054 | `fix/bug-056-057-058-061-062-083` (merged) | web `ClaimPage.approved.test.tsx` (BUG-083); mobile `claim_screen_test.dart` (BUG-083) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web and Android 17 emulator: the claim says what to publish while there is no branch, a draft or a hidden one, and nothing of it once one is published, also when the app's Today was opened before. The regression tests fail without the fix on both) |
+| BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | ST-081, ST-052 | `fix/bug-056-057-058-061-062-083` (merged) | web `e2e/small-parts.spec.ts` (BUG-062), both `admin/grievances` page tests | 2026-12-30 (tester, main d84295e1 on a stack of its own, web at 1280, 412 and 320 px: every button and field of Suspend, Lift, Lock and Unlock is at least 48 px high, each button in the usual weight and apart from the card under it; the tick stands beside its label, and "On track" reads the same in both lists. The regression tests fail without the fix) |
+| BUG-061 | Owner's first pages: bullets beside every category, a claim's link split in two on a phone, Remove touching its text (the shrinking circles: done, ST-120) | S4 | ST-050, ST-053 | `fix/bug-056-057-058-061-062-083` (merged) | web `e2e/small-parts.spec.ts` (BUG-061) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web, both widths: a category is one row under its two headings with no bullet, the claim's line is one sentence, and "Remove" stands apart from its file's line. The regression tests fail without the fix) |
+| BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | ST-060, ST-053 | `fix/bug-056-057-058-061-062-083` (merged) | web `CatalogPage.add.test.tsx`, `BranchPage.publish.test.tsx` (BUG-058) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web: a draft published from "More", and a branch hidden, published and hidden again: only the last result is said each time. The regression tests fail without the fix) |
+| BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | ST-053, ST-051 | `fix/bug-056-057-058-061-062-083` (merged) | web `e2e/small-parts.spec.ts` (BUG-057) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web at 1280, 412 and 360 px: archiving, hiding, closing for good and withdrawing a claim ask in a rounded sheet, at a phone's foot and in a desktop's middle, with no frame. The regression tests fail without the fix) |
+| BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | ST-060 | `fix/bug-056-057-058-061-062-083` (merged) | web `e2e/small-parts.spec.ts` (BUG-056), `e2e/accessibility.spec.ts` (`splitSentences`) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web at 1280, 412 and 360 px: "Choose Fans" and every other category keep their space. The regression test fails without the fix) |
 | BUG-086 | Android's Today tells a verified owner with no published branch that nothing needs their attention, and not that customers can't find the business | S4 | ST-054 | `fix/bug-086-today-unpublished` (merged) | mobile `today_verification_test.dart` (BUG-086) | 2026-12-30 (tester, main 7f24377c on a stack of its own, Android 17 emulator: a verified plumber with no branch and a verified shop with a draft one both read the sentence, and "Open on web" opens the business's page. It is gone once a branch is published, and while the branches can't be read) |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | ST-114, ST-051, ST-060, ST-110, ST-098 | `fix/bug-054-owner-words` (merged) | web `business-kind.test.ts`, `CatalogPage.words.test.tsx`, `OfferEditorPage.words.test.tsx`, `OfferEditPage.words.test.tsx`, `BranchPage.stay.test.tsx`, `Standee.test.tsx`, `e2e/stay.spec.ts` (BUG-054) | 2026-12-30 (tester, main 1f97a2a6's code on a stack of its own, web: a plumber who visits homes, scooters on rent, a PG for women and a shop, each with a published branch and an empty one. Overview, branches, branch page, list, add and edit forms, the refusal of the same thing twice and the QR page all have DEC-112's words, and none of the old ones. The PG and the plumber still show no address to customers. 45 of the regression tests fail with the words switched off) |
 | BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | ST-032 | `fix/bug-084-listing-words` (merged) | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` (BUG-084); corpus er-067, er-068 | 2026-12-30 (tester, main 159c1e39 on a stack of its own, web and API with the relevance seed: "toor dal urgent", "toor dal bestest" and "rose bouquet today" find the item, and the page says which words it used; "zubaida 2 kg" and nonsense stay empty) |
@@ -152,9 +153,21 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-088: "Show all days" does nothing in the owner's preview
+
+Severity: S4        Status: NEW        Story: ST-053, ST-097
+
+- **IDs violated:** SCR-WP-05 (the preview shows what customers will see)
+- **Role / language / client:** owner / en / web, 1280 and 412 px
+- **Steps:** 1. As an owner open a branch that has opening hours. 2. Under "What customers will see" press "Show all days".
+- **Expected:** As on the customer's page: a phone shows today and opens the week on a tap; a wide window shows the week and no button.
+- **Actual:** Every day shows at both widths, and the button only changes its own words to "Show less".
+- **Cause:** the week is folded by `profile.css`, for what stands in `.profile`. The preview draws the same hours without either.
+- **Found:** 2026-12-30, while verifying BUG-058
+
 ### BUG-087: Rooms, services and items for rent can be filtered by stock
 
-Severity: S4        Status: FIXED        Story: ST-060
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-060
 
 - **IDs violated:** DEC-112 (each business's own words), SCR-WP-09
 - **Role / language / client:** owner / en / web
@@ -213,7 +226,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-032
 
 ### BUG-083: The claim's page says what to publish first, to a business that has published
 
-Severity: S4        Status: FIXED        Story: ST-053, ST-054
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-053, ST-054
 
 - **Steps:** Get a new business verified, publish its first branch, then open its claim again ("See your claim").
 - **Expected:** Nothing about being found, or that customers can find it.
@@ -708,7 +721,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-071
 
 ### BUG-056: The buttons that choose a product's category read "ChooseFans"
 
-Severity: S4        Status: FIXED        Story: ST-060
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-060
 
 - **Steps:** As an owner, "Add a product or service".
 - **Expected:** "Choose Fans", or the category's name alone with "Choose" for a screen reader.
@@ -721,7 +734,7 @@ Severity: S4        Status: FIXED        Story: ST-060
 
 ### BUG-057: The questions before archiving, hiding and permanently closing are the browser's bare box
 
-Severity: S4        Status: FIXED        Story: ST-053, ST-051
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-053, ST-051
 
 - **Steps:** As an owner press "Archive branch", "Hide from customers", or save "Permanently closed".
 - **Expected:** A dialog like the sign-in sheet's (`w07-40`): rounded, padded, its buttons in a row.
@@ -737,7 +750,7 @@ Severity: S4        Status: FIXED        Story: ST-053, ST-051
 
 ### BUG-058: A message that is no longer true stays on the page
 
-Severity: S4        Status: FIXED        Story: ST-060, ST-053
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-060, ST-053
 
 - **Steps:** 1. Save an item as a draft, then publish it from its row's "More". 2. Hide a branch, then publish it again.
 - **Expected:** The last result only.
@@ -775,7 +788,7 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-054,
 
 ### BUG-061: Owner's first pages: four small faults of layout
 
-Severity: S4        Status: FIXED        Story: ST-050, ST-053
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-050, ST-053
 
 - **Actual:** 1. A bullet beside every category's circle, and each category on two rows under a heading that reads as
   two columns (`w02-12`). 2. On a phone the claim's link on "Choose a business" breaks into two columns: "Sri Balaji /
@@ -789,7 +802,7 @@ Severity: S4        Status: FIXED        Story: ST-050, ST-053
 
 ### BUG-062: Staff console: three small faults of layout
 
-Severity: S4        Status: FIXED        Story: ST-081, ST-052
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-081, ST-052
 
 - **Actual:** 1. "Suspend this business", "Suspend", "Lock this account", "Lift the suspension", "Unlock" and their
   "Cancel" are in lighter type than every other button, and the first of each touches the card under it (`w08-31`,
