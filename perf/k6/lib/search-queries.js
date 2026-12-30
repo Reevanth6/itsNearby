@@ -57,6 +57,28 @@ export const queries = [
 export const queryKinds = [...new Set(queries.map((query) => query.kind))];
 
 /**
+ * Typed searches that find nothing at first, so other words are searched (DEC-110; design
+ * Docs/design/BUG-007-second-look.md section 4): a mix of their own, for search-second-look.js, as the one
+ * above has none and is kept stable. Each kind is named for what the second look does. `searchedFor` is what the
+ * answer says it searched for instead; the scenario checks it before it measures. A query that names a category,
+ * as "best plumber" does, finds that category's shops at the first look, whatever its other words.
+ */
+export const secondLookQueries = [
+  // One more search, which finds something: a word put right, or one left out that nobody knows.
+  { kind: "corrected", q: "carpentar urgently", searchedFor: "carpenter urgently" },
+  { kind: "corrected", q: "electrisian urgently", searchedFor: "electrician urgently" },
+  { kind: "left_out", q: "electrical urgently", searchedFor: "electrical" },
+  { kind: "left_out", q: "lighting cheapest", searchedFor: "lighting" },
+  // "best electrical" may be a shop's name, so it is tried first and finds nothing: two more searches.
+  { kind: "shop", q: "best electrical shop", searchedFor: "electrical shop" },
+  { kind: "shop", q: "best tile shop near koramangala", searchedFor: "tile shop" },
+  // The worst case: a filter nothing meets, so all three searches read the whole ladder to 50 km.
+  { kind: "nothing", q: "best plumber shop", extraParameters: { minPrice: "6000" } },
+  { kind: "nothing", q: "best saree store", extraParameters: { minPrice: "6000" } },
+];
+export const secondLookKinds = [...new Set(secondLookQueries.map((query) => query.kind))];
+
+/**
  * What a visitor who turns on the web page's In stock only, Verified only or both sends (DEC-026
  * item 5; design note ST-035 section 4d), each named for the `filterSet` tag.
  */

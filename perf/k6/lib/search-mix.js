@@ -1,6 +1,7 @@
 // GET /v1/search (API-20.1, ST-032): one search of the mix in lib/search-queries.js, picked at random, or in
 // order in the plan pass. Keyword queries and category browses take one probe, a query of only a place the other,
-// so the mix has both. Shared by search.js (guests) and search-signed-in.js.
+// so the mix has both. Shared by search.js (guests), search-signed-in.js and, with a mix of its own,
+// search-second-look.js.
 import http from "k6/http";
 import exec from "k6/execution";
 import { check } from "k6";
@@ -26,18 +27,18 @@ if (queries.length > planPassIterations)
 // each run; measured runs pick at random.
 const isPlanPass = __ENV.PERF_PROFILE === planPassProfileName;
 
-export function nextSearch() {
+export function nextSearch(mix = queries) {
   if (!isPlanPass) {
-    const query = pick(queries);
+    const query = pick(mix);
     return { query, origin: query.origin || pick(cityOrigins) };
   }
   const iteration = exec.scenario.iterationInTest;
-  const query = queries[iteration % queries.length];
+  const query = mix[iteration % mix.length];
   return { query, origin: query.origin || cityOrigins[iteration % cityOrigins.length] };
 }
 
-export function searchOnce(baseUrl, token) {
-  const { query, origin } = nextSearch();
+export function searchOnce(baseUrl, token, mix = queries) {
+  const { query, origin } = nextSearch(mix);
   const headers = token ? bearer(token) : {};
   const response = http.get(searchUrlOf(baseUrl, query, origin), {
     headers,

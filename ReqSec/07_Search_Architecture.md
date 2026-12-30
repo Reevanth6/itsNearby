@@ -130,6 +130,7 @@ The interpretation includes resolved category ids, the `identity_key` if any, th
              exact_r = count(EXACT_OFFER matches within r)                         LIMIT MIN_EXACT (3)
           (service-area docs count in every ring when ST_Covers(coverage, origin))
 2. CHOOSE usedKm = smallest r with n_r ≥ 10 OR exact_r ≥ 3; else 50 (+ empty-state notice)
+          a query that asks for shops counts no offers: 10 branches or 3 shops within r are enough (01 §3.4, DEC-110)
           manual radius → skip the probe, usedKm = chosen radius
 3. RANK   candidates within usedKm:
             exact-identity path (SR-4) ∪ top 1,000 by text score (ts_rank_cd / trigram similarity)
@@ -155,6 +156,8 @@ When the interpretation has an `identity_key`, exact offers are fetched first vi
 
 ```
 tier   : EXACT_OFFER > PROVIDER > POTENTIAL_SELLER          (D002; third-party never above equal first-party)
+         PROVIDER with premises within usedKm > other PROVIDER > EXACT_OFFER
+                                        for a query that asks for shops   (01 §3.3, DEC-110)
 score  = 0.40·f_match + 0.20·f_geo + 0.15·f_fresh + 0.15·f_trust + 0.10·f_quality
 f_geo  = storefront: 1 − distance/usedRadius
          service-area covering origin: 0.8 + specificity_bonus(coverage_area_km2)     (SQ-9)

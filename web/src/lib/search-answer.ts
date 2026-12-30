@@ -116,7 +116,12 @@ export type DidYouMean = { kind: (typeof SUGGESTION_KINDS)[number]; id: string; 
  */
 export type RentalSearch = { kind: "HOME" } | { kind: "ITEM"; category: string };
 
+/** DEC-110: what was typed found nothing, so the API searched for `shown` and found these. */
+export type OtherWords = { typed: string; shown: string };
+
 export type SearchPage = {
+  /** Null when the results are for what was typed. */
+  otherWords: OtherWords | null;
   /** A place named in the query, applied as the origin (SRCH-03.1). */
   placeFromQuery: string | null;
   didYouMean: DidYouMean | null;
@@ -150,6 +155,7 @@ export function searchPageOf(body: unknown): SearchPage | null {
   const cards = cardsOf(answer.results as unknown[]);
   if (cards === null) return null;
   return {
+    otherWords: otherWordsOf(query),
     placeFromQuery: (fieldsOf(query.interpretedLocation)?.name as string | undefined) ?? null,
     didYouMean: didYouMeanOf(query.didYouMean),
     rental: rentalSearchOf(query),
@@ -191,6 +197,11 @@ function wrongEnvelopeField(
   if (!isOptional(query.interpretedLocation, isNamed)) return "query.interpretedLocation";
   if (!isOptional(query.didYouMean, isSuggestion)) return "query.didYouMean";
   return null;
+}
+
+/** The typed words come with every answer (03 §4.7); without them there is nothing to say. */
+function otherWordsOf({ raw, searchedFor }: Fields): OtherWords | null {
+  return isText(raw) && isText(searchedFor) ? { typed: raw, shown: searchedFor } : null;
 }
 
 function didYouMeanOf(value: unknown): DidYouMean | null {

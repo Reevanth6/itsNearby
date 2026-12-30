@@ -25,6 +25,7 @@ describe("an answer as 03 §4.7 says", () => {
     );
 
     expect(page).toEqual({
+      otherWords: null,
       placeFromQuery: null,
       didYouMean: null,
       rental: null,
@@ -145,6 +146,19 @@ describe("an answer as 03 §4.7 says", () => {
       notices: ["RADIUS_EXPANDED", "OUTSIDE_COVERAGE"],
       cards: [],
     });
+  });
+
+  it("reads the other words the results are for, beside the typed ones (DEC-110)", () => {
+    const otherWordsOf = (query: Record<string, unknown>) =>
+      searchPageOf(searchAnswer([], { query }))?.otherWords;
+
+    expect(otherWordsOf({ raw: "carpentar", searchedFor: "carpenter" })).toEqual({
+      typed: "carpentar",
+      shown: "carpenter",
+    });
+    expect(otherWordsOf({ raw: "carpenter" })).toBeNull();
+    expect(otherWordsOf({ raw: "carpenter", searchedFor: 7 })).toBeNull();
+    expect(otherWordsOf({ searchedFor: "carpenter" })).toBeNull();
   });
 
   it("reads a quote, which has no amount, and a price whose freshness has passed", () => {

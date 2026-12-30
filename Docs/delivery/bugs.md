@@ -12,7 +12,7 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 9 | 2 | 38 |
+| S3 minor | 5 | 6 | 38 |
 | S4 cosmetic | 10 | 1 | 10 |
 
 ## Lifecycle
@@ -57,12 +57,12 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-055 | A price report shows staff no price: only the branch, its phone and its address | S3 | FIXED | ST-071 | DEC-071, OPS-01 | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-055-report-price` | `StaffReportTests.A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it`, web `admin/reports/[caseId]/page.test.tsx` | |
 | BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
-| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | NEW | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-012 | "electrical shop" misses shops named "… Electricals": a name's word form doesn't match, and "shop" is required | S3 | FIXED | ST-032 | NFR-05, SRCH-01 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus eh-006 | |
+| BUG-011 | A category query from a sparse area ranks offers 20 km away above the store 0.4 km away | S3 | FIXED | ST-032 | NFR-05, 01 §3.6 (tiers, then geo), D002 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx`; corpus er-013, er-032 | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | NEW | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-009 | One keyword that matches nothing empties the answer: every keyword is required | S3 | FIXED | ST-032 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
-| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
+| BUG-007 | A typo finds nothing when no title resembles it: similarity covers titles, not category names or aliases | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-09, relevance corpus run e05e37e (developer) | `fix/bug-007-012-search` | `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web `SearchNotices.test.tsx`; mobile `results_other_words_test.dart` | |
 
 ## Closed bugs
 
@@ -1227,7 +1227,7 @@ Regression test: `IntegrationTests/SearchLocationCellTests::A_search_from_the_ed
 Verification:
 
 ### BUG-012: "electrical shop" misses shops named "… Electricals"
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, SRCH-01
 Client / version: API e05e37e
 Role / language / location: guest / en / Jayanagar (12.9265, 77.584)
@@ -1239,11 +1239,13 @@ Actual: only shops whose description says "electrical shop" (whitefield-volt-ele
   far). "electricals" in a name doesn't match "electrical" (no stemming in `itsnearby_simple`), and "shop" is a
   required keyword.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: "shop" and the like ask for shops (DEC-110; `search_synonyms.kind = SHOP`, migration 0088), so the word leaves the keywords unless
+  it may be part of a name. "Electrical" finds these shops through their category, and shops come before a business that only comes to you.
+Regression test: `UnitTests/ShopQueryTests`, `CatalogWordsTests`; `IntegrationTests/ShopSearchTests`; corpus queries eh-006 and eh-085
 Verification:
 
 ### BUG-011: A category query from a sparse area ranks offers 20 km away above the store 0.4 km away
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, 01 §3.6 (tiers first, then score with geo), D002
 Client / version: API e05e37e
 Role / language / location: guest / en and kn / Hesaraghatta (13.138, 77.48)
@@ -1251,10 +1253,12 @@ Steps to reproduce:
   1. `bash perf/relevance/run.sh`; queries er-013 "grocery store" and er-032 "ದಿನಸಿ ಅಂಗಡಿ".
 Expected (cite doc §): the village store 0.4 km away (hesaraghatta-village-store, graded 3) in the top 3.
 Actual: three grocery offers about 20 km away (Indiranagar, Koramangala, Whitefield) fill the top 3: EXACT_OFFER is
-  the first tier (D002) even when the query names a category, not a product. **Needs a product-owner ruling** on
-  whether D002's tiers apply to a category query before it is fixed.
+  the first tier (D002) even when the query names a category, not a product. It needed a ruling on whether
+  D002's tiers apply to such a query: DEC-110.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: a search that asks for a shop lists shops before offers, and three shops end the widening (DEC-110, the exception to D002).
+Regression test: `IntegrationTests/ShopSearchTests`, `SearchRingReadTests`; `UnitTests/ShopQueryTests`; web `ResultList.test.tsx` (the
+  groups in the API's order); corpus queries er-013 and er-032
 Verification:
 
 ### BUG-010: Kannada word forms don't match their stem
@@ -1274,7 +1278,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-009: One keyword that matches nothing empties the answer
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, SRCH-02.1 (mixed-language queries)
 Client / version: API e05e37e
 Role / language / location: guest / mixed and kn-Latn / the query's origin
@@ -1287,7 +1291,9 @@ Actual: nothing. Every keyword must match a document, so one word that matches n
   "ಬದಲಾವಣೆ", "ಬಣ್ಣ", "ಬಲ್ಬ್", "ಬ್ಯಾಟರಿ") empties the answer. ST-031's filler and synonym rows would cover some of
   these words, but not an unknown word in general.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: when nothing is found, the words are searched again without those the catalog doesn't know, and the page says so (DEC-110). The words
+  listed above have had rows of their own since migration 0030; this is for the unknown word in general.
+Regression test: `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`
 Verification:
 
 ### BUG-008: Kannada typed in Latin letters finds nothing unless it is a curated alias
@@ -1307,7 +1313,7 @@ Fix:          Regression test:
 Verification:
 
 ### BUG-007: A typo finds nothing when no title resembles it
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 IDs violated: NFR-05, 07 SD-5 (typo tolerance)
 Client / version: API e05e37e
 Role / language / location: guest / en and kn-Latn / the query's origin
@@ -1320,7 +1326,10 @@ Actual: nothing. Trigram similarity covers document titles only, not category na
   category word ("grocry", "bakary") matches no title. ST-033's "Did you mean" may offer the correction, but the
   answer itself is empty.
 Evidence: `perf/relevance/history/2026-12-09T102658Z_e05e37e.json`.
-Fix:          Regression test:
+Fix: when nothing is found, each word is corrected to the catalog's nearest one, searched again, and the page says so (DEC-110). The words
+  listed above have had rows of their own since migration 0030; this is for a misspelling in general.
+Regression test: `UnitTests/CatalogWordsTests`, `SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests`; web
+  `SearchNotices.test.tsx`; mobile `results_other_words_test.dart`
 Verification:
 
 ### BUG-006: On a fresh database the worker logs two errors at start-up

@@ -31,11 +31,11 @@ Run and read them in this order: each one uses what the one before left behind.
 | [W-04](W-04-owners-after-the-decision.md) | Owners after the decision | Ravi (approved), Meena (asked for more), Imran (refused). | 21 |
 | [W-05](W-05-staff-follow-up.md) | Staff follow up | Kavya (moderator) and Arjun (platform admin, mobile 99999 00032). | 15 |
 | [W-06](W-06-owners-run-the-shop.md) | Owners run the shop | Ravi (a shop with products), Meena (a plumber who visits homes), Imran (scooters on rent), Lakshmi (a PG for women). | 50 |
-| [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 35 |
+| [W-07](W-07-customer-finds-a-shop.md) | A customer finds a shop | Asha, a customer near Jayanagar (mobile 99999 00011). A guest until she wants to call. | 37 |
 | [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 31 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
 | [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun. | 29 |
-| [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 33 |
+| [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 34 |
 | [A-02](A-02-android-owner.md) | Android: an owner | Ravi (verified owner), Nisha (asked for more information), Farid (refused). | 17 |
 <!-- journeys:end -->
 
@@ -124,7 +124,7 @@ All are made up. On a test stack the sign-in code for a number is read from `GET
 | `/en/legal/privacy` | w01-10 |
 | `/en/legal/terms` | w01-11 |
 | `/en/no-such-page` | w01-17 |
-| `/en/search` | w01-07, w01-09, w07-03, w07-04, w07-05, w07-06, w07-10, w07-11, w07-12, w07-13, w07-14, w07-40, w07-41, w07-42, w07-71, w07-72, w09-10 |
+| `/en/search` | w01-07, w01-09, w07-03, w07-04, w07-05, w07-06, w07-10, w07-11, w07-12, w07-13, w07-14, w07-15, w07-16, w07-40, w07-41, w07-42, w07-71, w07-72, w09-10 |
 | `/en/signin` | w09-20, w09-21 |
 | `/provider` | w02-06, w02-30 |
 | `/provider/b/{id}` | w02-31, w04-01, w06-10, w06-11, w06-85, w09-01, w09-30, w09-31, w02-32, w11-70 |

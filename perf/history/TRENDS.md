@@ -4,6 +4,10 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-29 | 19612357 | search-second-look | smoke @ local | postgres | p95 132.1 (no baseline) | ok | DEC-110: searches that look again, worst case included |
+| 2026-12-29 | 96c3a86e | search | smoke @ local | postgres | p95 91.3 (control median 92.25, -1.0%) | ok | DEC-110: shop words, shops first, the second look |
+| 2026-12-29 | e026b605 | search | smoke @ local | postgres | p95 93.5 (control) | control | DEC-110: shop words, shops first, the second look |
+| 2026-12-29 | e026b605 | search | smoke @ local | postgres | p95 91 (control) | control | DEC-110: shop words, shops first, the second look |
 | 2026-12-29 | f9fc3f85 | suggestions-signed-in | smoke @ local | postgres | p95 14.7 (control median 16.85, -12.8%) | improved | ST-119: the suggestions read only the place in the typed words; control is main just before slice 4a (#275). The laptop was quiet at the start; other suites disturbed the two sessions before it |
 | 2026-12-29 | f9fc3f85 | suggestions | smoke @ local | postgres | p95 4.4 (control median 4.55, -3.3%) | ok | ST-119: the suggestions read only the place in the typed words; control is main just before slice 4a (#275). The laptop was quiet at the start; other suites disturbed the two sessions before it |
 | 2026-12-29 | 34e651cc | suggestions-signed-in | smoke @ local | postgres | p95 14.5 (control) | control | ST-119: the suggestions read only the place in the typed words; control is main just before slice 4a (#275). The laptop was quiet at the start; other suites disturbed the two sessions before it |

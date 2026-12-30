@@ -27,9 +27,17 @@ internal static partial class SearchPlanner
             StockWindows = vocabulary.StockWindows,
             DefaultStockWindow = vocabulary.Source.DefaultFreshness.StockFreshFor,
             Now = now,
-            ModelPrefixes = (interpretation?.ModelKeys ?? []).Select(PrefixPatternOf).ToList()
+            ModelPrefixes = (interpretation?.ModelKeys ?? []).Select(PrefixPatternOf).ToList(),
+            AsksForShop = AsksForShop(interpretation, query)
         };
     }
+
+    /// <summary>
+    /// DEC-110. "Havells dealer" and "Samsung showroom" name what is wanted, so its offers stay first (D002); and the
+    /// lowest price is an offer's.
+    /// </summary>
+    private static bool AsksForShop(QueryInterpretation? interpretation, SearchQuery query) =>
+        interpretation is { AsksForShop: true, Brand: null } && query.Sort != SearchSort.PriceLow;
 
     /// <summary>
     /// The visitor's category; else, for a rental, the categories that rent the item out (ST-113 design §4): "bike"

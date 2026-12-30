@@ -45,6 +45,7 @@ a01-32-results-rental | Search for `scooter on rent`. | "₹450 / day", "Availab
 a01-33-results-pg | Search for `pg`. | The room: "Women only", "Call for the address". | UX-26
 a01-34-pg-shop | Press the PG. | "Rooms", "In Jayanagar 3rd Block. Call for the address." |
 a01-35-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" with "Change area" and "Browse categories". |
+a01-41-results-other-words | Search for `best electrical shop`. | "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it. |
 
 == A place in the words, and the recent searches
 a01-36-typed-place | Press the search box and type `plumber in jp nagar`. | "In JP Nagar" with "Use my location instead" above the suggestions: the search would start there. |

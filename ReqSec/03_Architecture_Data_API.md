@@ -639,8 +639,8 @@ CREATE TABLE taxonomy.attribute_definitions (
 
 CREATE TABLE taxonomy.search_synonyms (
   id uuid PRIMARY KEY, locale text NOT NULL, term_normalized text NOT NULL, expands_to text[] NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER','RENTAL')), is_active boolean NOT NULL DEFAULT true, [std]);
--- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006); RENTAL: "on rent" (5c; migration 0073)
+  kind text NOT NULL CHECK (kind IN ('SYNONYM','TRANSLITERATION','SPELLING','BRAND','UNIT','COMPOUND','FILLER','RENTAL','SHOP')), is_active boolean NOT NULL DEFAULT true, [std]);
+-- COMPOUND: joined/split forms ("tooth brush" ⇄ "toothbrush"); FILLER: "near me"-type phrases removed from keywords (01 §3.2 5a/5b; migration 0006); RENTAL: "on rent" (5c; migration 0073); SHOP: "shop", "store" (5d; migration 0088)
 CREATE UNIQUE INDEX ux_synonym ON taxonomy.search_synonyms(locale, term_normalized, kind);
 
 CREATE TABLE taxonomy.category_rented_items (     -- ST-113: what people ask to rent from a category (01 §3.2 5c)
@@ -1480,7 +1480,8 @@ Acceptance (ID-02.1): Given a challenge verified once, When the same code is re-
              "interpretedLocation": { "localityId":"…", "name":"Whitefield", "source":"QUERY_TEXT", "confidence":0.92 },
              "interpretedCategory": { "id":"…", "name":"Plumbing", "confidence":0.81 },
              "didYouMean": null, "uncertain": false,
-             "rental": "ITEM|HOME" },   // only when the query asks to rent something (ST-113, DEC-090)
+             "rental": "ITEM|HOME",     // only when the query asks to rent something (ST-113, DEC-090)
+             "searchedFor": "…" },      // only when "raw" found nothing and these words did (DEC-110); clients say so
   "location": { "origin": {"lat":12.969,"lon":77.750}, "originSource":"QUERY_TEXT|DEVICE|MANUAL|SAVED",
                 "radiusKm":10, "radiusExpandedFromKm":5, "autoExpanded":true },
   "results": [ ResultCard ], "nextCursor":"…", "searchStateId":"…",
@@ -1520,7 +1521,7 @@ Search acceptance criteria:
 | LOC-05.1 | For any branch with `locationType=SERVICE_AREA_ONLY`, no endpoint in the public API returns lat/lon, address text, pincode-level point, or a distance figure (only `coversYourArea`). Automated scanner over all public responses. |
 | SRCH-06.1 | `searchStateId` (signed, 30 min TTL) re-hydrates query, filters, radius, cursor so returning from a profile or reloading preserves state (list only, ADR-13). |
 
-Ranking (SRCH-04, A-09): **Build default (provisional)** weights, configurable, calibrated on the fixture set. They follow 01 §3.6, per 07 SQ-5 (2026-11-27): `score = 0.40·match(identity/brand/model > name/attribute > category) + 0.20·geo(1 − d/usedRadius; service-area covering origin = 0.8) + 0.15·freshness + 0.15·trust(verified, no open high-severity reports) + 0.10·quality(Bayesian rating, completeness, photos)`. Tiers are applied *before* score: EXACT_OFFER > PROVIDER > POTENTIAL_SELLER (D002). Third-party potential sellers capped at **Build default (provisional)** 10 per page and only fetched when first-party exact results < `limit` (OD-08).
+Ranking (SRCH-04, A-09): **Build default (provisional)** weights, configurable, calibrated on the fixture set. They follow 01 §3.6, per 07 SQ-5 (2026-11-27): `score = 0.40·match(identity/brand/model > name/attribute > category) + 0.20·geo(1 − d/usedRadius; service-area covering origin = 0.8) + 0.15·freshness + 0.15·trust(verified, no open high-severity reports) + 0.10·quality(Bayesian rating, completeness, photos)`. Tiers are applied *before* score: EXACT_OFFER > PROVIDER > POTENTIAL_SELLER (D002); for a query that asks for shops, PROVIDER > EXACT_OFFER, and those with premises within the radius first (01 §3.3, DEC-110). Clients draw the groups in the order they come. Third-party potential sellers capped at **Build default (provisional)** 10 per page and only fetched when first-party exact results < `limit` (OD-08).
 
 ### 4.8 Public business/branch profiles
 

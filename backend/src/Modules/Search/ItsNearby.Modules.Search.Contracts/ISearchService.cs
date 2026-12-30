@@ -252,6 +252,14 @@ public sealed record QuerySummary(
     /// <summary>One of <see cref="RentalKinds"/> when the query asks to rent something; else absent (ST-113).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Rental { get; init; }
+
+    /// <summary>
+    /// The words searched for instead of the typed ones, which found nothing (DEC-110); else absent. The client says
+    /// so: a guess is never applied silently (SRCH-03.2). <see cref="Raw"/> and <see cref="Normalized"/> are what was
+    /// typed; everything else here is how these words were understood.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SearchedFor { get; init; }
 }
 
 /// <summary>What a rental query asks for: the page's words go by it (RENT-09).</summary>

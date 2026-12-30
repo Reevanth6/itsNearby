@@ -166,7 +166,7 @@ public sealed class ExactModelSearchTests : IDisposable
     private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null)
     {
         var ring = await new CandidateFinder(store, store.Options, new SearchMetrics(metrics.Factory), logger)
-            .FindAsync(plan, fixedRadiusKm, CancellationToken.None);
+            .FindAsync(plan, fixedRadiusKm, NoSecondLook, CancellationToken.None);
         Assert.NotNull(ring);
         return ring;
     }

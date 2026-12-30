@@ -2,7 +2,7 @@
 # The part of the developer's self-check before review that a machine can do. It lists, for the current change:
 #   - CS-31: added lines over 120 characters (C#, SQL) or 100 (TypeScript, Dart);
 #   - CS-10: source files the change made longer that are now over 400 lines;
-#   - web files of the change that Prettier would lay out differently, which CI refuses (CS-34);
+#   - web and perf files of the change that Prettier would lay out differently, which CI refuses (CS-34);
 #   - added lines holding a hidden control or bidi character (write it as an escape);
 #   - a new guest endpoint that ConsentGateTests doesn't name yet, which the integration tests refuse (lessons.md, "A new
 #     guest endpoint is named in the list of guest endpoints");
@@ -14,6 +14,8 @@
 #     (SKILL.md, "Working order" step 4);
 #   - for the author to confirm, not a failure: backend files changed after the last test run with coverage, whose untaken
 #     branches CI's gate would find half an hour later (lessons.md, "Every `??`, `?.` and `is null`");
+#   - for the author to confirm, not a failure: an `await using` that opens a `try` block of a changed backend file, whose
+#     closing brace no test can reach when the block returns (developer-notes.md, section 3);
 #   - for the author to confirm, not a failure: a change to the Search module with no new speed record (lessons.md, "A step
 #     that runs for every request");
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
@@ -189,6 +191,17 @@ unformatted_web_files() {
 ' "$file"; done
 }
 
+# The same for perf/, where CI's perf job runs `prettier --check "perf/**/*.{js,mjs,json}"` from the root of the
+# repository (lessons.md, "Run each CI format check on the files you touched"). It borrows the web's Prettier.
+unformatted_perf_files() {
+  local prettier="$repo_root/web/node_modules/.bin/prettier"
+  [[ -x "$prettier" ]] || return 0 # unformatted_web_files has said so
+  {
+    git diff --name-only --diff-filter=AMR -z "$start" -- 'perf/*.js' 'perf/*.mjs' 'perf/*.json'
+    git ls-files --others --exclude-standard -z -- 'perf/*.js' 'perf/*.mjs' 'perf/*.json'
+  } | (xargs -0 -r "$prettier" --list-different --ignore-unknown --end-of-line auto || true)     | sed 's/$/: not formatted/'
+}
+
 # Prints "path:line: text" for each added line of the backend's own code that matches $1 (an awk pattern), unless the
 # change also touches the test named $2: that test lists every such route, and fails until a new one is in it.
 routes_not_named() {
@@ -252,6 +265,17 @@ unmeasured_backend_files() {
   done
 }
 
+# Prints "path:line" for each `await using` that is the first statement of a `try` block in a changed backend file.
+resources_opened_in_try() {
+  changed_files 'backend/src/*.cs' | while IFS= read -r file; do
+    awk -v file="$file" '
+      { text = $0; gsub(/^ +|\r$/, "", text) }
+      previous == "{" && before == "try" && text ~ /^await using/ { print file ":" FNR }
+      text != "" { before = previous; previous = text }
+    ' "$file"
+  done
+}
+
 # "ST-111 is IN_PROGRESS" for a branch st-111-…, unless the row has moved on; nothing on another branch.
 state_of_this_story() {
   local branch story state
@@ -269,11 +293,14 @@ long_lines="$(
 long_files="$(grown_long_files "$file_line_limit" '*.cs' '*.ts' '*.tsx' '*.dart')"
 hidden_characters="$(hidden_characters_added '*.cs' '*.sql' '*.ts' '*.tsx' '*.dart' '*.sh' '*.py')"
 
-unformatted="$(unformatted_web_files)"
+unformatted="$(
+  unformatted_web_files
+  unformatted_perf_files
+)"
 
 if [[ -n "$unformatted" ]]; then
   echo "$unformatted"
-  echo "self-check: $(wc -l <<<"$unformatted" | tr -d ' ') web file(s) aren't formatted; run"     "\"pnpm exec prettier --write --end-of-line auto\" on them." >&2
+  echo "self-check: $(wc -l <<<"$unformatted" | tr -d ' ') web or perf file(s) aren't formatted; run"     "\"prettier --write --end-of-line auto\" on them, web/'s from web/ and perf/'s from the root." >&2
 fi
 if [[ -n "$long_lines" ]]; then
   echo "$long_lines"
@@ -324,6 +351,11 @@ unmeasured="$(unmeasured_backend_files)"
 if [[ -n "$unmeasured" ]]; then
   echo "self-check: $(wc -l <<<"$unmeasured" | tr -d ' ') backend file(s) changed after the last test run with coverage; run the"     "change's tests with it, then Skill/developer/scripts/uncovered-branches.py (not counted as a failure)." >&2
 fi
+opened_in_try="$(resources_opened_in_try)"
+if [[ -n "$opened_in_try" ]]; then
+  echo "$opened_in_try"
+  echo "self-check: $(wc -l <<<"$opened_in_try" | tr -d ' ') \"await using\" open(s) a try block; if the block returns, no test"     "can reach its closing brace: move the two into a method of their own (not counted as a failure)." >&2
+fi
 if [[ -n "$(changed_files 'backend/src/Modules/Search/*.cs')" && -z "$(changed_files 'perf/history/*.json')" ]]; then
   echo "self-check: the change touches the Search module and has no new record in perf/history; run perf/run.sh with"     "--control for the paths it changes, or say in the PR why none is needed (not counted as a failure)." >&2
 fi
@@ -343,5 +375,5 @@ fi
 if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" || -n "$guest_routes" ]]; then
   exit 1
 fi
-echo "self-check: every web file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
+echo "self-check: every web and perf file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \
   "holds a hidden character."

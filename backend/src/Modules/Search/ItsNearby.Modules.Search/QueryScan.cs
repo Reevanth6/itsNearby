@@ -6,6 +6,10 @@ internal readonly record struct TokenSpan(int Start, int Length)
     public int End => Start + Length;
 
     public bool IsInside(TokenSpan other) => Start >= other.Start && End <= other.End;
+
+    public bool Contains(int index) => index >= Start && index < End;
+
+    public IEnumerable<int> Indexes() => Enumerable.Range(Start, Length);
 }
 
 /// <summary>

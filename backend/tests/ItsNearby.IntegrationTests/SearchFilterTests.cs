@@ -268,7 +268,8 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
             Brand = new InterpretedBrand("Crompton", "crompton", 0.8512),
             Intent = QueryIntent.Product,
             IntentConfidence = 0.8,
-            PlaceChoice = PlaceChoiceEffect.OfferTaken
+            PlaceChoice = PlaceChoiceEffect.OfferTaken,
+            SearchedFor = new SearchedWords("crompton fan in whitefield", "crompton fan")
         };
 
         await log.MaybeRecordAsync(interpretation, [], radiusKm: 5, CancellationToken.None);
@@ -284,6 +285,7 @@ public sealed class SearchFilterTests(PostgresFixture database) : SearchApiTestB
         Assert.Equal(("Crompton", 0.8512), (root.GetProperty("brand").GetProperty("name").GetString(),
             root.GetProperty("brand").GetProperty("confidence").GetDouble()));
         Assert.Equal("OFFERED", root.GetProperty("queryPlace").GetString()); // DEC-026 item 4
+        Assert.Equal("crompton fan", root.GetProperty("searchedFor").GetString()); // DEC-110
     }
 
     [Fact]
