@@ -10,10 +10,18 @@ import 'today_rules.dart';
 /// A claim of the caller's opens its screen (m3a, SCR-MP-03); a business not yet sent for
 /// verification is finished on the web.
 class VerificationCard extends StatelessWidget {
-  const VerificationCard({super.key, required this.businessId, required this.verification});
+  const VerificationCard({
+    super.key,
+    required this.businessId,
+    required this.verification,
+    this.isNotFindable = false,
+  });
 
   final String businessId;
   final Verification verification;
+
+  /// Verified, but customers can't find it: the card says what to do, on the web (BUG-086).
+  final bool isNotFindable;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +43,10 @@ class VerificationCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(line),
+            if (isNotFindable) ...[
+              const SizedBox(height: 8),
+              Text(strings.mpClaimApprovedUnpublished),
+            ],
             if (action case (final label, final onPressed)) ...[
               const SizedBox(height: 8),
               OutlinedButton(
@@ -49,14 +61,14 @@ class VerificationCard extends StatelessWidget {
     );
   }
 
+  void _openOnWeb(BuildContext context) =>
+      openInBrowser(context, ProviderWebPages.business(businessId));
+
   (String, (String, void Function(BuildContext))?) _contentOf(AppLocalizations strings) =>
       switch (verification) {
         NotSubmitted() => (
           strings.mpTodayVerificationUnverified,
-          (
-            strings.mpTodayFinishOnWeb,
-            (context) => openInBrowser(context, ProviderWebPages.business(businessId)),
-          ),
+          (strings.mpTodayFinishOnWeb, _openOnWeb),
         ),
         BeingChecked(claimId: final claimId?) => (
           strings.mpTodayVerificationPending,
@@ -73,7 +85,10 @@ class VerificationCard extends StatelessWidget {
         ),
         // Someone else's claim was turned down: there is nothing of the caller's to open.
         NotApproved(claimId: null) => (strings.mpTodayVerificationRejectedShort, null),
-        Verified() => (strings.mpTodayVerificationVerified, null),
+        Verified() => (
+          strings.mpTodayVerificationVerified,
+          isNotFindable ? (strings.mpCommonOpenOnWeb, _openOnWeb) : null,
+        ),
         Revoked() => (strings.mpTodayVerificationRevoked, null),
         Suspended() => (strings.mpTodaySuspended, null),
         OtherVerification(:final status) => (status, null),

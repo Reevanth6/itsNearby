@@ -72,6 +72,10 @@ export const secondLookQueries = [
   // "best electrical" may be a shop's name, so it is tried first and finds nothing: two more searches.
   { kind: "shop", q: "best electrical shop", searchedFor: "electrical shop" },
   { kind: "shop", q: "best tile shop near koramangala", searchedFor: "tile shop" },
+  // The catalog knows none of these words, only the titles of perf/data have them, so the offers' titles are asked which
+  // they have (BUG-084): a question and one more search.
+  { kind: "listed_words", q: "deluxe urgently", searchedFor: "deluxe" },
+  { kind: "listed_words", q: "premium bestest", searchedFor: "premium" },
   // The worst case: a filter nothing meets, so all three searches read the whole ladder to 50 km.
   { kind: "nothing", q: "best plumber shop", extraParameters: { minPrice: "6000" } },
   { kind: "nothing", q: "best saree store", extraParameters: { minPrice: "6000" } },

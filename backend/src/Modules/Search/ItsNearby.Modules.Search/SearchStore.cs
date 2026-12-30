@@ -185,9 +185,9 @@ internal interface ISearchDocumentReader : IAsyncDisposable
     Task<IReadOnlyList<RingCount>> CountRingsAsync(IReadOnlyList<int> radiiKm, CancellationToken ct);
 
     /// <summary>
-    /// Which of the words an offer is named with, anywhere (BUG-084, <see cref="SearchSql.OfferedWordsSql"/>).
+    /// Which of the words an offer within the radius is named with (BUG-084, <see cref="SearchSql.OfferedWordsSql"/>).
     /// </summary>
-    Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, CancellationToken ct);
+    Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, int radiusKm, CancellationToken ct);
 }
 
 /// <summary>
@@ -276,9 +276,13 @@ internal sealed class PostgresSearchDocumentReader(
         return rings.ToList();
     }
 
-    public async Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, CancellationToken ct) =>
-        (await connection.QueryAsync<string>(new CommandDefinition(SearchSql.OfferedWordsSql,
-            new { words = words.ToArray(), now = plan.Now }, cancellationToken: ct)))
+    public async Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, int radiusKm,
+        CancellationToken ct) =>
+        (await connection.QueryAsync<string>(new CommandDefinition(SearchSql.OfferedWordsSql, new
+        {
+            words = words.ToArray(), now = plan.Now, originLat = plan.OriginLat, originLon = plan.OriginLon,
+            radiusMeters = radiusKm * 1000.0, ringCells = RingCellsOf(radiusKm)
+        }, cancellationToken: ct)))
         .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The cells that bound the read (DEC-024), or null for a ring too wide for cells.</summary>

@@ -1310,7 +1310,7 @@ Remove a story's section once its items are done.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
   another connection there (DEC-025).
 - **Words the catalog doesn't have are looked up in the offers' titles, but only when it knows none of the query's words** (BUG-084,
-  `ListedWordsQuestion`, `SearchSql.OfferedWordsSql`). So a new alias for one of them ("dal") changes what "toor dal urgent" searches: only "dal".
+  `ListedWordsQuestion`, `SearchSql.OfferedWordsSql`), and only in offers within the search's widest radius. So a new alias for one of them ("dal") changes what "toor dal urgent" searches: only "dal".
 - **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
   keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
   answers 400 `invalid_cursor` during a rolling deploy, as with every version before.

@@ -168,6 +168,16 @@ public sealed class SecondLookTests : IDisposable
         Assert.Equal((1 - questionCount, 0, 0), SecondLooks()); // no look was made, so none is counted
     }
 
+    [Theory]
+    [InlineData(null, 50)]
+    [InlineData(5, 5)]
+    public async Task The_listings_are_asked_as_far_as_the_search_may_look(int? fixedRadiusKm, int askedKm)
+    {
+        await FindAsync("toor urgent", fixedRadiusKm: fixedRadiusKm);
+
+        Assert.Equal([askedKm], store.AskedRadiiKm);
+    }
+
     [Fact]
     public async Task A_question_that_runs_out_of_time_answers_that_nothing_was_found()
     {
@@ -335,7 +345,7 @@ public sealed class SecondLookTests : IDisposable
     private List<QueryInterpretation> SecondReadingsOf(QueryInterpretation typed) =>
         [.. Reader().SecondReadingsOf(typed, Prepared, placeChoice: null)];
 
-    private Task<SearchRing?> FindAsync(string query, CancellationToken ct = default)
+    private Task<SearchRing?> FindAsync(string query, CancellationToken ct = default, int? fixedRadiusKm = null)
     {
         var typed = Interpret(query);
         SearchPlan PlanOf(QueryInterpretation words) =>
@@ -346,10 +356,11 @@ public sealed class SecondLookTests : IDisposable
             OfListedWords = typed.ListedWordsQuestion is not { } question
                 ? null
                 : new ListedWordsLook(question.AskedWords, listed => question.TextWith(listed) is { } text
-                    ? LookFor(Reader().SecondReadingOf(typed, text, Prepared, placeChoice: null)!)
-                    : null)
+                    && Reader().SecondReadingOf(typed, text, Prepared, placeChoice: null) is { } again
+                        ? LookFor(again)
+                        : null)
         };
         return new CandidateFinder(store, store.Options, new SearchMetrics(metrics.Factory), logger)
-            .FindAsync(PlanOf(typed), fixedRadiusKm: null, secondLooks, ct);
+            .FindAsync(PlanOf(typed), fixedRadiusKm, secondLooks, ct);
     }
 }
