@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { CallGuard } from "@/lib/auth";
 import { OPENING, readSchedule, SCHEDULE_KINDS, type HoursAnswer } from "@/lib/branch-hours-api";
+import { tpAs } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { branchName } from "../../attention";
+import { useBusinessWords } from "../../business-words";
 import { branchPath, catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
 import { usePageTitle } from "../../ProviderParts";
@@ -43,6 +45,7 @@ export function HoursPage({ branchId }: { branchId: string }) {
 function HoursDetails({ schedule, summary, branches, reads }: Gated) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const { kind: ownKind } = useBusinessWords();
   const writes = useBranchWrites();
   const branchId = schedule.branchId;
   const version = useRef(schedule.version);
@@ -74,7 +77,9 @@ function HoursDetails({ schedule, summary, branches, reads }: Gated) {
           {tp(locale, "wp.hours.back", { branch: name })}
         </Link>
         {" · "}
-        <Link href={catalogPath(business.id, branchId)}>{tp(locale, "wp.catalog.link")}</Link>
+        <Link href={catalogPath(business.id, branchId)}>
+          {tpAs(locale, ownKind, "wp.catalog.title")}
+        </Link>
       </p>
       <h1>
         {tp(locale, "wp.hours.title")}:{" "}

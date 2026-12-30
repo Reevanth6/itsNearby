@@ -1,16 +1,16 @@
 "use client";
 
 import { FieldError } from "@/components/FieldError";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import { STOCK_CHOICES } from "@/lib/offers-api";
-import { isStayCategory } from "@/lib/stay";
 import { stockWords } from "../catalog-text";
 import { IdentityAttributes } from "./AttributesGroup";
 import { Group, idsOf, RadioGroup, SelectField, TextField } from "./fields";
 import { frameOf, type PartProps } from "./form-parts";
 import { TEXT_RULES } from "./offer-checks";
 import { longDateText } from "./offer-dates";
-import { PRODUCT, SERVICE, takesStock, type OfferKind } from "./offer-draft";
+import { PRODUCT, SERVICE, takesBrand, takesStock, type OfferKind } from "./offer-draft";
 
 // The offer form's simpler groups (ST-053 slice e2; design §41.10 "The form", D-E2-3, D-E2-8,
 // E2-UX4, E2-UX9; S-74, S-78, S-79): a MIXED category's kind, the stock, the names and
@@ -75,12 +75,11 @@ export function StockGroup(props: PartProps) {
 /** The names customers see; on edit `titleOverride*` (D-E3-4). */
 export function NameGroup(props: PartProps) {
   const { locale, draft, update } = props;
-  const nameHint = isStayCategory(props.category) ? "wp.stay.nameHint" : "wp.offer.nameHint";
   return (
     <Group legend={tp(locale, "wp.offer.edit.names.legend")} header={props.edit?.headerOf("names")}>
       <TextField
         {...frameOf(props, "newItem.name", "wp.offer.name", {
-          hint: [nameHint, "wp.offer.hint.noContacts"],
+          hint: ["wp.offer.nameHint", "wp.offer.hint.noContacts"],
           isRequired: true,
         })}
         value={draft.name}
@@ -128,34 +127,47 @@ export function DescriptionGroup(props: PartProps) {
   );
 }
 
-/**
- * What makes it this product: the brand, the model and the identity details. On edit the name
- * decides nothing, so the hint leaves it out, and is always shown (E3-UX6 a, b).
- */
 export const IDENTITY_HINT_ID = "edit-identity-hint";
 
+/**
+ * What makes it this product: the brand, the model and the identity details; nothing where the
+ * category has none of them (DEC-112). On edit the name decides nothing, so the hint leaves it
+ * out, and is always shown (E3-UX6 a, b).
+ */
 export function IdentityGroup(props: PartProps) {
-  const { locale, draft, update, kind } = props;
-  const isService = kind === SERVICE;
-  const editHint = isService ? "wp.offer.edit.identityHintService" : "wp.offer.edit.identityHint";
+  const { locale, draft, update, category, kind, words, edit } = props;
+  const hasBrand = edit === undefined ? takesBrand(category, kind) : edit.hasBrand;
+  if (!hasBrand && !category.attributes.some((attribute) => attribute.isIdentity)) return null;
   return (
     <Group
-      legend={tp(locale, isService ? "wp.offer.attrs.identityService" : "wp.offer.attrs.identity")}
-      header={props.edit?.headerOf("identity")}
+      legend={tpAs(locale, words, "wp.offer.attrs.identity")}
+      header={edit?.headerOf("identity")}
     >
-      <p className="offer-hint" id={props.edit === undefined ? undefined : IDENTITY_HINT_ID}>
-        {tp(locale, props.edit === undefined ? "wp.offer.attrs.identityHint" : editHint)}
+      <p className="offer-hint" id={edit === undefined ? undefined : IDENTITY_HINT_ID}>
+        {tpAs(
+          locale,
+          words,
+          edit === undefined ? "wp.offer.attrs.identityHint" : "wp.offer.edit.identityHint",
+        )}
       </p>
-      <TextField
-        {...frameOf(props, "newItem.brand", "wp.offer.brand", { hint: "wp.offer.hint.noContacts" })}
-        value={draft.brand}
-        onChange={(value) => update({ brand: value })}
-      />
-      <TextField
-        {...frameOf(props, "newItem.model", "wp.offer.model", { hint: "wp.offer.hint.noContacts" })}
-        value={draft.model}
-        onChange={(value) => update({ model: value })}
-      />
+      {hasBrand && (
+        <>
+          <TextField
+            {...frameOf(props, "newItem.brand", "wp.offer.brand", {
+              hint: "wp.offer.hint.noContacts",
+            })}
+            value={draft.brand}
+            onChange={(value) => update({ brand: value })}
+          />
+          <TextField
+            {...frameOf(props, "newItem.model", "wp.offer.model", {
+              hint: "wp.offer.hint.noContacts",
+            })}
+            value={draft.model}
+            onChange={(value) => update({ model: value })}
+          />
+        </>
+      )}
       <IdentityAttributes {...props} />
     </Group>
   );

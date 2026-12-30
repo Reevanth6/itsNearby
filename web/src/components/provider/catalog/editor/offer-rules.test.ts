@@ -122,21 +122,24 @@ describe("withCategory (D-E2-6, E2-UX2)", () => {
     expect(change.draft.batches).toEqual([]);
   });
 
-  it.each([{ brand: "Usha" }, { model: "Striker" }])(
-    "clears %j for a room, which has neither, and brings it back (ST-114)",
-    (typed) => {
+  it.each([
+    [{ brand: "Usha" }, "a room", aPgCategory()],
+    [{ model: "Striker" }, "a room", aPgCategory()],
+    [{ brand: "Usha" }, "a service", yoga],
+    [{ model: "Striker" }, "a service", yoga],
+  ])(
+    "clears %j for %s, which has neither, and brings it back (ST-114, DEC-112)",
+    (typed, _, next) => {
       const plain = { stockStatus: "", stockQuantity: "", attributes: new Map() };
       const draft = aDraft({ brand: "", model: "", ...plain, ...typed });
 
-      const change = withCategory(draft, "PRODUCT", aPgCategory(), undefined);
+      const change = withCategory(draft, "PRODUCT", next, undefined);
 
       expect(change.cleared).toContain("brand");
       expect(change.draft).toMatchObject({ brand: "", model: "" });
-      expect(withCategory(change.draft, "SERVICE", yoga, draft).draft).toMatchObject(typed);
+      expect(withCategory(change.draft, "SERVICE", aCategory(), draft).draft).toMatchObject(typed);
       const empty = aDraft({ brand: "", model: "", ...plain });
-      expect(withCategory(empty, "PRODUCT", aPgCategory(), undefined).cleared).not.toContain(
-        "brand",
-      );
+      expect(withCategory(empty, "PRODUCT", next, undefined).cleared).not.toContain("brand");
     },
   );
 

@@ -6,9 +6,9 @@ import { RADIUS, setServiceAreas, type ServiceAreasAnswer } from "@/lib/branch-s
 import type { ProviderBranch } from "@/lib/branches-api";
 import { tp } from "@/lib/copy-provider";
 import type { Choice } from "@/lib/location";
+import { useBusinessWords } from "../business-words";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { useProviderLocale } from "../ProviderLocale";
-import { useBusiness } from "../useProviderBusiness";
 import {
   areaLocalityOf,
   areaProblems,
@@ -25,7 +25,6 @@ import {
 import { BranchRefusalLine } from "./BranchRefusalLine";
 import { SectionForm, type SectionProps } from "./BranchSections";
 import { TextInput } from "./TextInput";
-import { useIsStay } from "./use-is-stay";
 import { useBranchSection } from "./useBranchSection";
 
 // Where a service-area or hybrid branch works (ST-053 slice c2; AC-c5; design §33.3, §33.10 item
@@ -36,7 +35,7 @@ export function ServiceAreaSection(props: SectionProps) {
   const { locale } = useProviderLocale();
   const { branch } = props;
   // A PG that shows only its area doesn't go to work there: it is where people find it (ST-114).
-  const isStay = useIsStay(useBusiness().business.primaryCategoryId);
+  const { isStay } = useBusinessWords();
   const [isTrimmed, setIsTrimmed] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const section = useBranchSection<AreaValues, ServiceAreasAnswer>({

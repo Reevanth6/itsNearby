@@ -52,7 +52,7 @@ beforeEach(() => {
       Promise.resolve(
         id === "hidden"
           ? { status: "gone" }
-          : { status: "found", name: NAMES[id] ?? id, takesOffers: true },
+          : { status: "found", name: NAMES[id] ?? id, takesOffers: true, kind: "general" },
       ),
     );
   api.getCategories.mockReset().mockImplementation((_, filter = {}) => {
@@ -309,7 +309,9 @@ describe("LeafPicker", () => {
     const { view } = await renderPicker({ ids: ["fans"] });
     view.unmount();
     await act(async () => answer({ status: "found", value: [] }));
-    await act(async () => named({ status: "found", name: "Fans", takesOffers: true }));
+    await act(async () =>
+      named({ status: "found", name: "Fans", takesOffers: true, kind: "general" }),
+    );
     expect(screen.queryByRole("group")).toBeNull();
   });
 });

@@ -153,7 +153,7 @@ test("an owner answers for a rental on the overview, then in the list (ST-111)",
   await page.getByRole("button", { name: "Available now" }).click();
   await expect(page.getByRole("heading", { name: /Needs your attention/ })).toContainText("(0)");
 
-  await page.getByRole("link", { name: "See all products and services" }).click();
+  await page.getByRole("link", { name: "See all items for rent" }).click();
   const available = page.getByRole("button", { name: "Available now" });
   await expect(available).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/Customers see it until/)).toBeVisible();

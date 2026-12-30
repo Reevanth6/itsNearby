@@ -118,6 +118,7 @@ export function editProblemsOf(context: EditCheckContext): Problem[] {
   const problems = checkDraft(draft, {
     category: base.category,
     isPublish: context.isPublish || base.offer.status === PUBLISHED,
+    isEdit: true,
     firstDay: context.firstDay,
     lastDay: context.lastDay,
   });

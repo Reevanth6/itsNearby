@@ -4,12 +4,15 @@ import { useEffect, useRef } from "react";
 import type { CallGuard } from "@/lib/auth";
 import {
   DRAFT,
+  HYBRID,
   updateBranch,
   type BranchChanges,
   type ProviderBranch,
   type ShopLocationInput,
 } from "@/lib/branches-api";
+import { tpAs } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { useBusinessWords } from "../business-words";
 import { BRANCH_LOCATION_ID } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 import { AddressFields } from "./AddressFields";
@@ -75,13 +78,19 @@ export function NameSection(props: SectionProps) {
   );
 }
 
+/**
+ * A place to stay reads what customers see of its address (DEC-112); a branch of both kinds, which
+ * it isn't offered (ST-114), keeps the words that say so.
+ */
 export function TypeSection({ branch }: { branch: ProviderBranch }) {
   const { locale } = useProviderLocale();
+  const { isStay } = useBusinessWords();
+  const speaker = isStay && branch.locationType !== HYBRID ? "stay" : "general";
   return (
     <section aria-labelledby="branch-type">
-      <h2 id="branch-type">{tp(locale, "wp.branch.typeTitle")}</h2>
-      <p>{tp(locale, `wp.branch.type.${branch.locationType}` as ProviderCopyKey)}</p>
-      <p>{tp(locale, "wp.branch.typeFixed")}</p>
+      <h2 id="branch-type">{tpAs(locale, speaker, "wp.branch.typeTitle")}</h2>
+      <p>{tpAs(locale, speaker, `wp.branch.type.${branch.locationType}` as ProviderCopyKey)}</p>
+      <p>{tpAs(locale, speaker, "wp.branch.typeFixed")}</p>
     </section>
   );
 }
@@ -91,7 +100,7 @@ export function LocationSection(props: SectionProps) {
   const { locale } = useProviderLocale();
   const section = useAddressSection(props, "location", "shop");
   const heading = useRef<HTMLHeadingElement>(null);
-  // The overview's "confirm your shop location" leads here (ST-119 slice 5). The browser looks for
+  // The overview's "confirm its location" leads here (ST-119 slice 5). The browser looks for
   // the part when the page opens, and the branch is read after that.
   useEffect(() => {
     if (window.location.hash === `#${BRANCH_LOCATION_ID}`) heading.current?.focus();
@@ -171,6 +180,7 @@ function SavedLocation({ branch }: { branch: ProviderBranch }) {
 /** A service-area provider's own address (S-58): private, never looked up, no point sent. */
 export function PrivateAddressSection(props: SectionProps) {
   const { locale } = useProviderLocale();
+  const { isStay } = useBusinessWords();
   const section = useAddressSection(props, "private", "private");
   const save = () => {
     if (!section.check()) return;
@@ -186,7 +196,7 @@ export function PrivateAddressSection(props: SectionProps) {
         <span aria-hidden="true">🔒 </span>
         {tp(locale, "wp.branch.privateAddress")}
       </p>
-      <p>{tp(locale, "wp.branch.privateHint")}</p>
+      <p>{tp(locale, isStay ? "wp.stay.privateHint" : "wp.branch.privateHint")}</p>
       <AddressFields
         kind="private"
         values={section.values}

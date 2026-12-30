@@ -36,6 +36,11 @@ const api = vi.hoisted(() => ({
   saveLanguage: vi.fn<(locale: string) => Promise<boolean>>(),
 }));
 vi.mock("@/lib/provider-api", () => api);
+// The kind of its categories isn't what these tests are about: unread, the words stay general.
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  getCategory: () => Promise.resolve({ status: "unavailable" }),
+}));
 
 function signedIn(id = "user-1", preferredLocale = "en"): Session {
   return {

@@ -15,9 +15,11 @@ import {
   type BranchOutcome,
   type ProviderBranch,
 } from "@/lib/branches-api";
+import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
 import { branchName } from "../attention";
+import { useBusinessWords } from "../business-words";
 import { canOpenBranch } from "../catalog/catalog-access";
 import { branchesPath, branchHoursPath, branchPath, branchStatusPath, catalogPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
@@ -80,6 +82,7 @@ function BranchReadPage({ branchId }: { branchId: string }) {
 function CatalogInstead({ branchId, notice }: { branchId: string; notice?: React.ReactNode }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const { kind } = useBusinessWords();
   const pathname = usePathname();
   const branches = useBusinessBranches(business.id, locale);
   const read = branches.read;
@@ -97,9 +100,11 @@ function CatalogInstead({ branchId, notice }: { branchId: string; notice?: React
     );
   return (
     <>
-      <p>{tp(locale, "wp.catalog.catalogOnly")}</p>
+      <p>{tpAs(locale, kind, "wp.catalog.catalogOnly")}</p>
       <p>
-        <Link href={catalogPath(business.id, branchId)}>{tp(locale, "wp.catalog.manage")}</Link>
+        <Link href={catalogPath(business.id, branchId)}>
+          {tpAs(locale, kind, "wp.catalog.manage")}
+        </Link>
       </p>
     </>
   );
@@ -110,6 +115,7 @@ type BranchRead = ReturnType<typeof useBranchRead>;
 function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranch }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
+  const { kind } = useBusinessWords();
   const { branch } = props;
   const writes = useBranchWrites();
   const branches = useBusinessBranches(business.id, locale, branch.version);
@@ -152,7 +158,7 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
         </Link>
         {" · "}
         <Link href={catalogPath(branch.businessId, branch.id)}>
-          {tp(locale, "wp.catalog.link")}
+          {tpAs(locale, kind, "wp.catalog.title")}
         </Link>
       </nav>
       {branch.status === PUBLISHED && !isPaused && (
@@ -175,7 +181,7 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
       </ReadOnlyWhile>
       {!isPaused && <PublishSection {...sectionProps} summary={summary} />}
       <PreviewSection branch={branch} person={props.person} onReload={props.reload} />
-      <StandeeCard branchId={branch.id} status={branch.status} />
+      <StandeeCard branch={branch} />
       {!isPaused && <ManageSection {...sectionProps} />}
     </>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { IsolatedList, PriceLine } from "@/components/PriceLine";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import { dayName } from "@/lib/hours-text";
 import type { Locale } from "@/lib/i18n";
@@ -13,10 +14,10 @@ import { focusInput } from "./ErrorSummary";
 import { isoDayOf } from "./offer-batches";
 import { longDateText } from "./offer-dates";
 import { SERVICE, type OfferDraft } from "./offer-draft";
-import type { EditGroup, Flag } from "./offer-edit";
+import { drawsBrand, type EditGroup, type Flag } from "./offer-edit";
 import { attributeInputId, batchInputId, fieldIdOf } from "./offer-errors";
 import { withoutOptional } from "./offer-labels";
-import type { Cause, Notice } from "./useOfferEdit";
+import type { Cause, Model, Notice } from "./useOfferEdit";
 
 // The edit page's own pieces (ST-053 slice e3a; design §43.11 items 3, 7, 8 and 13; E3-UX2,
 // E3-UX4, E3-UX5, E3-UX12, E3-UX13; S-109): each group's name, the kind and the category as text,
@@ -36,14 +37,16 @@ const GROUP_NAMES = {
 } as const satisfies Record<EditGroup, string>;
 
 /** A group's name as its legend says it; a service's identity is "What makes it this service". */
-export function groupNameOf(group: EditGroup, locale: Locale, isService = false): string {
-  const key =
-    group === "identity" && isService ? "wp.offer.attrs.identityService" : GROUP_NAMES[group];
-  return withoutOptional(tp(locale, key), locale);
+export function groupNameOf(group: EditGroup, locale: Locale, words: BusinessKind): string {
+  return withoutOptional(tpAs(locale, words, GROUP_NAMES[group]), locale);
 }
 
-/** The input a group's entry in the summary focuses: its first field (E3-UX4 a). */
-export function firstInputOf(group: EditGroup, category: OfferCategory, draft: OfferDraft) {
+/** The input a group's entry in the summary focuses: its first field drawn (E3-UX4 a). */
+export function firstInputOf(group: EditGroup, { base, draft }: Pick<Model, "base" | "draft">) {
+  const firstAttribute = (isIdentity: boolean) => {
+    const index = base.category.attributes.findIndex((item) => item.isIdentity === isIdentity);
+    return index < 0 ? null : attributeInputId(index);
+  };
   switch (group) {
     case "price":
       return fieldIdOf("priceType");
@@ -52,11 +55,9 @@ export function firstInputOf(group: EditGroup, category: OfferCategory, draft: O
     case "names":
       return fieldIdOf("newItem.name");
     case "identity":
-      return fieldIdOf("newItem.brand");
-    case "details": {
-      const index = category.attributes.findIndex((attribute) => !attribute.isIdentity);
-      return index < 0 ? null : attributeInputId(index);
-    }
+      return drawsBrand(base, draft) ? fieldIdOf("newItem.brand") : firstAttribute(true);
+    case "details":
+      return firstAttribute(false);
     case "batches":
       return draft.batches.length === 0 ? null : batchInputId(0, "days");
     default:
@@ -78,9 +79,10 @@ export function Placed(props: { text: string; place: string; children: ReactNode
 }
 
 /** E3-UX13: the kind and the category as text; neither is changed on edit (D-E1). */
-export function FixedFacts({ offer, category, locale }: FactsProps) {
-  const kind = tp(
+export function FixedFacts({ offer, category, words, locale }: FactsProps) {
+  const kind = tpAs(
     locale,
+    words,
     offer.kind === SERVICE ? "wp.catalog.kind.SERVICE" : "wp.catalog.kind.PRODUCT",
   );
   return (
@@ -98,7 +100,12 @@ export function FixedFacts({ offer, category, locale }: FactsProps) {
   );
 }
 
-type FactsProps = { offer: ProviderOffer; category: OfferCategory | null; locale: Locale };
+type FactsProps = {
+  offer: ProviderOffer;
+  category: OfferCategory | null;
+  words: BusinessKind;
+  locale: Locale;
+};
 
 export type Entry = { label: string; value: ReactNode };
 
@@ -173,25 +180,26 @@ export function descriptionEntries(draft: OfferDraft, locale: Locale): Entry[] {
   ];
 }
 
-/** The brand, the model and the identity details; or the other details. */
+export function brandEntries(draft: OfferDraft, locale: Locale): Entry[] {
+  return [
+    { label: label(locale, "wp.offer.brand"), value: textValue(draft.brand) },
+    { label: label(locale, "wp.offer.model"), value: textValue(draft.model) },
+  ];
+}
+
+/** The details that make it this product, or the other details. */
 export function attributeEntries(
   draft: OfferDraft,
   category: OfferCategory,
   locale: Locale,
   isIdentity: boolean,
 ): Entry[] {
-  const own = category.attributes
+  return category.attributes
     .filter((attribute) => attribute.isIdentity === isIdentity)
     .map((attribute) => ({
       label: attribute.label,
       value: attributeValue(attribute, draft.attributes.get(attribute.key) ?? "", locale),
     }));
-  if (!isIdentity) return own;
-  return [
-    { label: label(locale, "wp.offer.brand"), value: textValue(draft.brand) },
-    { label: label(locale, "wp.offer.model"), value: textValue(draft.model) },
-    ...own,
-  ];
 }
 
 function attributeValue(attribute: AttributeDefinition, value: string, locale: Locale): ReactNode {
@@ -220,9 +228,9 @@ export function batchEntries(draft: OfferDraft, locale: Locale): Entry[] {
 const daysText = (days: readonly string[], locale: Locale) =>
   days.map((day) => dayName(locale, isoDayOf(day))).join(", ");
 
-export function moreEntries(draft: OfferDraft, locale: Locale): Entry[] {
+export function moreEntries(draft: OfferDraft, words: BusinessKind, locale: Locale): Entry[] {
   return [
-    { label: label(locale, "wp.offer.sku"), value: textValue(draft.sku) },
+    { label: groupNameOf("sku", locale, words), value: textValue(draft.sku) },
     {
       label: label(locale, "wp.offer.validUntil"),
       value: draft.validUntil === "" ? null : longDateText(locale, draft.validUntil),
@@ -265,8 +273,8 @@ type ConflictProps = {
   inputOf: (group: EditGroup) => string | null;
   /** S-111: the PATCH landed but the publish didn't, so the heading's line says so. */
   isSavedNotPublished: boolean;
-  /** E3b-UX-m2: a service's identity is named as its legend names it. */
-  isService: boolean;
+  /** E3b-UX-m2: a group is named as its legend names it. */
+  words: BusinessKind;
 };
 
 /**
@@ -295,7 +303,7 @@ export function ConflictSummary(props: ConflictProps) {
         <ul>
           {[...props.flags].map(([group, flag]) => {
             const words = tp(locale, flagWords[flag], {
-              group: isolated(groupNameOf(group, locale, props.isService)),
+              group: isolated(groupNameOf(group, locale, props.words)),
             });
             const inputId = props.inputOf(group);
             return (

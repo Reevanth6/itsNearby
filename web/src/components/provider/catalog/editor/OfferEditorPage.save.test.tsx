@@ -71,7 +71,7 @@ beforeEach(() => {
   taxonomy.getClusters.mockReset().mockResolvedValue({ status: "found", value: [] });
   facts.readCategoryFacts
     .mockReset()
-    .mockResolvedValue({ status: "found", name: "Fans", takesOffers: true });
+    .mockResolvedValue({ status: "found", name: "Fans", takesOffers: true, kind: "general" });
   detail.readOfferCategory.mockReset().mockResolvedValue({ status: "found", value: fansCategory });
   offers.createOffer.mockReset().mockResolvedValue(savedOffer());
 });

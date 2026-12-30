@@ -12,7 +12,7 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 3 | 0 | 47 |
+| S3 minor | 2 | 1 | 47 |
 | S4 cosmetic | 12 | 0 | 13 |
 
 ## Lifecycle
@@ -52,7 +52,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | NEW | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | NEW | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | NEW | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
-| BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | NEW | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | | | |
+| BUG-054 | The owner's pages speak of shops and products to a PG, a home-visit service and a rental: a women's PG is "Service at the customer's place" | S3 | FIXED | ST-114, ST-051, ST-060, ST-110, ST-098 | DEC-077, UX copy | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-054-owner-words` | web `business-kind.test.ts`, `CatalogPage.words.test.tsx`, `OfferEditorPage.words.test.tsx`, `OfferEditPage.words.test.tsx`, `BranchPage.stay.test.tsx`, `Standee.test.tsx`, `e2e/stay.spec.ts` (BUG-054) | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -652,7 +652,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-043,
 
 ### BUG-054: The owner's pages speak of shops and products to a PG, a home-visit service and a rental
 
-Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST-098
+Severity: S3        Status: FIXED        Story: ST-114, ST-051, ST-060, ST-110, ST-098
 
 - **IDs violated:** DEC-077 (a PG is a business listing of its own kind), UX copy
 - **Actual, each seen on the web:**
@@ -667,6 +667,9 @@ Severity: S3        Status: NEW        Story: ST-114, ST-051, ST-060, ST-110, ST
      wall" (`w06-73`).
 - **Expected:** Each kind's own words, as the room form already has ("Add a room type", "Rent for one person").
 - **Found:** 2026-12-27, main cd2a28bb on a stack of its own. BUG-042 has two more wrong words on rentals.
+- **Fix:** DEC-112, every word in `Docs/design/BUG-054-owner-words.md`. The list and the Today page go by everything the business does,
+  the forms by the category chosen, and the branch page by what customers see of the address. The service form has no Brand and Model.
+  The API is unchanged.
 
 ### BUG-055: A price report shows staff no price
 

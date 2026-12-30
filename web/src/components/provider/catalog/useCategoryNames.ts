@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { BusinessKind } from "@/lib/business-kind";
 import { readCategoryFacts, type CategoryFacts } from "@/lib/catalog-categories";
 import type { Locale } from "@/lib/i18n";
 
@@ -11,6 +12,16 @@ import type { Locale } from "@/lib/i18n";
 // the page asks Taxonomy (public, no session).
 
 export type CategoryLookup = (categoryId: string) => CategoryFacts | null;
+
+/** Whose words an offer has (DEC-112): its category's, or the business's where that isn't read. */
+export function offerKindOf(
+  categoryName: CategoryLookup,
+  offer: { categoryId: string },
+  businessKind: BusinessKind,
+): BusinessKind {
+  const facts = categoryName(offer.categoryId);
+  return facts?.status === "found" ? facts.kind : businessKind;
+}
 
 export function useCategoryNames(categoryIds: readonly string[], locale: Locale): CategoryLookup {
   const [facts, setFacts] = useState<Record<string, CategoryFacts>>({});

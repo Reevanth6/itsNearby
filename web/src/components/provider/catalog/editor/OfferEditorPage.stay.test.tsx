@@ -79,9 +79,12 @@ beforeEach(() => {
   provider.readBranch.mockReset();
   taxonomy.getCategories.mockReset().mockResolvedValue({ status: "found", value: [] });
   taxonomy.getClusters.mockReset().mockResolvedValue({ status: "found", value: [] });
-  facts.readCategoryFacts
-    .mockReset()
-    .mockResolvedValue({ status: "found", name: "PG, hostels & co-living", takesOffers: true });
+  facts.readCategoryFacts.mockReset().mockResolvedValue({
+    status: "found",
+    name: "PG, hostels & co-living",
+    takesOffers: true,
+    kind: "stay",
+  });
   detail.readOfferCategory.mockReset().mockResolvedValue({ status: "found", value: aPgCategory() });
   offers.createOffer.mockReset().mockResolvedValue(savedOffer());
 });

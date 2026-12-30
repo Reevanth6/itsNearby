@@ -4,6 +4,8 @@
 #   - CS-10: source files the change made longer that are now over 400 lines;
 #   - web and perf files of the change that Prettier would lay out differently, which CI refuses (CS-34);
 #   - added lines holding a hidden control or bidi character (write it as an escape);
+#   - a severity whose counts in the summary of bugs.md aren't those of its rows (lessons.md, "Count again after a
+#     merge");
 #   - a new guest endpoint that ConsentGateTests doesn't name yet, which the integration tests refuse (lessons.md, "A new
 #     guest endpoint is named in the list of guest endpoints");
 #   - for the author to confirm, not a failure: new write routes, while SuspendedProviderWriteTests didn't change, and
@@ -22,6 +24,8 @@
 #     which needs a default that follows the other (lessons.md, "A new limit bounded by another setting");
 #   - for the author to confirm, not a failure: a change to what a shop's page answers, while its recording that the
 #     clients' tests read didn't change (lessons.md, "The tests of a changed answer").
+#   - for the author to confirm, not a failure: a number of under six digits planted in a browser test, which chance can
+#     write into a moment or a file's name (lessons.md, "A planted value that must never appear").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
 # review round isn't spent on these. It only reads.
 #
@@ -250,6 +254,34 @@ orders_by_time_and_id() {
   '
 }
 
+# Prints "path:line: text" for each constant of the browser tests' changed files that is a number of three to five digits.
+short_planted_numbers() {
+  changed_files 'web/e2e/*.ts' | while IFS= read -r file; do
+    awk -v file="$file" '
+      { sub(/\r$/, "") }
+      /^(export )?const [A-Z][A-Z_]* = "?[0-9][0-9][0-9][0-9]?[0-9]?"?;/ { printf "%s:%d: %s\n", file, FNR, $0 }
+    ' "$file"
+  done
+}
+
+# Prints a line for each severity whose counts in the summary of bugs.md differ from what its two tables hold.
+wrong_bug_counts() {
+  awk -F ' *[|] *' '
+    { sub(/\r$/, "") }
+    /^## / { section = substr($0, 4) }
+    section == "Summary" && $2 ~ /^S[1-4] / { said[substr($2, 1, 2)] = $3 " open, " $4 " fixed, " $5 " closed" }
+    section == "Open bugs" && $2 ~ /^BUG-[0-9]+$/ { if ($5 == "FIXED") fixed[$4]++; else unfixed[$4]++ }
+    section == "Closed bugs" && $2 ~ /^BUG-[0-9]+$/ { closed[$4]++ }
+    END {
+      for (number = 1; number <= 4; number++) {
+        severity = "S" number
+        held = (unfixed[severity] + 0) " open, " (fixed[severity] + 0) " fixed, " (closed[severity] + 0) " closed"
+        if (said[severity] != held) printf "%s: the summary says %s; the rows are %s\n", severity, said[severity], held
+      }
+    }
+  ' Docs/delivery/bugs.md
+}
+
 # The files of the change under $@ (pathspecs), new ones too; a deleted one is left out.
 changed_files() {
   git diff --name-only --diff-filter=AMR "$start" -- "$@"
@@ -362,6 +394,12 @@ fi
 if [[ -n "$(changed_files 'backend/src/*/PublicProfiles.cs')"   && -z "$(changed_files 'backend/tests/fixtures/public-branch-answers.json')" ]]; then
   echo "self-check: PublicProfiles.cs changed and public-branch-answers.json didn't; run RecordedBranchAnswerTests and"     "record the answers again if it fails (not counted as a failure)." >&2
 fi
+planted_numbers="$(short_planted_numbers)"
+if [[ -n "$planted_numbers" ]]; then
+  echo "$planted_numbers"
+  echo "self-check: $(wc -l <<<"$planted_numbers" | tr -d ' ') short number(s) in the browser tests; one that must never" \
+    "appear needs six digits or more, or a word (not counted as a failure)." >&2
+fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then
   echo "self-check: $story_state in the backlog. If this is its last PR and nothing blocks it, set it to IN_TEST here;" \
@@ -372,7 +410,13 @@ if [[ -n "$hidden_characters" ]]; then
   echo "self-check: $(wc -l <<<"$hidden_characters" | tr -d ' ') added line(s) hold a hidden control or bidi" \
     "character; write each as an escape." >&2
 fi
-if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" || -n "$guest_routes" ]]; then
+bug_counts="$(wrong_bug_counts)"
+if [[ -n "$bug_counts" ]]; then
+  echo "$bug_counts"
+  echo "self-check: correct the summary of Docs/delivery/bugs.md; its rows are the truth." >&2
+fi
+if [[ -n "$unformatted" || -n "$long_lines" || -n "$long_files" || -n "$hidden_characters" || -n "$guest_routes" \
+  || -n "$bug_counts" ]]; then
   exit 1
 fi
 echo "self-check: every web and perf file of the change is formatted, no added line is over the CS-31 limit, no file grew past the CS-10 limit, and no added line" \

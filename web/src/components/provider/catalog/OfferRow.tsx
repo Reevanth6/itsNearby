@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { IsolatedList, PriceLine } from "@/components/PriceLine";
+import { tpAs, type BusinessKind } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import { offerPriceText } from "@/lib/offer-price";
 import {
@@ -26,8 +27,9 @@ import { useOfferNotice, type StartFocus } from "./offer-notice";
 import { NoticeLine } from "./OfferNotice";
 import { Freshness } from "./Stamp";
 import { Titled } from "./Titled";
-import type { CategoryLookup } from "./useCategoryNames";
+import { offerKindOf, type CategoryLookup } from "./useCategoryNames";
 import { nameIdOf, titleIdOf, type OfferActions } from "./useOfferActions";
+import { useBusinessWords } from "../business-words";
 import { offerEditPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
 
@@ -55,6 +57,9 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
   const { locale } = useProviderLocale();
   const name = offerNameOf(offer, locale);
   const use = categoryUseOf(categoryName, offer.categoryId);
+  // DEC-112: the list's own words are its business's; a row's are its category's.
+  const listKind = useBusinessWords().kind;
+  const kind = offerKindOf(categoryName, offer, listKind);
   const allowed = cardActionsOf(offer, rights, use);
   const label = (key: Parameters<typeof tp>[1]) => tp(locale, key);
   // §43.5 item 18, E3-UX7 a: only a writer gets the links that change, and only where the editor
@@ -69,7 +74,7 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
             {name.text}
           </bdi>
         </Link>
-        <ItemFacts offer={offer} categoryName={categoryName} />
+        <ItemFacts offer={offer} kind={kind} categoryName={categoryName} />
       </th>
       <td role="cell" data-label={label("wp.catalog.price")}>
         <PriceCell offer={offer} now={now} />
@@ -84,11 +89,12 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
           </EditLink>
         )}
       </td>
-      <td role="cell" data-label={label("wp.catalog.column.stock")}>
+      <td role="cell" data-label={tpAs(locale, listKind, "wp.catalog.column.stock")}>
         {/* A new version starts each control again from what is saved now. */}
         <AvailabilityControl
           key={`availability-${offer.version}`}
           offer={offer}
+          kind={kind}
           now={now}
           canSet={allowed.setAvailability}
           actions={actions}
@@ -96,6 +102,7 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
         <StockCell
           key={offer.version}
           offer={offer}
+          kind={kind}
           now={now}
           allowed={allowed}
           actions={actions}
@@ -103,14 +110,19 @@ export function OfferRow({ offer, rights, categoryName, actions, now, onDelete }
       </td>
       <td role="cell" data-label={label("wp.catalog.filter.status")}>
         <p>{statusWords(locale, offer.status)}</p>
-        <StatusReason offer={offer} use={use} allowed={allowed} />
+        <StatusReason offer={offer} kind={kind} use={use} allowed={allowed} />
         {canChange && offer.status === EXPIRED && (
           <EditLink offer={offer} focus="renew">
             {label("wp.catalog.renew")}
           </EditLink>
         )}
         <MoreActions offer={offer} allowed={allowed} actions={actions} onDelete={onDelete} />
-        <NoticeLine offer={offer} shown={actions.noticeFor(offer)} sending={actions.sending} />
+        <NoticeLine
+          offer={offer}
+          kind={kind}
+          shown={actions.noticeFor(offer)}
+          sending={actions.sending}
+        />
       </td>
     </tr>
   );
@@ -143,13 +155,16 @@ function EditLink(props: { offer: ProviderOffer; focus: StartFocus; children: st
   );
 }
 
+type FactsProps = Pick<Props, "offer" | "categoryName"> & { kind: BusinessKind };
+
 /** Brand and model, then the kind and the category, each provider text isolated (S-84). */
-function ItemFacts({ offer, categoryName }: Pick<Props, "offer" | "categoryName">) {
+function ItemFacts({ offer, kind, categoryName }: FactsProps) {
   const { locale } = useProviderLocale();
   const identity = [offer.brand, offer.model].filter((text) => text !== null && text !== "");
   const facts = categoryName(offer.categoryId);
-  const kind = tp(
+  const tag = tpAs(
     locale,
+    kind,
     offer.kind === PRODUCT ? "wp.catalog.kind.PRODUCT" : "wp.catalog.kind.SERVICE",
   );
   const category =
@@ -166,7 +181,7 @@ function ItemFacts({ offer, categoryName }: Pick<Props, "offer" | "categoryName"
         </span>
       )}
       <span className="catalog-line muted">
-        {kind}
+        {tag}
         {category !== null && (
           <>
             {" · "}
@@ -200,13 +215,14 @@ function PriceCell({ offer, now }: { offer: ProviderOffer; now: number }) {
 
 type StockProps = {
   offer: ProviderOffer;
+  kind: BusinessKind;
   now: number;
   allowed: CardActions;
   actions: OfferActions;
 };
 
 /** A product's stock with "Save stock" (never on change, E-UX5); a service's details stamp. */
-function StockCell({ offer, now, allowed, actions }: StockProps) {
+function StockCell({ offer, kind, now, allowed, actions }: StockProps) {
   const { locale } = useProviderLocale();
   const id = useId();
   const start = offer.stock?.status ?? UNKNOWN;
@@ -214,7 +230,7 @@ function StockCell({ offer, now, allowed, actions }: StockProps) {
   if (offer.serviceDetails !== null)
     return (
       <>
-        <span className="catalog-line">{tp(locale, "wp.catalog.details")}</span>
+        <span className="catalog-line">{tpAs(locale, kind, "wp.catalog.details")}</span>
         <Freshness stamp={offer.serviceDetails} validUntil={offer.validUntil} now={now} />
         {allowed.confirmDetails && (
           <ActionButton actions={actions} offer={offer} part="details">
@@ -293,10 +309,12 @@ function ActionButton(props: ActionProps) {
 /** Why the row offers less: suspended, ended, its category closed, or only the owner publishes. */
 function StatusReason({
   offer,
+  kind,
   use,
   allowed,
 }: {
   offer: ProviderOffer;
+  kind: BusinessKind;
   use: CategoryUse;
   allowed: CardActions;
 }) {
@@ -311,7 +329,7 @@ function StatusReason({
           : allowed.publish === "after-verification"
             ? "wp.catalog.publishAfterVerification"
             : null;
-  return reason === null ? null : <p className="muted">{tp(locale, reason)}</p>;
+  return reason === null ? null : <p className="muted">{tpAs(locale, kind, reason)}</p>;
 }
 
 type MoreProps = Pick<Props, "offer" | "actions" | "onDelete"> & { allowed: CardActions };

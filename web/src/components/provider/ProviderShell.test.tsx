@@ -5,6 +5,7 @@ import ProviderLayout from "@/app/(console)/provider/layout";
 import type { Session } from "@/lib/auth";
 import { BRAND_NAME } from "@/lib/brand";
 import type { MyBusiness, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { useBusinessWords } from "./business-words";
 import { aBusiness, aMyBusiness } from "./fixtures";
 import { useProviderLocale } from "./ProviderLocale";
 import { useBusiness } from "./useProviderBusiness";
@@ -42,6 +43,13 @@ const api = vi.hoisted(() => ({
   saveLanguage: vi.fn<(locale: string) => Promise<boolean>>(),
 }));
 vi.mock("@/lib/provider-api", () => api);
+const taxonomy = vi.hoisted(() => ({
+  getCategory: vi.fn<(id: string, lang: string) => Promise<unknown>>(),
+}));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  ...taxonomy,
+}));
 
 function signedIn(id = "user-1", preferredLocale = "en"): Session {
   return {
@@ -53,10 +61,12 @@ function signedIn(id = "user-1", preferredLocale = "en"): Session {
 /** A page inside the shell: what it is given, and a way to replace and reload it. */
 function Page() {
   const { business, replace, reload } = useBusiness();
+  const words = useBusinessWords();
   painted.push(`${useProviderLocale().session.user?.id}:${business.description}`);
   return (
     <>
       <p data-testid="page">{business.description}</p>
+      <p data-testid="words">{`${words.kind} ${words.isStay}`}</p>
       <button type="button" onClick={() => replace({ ...business, description: "Replaced" })}>
         replace
       </button>
@@ -95,9 +105,21 @@ beforeEach(() => {
   api.readBusiness.mockReset().mockResolvedValue({ status: "found", value: aBusiness() });
   api.readMyBusinesses.mockReset().mockResolvedValue({ status: "found", value: [aMyBusiness()] });
   api.saveLanguage.mockReset().mockResolvedValue(true);
+  taxonomy.getCategory.mockReset().mockResolvedValue({ status: "unavailable" });
 });
 
 describe("ProviderShell", () => {
+  it("tells its pages whose words to speak, by the business's categories (BUG-054)", async () => {
+    const attributes = [{ key: "rental_min_period" }, { key: "stay_food" }];
+    taxonomy.getCategory.mockResolvedValue({
+      status: "found",
+      value: { kind: "SERVICE", attributes },
+    });
+    await renderShell();
+
+    expect(screen.getByTestId("words")).toHaveTextContent("stay true");
+  });
+
   it("asks a guest to sign in and come back to this page, reading nothing", async () => {
     auth.session = { status: "guest", user: null };
     await renderShell();

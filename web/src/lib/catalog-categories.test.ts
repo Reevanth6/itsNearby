@@ -30,7 +30,12 @@ describe("readCategoryFacts (D-E8)", () => {
 
     const facts = await readCategoryFacts("c 1", "kn");
 
-    expect(facts).toEqual({ status: "found", name: "ಫ್ಯಾನ್", takesOffers: true });
+    expect(facts).toEqual({
+      status: "found",
+      name: "ಫ್ಯಾನ್",
+      takesOffers: true,
+      kind: "general",
+    });
     expect(fetchMock).toHaveBeenCalledWith("http://localhost:5080/v1/categories/c%201?lang=kn", {
       signal: expect.any(AbortSignal),
     });
@@ -47,7 +52,21 @@ describe("readCategoryFacts (D-E8)", () => {
       status: "found",
       name: "Fans",
       takesOffers: false,
+      kind: "general",
     });
+  });
+
+  it.each([
+    ["a service", { kind: "SERVICE", attributes: [] }, "service"],
+    ["a rental", { kind: "SERVICE", attributes: [{ key: "rental_min_period" }] }, "rental"],
+    ["a room", { kind: "SERVICE", attributes: [{ key: "stay_food" }] }, "stay"],
+    ["both kinds", { kind: "MIXED", attributes: [] }, "general"],
+    ["a kind of another shape", { kind: 3, attributes: "none" }, "general"],
+    ["attributes it can't read", { kind: "SERVICE", attributes: [null, { key: 4 }] }, "service"],
+  ])("says whose words an offer in it has (DEC-112): %s", async (_, body, kind) => {
+    answer(json({ name: "Any", profile, ...body }));
+
+    expect(await readCategoryFacts("c1", "en")).toMatchObject({ status: "found", kind });
   });
 
   it("says a hidden category (404) is gone", async () => {
