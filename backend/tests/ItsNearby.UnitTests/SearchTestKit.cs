@@ -69,7 +69,7 @@ internal static class SearchTestKit
     public static string Json(SearchQuery? query) => JsonSerializer.Serialize(query);
 
     /// <summary>For a search whose words have nothing better to search for.</summary>
-    public static readonly IReadOnlyList<SearchLook> NoSecondLook = [];
+    public static readonly SecondLooks NoSecondLook = SecondLooks.None;
 
     public static SearchTokens Tokens(SettableClock? clock = null, SearchOptions? options = null) =>
         new(options ?? Options(), clock ?? new SettableClock());

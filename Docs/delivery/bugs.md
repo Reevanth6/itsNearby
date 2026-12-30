@@ -12,7 +12,7 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 4 | 2 | 44 |
+| S3 minor | 3 | 3 | 44 |
 | S4 cosmetic | 11 | 2 | 11 |
 
 ## Lifecycle
@@ -42,7 +42,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
-| BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | NEW | ST-032 | NFR-05, SRCH-01 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-009) | | | |
+| BUG-084 | An everyday item the catalog has no word for finds nothing as soon as another word stands beside it: "toor dal urgent" | S3 | FIXED | ST-032 | NFR-05, SRCH-01 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-009) | `fix/bug-084-listing-words` | `UnitTests/SecondLookTests`, `SecondLookSearchTests`; `IntegrationTests/ShopSearchTests` (BUG-084); corpus er-067, er-068 | |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | NEW | ST-053, ST-054 | UX copy | 2026-12-30, by reading (UX review of BUG-079, U-2) | | | |
 | BUG-082 | Android sign-in: "Enter the 6-digit code." stays after the code is typed | S4 | FIXED | ST-014 | NFR-11 | 2026-12-30, Android 17 emulator, main 689accbf (tester, verifying ST-120) | `fix/bug-082-code-error` | mobile `code_step_test.dart` (BUG-082) | |
 | BUG-079 | A verified person who has no shop is told that their business "has no shop location" | S4 | FIXED | ST-053, ST-054 | UX copy, DEC-108 | 2026-12-29, by reading (UX review of ST-120, UX-9) | `fix/bug-078-scan-copy` | web `ClaimPage.test.tsx`, `Overview.test.tsx`; mobile `claim_screen_test.dart` | |
@@ -165,7 +165,7 @@ Severity: S4        Status: NEW        Story: ST-032
 
 ### BUG-084: An everyday item with one more word finds nothing
 
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, SRCH-01
 - **Role / language / location:** guest / en / Bengaluru, API with the relevance seed
@@ -176,6 +176,8 @@ Severity: S3        Status: NEW        Story: ST-032
 - **For the fix:** `Docs/design/BUG-007-second-look.md` §3.2 names this limit. Either words for such items (grocery first), or a second look that also
   knows the words of the listings.
 - **Found:** 2026-12-30, while verifying BUG-009
+- **Fix:** when the catalog knows none of the words, the offers' titles are asked which of them they have, and the others are left out; the page
+  says so. Design §3.3.
 
 ### BUG-083: The claim's page says what to publish first, to a business that has published
 

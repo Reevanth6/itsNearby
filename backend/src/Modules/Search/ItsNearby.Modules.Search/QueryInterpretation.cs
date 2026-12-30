@@ -84,6 +84,9 @@ public sealed record QueryInterpretation
     /// </summary>
     public IReadOnlyList<string> SecondLookTexts { get; init; } = [];
 
+    /// <summary>What to ask the listings when those find nothing either (BUG-084); null for nothing.</summary>
+    public ListedWordsQuestion? ListedWordsQuestion { get; init; }
+
     /// <summary>
     /// Set when this is a second look (DEC-110): these words were searched for instead of the typed ones, which are in
     /// <see cref="Raw"/> and <see cref="Normalized"/>.

@@ -18,6 +18,15 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
     /// </summary>
     public Dictionary<string, List<SearchCandidate>> SecondLookDocuments { get; } = [];
 
+    /// <summary>The words offers are named with (BUG-084).</summary>
+    public HashSet<string> OfferedWords { get; } = [];
+
+    /// <summary>The words of each question which of them offers are named with.</summary>
+    public List<string> AskedWords { get; } = [];
+
+    /// <summary>Runs inside that question, with its own cancellation.</summary>
+    public Func<CancellationToken, Task>? HoldQuestion { get; set; }
+
     /// <summary>The plans of the second looks.</summary>
     public List<SearchPlan> SecondLookPlans { get; } = [];
 
@@ -106,6 +115,13 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
             store.CountedRadiiKm.Add(string.Join(',', radiiKm));
             if (store.HoldCount is { } hold) await hold(ct);
             return radiiKm.Select(CountOf).ToList();
+        }
+
+        public async Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, CancellationToken ct)
+        {
+            store.AskedWords.Add(string.Join(' ', words));
+            if (store.HoldQuestion is { } hold) await hold(ct);
+            return words.Where(store.OfferedWords.Contains).ToHashSet();
         }
 
         private RingCount CountOf(int radiusKm)

@@ -183,6 +183,11 @@ internal interface ISearchDocumentReader : IAsyncDisposable
     /// The probe: the counts of these rings, smallest first, capped at <c>MinCount</c> and <c>MinExact</c>.
     /// </summary>
     Task<IReadOnlyList<RingCount>> CountRingsAsync(IReadOnlyList<int> radiiKm, CancellationToken ct);
+
+    /// <summary>
+    /// Which of the words an offer is named with, anywhere (BUG-084, <see cref="SearchSql.OfferedWordsSql"/>).
+    /// </summary>
+    Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, CancellationToken ct);
 }
 
 /// <summary>
@@ -270,6 +275,11 @@ internal sealed class PostgresSearchDocumentReader(
             SearchSql.WithSimilarTitle(probeSql, plan), parameters, cancellationToken: ct));
         return rings.ToList();
     }
+
+    public async Task<IReadOnlySet<string>> FindOfferedWordsAsync(IReadOnlyList<string> words, CancellationToken ct) =>
+        (await connection.QueryAsync<string>(new CommandDefinition(SearchSql.OfferedWordsSql,
+            new { words = words.ToArray(), now = plan.Now }, cancellationToken: ct)))
+        .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The cells that bound the read (DEC-024), or null for a ring too wide for cells.</summary>
     private string[]? RingCellsOf(int radiusKm) => radiusKm <= options.Expansion.CellBoundMaxKm

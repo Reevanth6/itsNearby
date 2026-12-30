@@ -213,7 +213,7 @@ public sealed class ExactModelSearchTests : IDisposable
 
     private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null, SearchPlan? secondPlan = null)
     {
-        var secondLooks = secondPlan is null ? NoSecondLook : [new SearchLook(Words: null, secondPlan)];
+        var secondLooks = secondPlan is null ? NoSecondLook : new SecondLooks([new SearchLook(Words: null, secondPlan)]);
         var ring = await new CandidateFinder(store, store.Options, new SearchMetrics(metrics.Factory), logger)
             .FindAsync(plan, fixedRadiusKm, secondLooks, CancellationToken.None);
         Assert.NotNull(ring);
