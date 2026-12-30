@@ -1,13 +1,15 @@
-import { BUSINESS_ID, CATALOG_PATH, pastTheWidth, splitSentences } from "./catalog-kit";
+import { BRANCH_ID, BUSINESS_ID, CATALOG_PATH, pastTheWidth, splitSentences } from "./catalog-kit";
 import { BRANCH, CLAIM, signedInBrowser } from "./form-kit";
 import { ScriptedApi, signedIn } from "./scripted-api";
 import { expect, test, type BrowserContext, type Locator, type Page } from "./watched";
 import { aStaffBusiness } from "../src/components/admin/enforcement/fixtures";
 import { aSummary } from "../src/components/admin/grievances/fixtures";
 import { aClaim, aClaimSummary, anEvidence } from "../src/components/provider/claim-fixtures";
+import { storefront } from "../src/test/profile";
 
 // The small faults of layout found by the screen-by-screen review of 2026-12-27 (BUG-056, BUG-057,
-// BUG-061, BUG-062), measured on the built site at both widths, as jsdom draws nothing.
+// BUG-061, BUG-062) and while its fixes were checked (BUG-088), measured on the built site at both
+// widths, as jsdom draws nothing.
 
 const PHONE = { width: 320, height: 800 };
 const MIN_GAP_PX = 8;
@@ -283,4 +285,30 @@ test("BUG-062: 'Overdue only' has its tick beside it", async ({ context }) => {
   expect(at.x - label.x).toBeLessThan(at.width);
   expect(Math.abs(at.y + at.height / 2 - (label.y + label.height / 2))).toBeLessThan(2);
   await expect(page.getByRole("row", { name: /On track/ })).toBeVisible();
+});
+
+test("BUG-088: the preview's week folds as on the shop's page", async ({ context, isMobile }) => {
+  const api = await signedInBrowser(context);
+  api.on(
+    `GET /v1/provider/branches/${BRANCH_ID}/public-preview`,
+    ok(storefront({ id: BRANCH_ID })),
+  );
+  const page = await context.newPage();
+  await page.goto(BRANCH);
+  const preview = page.getByRole("region", { name: "What customers will see" });
+  await expect(preview.getByRole("heading", { name: "Opening hours" })).toBeVisible();
+  const monday = preview.getByText(/^Monday/);
+  const button = preview.getByRole("button", { name: "Show all days" });
+
+  if (isMobile) {
+    await expect(button).toBeVisible();
+    await expect(monday).toBeHidden();
+    await button.click();
+  } else {
+    await expect(button).toBeHidden();
+    const { width } = await boxOf(preview.locator(".week"));
+    expect(width, "a day and its hours read as one line").toBeLessThanOrEqual(640);
+  }
+  await expect(monday).toBeVisible();
+  expect(await pastTheWidth(page)).toEqual([]);
 });

@@ -1808,6 +1808,10 @@ main.provider:has(> .provider-steps) {
 .provider p[role="status"]:empty {
   margin: 0;
 }
+/* The preview of a shop's page: no wider than a day and its hours are read as one line. */
+.provider .profile {
+  max-width: 640px;
+}
 /* A list of branches or products is a card too. */
 .provider .branch-table {
   border-radius: 16px;

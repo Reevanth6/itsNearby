@@ -18,13 +18,14 @@ import { isBusinessClosed, shopTitleOf } from "@/lib/profile-names";
 import { useProviderLocale } from "../ProviderLocale";
 import { LoadingState } from "../ProviderParts";
 import { BranchRefusalLine } from "./BranchRefusalLine";
+import "@/components/profile/profile.css";
 
 // "What customers will see" (ST-053 slice c2; AC-c6; design §33.3, §33.10 item 8; security S-54,
 // S-55, architect M3): the preview read's allowlisted fields, rendered by the public profile's own
-// components. Contacts are plain text: no call, chat or map link and no contact-click event, so
-// the preview sends nothing but its own read. Read again for each version of the branch, and an
-// answer for an earlier one dropped. The waiting line comes from `locationReview` alone, never
-// from the pending address (S-55).
+// components in the profile's own style (BUG-088). Contacts are plain text: no call, chat or map
+// link and no contact-click event, so the preview sends nothing but its own read. Read again for
+// each version of the branch, and an answer for an earlier one dropped. The waiting line comes
+// from `locationReview` alone, never from the pending address (S-55).
 
 export function PreviewSection({
   branch,
@@ -61,7 +62,7 @@ function PreviewCard({ preview }: { preview: BranchPreview }) {
   const { title, branchLine } = shopTitleOf(preview, locale);
   const isServiceArea = preview.locationType === SERVICE_AREA_ONLY;
   return (
-    <article>
+    <article className="profile">
       <h3>{title}</h3>
       {branchLine !== null && <p>{branchLine}</p>}
       <OpenNowLine locale={locale} branch={preview} isBusinessClosed={isBusinessClosed(preview)} />
