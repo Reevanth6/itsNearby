@@ -94,7 +94,7 @@ public sealed partial class AccessMatrixTests(PostgresFixture database) : Access
         };
 
         foreach (var (what, answer) in answers)
-            Assert.True(HttpStatusCode.NotFound == answer.StatusCode, $"{what}: {(int)answer.StatusCode}");
+            Assert.True(await IsNotFoundAsync(answer), $"{what}: {(int)answer.StatusCode}");
         var after = await RowsOfAsync(shop);
         Assert.All(before, table => Assert.Equal(table.Value, after[table.Key]));
     }
@@ -152,18 +152,23 @@ public sealed partial class AccessMatrixTests(PostgresFixture database) : Access
         var isAnswered = request.IsTheCallersOwn || (request.IsReadByItsStaff && caller.WorksAtSibling);
         var body = await answer.Content.ReadAsStringAsync();
         if (!isAnswered)
-            return (answer.StatusCode, await CodeOfAsync(answer)) == (HttpStatusCode.NotFound, "not_found")
+            return await IsNotFoundAsync(answer)
                 ? null
                 : $"{caller.Name}, {request.Endpoint}: {(int)answer.StatusCode} {body}";
         if (shop.SecretsFrom(caller.WorksAtSibling).FirstOrDefault(body.Contains) is { } secret)
             return $"{caller.Name}, {request.Endpoint}: holds {secret}";
-        return (int)answer.StatusCode < 500 && answer.StatusCode != HttpStatusCode.TooManyRequests
+        // A request refused for how it is written would say nothing of the shop whatever the endpoint does.
+        return IsPastTheChecks(answer.StatusCode, await CodeOfAsync(answer))
             ? null
             : $"{caller.Name}, {request.Endpoint}: {(int)answer.StatusCode} {body}";
     }
 
+    /// <summary>API-04.2: what isn't the caller's is as if it weren't there.</summary>
+    private static async Task<bool> IsNotFoundAsync(HttpResponseMessage answer) =>
+        (answer.StatusCode, await CodeOfAsync(answer)) == (HttpStatusCode.NotFound, "not_found");
+
     /// <summary>
-    /// The owner's request was judged on what the shop allows now, not on who sent it or how it was written.
+    /// The request was judged on what the shop or the account allows now, not on who sent it or how it was written.
     /// </summary>
     private static bool IsPastTheChecks(HttpStatusCode status, string? code) => status switch
     {

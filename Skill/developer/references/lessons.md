@@ -2061,3 +2061,6 @@ developer got wrong, and the check that would have caught it.
 - **Count again after a merge.** A total that two branches both changed can merge without a conflict and be wrong: each wrote the same new
   number, for a different row. Machine check: `self-check.sh` compares the summary of `bugs.md` with its rows; run it after merging main
   too. *(BUG-054, 2026-12-30: both sides said "3 open, 3 fixed", and the rows said 2 and 4)*
+- **A test that expects a request to be let through names the answers that count.** Check: no assertion takes "anything below 500" for a
+  pass; a 400 for a badly written body then looks like a door that opened, or like one that said nothing. *(architect hook on ST-085,
+  2026-12-30: the access matrix took any 4xx for an answer to the caller's own requests)*

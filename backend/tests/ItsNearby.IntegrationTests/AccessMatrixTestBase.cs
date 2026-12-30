@@ -138,6 +138,8 @@ public abstract class AccessMatrixTestBase(PostgresFixture database) : ReportTes
     /// </summary>
     private protected async Task<List<Caller>> OthersAsync(ProviderApiTestHost host, Shop shop)
     {
+        // No endpoint ends one person's role at a shop yet (ID-04, ST-102). This is the row as
+        // StaffRolesOfOwnerlessBusiness leaves it, and IProviderRoles reads it on every request.
         var formerManager = await StaffAsync(host, shop, "BRANCH_MANAGER", shop.BranchId);
         await ExecuteAsync("""
             UPDATE identity.role_assignments SET status = 'REVOKED', revoked_at = now() WHERE user_id = @UserId

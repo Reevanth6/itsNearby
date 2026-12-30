@@ -21,7 +21,10 @@ public abstract class PrivacyCrawlTestBase(PostgresFixture database) : OfferInde
 
     private readonly List<Guid> _businesses = [];
 
-    /// <summary>No other test's documents are in an answer, nor these in another test's.</summary>
+    /// <summary>
+    /// No other test's documents are in an answer. As every search test does (developer notes, ST-030): each empties
+    /// these tables before it starts, and none may rely on what another left in them.
+    /// </summary>
     async Task IAsyncLifetime.InitializeAsync() =>
         await ExecuteAsync("DELETE FROM search.search_documents; DELETE FROM search.search_index_state;");
 
