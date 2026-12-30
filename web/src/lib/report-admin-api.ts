@@ -1,6 +1,7 @@
 import { getWithSession, sendWithSession } from "@/lib/auth";
 import { enforcementRefusalOf, type EnforcementOutcome } from "@/lib/enforcement-api";
 import { reportUnreadable } from "@/lib/faults/unreadable";
+import { publicOfferOf, type PublicOffer } from "@/lib/public-offers";
 import { isNumber, isObject, isText, isTextOrNull } from "@/lib/shape";
 
 // The staff's report cases (ST-071 design §4, API-90.8): the API decides whose turn a case is, who
@@ -48,6 +49,8 @@ export type ReportCase = {
   branchId: string;
   /** Null when customers can't see the shop now. */
   now: ReportedShopNow | null;
+  /** The item it is about, as customers see it now; null when they can't, or for a shop. */
+  offerNow: PublicOffer | null;
   shopAnswer: string | null;
   shopAnsweredAt: string | null;
   canAskShop: boolean;
@@ -74,7 +77,7 @@ export function countReports(): Promise<ReportOutcome<ReportCounts>> {
 }
 
 export function readReport(id: string): Promise<ReportOutcome<ReportCase>> {
-  return attempt(async () => shaped(await (await getWithSession(pathOf(id))).json(), isCase));
+  return attempt(async () => caseOf(await (await getWithSession(pathOf(id))).json()));
 }
 
 export function decideReport(
@@ -92,7 +95,7 @@ function act(read: { id: string; version: number }, action: string, body?: unkno
   return attempt(async () => {
     const headers = { "If-Match": `"${read.version}"` };
     const response = await sendWithSession(`${pathOf(read.id)}/${action}`, "POST", body, headers);
-    return shaped(await response.json(), isCase);
+    return caseOf(await response.json());
   });
 }
 
@@ -112,6 +115,11 @@ function shaped<T>(body: unknown, isExpected: (value: unknown) => value is T): T
   console.warn("Report answer could not be read");
   reportUnreadable("admin");
   throw new Error("Unexpected report answer");
+}
+
+function caseOf(body: unknown): ReportCase {
+  const read = shaped(body, isCase);
+  return { ...read, offerNow: publicOfferOf(read.offerNow) };
 }
 
 const isListOf = (value: unknown, isItem: (item: unknown) => boolean): boolean =>
@@ -147,6 +155,7 @@ function isCase(value: unknown): value is ReportCase {
     isSummary(value.summary) &&
     [value.businessId, value.branchId].every(isText) &&
     isNow(value.now) &&
+    (value.offerNow === null || publicOfferOf(value.offerNow) !== null) &&
     [value.shopAnswer, value.shopAnsweredAt].every(isTextOrNull) &&
     typeof value.canAskShop === "boolean" &&
     isListOf(

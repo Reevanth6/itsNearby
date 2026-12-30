@@ -1049,7 +1049,8 @@ scan, 2026-12-26)
   `oneTabAtATime`, before it uses the cookie: the lock is no help, as a page that is left gives it back at once. Whatever new
   call uses the cookie goes through `oneTabAtATime`, and one that changes it needs `keepalive` too. The 3 s are a judgement, not
   a measurement: a person whose renewal was lost on the way waits that long at the next page, and one whose answer takes longer
-  still has to sign in again. Tried in Chromium only; Safari and Firefox are for the tester before the launch.
+  still has to sign in again. A renewal that failed leaves its note too, as the API may have taken the cookie: a sign-in or
+  sign-out on another page then waits out the rest of the 3 s. Tried in Chromium only; Safari and Firefox are for the tester before the launch.
 - A test of this can't use `page.route`: a scripted answer goes to the page that is gone. `e2e/leaving-page.spec.ts` runs an API
   of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
@@ -1226,6 +1227,9 @@ Remove a story's section once its items are done.
 - **On Android each purpose has its own device id** (`SecureDeviceId`, a key each): `itsnearby.deviceId` for signing in,
   `itsnearby.reportDeviceId` for reports. `ReportApi` calls `dioProvider`, which sends no token; don't move it to the session.
 - Android's words are the web's: change both, `copy-report.ts` and the two `.arb` files.
+- **The item on a staff report is the public card itself** (BUG-055, 2026-12-30): Trust asks Catalog's `IOfferCardSource` for it
+  and builds none of its own, so staff read the price a customer reads. It is asked for after the case's connection is given
+  back: Catalog opens another, and two held by one request can use up the pool.
 - A staff table that reads as cards on a phone has the class `report-table`, `data-label` on each cell and explicit roles.
 - **Open, small (architect hook on the merge into ST-115, 2026-12-26):** `StaffReportActions.AskShopAsync` calls
   `ReportTargets.FindAsync` without its transaction, and `ShopReports.EditableAsync` checks one branch at a time (up to 50).

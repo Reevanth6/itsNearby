@@ -48,4 +48,4 @@ w08-43-locked | Press Lock. | "The account is locked, and the person is signed o
 
 == A report the shop was asked about
 w08-50-reports-with-shop | Press "Reports", then "With the shop". | The price report, with the date the shop has until. |
-w08-51-report-case | Open it. | What customers see, what people said, where it stands, and the decision. | UX-49, BUG-055
+w08-51-report-case | Open it. | What customers see, with the item's price and when the shop confirmed it; what people said, where it stands, and the decision. |

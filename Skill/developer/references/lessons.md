@@ -2040,3 +2040,9 @@ developer got wrong, and the check that would have caught it.
   in C#, the ranking), put them side by side, and name a row that one takes and another leaves, a new kind of row included. *(architect hook
   on BUG-012, twice on 2026-12-30: a shop was "a branch" in C# and "not an offer" in SQL; the first fix made those two alike and left the
   ranking apart)*
+- **A shared piece is looked at in its new place, not only tested there.** Check: when a component of the customers' pages goes into the
+  console or a list, take its picture before the pull request: it brings its own margins along. *(BUG-055, 2026-12-30: the price stood a
+  line below its name; every test was green)*
+- **A commit "to be tidied later" goes through the hook like any other.** Check: no `--no-verify`, also not for a commit that stays on
+  the laptop; leave the work uncommitted until it can be reviewed. *(BUG-055, 2026-12-30: tried once to save work half way, stopped by
+  the session's own safety check before anything was committed)*

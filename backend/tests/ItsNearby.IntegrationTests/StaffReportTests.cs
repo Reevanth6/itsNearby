@@ -137,6 +137,38 @@ public sealed class StaffReportTests(PostgresFixture database) : ReportTestBase(
     }
 
     [Fact]
+    public async Task A_case_about_an_item_shows_its_price_and_when_the_shop_confirmed_it() // BUG-055
+    {
+        await using var host = Host();
+        var staff = await new VerificationSteps(host, Database).StaffAsync();
+        var shop = await PublicBranchAsync(host);
+        var fan = await FanAsync(shop.BranchId);
+        fan["publish"] = true;
+        var offerId = (await CreatedOfferAsync(host, shop.Owner.Token, fan)).GetProperty("id").GetGuid();
+        await ReportedAsync(host, shop.BranchId, "WRONG_PRICE", "It costs 2,999", offerId: offerId);
+        await ReportedAsync(host, shop.BranchId);
+        var caseId = await CaseOfAsync(offerId, "WRONG_PRICE");
+
+        var shown = await ProviderApiTestHost.JsonAsync(await host.Auth.Client.GetAsync($"/v1/offers/{offerId}"));
+        var item = (await StaffReadAsync(host, staff.Token, caseId)).GetProperty("offerNow");
+
+        Assert.Equal(offerId, item.GetProperty("id").GetGuid()); // and the customer's own page says the same
+        foreach (var field in new[] { "type", "amount", "confirmedAt", "freshness" })
+            Assert.Equal(shown.GetProperty("price").GetProperty(field).ToString(),
+                item.GetProperty("price").GetProperty(field).ToString());
+        Assert.Equal(JsonValueKind.String, item.GetProperty("price").GetProperty("confirmedAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await StaffReadAsync(host, staff.Token, await CaseOfAsync(shop.BranchId)))
+            .GetProperty("offerNow").ValueKind);
+
+        // The decision's answer is the case too; an item that is gone from the shop's page has no price to show.
+        await ExecuteAsync("UPDATE catalog.offers SET status = 'SUSPENDED' WHERE id = @offerId", new { offerId });
+        var closed = await StaffActAsync(host, staff.Token, caseId, "decision", new { outcome = "NOTHING_WRONG" });
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        Assert.Equal(JsonValueKind.Null,
+            (await ProviderApiTestHost.JsonAsync(closed)).GetProperty("offerNow").ValueKind);
+    }
+
+    [Fact]
     public async Task The_history_is_in_the_order_it_was_written_even_within_one_moment()
     {
         await using var host = Host();
