@@ -11,7 +11,7 @@ perf/relevance/run.sh --note "what changed" [--require-reference]
 It needs bash, Docker and Node 24. It builds and starts the compose stack with the perf settings (as `perf/run.sh` does, and under the same run lock), loads `documents.json` through `seed.sql`, then:
 
 1. **Warms up:** sends every query once and keeps nothing (`evaluate.mjs measure`), so a cold API or database doesn't slow the first searches.
-2. **Measures:** marks the API log, sends every query again one at a time to `http://localhost:5080`, and writes what each returned to `perf/out/relevance/results.json` (`evaluate.mjs measure --output`).
+2. **Measures:** marks the API log, sends every query again one at a time to the API on this machine (port `API_HOST_PORT`, 5080 when unset), and writes what each returned to `perf/out/relevance/results.json` (`evaluate.mjs measure --output`).
 3. **Counts probe fallbacks** in the API log after the mark, as `perf/run.sh` does. A probe slower than `Search:ProbeTimeoutMs` makes a search fall back to 10 km (07 SR-7), where a sparse-area query can't find what it should, so the pass rate would measure the machine, not the ranking.
 4. **Records** the run (`evaluate.mjs record`), unless a search fell back: then it records nothing and exits 1; run it again on a quieter machine. It also exits 1 when the API log can't be read.
 
@@ -32,7 +32,7 @@ Run it on every change to ranking, query understanding, synonyms and aliases, ta
 
 | File | What it holds |
 |---|---|
-| `documents.json` | The seed: branches and offers, each with a `key` the judgments name. Ids follow the position in the file, so append new documents at the end. Left-out fields default as `seed.sql` says (managed, active, unverified, quality 0.5, confirmed 2 days ago, a 3 km service area, an offer in stock). Stock is fresh for 1 day (01 §5.4), so an offer that an `inStockOnly` query is judged by has a `confirmedDaysAgo` under that. |
+| `documents.json` | The seed: branches and offers, each with a `key` the judgments name. Ids follow the position in the file, so append new documents at the end. Left-out fields default as `seed.sql` says (managed, active, unverified, quality 0.5, confirmed 2 days ago, a 3 km service area, an offer in stock). Stock is fresh for 1 day (01 §5.4), so an offer that an `inStockOnly` query is judged by has a `confirmedDaysAgo` under that. An offer's `descriptionKn` and `attributes` (codes, as the catalog keeps them) join its description in the detail text, as the indexer's do (`RelevanceSeedTests`). |
 | `seed.sql` | Writes the documents the way `SearchDocumentWriter` does (07 SD-2..6). Categories are active slugs from the launch catalog. Coverage is a circle around the point, where a real provider's is built from locality boundaries (07 SQ-8). |
 | `corpus.jsonl` | One query per line: `id`, `query`, `lang` (`en`, `kn`, `kn-Latn`, `mixed`), `cluster`, `tags`, `origin {lat, lon}` (where the person searches from), optional `filters` (search API parameters such as `verifiedOnly`, `maxPrice`), `status` (`DRAFT` or `JUDGED`) and `judgments` (`docKey`, `grade` 0–3). |
 | `gate.json` | The gate above. |

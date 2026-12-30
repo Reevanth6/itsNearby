@@ -70,22 +70,54 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
     /// <summary>seed.sql's id of the document at this place in documents.json (1-based, as its ordinality).</summary>
     private static Guid SeededIdOf(int position) => Guid.Parse($"00000000-0000-7000-9100-{position:x12}");
 
+    /// <summary>Loads documents.json through seed.sql, as perf/relevance/run.sh does, over an empty table.</summary>
+    private async Task LoadSeedAsync()
+    {
+        await ExecuteAsync("DELETE FROM search.search_documents; DELETE FROM search.search_index_state;");
+        var seed = File.ReadAllText(Path.Combine(RelevanceFolder, "seed.sql"));
+        // VACUUM can't run in the batch's transaction; the tests don't need it.
+        var load = seed[..(seed.IndexOf("COMMIT;", StringComparison.Ordinal) + "COMMIT;".Length)];
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("CREATE TEMPORARY TABLE relevance_input AS SELECT @documents::jsonb AS documents",
+            new { documents = File.ReadAllText(Path.Combine(RelevanceFolder, "documents.json")) });
+        await connection.ExecuteAsync(load);
+    }
+
+    /// <summary>The words of a document's detail text, the C weight alone.</summary>
+    private async Task<IReadOnlyList<string>> DetailWordsOfAsync(string documentKey)
+    {
+        var position = Documents().FindIndex(document => Text(document, "key") == documentKey) + 1;
+        return (await QueryAsync<string[]>($$"""
+            SELECT tsvector_to_array(ts_filter(tsv, '{c}')) FROM search.search_documents
+            WHERE id = '{{SeededIdOf(position)}}'
+            """)).Single();
+    }
+
+    [Fact]
+    public async Task An_offers_detail_text_is_the_indexers_both_descriptions_and_the_attributes_it_searches()
+    {
+        // ST-060 design §23.10 R-4: with the description alone, the corpus couldn't see a change to how the writer
+        // joins the three (OfferDocumentSource's LoadSql).
+        await LoadSeedAsync();
+
+        var sareeWords = await DetailWordsOfAsync("jayanagar-varnika-silk");
+        var roomWords = await DetailWordsOfAsync("koramangala-sri-sai-shared-room");
+        var describedWords = await DetailWordsOfAsync("jayanagar-lakshmi-rice");
+        await ExecuteAsync("DELETE FROM search.search_documents");
+
+        Assert.Equal(new[] { "green", "ilkal", "silk", "wedding", "ರೇಷ್ಮೆ", "ಸೀರೆ" },
+            sareeWords.Order(StringComparer.Ordinal));
+        // Not its food ("true") nor its deposit: every room and every rental would match those words.
+        Assert.Equal(new[] { "double", "women" }, roomWords.Order(StringComparer.Ordinal));
+        Assert.Contains("tap", describedWords);
+    }
+
     [Fact]
     public async Task The_seed_writes_the_keys_and_the_exact_model_path_reads_them()
     {
         // The ranking through the API is the corpus run's to measure: its cards need provider rows this seed doesn't
         // write. Here: the seed's keys, and the HS-1200s nearest first without the HS-12000.
-        await ExecuteAsync("DELETE FROM search.search_documents; DELETE FROM search.search_index_state;");
-        var seed = File.ReadAllText(Path.Combine(RelevanceFolder, "seed.sql"));
-        // VACUUM can't run in the batch's transaction; the test doesn't need it.
-        var load = seed[..(seed.IndexOf("COMMIT;", StringComparison.Ordinal) + "COMMIT;".Length)];
-        await using (var connection = await Database.DataSource.OpenConnectionAsync())
-        {
-            await connection.ExecuteAsync(
-                "CREATE TEMPORARY TABLE relevance_input AS SELECT @documents::jsonb AS documents",
-                new { documents = File.ReadAllText(Path.Combine(RelevanceFolder, "documents.json")) });
-            await connection.ExecuteAsync(load);
-        }
+        await LoadSeedAsync();
         var keyCount = (await QueryAsync<long>(
             "SELECT count(*) FROM search.search_documents WHERE identity_key IS NOT NULL")).Single();
         var hs1200Ids = Documents()

@@ -2395,5 +2395,218 @@
     "locationType": "STOREFRONT",
     "lat": 12.915,
     "lon": 77.6402
+  },
+  {
+    "key": "jayanagar-lakshmi-tap-fitting",
+    "kind": "OFFER",
+    "branchKey": "jayanagar-lakshmi-kirana",
+    "title": "Tap and pipe fitting",
+    "categories": ["plumbing"],
+    "locationType": "STOREFRONT",
+    "lat": 12.92656,
+    "lon": 77.58426,
+    "priceAmount": 99
+  },
+  {
+    "key": "jayanagar-lakshmi-toothbrush",
+    "kind": "OFFER",
+    "branchKey": "jayanagar-lakshmi-kirana",
+    "title": "Colgate toothbrush, soft",
+    "brand": "Colgate",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.92656,
+    "lon": 77.58426,
+    "priceAmount": 40
+  },
+  {
+    "key": "jayanagar-lakshmi-rice",
+    "kind": "OFFER",
+    "branchKey": "jayanagar-lakshmi-kirana",
+    "title": "Sona masoori rice, 10 kg",
+    "description": "Cleaned and packed. Ask at the shop for tap repair and electrical work too.",
+    "categories": ["kirana-general-store"],
+    "locationType": "STOREFRONT",
+    "lat": 12.92656,
+    "lon": 77.58426,
+    "priceAmount": 620
+  },
+  {
+    "key": "koramangala-annapoorna-soap",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Dove soap, pack of 3",
+    "brand": "Dove",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 210
+  },
+  {
+    "key": "koramangala-annapoorna-shampoo",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Clinic Plus shampoo, 340 ml",
+    "brand": "Clinic Plus",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 230
+  },
+  {
+    "key": "koramangala-annapoorna-toothpaste",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Colgate toothpaste, 200 g",
+    "brand": "Colgate",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 125
+  },
+  {
+    "key": "koramangala-annapoorna-handwash",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Dettol hand wash refill, 675 ml",
+    "brand": "Dettol",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 109
+  },
+  {
+    "key": "koramangala-annapoorna-body-lotion",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Nivea body lotion, 400 ml",
+    "brand": "Nivea",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 399
+  },
+  {
+    "key": "koramangala-annapoorna-hair-oil",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Parachute coconut oil, 500 ml",
+    "brand": "Parachute",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 240
+  },
+  {
+    "key": "koramangala-annapoorna-razor",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Gillette razor, pack of 5",
+    "brand": "Gillette",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 115
+  },
+  {
+    "key": "koramangala-annapoorna-face-wash",
+    "kind": "OFFER",
+    "branchKey": "koramangala-annapoorna-supermarket",
+    "title": "Himalaya neem face wash, 150 ml",
+    "brand": "Himalaya",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.93845,
+    "lon": 77.62592,
+    "priceAmount": 190
+  },
+  {
+    "key": "koramangala-ganesh-fancy",
+    "kind": "BRANCH",
+    "title": "Sri Ganesh Fancy Store",
+    "description": "Soaps, creams, combs and hair clips.",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9331,
+    "lon": 77.6229
+  },
+  {
+    "key": "koramangala-ganesh-soap",
+    "kind": "OFFER",
+    "branchKey": "koramangala-ganesh-fancy",
+    "title": "Sandalwood soap, pack of 4",
+    "categories": ["personal-care-toiletries"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9331,
+    "lon": 77.6229,
+    "priceAmount": 180
+  },
+  {
+    "key": "jayanagar-varnika-sarees",
+    "kind": "BRANCH",
+    "title": "Varnika Sarees",
+    "description": "Silk and cotton, with a blouse piece.",
+    "categories": ["silk-sarees", "cotton-sarees"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9284,
+    "lon": 77.5832
+  },
+  {
+    "key": "jayanagar-varnika-silk",
+    "kind": "OFFER",
+    "branchKey": "jayanagar-varnika-sarees",
+    "title": "Green checks with a red border",
+    "descriptionKn": "ರೇಷ್ಮೆ ಸೀರೆ",
+    "attributes": {
+      "fabric": "SILK",
+      "origin": "ILKAL",
+      "occasion": "WEDDING",
+      "colour": "Green"
+    },
+    "categories": ["silk-sarees"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9284,
+    "lon": 77.5832,
+    "priceAmount": 4200
+  },
+  {
+    "key": "jayanagar-varnika-cotton",
+    "kind": "OFFER",
+    "branchKey": "jayanagar-varnika-sarees",
+    "title": "Blue block print",
+    "attributes": {
+      "fabric": "COTTON",
+      "occasion": "DAILY",
+      "colour": "Blue"
+    },
+    "categories": ["cotton-sarees"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9284,
+    "lon": 77.5832,
+    "priceAmount": 850
+  },
+  {
+    "key": "koramangala-sri-sai-shared-room",
+    "kind": "OFFER",
+    "branchKey": "koramangala-sri-sai-pg",
+    "title": "Room on the first floor",
+    "attributes": {
+      "stay_for": "WOMEN",
+      "stay_sharing": "DOUBLE",
+      "stay_food": "true",
+      "rental_deposit": "Two months"
+    },
+    "categories": ["pg-hostels"],
+    "locationType": "STOREFRONT",
+    "lat": 12.9339,
+    "lon": 77.6206,
+    "priceAmount": 8500
   }
 ]

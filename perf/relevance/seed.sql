@@ -92,6 +92,14 @@ WITH facts AS (
     document.body ->> 'model' AS model,
     document.body ->> 'identityKey' AS identity_key,
     document.body ->> 'description' AS description,
+    document.body ->> 'descriptionKn' AS description_kn,
+    -- As OfferDocumentSource reads them (07 SD-5): the values in key order, without a rental's terms and, of a stay,
+    -- only its sharing and who can stay.
+    (SELECT string_agg(attribute.value, ' ' ORDER BY attribute.key)
+      FROM jsonb_each_text(document.body -> 'attributes') AS attribute
+      WHERE NOT starts_with(attribute.key, 'rental_')
+        AND (NOT starts_with(attribute.key, 'stay_') OR attribute.key IN ('stay_for', 'stay_sharing'))
+    ) AS attributes_text,
     (document.body ->> 'priceAmount')::numeric(12, 2) AS price_amount,
     document.body ->> 'priceType' AS price_type,
     document.body ->> 'stockStatus' AS stock_status,
@@ -123,8 +131,8 @@ searchable AS (
       SELECT string_agg(term.term, ' ' ORDER BY term.category_id, term.term)
       FROM taxonomy.v_public_category_terms term
       WHERE term.category_id = ANY(placed.category_ids))), '') AS category_text,
-    -- concat_ws, as the writer's: a document with no description gets empty detail text, not a NULL tsv.
-    search.normalize_search_text(concat_ws(' ', description)) AS detail_text,
+    -- concat_ws, as the writer's: a document with none of the three gets empty detail text, not a NULL tsv.
+    search.normalize_search_text(concat_ws(' ', description, description_kn, attributes_text)) AS detail_text,
     -- As the writer's: the public point's cell, or the coverage centre's for a service-area-only document.
     ST_GeoHash(coalesce(public_point::geometry, ST_Centroid(coverage::geometry)), 7) AS geohash7
   FROM placed
