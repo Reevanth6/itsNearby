@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 5 | 7 | 14 |
+| S4 cosmetic | 4 | 8 | 14 |
 
 ## Lifecycle
 
@@ -52,7 +52,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-058 | A message that is no longer true stays on the page: "Saved … as a draft" above "… is published"; "Hidden" after publishing again | S4 | FIXED | ST-060, ST-053 | UX | 2026-12-27, web, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `CatalogPage.add.test.tsx`, `BranchPage.publish.test.tsx` (BUG-058) | |
 | BUG-057 | The questions before archiving, hiding and permanently closing are the browser's bare box: a black frame, no style | S4 | FIXED | ST-053, ST-051 | 02 §1 (design system) | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `e2e/small-parts.spec.ts` (BUG-057) | |
 | BUG-056 | The buttons that choose a product's category read "ChooseFans": the space is lost | S4 | FIXED | ST-060 | UX copy | 2026-12-27, web, both widths, main cd2a28bb on a stack of its own (screen-by-screen review, `Docs/testing/workflows`) | `fix/bug-056-057-058-061-062-083` | web `e2e/small-parts.spec.ts` (BUG-056), `e2e/accessibility.spec.ts` (`splitSentences`) | |
-| BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | NEW | ST-052, ST-115 | PROV-03.1, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | | | |
+| BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | FIXED | ST-052, ST-115 | PROV-03.1, UX-AD-03, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | `fix/bug-045-staff-message` | integration `ClaimMessageTests`; web `ClaimPage.approved.test.tsx`, `Overview.verification.test.tsx` (BUG-045); mobile `claim_message_test.dart` | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -838,15 +838,21 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-050,
 
 ### BUG-045: A message with an approval or an upheld appeal is never shown
 
-Severity: S4        Status: NEW        Story: ST-052, ST-115
+Severity: S4        Status: FIXED        Story: ST-052, ST-115
 
-- **IDs violated:** PROV-03.1, DEC-092 item 1
+- **IDs violated:** PROV-03.1, UX-AD-03, DEC-092 item 1
 - **Role / language / client:** claimant / any / API, web, Android
 - **Steps:** 1. Staff approve a claim, or uphold its appeal, with a note to the claimant. 2. The claimant opens the claim, or downloads their data.
 - **Expected:** The message is shown, or staff can't write one there.
 - **Actual:** `DecisionWrites` stores it in `claims.decision_note` or `claim_appeals.decision_note`; the claim's read gives a note only for
   REJECTED and INFO_REQUESTED (`ClaimService.ReadAsync`), and the data file takes the page's read. `PersonalDataCoverageTests` says of
   `claim_appeals.decision_note` that it is said elsewhere, which isn't so here.
+- **Fix:** the message is shown, as the staff's form promises for every decision ("The claimant sees this note."). It is on the claim's
+  page while its decision stands: with an approval, and after an upheld appeal until the person answers or the next decision. The list of
+  claims says that there is one (`hasMessage`), so the web's overview calls its link "Message from our team" in place of "See your claim",
+  and Android's Today has a button to it: an approved claim had no way there at all. The person's file has every message that is kept, an
+  appeal's own among them, also once the page has gone on to the next step.
+- **Security review** (2026-12-30): `Docs/security/reviews/BUG-045.md`, APPROVE.
 - **Found:** 2026-12-27 (security review of ST-116's design, S-14)
 
 ### BUG-044: The alert for late claim papers reads only its first measure

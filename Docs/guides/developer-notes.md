@@ -2523,7 +2523,11 @@ Remove a story's section once its items are done.
   can't be set below 365 days (checked at start-up): a shorter one needs a migration of `provider.guard_claim_words_mutation`.
 - **An alert over several measures of one worker reads them by `__name__`, never with `or`** (BUG-044): `or` drops a series whose labels match one
   before it. `infra/scripts/alert_rule_cases.py` fires the rule with each measure alone, in `observability-check.sh`.
-- **Not covered:** a hold for one claim (runbook, L-07); a message with an approval or an upheld appeal that nobody is shown (BUG-045).
+- **Not covered:** a hold for one claim (runbook, L-07).
+- **Which message a claim shows is `ClaimMessages`' one rule** (BUG-045), for the claim's read and for the list's `hasMessage`. After an
+  upheld appeal and after a reply the claim is IN_REVIEW alike, with a note in `decision_note` alike: only `decision_reason_code` tells them
+  apart. A new decision that leaves a claim IN_REVIEW with a note needs its reason codes there. The person's file has every message that is
+  kept, whatever the page shows.
 
 ### ST-066 what a business sells, for customers (s1 merged in #190; s2 on `st-066-s2-offer-page`, 2026-12-23)
 

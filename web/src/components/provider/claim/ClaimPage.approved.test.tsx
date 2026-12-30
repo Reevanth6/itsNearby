@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ClaimStatusPage from "@/app/(console)/provider/claims/[claimId]/page";
 import type { Claim, ClaimsOutcome } from "@/lib/claims-api";
@@ -57,6 +57,31 @@ describe("an approved claim", () => {
     expect(screen.queryByText(/Customers can't find it/)).toBeNull();
     expect(business.readBusinessBranches).not.toHaveBeenCalled();
   });
+
+  // BUG-045: staff may write something with any decision (UX-AD-03), and their form says that the
+  // claimant sees it.
+  it.each([
+    ["an approval", aClaim({ status: "APPROVED", decisionNote: "Welcome!\nAdd your hours." })],
+    [
+      "an upheld appeal",
+      aClaim({ status: "IN_REVIEW", decisionNote: "Welcome!\nAdd your hours." }),
+    ],
+  ])("shows our team's message with %s, as plain text", async (_, claim) => {
+    await renderPage(claim);
+    const message = screen.getByRole("region", { name: "Message from our team" });
+    const text = within(message).getByText(/Welcome!/);
+    expect(text.textContent).toBe("Welcome!\nAdd your hours.");
+    expect(text).toHaveClass("provider-note");
+    expect(text).toHaveAttribute("dir", "auto");
+  });
+
+  it.each(["APPROVED", "IN_REVIEW", "SUBMITTED", "APPEALED"])(
+    "%s without a message has no place for one",
+    async (status) => {
+      await renderPage(aClaim({ status }));
+      expect(screen.queryByRole("region", { name: "Message from our team" })).toBeNull();
+    },
+  );
 
   // DEC-059 item 3, BUG-083: a business created here isn't found until a branch is published.
   const aNewBusiness = aClaim({ status: "APPROVED", claimType: "NEW_BUSINESS_VERIFICATION" });

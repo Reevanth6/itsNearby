@@ -93,9 +93,10 @@ public sealed record RequiredEvidenceDto(string Kind, IReadOnlyList<string> AnyO
 
 /// <summary>
 /// API-40.21 ClaimDto, as the claimant sees it: each evidence's type and status, never its file or reference
-/// (design §6), and every status as SUBMITTED once the claim was turned down for suspected fraud (DEC-068). A
-/// rejected claim carries the reviewer's note to the claimant as <c>decisionNote</c> (PROV-03.1,
-/// owner 2026-12-15); a request for information carries it as <c>infoRequested</c>. Staff-only notes never appear.
+/// (design §6), and every status as SUBMITTED once the claim was turned down for suspected fraud (DEC-068). An
+/// approved or a rejected claim, and one whose appeal was upheld, carries the reviewer's note to the claimant as
+/// <c>decisionNote</c> (PROV-03.1, UX-AD-03, BUG-045); a request for information carries it as
+/// <c>infoRequested</c> (<see cref="ClaimMessages"/>). Staff-only notes never appear.
 /// The deadlines and why an appeal is closed come from the rules the server applies (ST-053 §28.4, UX U30, U36):
 /// <c>submitBy</c> while DRAFT (DEC-099: closed after it, its papers and words deleted), <c>respondBy</c> while
 /// INFO_REQUESTED, <c>appealBy</c> while appealable, <c>appealClosedReason</c> (<see cref="AppealClosedReasons"/>)
@@ -132,9 +133,12 @@ public static class AppealClosedReasons
     public const string WindowPassed = "WINDOW_PASSED";
 }
 
-/// <summary>A claim in the claimant's list (API-40.21); <c>Appealable</c> as the claim's read says (UX U61).</summary>
+/// <summary>
+/// A claim in the claimant's list (API-40.21); <c>Appealable</c> as the claim's read says (UX U61), and
+/// <c>HasMessage</c> while that read has a note of our staff's, so that a page can lead to it (BUG-045).
+/// </summary>
 public sealed record ClaimSummaryDto(Guid Id, string Status, string ClaimType, ClaimTargetDto Target,
-    DateTimeOffset CreatedAt, bool Appealable);
+    DateTimeOffset CreatedAt, bool Appealable, bool HasMessage);
 
 /// <summary>
 /// The evidence a submission needs (API-40.20 default, A-02/OD-09 PROVISIONAL, DEC-032): one document and one

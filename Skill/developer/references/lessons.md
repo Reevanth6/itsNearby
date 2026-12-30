@@ -2081,3 +2081,10 @@ developer got wrong, and the check that would have caught it.
 - **A test that expects a request to be let through names the answers that count.** Check: no assertion takes "anything below 500" for a
   pass; a 400 for a badly written body then looks like a door that opened, or like one that said nothing. *(architect hook on ST-085,
   2026-12-30: the access matrix took any 4xx for an answer to the caller's own requests)*
+- **A box whose text we say somebody reads has a test in which that person reads it.** Check: for each text field of a form, name who its
+  hint says will see it and on which page; a test sends the form once for every choice it offers, and reads the page as that person.
+  *(BUG-045, 2026-12-27: the staff's form said "The claimant sees this note." for every decision, and the page showed it for three
+  of the five)*
+- **A written reason for leaving something out is a claim like any other.** Check: for each "left out because…" in a list that a test holds,
+  open the place it points to and see the thing there, or name the test that does. *(BUG-045, 2026-12-27: the coverage of the person's file
+  said of an appeal's message that "the same is said in the claim", and it wasn't)*

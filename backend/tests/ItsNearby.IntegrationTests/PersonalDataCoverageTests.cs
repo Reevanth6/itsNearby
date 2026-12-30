@@ -22,7 +22,7 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
     private const string KeptWithoutThePerson =
         "a report of wrong information: kept without the account, under a key that matches nothing else (DEC-093)";
     private const string NotAPerson = "names a thing, a time or a check of ours, not a person";
-    private const string SaidElsewhere = "the same is said in the claim, or it is the file itself";
+    private const string TheFileItself = "it is the file itself, and whose it is";
 
     private static readonly Dictionary<string, string> InFileOrWhyNot =
         new (string Table, string Columns, string Where)[]
@@ -49,7 +49,7 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
             "created_by description display_name display_name_kn"
             + " legal_name pending_display_name pending_display_name_kn previous_display_name previous_display_name_kn",
             "businesses"),
-        ("provider.claim_appeals", "appellant_user_id reason", "claims"),
+        ("provider.claim_appeals", "appellant_user_id decision_note reason", "claims"),
         ("provider.claim_evidence", "reference_ciphertext", "claims"),
         ("provider.claim_listing_drafts", "description display_name", "claims"),
         ("provider.claim_responses", "note responder_user_id", "claims"),
@@ -104,8 +104,7 @@ public sealed class PersonalDataCoverageTests(PostgresFixture database)
         ("platform.privacy_canary_session", "refresh_token_enc", NotAPerson),
         ("provider.branches", "contact_review_reason contact_review_since", NotAPerson),
         ("support.grievances", "acknowledge_by outcome_note_key_version resolve_by", NotAPerson),
-        ("provider.claim_appeals", "decision_note", SaidElsewhere),
-        ("identity.data_exports", "content_ciphertext user_id", SaidElsewhere),
+        ("identity.data_exports", "content_ciphertext user_id", TheFileItself),
     }.SelectMany(entry => entry.Columns.Split(' ').Select(column => ($"{entry.Table}.{column}", entry.Where)))
         .ToDictionary(entry => entry.Item1, entry => entry.Item2);
 

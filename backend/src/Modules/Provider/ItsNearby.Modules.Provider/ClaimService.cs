@@ -115,17 +115,21 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         var rows = (await connection.QueryAsync<SummaryRow>(new CommandDefinition($"""
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.business_id AS businessId,
                    business.display_name AS businessName, claim.created_at AS createdAt,
-                   {ClaimAppeals.IsAppealableSql} AS appealable
+                   {ClaimAppeals.IsAppealableSql} AS appealable, {ClaimMessages.HasMessageSql} AS hasMessage
             FROM provider.claims claim
             JOIN provider.businesses business ON business.id = claim.business_id
             WHERE claim.claimant_user_id = @caller AND (@before::uuid IS NULL OR claim.id < @before)
             ORDER BY claim.id DESC
             LIMIT @take
-            """, new { caller, before, take = pageSize + 1, appealWindowDays = review.AppealWindowDays },
-            cancellationToken: ct))).ToList();
+            """, new
+        {
+            caller, before, take = pageSize + 1, appealWindowDays = review.AppealWindowDays,
+            upheldReasons = ClaimMessages.UpheldReasons()
+        }, cancellationToken: ct))).ToList();
 
         var items = rows.Take(pageSize).Select(row => new ClaimSummaryDto(row.Id, row.Status, row.ClaimType,
-            new ClaimTargetDto(row.BusinessId, row.BusinessName), Utc(row.CreatedAt), row.Appealable)).ToList();
+            new ClaimTargetDto(row.BusinessId, row.BusinessName), Utc(row.CreatedAt), row.Appealable, row.HasMessage))
+            .ToList();
         var next = rows.Count > pageSize ? items[^1].Id.ToString() : null;
         return Result<Page<ClaimSummaryDto>>.Ok(new Page<ClaimSummaryDto>(items, next));
     }
@@ -223,8 +227,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             SELECT claim.id, claim.status, claim.claim_type AS claimType, claim.relationship,
                    claim.business_id AS businessId, business.display_name AS businessName,
                    claim.decision_reason_code AS decisionReasonCode, claim.created_at AS createdAt,
-                   CASE WHEN claim.status = 'REJECTED' THEN claim.decision_note END AS decisionNote,
-                   CASE WHEN claim.status = 'INFO_REQUESTED' THEN claim.decision_note END AS infoRequested,
+                   {ClaimMessages.DecisionNoteSql} AS decisionNote,
+                   {ClaimMessages.InfoRequestedSql} AS infoRequested,
                    {ClaimAppeals.IsAppealableSql} AS appealable,
                    {ClaimAppeals.AppealBySql} AS appealBy,
                    {ClaimAppeals.AppealClosedSql} AS appealClosedReason,
@@ -256,7 +260,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             """, new
         {
             claimId, caller, appealWindowDays = review.AppealWindowDays, infoRequestDays = review.InfoRequestDays,
-            draftDays = review.DraftDays, openStatuses = ClaimStatuses.Open.ToArray()
+            draftDays = review.DraftDays, openStatuses = ClaimStatuses.Open.ToArray(),
+            upheldReasons = ClaimMessages.UpheldReasons()
         }, transaction, cancellationToken: ct));
         var claim = await reader.ReadSingleOrDefaultAsync<ClaimRow>();
         var history = (await reader.ReadAsync<HistoryRow>())
@@ -284,7 +289,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
         DateTime? RespondBy, bool NeedsShopPhoto);
 
     private sealed record SummaryRow(Guid Id, string Status, string ClaimType, Guid BusinessId, string BusinessName,
-        DateTime CreatedAt, bool Appealable);
+        DateTime CreatedAt, bool Appealable, bool HasMessage);
 
     private sealed record HistoryRow(string Status, DateTime At);
 
