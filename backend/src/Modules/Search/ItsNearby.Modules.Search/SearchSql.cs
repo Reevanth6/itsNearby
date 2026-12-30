@@ -123,13 +123,13 @@ internal static class SearchSql
 
     /// <summary>
     /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
-    /// title scores the word similarity of the keyword it resembles least, once each keyword (Postgres computes the
-    /// two equal <c>min</c>s as one aggregate; <c>&lt;%</c> is that similarity at the threshold). On 5 lakh documents
-    /// each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its
+    /// title scores the word similarity of the keyword it resembles least (<c>&lt;%</c> is that similarity at the
+    /// threshold), and nothing when a keyword is only inside a longer word (<see cref="InsideAWord"/>). On 5 lakh
+    /// documents each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its
     /// scale times 1): a text match, when any scores at least what a similar title, a category or a browse can
     /// (DEC-024), and a document in a category that scores at least what any similar title can (DEC-025).
     /// </summary>
-    private const string Relevance = $$"""
+    private static readonly string Relevance = $$"""
         CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
         CROSS JOIN LATERAL (SELECT
             CASE WHEN least(@titleScore, @textScore) >= greatest(@similarScale,
@@ -139,10 +139,15 @@ internal static class SearchSql
                  ELSE greatest({{TextScore}},
                    CASE WHEN cardinality(@typedKeywords::text[]) = 0
                           OR d.category_ids && @outscoringCategoryIds::uuid[] THEN 0
-                        ELSE coalesce((SELECT CASE WHEN min(word_similarity(typed.keyword, d.trigram_text))
+                        ELSE coalesce((SELECT CASE WHEN least_similar.similarity
                                                          >= current_setting('pg_trgm.word_similarity_threshold')::float8
-                                                   THEN min(word_similarity(typed.keyword, d.trigram_text)) END
-                                       FROM unnest(@typedKeywords::text[]) AS typed(keyword)), 0) * @similarScale END,
+                                                   THEN least_similar.similarity END
+                                       FROM (SELECT min(CASE WHEN {{InsideAWord("typed.keyword", "typed.word_start")}}
+                                                             THEN 0
+                                                             ELSE word_similarity(typed.keyword, d.trigram_text) END)
+                                               AS similarity
+                                             FROM unnest(@typedKeywords::text[], @typedWordStarts::text[])
+                                               AS typed(keyword, word_start)) AS least_similar), 0) * @similarScale END,
                    coalesce((SELECT max(category.confidence)
                              FROM unnest(@categoryIds::uuid[], @categoryConfidences::float8[])
                                AS category(id, confidence)
@@ -165,7 +170,7 @@ internal static class SearchSql
     /// matches in the ring's cells; a wider ring's with those in the city: when that makes search p95 pass 400 ms,
     /// start the OpenSearch shadow (ADR-05).
     /// </summary>
-    internal const string MatchProbeSql = $"""
+    internal static readonly string MatchProbeSql = $"""
         WITH matched AS MATERIALIZED (
           SELECT d.doc_kind, reach.storefront_meters,
             CASE WHEN reach.covers_origin THEN 0 ELSE reach.storefront_meters END AS reach_meters
@@ -196,7 +201,7 @@ internal static class SearchSql
           d.quality_score::float8 AS qualityScore
         """;
 
-    internal const string CandidatesSql = $"""
+    internal static readonly string CandidatesSql = $"""
         SELECT {CandidateColumns}, storefront.distance_km AS distanceKm, reach.covers_origin AS coversOrigin,
           relevance.score AS matchScore, relevance.matches_title AS matchesTitle
         FROM search.search_documents d {Relevance} {Reach}
@@ -282,13 +287,34 @@ internal static class SearchSql
     /// The SQL with <see cref="SimilarTitle"/> written out: a title resembling every typed keyword, one indexable
     /// condition each, so the trigram index finds only those titles (07 SD-5). Resembling the whole query let
     /// "ac repair" match every "... repair" title (word similarity 0.7): 2,777 of 40,000 documents to score, and a
-    /// probe over its 200 ms budget.
+    /// probe over its 200 ms budget. A keyword only inside a longer word doesn't count (<see cref="InsideAWord"/>).
     /// </summary>
     internal static string WithSimilarTitle(string sql, SearchPlan plan) =>
         sql.Replace(SimilarTitle, plan.TypedKeywords.Count == 0
             ? "false"
             : "(" + string.Join(" AND ", plan.TypedKeywords.Select((_, position) =>
-                $"@{TypedKeywordParameter}{position} <% d.trigram_text")) + ")", StringComparison.Ordinal);
+                $"@{TypedKeywordParameter}{position} <% d.trigram_text AND NOT "
+                    + InsideAWord($"@{TypedKeywordParameter}{position}", $"@{WordStartParameter}{position}"))) + ")",
+                StringComparison.Ordinal);
+
+    /// <summary>The parameter of each typed keyword's <see cref="WordStart"/>, followed by its position.</summary>
+    internal const string WordStartParameter = "typedWordStart";
+
+    /// <summary>
+    /// BUG-085: the title has the keyword as it was typed, but at the start of no word, so it is a part of another
+    /// word and no misspelling: "cement" resembles "replacement" by 0.71, over the 0.6 a typo needs, and three such
+    /// offers nearby ended the search before the ring with the cement in it.
+    /// </summary>
+    private static string InsideAWord(string keyword, string wordStart) =>
+        $"(strpos(d.trigram_text, {keyword}) > 0 AND d.trigram_text !~ {wordStart})";
+
+    /// <summary>
+    /// The pattern of a word that starts with this keyword. A keyword with a digit may be a part of a model number
+    /// ("1200" of "hs1200"), which is worth finding: its pattern is empty and matches every title. The others are
+    /// letters and marks only (<see cref="QueryText.Normalize"/>), so nothing in them needs escaping.
+    /// </summary>
+    internal static string WordStart(string typedKeyword) =>
+        typedKeyword.All(QueryText.IsWordCharacter) && !typedKeyword.Any(char.IsDigit) ? @"\m" + typedKeyword : "";
 
     /// <summary>
     /// The <c>@overrideCheckDates</c> of the open-now filter: yesterday and today in Asia/Kolkata, as a

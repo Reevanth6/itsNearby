@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 5 | 1 | 21 |
+| S4 cosmetic | 4 | 2 | 21 |
 
 ## Lifecycle
 
@@ -42,7 +42,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
-| BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
+| BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers, and near three of them no cement at all | S4 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | `fix/bug-085-cement` | `IntegrationTests/WordInsideAWordSearchTests`, `UnitTests/WordStartTests`; corpus eh-087, eh-088 | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
@@ -199,15 +199,21 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-054
 
 ### BUG-085: "cement" also lists "replacement" offers
 
-Severity: S4        Status: NEW        Story: ST-032
+Severity: S4        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos)
 - **Role / language / location:** guest / en / Bengaluru, API with the relevance seed
 - **Steps:** 1. Search "cement" or "cement dealer".
 - **Expected:** Cement, and the shops that sell it.
 - **Actual:** These come, and with them "Tap or washer replacement" and the laptop replacements.
-- **For the fix:** worked out, not measured: five of the seven three-letter pieces of "cement" are in "replacement", so its likeness is 0.71, over the
-  0.6 that `<%` in `SearchSql.cs` asks for. It doesn't come from BUG-007's fix: the word is typed right, and no second look is made.
+  Worse, found while fixing it: a search ends at the first ring with three offers, so with three replacements nearby the cement 8 km away
+  isn't listed at all.
+- **Cause:** five of the seven three-letter pieces of "cement" are in "replacement", so its likeness is 0.71, over the 0.6 that `<%` in
+  `SearchSql.cs` asks for. It doesn't come from BUG-007's fix: the word is typed right, and no second look is made.
+- **Fix:** a title that has the typed word only inside a longer one, at the start of no word, doesn't resemble it. Misspelt words, the
+  beginning of a word ("photo" for "photographer") and a part of a model number ("1200" for "HS1200") are found as before.
+- **What it costs:** "lock" no longer finds "padlock" by its title alone, nor "brush" "toothbrush" or "bike" "motorbike". Their categories'
+  names and aliases find them; where one doesn't, it needs an alias.
 - **Found:** 2026-12-30, while verifying BUG-007
 
 ### BUG-084: An everyday item with one more word finds nothing
