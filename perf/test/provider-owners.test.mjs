@@ -37,6 +37,7 @@ describe("the shop owners", () => {
   });
 
   it("are enough for every profile a run measures or warms up with", () => {
+    // steady-40 stands for every steady rate: all of them have the same limit of virtual users.
     for (const profile of ["warmup", "plans", "smoke", "baseline", "steady-40"])
       assert.equal(ownersFor(maxVusOf(profile)), maxVusOf(profile), profile);
   });
