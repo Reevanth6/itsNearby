@@ -2090,3 +2090,6 @@ developer got wrong, and the check that would have caught it.
   ST-060 slice 7, 2026-12-30: 100 owners in the SQL, and nothing that stopped a profile of 101 users but an unclear 404)*
 - **A callback handed to `map` by name takes the element only.** Check: a function with a second parameter is called in an arrow that names
   what it passes. *(architect hook on ST-060 slice 7, 2026-12-30: `tokens.map(offerOf)` made the array's index an owner's number unsaid)*
+- **A part whose behaviour is in a style sheet brings that sheet to every page that draws it.** Check: when a style hides or folds something,
+  list who renders the component (`grep "<Name"`), and see each of them load the sheet and stand in the scope its rules name.
+  *(BUG-088, 2026-12-30: the shop page's week was folded by `profile.css`; the owner's preview drew it without, and its button did nothing)*
