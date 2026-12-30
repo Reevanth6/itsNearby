@@ -242,6 +242,8 @@ internal static class SearchSql
     /// that isn't for sale ("free delivery"), nor a shop's name. The whole <c>tsv</c> is matched too, as only that has
     /// an index. At most <see cref="OffersLookedAtPerWord"/> offers of a word are looked at: one in half of the
     /// descriptions and in no title took 176 ms on 40,000 documents without that bound.
+    /// Which ones is Postgres's choice, so a word in thousands of descriptions and a few titles may be missed: accepted,
+    /// as the answer is then empty, as before. Weight A is the title, brand and model (<see cref="SearchDocumentWriter"/>).
     /// </summary>
     internal const string OfferedWordsSql = $$"""
         SELECT asked.word
