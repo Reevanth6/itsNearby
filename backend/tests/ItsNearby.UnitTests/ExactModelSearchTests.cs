@@ -163,10 +163,42 @@ public sealed class ExactModelSearchTests : IDisposable
         Assert.Equal(0, metrics.Sum(SearchMetrics.ExactModels));
     }
 
-    private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null)
+    [Theory]
+    [InlineData(true)]  // both looks look the model up
+    [InlineData(false)] // only the first does
+    public async Task A_search_that_looks_again_is_counted_once_by_the_model_typed(bool isModelInSecondLook)
     {
+        // DEC-110: nothing found for the typed words, and a shop for the other ones.
+        store.SecondLookDocuments["havells hs1200"] = [Branch(distanceKm: 3)];
+        var other = isModelInSecondLook ? Plan : Plan with { ModelPrefixes = [] };
+
+        var ring = await FindAsync(Plan with { ModelPrefixes = ["a|1|%", "b|2|%"] }, secondPlan: other);
+
+        Assert.Single(ring.Candidates);
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels));
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels,
+            (SearchMetrics.OutcomeTag, SearchMetrics.Miss), (SearchMetrics.KeysTag, "2")));
+    }
+
+    [Fact]
+    public async Task A_model_only_the_second_look_could_look_up_is_counted_by_what_it_found()
+    {
+        // "havels hs1200": without its brand there is no key to look up.
+        store.ExactModelDocuments = [ModelAt(4)];
+
+        var ring = await FindAsync(Plan with { ModelPrefixes = [] }, secondPlan: Plan);
+
+        Assert.Equal(1, ring.ExactModelCount);
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels));
+        Assert.Equal(1, metrics.Sum(SearchMetrics.ExactModels,
+            (SearchMetrics.OutcomeTag, SearchMetrics.Hit), (SearchMetrics.KeysTag, "1")));
+    }
+
+    private async Task<SearchRing> FindAsync(SearchPlan plan, int? fixedRadiusKm = null, SearchPlan? secondPlan = null)
+    {
+        var secondLooks = secondPlan is null ? NoSecondLook : [new SearchLook(Words: null, secondPlan)];
         var ring = await new CandidateFinder(store, store.Options, new SearchMetrics(metrics.Factory), logger)
-            .FindAsync(plan, fixedRadiusKm, NoSecondLook, CancellationToken.None);
+            .FindAsync(plan, fixedRadiusKm, secondLooks, CancellationToken.None);
         Assert.NotNull(ring);
         return ring;
     }
