@@ -10,6 +10,7 @@ import {
   BUSINESS_COPY,
   DIMENSION_LABELS,
   FRAME_COPY,
+  LOCATION_LABELS,
   REASON_LABELS,
   STATUS_LABELS,
   labelOf,
@@ -225,8 +226,8 @@ function Branch({
     <>
       <p>
         <strong>{branch.name}</strong>
-        {branch.localityName !== null && `, ${branch.localityName}`}:{" "}
-        {labelOf(STATUS_LABELS, branch.status)}
+        {branch.localityName !== null && `, ${branch.localityName}`} (
+        {labelOf(LOCATION_LABELS, branch.locationType)}): {labelOf(STATUS_LABELS, branch.status)}
         {branch.openFlags.length > 0 &&
           `. To check: ${branch.openFlags.map((flag) => labelOf(FLAG_LABELS, flag)).join("; ")}`}
       </p>

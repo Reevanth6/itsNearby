@@ -210,7 +210,7 @@ The staff console from the outside in: as a visitor, as someone without the role
 ### Step 19
 
 - **Do:** Open "Meena Home Plumbing", take it, choose "Ask for more information", reason "More evidence needed", and write what is needed.
-- **See:** The note to the claimant is now required.
+- **See:** Under Evidence, "Work photo (the claimant said they have no shop)". The note to the claimant is now required.
 - **Address:** `/admin/verification/{id}` · **As:** kavya · **Picture:** `w03-30-decision-ask`
 
 | Desktop, 1280 px wide | Phone width, 412 px |

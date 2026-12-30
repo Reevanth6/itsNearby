@@ -16,13 +16,22 @@ public static class ProviderErrors
     public const string EvidenceRequiredCode = "evidence_required";
     public const string EvidenceNotReadyCode = "evidence_not_ready";
 
-    /// <summary>API-40.20: one document and one storefront photo before a claim is submitted.</summary>
+    /// <summary>API-40.20: one document and one photo (<see cref="EvidenceRules.RequiredFor"/>).</summary>
     public static readonly Error EvidenceRequired = new(EvidenceRequiredCode,
-        "Add a business document and a storefront photo before you submit.", StatusCodes.Status422UnprocessableEntity);
+        "Add each kind of evidence in requiredEvidence before you submit.",
+        StatusCodes.Status422UnprocessableEntity);
 
     /// <summary>The file was not scanned clean yet, was blocked, or isn't claim evidence of the right kind.</summary>
     public static readonly Error EvidenceNotReady = new(EvidenceNotReadyCode,
         "That file can't be used yet: wait for its check to finish, or upload another.",
+        StatusCodes.Status422UnprocessableEntity);
+
+    /// <summary>
+    /// ST-120 (DEC-108): a photo of tools can't stand in for a shop on record. The claim changed since it was read, as
+    /// its <c>requiredEvidence</c> named no such photo, so it is a 422: the web and the app read the claim again.
+    /// </summary>
+    public static readonly Error WorkPhotoNotTaken = new(ErrorCodes.InvalidStateTransition,
+        "A WORK_PHOTO is for a business without a shop: add a STOREFRONT_PHOTO.",
         StatusCodes.Status422UnprocessableEntity);
 
     public const string AppealNotAllowedCode = "appeal_not_allowed";

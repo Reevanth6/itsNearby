@@ -41,3 +41,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A review's "before launch" is a story or a bug the same day.** Check: at each sync, grep the reviews and developer notes for "before
   launch" and "still to build", and name the story or bug of each. *(BUG-065, 2026-12-28: a clean-up that security asked for on
   2026-12-17 stood in the developer notes only)*
+- **A script that waits for a line reads this run's log only.** Check: delete the log, or read its start time, before the wait begins.
+  *(walkthrough of ST-120, 2026-12-29: the Android journeys started 10 minutes early on the line of an earlier run, and the report
+  they sent stopped journey 09)*

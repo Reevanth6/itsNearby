@@ -112,7 +112,7 @@ describe("VerificationCasePage", () => {
     api.readCase.mockResolvedValue({
       status: "done",
       value: aCase((found) => {
-        found.riskSignals = ["NEW_ACCOUNT"];
+        found.riskSignals = ["NEW_ACCOUNT", "SHOP_WITHOUT_PHOTO"];
         found.business.isClaimantsDraft = true;
         found.claim.note = null;
         found.claimant.otherClaims = [
@@ -163,6 +163,9 @@ describe("VerificationCasePage", () => {
       screen.getByRole("heading", { level: 1, name: "Sri Lakshmi Stores" }),
     ).toBeInTheDocument();
     expect(screen.getByText("New account")).toBeInTheDocument();
+    expect(
+      screen.getByText("Customers can visit this business, but no photo of its front was sent"),
+    ).toBeInTheDocument();
     expect(screen.getByText(/the claimant's own draft/)).toBeInTheDocument();
     expect(screen.getByText(/1 other claim/)).toBeInTheDocument();
     expect(

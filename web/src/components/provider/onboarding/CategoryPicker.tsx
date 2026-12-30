@@ -6,6 +6,7 @@ import { MAX_CATEGORY_QUERY_LENGTH } from "@/lib/api";
 import { tp } from "@/lib/copy-provider";
 import { useProviderLocale } from "../ProviderLocale";
 import { useCategories } from "../use-categories";
+import { ClosedCategories, WhoCanJoin } from "./ClosedCategories";
 
 // The business's categories (ST-053 slice f; design §27.2 step 2, §28.3 U46; PROV-07, API-20.6):
 // a search within the published categories, the main one as a radio and up to 5 more as
@@ -138,22 +139,14 @@ export function CategoryPicker({ primary, more, error, onPrimary, onMore }: Prop
       </ul>
       {/* Always here, so that a screen reader hears what a search put in it. */}
       <div role="status">
-        {closed.length > 0 && (
-          <>
-            <ul>
-              {closed.map((category) => (
-                <li key={category.id}>
-                  {category.name}: {tp(locale, "wp.category.closed")}
-                </li>
-              ))}
-            </ul>
-            <p>{tp(locale, "wp.category.closedNote")}</p>
-          </>
-        )}
+        {closed.length > 0 && <ClosedCategories locale={locale} found={closed} />}
       </div>
       {found === null && <div aria-busy="true" className="provider-skeleton" />}
       {found?.status === "found" && found.value.length === 0 && (
-        <p>{tp(locale, "wp.onb.basics.noCategory")}</p>
+        <>
+          <p>{tp(locale, "wp.onb.basics.noCategory")}</p>
+          <WhoCanJoin locale={locale} />
+        </>
       )}
       {found !== null && found.status !== "found" && (
         <div role="alert">

@@ -81,6 +81,8 @@ flutter test tool/walkthrough/customer_walk_test.dart tool/walkthrough/provider_
 cd ../web && node ../Docs/testing/workflows/tools/android-pictures.mjs
 ```
 
+Not before the web's 10: two owners have no claim yet, and the report the customer sends stops journey 09.
+
 A picture must show the app as it is: the run loads only the fonts the app brings, and changes nothing the API
 answers. If a fault stops the run, correct it with a `--dart-define` that is named beside the pictures, and take it
 out with the fix.

@@ -73,6 +73,7 @@ void main() {
       'TRADE_LICENSE',
       'UDYAM_REGISTRATION',
       'STOREFRONT_PHOTO',
+      'WORK_PHOTO',
     ]);
     expectEachOwnLine(evidenceStatusText, const [
       'SUBMITTED',

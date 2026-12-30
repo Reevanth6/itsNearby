@@ -1150,12 +1150,26 @@ scan, 2026-12-26)
 
 Remove a story's section once its items are done.
 
+### ST-120 a photo from someone who has no shop (2026-12-29; design `Docs/design/ST-120-work-photo.md`, DEC-108)
+
+- **Which photo a claim takes is the API's answer:** `requiredEvidence` names `WORK_PHOTO` only while `EvidenceRules.NeedsShopPhotoSql` is
+  false: no shop on record, and not a verified business. The web and the app offer what it names; keep it so, and give a client no rule of
+  its own. The answer is worked out at each read, so whoever still has an old claim reads it too: say nothing of the business in it that
+  they shouldn't learn.
+- **A shop can be added after the claim was sent:** a draft's creator may add branches while staff decide, and staff may link the claim to a
+  listing with a shop. The submission's check can't see that. The case says it by the signal `SHOP_WITHOUT_PHOTO`, which is no bar. After
+  the approval nothing asks for a photo of a first shop (DEC-108 item 5).
+- **Another kind of evidence** needs: the check on `provider.claim_evidence.evidence_type` (a migration), `EvidenceTypes` and
+  `EvidenceRules`, the console's `EVIDENCE_TYPE_LABELS`, the web's `evidence-upload.ts` with its words in `copy-claims.ts`, and the
+  app's `evidence_chain.dart` and `claim_text.dart`. Only a storefront photo keeps its location: say so for the new kind as well, and
+  read the privacy text beside the upload again.
+
 ### BUG-051 the page for businesses (2026-12-29; design `Docs/design/BUG-051-for-business.md`)
 
 - **Its sentences are promises, and other work can make them untrue.** `web/src/lib/copy-business.ts` says that a listing is free
   for up to 5 branches, that no payment changes the order of results, that nobody takes a commission, that a code comes by
   WhatsApp, which documents a claim needs, how long the check takes, and which kinds of business can't join (DEC-078). A change to
-  any of these changes the page in the same PR. Next: ST-120 (the photo of someone who works from home), and the paid plans of V2.
+  any of these changes the page in the same PR, as ST-120 did with step 3. Next: the paid plans of V2.
 - **"For businesses" is `ForBusinessesLink`,** which leads a guest to the page and a signed-in person to `/provider`. Use it on the
   customer site in place of a link to `/provider`: until the session is known it is a guest's link.
 - **A new customer page with an address of its own** goes into `PATH_WITHOUT_LANGUAGE` (`middleware.ts`), into
@@ -1412,6 +1426,11 @@ Remove a story's section once its items are done.
 - **The tests' font is far wider than Inter.** A test of what fits loads the app's own files (`results_header_test.dart`).
 - **The logo and the icons are made from the web's files** by `Docs/marketing/brand/render-icons.cjs`; run it again when the
   logo changes.
+
+### BUG-081 who can join (`fix/bug-081-who-can-join`, 2026-12-30, DEC-111)
+
+- **A migration that opens or closes a kind of business changes `web/src/lib/closed-kinds.ts` too,** and its words in `copy-closed-kinds.ts`.
+  `closed-kinds.test.ts` fails on any new migration that names `is_closed_to_businesses` until then. The API alone decides what is closed.
 
 ### ST-122 a stolen account opens only for its owner (`st-122-owner-proofs`, 2026-12-29, DEC-109)
 
@@ -2709,6 +2728,9 @@ Remove a story's section once its items are done.
   recorded spans. The start refuses a marker the patterns would change and a `SearchText` holding the marker
   (S-26). The added cost is below a timing's noise: 4.9 µs bare against 4.6 µs watched per 152-character text with
   digits, 1,000,000 calls, Release (a throwaway timing test).
+- **An id goes through the phone mask whole (BUG-077, 2026-12-29),** in one shape only: 8-4-4-4-12 hexadecimal characters with hyphens, as
+  `Guid.ToString()` writes it. An id written without hyphens (`N`), or one that touches another letter or digit, may still be broken: about
+  1 in 30 of random ids holds ten digits that read as a mobile number. So write ids into messages in the usual shape.
 - **Canary answers (S-22, S-23, 2026-12-18).** A profile must name the branch (its `id`) and a search answer must
   hold an object naming it (`branchId`), or the surface errs ("branch not in answer"): a renamed field or a search
   text that no longer finds the branch shows as errors and pages P2, never as clean runs. Suggestions never name a
