@@ -861,7 +861,8 @@ Decision:
    conflicting-claim state is replaced by this line.
 3. Creating a new business is offered in f. Until slice c, its approved claim and the overview say plainly
    "Customers can't find it yet – it has no shop location". Slices b and f stay unshown to providers until the owner
-   shows them (UX §26 U7).
+   shows them (UX §26 U7). *(New words by the owner, 2026-12-30, BUG-079, as many who read it have no shop: "Customers
+   can't find it until you publish your shop's address or the areas you serve.")*
 4. **The full CSP is built in slice f**, with the storage origin in `connect-src` (exactly, never a wildcard), with
    `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `nosniff` (security S-33).
 Rationale / citations: design ST-053 §9 Q1 (order a → b → f → c → d → e); §28.1–§28.3 (architect, security S-30–S-38

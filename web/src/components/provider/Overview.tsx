@@ -122,9 +122,8 @@ export function Overview() {
             <h2 id="verification">{tp(locale, "wp.overview.verification.title")}</h2>
             {verification !== null && <p>{verification}</p>}
             {isShopMissing && (
-              // DEC-059 item 3: until a shop location can be added (slice c), customers can't find
-              // it.
-              <p>{tp(locale, "wp.claim.approvedNoShop")}</p>
+              // DEC-059 item 3: no branch is published, so customers can't find it.
+              <p>{tp(locale, "wp.claim.approvedUnpublished")}</p>
             )}
             {claim !== null && (
               <p>

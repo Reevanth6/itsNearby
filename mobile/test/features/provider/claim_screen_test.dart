@@ -217,7 +217,7 @@ void main() {
 
       expect(find.text('Status: Approved – you\'re verified'), findsOneWidget);
       expect(find.text("We've confirmed you run this business."), findsOneWidget);
-      expect(find.textContaining('no shop location'), findsNothing);
+      expect(find.textContaining("Customers can't find it"), findsNothing);
       expectFullWidthAction(tester, find.widgetWithText(FilledButton, 'Go to Today'));
       final businessReads = app.api.requestsTo(businessesPath).length;
       final claimsReads = app.api.requestsTo(claimsPath).length;
@@ -229,13 +229,18 @@ void main() {
       expect(app.api.requestsTo(claimsPath).length, claimsReads + 1);
     });
 
-    testWidgets('a new business has no shop location yet', (tester) async {
+    testWidgets('a new business says how customers find it (BUG-079)', (tester) async {
       await openClaimScreen(
         tester,
         claim: claimDetailJson(status: 'APPROVED', claimType: 'NEW_BUSINESS_VERIFICATION'),
       );
 
-      expect(find.textContaining('no shop location'), findsOneWidget);
+      expect(
+        find.textContaining(
+          "Customers can't find it until you publish your shop's address or the areas you serve.",
+        ),
+        findsOneWidget,
+      );
     });
   });
 
