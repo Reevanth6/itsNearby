@@ -127,8 +127,12 @@ export function Overview() {
             )}
             {claim !== null && (
               <p>
+                {/* BUG-045: nothing else tells the owner that our team wrote something. */}
                 <Link href={claimPath(claim.id)}>
-                  {tp(locale, "wp.overview.verification.seeClaim")}
+                  {tp(
+                    locale,
+                    claim.hasMessage ? "wp.claim.teamMessage" : "wp.overview.verification.seeClaim",
+                  )}
                 </Link>
               </p>
             )}

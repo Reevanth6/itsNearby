@@ -119,7 +119,10 @@ function AppealClosed({ reason, locale }: { reason: string | null; locale: Local
   }
 }
 
-/** The team's note: plain text with its line breaks, never a link (S-38, U41). */
+/**
+ * The team's note with a request or a decision: plain text with its line breaks, never a link
+ * (S-38, U41). The API says until when each stands (BUG-045).
+ */
 export function TeamNote({ note }: { note: string | null }) {
   const { locale } = useProviderLocale();
   if (note === null || note.trim() === "") return null;
@@ -195,6 +198,7 @@ export function ClaimPanel({ claim, isReading, onActed, onReload }: Props) {
     case "APPEALED":
       return (
         <>
+          <TeamNote note={claim.decisionNote} />
           {files}
           {listingDraft}
           {withdraw}
@@ -228,6 +232,8 @@ function Approved({ claim, locale }: { claim: Claim; locale: Locale }) {
           {tp(locale, "wp.claim.openBusiness")}
         </Link>
       </p>
+      {/* Last: under its heading, our own lines would read as part of the message. */}
+      <TeamNote note={claim.decisionNote} />
     </>
   );
 }

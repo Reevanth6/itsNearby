@@ -25,8 +25,8 @@ What each owner sees after staff decided. Ravi fills in the business: profile, t
 
 ### Step 2
 
-- **Do:** Press "See your claim".
-- **See:** "Status: Approved – you're verified", and the four steps under "What happened".
+- **Do:** Press "Message from our team".
+- **See:** "Status: Approved – you're verified", "Go to your business", the reviewer's message, and the four steps under "What happened".
 - **Address:** `/provider/claims/{id}` · **As:** ravi · **Picture:** `w04-02-claim-approved`
 
 | Desktop, 1280 px wide | Phone width, 412 px |
