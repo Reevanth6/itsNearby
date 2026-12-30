@@ -1684,7 +1684,10 @@ developer got wrong, and the check that would have caught it.
   `RentalRules.PeriodsOf`; again in ST-071 the same day, on four branches that my own measurement held, below where I had
   cut its list with `head`; again in ST-115 the same day, on `error.TargetSite?.` and a new setting whose check had no test;
   again in #281, 2026-12-29, so the self-check now says when the change's files weren't measured, and the gate names the line.
-  A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run)*
+  A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run; again in
+  #300, 2026-12-30: the self-check had said that 21 files weren't measured, and I left it to GitHub's run, which failed after
+  33 minutes on `SearchedFor?.Shown` and on the closing brace of a `try` that opens an `await using` and returns, a trap the
+  developer notes name. Run the measurement when the self-check asks for it; it now names such a `try` too)*
 - **A drawing the owner approved is the specification of the screen.** Check: before writing a page's tests, put its photo beside
   the approved picture and go through it box by box: the words, what is a button, what sits inside what. *(ST-071, 2026-12-26: the
   first build had the words under the card, links for buttons, one column for two and other sentences; found by comparing the

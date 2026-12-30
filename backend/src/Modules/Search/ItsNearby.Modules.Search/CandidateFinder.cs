@@ -50,14 +50,7 @@ internal sealed class CandidateFinder(
     {
         try
         {
-            await using var reader = await TimeLimit.RunAsync("Waiting for a database connection",
-                options.ConnectionWaitMs, limit => store.OpenAsync(plan, limit), ct);
-            return await TimeLimit.RunAsync("Reading the search documents", options.ReadTimeoutMs, async limit =>
-            {
-                var ring = await ReadRingAsync(reader, plan, fixedRadiusKm, limit);
-                if (ring.Candidates.Count > 0 || ring.IsProbeFallback) return ring;
-                return await LookAgainAsync(reader, secondLooks, fixedRadiusKm, limit, ct) ?? ring;
-            }, ct);
+            return await FindWithinLimitsAsync(plan, fixedRadiusKm, secondLooks, ct);
         }
         catch (TimeoutException tooBusy)
         {
@@ -66,6 +59,19 @@ internal sealed class CandidateFinder(
             metrics.RecordRefused();
             return null;
         }
+    }
+
+    private async Task<SearchRing> FindWithinLimitsAsync(SearchPlan plan, int? fixedRadiusKm,
+        IEnumerable<SearchLook> secondLooks, CancellationToken ct)
+    {
+        await using var reader = await TimeLimit.RunAsync("Waiting for a database connection",
+            options.ConnectionWaitMs, limit => store.OpenAsync(plan, limit), ct);
+        return await TimeLimit.RunAsync("Reading the search documents", options.ReadTimeoutMs, async limit =>
+        {
+            var ring = await ReadRingAsync(reader, plan, fixedRadiusKm, limit);
+            if (ring.Candidates.Count > 0 || ring.IsProbeFallback) return ring;
+            return await LookAgainAsync(reader, secondLooks, fixedRadiusKm, limit, ct) ?? ring;
+        }, ct);
     }
 
     /// <summary>

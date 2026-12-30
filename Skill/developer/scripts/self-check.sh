@@ -14,6 +14,8 @@
 #     (SKILL.md, "Working order" step 4);
 #   - for the author to confirm, not a failure: backend files changed after the last test run with coverage, whose untaken
 #     branches CI's gate would find half an hour later (lessons.md, "Every `??`, `?.` and `is null`");
+#   - for the author to confirm, not a failure: an `await using` that opens a `try` block of a changed backend file, whose
+#     closing brace no test can reach when the block returns (developer-notes.md, section 3);
 #   - for the author to confirm, not a failure: a change to the Search module with no new speed record (lessons.md, "A step
 #     that runs for every request");
 #   - for the author to confirm, not a failure: added start-up rules that bound one setting by another, each of
@@ -263,6 +265,17 @@ unmeasured_backend_files() {
   done
 }
 
+# Prints "path:line" for each `await using` that is the first statement of a `try` block in a changed backend file.
+resources_opened_in_try() {
+  changed_files 'backend/src/*.cs' | while IFS= read -r file; do
+    awk -v file="$file" '
+      { text = $0; gsub(/^ +|\r$/, "", text) }
+      previous == "{" && before == "try" && text ~ /^await using/ { print file ":" FNR }
+      text != "" { before = previous; previous = text }
+    ' "$file"
+  done
+}
+
 # "ST-111 is IN_PROGRESS" for a branch st-111-…, unless the row has moved on; nothing on another branch.
 state_of_this_story() {
   local branch story state
@@ -337,6 +350,11 @@ fi
 unmeasured="$(unmeasured_backend_files)"
 if [[ -n "$unmeasured" ]]; then
   echo "self-check: $(wc -l <<<"$unmeasured" | tr -d ' ') backend file(s) changed after the last test run with coverage; run the"     "change's tests with it, then Skill/developer/scripts/uncovered-branches.py (not counted as a failure)." >&2
+fi
+opened_in_try="$(resources_opened_in_try)"
+if [[ -n "$opened_in_try" ]]; then
+  echo "$opened_in_try"
+  echo "self-check: $(wc -l <<<"$opened_in_try" | tr -d ' ') \"await using\" open(s) a try block; if the block returns, no test"     "can reach its closing brace: move the two into a method of their own (not counted as a failure)." >&2
 fi
 if [[ -n "$(changed_files 'backend/src/Modules/Search/*.cs')" && -z "$(changed_files 'perf/history/*.json')" ]]; then
   echo "self-check: the change touches the Search module and has no new record in perf/history; run perf/run.sh with"     "--control for the paths it changes, or say in the PR why none is needed (not counted as a failure)." >&2
