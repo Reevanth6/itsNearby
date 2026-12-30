@@ -8,7 +8,8 @@ import { aClaim, aClaimSummary, anEvidence } from "../src/components/provider/cl
 import { storefront } from "../src/test/profile";
 
 // The small faults of layout found by the screen-by-screen review of 2026-12-27 (BUG-056, BUG-057,
-// BUG-061, BUG-062) and while its fixes were checked (BUG-088), measured on the built site at both widths, as jsdom draws nothing.
+// BUG-061, BUG-062) and while its fixes were checked (BUG-088), measured on the built site at both
+// widths, as jsdom draws nothing.
 
 const PHONE = { width: 320, height: 800 };
 const MIN_GAP_PX = 8;
@@ -300,6 +301,7 @@ test("BUG-088: the preview's week folds as on the shop's page", async ({ context
   const button = preview.getByRole("button", { name: "Show all days" });
 
   if (isMobile) {
+    await expect(button).toBeVisible();
     await expect(monday).toBeHidden();
     await button.click();
   } else {

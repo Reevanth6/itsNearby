@@ -1805,12 +1805,12 @@ main.provider:has(> .provider-steps) {
   line-height: 1.3;
 }
 /* A status line waits empty in the page, so that its words are announced: no room until then. */
+.provider p[role="status"]:empty {
+  margin: 0;
+}
 /* The preview of a shop's page: no wider than a day and its hours are read as one line. */
 .provider .profile {
   max-width: 640px;
-}
-.provider p[role="status"]:empty {
-  margin: 0;
 }
 /* A list of branches or products is a card too. */
 .provider .branch-table {
