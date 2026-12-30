@@ -44,8 +44,16 @@ internal sealed class QueryReader(SearchQueryOptions options, SearchMetrics metr
     /// </summary>
     public IEnumerable<QueryInterpretation> SecondReadingsOf(QueryInterpretation typed, QueryVocabulary vocabulary,
         QueryPlaceChoice? placeChoice) =>
-        typed.SecondLookTexts.Select(text => ReadAgain(typed, text, vocabulary, placeChoice))
-            .Where(again => again.Keywords.Count > 0 && again.Location?.LocalityId == typed.Location?.LocalityId);
+        typed.SecondLookTexts.Select(text => SecondReadingOf(typed, text, vocabulary, placeChoice))
+            .OfType<QueryInterpretation>();
+
+    /// <summary>One of those readings; null when it is another search.</summary>
+    public QueryInterpretation? SecondReadingOf(QueryInterpretation typed, string secondLookText,
+        QueryVocabulary vocabulary, QueryPlaceChoice? placeChoice)
+    {
+        var again = ReadAgain(typed, secondLookText, vocabulary, placeChoice);
+        return again.Keywords.Count > 0 && again.Location?.LocalityId == typed.Location?.LocalityId ? again : null;
+    }
 
     /// <summary>
     /// A second look's words, read by the same rules as the typed ones. The reading still says what was typed.

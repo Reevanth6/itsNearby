@@ -237,6 +237,28 @@ internal static class SearchSql
         LIMIT @maxModelCandidates
         """;
 
+    /// <summary>
+    /// BUG-084: the words that a searchable offer has in its title, brand or model. Not a description's, which say much
+    /// that isn't for sale ("free delivery"), nor a shop's name. The whole <c>tsv</c> is matched too, as only that has
+    /// an index. At most <see cref="OffersLookedAtPerWord"/> offers of a word are looked at: one in half of the
+    /// descriptions and in no title took 176 ms on 40,000 documents without that bound.
+    /// </summary>
+    internal const string OfferedWordsSql = $$"""
+        SELECT asked.word
+        FROM unnest(@words::text[]) AS asked(word)
+        CROSS JOIN LATERAL (SELECT plainto_tsquery('public.itsnearby_simple', asked.word) AS lexeme) AS query
+        WHERE EXISTS (
+          SELECT 1 FROM (
+            SELECT d.tsv FROM search.search_documents AS d
+            WHERE d.is_searchable AND d.tsv @@ query.lexeme
+              AND d.doc_kind = '{{DocKinds.Offer}}' AND (d.valid_until IS NULL OR d.valid_until > @now)
+            LIMIT {{OffersLookedAtPerWord}}) AS offer
+          WHERE ts_filter(offer.tsv, '{a}') @@ query.lexeme)
+        """;
+
+    /// <summary>A word for sale is in the title of one of so many offers that have it anywhere.</summary>
+    private const string OffersLookedAtPerWord = "1000";
+
     /// <summary>The parameter of each model key's condition, followed by its position.</summary>
     internal const string ModelPrefixParameter = "modelPrefix";
 

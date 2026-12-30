@@ -101,10 +101,30 @@ synonyms with what they stand for.
 ### 3.2 Known limits
 
 - One listing that holds the typo itself is an answer, so the correction isn't tried.
-- A query with no word the catalog knows stays empty, unless a correction helps.
+- A query with no word that the catalog knows or an offer is named with stays empty, unless a correction helps.
 - "Shops in Whitefield" still needs "shops" in a document, as nothing else is left to search for.
 
+### 3.3 Words only the listings know (BUG-084)
+
+Shops sell far more than the catalog has words for: "toor dal" and "rose bouquet" are in no category, brand or synonym. Beside one more word
+("toor dal urgent") such a query stayed empty, as no word was known and so none could be left out.
+
+- **When:** the tries above found nothing, the catalog knows none of the words in any spelling, and there are two or more. So a query with a
+  known word costs nothing more and is answered as before.
+- **What:** the offers are asked which of the words are in the title, brand or model of one that is searchable and not expired. The others are
+  left out. Not a word of a description, which says much that isn't for sale ("free delivery"), and not a shop's name.
+- **Never enough on its own:** a word under 3 letters, one with a digit, or a common one ("zubaida 2 kg" doesn't become "kg").
+- **Nothing changes** when no offer has any of the words, or when offers have them all: "toor basmati" are two things, and "toor dal" with none
+  near is the truth. The place, the rental words and the shop word stay, as in every try.
+- **Limits:** the whole city's offers are asked, not those near. If one offer is named "Urgent …", "urgent" stays in the query, which is then
+  empty as before. A misspelling of such a word isn't corrected.
+- Rejected: adding such words to the catalog by hand. The list would never be complete, and each new item would fail until it is added.
+
 ## 4. Cost
+
+**The question to the listings** is one read by the text index, on the same connection and inside the same time limit. It looks at no more
+than 1,000 offers of a word and asks about no more than 8 words. Measured on 5 lakh documents (local, 2026-12-30): 1 ms for words nobody has, 43 ms with
+"repair" among them, and 123 ms for a word in half of the descriptions and no title, which took 1.1 s without the bound.
 
 Only a first page that found nothing pays, with one or two more searches inside the same time limit. In a shop search offers don't count
 towards a ring, so it may look further. The `search` scenario has a shop search ("ಸೀರೆ ಅಂಗಡಿ") and none that looks again; those have a

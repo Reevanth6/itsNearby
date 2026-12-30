@@ -92,6 +92,87 @@ public sealed class SecondLookTests : IDisposable
         Assert.All(again, read => Assert.True(read.AsksForShop));
     }
 
+    [Theory] // BUG-084
+    [InlineData("toor dal urgent", "toor dal urgent")]
+    [InlineData("toor dal 2 kg", "toor dal")] // too short, or a number, to name a thing
+    [InlineData("toor and dal", "toor dal")]
+    [InlineData("toor dal shop", "toor dal")] // the shop word always stays
+    [InlineData("toor dal in whitefield", "toor dal")]
+    [InlineData("toor toor dal", "toor dal")]
+    public void The_listings_are_asked_about_the_words_of_a_query_the_catalog_knows_none_of(string query, string asked)
+    {
+        Assert.Equal(asked, string.Join(' ', Interpret(query).ListedWordsQuestion!.AskedWords));
+    }
+
+    [Theory]
+    [InlineData("fan zubaida")] // the catalog knows what is wanted
+    [InlineData("plumbar zubaida")] // and what is meant
+    [InlineData("toor")] // nothing would be left
+    [InlineData("toor store")]
+    [InlineData("toor near whitfild")] // an offered place's words aren't the thing's
+    [InlineData("and 25")]
+    [InlineData("toora toorb toorc toord toore toorf toorg toorh toori")] // too many to be a thing's name
+    [InlineData("?!")]
+    public void Of_any_other_query_they_are_not_asked(string query)
+    {
+        Assert.Null(Interpret(query).ListedWordsQuestion);
+    }
+
+    [Theory]
+    [InlineData("toor dal urgent", "toor dal", "toor dal")]
+    [InlineData("urgent toor dal in whitefield", "toor dal", "toor dal in whitefield")] // its place stays
+    [InlineData("toor and dal 2 kg shop", "toor dal", "toor dal shop")] // and its shop word
+    [InlineData("toor dal urgent", "", null)] // nothing left to search for
+    [InlineData("toor dal", "toor dal", null)] // sold, but not here: nothing found is the truth
+    public void The_words_no_listing_has_are_left_out(string query, string listed, string? text)
+    {
+        Assert.Equal(text, Interpret(query).ListedWordsQuestion!.TextWith(listed.Split(' ').ToHashSet()));
+    }
+
+    [Fact]
+    public async Task The_listings_words_are_searched_last_over_the_same_connection()
+    {
+        store.OfferedWords.Add("toor");
+        store.SecondLookDocuments["toor"] = [Offer(distanceKm: 30)];
+
+        var ring = await FindAsync("toor urgent store");
+
+        Assert.Equal((50, "toor store"), (ring!.RadiusKm, ring.SecondLook!.Words!.SearchedFor!.Text));
+        Assert.Equal(["toor urgent", "toor"],
+            store.SecondLookPlans.Select(plan => string.Join(' ', plan.TypedKeywords)));
+        Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
+        Assert.Equal((1, 0, 0), SecondLooks());
+    }
+
+    [Theory]
+    [InlineData("toor urgent store", "toor urgent", 0)] // found before they are asked
+    [InlineData("toor urgent", "", 1)] // asked, and no listing has a word of it
+    public async Task The_listings_are_asked_only_when_needed_and_their_no_ends_the_search(string query, string foundBy,
+        int questionCount)
+    {
+        store.SecondLookDocuments[foundBy] = [Branch()];
+
+        var ring = await FindAsync(query);
+
+        Assert.Equal(questionCount == 0, ring!.Candidates.Count > 0);
+        Assert.Equal(questionCount, store.AskedWords.Count);
+        Assert.Equal((1 - questionCount, 0, 0), SecondLooks()); // no look was made, so none is counted
+    }
+
+    [Fact]
+    public async Task A_question_that_runs_out_of_time_answers_that_nothing_was_found()
+    {
+        store.Options = Options(options => (options.ProbeTimeoutMs, options.ReadTimeoutMs) = (1_000, 1_500));
+        store.HoldQuestion = EndlessWork.UntilCancelledAsync;
+
+        var ring = await FindAsync("toor urgent");
+
+        Assert.Empty(ring!.Candidates);
+        Assert.Equal((0, 0, 1), SecondLooks());
+        Assert.Equal(0, metrics.Sum(SearchMetrics.Refused));
+        Assert.Equal((1, 1), (store.OpenedCount, store.DisposedCount));
+    }
+
     [Fact]
     public void A_second_reading_that_fails_is_the_plain_words()
     {
@@ -250,8 +331,15 @@ public sealed class SecondLookTests : IDisposable
         var typed = Interpret(query);
         SearchPlan PlanOf(QueryInterpretation words) =>
             SearchPlanner.PlanOf(words, new SearchQuery { Q = query }, Origin, Prepared, Now);
-        var secondLooks = Reader().SecondReadingsOf(typed, Prepared, placeChoice: null)
-            .Select(words => new SearchLook(words, PlanOf(words)));
+        SearchLook LookFor(QueryInterpretation words) => new(words, PlanOf(words));
+        var secondLooks = new SecondLooks(Reader().SecondReadingsOf(typed, Prepared, placeChoice: null).Select(LookFor))
+        {
+            OfListedWords = typed.ListedWordsQuestion is not { } question
+                ? null
+                : new ListedWordsLook(question.AskedWords, listed => question.TextWith(listed) is { } text
+                    ? LookFor(Reader().SecondReadingOf(typed, text, Prepared, placeChoice: null)!)
+                    : null)
+        };
         return new CandidateFinder(store, store.Options, new SearchMetrics(metrics.Factory), logger)
             .FindAsync(PlanOf(typed), fixedRadiusKm: null, secondLooks, ct);
     }

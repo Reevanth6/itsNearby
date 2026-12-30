@@ -5,7 +5,7 @@ namespace ItsNearby.Modules.Search;
 /// find nothing, at most two tries. The first keeps everything that may be a name: misspelt words are corrected, and
 /// the shop word is left out of what may be a shop's name. The second also leaves out the words the catalog doesn't
 /// know. Whether a document holds a word isn't asked, and a word the catalog knows always stays, so "dog food" never
-/// becomes "food".
+/// becomes "food". Only when the catalog knows none of the words are the listings asked (<see cref="QuestionOf"/>).
 /// </summary>
 internal static class SecondLookWords
 {
@@ -20,8 +20,7 @@ internal static class SecondLookWords
     {
         var catalog = scan.Vocabulary.CatalogWords;
         var words = scan.Tokens.Select(token => token.Text).ToArray();
-        var positions = phrases.SelectMany(phrase => phrase.Words.Indexes())
-            .Where(index => !settledWords.Any(settled => settled.Contains(index))).ToList();
+        var positions = PositionsOf(phrases, settledWords);
         var corrected = new HashSet<int>();
         foreach (var index in positions)
         {
@@ -39,4 +38,33 @@ internal static class SecondLookWords
             texts.Add(string.Join(' ', words.Where((_, index) => !unknown.Contains(index))));
         return texts;
     }
+
+    /// <summary>
+    /// What to ask the listings when the tries above find nothing (BUG-084). Null when the catalog knows one of the
+    /// words, in any spelling: it says what is wanted. Null too when leaving one out would leave
+    /// none, and for a long text.
+    /// </summary>
+    public static ListedWordsQuestion? QuestionOf(QueryScan scan, IReadOnlyList<KeywordPhrase> phrases,
+        IReadOnlyList<TokenSpan> settledWords)
+    {
+        var catalog = scan.Vocabulary.CatalogWords;
+        var words = scan.Tokens.Select(token => token.Text).ToArray();
+        var unknown = PositionsOf(phrases, settledWords)
+            .Where(index => !scan.Vocabulary.ShopWords.Contains(words[index])).ToList();
+        if (unknown.Count < 2
+            || unknown.Any(index => catalog.Knows(words[index]) || catalog.CorrectionOf(words[index]) is not null))
+            return null;
+
+        var asked = unknown.Select(index => words[index])
+            .Where(word => ListedWordsQuestion.MayName(word) && !catalog.IsCommon(word))
+            .Distinct(StringComparer.Ordinal).ToList();
+        return asked.Count is 0 or > ListedWordsQuestion.MaxAskedWords
+            ? null
+            : new ListedWordsQuestion(words, unknown) { AskedWords = asked };
+    }
+
+    /// <summary>The words that may be changed or left out: the settled ones never are.</summary>
+    private static List<int> PositionsOf(IReadOnlyList<KeywordPhrase> phrases, IReadOnlyList<TokenSpan> settledWords) =>
+        phrases.SelectMany(phrase => phrase.Words.Indexes())
+            .Where(index => !settledWords.Any(settled => settled.Contains(index))).ToList();
 }
