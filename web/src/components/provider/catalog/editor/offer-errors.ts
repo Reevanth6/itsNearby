@@ -257,7 +257,8 @@ const BATCH_INPUT = /^batches\[(\d+)\]\.(days|startTime|endTime|ageGroup|level|n
  * The id of the input a field's problem is drawn under, so the summary can focus it by script; null
  * for a field the page draws nothing for. An attribute's input is id'd by its index, never by its
  * key (S-90): the key is the Taxonomy's text, not the page's. A room or a service listed already
- * is one of the same name (ST-114, DEC-112), as its form asks for nothing else.
+ * is one of the same name (ST-114, DEC-112), as its form asks for nothing else. The edit page never
+ * asks for that field: it draws a listed one at the brand (`edit-fields.ts`), the box it has then.
  */
 export function inputIdOf(
   field: string,

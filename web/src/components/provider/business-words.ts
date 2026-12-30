@@ -27,7 +27,11 @@ export const useBusinessWords = (): BusinessWords => useContext(BusinessWordsCon
 
 type Categories = Pick<ProviderBusiness, "primaryCategoryId" | "categoryIds">;
 
-/** The words of this business, null until it is read. An answer for other categories is dropped. */
+/**
+ * The words of this business, the general ones until its categories are read. An answer for other
+ * categories is dropped. A page that reads a category again asks the browser, which keeps the
+ * Taxonomy's answers (`Cache-Control: public`).
+ */
 export function useReadWords(business: Categories | null): BusinessWords {
   const ids =
     business === null ? [] : [...new Set([business.primaryCategoryId, ...business.categoryIds])];

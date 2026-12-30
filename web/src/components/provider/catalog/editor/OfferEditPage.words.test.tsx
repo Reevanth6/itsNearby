@@ -143,19 +143,31 @@ describe("the edit form in the words of its category", () => {
     },
   );
 
-  it("says a taken brand and model in an item for rent's words, at the brand", async () => {
-    await openEdit(saved({ brand: "Honda" }), aRentalCategory());
-    offers.updateOffer.mockResolvedValue({
-      status: "invalid",
-      fields: [{ field: "catalogItemId", code: "conflict" }],
-    });
-    await type("Brand (optional)", "TVS");
-    await press("Save changes");
+  it.each([
+    ["an item for rent", aRentalCategory(), {}, "Another item"],
+    ["a service saved with a brand", aServiceCategory(), {}, "Another service"],
+    [
+      "a room saved with a brand",
+      aPgCategory(),
+      { stay_sharing: "DOUBLE", stay_for: "MEN" },
+      "Another room",
+    ],
+  ])(
+    "says a taken brand and model at the brand of %s",
+    async (_, category, attributes, another) => {
+      await openEdit(saved({ brand: "Honda", attributes }), category);
+      offers.updateOffer.mockResolvedValue({
+        status: "invalid",
+        fields: [{ field: "catalogItemId", code: "conflict" }],
+      });
+      await type("Brand (optional)", "TVS");
+      await press("Save changes");
 
-    expect(screen.getByLabelText("Brand (optional)")).toHaveAccessibleDescription(
-      expect.stringContaining("Another item at this branch already has this brand and model."),
-    );
-  });
+      expect(screen.getByLabelText("Brand (optional)")).toHaveAccessibleDescription(
+        expect.stringContaining(`${another} at this branch already has this brand and model.`),
+      );
+    },
+  );
 
   it("says that a rental's details were confirmed as a rental's", async () => {
     await openEdit(saved(), aRentalCategory());

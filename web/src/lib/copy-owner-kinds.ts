@@ -47,7 +47,7 @@ const englishServices = {
     "This category lists businesses only – services can't be added in it. Choose another category.",
   "wp.offer.category.restricted.service":
     "We don't take services in this category yet. Choose another category.",
-  "wp.offer.nameHint.service": "As customers would search for it, e.g. Kitchen tap repair",
+  "wp.offer.nameHint.service": "As customers would search for it, e.g. Kitchen tap repair.",
   "wp.offer.attrs.identity.service": "What makes it this service",
   "wp.offer.attrs.identityHint.service": "The name and these details decide which service it is.",
   "wp.offer.sku.service": NOTES.sku,
@@ -115,7 +115,7 @@ const englishRentals = {
     "category.",
   "wp.offer.category.restricted.rental":
     "We don't take items for rent in this category yet. Choose another category.",
-  "wp.offer.nameHint.rental": "As customers would search for it, e.g. Honda Activa 6G scooter",
+  "wp.offer.nameHint.rental": "As customers would search for it, e.g. Honda Activa 6G scooter.",
   "wp.offer.attrs.identity.rental": "Brand and model",
   "wp.offer.attrs.identityHint.rental":
     "If you give both, list each model once, not every one you have.",

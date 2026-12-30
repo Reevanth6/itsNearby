@@ -36,7 +36,7 @@ What the people on the other side of a staff decision see; the owner's answer to
 
 ### Step 3
 
-- **Do:** Press "Products and services".
+- **Do:** Press "Items for rent".
 - **See:** The list, without its buttons.
 - **Address:** `/provider/b/{id}/branches/{id}/catalog` · **As:** imran · **Picture:** `w09-03-suspended-catalog`
 - **Known problems:** [UX-42](ux-review.md#ux-42)
