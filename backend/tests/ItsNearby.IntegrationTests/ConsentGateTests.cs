@@ -167,8 +167,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
     {
         // 03 §4.15: admin endpoints are for staff (DEC-020 part 5: moderators and platform admins until ST-081).
         await using var host = new AuthTestHost(database);
-        var admin = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal))
+        var admin = ApiEndpoints.Of(host).Where(ApiEndpoints.IsForStaff)
             .Where(endpoint => !WithoutFactor.Contains(endpoint.RoutePattern.RawText!))
             .ToList();
 
@@ -176,7 +175,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         foreach (var endpoint in admin)
         {
             var requirements = (await EffectivePolicyAsync(host, endpoint)).Requirements;
-            Assert.False(IsPublic(endpoint), Describe(endpoint));
+            Assert.False(ApiEndpoints.IsPublic(endpoint), ApiEndpoints.Describe(endpoint));
             Assert.Contains(requirements, requirement => requirement is LiveSessionRequirement);
             Assert.Contains(requirements, requirement => requirement is RequiredConsentsRequirement);
             Assert.Equal(RolesFor(endpoint), Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
@@ -191,10 +190,7 @@ public sealed class ConsentGateTests(PostgresFixture database)
         // ST-091 §4: enrolling and verifying can't need a verified factor; nothing else under /v1/admin may skip it.
         await using var host = new AuthTestHost(database);
         var withoutFactor = new List<string>();
-        foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints
-                     .OfType<RouteEndpoint>()
-                     .Where(endpoint =>
-                         endpoint.RoutePattern.RawText!.StartsWith("/v1/admin/", StringComparison.Ordinal)))
+        foreach (var endpoint in ApiEndpoints.Of(host).Where(ApiEndpoints.IsForStaff))
         {
             var requirements = (await EffectivePolicyAsync(host, endpoint)).Requirements;
             Assert.Equal(RolesFor(endpoint), Assert.Single(requirements.OfType<StaffRoleRequirement>()).Roles);
@@ -244,15 +240,15 @@ public sealed class ConsentGateTests(PostgresFixture database)
     {
         // Changing either list is a security decision: update DEC-006 or 03 §4 first, then this test.
         await using var host = new AuthTestHost(database);
-        var endpoints = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .ToList();
-        var guests = endpoints.Where(IsPublic).Select(Describe).Order().ToList();
+        var endpoints = ApiEndpoints.Of(host);
+        var guests = endpoints.Where(ApiEndpoints.IsPublic).Select(ApiEndpoints.Describe).Order().ToList();
 
         var notGated = new List<string>();
-        foreach (var endpoint in endpoints.Where(endpoint => !IsPublic(endpoint)))
+        foreach (var endpoint in endpoints.Where(endpoint => !ApiEndpoints.IsPublic(endpoint)))
         {
             var policy = await EffectivePolicyAsync(host, endpoint);
-            if (!policy.Requirements.OfType<RequiredConsentsRequirement>().Any()) notGated.Add(Describe(endpoint));
+            if (!policy.Requirements.OfType<RequiredConsentsRequirement>().Any())
+                notGated.Add(ApiEndpoints.Describe(endpoint));
         }
 
         Assert.Equal(
@@ -307,9 +303,6 @@ public sealed class ConsentGateTests(PostgresFixture database)
         return (context.Response.StatusCode, problem.GetProperty("code").GetString());
     }
 
-    private static bool IsPublic(RouteEndpoint endpoint) =>
-        endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
-
     /// <summary>
     /// The policy the authorization middleware applies. CombineAsync applies the fallback itself when the endpoint
     /// has no authorization metadata, as the middleware does. The middleware's IAuthorizationRequirementData step is
@@ -321,13 +314,8 @@ public sealed class ConsentGateTests(PostgresFixture database)
         var policy = await AuthorizationPolicy.CombineAsync(provider,
             endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             endpoint.Metadata.GetOrderedMetadata<AuthorizationPolicy>());
-        return policy ?? throw new InvalidOperationException($"{Describe(endpoint)} has no authorization policy.");
-    }
-
-    private static string Describe(RouteEndpoint endpoint)
-    {
-        var methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods;
-        return $"{(methods is null ? "*" : string.Join(",", methods))} {endpoint.RoutePattern.RawText}";
+        return policy ?? throw new InvalidOperationException(
+            $"{ApiEndpoints.Describe(endpoint)} has no authorization policy.");
     }
 
     private static IAuthorizationPolicyProvider PolicyProvider(AuthTestHost host) =>

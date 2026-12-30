@@ -44,7 +44,7 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 | 11 | ST-083 Seed listings for the pilot area | no | An empty search gives a new visitor no reason to return |
 | 12 | ST-092 Safer scripts on customer pages | no | B6; the owner accepted the risk only until launch (DEC-059) |
 | 13 | ST-087 Play Store release setup | if on Android | The app's permanent ID. Start early if the 14-day test applies |
-| 14 | ST-085 Full regression, privacy crawl, access checks | part | A1, A2, B2, B3; last, on staging |
+| 14 | ST-085 Full regression (its privacy crawl and access checks are done, 2026-12-30) | part | A1, A2, B1; last, on staging |
 
 ST-054 (Android provider mode) has every planned part merged and is `IN_TEST` since 2026-12-28. The stories there wait for
 the tester, and A1 needs them verified.

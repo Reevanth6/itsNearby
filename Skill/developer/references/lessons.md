@@ -2078,3 +2078,6 @@ developer got wrong, and the check that would have caught it.
   second one's comment names the first and the bug. *(architect hook on BUG-083, 2026-12-30: a second provider with the first one's body)*
 - **A browser test states the rule, not the number it measured.** Check: no `toBe(<pixels>)` for a size; "at least 48", "beside", "under"
   instead. *(architect hook on BUG-062, 2026-12-30: a label's height was compared with exactly 48)*
+- **A test that expects a request to be let through names the answers that count.** Check: no assertion takes "anything below 500" for a
+  pass; a 400 for a badly written body then looks like a door that opened, or like one that said nothing. *(architect hook on ST-085,
+  2026-12-30: the access matrix took any 4xx for an answer to the caller's own requests)*
