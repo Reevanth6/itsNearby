@@ -334,9 +334,8 @@ Every list of the staff console, then five pieces of work: a grievance, a new bu
 ### Step 31
 
 - **Do:** Open it.
-- **See:** What customers see, what people said, where it stands, and the decision.
+- **See:** What customers see, with the item's price and when the shop confirmed it; what people said, where it stands, and the decision.
 - **Address:** `/admin/reports/{id}` · **As:** arjun · **Picture:** `w08-51-report-case`
-- **Known problems:** [UX-49](ux-review.md#ux-49), [BUG-055](../../delivery/bugs.md)
 
 | Desktop, 1280 px wide | Phone width, 412 px |
 |---|---|
