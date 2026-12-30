@@ -21,7 +21,7 @@
 -- Every value comes from a hash of the shop's or the document's number: the same file always writes the same rows.
 -- PerfSeedTests loads it and checks the identity keys against ItemIdentity.KeyOf.
 --
--- shape-version: 1
+-- shape-version: 2
 
 -- As search-documents.sql: the check below must see what a load that held the lock before it has committed.
 BEGIN ISOLATION LEVEL READ COMMITTED;
@@ -219,7 +219,8 @@ INSERT INTO search.search_documents (
   management_status, operational_status, quality_score, is_searchable, source_version)
 SELECT offer.id, 'OFFER', offer.branch_id, offer.business_id, item.id, ARRAY[item.category_id], 'BLR',
   listed.location_type, listed.public_point, listed.coverage, ST_Area(listed.coverage) / 1e6, left(listed.geohash7, 6),
-  listed.geohash7, item.canonical_name, item.canonical_name_kn, item.brand, item.model, item.identity_key,
+  listed.geohash7, item.canonical_name, item.canonical_name_kn, item.brand, item.model,
+  CASE WHEN item.brand IS NOT NULL AND item.model IS NOT NULL THEN item.identity_key END,
   setweight(to_tsvector('public.itsnearby_simple', searchable.title_text), 'A')
     || setweight(to_tsvector('public.itsnearby_simple', listed.category_text), 'B'),
   searchable.title_text, offer.price_type, offer.price_amount, offer.price_max_amount, offer.price_unit,
