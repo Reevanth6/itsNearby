@@ -131,7 +131,7 @@ describe("the card's words", () => {
 });
 
 describe("the URL's filters (E-UX10, S-78, S-81)", () => {
-  const choices = { categoryIds: ["category-1"], isManaged: true };
+  const choices = { categoryIds: ["category-1"], isManaged: true, hasStock: true };
 
   it("takes each filter the page offers", () => {
     const params = new URLSearchParams(
@@ -162,6 +162,19 @@ describe("the URL's filters (E-UX10, S-78, S-81)", () => {
 
     expect(filterChoicesOf("freshness", unmanaged)).toEqual([]);
     expect(filterOf(new URLSearchParams("needs=STALE_PRICE"), unmanaged).freshness).toBeNull();
+  });
+
+  it("offers no stock filter where nothing listed has stock, and drops one in the URL (BUG-087)", () => {
+    const stockless = { ...choices, hasStock: false };
+
+    expect(filterChoicesOf("stockStatus", stockless)).toEqual([]);
+    expect(filterChoicesOf("freshness", stockless)).toEqual(["STALE_PRICE", "STALE_DETAILS"]);
+    expect(filterOf(new URLSearchParams("needs=STALE_STOCK&stock=LOW_STOCK"), stockless)).toEqual({
+      status: null,
+      freshness: null,
+      categoryId: null,
+      stockStatus: null,
+    });
   });
 
   it("writes the filters in a fixed order, never the search", () => {

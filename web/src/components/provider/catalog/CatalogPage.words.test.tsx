@@ -152,6 +152,24 @@ describe("the list in the words of its business", () => {
     expect(option("Rental details need confirming")).toBeInTheDocument();
     expect(option("Service details need confirming")).toBeNull();
   });
+
+  it.each(["service", "rental", "stay"] as const)(
+    "offers a business that is all %s no filter by stock, which it has none of (BUG-087)",
+    async (kind) => {
+      await show(kind);
+
+      expect(screen.queryByLabelText("Stock")).toBeNull();
+      expect(screen.queryByRole("option", { name: "Stock needs confirming" })).toBeNull();
+      expect(screen.getByRole("option", { name: "Price needs confirming" })).toBeInTheDocument();
+    },
+  );
+
+  it("offers any other business the filters by stock", async () => {
+    await show("general");
+
+    expect(screen.getByLabelText("Stock")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Stock needs confirming" })).toBeInTheDocument();
+  });
 });
 
 describe("a row in the words of its category", () => {

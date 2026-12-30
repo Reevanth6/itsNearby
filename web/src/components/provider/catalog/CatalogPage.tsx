@@ -68,7 +68,11 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
   const rights = catalogRightsOf(business, summary.status);
   // D-E6: an unmanaged business's prices and stock all read STALE, a draft's creator's too, so a
   // "needs confirming" filter would list every row. It follows the freshness, not `canWrite`.
-  const choices = { categoryIds: business.categoryIds, isManaged: rights.isManaged };
+  const choices = {
+    categoryIds: business.categoryIds,
+    isManaged: rights.isManaged,
+    hasStock: kind === "general",
+  };
   const notice = unmanagedNoticeOf(business);
   const [q, setQ] = useState<string | null>(null);
   const filter: OfferFilter = { ...filterOf(params, choices), q };
