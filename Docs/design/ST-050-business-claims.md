@@ -49,7 +49,7 @@ Each slice is its own PR, green and reviewed on its own.
    the claim, and purges up to 100 due rows a run, one claimant at a time under the claimant lock: the encrypted
    reference is removed and `purged_at` set, the media id kept. Files no unpurged row holds go to Media in
    `ClaimEvidencePurged` (EVT-31); Media marks the claimant's own CLAIM_EVIDENCE files deleted and a
-   `media.delete-object` job deletes each object. Attach now takes the claimant lock too, and refuses a file with a
+   `media.delete-object` job deletes each one's objects, the upload and the scan's copy (BUG-078). Attach now takes the claimant lock too, and refuses a file with a
    purged row (422 `evidence_not_ready`), so a file is never deleted while a claim holds it (raced in a test).
    `provider.claimant-deletion` consumes AccountDeletionRequested (EVT-04, security S-7): the user's open claims are
    WITHDRAWN (reason ACCOUNT_DELETED) and their cases closed, and their DRAFT businesses no claim verified are
@@ -136,7 +136,9 @@ Rate limit: 30 checks per user per hour, so the check can't list the city's busi
    points the asset at it; the upload key is deleted either way. A missing object is BLOCKED, so a retry after a
    lost commit ends (architect review of 2a). A PUT to the upload key after the scan would leave an object nothing
    references: the hourly purge deletes each scanned file's upload key once more an hour after its URL expired
-   (`upload_key_swept_at`).
+   (`upload_key_swept_at`). A file marked deleted is marked unswept again, and the same purge deletes both of its
+   objects that long after the deletion: a scan still running, a late PUT or a deletion job that gave up leaves
+   nothing (BUG-078, migration 0089).
    Uploads never completed are purged hourly after 24 hours (`media.unfinished-upload-cleanup`). Adapters
    (DEC-032): S3 (SeaweedFS locally, Spaces later) and clamd over TCP; compose runs ClamAV under `--profile scan`.
 3. `POST /v1/provider/claims/{id}/evidence` accepts only a CLEAN asset of the same claimant and business; at most

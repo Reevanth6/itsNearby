@@ -545,13 +545,15 @@ describe("decided and closed", () => {
       "href",
       "/provider/b/business-1",
     );
-    expect(screen.queryByText(/no shop location/)).toBeNull();
+    expect(screen.queryByText(/Customers can't find it/)).toBeNull();
   });
 
   it("DEC-059 item 3: a business created here says customers can't find it yet", async () => {
     await renderPage(aClaim({ status: "APPROVED", claimType: "NEW_BUSINESS_VERIFICATION" }));
     expect(
-      screen.getByText("Customers can't find it yet – it has no shop location."),
+      screen.getByText(
+        "Customers can't find it until you publish your shop's address or the areas you serve.",
+      ),
     ).toBeVisible();
   });
 

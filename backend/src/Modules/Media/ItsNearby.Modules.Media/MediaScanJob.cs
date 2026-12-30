@@ -27,7 +27,6 @@ public sealed class MediaScanJob(IObjectStorage storage, IMalwareScanner scanner
     MediaOptions options, IClock clock, ILogger<MediaScanJob> logger) : IJobHandler
 {
     public const string JobTypeName = "media.scan";
-    public const string ScannedPrefix = "scanned/";
 
     public string JobType => JobTypeName;
 
@@ -42,7 +41,7 @@ public sealed class MediaScanJob(IObjectStorage storage, IMalwareScanner scanner
             """, new { mediaId }, job.Transaction, cancellationToken: ct));
         if (asset is null) return;
 
-        var scannedKey = ScannedPrefix + asset.ObjectKey;
+        var scannedKey = StoredObjectKeys.ScannedKeyOf(asset.ObjectKey);
         var outcome = await CheckCopyAsync(asset, scannedKey, ct) is { } clean
             ? await FinishCleanAsync(job, asset, scannedKey, clean, ct)
             : ScanOutcome.Blocked(BlockReasons.DecodeFailed);

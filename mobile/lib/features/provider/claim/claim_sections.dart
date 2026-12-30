@@ -74,7 +74,7 @@ List<String> summaryLinesOf(AppLocalizations strings, ProviderClaim claim) {
     'REJECTED' => [?reason, ?_appealLineOf(strings, claim)],
     'APPROVED' => [
       strings.mpClaimApproved,
-      if (claim.claimType == 'NEW_BUSINESS_VERIFICATION') strings.mpClaimApprovedNoShop,
+      if (claim.claimType == 'NEW_BUSINESS_VERIFICATION') strings.mpClaimApprovedUnpublished,
     ],
     _ => const [],
   };

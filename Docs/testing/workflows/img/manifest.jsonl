@@ -63,8 +63,8 @@
 {"id":"w03-51-escalate-filled","person":"kavya","note":"Escalate: a reason and an internal note","url":"/admin/verification/01a2c247-c5a5-7497-8bd2-15859fffc566","at":"2026-12-29T14:52:16.312Z"}
 {"id":"w03-52-case-escalated","person":"kavya","note":"After escalating: the case is in the High risk queue","url":"/admin/verification/01a2c247-c5a5-7497-8bd2-15859fffc566","at":"2026-12-29T14:52:20.792Z"}
 {"id":"w03-53-queue-after","person":"kavya","note":"The queue after four decisions","url":"/admin/verification","at":"2026-12-29T14:52:24.075Z"}
-{"id":"w04-01-overview-approved","person":"ravi","note":"Approved: verified, but customers can't find the business without a branch","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:32:11.459Z"}
-{"id":"w04-02-claim-approved","person":"ravi","note":"The claim after approval, with the reviewer's note","url":"/provider/claims/01a2bd7c-14a3-7aa2-bfb0-a8df161222bd","at":"2026-12-28T16:32:13.188Z"}
+{"id":"w04-01-overview-approved","person":"ravi","note":"Approved: verified, but customers can't find the business without a branch","url":"/provider/b/01a2c4f2-5410-7fdc-acaa-49ed573a7043","at":"2026-12-30T03:18:58.936Z"}
+{"id":"w04-02-claim-approved","person":"ravi","note":"The claim after approval, with the reviewer's note","url":"/provider/claims/01a2c4f2-60a8-773d-85ca-f3447ae9e6eb","at":"2026-12-30T03:19:00.762Z"}
 {"id":"w04-03-business-profile","person":"ravi","note":"Business profile: name, description, website, categories, open or closed","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:01:22.580Z"}
 {"id":"w04-04-branches-none","person":"ravi","note":"Branches: none yet","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches","at":"2026-12-28T16:32:18.963Z"}
 {"id":"w04-10-branch-form","person":"ravi","note":"Add branch: name, how customers reach you, address, area, pincode, location","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/new","at":"2026-12-28T16:32:21.720Z"}

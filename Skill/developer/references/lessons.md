@@ -2050,3 +2050,10 @@ developer got wrong, and the check that would have caught it.
   or an error, change only the thing under test and see the other answer; without it another rule may be what refuses. *(BUG-084,
   2026-12-30: nine made-up words were turned away by an earlier rule, so the limit of eight was never tried, and only CI's
   coverage gate saw it)*
+- **A "done once" mark is cleared when the thing it covers changes.** Check: for each column that says work was done (`…_swept_at`,
+  `…_sent_at`), grep every statement that changes the row to a state in which the work is due again, and have a test go through both states.
+  *(security review of BUG-078, 2026-12-30, S-1: a file swept while it was kept was passed over once it was deleted)*
+- **A clean-up asks for the mark of the work, never for a state that happens to mean "done".** Check: for each row a clean-up's `WHERE` leaves
+  out by its status, make the step that did the work set the mark instead. The same change takes what was left behind before it, in its
+  migration, with a test. *(architect hook on BUG-078, 2026-12-30: the sweep passed over every FAILED file, and nothing went back to the
+  files deleted earlier)*

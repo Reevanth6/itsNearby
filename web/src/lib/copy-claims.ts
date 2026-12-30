@@ -178,7 +178,9 @@ export const englishClaims = {
   "wp.claim.appealTooShort": "Write at least 20 characters.",
   "wp.claim.appeal": "Send appeal",
   "wp.claim.approved": "We've confirmed you run this business.",
-  "wp.claim.approvedNoShop": "Customers can't find it yet – it has no shop location.",
+  // BUG-079: said to people without a shop too, so it says what to do, not what is missing.
+  "wp.claim.approvedUnpublished":
+    "Customers can't find it until you publish your shop's address or the areas you serve.",
   "wp.claim.openBusiness": "Go to your business",
   "wp.claim.startAgain": "Start a new claim",
   "wp.claim.characters": "{count} of {max} characters",
@@ -420,7 +422,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.appealTooShort": "ಕನಿಷ್ಠ 20 ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಿರಿ.",
   "wp.claim.appeal": "ಮೇಲ್ಮನವಿ ಕಳುಹಿಸಿ",
   "wp.claim.approved": "ನೀವು ಈ ವ್ಯಾಪಾರ ನಡೆಸುತ್ತೀರಿ ಎಂದು ನಾವು ದೃಢಪಡಿಸಿದ್ದೇವೆ.",
-  "wp.claim.approvedNoShop": "ಗ್ರಾಹಕರಿಗೆ ಇದು ಇನ್ನೂ ಕಾಣುವುದಿಲ್ಲ – ಇದಕ್ಕೆ ಅಂಗಡಿಯ ಸ್ಥಳ ಇಲ್ಲ.",
+  "wp.claim.approvedUnpublished":
+    "ನಿಮ್ಮ ಅಂಗಡಿಯ ವಿಳಾಸ ಅಥವಾ ನೀವು ಸೇವೆ ನೀಡುವ ಪ್ರದೇಶಗಳನ್ನು " +
+    "ಪ್ರಕಟಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಇದು ಕಾಣುವುದಿಲ್ಲ.",
   "wp.claim.openBusiness": "ನಿಮ್ಮ ವ್ಯಾಪಾರಕ್ಕೆ ಹೋಗಿ",
   "wp.claim.startAgain": "ಹೊಸ ಕ್ಲೇಮ್ ಆರಂಭಿಸಿ",
   "wp.claim.characters": "{max} ರಲ್ಲಿ {count} ಅಕ್ಷರಗಳು",
