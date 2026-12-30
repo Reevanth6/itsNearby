@@ -19,6 +19,8 @@ export const corpusTags = [
   "model",
   "category",
   "filter",
+  "unknown-word",
+  "shop-word",
 ];
 
 /** DRAFT judgments are the build's own; JUDGED ones a person checked (launch item A6). */

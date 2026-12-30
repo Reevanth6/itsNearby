@@ -100,6 +100,14 @@ public abstract class SearchApiTestBase(PostgresFixture database)
         return branch with { Id = branch.BranchId };
     }
 
+    /// <summary>The branch as a business with no shop, whose service area covers the origin.</summary>
+    protected static SearchDocumentFacts Visiting(SearchDocumentFacts branch) => branch with
+    {
+        LocationType = "SERVICE_AREA_ONLY",
+        PublicPoint = null,
+        CoverageGeoJson = SquareAround(Origin, 10)
+    };
+
     /// <summary>
     /// Empties the search tables and writes these documents with the indexer's SQL, and a public provider business
     /// and branch behind each, so the cards find their branch details (ST-040 slice 2). A branch is named after the

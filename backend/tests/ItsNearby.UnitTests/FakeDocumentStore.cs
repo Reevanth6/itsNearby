@@ -5,11 +5,21 @@ namespace ItsNearby.UnitTests;
 /// <summary>
 /// Search documents in memory, read as the Postgres store reads them (07 SR-2): a ring holds the documents within its
 /// radius and those whose service area covers the origin, its candidates are cut with offers first, then the best
-/// match, then the nearest, and its counts of relevant documents are capped. Keeps which rings were read and counted.
+/// match, then the nearest, and its counts of relevant documents are capped. When shops are asked for they come first,
+/// and only they count (DEC-110). Keeps which rings were read and counted.
 /// </summary>
 internal sealed class FakeDocumentStore : ISearchDocumentStore
 {
     public List<SearchCandidate> Documents { get; set; } = [];
+
+    /// <summary>
+    /// What a second look finds, by the words it searches ("carpenter"); none for other words. A search's first look
+    /// always finds <see cref="Documents"/>.
+    /// </summary>
+    public Dictionary<string, List<SearchCandidate>> SecondLookDocuments { get; } = [];
+
+    /// <summary>The plans of the second looks.</summary>
+    public List<SearchPlan> SecondLookPlans { get; } = [];
 
     /// <summary>
     /// What the exact-model path finds, at any distance: each with <see cref="SearchCandidate.StorefrontMeters"/> or
@@ -48,27 +58,29 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
         if (HoldOpen is { } hold) await hold(ct);
         LastPlan = plan;
         OpenedCount++;
-        return new Reader(this);
+        return new Reader(this, plan, Documents);
     }
 
-    private IEnumerable<SearchCandidate> Within(int radiusKm) =>
-        Documents.Where(document => document.DistanceKm <= radiusKm || document.CoversOrigin);
+    private static IEnumerable<SearchCandidate> Within(List<SearchCandidate> documents, int radiusKm) =>
+        documents.Where(document => document.DistanceKm <= radiusKm || document.CoversOrigin);
 
-    private RingCount CountOf(int radiusKm)
+    private sealed class Reader(FakeDocumentStore store, SearchPlan plan, List<SearchCandidate> documents)
+        : ISearchDocumentReader
     {
-        var expansion = Options.Expansion;
-        var relevant = Within(radiusKm).Where(document => document.MatchScore >= expansion.MinRelevance).ToList();
-        return new RingCount(radiusKm, Math.Min(relevant.Count, expansion.MinCount),
-            Math.Min(relevant.Count(document => document.DocKind == DocKinds.Offer), expansion.MinExact));
-    }
+        public ISearchDocumentReader For(SearchPlan otherPlan)
+        {
+            store.SecondLookPlans.Add(otherPlan);
+            return new Reader(store, otherPlan,
+                store.SecondLookDocuments.GetValueOrDefault(string.Join(' ', otherPlan.TypedKeywords), []));
+        }
 
-    private sealed class Reader(FakeDocumentStore store) : ISearchDocumentReader
-    {
         public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct)
         {
             store.ReadRadiiKm.Add(radiusKm);
             if (store.HoldRead is { } hold) await hold(radiusKm, ct);
-            return store.Within(radiusKm).OrderByDescending(document => document.DocKind == DocKinds.Offer)
+            return Within(documents, radiusKm)
+                .OrderByDescending(document => document.DocKind == DocKinds.Offer != plan.ListsShops)
+                .ThenByDescending(document => plan.ListsShops && document.DistanceKm is not null)
                 .ThenByDescending(document => document.MatchScore).ThenBy(document => document.DistanceKm ?? 0)
                 .Take(store.Options.RankCandidateLimit).ToList();
         }
@@ -88,7 +100,20 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
         {
             store.CountedRadiiKm.Add(string.Join(',', radiiKm));
             if (store.HoldCount is { } hold) await hold(ct);
-            return radiiKm.Select(store.CountOf).ToList();
+            return radiiKm.Select(CountOf).ToList();
+        }
+
+        private RingCount CountOf(int radiusKm)
+        {
+            var expansion = store.Options.Expansion;
+            var relevant = Within(documents, radiusKm)
+                .Where(document => document.MatchScore >= expansion.MinRelevance)
+                .Where(document => !plan.ListsShops || document.DocKind != DocKinds.Offer).ToList();
+            var wanted = relevant.Count(document => plan.ListsShops
+                ? document.DistanceKm <= radiusKm
+                : document.DocKind == DocKinds.Offer);
+            return new RingCount(radiusKm, Math.Min(relevant.Count, expansion.MinCount),
+                Math.Min(wanted, expansion.MinExact));
         }
 
         public ValueTask DisposeAsync()

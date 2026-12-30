@@ -56,6 +56,7 @@ const english = {
   "results.reference": "Reference: {id}",
   "results.expanded": "Showing results within {km} km — few matches nearby",
   "results.thirdParty": "Some nearby businesses may be missing.",
+  "results.otherWords": "Nothing found for “{typed}”. Showing results for “{shown}”.",
   "results.placeFromQuery": "Near {place}, from your search",
   "results.anotherPlace": "These results are for another place.",
   "results.searchFromMine": "Search from my area",
@@ -279,6 +280,8 @@ const kannada: Record<CopyKey, string> = {
   "results.reference": "ಉಲ್ಲೇಖ: {id}",
   "results.expanded": "{km} ಕಿ.ಮೀ ಒಳಗಿನ ಫಲಿತಾಂಶಗಳು — ಹತ್ತಿರದಲ್ಲಿ ಕೆಲವೇ ಸಿಕ್ಕಿವೆ",
   "results.thirdParty": "ಹತ್ತಿರದ ಕೆಲವು ವ್ಯಾಪಾರಗಳು ಇಲ್ಲಿ ಇಲ್ಲದಿರಬಹುದು.",
+  // English until Kannada work resumes (DEC-071)
+  "results.otherWords": english["results.otherWords"],
   "results.placeFromQuery": "{place} ಹತ್ತಿರ, ನಿಮ್ಮ ಹುಡುಕಾಟದಿಂದ",
   "results.anotherPlace": "ಈ ಫಲಿತಾಂಶಗಳು ಬೇರೆ ಸ್ಥಳಕ್ಕೆ ಸಂಬಂಧಿಸಿವೆ.",
   "results.searchFromMine": "ನನ್ನ ಪ್ರದೇಶದಿಂದ ಹುಡುಕಿ",

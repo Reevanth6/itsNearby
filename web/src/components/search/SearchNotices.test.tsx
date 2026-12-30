@@ -55,6 +55,21 @@ describe("the notices", () => {
     expect(bikes).not.toHaveTextContent(note);
   });
 
+  it("other words than the typed ones are said, with what they are (DEC-110)", () => {
+    show({ otherWords: { typed: "best {shown} carpentar", shown: "carpenter" } });
+
+    // The typed words are shown as they are, whatever is in them.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Nothing found for “best {shown} carpentar”. Showing results for “carpenter”.",
+    );
+  });
+
+  it("a list with nothing left to show isn't 'showing results' for other words", () => {
+    show({ otherWords: { typed: "carpentar", shown: "carpenter" }, cards: [] });
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("a place taken from the query is named, and can be taken off (SRCH-03.1)", () => {
     const { container } = show({ placeFromQuery: "Whitefield" });
 

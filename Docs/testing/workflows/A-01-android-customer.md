@@ -254,9 +254,17 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-35-results-none.webp" width="300" alt="a01-35-results-none">
 
+### Step 29
+
+- **Do:** Search for `best electrical shop`.
+- **See:** "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it.
+- **Picture:** `a01-41-results-other-words`
+
+<img src="img/android/a01-41-results-other-words.webp" width="300" alt="a01-41-results-other-words">
+
 ## A place in the words, and the recent searches
 
-### Step 29
+### Step 30
 
 - **Do:** Press the search box and type `plumber in jp nagar`.
 - **See:** "In JP Nagar" with "Use my location instead" above the suggestions: the search would start there.
@@ -264,7 +272,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-36-typed-place.webp" width="300" alt="a01-36-typed-place">
 
-### Step 30
+### Step 31
 
 - **Do:** Press "Use my location instead", then go back to the home screen.
 - **See:** "Your recent searches" with the two searches, each with an × that removes it, and "Clear recent searches".
@@ -274,7 +282,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## Outside Bengaluru
 
-### Step 31
+### Step 32
 
 - **Do:** In a town near Bengaluru, such as Hosur, press the area and "Use current location".
 - **See:** "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …".
@@ -282,7 +290,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-38-outside-bengaluru.webp" width="300" alt="a01-38-outside-bengaluru">
 
-### Step 32
+### Step 33
 
 - **Do:** Press "Search near …".
 - **See:** The area is chosen as if it had been picked, and the notice is gone.
@@ -292,7 +300,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## Legal
 
-### Step 33
+### Step 34
 
 - **Do:** On the home screen press the shield.
 - **See:** Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser.

@@ -11,3 +11,14 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   change of a freshness window, a filter or a radius has its relevance run in the same pull request, and
   `RelevanceSeedTests` ties the seed's stock to its window. *(ST-119's run, 2026-12-29: BUG-041 made stock fresh for 1 day,
   the seed's was 2 days old, and "led bulb" in stock had found nothing since)*
+- **A rule about "shops" or "offers" is tried on every location type.** Check: its unit and database tests have a STOREFRONT, a
+  SERVICE_AREA_ONLY and a HYBRID branch whose premises are out of reach. *(BUG-012's first relevance run, 2026-12-30: an electrician with no
+  shop came first for "electrical shop", and "pipe angadi", right before, went wrong)*
+- **Read the bug's own query in the run's answers before a document says it is fixed.** Check: for each query a bug or a hypothesis names,
+  look up its top 3 in the history file; a better total doesn't show it. *(BUG-012, 2026-12-30: the score rose from 95.9 % to 97.8 % with the
+  reported query still failing, and `bugs.md` already said FIXED)*
+- **A spelling rule is tried on words that are right as typed, too.** Check: run it over the words of the seed's documents, and count those it
+  changes for the worse. *(BUG-007, 2026-12-30: "emulsion" became "emission", so "asian paints emulsion urgent" stayed empty)*
+- **A list of words to ignore is checked against the catalog's own words, by sound.** Check: name every category word that the list hides,
+  and see that each names nothing. *(architect hook on BUG-009, 2026-12-30: a new filler could have hidden a real category word without a
+  word)* Enforced by: `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these`.

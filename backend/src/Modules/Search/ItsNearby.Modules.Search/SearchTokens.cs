@@ -40,8 +40,17 @@ internal sealed record ResultPosition(
 /// (the depth caps, SRCH-X4).
 /// </summary>
 internal sealed record SearchCursor(
-    string RequestHash, int RadiusKm, DateTimeOffset RankedAt, ResultPosition After, int ReturnedCount,
-    DateTimeOffset ExpiresAt);
+    string RequestHash, int RadiusKm, DateTimeOffset RankedAt, ResultPosition After, int ReturnedCount)
+{
+    /// <summary>Set when it is sealed (<see cref="SearchTokens.WriteCursor"/>).</summary>
+    public DateTimeOffset ExpiresAt { get; init; }
+
+    /// <summary>
+    /// The words of a second look (DEC-110), when the pages are of those: later pages search them and nothing else, so
+    /// what is indexed in between can't change what the list is of.
+    /// </summary>
+    public string? SecondLookText { get; init; }
+}
 
 /// <summary>A <c>searchStateId</c> (SRCH-06.1): the request and the cursor of the page it answered.</summary>
 internal sealed record SearchState(SearchQuery Query, DateTimeOffset ExpiresAt);
@@ -58,8 +67,9 @@ internal sealed class SearchTokens(SearchOptions options, IClock clock)
 {
     // The number goes up when an older token must be refused. Cursor v2 (ST-060 design §23.14 item 7): it holds its
     // page's last score, and the scores changed (Match:Identity, Title 0.95), so an older one would repeat or skip
-    // results. Cursor v3 and state v2 (ST-119): sealed, no longer only signed.
-    private const string CursorPurpose = "itsnearby.search.cursor.v3";
+    // results. Cursor v3 and state v2 (ST-119): sealed, no longer only signed. Cursor v4 (DEC-110): the tiers of a
+    // search that asks for shops changed.
+    private const string CursorPurpose = "itsnearby.search.cursor.v4";
     private const string StatePurpose = "itsnearby.search.state.v2";
     private const string KeyPurpose = "itsnearby.search.tokens";
     private const short KeyVersion = 1;
@@ -90,10 +100,8 @@ internal sealed class SearchTokens(SearchOptions options, IClock clock)
         return Base64Url.EncodeToString(hash.AsSpan(0, 16));
     }
 
-    public string WriteCursor(string requestHash, int radiusKm, DateTimeOffset rankedAt, ResultPosition after,
-        int returnedCount) =>
-        Seal(CursorPurpose, new SearchCursor(requestHash, radiusKm, rankedAt, after, returnedCount,
-            clock.UtcNow + Lifetime));
+    public string WriteCursor(SearchCursor cursor) =>
+        Seal(CursorPurpose, cursor with { ExpiresAt = clock.UtcNow + Lifetime });
 
     public SearchCursor? ReadCursor(string token) =>
         Open<SearchCursor>(CursorPurpose, token) is { } cursor && cursor.ExpiresAt > clock.UtcNow ? cursor : null;
