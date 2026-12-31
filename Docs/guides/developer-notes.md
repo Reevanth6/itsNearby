@@ -1087,6 +1087,13 @@ scan, 2026-12-26)
   of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
 
+**A page of a console names its tab with `usePageTitle`, never with `document.title`** (BUG-073, 2027-01-01)
+- Next's answer to a move comes in parts, and the layout's title is in one of the last: on a slow line it goes in over the title the page has
+  set. `useTabTitle` (`src/lib/use-page-title.ts`) names the tab again when another `<title>` element comes in, and the consoles' and the
+  error pages' `usePageTitle` both use it. It leaves the words inside the element alone: a browser's translation writes there.
+- `e2e/tab-title.spec.ts` holds a part of Next's answer back inside the page (`window.fetch`), since `page.route` can only give a whole answer.
+  The copy needs the answer's `url`, which Next reads.
+
 **The account menu is one component in three headers** (BUG-063, 2026-12-28)
 - `AccountMenu.tsx` is the menu. `AccountNav` puts it in the customer's header; `ConsoleAccount` in the consoles', with "Back to
   customer site" in it. An owner's header ends in `HeaderEnd` (`ProviderParts.tsx`); the staff's is in `StaffMenu`. A console page that
