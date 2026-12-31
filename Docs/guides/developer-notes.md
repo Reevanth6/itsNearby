@@ -2774,8 +2774,8 @@ Remove a story's section once its items are done.
   business left behind showed in other tests' public lists and duplicate checks.
 - **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,
   with each category's windows passed as arrays. Change both together; `OfferListTests` pins them at the window's end.
-- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. The story
-  that adds the admin profile editor (or any producer) builds it; until then category rules change only by migration,
+- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. ST-081's
+  taxonomy edit builds it with the screen (DEC-116); until then category rules change only by migration,
   and such a migration must say what happens to the PUBLISHED offers it makes refusable (design §23.8).
 - **Slice 3 carries search-relevance's Q6 conditions** (design §23.7): BRANCH documents keep the business's own
   categories (they do: `BranchPlaces` reads the business's `category_ids`), and three corpus queries (an

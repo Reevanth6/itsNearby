@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-116 A category's changed rules pause its published offers, built with the screen that edits those rules   (2026-12-31)
+Status: APPROVED (by owner, 2026-12-31: "Yes")
+Question: ST-060's design pauses offers already published in a category when its rules change and no longer allow them (§23.4.3).
+Nothing can change a category's rules yet except a migration. When is the pause built?
+Decision:
+1. **Together with the screen that edits category rules** (ST-081's taxonomy edit, after the launch), in the same story and before
+   that screen is switched on.
+2. Until then a category's rules change only by migration, and such a migration says what happens to the published offers it makes
+   refusable.
+Rationale / citations: the pause starts from `TaxonomyChanged`, which nothing sends before that screen exists, so until then only tests
+could run it. Design: `Docs/design/ST-060-offers.md` §23.4.3.
+Affects: ST-060 (nothing of it is open for the owner), ST-081; every migration that changes a category's rules.
+Revisit when: a category's rules must change after the launch and before that screen exists.
+
 ## DEC-115 The repository goes private just before the first public announcement or store listing   (2026-12-31)
 Status: APPROVED (by owner, 2026-12-31: "Agree with other 2")
 Question: DEC-002 keeps the repository public until development is done and names several moments to look at it again; launch work

@@ -1169,7 +1169,9 @@ branch's row (`INSERT … ON CONFLICT DO UPDATE`), increments `requested_generat
 the leftmost search lock: generation row → index state → availability → documents. The architect confirms the shape
 in slice 3's review (S-5 asks for it). Test: 50 `BranchUpdated` in a row → at most two reindex jobs for the branch.
 
-#### 23.4.3 Category-rule change pauses published offers (A-5, B-11; owner Q18, slice 2)
+#### 23.4.3 Category-rule change pauses published offers (A-5, B-11; owner Q18)
+
+**Not built yet:** it comes with the screen that edits category rules, ST-081's taxonomy edit (DEC-116).
 
 A Catalog consumer of `TaxonomyChanged` (its own delivery job, ARC-04.5) queues `catalog.pause-offers-for-category
 {categoryId, afterId}` for the changed category and its descendants (rules inherit). Each batch takes PUBLISHED offers
@@ -1341,8 +1343,8 @@ What the build settled that the sections above left open; listed for ST-086 wher
 - **Not built in slice 2: the category-rule pause (§23.4.3, Q18).** Its trigger, `TaxonomyChanged`, has no producer
   yet (no admin profile editor, §23.7 A-15), so a consumer here could only be run by tests. It is left for the story
   that builds the profile editor or the first producer of `TaxonomyChanged`; until then a category's rules change only
-  by migration, and such a migration must say what happens to the published offers it makes refusable. Recorded for
-  the owner (backlog row).
+  by migration, and such a migration must say what happens to the published offers it makes refusable. The owner
+  agreed (DEC-116): it is built with ST-081's taxonomy edit.
 
 ### 23.9 Slice 3 as built (branch `st-060-slice3`, 2026-12-19)
 
