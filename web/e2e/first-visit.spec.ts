@@ -33,15 +33,21 @@ const countShifts = (page: Page) =>
     }).observe({ type: "layout-shift", buffered: true });
   });
 
-/** The sum once what is on its way has been drawn: the browser reports a shift after its frame. */
+/** How long the sum must stay the same to count as final: the browser reports a shift late. */
+const QUIET_MS = 300;
+
+/** The sum once nothing has been added to it for a while. */
 const shiftSum = (page: Page) =>
-  page.evaluate(async () => {
-    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    await nextFrame();
-    await nextFrame();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    return (window as unknown as Shifts).shiftSum;
-  });
+  page.evaluate(async (quietMs) => {
+    const counter = window as unknown as Shifts;
+    let last: number;
+    do {
+      last = counter.shiftSum;
+      await new Promise((resolve) => setTimeout(resolve, quietMs));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    } while (counter.shiftSum !== last);
+    return last;
+  }, QUIET_MS);
 
 /** Holds these files of the site back until `letIn` is called, as a slow first visit does. */
 async function hold(page: Page, files: string) {

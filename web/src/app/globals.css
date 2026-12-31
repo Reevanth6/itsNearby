@@ -440,7 +440,8 @@ header.top {
   align-items: center;
   /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). No gap is
      asked for: a guest's row breaks under 380 px then, a width few phones have. With 12 px it broke
-     at 389, where on a phone of 390 the font of the moment decided it (BUG-075). */
+     at 389, where on a phone of 390 the font of the moment decided it (BUG-075). A signed-in
+     person's row is wider, and still breaks late from 384 to 393 px (BUG-092). */
   flex-wrap: wrap;
   padding: 8px 0;
   overflow-wrap: anywhere;

@@ -368,7 +368,8 @@ Severity: S4        Status: FIXED        Story: ST-097
   asks for no gap between the logo and the menu, so a guest's row breaks under 380 px, between the usual widths of 375 and 384. The place
   of "Sign in" is kept unseen from the first drawing, as in the consoles.
 - **Seen:** the regression tests fail on main (6 of 19) and without the kept place (3 of 19), and pass with the fix. On the emulator
-  (Android 17, Chrome 145, its own Roboto) at 360, 384 and 411 px the pages move by 0.027 at most; at 360 px it was 0.28. Not seen on an iPhone.
+  (Android 17, Chrome 145, its own Roboto) at 360, 384 and 411 px the pages move by 0.027 at most; at 360 px it was 0.28. Not seen on
+  an iPhone, a Mac or an older Android: the developer notes (ST-097) say what is known of them.
 - **UX review** (2026-12-31, 320 to 390 px): the header is as before, but for one row in place of two from 380 to 388 px, with at least 7 px
   after the logo. A person who is signed in still never sees "Sign in" flash. No new words.
 - **Found:** 2026-12-29, a production build of `fix/bug-052-legal-links`, desktop Chromium at a phone's width

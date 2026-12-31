@@ -2094,3 +2094,9 @@ developer got wrong, and the check that would have caught it.
 - **A test's helper never falls back from one field of an answer to another.** Check: no `??` between two fields in what a test reads; it
   returns both, and each case says which one is empty. *(architect hook on BUG-045, 2026-12-30: the file gave an answered question as a
   decision's message, and the test read "the one or the other")*
+- **A test that says nothing happened reads until it is quiet, not once after a fixed time.** Check: where a test asserts that a sum, a
+  count or a list stayed the same, it reads again until two readings with a pause between them are equal; and it is seen failing with the
+  fault put back. *(architect hook on BUG-075, 2026-12-31: the page's jumps were read once, 100 ms after the font)*
+- **A fix that rests on what a device has says in the developer notes where it was seen, and what happens elsewhere.** Check: for a font, a
+  sensor or a browser's feature, the note names each platform tried and each one not tried, with the source for those; the bug's "FIXED"
+  claims no more. *(architect hook on BUG-075, 2026-12-31: the iPhone was named in the bug's details only, and older Androids nowhere)*
