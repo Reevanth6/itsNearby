@@ -23,7 +23,7 @@ ResultGroup _groupOf(String kind, String? group) => searchPageOf({
 })!.cards.single.group;
 
 void main() {
-  test("a card comes under the heading the API names, else its kind's (DEC-114)", () {
+  test("a card comes under the heading the API names, else its kind's (DEC-117)", () {
     expect(_groupOf('EXACT_OFFER', 'RELATED'), ResultGroup.related);
     expect(_groupOf('PROVIDER', 'RELATED'), ResultGroup.related);
     // A page kept from before the headings were named, and a name this app doesn't know.

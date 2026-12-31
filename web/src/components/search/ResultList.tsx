@@ -28,7 +28,7 @@ type ResultListProps = {
 /**
  * The results in their groups, in the order the API sends them, page after page: offers that name
  * what was asked for, then businesses, then what is only related, then shops that may sell it
- * (DEC-114, SRCH-01.1); businesses first when a shop is what was asked for (DEC-110).
+ * (DEC-117, SRCH-01.1); businesses first when a shop is what was asked for (DEC-110).
  */
 export function ResultList({
   locale,

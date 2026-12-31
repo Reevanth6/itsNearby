@@ -140,9 +140,11 @@ internal static class SearchSql
     /// cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its scale times 1):
     /// a text match, when any scores at least what a similar title, a category or a browse can (DEC-024), and a
     /// document in a category that scores at least what any similar title can (DEC-025).
+    /// The <c>OFFSET 0</c> has the words worked out once: without it, Postgres copies their sub-query to each mention
+    /// of them and plans every copy (12 a read of candidates, ST-060 design §23.18).
     /// </summary>
     private static readonly string Relevance = $$"""
-        CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords, {{OtherKeywords}} AS other_keywords) AS query
+        CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords, {{OtherKeywords}} AS other_keywords OFFSET 0) AS query
         CROSS JOIN LATERAL (SELECT
             CASE WHEN least(@titleScore, @textScore) >= greatest(@similarScale,
                         @categoryScale * @maxCategoryConfidence, CASE WHEN @isBrowse THEN @browseScore ELSE 0 END)
@@ -250,7 +252,7 @@ internal static class SearchSql
         CROSS JOIN LATERAL (SELECT CASE WHEN reach.storefront_meters <= @radiusMeters
             THEN reach.storefront_meters / 1000 END AS distance_km) AS storefront
         WHERE {Matches} AND {InRingCells} AND {WithinRadius}
-        -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): by place (DEC-114), so that it never
+        -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): by place (DEC-117), so that it never
         -- drops a better one for a worse one; then the match; then distance, a service area covering the origin
         -- counting as 0 km. The DISTANCE and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
         ORDER BY place, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id

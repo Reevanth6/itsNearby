@@ -25,7 +25,7 @@ enum ResultKind with ApiNamed {
   final String apiName;
 }
 
-/// The heading a result comes under (DEC-114): the API says which, and in what order.
+/// The heading a result comes under (DEC-117): the API says which, and in what order.
 enum ResultGroup with ApiNamed {
   named('NAMED'),
   business('BUSINESS'),

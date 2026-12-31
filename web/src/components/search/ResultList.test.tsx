@@ -89,7 +89,7 @@ describe("the groups", () => {
     expect(screen.queryByText("No provider has confirmed this item nearby")).toBeNull();
   });
 
-  it("a grocer's tap fitting is related, under the plumbers (DEC-114)", () => {
+  it("a grocer's tap fitting is related, under the plumbers (DEC-117)", () => {
     const fitting = offerCard({ title: "Tap and pipe fitting", group: "RELATED" });
     const elsewhere = providerCard({ branchId: "b-9", name: "Motor Works", group: "RELATED" });
 

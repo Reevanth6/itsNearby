@@ -14,7 +14,7 @@ public sealed record ResultCard
     public required string ResultKind { get; init; }
 
     /// <summary>
-    /// The heading a client puts it under (DEC-114): NAMED (offers that name what was asked for), BUSINESS, RELATED or
+    /// The heading a client puts it under (DEC-117): NAMED (offers that name what was asked for), BUSINESS, RELATED or
     /// MAY_SELL. A search lists all of one group before the next, in the order the groups first appear.
     /// </summary>
     public required string Group { get; init; }

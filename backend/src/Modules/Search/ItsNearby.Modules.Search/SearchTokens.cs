@@ -67,7 +67,7 @@ internal sealed class SearchTokens(SearchOptions options, IClock clock)
 {
     // The number goes up when an older token must be refused. Cursor v2 (ST-060 design §23.14 item 7): it holds its
     // page's last score, and the scores changed (Match:Identity, Title 0.95), so an older one would repeat or skip
-    // results. Cursor v3 and state v2 (ST-119): sealed, no longer only signed. Cursor v4 (DEC-110) and v5 (DEC-114):
+    // results. Cursor v3 and state v2 (ST-119): sealed, no longer only signed. Cursor v4 (DEC-110) and v5 (DEC-117):
     // the order of the places changed (ResultPlace).
     private const string CursorPurpose = "itsnearby.search.cursor.v5";
     private const string StatePurpose = "itsnearby.search.state.v2";

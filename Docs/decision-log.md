@@ -2,6 +2,31 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-117 A search lists what names the thing asked for first, then the businesses of that kind, then related results   (2026-12-31)
+Status: APPROVED (by owner, 2026-12-31: "Agree with other 2", to the new order and the heading "Related results")
+Question: "Plumber" lists a grocer's "Tap and pipe fitting" first and the plumber next door fourth, and "tap repair" lists a grocer's
+rice for a line in its description: every offer that matches in any way stands above every business (D002). What comes first?
+Decision:
+1. **Each result has one place, and scores count only inside it:**
+   1. an offer that names what was asked for: every word is in its title, brand or model. A word that names the category the offer is
+      in counts too, beside another word ("havells fan" and a "Havells Festiva" filed under fans);
+   2. a business or service in a category the words name, or one searched for by its name;
+   3. an offer in such a category that doesn't name it, or, when the words name no category, one with the words anywhere in its text;
+   4. what is left of the offers and businesses;
+   5. a business that may sell it, unconfirmed.
+2. **Places 3 and 4 stand under a new heading, "Related results".** The other headings, and every card, stay as they are.
+3. **A search that asks for shops keeps its shops first** (DEC-110), and in a browse every offer is what was asked for. Sorted by the
+   lowest price, offers aren't divided, so that a price request never stands before a price.
+4. This is the second exception to D002's order. A business that may sell something still comes after everything else (SRCH-01.1).
+Rationale / citations: 01 §3.3 gives the first place to an offer "matching requested item attributes", and the build had no such
+threshold; D002, D010 (nothing new goes into the score), SRCH-01, SRCH-05. Measured before and after on the judged queries
+(NFR-05): `perf/relevance/history`. Design and its review: `Docs/design/ST-060-offers.md` §23.18.
+Affects: 01 §3.3; 02 SCR-MC-05; 03 §4.7 (`group` on the card, ranking); 07 §4.4, §4.5; DEC-110; the results page and the app; ST-060.
+Number: on its branch this was DEC-114, which `main` gave to another decision the same day; the relevance and speed records of
+2026-12-31 made before that name it DEC-114.
+Revisit when: one shop's offers still fill a list like "toothbrush" or "personal care" (a limit for each business, §23.7), or three offers
+that only mention the words keep a search from looking further away (01 §3.4).
+
 ## DEC-116 A category's changed rules pause its published offers, built with the screen that edits those rules   (2026-12-31)
 Status: APPROVED (by owner, 2026-12-31: "Yes")
 Question: ST-060's design pauses offers already published in a category when its rules change and no longer allow them (§23.4.3).
@@ -29,29 +54,6 @@ Decision:
 Rationale / citations: owner decision. Forks and clones keep what was public, so going private protects only what comes after.
 Affects: DEC-002 (its "Revisit when"); the launch list (ST-085); the CI workflows on that day (devops).
 Revisit when: something confidential has to be in the repository earlier.
-
-## DEC-114 A search lists what names the thing asked for first, then the businesses of that kind, then related results   (2026-12-31)
-Status: APPROVED (by owner, 2026-12-31: "Agree with other 2", to the new order and the heading "Related results")
-Question: "Plumber" lists a grocer's "Tap and pipe fitting" first and the plumber next door fourth, and "tap repair" lists a grocer's
-rice for a line in its description: every offer that matches in any way stands above every business (D002). What comes first?
-Decision:
-1. **Each result has one place, and scores count only inside it:**
-   1. an offer that names what was asked for: every word is in its title, brand or model. A word that names the category the offer is
-      in counts too, beside another word ("havells fan" and a "Havells Festiva" filed under fans);
-   2. a business or service in a category the words name, or one searched for by its name;
-   3. an offer in such a category that doesn't name it, or, when the words name no category, one with the words anywhere in its text;
-   4. what is left of the offers and businesses;
-   5. a business that may sell it, unconfirmed.
-2. **Places 3 and 4 stand under a new heading, "Related results".** The other headings, and every card, stay as they are.
-3. **A search that asks for shops keeps its shops first** (DEC-110), and in a browse every offer is what was asked for. Sorted by the
-   lowest price, offers aren't divided, so that a price request never stands before a price.
-4. This is the second exception to D002's order. A business that may sell something still comes after everything else (SRCH-01.1).
-Rationale / citations: 01 §3.3 gives the first place to an offer "matching requested item attributes", and the build had no such
-threshold; D002, D010 (nothing new goes into the score), SRCH-01, SRCH-05. Measured before and after on the judged queries
-(NFR-05): `perf/relevance/history`. Design and its review: `Docs/design/ST-060-offers.md` §23.18.
-Affects: 01 §3.3; 02 SCR-MC-05; 03 §4.7 (`group` on the card, ranking); 07 §4.4, §4.5; DEC-110; the results page and the app; ST-060.
-Revisit when: one shop's offers still fill a list like "toothbrush" or "personal care" (a limit for each business, §23.7), or three offers
-that only mention the words keep a search from looking further away (01 §3.4).
 
 ## DEC-113 Shops are signed up in Jayanagar, Bellandur and Koramangala first; starter listings cover all of Bengaluru   (2026-12-30)
 Status: APPROVED (by owner, 2026-12-30: "Okay make it 2 jayanagar and Bellandur", then "Even kormangla")
@@ -112,7 +114,7 @@ Decision:
    part of its name ("Lakshmi store").
 2. **A search with such a word lists shops first, then offers.** A shop is a place to go to within the distance searched. A business that
    only comes to you is listed after the shops and before the offers. Each is listed once, without its offers, and none is marked "may
-   sell". This is an exception to D002's order (DEC-114 is the other). Not when the search names a brand ("Havells dealer"), and not when
+   sell". This is an exception to D002's order (DEC-117 is the other). Not when the search names a brand ("Havells dealer"), and not when
    the lowest price is asked for.
 3. **Three shops are enough** to stop looking further away, as three offers are for a thing. Ten of both kinds are too.
 4. **A search that finds nothing at all tries other words:** first with misspelt words corrected and the shop word left out of a name, then

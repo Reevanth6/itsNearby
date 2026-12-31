@@ -115,7 +115,7 @@ internal static class SearchCards
         _ => "POTENTIAL_SELLER"
     };
 
-    /// <summary>Every place's heading (DEC-114); places next to each other may share one.</summary>
+    /// <summary>Every place's heading (DEC-117); places next to each other may share one.</summary>
     public static string GroupName(ResultPlace place) => place switch
     {
         ResultPlace.NamedOffer => "NAMED",

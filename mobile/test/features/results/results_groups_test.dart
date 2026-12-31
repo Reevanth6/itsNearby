@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'results_test_app.dart';
 
 void main() {
-  testWidgets("a grocer's tap fitting is related, under one heading with the rest (DEC-114)", (
+  testWidgets("a grocer's tap fitting is related, under one heading with the rest (DEC-117)", (
     tester,
   ) async {
     final app = await ResultsApp.open(

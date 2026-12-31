@@ -297,7 +297,7 @@ ResultCard? _cardOf(Object? value) {
 }
 
 /// The API's heading for a card; its kind's when the API names none the app has, as a page kept
-/// from before DEC-114 does. A shop that may sell it is never under another one (SRCH-05.1).
+/// from before DEC-117 does. A shop that may sell it is never under another one (SRCH-05.1).
 ResultGroup _groupOf(ResultKind kind, Object? group) => switch (kind) {
   ResultKind.exactOffer => byApiName(ResultGroup.values, group) ?? ResultGroup.named,
   ResultKind.provider => byApiName(ResultGroup.values, group) ?? ResultGroup.business,

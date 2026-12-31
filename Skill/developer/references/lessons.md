@@ -2142,3 +2142,9 @@ developer got wrong, and the check that would have caught it.
 - **A figure in a comment is measured, also the one that says why a check is there.** Check: next to each number stands what gave it; an
   estimate is run once before it is written. *(BUG-092, 2026-12-31: the reason for the header's height check was worked out as 0.06;
   measured it is 0.054 in the test and 0.189 on the Android emulator)*
+- **What a search statement mentions more than once is worked out once.** Check: after a change to `SearchSql`, count the InitPlans in the
+  `EXPLAIN` of the statement before and after; a number that grew is a sub-query copied to a new mention. *(ST-060, 2026-12-31: the order of
+  results mentioned the words five more times; model searches got 11 % slower on 5 lakh documents, found by the speed comparison before the merge)*
+- **A speed run's profile and size are written in its command, and read in its first output line.** Check: `--profile`, the documents and the
+  shape stand in the script; the line "== control-before: … dataset" says them before the run is left alone. *(ST-060, 2026-12-31: a script
+  without them measured 40,000 documents where 5 lakh were meant)*

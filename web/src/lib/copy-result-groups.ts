@@ -1,4 +1,4 @@
-// Copy for the headings the results come under (DEC-114) and what is said with them, which i18n.ts
+// Copy for the headings the results come under (DEC-117) and what is said with them, which i18n.ts
 // spreads into its tables.
 
 export const englishResultGroups = {

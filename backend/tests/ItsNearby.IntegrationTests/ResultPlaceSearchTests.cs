@@ -5,7 +5,7 @@ using ItsNearby.Modules.Search;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// DEC-114 (ST-060 design §23.18) against Postgres: an offer that names what was asked for, the businesses of that
+/// DEC-117 (ST-060 design §23.18) against Postgres: an offer that names what was asked for, the businesses of that
 /// kind, what is only related, and what may sell it, in that order; and the cut keeps the same order.
 /// </summary>
 [Collection(PostgresCollection.Name)]
@@ -133,6 +133,23 @@ public sealed class ResultPlaceSearchTests(PostgresFixture database) : SearchApi
         var rows = await CandidatesWithPlacesAsync(plan, new SearchOptions { RankCandidateLimit = 3 });
 
         Assert.Equal([plumber.Id, fittings[0].Id, fittings[1].Id], rows.Select(row => row.Candidate.Id));
+    }
+
+    [Fact]
+    public async Task The_words_are_worked_out_once_however_often_the_query_mentions_them()
+    {
+        // ST-060 design §23.18: Postgres planned a copy of the words' sub-query for each mention of them.
+        var plan = PlanFor(["havells", "fan"]) with { OtherKeywords = [["havells"]] };
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await using var reader = new PostgresSearchDocumentReader(connection, plan, new SearchOptions());
+        var command = reader.CandidatesCommand(5, CancellationToken.None);
+
+        var lines = await connection.QueryAsync<string>(new CommandDefinition("EXPLAIN " + command.CommandText,
+            command.Parameters));
+
+        // One finds the documents through the index; the other two are the words and the other words of the score.
+        Assert.Equal(3, lines.Count(line => line.Contains("Function Scan on jsonb_array_elements keyword",
+            StringComparison.Ordinal)));
     }
 
     private Task SeedFansAsync() => SeedAsync(

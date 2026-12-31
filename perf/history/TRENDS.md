@@ -4,6 +4,30 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | c5968358 | search-signed-in | smoke @ local | postgres | p95 171.8 (control median 172.14999999999998, -0.2%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search | smoke @ local | postgres | p95 152 (control median 184.55, -17.6%) | improved | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 182.6 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 161.6 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 161.7 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 207.5 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search-models | smoke @ local | postgres | p95 126.9 (control median 114.3, +11.0%) | fail: p95 regressed +11.0% against the median of 2 control runs | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search-signed-in | smoke @ local | postgres | p95 312.8 (control median 309.65, +1.0%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search | smoke @ local | postgres | p95 291.6 (control median 304.75, -4.3%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-models | smoke @ local | postgres | p95 112 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 306.4 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 300 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-models | smoke @ local | postgres | p95 116.6 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 312.9 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 309.5 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search-models | smoke @ local | postgres | p95 88.3 (control median 85.5, +3.3%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search-signed-in | smoke @ local | postgres | p95 131.2 (control median 136.10000000000002, -3.6%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | c5968358 | search | smoke @ local | postgres | p95 111.6 (control median 123.6, -9.7%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-models | smoke @ local | postgres | p95 89.3 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 143.8 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 126 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-models | smoke @ local | postgres | p95 81.7 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 128.4 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 121.2 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
 | 2026-12-30 | a24f7868 | search-second-look | smoke @ local | postgres | p95 143.8 (control median 137.3, +4.7%) | ok | BUG-085, third session: in the second, another job ran during the first control |
 | 2026-12-30 | a24f7868 | search | smoke @ local | postgres | p95 92 (control median 91.75, +0.3%) | ok | BUG-085, third session: in the second, another job ran during the first control |
 | 2026-12-30 | 1a2ed985 | search-second-look | smoke @ local | postgres | p95 141.1 (control) | control | BUG-085, third session: in the second, another job ran during the first control |

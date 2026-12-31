@@ -51,7 +51,7 @@ internal sealed record RankingContext(
 }
 
 /// <summary>
-/// Ranking (07 §4.5, 01 §3.3/§3.6, D002, DEC-114): each candidate gets its kind, its features and score, and a
+/// Ranking (07 §4.5, 01 §3.3/§3.6, D002, DEC-117): each candidate gets its kind, its features and score, and a
 /// deterministic position: its place (<see cref="ResultPlaces"/>), then the sort's value, score descending, distance,
 /// branch id, document id.
 /// </summary>

@@ -1,7 +1,7 @@
 export const RESULT_KINDS = ["EXACT_OFFER", "PROVIDER", "POTENTIAL_SELLER"] as const;
 export type ResultKind = (typeof RESULT_KINDS)[number];
 
-/** The headings the results come under (DEC-114): the API says which a card belongs to. */
+/** The headings the results come under (DEC-117): the API says which a card belongs to. */
 export const RESULT_GROUPS = ["NAMED", "BUSINESS", "RELATED", "MAY_SELL"] as const;
 export type ResultGroup = (typeof RESULT_GROUPS)[number];
 

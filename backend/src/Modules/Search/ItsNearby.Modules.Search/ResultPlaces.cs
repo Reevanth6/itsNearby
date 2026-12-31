@@ -3,7 +3,7 @@ using ItsNearby.Modules.Search.Contracts;
 namespace ItsNearby.Modules.Search;
 
 /// <summary>
-/// Where a result stands (DEC-114, ST-060 design §23.18): the places come in this order, and scores are compared only
+/// Where a result stands (DEC-117, ST-060 design §23.18): the places come in this order, and scores are compared only
 /// inside one. A cursor holds a place, so a change of what one means raises the cursor's version
 /// (<see cref="SearchTokens"/>).
 /// </summary>
@@ -34,7 +34,7 @@ internal enum ResultPlace
 }
 
 /// <summary>
-/// Which kind and place each document of one search takes (01 §3.3, D002, DEC-110, DEC-114), from the text, the
+/// Which kind and place each document of one search takes (01 §3.3, D002, DEC-110, DEC-117), from the text, the
 /// categories and the document's kind alone. <see cref="SearchSql.CandidatesSql"/> orders its cut by the same places;
 /// a test puts the same documents through both.
 /// </summary>

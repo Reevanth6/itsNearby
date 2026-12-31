@@ -1893,7 +1893,7 @@ may take 500, an offer page or change 300.
 
 Second draft. The first was reviewed the same day as the architect and search-relevance (APPROVE WITH CHANGES, two
 blockers, five majors); what it changed is at the end. The owner approved the order and the new heading before any code
-(DEC-114), as it departs from D002. What the build settled is under "As built".
+(DEC-117), as it departs from D002. What the build settled is under "As built".
 
 **Why.** Q6's judged queries ran for the first time at 1b3868f1 (98.6 %, nDCG@10 0.776), and both conditions of §23.7 and
 R-3's fail. Every offer that matches in any way stands above every business:
@@ -1955,6 +1955,10 @@ corrected, with a test for each column against the writer, and a clean "before" 
 3. **The rule is written twice**, in `ResultPlaces` for the ranker and as `SearchSql.Place` for the cut.
    `ResultPlaceSearchTests` puts the same documents through both and compares the places.
 4. `ResultPlaces` is a type of its own beside the ranker, made from the plan, so each second look has its own.
+5. **The words are worked out once a statement** (`OFFSET 0` in `Relevance`; `ResultPlaceSearchTests` counts them). Postgres
+   copied their sub-query to every mention and planned each copy: 7 in the read of candidates before this, 12 with the places,
+   3 now. The first speed comparison showed it: `search-models`, whose reads find few rows, got 11 % slower on 5 lakh
+   documents (p95 114 to 127 ms), and no other scenario did.
 
 **What the runs show** (`perf/relevance/history`, corpus version bd9750704cec, 279 queries, grades drafted by the developer):
 

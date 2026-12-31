@@ -6,7 +6,7 @@ using static ItsNearby.UnitTests.TestVocabulary;
 namespace ItsNearby.UnitTests;
 
 /// <summary>
-/// DEC-114 (ST-060 design §23.18): an offer that names what was asked for comes first, then the businesses of that
+/// DEC-117 (ST-060 design §23.18): an offer that names what was asked for comes first, then the businesses of that
 /// kind, then what is only related, and last what may sell it. Scores count only inside a place.
 /// </summary>
 public sealed class ResultPlacesTests

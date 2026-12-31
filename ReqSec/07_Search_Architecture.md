@@ -156,7 +156,7 @@ When the interpretation has an `identity_key`, exact offers are fetched first vi
 
 ```
 place  : EXACT_OFFER that names it > PROVIDER of the kind > EXACT_OFFER of the kind > the rest > POTENTIAL_SELLER
-                                        (01 §3.3, D002, DEC-114; third-party never above equal first-party)
+                                        (01 §3.3, D002, DEC-117; third-party never above equal first-party)
          PROVIDER with premises within usedKm > other PROVIDER > the offers in the order above
                                         for a query that asks for shops   (01 §3.3, DEC-110)
 score  = 0.40·f_match + 0.20·f_geo + 0.15·f_fresh + 0.15·f_trust + 0.10·f_quality

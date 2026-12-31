@@ -79,7 +79,7 @@ final class EndItem extends ResultsItem {
   const EndItem();
 }
 
-/// The rows, grouped as the API ranks them (DEC-114): a heading wherever the group changes.
+/// The rows, grouped as the API ranks them (DEC-117): a heading wherever the group changes.
 List<ResultsItem> resultsItems(ResultsState state) {
   final summary = state.summary;
   final cards = state.cards;

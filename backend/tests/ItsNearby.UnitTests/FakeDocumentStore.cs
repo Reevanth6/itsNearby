@@ -4,7 +4,7 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// Search documents in memory, read as the Postgres store reads them (07 SR-2): a ring holds the documents within its
-/// radius and those whose service area covers the origin, its candidates are cut by place (DEC-114), then the best
+/// radius and those whose service area covers the origin, its candidates are cut by place (DEC-117), then the best
 /// match, then the nearest, and its counts of relevant documents are capped. When shops are asked for only they count
 /// (DEC-110). Keeps which rings were read and counted.
 /// </summary>

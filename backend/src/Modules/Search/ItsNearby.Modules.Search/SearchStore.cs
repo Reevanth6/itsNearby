@@ -249,7 +249,7 @@ internal sealed class PostgresSearchDocumentReader(
     public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct) =>
         (await connection.QueryAsync<SearchCandidate>(CandidatesCommand(radiusKm, ct))).ToList();
 
-    /// <summary>The read of candidates as it is sent, so a test can see the place each was cut by (DEC-114).</summary>
+    /// <summary>The read of candidates as it is sent, so a test can see the place each was cut by (DEC-117).</summary>
     internal CommandDefinition CandidatesCommand(int radiusKm, CancellationToken ct)
     {
         var parameters = ParametersOfPlan();
