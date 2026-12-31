@@ -21,7 +21,11 @@ class ExitRecords(private val context: Context) {
                 when (call.method) {
                     "mark" -> result.success(mark(call.arguments as String))
                     "read" -> result.success(read())
-                    "told" -> result.success(told((call.arguments as Number).toLong()))
+                    "told" -> {
+                        told((call.arguments as Number).toLong())
+                        // Not told's Unit, which the channel can't send.
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             } catch (error: RuntimeException) {

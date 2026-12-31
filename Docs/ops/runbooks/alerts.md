@@ -133,9 +133,16 @@ come from more than one browser?
 3. A failed call (`FailedCallId`)? Search the API's logs for that correlation id.
 4. One release only: stop its rollout on Play Console and send out a fixed one. An installed app can't be rolled back. Every
    release at once: look at what the API answers now, since an answer may have changed its shape.
-5. `kind="refused"`, and "Fault report from the app refused" in the logs? The app uses a word that this API doesn't have, or
-   somebody plays: deploy the API with that word (`AndroidErrorRules`). A crash that was refused isn't told again.
-6. Forged, or too noisy: as for the web's.
+5. Forged, or too noisy: as for the web's.
+
+## app-reports-refused
+
+**App reports refused (P3).** The API refused 3 or more of the Android app's fault reports in a day (`client_errors_total`,
+`kind="refused"`), so faults may go unheard.
+1. Logs: search for `Fault report from the app refused`; the line has the field, never what it held.
+2. A new version of the app came out? It uses a word that this API doesn't have: deploy the API with that word
+   (`AndroidErrorRules`). A crash that was refused isn't told again.
+3. No new version: somebody is trying things out. Nothing to do.
 
 ## privacy-canary-hit
 

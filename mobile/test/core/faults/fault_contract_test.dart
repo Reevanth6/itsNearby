@@ -73,6 +73,20 @@ void main() {
     );
   });
 
+  test('Android answers only with what the channel can send', () {
+    // Kotlin's Unit can't be: Dart then hears of a failure, after the work was done.
+    final native = [
+      for (final file in Directory('android/app/src/main/kotlin').listSync(recursive: true))
+        if (file is File) file.readAsStringSync(),
+    ].join();
+    final answers = RegExp(r'result\.success\((\w+)').allMatches(native).toList();
+
+    expect(answers, hasLength(4));
+    for (final answer in answers.where((answer) => answer[1] != 'null')) {
+      expect(native, matches(RegExp('fun ${answer[1]}\\([^)]*\\): (Int|Map<String, Any>) ')));
+    }
+  });
+
   test('every page says which screen it is', () {
     var pages = 0;
     for (final file in _sources()) {

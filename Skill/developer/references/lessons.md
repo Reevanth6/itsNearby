@@ -2158,3 +2158,6 @@ developer got wrong, and the check that would have caught it.
   `LogRedactor.Redact` in a test and come out unchanged. *(BUG-077 for ids; ST-088 M-14, 2026-12-31: 1 commit in 23 was taken for a phone)*
 - **What ties a call to an account is put on it with the token, not when Dio gets to it.** Check: a test signs out between the two, with
   an interceptor of its own in front. *(ST-088 M-15, 2026-12-31: the test waited for the queue first, which hid the gap)*
+- **What Kotlin answers on a channel is a number, a text, a list, a map or null, never `Unit`.** Check: `fault_contract_test.dart` reads
+  every `result.success` in the Android code; and a check by hand has two of a thing, not one, and reads the phone's log.
+  *(ST-088, architect, 2027-01-01: the first crash was told, then the app heard of a failure and stopped, with no test or check to see it)*

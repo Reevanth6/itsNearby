@@ -206,10 +206,11 @@ refused, so none reaches the log unchecked. A value in no list is refused, or be
   counter and its alert go on). The limit of
   reports a minute stays shared, being checked before the body is read.
 - **`client_errors_total`** has `surface="android"` with the app's kinds and `refused`, and only those pairs at zero. An app newer than
-  the API is refused, and the alert hears of that too.
+  the API is refused, and an alert of its own hears of that.
 - **A place's file** is logged when it is in a folder of ours, by a list that a test holds to `mobile/lib`; else it is `unknown`.
 - **The log's redaction leaves a whole commit alone**, as it does an id: 1 commit in 23 held ten digits that read as a phone.
-- **Alerts:** "Web faults" leaves `android` out. A new one, "App faults" (P2): 3 in 30 minutes, with its own section in the runbook.
+- **Alerts:** "Web faults" leaves `android` out. Two new ones, each with its section in the runbook: "App faults" (P2),
+  3 in 30 minutes, and "App reports refused" (P3), 3 in a day.
 - **The lists only grow.** People keep old versions of the app for months, so a word it has once sent is never taken out of the
   API's lists, and the API is deployed before the app that uses a new one.
 
