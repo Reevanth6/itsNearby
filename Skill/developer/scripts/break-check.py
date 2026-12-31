@@ -35,8 +35,9 @@ PLACE = KEPT / "place.txt"
 PASSED = "PASSED"
 CAUGHT = "CAUGHT"
 NOT_BUILT = re.compile(r": error [A-Z]+\d+|error TS\d+|Failed to compile|Compilation failed|Build FAILED")
-# xUnit, Vitest, Playwright and flutter_test, in that order.
-FAILED_TEST = re.compile(r"\[FAIL\]|^\s*(FAIL|×)\s|^\s*\d+\) \[|\[E\]$")
+# xUnit, Vitest, Playwright, flutter_test and node:test, in that order. node:test names a file that doesn't load as it
+# names a failed test, so a file's name proves nothing.
+FAILED_TEST = re.compile(r"\[FAIL\]|^\s*(FAIL|×)\s|^\s*\d+\) \[|\[E\]$|^\s*✖ (?!failing tests|.*\.test\.mjs )")
 COLOURS = re.compile(r"\x1b\[[0-9;]*m")
 
 

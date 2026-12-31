@@ -1,0 +1,67 @@
+{
+  "scenario": "search",
+  "profile": "steady-10",
+  "date": "2026-12-30T21:00:31.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 5,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 41.3,
+    "p95": 96.8,
+    "p99": 200.1
+  },
+  "rps": 10,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 49,
+    "api": 22.6
+  },
+  "role": "step",
+  "session": "steady-8db06145-20261230T205923Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 76.6
+    },
+    "en": {
+      "p95": 59
+    },
+    "kn": {
+      "p95": 52.9
+    },
+    "location": {
+      "p95": 69.8
+    },
+    "place": {
+      "p95": 196.8
+    },
+    "sparse": {
+      "p95": 87.4
+    },
+    "transliterated": {
+      "p95": 53
+    },
+    "typo": {
+      "p95": 66.1
+    },
+    "zero": {
+      "p95": 51.9
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": []
+}

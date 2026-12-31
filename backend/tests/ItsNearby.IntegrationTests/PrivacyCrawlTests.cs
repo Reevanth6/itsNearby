@@ -218,8 +218,8 @@ public sealed class PrivacyCrawlTests(PostgresFixture database) : PrivacyCrawlTe
         var secret = HomeShop.Words.Append(HomeShop.PrivateEmail)
             .FirstOrDefault(word => answer.Body.Contains(word, StringComparison.OrdinalIgnoreCase));
         if (secret is not null) return $"{answer.Endpoint} holds {secret}";
-        var root = JsonDocument.Parse(answer.Body).RootElement;
-        if (StringValuesOf(root).Any(HoldsThePincode)) return $"{answer.Endpoint} holds the pincode";
+        using var document = JsonDocument.Parse(answer.Body);
+        if (StringValuesOf(document.RootElement).Any(HoldsThePincode)) return $"{answer.Endpoint} holds the pincode";
         if (answer.Endpoint == OpenApi) return null;
         var scanner = new CanaryResponseScanner(HomeShop.Words[0], new CanaryProbeOptions(new Uri("http://test"),
             shop.BranchId, HomeShop.Latitude, HomeShop.Longitude, HomeShop.OfferName,

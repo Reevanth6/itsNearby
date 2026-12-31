@@ -83,6 +83,21 @@ export const secondLookQueries = [
 export const secondLookKinds = [...new Set(secondLookQueries.map((query) => query.kind))];
 
 /**
+ * Searches for a product by its brand and model (ST-060 design §23.16 item 4), over the stocked shops of
+ * perf/data/stocked-shops.sql, for search-models.js: a mix of their own, as the first above is kept stable.
+ * `firstCard` is the offer an answer must start with; the scenario checks it before it measures.
+ */
+export const modelQueries = [
+  // A fan that 3 in 10 shops with products sell, and a model only the largest shops have.
+  { kind: "popular_model", q: "havells hs1200", firstCard: { brand: "Havells", model: "HS-1200" } },
+  { kind: "rare_model", q: "crompton mx704", firstCard: { brand: "Crompton", model: "MX-704" } },
+  { kind: "misspelt_brand", q: "havels hs1200", firstCard: { brand: "Havells", model: "HS-1200" } },
+  { kind: "brand_alone", q: "havells" },
+  { kind: "unsold_model", q: "havells zz9999" },
+];
+export const modelKinds = [...new Set(modelQueries.map((query) => query.kind))];
+
+/**
  * What a visitor who turns on the web page's In stock only, Verified only or both sends (DEC-026
  * item 5; design note ST-035 section 4d), each named for the `filterSet` tag.
  */

@@ -1,0 +1,69 @@
+{
+  "scenario": "search",
+  "profile": "steady-40",
+  "date": "2026-12-30T21:40:07.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-1",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 179.3,
+    "p95": 870.3,
+    "p99": 1399.7
+  },
+  "rps": 39.7,
+  "errorRate": 0,
+  "droppedIterationRate": 0.00277623542476402,
+  "probeFallbackRate": 0.0027839643652561247,
+  "skippedWorkRate": 0.0038975501113585748,
+  "cpuMsPerRequest": {
+    "postgres": 137.7,
+    "api": 22.5
+  },
+  "role": "step",
+  "session": "steady-8db06145-20261230T212703Z",
+  "byQueryKind": {
+    "browse": {
+      "p95": 733.6
+    },
+    "en": {
+      "p95": 959.9
+    },
+    "kn": {
+      "p95": 615.6
+    },
+    "location": {
+      "p95": 694.1
+    },
+    "place": {
+      "p95": 1108
+    },
+    "sparse": {
+      "p95": 807.3
+    },
+    "transliterated": {
+      "p95": 492.3
+    },
+    "typo": {
+      "p95": 914.4
+    },
+    "zero": {
+      "p95": 394.1
+    }
+  },
+  "verdict": "fail",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [
+    "p95 870.3 ms is over the 500 ms target"
+  ]
+}

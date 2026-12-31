@@ -1785,3 +1785,104 @@ finding is taken below; SR-6's catalog side is a known limit (item 11), which se
 - **Not yet run (they need a stack apart from the shared one, owner):** item 1's index build time on dataset v6, the
   corpus in item 9's four steps and item 10's perf run with a `brand-model` entry. Until they are recorded the slice
   stays open in the backlog.
+
+### 23.16 Slice 7: the runs still owed (design, 2026-12-30)
+
+Slices 2, 3, 4 and 6 left runs undone because the perf stack replaced the shared one. `COMPOSE_PROJECT_NAME` has since
+given a run its own database (5322716d). This slice adds what is missing to the harness, makes the runs and records
+them. No product code changes unless a run finds a fault; that is then a bug of its own. The corpus has had its
+reference and later runs (22224bee and after), so §23.14 item 9's four steps are superseded; Q6's queries (§23.10 R-2,
+R-3) stay open and come after this slice, as judged queries of their own. ST-060 stays open until both are recorded.
+
+Reviewed by the architect before any code (2026-12-30): APPROVE WITH CHANGES, 13 findings (V-1 to V-13), all taken and
+named below where they changed the plan.
+
+1. **Ports of its own.** `infra/docker-compose.yml` publishes each host port of the services a run starts through a
+   variable whose default is today's port (`API_HOST_PORT`, which the scripts already read, `POSTGRES_HOST_PORT`,
+   `VALKEY_HOST_PORT`, `OBJECT_STORAGE_HOST_PORT`, `MAILPIT_WEB_HOST_PORT`, `MAILPIT_SMTP_HOST_PORT`), always on
+   127.0.0.1; the storage address the API signs links for follows its variable. 0 takes any free port, except for the
+   API, whose address the scripts must know: they refuse it. `RepositorySafetyTests` reads the new form and still
+   refuses a port that isn't on loopback. `--control` with a commit whose compose file has no such variable is refused
+   unless the API's port is 5080 (V-8).
+2. **The stocked shape: a second shape beside the present one, not a new version of it** (departs from §17). The
+   present shape is branch-heavy, as at launch and as B-10 asks to keep in the gate; replacing it would end every
+   scenario's history. `PERF_STOCKED_SHOPS=1` loads `perf/data/stocked-shops.sql` instead, with a shape version of its
+   own (V-11): the dataset's version is `stocked-<n>`. In each 10,000 documents: 300 shops, so branches are 3 %; 200
+   list nothing, 20 list 5 offers, 30 list 19, 30 list 67, 16 list 189 and 4 list 999, those four within 200 m of each
+   other. An offer stands where its shop does: at the point (STOREFRONT, HYBRID), or with the shop's generalised
+   coverage and no point (SERVICE_AREA_ONLY); one service area in ten has a radius of 30 km (B-10). A shop's offers are
+   in up to five neighbouring categories, with every price type, maximum prices, units and stock never confirmed
+   (V-9). Of the product offers, 6 in 10 have a brand of 0064 and a model; one model of the fans is popular. An
+   integration test checks the SQL's keys against `ItemIdentity.KeyOf` (V-12).
+3. **Catalog rows behind the stocked shape's offers** (B-2, A-13), whose ids equal the documents': the offer pages then
+   read a full catalog, and a rebuild would rewrite the documents instead of deleting them. They can be removed again:
+   the guards of 0056 let an offer go that was REMOVED over 30 days ago, and the clean-up dates it so (V-1). Before a
+   phase is recorded the seed's documents are counted, beside the present check for index-state rows: a rewrite leaves
+   such a row, a delete takes it away, so it needs both. The relevance runs count theirs too (V-9).
+4. **`search-models`**, a scenario of its own so that `search`'s mix stays as it is: the popular model, a rarer one, a
+   misspelt brand, a brand alone, and a model nobody sells (the whole ladder). Its setup stops the run when the
+   popular model isn't the first card, as over the other shape. Limits as `search`: 500 ms, fallbacks and skipped work
+   counted.
+5. **`provider-offer-update` on published offers**, over the stocked shape. `perf/data/provider-owners.sql` gives 100
+   users of fixed test phones, found by their phone where one exists already (V-5), each the OWNER of a verified,
+   public shop with one published offer; the scenario signs in as them. Each write then also adds its
+   `OfferingChanged` and the worker indexes it meanwhile, as in production. The shops have an id range (`…-9002-…`) and
+   a slug prefix (`perf-owner-`) of their own, and `run.sh` and `relevance/run.sh` remove what a killed run left before
+   they load (V-6). The clean-up stops the worker, removes everything but the users in one transaction (their consents
+   are append-only), and starts the worker again; an event still waiting then finds nothing to index (V-4). Before
+   each measured scenario the run waits, with a limit, until the outbox and the index jobs are empty (V-4). The
+   record keeps no CPU time a request, as its sign-ins would count (V-13).
+6. **`offer-pages`:** API-21.2's first page and API-21.3 over the stocked shape, as the kinds `full_list` (a shop with
+   999 offers), `small_list` and `detail`, each held to the limit of 300 ms by itself (V-3).
+7. **Measured once, by hand, on the stocked shape at 5 lakh after the k6 runs, and recorded here** (V-7, V-9):
+   - 0062's build time (§23.14 item 1 and its limit of 30 s);
+   - 20,000 confirmations through all of `SearchDocumentWriter`'s statements, one document a transaction, after a first
+     rewrite of the same documents, large service areas among them (HOT share, WAL, time);
+   - one `BranchUpdated` of a shop with 999 offers, through the worker, and one daily availability refresh;
+   - the candidates a broad query reads in one ring, and the popular model's rows and time (§23.14 item 5).
+8. **The runs:** both shapes the same day at 5 lakh, `search`, `search-signed-in`, `discovery-home` and, stocked only,
+   `search-models`, `offer-pages` and, in a run of its own, `provider-offer-update`, at `--rates 10,20,40`. The plans
+   come from a smoke run with `PERF_SEARCH_DOCUMENTS=500000` (V-10). The notes say what else ran on the machine. A
+   miss of a target is reported and becomes a bug; nothing is accepted without a decision (DEC-022).
+9. **CI is unchanged** apart from its tests: the new shape and scenarios run by hand, as `search-second-look` does.
+
+### 23.17 Slice 7: what the runs show (2026-12-31)
+
+All at 8db06145, 5 lakh documents, on a stack of its own on a quiet laptop (no Defender scan fell into them; k6 shares
+the processor). The records are in `perf/history`, dated 2026-12-30T20:19Z to 22:04Z. p95 in ms; a search and the home
+may take 500, an offer page or change 300.
+
+| Scenario | Shape | 10 req/s | 20 req/s | 40 req/s |
+|---|---|---|---|---|
+| `search` | launch-like | 97 | 169 | 180 |
+| `search` | stocked | 298 | 362 | **870** |
+| `search-signed-in` | launch-like | 100 | 144 | 168 |
+| `search-signed-in` | stocked | 322 | 370 | **1,599** |
+| `discovery-home` | launch-like | 220 | 294 | **3,315**, 11 % failed |
+| `discovery-home` | stocked | 79 | 95 | 121 |
+| `search-models` | stocked | 85 | 88 | 103 |
+| `offer-pages` | stocked | 19 | 20 | 19 |
+| `provider-offer-update` | stocked | 39 | 44 | 56 |
+
+1. **Up to 20 req/s everything holds its limit, on both shapes.** The nearest to it is a search of only a place over the
+   stocked shape: 499 ms at 20 req/s, and 510 ms in the smoke run, which failed for it.
+2. **Missed at 40 req/s, and filed:** `discovery-home` over the launch-like shape (BUG-089), and `search` and
+   `search-signed-in` over the stocked one, with the place searches (BUG-090). Nothing is accepted here.
+3. **The exact-model path costs little** (§23.14): the popular model 104 ms, a misspelt brand 131 ms and a model nobody
+   sells, which climbs the whole ladder, 126 ms, each at its highest of the three rates. The popular model has 1,224
+   offers, 959 of them within 50 km of the centre: 31 ms to read, by hand.
+4. **0062's index builds in 1.2 s** on 5 lakh documents (its limit: 30 s), and takes 16 MB. An upper bound: see item 8.
+5. **20,000 confirmations**, one document a transaction, through the worker: 255 s, 8.5 ms and 8.6 kB of WAL for each
+   write of the document, 84 % of them HOT. The first rewrite of the seeded documents took 276 s and 26 kB each, none HOT.
+6. **A `BranchUpdated` of a shop with 999 offers** is through in 2.3 s, from the event to the last of its 5 reindex jobs;
+   the writes of the documents took 11 MB of WAL. Until their job has written them its offers are hidden (§23.4.4), here for
+   under 2 s.
+7. **The daily availability refresh** of 15,000 branches a day later: 76 batches in 10 s, no document written, 13 MB of
+   WAL. When 34,871 documents' live status had run out as well, 27 s and 333 MB.
+8. **The stocked seed was wrong in one column**, seen while these ran: it gave the 241,968 offers without a brand and a
+   model an `identity_key` too, which the indexer leaves empty (§13.2, A-2), and `PerfSeedTests` asked for just that. No
+   scenario looks for such a key (a model query reads the range of its brand and model), so the table above stands; the
+   index of item 4 was about twice as full as it would be, and item 5's first rewrite had to empty those keys. The seed
+   is now shape version 2 (`stocked-2`), which no run has measured yet, so the next run starts its series.
+9. **Seen beside it:** with 40,000 events published in ten minutes, the dispatcher's look for new ones took 64 to 69 ms
+   on average. Not looked into.

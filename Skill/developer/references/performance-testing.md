@@ -17,7 +17,8 @@ perf/
 │  ├─ search.js            GET /v1/search: mixed query mix (below) (ST-032)
 │  ├─ suggestions.js       GET /v1/search/suggestions (ST-033)
 │  ├─ branch-profile.js    GET /v1/branches/{id} (ST-040)
-│  ├─ offer-update.js      authenticated write path (NFR-02.2)
+│  ├─ search-models.js, offer-pages.js  over shops with full catalogs (ST-060)
+│  ├─ provider-offer-update.js  authenticated write path (NFR-02.2)
 │  └─ lib/                 profiles and summary writer
 ├─ data/                   perf dataset generator and query mix (ST-034)
 ├─ lib/  test/             gate, records, history: node:test, 100 % covered

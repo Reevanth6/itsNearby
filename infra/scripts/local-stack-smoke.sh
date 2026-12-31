@@ -20,7 +20,7 @@ compose=(docker compose -f "$repo_root/infra/docker-compose.yml" --profile app)
 api_base_url="${API_BASE_URL:-http://localhost:$api_host_port}"
 api_host_port="$(port_of_url "$api_base_url")"
 # Dev-only credentials from infra/seaweedfs/s3.json (same as .env.example Storage__*).
-object_storage_url="${OBJECT_STORAGE_URL:-http://localhost:9000}"
+object_storage_url="${OBJECT_STORAGE_URL:-http://localhost:${OBJECT_STORAGE_HOST_PORT:-9000}}"
 object_storage_credentials="itsnearby:itsnearby-dev-secret"
 object_storage_signature="aws:amz:us-east-1:s3"
 status_wait_timeout_seconds=180

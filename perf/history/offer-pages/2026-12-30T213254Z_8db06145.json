@@ -1,0 +1,47 @@
+{
+  "scenario": "offer-pages",
+  "profile": "steady-10",
+  "date": "2026-12-30T21:32:54.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-1",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 7.2,
+    "p95": 18.8,
+    "p99": 36
+  },
+  "rps": 10,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 13.6,
+    "api": 9.5
+  },
+  "role": "step",
+  "session": "steady-8db06145-20261230T212703Z",
+  "byQueryKind": {
+    "detail": {
+      "p95": 9.9
+    },
+    "full_list": {
+      "p95": 30.2
+    },
+    "small_list": {
+      "p95": 9.1
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": []
+}

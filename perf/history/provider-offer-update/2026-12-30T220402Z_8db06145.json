@@ -1,0 +1,40 @@
+{
+  "scenario": "provider-offer-update",
+  "profile": "steady-40",
+  "date": "2026-12-30T22:04:02.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-1",
+    "searchDocuments": 500000,
+    "offers": 485100,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 29.4,
+    "p95": 56.4,
+    "p99": 114.6
+  },
+  "rps": 40,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "role": "step",
+  "session": "steady-8db06145-20261230T220022Z",
+  "byQueryKind": {
+    "confirm": {
+      "p95": 80.1
+    },
+    "patch": {
+      "p95": 35.8
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": []
+}

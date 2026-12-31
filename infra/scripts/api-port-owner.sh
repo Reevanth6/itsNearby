@@ -48,11 +48,11 @@ api_port_listener_names() {
 
 # Returns non-zero, naming the process, when anything but Docker listens on the API's host port. A listener whose
 # owner can't be read is let through with a warning: it may be Docker's. A port that isn't a number stops it, as
-# nothing could be checked.
+# nothing could be checked, and so does 0, which gives the API any free port, that no script would know.
 ensure_docker_owns_api_port() {
   local owners foreign_owners
-  if [[ ! "$api_host_port" =~ ^[0-9]+$ ]]; then
-    echo "The API's port \"$api_host_port\" isn't a number, so who owns it can't be checked (BUG-004)." >&2
+  if [[ ! "$api_host_port" =~ ^[1-9][0-9]*$ ]]; then
+    echo "The API's port \"$api_host_port\" isn't a number from 1 up, so who owns it can't be checked (BUG-004)." >&2
     return 1
   fi
   owners="$(api_port_listener_names)"

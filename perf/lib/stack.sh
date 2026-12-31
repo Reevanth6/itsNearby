@@ -76,6 +76,83 @@ COMMIT;
 SQL
 }
 
+# The SQL that deletes the catalog rows whose ids lie from the prefix $1 to the prefix $2. 0056's guards let an offer
+# and its histories go only once it was REMOVED over 30 days ago, so the offers are first dated so.
+catalog_removal_sql() {
+  local id_range="BETWEEN '$1-000000000000' AND '$2-ffffffffffff'"
+  cat <<SQL
+UPDATE catalog.offers SET status = 'REMOVED', removed_at = now() - interval '31 days' WHERE id $id_range;
+DELETE FROM catalog.offer_price_history WHERE offer_id $id_range;
+DELETE FROM catalog.offer_stock_confirmations WHERE offer_id $id_range;
+DELETE FROM catalog.offer_service_confirmations WHERE offer_id $id_range;
+DELETE FROM catalog.offers WHERE id $id_range;
+DELETE FROM catalog.catalog_items WHERE id $id_range;
+SQL
+}
+
+# Deletes the catalog rows behind the search documents of the prefix $1 (perf/data/stocked-shops.sql), then VACUUMs.
+# Never fails, as it also runs on exit.
+remove_catalog_rows() {
+  { echo "BEGIN;"; catalog_removal_sql "$1" "$1"; echo "COMMIT;"; } | psql_in_stack >/dev/null || true
+  psql_in_stack -c "VACUUM catalog.offers, catalog.catalog_items" >/dev/null || true
+}
+
+# The id prefix and the slug prefix of every row perf/data/provider-owners.sql writes.
+provider_owner_id_prefix="00000000-0000-7000-9002"
+provider_owner_slug_prefix="perf-owner-"
+provider_owners_sql="$repo_root/perf/data/provider-owners.sql"
+
+# Deletes everything perf/data/provider-owners.sql wrote but the users, and the documents the worker made of it; does
+# nothing when there is none. The worker is stopped meanwhile: a delivery that had read an offer before its delete
+# would write the document back after it. What still waits in the outbox then finds no offer and writes nothing. On the
+# shared stack that pauses the worker for every session (perf/README.md says how a run gets a stack of its own). Never
+# fails, as it also runs on exit.
+remove_provider_owners() {
+  local owner_count id_range="BETWEEN '$provider_owner_id_prefix-000000000000' AND
+    '$provider_owner_id_prefix-ffffffffffff'"
+  owner_count="$(psql_in_stack -tA -c \
+    "SELECT count(*) FROM provider.businesses WHERE slug LIKE '$provider_owner_slug_prefix%'")" || return 0
+  if [[ "$owner_count" == 0 ]]; then return 0; fi
+  "${compose[@]}" stop worker >/dev/null || true
+  psql_in_stack >/dev/null <<SQL || true
+BEGIN;
+DELETE FROM search.search_documents WHERE id $id_range;
+DELETE FROM search.search_index_state WHERE aggregate_id $id_range;
+DELETE FROM search.branch_availability WHERE branch_id $id_range;
+$(catalog_removal_sql "$provider_owner_id_prefix" "$provider_owner_id_prefix")
+DELETE FROM identity.role_assignments WHERE id $id_range;
+DELETE FROM provider.branches WHERE id $id_range;
+DELETE FROM provider.businesses WHERE id $id_range;
+COMMIT;
+SQL
+  "${compose[@]}" start worker >/dev/null || true
+}
+
+index_backlog_timeout_seconds=300
+
+# Waits until the worker has nothing left to index: no event unpublished and no index job due. A scenario that writes
+# (provider-offer-update) leaves some behind, whose indexing the next one's figures would hold. Fails, saying why, when
+# some is left after index_backlog_timeout_seconds or what is left can't be counted.
+wait_for_indexing() {
+  local backlog waited_seconds=0
+  while true; do
+    backlog="$(psql_in_stack -tA -c "SELECT (SELECT count(*) FROM platform.outbox_events WHERE published_at IS NULL)
+      + (SELECT count(*) FROM platform.jobs WHERE queue = 'search-index' AND status IN ('QUEUED', 'RUNNING')
+        AND run_at <= now())")" || backlog=""
+    if [[ ! "$backlog" =~ ^[0-9]+$ ]]; then
+      echo "Could not count the events and index jobs the worker has to go." >&2
+      return 1
+    fi
+    if [[ "$backlog" == 0 ]]; then return 0; fi
+    if [[ "$waited_seconds" -ge "$index_backlog_timeout_seconds" ]]; then
+      echo "The worker still has $backlog events and index jobs to go after ${index_backlog_timeout_seconds}s." >&2
+      return 1
+    fi
+    sleep 2
+    waited_seconds=$((waited_seconds + 2))
+  done
+}
+
 # Prints how many search documents have ids starting with the prefix $1.
 count_search_documents() {
   psql_in_stack -tA -c "SELECT count(*) FROM search.search_documents WHERE $(id_prefix_condition "$1")"
@@ -94,9 +171,11 @@ index_state_range_condition() {
 # ST-051 design §18: the indexer writes a search_index_state row for every document it writes or deletes, and the
 # seeds write none, so a row in the seed's range (prefix $1 to prefix $2) means a document source rewrote a seeded
 # document during the run: a rebuild, a category reindex, or an event the worker found waiting in the outbox. The run
-# then measured other documents. Prints why and fails, also when the rows can't be counted.
+# then measured other documents. A document it deleted took its row along (SearchDocumentWriter), so the seed's
+# documents are counted too: they must be the $3 that were loaded (ST-060 design §23.16 item 3). Prints why and fails,
+# also when either can't be counted.
 refuse_reindexed_seed() {
-  local reindexed_count
+  local reindexed_count seed_count
   if ! reindexed_count="$(psql_in_stack -tA -c \
     "SELECT count(*) FROM search.search_index_state WHERE $(index_state_range_condition "$1" "$2")")"; then
     echo "Could not count search.search_index_state's rows, so whether the indexer rewrote seeded documents is" \
@@ -107,6 +186,16 @@ refuse_reindexed_seed() {
     echo "The indexer rewrote $reindexed_count seeded search documents during the run (search.search_index_state" \
       "holds their ids): a rebuild, a category reindex or a waiting event ran, so the run measured other" \
       "documents; nothing recorded (Docs/guides/developer-notes.md)." >&2
+    return 1
+  fi
+  if ! seed_count="$(count_search_documents "$1")"; then
+    echo "Could not count the seeded search documents, so whether the indexer deleted any is unknown; nothing" \
+      "recorded." >&2
+    return 1
+  fi
+  if [[ "$seed_count" != "$3" ]]; then
+    echo "$3 search documents were seeded and $seed_count are left: something deleted or added some during the run," \
+      "so it measured other documents; nothing recorded (Docs/guides/developer-notes.md)." >&2
     return 1
   fi
 }
