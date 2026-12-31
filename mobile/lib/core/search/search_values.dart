@@ -13,13 +13,26 @@ T? byApiName<T extends ApiNamed>(List<T> values, Object? apiName) {
   return null;
 }
 
-/// The group a result belongs to, in the order the groups show (SRCH-01.1, D002).
+/// What a result is (01 §3.3).
 enum ResultKind with ApiNamed {
   exactOffer('EXACT_OFFER'),
   provider('PROVIDER'),
   potentialSeller('POTENTIAL_SELLER');
 
   const ResultKind(this.apiName);
+
+  @override
+  final String apiName;
+}
+
+/// The heading a result comes under (DEC-114): the API says which, and in what order.
+enum ResultGroup with ApiNamed {
+  named('NAMED'),
+  business('BUSINESS'),
+  related('RELATED'),
+  maySell('MAY_SELL');
+
+  const ResultGroup(this.apiName);
 
   @override
   final String apiName;

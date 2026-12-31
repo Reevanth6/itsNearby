@@ -48,8 +48,25 @@ internal sealed record SearchPlan
     /// </summary>
     public IReadOnlyList<string> ModelPrefixes { get; init; } = [];
 
+    /// <summary>
+    /// The keywords that named none of <see cref="Categories"/>, when there are some: "havells" of "havells fan".
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> OtherKeywords { get; init; } = [];
+
     /// <summary>The query asks for shops, and for no brand's or model's (<see cref="SearchPlanner"/>).</summary>
     public bool AsksForShop { get; init; }
+
+    /// <summary>A product is searched (<see cref="SearchPlanner.IsProductSearch"/>).</summary>
+    public bool IsProductSearch { get; init; }
+
+    /// <summary>The lowest price comes first (01 §3.5).</summary>
+    public bool ComparesPrices { get; init; }
+
+    /// <summary>
+    /// A business that matches only by its category may sell what is searched (01 §3.3); when shops are asked for, it
+    /// is what was asked for.
+    /// </summary>
+    public bool HasPotentialSellers => IsProductSearch && !ListsShops;
 
     /// <summary>
     /// Shops are listed, and before what they sell (DEC-110; design Docs/design/BUG-007-second-look.md §2): they are
@@ -149,6 +166,16 @@ internal sealed record SearchCandidate
     public bool MatchesTitle { get; init; }
 
     /// <summary>
+    /// Every keyword is somewhere in the text: the title, brand or model, the categories' names or the description.
+    /// </summary>
+    public bool MatchesText { get; init; }
+
+    /// <summary>
+    /// The title, brand or model has every one of <see cref="SearchPlan.OtherKeywords"/>; false when there are none.
+    /// </summary>
+    public bool MatchesOtherWords { get; init; }
+
+    /// <summary>
     /// The exact-model path's read only (<see cref="SearchSql.ExactModelSql"/>): how far the storefront is, at any
     /// distance; null without one. Each ring works out <see cref="DistanceKm"/> from it (<see cref="ExactModels"/>).
     /// </summary>
@@ -219,7 +246,11 @@ internal sealed class PostgresSearchDocumentReader(
     public ISearchDocumentReader For(SearchPlan otherPlan) =>
         new PostgresSearchDocumentReader(connection, otherPlan, options);
 
-    public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct)
+    public async Task<IReadOnlyList<SearchCandidate>> FindCandidatesAsync(int radiusKm, CancellationToken ct) =>
+        (await connection.QueryAsync<SearchCandidate>(CandidatesCommand(radiusKm, ct))).ToList();
+
+    /// <summary>The read of candidates as it is sent, so a test can see the place each was cut by (DEC-114).</summary>
+    internal CommandDefinition CandidatesCommand(int radiusKm, CancellationToken ct)
     {
         var parameters = ParametersOfPlan();
         parameters.AddDynamicParams(new
@@ -229,9 +260,8 @@ internal sealed class PostgresSearchDocumentReader(
             candidateLimit = options.RankCandidateLimit
         });
         var candidatesSql = plan.IsPlaceBrowse ? PlaceSearchSql.PlaceCandidatesSql : SearchSql.CandidatesSql;
-        var candidates = await connection.QueryAsync<SearchCandidate>(new CommandDefinition(
-            SearchSql.WithSimilarTitle(candidatesSql, plan), parameters, cancellationToken: ct));
-        return candidates.ToList();
+        return new CommandDefinition(SearchSql.WithSimilarTitle(candidatesSql, plan), parameters,
+            cancellationToken: ct);
     }
 
     public async Task<IReadOnlyList<SearchCandidate>> FindExactModelsAsync(int radiusKm, CancellationToken ct) =>
@@ -294,6 +324,7 @@ internal sealed class PostgresSearchDocumentReader(
     {
         var match = options.Match;
         var filters = plan.Filters;
+        var places = ResultPlaces.Of(plan);
         var parameters = new DynamicParameters(new
         {
             originLat = plan.OriginLat,
@@ -302,6 +333,7 @@ internal sealed class PostgresSearchDocumentReader(
             branchCoveringCell = LocationCells.Covering(plan.OriginLat, plan.OriginLon, DocKinds.Branch),
             now = plan.Now,
             keywords = JsonSerializer.Serialize(plan.Keywords, KeywordJson),
+            otherKeywords = JsonSerializer.Serialize(plan.OtherKeywords, KeywordJson),
             typedKeywords = plan.TypedKeywords.ToArray(),
             typedWordStarts = plan.TypedKeywords.Select(SearchSql.WordStart).ToArray(),
             categoryIds = plan.Categories.Select(category => category.Id).ToArray(),
@@ -315,6 +347,9 @@ internal sealed class PostgresSearchDocumentReader(
             filterCategoryIds = plan.FilterCategoryIds.ToArray(),
             includesOffers = plan.IncludesOffers,
             listsShops = plan.ListsShops,
+            hasWords = places.HasWords,
+            hasPotentialSellers = places.HasPotentialSellers,
+            comparesPrices = places.ComparesPrices,
             includesBranches = plan.IncludesBranches,
             priceTypes = filters.PriceTypes.ToArray(),
             minPrice = filters.MinPrice,

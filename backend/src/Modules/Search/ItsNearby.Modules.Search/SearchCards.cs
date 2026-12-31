@@ -36,6 +36,7 @@ internal static class SearchCards
         var card = new ResultCard
         {
             ResultKind = KindName(result.Kind),
+            Group = GroupName(result.Position.Place),
             Source = FirstParty,
             BranchId = candidate.BranchId,
             BusinessId = candidate.BusinessId,
@@ -112,6 +113,15 @@ internal static class SearchCards
         ResultKind.ExactOffer => "EXACT_OFFER",
         ResultKind.Provider => "PROVIDER",
         _ => "POTENTIAL_SELLER"
+    };
+
+    /// <summary>Every place's heading (DEC-114); places next to each other may share one.</summary>
+    public static string GroupName(ResultPlace place) => place switch
+    {
+        ResultPlace.NamedOffer => "NAMED",
+        ResultPlace.Shop or ResultPlace.VisitingBusiness or ResultPlace.Business => "BUSINESS",
+        ResultPlace.MaySell => "MAY_SELL",
+        _ => "RELATED"
     };
 
     public static string IntentName(QueryIntent intent) => intent switch

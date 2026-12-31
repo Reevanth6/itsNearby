@@ -38,6 +38,7 @@ class ResultCard {
   const ResultCard({
     required this.key,
     required this.kind,
+    required this.group,
     required this.title,
     required this.branchId,
     required this.categories,
@@ -64,6 +65,7 @@ class ResultCard {
   /// One per result of a search: the offer's id, or the branch's id, with the kind.
   final String key;
   final ResultKind kind;
+  final ResultGroup group;
 
   /// An offer's title, or the branch's name.
   final String title;
@@ -264,6 +266,7 @@ ResultCard? _cardOf(Object? value) {
   final card = ResultCard(
     key: '${kind.apiName}:$id',
     kind: kind,
+    group: _groupOf(kind, value['group']),
     title: title as String,
     brand: textOrNull(value['brand']),
     model: textOrNull(value['model']),
@@ -293,6 +296,14 @@ ResultCard? _cardOf(Object? value) {
   return kind == ResultKind.potentialSeller ? _withoutOfferDetails(card) : card;
 }
 
+/// The API's heading for a card; its kind's when the API names none the app has, as a page kept
+/// from before DEC-114 does. A shop that may sell it is never under another one (SRCH-05.1).
+ResultGroup _groupOf(ResultKind kind, Object? group) => switch (kind) {
+  ResultKind.exactOffer => byApiName(ResultGroup.values, group) ?? ResultGroup.named,
+  ResultKind.provider => byApiName(ResultGroup.values, group) ?? ResultGroup.business,
+  ResultKind.potentialSeller => ResultGroup.maySell,
+};
+
 /// SRCH-05.1 holds on the phone whatever the API sends: a potential seller never shows a price,
 /// stock, brand or model.
 ResultCard _withoutOfferDetails(ResultCard card) {
@@ -303,6 +314,7 @@ ResultCard _withoutOfferDetails(ResultCard card) {
   return ResultCard(
     key: card.key,
     kind: card.kind,
+    group: card.group,
     title: card.title,
     branchId: card.branchId,
     localityName: card.localityName,

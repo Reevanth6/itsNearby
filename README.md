@@ -64,7 +64,7 @@ Enums are stored in `UPPER_SNAKE` (e.g. `PENDING_OWNER_APPROVAL`); PascalCase na
 
 1. **Discovery only in V1.** No payments, booking, checkout, delivery or chat (D001).
 2. **Ranking ignores money.** The ranking function takes no plan, payment or entitlement input. The Search module must not depend on `Entitlements` or `Billing` (D010, SRCH-04.1); an architecture test enforces this.
-3. **Exact before potential.** `EXACT_OFFER` > `PROVIDER` > `POTENTIAL_SELLER`. Potential-seller cards **never** show price, stock, model or "availability confirmed" (D002, SRCH-05.1). A search that asks for a shop ("grocery store") lists the shops before the offers, and a business that only comes to you between them (DEC-110).
+3. **Exact before potential.** Offers that name what was asked for > businesses of that kind > related results > `POTENTIAL_SELLER` (D002, DEC-114). Potential-seller cards are always last and **never** show price, stock, model or "availability confirmed" (SRCH-01.1, SRCH-05.1). A search that asks for a shop ("grocery store") lists the shops before the offers, and a business that only comes to you between them (DEC-110).
 4. **Private addresses never leak.** For `SERVICE_AREA_ONLY` branches, no public endpoint returns coordinates, address text or distance; only `coversYourArea` (LOC-05.1).
 5. **Public DTOs are allowlists.** Persistence entities are never serialized (ARC-02.5).
 6. **Third-party data is labelled unverified**, kept separately with provenance and cache expiry, and never copied into first-party columns (ARC-06.5).

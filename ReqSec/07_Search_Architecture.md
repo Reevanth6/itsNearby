@@ -133,8 +133,8 @@ The interpretation includes resolved category ids, the `identity_key` if any, th
           a query that asks for shops counts no offers: 10 branches or 3 shops within r are enough (01 §3.4, DEC-110)
           manual radius → skip the probe, usedKm = chosen radius
 3. RANK   candidates within usedKm:
-            exact-identity path (SR-4) ∪ top 1,000 by text score (ts_rank_cd / trigram similarity)
-          → compute features (match, geo, freshness, trust, quality) → tier → score → tiebreak
+            exact-identity path (SR-4) ∪ top 1,000 by place, then text score (ts_rank_cd / trigram similarity)
+          → compute features (match, geo, freshness, trust, quality) → place → score → tiebreak
           → page of 20
 4. HYDRATE the 20 ids from the profile cache; apply the privacy projection.
 5. THIRD PARTY (flag `third_party_places`) once, at usedKm, only if first-party exact < limit;
@@ -150,18 +150,19 @@ Queries are written so the planner can `BitmapAnd` the GIN text index and the Gi
 
 ### 4.4 SR-4: exact-model fast path
 
-When the interpretation has an `identity_key`, exact offers are fetched first via `ix_sd_identity` + `ST_DWithin`. This guarantees EXACT_OFFER-first (D002, SRCH-01.1) at B-tree cost.
+When the interpretation has an `identity_key`, exact offers are fetched first via `ix_sd_identity` + `ST_DWithin`. They name what was asked for, so they have the first place (01 §3.3, D002, SRCH-01.1), at B-tree cost.
 
 ### 4.5 Ranking (doc 01 values, configurable)
 
 ```
-tier   : EXACT_OFFER > PROVIDER > POTENTIAL_SELLER          (D002; third-party never above equal first-party)
-         PROVIDER with premises within usedKm > other PROVIDER > EXACT_OFFER
+place  : EXACT_OFFER that names it > PROVIDER of the kind > EXACT_OFFER of the kind > the rest > POTENTIAL_SELLER
+                                        (01 §3.3, D002, DEC-114; third-party never above equal first-party)
+         PROVIDER with premises within usedKm > other PROVIDER > the offers in the order above
                                         for a query that asks for shops   (01 §3.3, DEC-110)
 score  = 0.40·f_match + 0.20·f_geo + 0.15·f_fresh + 0.15·f_trust + 0.10·f_quality
 f_geo  = storefront: 1 − distance/usedRadius
          service-area covering origin: 0.8 + specificity_bonus(coverage_area_km2)     (SQ-9)
-order  : tier, score DESC, distance ASC, branch_id ASC       (deterministic)
+order  : place, score DESC, distance ASC, branch_id ASC      (deterministic)
 ```
 
 **Coverage-specificity bonus (SQ-9, Build default (provisional), configurable):**
@@ -180,7 +181,7 @@ Config keys are `Search:Weights:{Match,Geo,Freshness,Trust,Quality}` and `Search
 
 ### 4.6 SR-5: keyset pagination
 
-The cursor carries the last `(tier, score, distance, id)` inside the signed `searchStateId` (30 min TTL, SRCH-06.1). Every page costs the same as page 1. Guests are capped at 10 pages (SRCH-X4).
+The cursor carries the last `(place, score, distance, id)` inside the signed `searchStateId` (30 min TTL, SRCH-06.1). Every page costs the same as page 1. Guests are capped at 10 pages (SRCH-X4).
 
 ### 4.7 SR-6: caching layers
 

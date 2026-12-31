@@ -1226,7 +1226,9 @@ developer got wrong, and the check that would have caught it.
 - **Every e2e spec a change touches runs on a fresh build before the commit.** Check: `pnpm build`, then
   `npx playwright test <each changed spec> --trace off`; a role query doesn't see a control inside a closed
   `<details>`, so open it as a person would. *(ST-053 e2, 2026-12-22: the S-77 assertion changed for BUG-020 was
-  written without a run and failed on the Publish button inside the row's "More")*
+  written without a run and failed on the Publish button inside the row's "More"; ST-060, architect hook, 2026-12-31: a script put the
+  card's new field into the scripted answers of nine files, and into what one test expects the page to send)* Enforced by:
+  `unrun_browser_tests` in `self-check.sh`, which names each browser test changed after the last passing run.
 - **A scripted edit that cuts text between markers is checked by its test count.** Check: before and after a
   script rewrites a test file, compare the number of `it(` lines (`grep -c`); a drop that wasn't meant fails the
   edit. *(ST-053 e2, 2026-12-22: a cut that ran to the first `});` after a marker removed the "gone category"

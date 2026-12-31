@@ -15,8 +15,8 @@ Search is the product. Make the right local result appear in the top 3, for Engl
 
 ## Ranking model (build default, provisional OD-08; storage and retrieval design in `ReqSec/07`)
 
-1. **Tiers first:** EXACT_OFFER > PROVIDER > POTENTIAL_SELLER (D002). For a query that asks for shops, PROVIDER comes first, and of those the ones with premises within the radius (DEC-110).
-2. **Within a tier** (doc 01 §3.6, chosen in 07 SQ-5): `score = 0.40·match + 0.20·geo(1 − d/usedRadius; service-area covering origin = 0.8) + 0.15·freshness + 0.15·trust + 0.10·quality`.
+1. **Places first** (01 §3.3, D002, DEC-114; `ResultPlaces.cs`): an offer that names what was asked for > a PROVIDER of that kind > an offer of that kind > the rest > POTENTIAL_SELLER. For a query that asks for shops, PROVIDER comes first, and of those the ones with premises within the radius (DEC-110).
+2. **Within a place** (doc 01 §3.6, chosen in 07 SQ-5): `score = 0.40·match + 0.20·geo(1 − d/usedRadius; service-area covering origin = 0.8) + 0.15·freshness + 0.15·trust + 0.10·quality`.
 3. Deterministic tiebreak: score DESC, distance ASC, branch id ASC.
 4. Third-party potential sellers: ≤ 40 % of a page and ≤ 20 per query, fetched once at the final radius, always labelled.
 5. Radius ladder 5/10/20/50 km via **probe-then-rank** (07 §4.2). Stop at the first ring with ≥ 10 first-party results (relevance ≥ 0.5) or ≥ 3 exact offers. For a query that asks for shops: ≥ 10 branches or ≥ 3 shops within the ring.

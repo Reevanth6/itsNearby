@@ -1887,11 +1887,11 @@ may take 500, an offer page or change 300.
 9. **Seen beside it:** with 40,000 events published in ten minutes, the dispatcher's look for new ones took 64 to 69 ms
    on average. Not looked into.
 
-### 23.18 An offer ranks first when it names what was asked (design, 2026-12-31, before code)
+### 23.18 An offer ranks first when it names what was asked (2026-12-31)
 
 Second draft. The first was reviewed the same day as the architect and search-relevance (APPROVE WITH CHANGES, two
-blockers, five majors); what it changed is at the end. **The owner decides the order and the new heading before any code**,
-as it departs from D002.
+blockers, five majors); what it changed is at the end. The owner approved the order and the new heading before any code
+(DEC-114), as it departs from D002. What the build settled is under "As built".
 
 **Why.** Q6's judged queries ran for the first time at 1b3868f1 (98.6 %, nDCG@10 0.776), and both conditions of §23.7 and
 R-3's fail. Every offer that matches in any way stands above every business:
@@ -1909,8 +1909,8 @@ and the build has no such threshold. §23.7 and R-3 agreed on this class of fix 
 
 | Place | Who | Heading |
 |---|---|---|
-| 1 | An offer that **names** it: every word in its title, brand or model; the exact-model rows; in a browse, every offer | Confirmed by providers |
-| 2 | A `PROVIDER` in a category the query names; every `PROVIDER` when it names none | Businesses and services |
+| 1 | An offer that **names** it: every word in its title, brand or model, or beside another word the word that named a category it is in; the exact-model rows; in a browse, every offer | Confirmed by providers |
+| 2 | A `PROVIDER` in a category the query names, or searched for by its name; every `PROVIDER` when it names none | Businesses and services |
 | 3 | An offer in a category the query names; when it names none, an offer with the words anywhere in its text | **Related results** (new) |
 | 4 | What is left and is no `POTENTIAL_SELLER`: an offer or a `PROVIDER` in none of the named categories, an offer found only by a similar title | **Related results** |
 | 5 | `POTENTIAL_SELLER` | Businesses that may sell this |
@@ -1942,9 +1942,17 @@ corrected, with a test for each column against the writer, and a clean "before" 
    per group, in the order the groups come.
 6. The cursor goes to v5: an older one is refused, as with v4.
 
-**Open, to measure before the code is final.** Offers found by a category's word in another language or by an attribute fall
-to place 3 (`ಬೀಗ` and a padlock, `double sharing pg` and the room that says so in an attribute). The candidate answer: a
-word that named a category the offer is in counts as being in its title, when another word is there.
+**As built.**
+
+1. **A word that named a category the offer is in counts as being in its title, when another word is there** (left open by the
+   design): `havells fan` names a "Havells Festiva" filed under fans, which would otherwise stand below every fan shop.
+   `SearchPlan.OtherKeywords` are the words that named no category, and `Relevance` returns `matches_other_words` for them.
+   A category's word alone never counts, so `plumber` still doesn't name a tap fitting.
+2. **A business searched for by its name is in place 2 in whatever category**, when a word of the name isn't just a
+   category's: `ravi electricals`, but not every shop called "… pipes" for `pipe`.
+3. **The rule is written twice**, in `ResultPlaces` for the ranker and as `SearchSql.Place` for the cut.
+   `ResultPlaceSearchTests` puts the same documents through both and compares the places.
+4. `ResultPlaces` is a type of its own beside the ranker, made from the plan, so each second look has its own.
 
 **Not changed.** The ladder counts every offer as exact (01 §3.4), so three that only mention the words still end the climb
 at 5 km: a follow-up with judged queries of its own. A cap on one business's offers is §23.7's other option, and comes only

@@ -60,9 +60,9 @@ final class NoticesItem extends ResultsItem {
 }
 
 final class GroupHeadingItem extends ResultsItem {
-  const GroupHeadingItem(this.kind, {required this.isNoneConfirmed});
+  const GroupHeadingItem(this.group, {required this.isNoneConfirmed});
 
-  final ResultKind kind;
+  final ResultGroup group;
 
   /// Only potential sellers were found: "No provider has confirmed this item nearby" comes first.
   final bool isNoneConfirmed;
@@ -79,19 +79,21 @@ final class EndItem extends ResultsItem {
   const EndItem();
 }
 
-/// The rows, grouped as the API ranks them (SRCH-01.1: exact offers first, D002): a heading
-/// wherever the kind changes.
+/// The rows, grouped as the API ranks them (DEC-114): a heading wherever the group changes.
 List<ResultsItem> resultsItems(ResultsState state) {
   final summary = state.summary;
   final cards = state.cards;
   final isOnlyPotential = cards.every((card) => card.kind == ResultKind.potentialSeller);
-  ResultKind? previousKind;
+  ResultGroup? previousGroup;
   return [
     if (state.keptAt case final keptAt?) KeptItem(keptAt),
     if (summary != null) NoticesItem(summary),
     for (final (index, card) in cards.indexed) ...[
-      if (card.kind != previousKind)
-        GroupHeadingItem(previousKind = card.kind, isNoneConfirmed: isOnlyPotential && index == 0),
+      if (card.group != previousGroup)
+        GroupHeadingItem(
+          previousGroup = card.group,
+          isNoneConfirmed: isOnlyPotential && index == 0,
+        ),
       CardItem(card, index),
     ],
     const EndItem(),
@@ -143,8 +145,8 @@ class ResultsList extends StatelessWidget {
         onTakeOffer: actions.onTakeOffer,
       ),
     ),
-    GroupHeadingItem(:final kind, :final isNoneConfirmed) => _GroupHeading(
-      kind: kind,
+    GroupHeadingItem(:final group, :final isNoneConfirmed) => _GroupHeading(
+      group: group,
       isNoneConfirmed: isNoneConfirmed,
     ),
     CardItem(:final card, :final index) => () {
@@ -164,19 +166,20 @@ class ResultsList extends StatelessWidget {
 }
 
 class _GroupHeading extends StatelessWidget {
-  const _GroupHeading({required this.kind, required this.isNoneConfirmed});
+  const _GroupHeading({required this.group, required this.isNoneConfirmed});
 
-  final ResultKind kind;
+  final ResultGroup group;
   final bool isNoneConfirmed;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final style = Theme.of(context).textTheme.titleSmall;
-    final heading = switch (kind) {
-      ResultKind.exactOffer => strings.resultsGroupExactOffer,
-      ResultKind.provider => strings.resultsGroupProvider,
-      ResultKind.potentialSeller => strings.resultsGroupPotentialSeller,
+    final heading = switch (group) {
+      ResultGroup.named => strings.resultsGroupExactOffer,
+      ResultGroup.business => strings.resultsGroupProvider,
+      ResultGroup.related => strings.resultsGroupRelated,
+      ResultGroup.maySell => strings.resultsGroupPotentialSeller,
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
@@ -190,7 +193,7 @@ class _GroupHeading extends StatelessWidget {
               Expanded(
                 child: Semantics(header: true, child: Text(heading, style: style)),
               ),
-              if (kind == ResultKind.potentialSeller)
+              if (group == ResultGroup.maySell)
                 Tooltip(
                   message: strings.resultsMaySellInfo,
                   triggerMode: TooltipTriggerMode.tap,

@@ -3943,7 +3943,7 @@ Remove a story's section once its items are done.
   - Kannada suffixes: "ವೈರ್" against "ವೈರ್‌ಗಳು", "ನೀರಿನ ಟ್ಯಾಂಕ್" against "ನೀರಿನ ಟ್ಯಾಂಕ್‌ಗಳು" (it finds only tank
     cleaning), "ಹಣ್ಣಿನ ಅಂಗಡಿ" against "ಹಣ್ಣು";
   - ranking: for "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" from Hesaraghatta, offers 20 km away rank above the village store
-    0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
+    0.4 km away (every offer came first then; DEC-110 and DEC-114 changed that); "electrical shop" finds only shops whose
     description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
     required.
 - **The vocabulary round (migration 0030, 2026-12-12): 89.5 % → 98.2 %, nDCG@10 0.703 → 0.784** (corpus 2552b1153e21,
@@ -4402,8 +4402,11 @@ Remove a story's section once its items are done.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
-- The 1,000-candidate cut orders the way the relevance sort ranks: offers first (they can reach EXACT_OFFER), then
-  the match score, then distance with a service area covering the origin counting as 0 km. The DISTANCE and
+- The 1,000-candidate cut orders the way the relevance sort ranks: by place (DEC-114, `ResultPlaces`), then
+  the match score, then distance with a service area covering the origin counting as 0 km. The place is written twice,
+  in C# (`ResultPlaces.PlaceOf`) and in SQL (`SearchSql.Place`): change both, and
+  `The_cut_and_the_ranking_give_every_document_the_same_place` compares them. A change of what a place means also needs a
+  new cursor version (`SearchTokens`), or a page two asked for across the release repeats or skips results. The DISTANCE and
   PRICE_LOW sorts use the same cut, so in a dense area with more than 1,000 matches the nearest or cheapest can be
   cut before ranking (ST-034 makes the cut follow the sort). A HYBRID branch whose coverage includes the origin takes
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);

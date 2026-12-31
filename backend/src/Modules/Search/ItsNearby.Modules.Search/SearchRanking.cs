@@ -33,20 +33,17 @@ public static class FreshnessLabels
             isManaged), at);
 }
 
-/// <summary>A ranked result: the document, its kind, its features and score, and its place in the order.</summary>
+/// <summary>A ranked result: the document, its kind, its features and score, and its position.</summary>
 internal sealed record RankedResult(
     SearchCandidate Candidate, ResultKind Kind, RankingFeatures Features, double Score, ResultPosition Position);
 
 /// <summary>What ranking needs besides the documents: radius used, moment, what was searched, order.</summary>
 internal sealed record RankingContext(
-    int RadiusKm, DateTimeOffset RankedAt, bool IsProductSearch, IReadOnlyList<ResultKind> ResultKinds,
+    int RadiusKm, DateTimeOffset RankedAt, ResultPlaces Places, IReadOnlyList<ResultKind> ResultKinds,
     SearchSort Sort, QueryVocabulary Vocabulary)
 {
     /// <summary>What is under a serious report (<see cref="ISeriousReports"/>), by branch or offer id.</summary>
     public IReadOnlySet<Guid> SeriouslyReported { get; init; } = ImmutableHashSet<Guid>.Empty;
-
-    /// <summary>Shops are asked for (<see cref="SearchPlan.ListsShops"/>).</summary>
-    public bool ListsShops { get; init; }
 
     /// <summary>A report on a shop counts for its items too; one on an item, for that item alone.</summary>
     public bool IsSeriouslyReported(SearchCandidate candidate) =>
@@ -54,43 +51,29 @@ internal sealed record RankingContext(
 }
 
 /// <summary>
-/// Ranking (07 §4.5, 01 §3.3/§3.6, D002): each candidate gets its kind (the tier), its features and score, and a
-/// deterministic position: tier, then the sort's value, score descending, distance, branch id, document id. When shops
-/// are asked for, they are the first tier, the businesses that only come to you the second, and offers the third
-/// (DEC-110).
+/// Ranking (07 §4.5, 01 §3.3/§3.6, D002, DEC-114): each candidate gets its kind, its features and score, and a
+/// deterministic position: its place (<see cref="ResultPlaces"/>), then the sort's value, score descending, distance,
+/// branch id, document id.
 /// </summary>
 internal sealed class SearchRanker(SearchOptions options)
 {
-    /// <summary>Of a search that asks for shops: both come before every <see cref="ResultKind"/>'s own.</summary>
-    private const int ShopTier = -2;
-    private const int VisitingBusinessTier = -1;
-
     public IReadOnlyList<RankedResult> Rank(IReadOnlyList<SearchCandidate> candidates, RankingContext context)
     {
         // A branch with a matching offer on the list is not also shown as one that "may sell" it; and when shops are
         // asked for, a shop on the list is not shown again for each of its offers.
-        var repeatedKind = context.ListsShops ? ResultKind.ExactOffer : ResultKind.PotentialSeller;
-        var shownDocKind = context.ListsShops ? DocKinds.Branch : DocKinds.Offer;
+        var places = context.Places;
+        var repeatedKind = places.ListsShops ? ResultKind.ExactOffer : ResultKind.PotentialSeller;
+        var shownDocKind = places.ListsShops ? DocKinds.Branch : DocKinds.Offer;
         var shownBranches = candidates.Where(candidate => candidate.DocKind == shownDocKind)
             .Select(candidate => candidate.BranchId).ToHashSet();
         return candidates
-            .Select(candidate => (Candidate: candidate,
-                Kind: KindOf(candidate, context.IsProductSearch && !context.ListsShops)))
+            .Select(candidate => (Candidate: candidate, Kind: places.KindOf(candidate)))
             .Where(entry => entry.Kind != repeatedKind || !shownBranches.Contains(entry.Candidate.BranchId))
             .Where(entry => context.ResultKinds.Count == 0 || context.ResultKinds.Contains(entry.Kind))
             .Select(entry => RankedResultOf(entry.Candidate, entry.Kind, context))
             .OrderBy(result => result.Position)
             .ToList();
     }
-
-    /// <summary>
-    /// 01 §3.3: an offer is an EXACT_OFFER. A branch is a POTENTIAL_SELLER when a product is searched and only its
-    /// categories matched (it may sell it, unconfirmed); otherwise a PROVIDER (a service, or its name was searched).
-    /// </summary>
-    public static ResultKind KindOf(SearchCandidate candidate, bool isProductSearch) =>
-        candidate.DocKind == DocKinds.Offer ? ResultKind.ExactOffer
-        : isProductSearch && !candidate.MatchesTitle ? ResultKind.PotentialSeller
-        : ResultKind.Provider;
 
     /// <summary>The strictest window among the document's categories, per field (01 §5.4).</summary>
     public static CategoryFreshness FreshnessWindowsOf(SearchCandidate candidate, QueryVocabulary vocabulary)
@@ -116,16 +99,9 @@ internal sealed class SearchRanker(SearchOptions options)
             Math.Clamp(candidate.MatchScore, 0, 1), GeoOf(candidate, context.RadiusKm),
             FreshnessOf(candidate, context), TrustOf(candidate, context), QualityOf(candidate));
         var score = features.ScoreWith(options.Weights);
-        var position = new ResultPosition(TierOf(candidate, kind, context), SortValueOf(candidate, context.Sort), score,
-            candidate.DistanceKm ?? 0, candidate.BranchId, candidate.Id);
+        var position = new ResultPosition(context.Places.PlaceOf(candidate), SortValueOf(candidate, context.Sort),
+            score, candidate.DistanceKm ?? 0, candidate.BranchId, candidate.Id);
         return new RankedResult(candidate, kind, features, score, position);
-    }
-
-    /// <summary>D002, but for a search that asks for shops (DEC-110).</summary>
-    private static int TierOf(SearchCandidate candidate, ResultKind kind, RankingContext context)
-    {
-        if (!context.ListsShops || kind != ResultKind.Provider) return (int)kind;
-        return candidate.HasPremisesNearby ? ShopTier : VisitingBusinessTier;
     }
 
     /// <summary>
