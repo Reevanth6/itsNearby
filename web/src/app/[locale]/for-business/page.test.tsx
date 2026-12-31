@@ -28,12 +28,13 @@ describe("the page for businesses", () => {
     );
   });
 
-  it("D010: says that no plan changes the order of results", async () => {
+  it("D010, DEC-114: no payment changes the order of results; an ad would be marked", async () => {
     render(await ForBusiness(props("en")));
 
-    const fair = partOf("Nobody can pay to appear above you");
+    const fair = partOf("The order of results can't be bought");
     expect(fair.getByText(/ordered mainly by/)).toHaveTextContent(
-      "If we offer paid plans later, they won't change that order.",
+      "Payment never changes that order. If we add advertisements later, each will be marked " +
+        "“Ad” and shown apart from these results.",
     );
   });
 

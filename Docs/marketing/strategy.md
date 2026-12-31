@@ -125,7 +125,7 @@ Sources and dates are in §11.
 | Customer with an **urgent fix** | "Something broke. I need someone nearby who answers, at a fair starting price" | The saved number, a neighbour, the hardware shop | The usual person doesn't answer, or there is no usual person | Giving a phone number before calling; an empty result |
 | **Kannada-first** customer | "Let me type it the way I say it" | Asks someone | The search understands "nalli repair" and the page reads in Kannada | English-only pieces and pages |
 | **Tradesperson working from home** | "I want calls from people nearby, and I keep what I earn" | Word of mouth; some pay a commission or buy leads | It is free, takes minutes, and nobody sees where they live | Papers they don't have; a form in English |
-| **Counter shop** with no online presence, or only WhatsApp | "People should know I have it, and at what price" | The board outside; regulars | The listing is free and position can't be bought; one tap keeps it right | Having to update stock every few days |
+| **Counter shop** with no online presence, or only WhatsApp | "People should know I have it, and at what price" | The board outside; regulars | The listing is free and the order of results can't be bought; one tap keeps it right | Having to update stock every few days |
 
 Left for later: customers planning a purchase (they need product catalogs with fresh stock, which cell B starts to give); people new to the area (few in Jayanagar; the main segment if HSR Layout is chosen); shops already listed elsewhere and tired of paying; classes; retailers with several branches (catalog import comes in R2).
 
@@ -183,7 +183,7 @@ The zero-result report (ST-033, built) shows where a cell is still dry.
 
 **To customers.** For households in Jayanagar who need something repaired today, itsNearby is the neighbourhood's own list of tradespeople and repair shops, in Kannada and English, that shows who serves your street and the starting price they confirmed, unlike asking around or a directory that passes your enquiry on, because each price shows when its provider last confirmed it (D002, D017), "verified" means ownership was checked (D004), and the order of results takes no payment (D010).
 
-**To providers.** For tradespeople and counter shops in Jayanagar who live by word of mouth, itsNearby is the free listing where people nearby find your prices and call you directly, unlike lead sellers and commission apps, because the listing is free and stays free (D023, ENT-01), position can't be bought (D010), and a home address is never shown (D008, LOC-05).
+**To providers.** For tradespeople and counter shops in Jayanagar who live by word of mouth, itsNearby is the free listing where people nearby find your prices and call you directly, unlike lead sellers and commission apps, because the listing is free and stays free (D023, ENT-01), the order of results can't be bought (D010, DEC-114), and a home address is never shown (D008, LOC-05).
 
 - **Must simply work (parity):** it finds the provider, shows the hours, and lets the customer call. None of this is true of the cell until the cell is liquid.
 - **The reason to switch (difference):** for customers, a confirmed starting price from someone who serves their street, searched in their own words. For providers: free, fair, private.
@@ -199,7 +199,7 @@ Each line is true only when its stories are released: search (ST-032), profiles 
 | Customers: the proof | Each price shows when the provider last confirmed it. | ಪ್ರತಿ ದರದ ಜೊತೆ, ಅದನ್ನು ಕೊನೆಯದಾಗಿ ಯಾವಾಗ ದೃಢೀಕರಿಸಿದರು ಎಂದು ಕಾಣುತ್ತದೆ. | D017 |
 | Customers: with any line that mentions calling | Search without an account. To call, sign in once with your phone number. | ಹುಡುಕಲು ಖಾತೆ ಬೇಡ. ಕರೆ ಮಾಡಲು ಒಮ್ಮೆ ಫೋನ್ ನಂಬರ್ ಕೊಟ್ಟು ಸೈನ್ ಇನ್ ಮಾಡಿ. | ID-01, ADR-12 |
 | Providers: the promise | Your listing is free, and stays free. | ಇಲ್ಲಿ ನಿಮ್ಮ ಅಂಗಡಿ ಅಥವಾ ಸೇವೆ ಸೇರಿಸಲು ಹಣ ಬೇಡ. ಮುಂದೆಯೂ ಬೇಡ. | D023, ENT-01 |
-| Providers: fairness | Nobody can pay to appear above you. | ಹಣ ಕೊಟ್ಟು ಯಾರೂ ನಿಮಗಿಂತ ಮೇಲೆ ಬರಲು ಆಗುವುದಿಲ್ಲ. | D010 |
+| Providers: fairness | The order of results can't be bought. Ads, when they come, are always marked. | **To be redone by a fluent reader** (ux-localization): the draft said the line this one replaced, and Kannada work is on hold (DEC-071) | D010, DEC-114 |
 | Providers: no middleman | Customers call you directly. No commission, nobody in between. | ಗ್ರಾಹಕರು ನೇರವಾಗಿ ನಿಮಗೇ ಕರೆ ಮಾಡುತ್ತಾರೆ. ಕಮಿಷನ್ ಇಲ್ಲ, ಮಧ್ಯವರ್ತಿ ಇಲ್ಲ. | D001 |
 | Providers who work from home | Work from home? Your address is never shown. You choose the areas you serve. | ಮನೆಯಿಂದಲೇ ಕೆಲಸ ಮಾಡುತ್ತೀರಾ? ನಿಮ್ಮ ವಿಳಾಸ ಯಾರಿಗೂ ಕಾಣುವುದಿಲ್ಲ. ಯಾವ ಏರಿಯಾಗಳಿಗೆ ಹೋಗುತ್ತೀರಿ ಎಂಬುದು ನಿಮ್ಮ ಆಯ್ಕೆ. | D008, LOC-05 |
 | On a listed shop's counter | Our prices are on itsNearby. | ನಮ್ಮ ದರಗಳು itsNearby ನಲ್ಲಿವೆ. | CAT-06 |
@@ -214,7 +214,7 @@ Not to be said until the product says it: anything about what happens to a custo
 | **Seed supply** | Providers can list | Cells A and B pass the liquid test (§4) | Visits and sit-down listing; the first two weeks with each provider. No customer placements |
 | **Light demand** | The gate reads READY and cell A is liquid | The cell holds its numbers for four weeks without a visit | Counter cards, shop posters, the home sticker, notice boards, providers sharing their page; pages indexed |
 | **Expand** | The cell holds | — | Classes in Jayanagar for March to June, then the next neighbourhood, with the costs learned |
-| **Monetise** | R4, after the legal and GST sign-off (`README.md §3`, invariant 9) | — | Not planned here. Until then the pitch says only that paid extras are planned for later and never change who appears first |
+| **Monetise** | R4, after the legal and GST sign-off (`README.md §3`, invariant 9) | — | Not planned here. Until then the pitch says only that paid extras are planned for later: marked ads and a Growth plan; the normal order is never for sale (D010, DEC-114) |
 
 ### Days 1 to 30: the five moves
 
@@ -518,5 +518,6 @@ Status: SUGGESTED
 
 | Date | What changed | Why |
 |---|---|---|
+| 2026-12-31 | §5: the providers' fairness line is "The order of results can't be bought. Ads, when they come, are always marked.", and its Kannada waits for a fluent reader; §4 and §5 say "the order of results" where they said "position"; §6: the Monetise row names marked ads and a Growth plan | DEC-114: up to 2 advertisements, each marked "Ad", are planned above the normal results, so "Nobody can pay to appear above you" would stop being true. The owner chose to change the wording before the pilot |
 | 2026-12-12 | §6: where home-service providers come from (four routes) | The owner asked for these routes in the first runs; OpenStreetMap was checked and holds almost no home-service pros |
 | 2026-12-11 | First strategy written: one cell first (Jayanagar for repairs), five moves for the Prepare phase, eight decisions | The owner asked for the go-to-market strategy for the launch, and gave the budget, the hours and the brand status |

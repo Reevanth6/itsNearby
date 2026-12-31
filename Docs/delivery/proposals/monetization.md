@@ -251,6 +251,13 @@ Unchanged for now, and still true: "Free, and stays free"; "Your listing is free
 orders and no payments"; the Terms' "we do not sell, deliver, book or take payment for anything". The Terms and the
 customer FAQ ("Does PeekNear charge me? No") change when the first paid stream is switched on.
 
+**Applied on 2026-12-31** (branch `copy/order-cant-be-bought`), after the ux-localization review, with two differences
+from the table. The FAQ's answer keeps "Payment never changes that order." as a sentence of its own, as the page for
+businesses has it: in one sentence, "it" stood first for the business and then for the order. And the pages write “Ad”
+with the curved quotation marks the site uses. The marketing skill's claims list and its pitch say the same now, the
+strategy says "the order of results" where it said "position", and the Kannada draft of the old line waits for a fluent
+reader.
+
 ## 12. Requirement changes that follow
 
 Made stream by stream, with each design, not by this document.

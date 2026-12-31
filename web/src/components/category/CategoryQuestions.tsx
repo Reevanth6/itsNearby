@@ -1,6 +1,9 @@
 import { t, type Locale } from "@/lib/i18n";
 
-/** The first two answers are open: what the badge means, and that nobody pays to come first. */
+/**
+ * The first two answers are open: what the badge means, and that the order isn't paid for (D010;
+ * DEC-114: an advertisement, when there is one, is marked).
+ */
 const QUESTIONS = [
   { question: "category.verifiedQuestion", answer: "category.verifiedAnswer", isOpen: true },
   { question: "category.paidQuestion", answer: "category.paidAnswer", isOpen: true },

@@ -1210,7 +1210,16 @@ Remove a story's section once its items are done.
 - **Its sentences are promises, and other work can make them untrue.** `web/src/lib/copy-business.ts` says that a listing is free
   for up to 5 branches, that no payment changes the order of results, that nobody takes a commission, that a code comes by
   WhatsApp, which documents a claim needs, how long the check takes, and which kinds of business can't join (DEC-078). A change to
-  any of these changes the page in the same PR, as ST-120 did with step 3. Next: the paid plans of V2.
+  any of these changes the page in the same PR, as ST-120 did with step 3. Next: the first paid stream of DEC-114.
+  Since 2026-12-31 the page says "If we add advertisements later, each will be marked “Ad”…", and "Good to know" on a
+  category's page (`copy-profile.ts`) says "Advertisements, when we add them, will be marked “Ad”". The change that shows
+  the first advertisement says both in the present; the Terms and "Does PeekNear charge me?" change when the first paid
+  stream is switched on (`Docs/delivery/proposals/monetization.md` §11).
+- **Nine pictures of the workflow pages still show the words of before 2026-12-31** (DEC-114): `w01-18-for-businesses` and
+  `w11-01-category-page` at both widths, and the page behind the sign-in sheet in the desktop `w02-01` to `w02-05`. The steps'
+  text holds as it is. A walkthrough builds a stack of its own and walks for about 20 minutes (`tools/README.md`), and another
+  session's perf stack (`perf060`) was up on this laptop that day, so they weren't taken again. The next walkthrough replaces
+  them; delete this entry then.
 - **"For businesses" is `ForBusinessesLink`,** which leads a guest to the page and a signed-in person to `/provider`. Use it on the
   customer site in place of a link to `/provider`: until the session is known it is a guest's link.
 - **A new customer page with an address of its own** goes into `PATH_WITHOUT_LANGUAGE` (`middleware.ts`), into

@@ -219,11 +219,14 @@ describe("the questions (02 §7, ST-119 slice 6)", () => {
       questions.map((details) => [details.querySelector("summary")!.textContent, details.open]),
     ).toEqual([
       ["What does “Verified business” mean?", true],
-      ["Can a business pay to come first?", true],
+      ["Are these results paid for?", true],
       [`Does ${BRAND_NAME} charge me?`, false],
       ["Are these prices final?", false],
     ]);
-    expect(section).toHaveTextContent("Payment never changes it.");
+    // D010, DEC-114: the order isn't paid for, and an advertisement would be marked.
+    expect(section).toHaveTextContent(
+      "Payment never changes that order. Advertisements, when we add them, will be marked “Ad”.",
+    );
     expect(section).toHaveTextContent(`${BRAND_NAME} takes no payment and no booking.`);
   });
 
