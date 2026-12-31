@@ -91,7 +91,7 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
     private async Task<IReadOnlyList<string>> DetailWordsOfAsync(string documentKey)
     {
         var position = Documents().FindIndex(document => Text(document, "key") == documentKey) + 1;
-        Assert.True(position > 0, $"documents.json has no {documentKey}");
+        Assert.True(position > 0, $"documents.json has no document with key {documentKey}");
         return (await QueryAsync<string[]>($$"""
             SELECT tsvector_to_array(ts_filter(tsv, '{c}')) FROM search.search_documents
             WHERE id = '{{SeededIdOf(position)}}'
@@ -132,7 +132,8 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
             FROM search.search_documents
             """)).ToDictionary(document => document.Id);
         await ExecuteAsync("DELETE FROM search.search_documents");
-        return Documents().Select((document, index) => (Key: Text(document, "key")!, Facts: facts[SeededIdOf(index + 1)]))
+        return Documents()
+            .Select((document, index) => (Key: Text(document, "key")!, Facts: facts[SeededIdOf(index + 1)]))
             .ToDictionary(document => document.Key, document => document.Facts);
     }
 
@@ -196,12 +197,14 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
         Assert.All(Documents(), document =>
         {
             var seeded = facts[Text(document, "key")!];
-            var hasDescription = (Text(document, "description") ?? Text(document, "descriptionKn")) is not null;
+            var hasDescription = Text(document, "description") is not null;
             var isManaged = seeded.ManagementStatus == "MANAGED";
             var expected = seeded.DocKind == "BRANCH"
                 ? ListingCompleteness.OfBranch(hasDescription, hasHours: isManaged, hasExactPlace: isManaged)
-                : ListingCompleteness.OfOffer(hasDescription,
-                    hasDetails: Text(document, "brand") is not null || document.TryGetProperty("attributes", out _),
+                // An offer's Kannada description counts too: its source joins the two.
+                : ListingCompleteness.OfOffer(hasDescription || Text(document, "descriptionKn") is not null,
+                    hasDetails: Text(document, "brand") is not null || Text(document, "model") is not null
+                        || document.TryGetProperty("attributes", out _),
                     hasPrice: Text(document, "priceType") != "QUOTE");
             Assert.Equal(expected, seeded.QualityScore, 0.001f);
         });

@@ -4,6 +4,7 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | 05fccb4b | df910f62b54e | 277 (0) | 97.5 % (none) | 0.77 | ok: first run of corpus version df910f62b54e: nothing to compare with | ST-060 Q6: the seed carries what the indexer writes; before the ranking change |
 | 2026-12-30 | 1b3868f1 | 05c3e70dc25c | 276 (0) | 98.6 % (none) | 0.776 | ok: first run of corpus version 05c3e70dc25c: nothing to compare with | ST-060 Q6: offers outside their shop's trade, descriptions and attributes; no ranking change |
 | 2026-12-30 | 93f879ef | dfb9a89c2b94 | 270 (0) | 99.3 % (99.3 %) | 0.787 | ok |  |
 | 2026-12-30 | 4d3873e4 | dfb9a89c2b94 | 270 (0) | 99.3 % (none) | 0.787 | ok: first run of corpus version dfb9a89c2b94: nothing to compare with | BUG-084: words only the listings know; two new queries |

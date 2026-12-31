@@ -117,7 +117,8 @@ WITH facts AS (
   FROM relevance_document document
   LEFT JOIN relevance_document branch
     ON document.body ->> 'kind' = 'OFFER' AND branch.key = document.body ->> 'branchKey'
-  JOIN taxonomy.categories first_category ON first_category.slug = document.body -> 'categories' ->> 0
+  -- LEFT, so that a document without a category fails on category_ids instead of leaving the corpus unseen.
+  LEFT JOIN taxonomy.categories first_category ON first_category.slug = document.body -> 'categories' ->> 0
 ),
 placed AS (
   SELECT facts.*,
