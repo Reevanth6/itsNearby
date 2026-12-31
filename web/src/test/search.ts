@@ -10,6 +10,7 @@ type Fields = Record<string, unknown>;
 export function offerCard(overrides: Fields = {}): Fields {
   return {
     resultKind: "EXACT_OFFER",
+    group: "NAMED",
     source: "FIRST_PARTY",
     offerId: "0193c000-0000-7000-8000-000000000001",
     title: "Crompton ceiling fan 1200 mm",
@@ -41,6 +42,7 @@ export function offerCard(overrides: Fields = {}): Fields {
 export function providerCard(overrides: Fields = {}): Fields {
   return {
     resultKind: "PROVIDER",
+    group: "BUSINESS",
     source: "FIRST_PARTY",
     branchId: "0193d000-0000-7000-8000-000000000002",
     businessId: "0193e000-0000-7000-8000-000000000002",
@@ -69,6 +71,7 @@ export function providerCards(count: number, from = 1): Fields[] {
 export function potentialSellerCard(overrides: Fields = {}): Fields {
   return {
     resultKind: "POTENTIAL_SELLER",
+    group: "MAY_SELL",
     source: "FIRST_PARTY",
     branchId: "0193d000-0000-7000-8000-000000000003",
     businessId: "0193e000-0000-7000-8000-000000000003",

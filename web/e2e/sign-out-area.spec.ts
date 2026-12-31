@@ -7,6 +7,7 @@ import { expect, test, type Page } from "./watched";
 
 const card = {
   resultKind: "PROVIDER",
+  group: "BUSINESS",
   source: "FIRST_PARTY",
   name: "Sharma Hardware",
   branchId: "0193b000-0000-7000-8000-0000000000aa",

@@ -208,6 +208,7 @@ test("a room in the results says who can stay, and to call for the address", asy
   const confirmedAt = new Date().toISOString();
   const room = {
     resultKind: "EXACT_OFFER",
+    group: "NAMED",
     source: "FIRST_PARTY",
     offerId: "0193b000-0000-7000-8000-0000000f1010",
     title: "Double sharing room",

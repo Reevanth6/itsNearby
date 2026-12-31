@@ -30,6 +30,7 @@ const fix = chosen({
 const card = (over: Partial<ResultCard> = {}): ResultCard => ({
   key: "PROVIDER:branch-1",
   kind: "PROVIDER",
+  group: "BUSINESS",
   title: "Ravi Electricals",
   name: "Ravi Electricals",
   slug: "ravi-electricals",

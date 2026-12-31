@@ -27,6 +27,11 @@ Map<String, Object?> resultCard(
   Map<String, Object?> changes = const {},
 }) => {
   'resultKind': kind,
+  'group': switch (kind) {
+    'EXACT_OFFER' => 'NAMED',
+    'PROVIDER' => 'BUSINESS',
+    _ => 'MAY_SELL',
+  },
   if (kind == 'EXACT_OFFER') 'offerId': 'offer-$number',
   if (kind == 'EXACT_OFFER') 'title': 'Bulb $number' else 'name': 'Shop $number',
   'branchId': 'branch-$number',

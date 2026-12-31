@@ -39,7 +39,7 @@ tracker has 28 rows: none is `DONE`, one is `IN_PROGRESS`. Several depend on oth
 | 6 | ST-081, trimmed: find a user or business, and suspend it | yes | Without it there is no way to stop a fraudulent listing or a stolen account. Feature flags and taxonomy editing can wait |
 | 7 | ST-082 and ST-090, the rest: alerts and the audit log | yes | D3, B4: an outage or a failed deletion must be noticed |
 | 8 | ST-088 Crash and error reporting | yes | App faults reach only the phone's own log today |
-| 9 | ST-060, the rest: the search speed runs with offers | yes | A gate before that part is deployed |
+| 9 | ST-060, the rest: the search speed runs with offers | yes | A gate before that part is deployed. Run on 2026-12-31, with the judged queries (design §23.17, §23.18) |
 | 10 | ST-071, trimmed: "Report wrong info" and its staff queue | no | P0. In the pilot, the grievance form covers it |
 | 11 | ST-083 Seed listings, for all of Bengaluru (DEC-113) | no | An empty search gives a new visitor no reason to return |
 | 12 | ST-092 Safer scripts on customer pages | no | B6; the owner accepted the risk only until launch (DEC-059) |

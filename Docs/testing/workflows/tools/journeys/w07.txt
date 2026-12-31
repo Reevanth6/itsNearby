@@ -15,9 +15,9 @@ w07-06-results-category-word | Search for `fan`. | The same product; the 20 km f
 w07-07-typed-place | On the home page type `wire in jayanagar`, without searching yet. | Under the box: "In Jayanagar · Use my location instead". The search would start from Jayanagar; the button searches from your own place. |
 
 == Other kinds of result
-w07-10-results-service | Clear the filters and search for `plumber`. | A service with "Starting at ₹300 / visit", "Serves your area": no address, no distance, no Directions. Under it, the business itself. | UX-19
+w07-10-results-service | Clear the filters and search for `plumber`. | The plumber first, under "Businesses and services": "Serves your area", no address, no distance, no Directions. Then its "Tap and pipe leak repair", "Starting at ₹300 / visit", under "Related results", as its name doesn't say plumber. | UX-19
 w07-11-results-rental | Search for `scooter on rent`. | "₹450 / day", "Available now", "At least 1 day · Bring a driving licence and ID proof". |
-w07-12-results-house | Search for `house for rent`. | "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address". | UX-26
+w07-12-results-house | Search for `house for rent`. | "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the PG, and its room under "Related results": "Women only", "Call for the address". | UX-26
 w07-13-results-place-in-query | Search for `wire in jayanagar`. | "Near Jayanagar, from your search" with "Use my location instead". |
 w07-14-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" and "Browse categories". | UX-21
 w07-15-results-other-words | Search for `best electrical shop`. | "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it. A misspelt word is corrected the same way. |

@@ -345,7 +345,7 @@ public sealed class SearchServiceTests
         store.Documents = Offers(12);
         var options = CappedOptions();
         var atCap = Tokens(clock, options).WriteCursor(new SearchCursor(SearchTokens.RequestHashOf(Near()), 5, Now,
-            new ResultPosition(0, 0, 1, 0, Guid.Empty, Guid.Empty), ReturnedCount: 8));
+            new ResultPosition(ResultPlace.NamedOffer, 0, 1, 0, Guid.Empty, Guid.Empty), ReturnedCount: 8));
 
         var page = (await SearchAsync(Near() with { Cursor = atCap, IsSignedIn = true }, options)).Result!;
 

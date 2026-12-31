@@ -1,0 +1,306 @@
+{
+  "scenario": "search-models",
+  "profile": "smoke",
+  "date": "2026-12-31T08:41:10.000Z",
+  "gitSha": "935311bd",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-2",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 62.1,
+    "p95": 112,
+    "p99": 154
+  },
+  "rps": 70.2,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "probeFallbackRate": 0,
+  "skippedWorkRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 60.1,
+    "api": 16.1
+  },
+  "role": "control",
+  "session": "control-935311bd-20261231T081230Z",
+  "byQueryKind": {
+    "brand_alone": {
+      "p95": 58.4
+    },
+    "misspelt_brand": {
+      "p95": 83.5
+    },
+    "popular_model": {
+      "p95": 132.8
+    },
+    "rare_model": {
+      "p95": 66.4
+    },
+    "unsold_model": {
+      "p95": 139.3
+    }
+  },
+  "verdict": "control",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "e551af1c7282",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 30,
+        "maxMs": 62.2,
+        "maxSharedBlocks": 574,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)))))",
+            "calls": 30,
+            "maxMs": 62.2,
+            "maxSharedBlocks": 574
+          }
+        ]
+      },
+      {
+        "statementId": "371454bdcfc4",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 16,
+        "maxMs": 43.47,
+        "maxSharedBlocks": 1231,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Index Scan on search_documents using ix_sd_identity_prefix)))",
+            "calls": 10,
+            "maxMs": 2.9,
+            "maxSharedBlocks": 174
+          },
+          {
+            "shape": "Limit(Gather Merge(Result(Sort(Bitmap Heap Scan on search_documents(Bitmap Index Scan using ix_sd_identity_prefix)))))",
+            "calls": 6,
+            "maxMs": 43.47,
+            "maxSharedBlocks": 1231
+          }
+        ]
+      },
+      {
+        "statementId": "616b58cb239e",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 9,
+        "maxMs": 17.03,
+        "maxSharedBlocks": 568,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)))))",
+            "calls": 9,
+            "maxMs": 17.03,
+            "maxSharedBlocks": 568
+          }
+        ]
+      },
+      {
+        "statementId": "229f4348e302",
+        "sql": "SELECT d.id, d.doc_kind AS docKind, d.branch_id AS branchId, d.business_id AS businessId, d.catalog_item_id AS catalogIt",
+        "calls": 6,
+        "maxMs": 8.93,
+        "maxSharedBlocks": 1217,
+        "shapes": [
+          {
+            "shape": "Limit(Result(Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using ix_sd_identity_prefix, Bitmap Index Scan using ix_sd_identity_prefix)))))",
+            "calls": 6,
+            "maxMs": 8.93,
+            "maxSharedBlocks": 1217
+          }
+        ]
+      },
+      {
+        "statementId": "9f45b31a9b74",
+        "sql": "SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek, opens_at::interval AS opensA",
+        "calls": 27,
+        "maxMs": 1.86,
+        "maxSharedBlocks": 197,
+        "shapes": [
+          {
+            "shape": "Bitmap Heap Scan on branch_hours(Bitmap Index Scan using ix_hours_branch)",
+            "calls": 27,
+            "maxMs": 1.86,
+            "maxSharedBlocks": 197
+          }
+        ]
+      },
+      {
+        "statementId": "2b98a1bbcaa0",
+        "sql": "WITH matched AS MATERIALIZED ( SELECT d.doc_kind, reach.storefront_meters, CASE WHEN reach.covers_origin THEN 0 ELSE rea",
+        "calls": 4,
+        "maxMs": 0.68,
+        "maxSharedBlocks": 64,
+        "shapes": [
+          {
+            "shape": "Sort(Bitmap Heap Scan on search_documents(BitmapOr(Bitmap Index Scan using gix_sd_tsv_cells, Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_trgm_cells)), Function Scan(Aggregate(CTE Scan CTE matched), Aggregate(CTE Scan CTE matched)))",
+            "calls": 4,
+            "maxMs": 0.68,
+            "maxSharedBlocks": 64
+          }
+        ]
+      },
+      {
+        "statementId": "34ac74247150",
+        "sql": "SELECT branch_id AS branchId, name, name_kn AS nameKn, business_name AS businessName, business_name_kn AS businessNameKn",
+        "calls": 27,
+        "maxMs": 0.62,
+        "maxSharedBlocks": 120,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Index Scan on branches using branches_pkey, Index Scan on businesses using businesses_pkey)",
+            "calls": 27,
+            "maxMs": 0.62,
+            "maxSharedBlocks": 120
+          }
+        ]
+      },
+      {
+        "statementId": "d3a25156e2c6",
+        "sql": "SELECT id, price_max_amount AS maxAmount, price_unit AS unit, price_unit_kn AS unitKn, price_min_hours AS minHours FROM ",
+        "calls": 27,
+        "maxMs": 0.35,
+        "maxSharedBlocks": 80,
+        "shapes": [
+          {
+            "shape": "Index Scan on search_documents using search_documents_pkey",
+            "calls": 27,
+            "maxMs": 0.35,
+            "maxSharedBlocks": 80
+          }
+        ]
+      },
+      {
+        "statementId": "1ca125ee3ffa",
+        "sql": "INSERT INTO search.searched_names (id, day, locality_id, name_kind, category_id, brand_name, search_count) SELECT name.i",
+        "calls": 8,
+        "maxMs": 0.33,
+        "maxSharedBlocks": 5,
+        "shapes": [
+          {
+            "shape": "ModifyTable on searched_names",
+            "calls": 8,
+            "maxMs": 0.33,
+            "maxSharedBlocks": 5
+          }
+        ]
+      },
+      {
+        "statementId": "0740466bc6ea",
+        "sql": "INSERT INTO search.query_interpretations (id, raw_query, normalized, detected_locale, interpreted, confidence, result_co",
+        "calls": 3,
+        "maxMs": 0.28,
+        "maxSharedBlocks": 23,
+        "shapes": [
+          {
+            "shape": "ModifyTable on query_interpretations",
+            "calls": 3,
+            "maxMs": 0.28,
+            "maxSharedBlocks": 23
+          }
+        ]
+      },
+      {
+        "statementId": "9b966a7358a4",
+        "sql": "SELECT branch_id AS branchId, status, set_at AS setAt, expires_at AS expiresAt FROM provider.branch_live_status WHERE br",
+        "calls": 27,
+        "maxMs": 0.22,
+        "maxSharedBlocks": 52,
+        "shapes": [
+          {
+            "shape": "Index Scan on branch_live_status using branch_live_status_pkey",
+            "calls": 27,
+            "maxMs": 0.22,
+            "maxSharedBlocks": 52
+          }
+        ]
+      },
+      {
+        "statementId": "b295ace43d78",
+        "sql": "INSERT INTO search.zero_result_searches (id, day, normalized_query, locality_id, filters, search_count, last_searched_at",
+        "calls": 4,
+        "maxMs": 0.21,
+        "maxSharedBlocks": 4,
+        "shapes": [
+          {
+            "shape": "ModifyTable on zero_result_searches",
+            "calls": 4,
+            "maxMs": 0.21,
+            "maxSharedBlocks": 4
+          }
+        ]
+      },
+      {
+        "statementId": "bc5b14dbd701",
+        "sql": "-- ux_branch_primary_contact serves it: at most one primary phone a branch. A guest's read learns which branches -- have",
+        "calls": 27,
+        "maxMs": 0.18,
+        "maxSharedBlocks": 40,
+        "shapes": [
+          {
+            "shape": "Index Scan on branch_contacts using ux_branch_primary_contact",
+            "calls": 27,
+            "maxMs": 0.18,
+            "maxSharedBlocks": 40
+          }
+        ]
+      },
+      {
+        "statementId": "cef4f262914e",
+        "sql": "SELECT branch_id AS branchId, date_from AS dateFrom, date_to AS dateTo, kind, opens_at::interval AS opensAt, closes_at::",
+        "calls": 27,
+        "maxMs": 0.09,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Seq Scan on branch_special_hours",
+            "calls": 27,
+            "maxMs": 0.09,
+            "maxSharedBlocks": 0
+          }
+        ]
+      },
+      {
+        "statementId": "3b3740f736f5",
+        "sql": "SELECT count(*) FROM platform.schema_migrations",
+        "calls": 1,
+        "maxMs": 0.07,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Aggregate(Seq Scan on schema_migrations)",
+            "calls": 1,
+            "maxMs": 0.07,
+            "maxSharedBlocks": 1
+          }
+        ]
+      },
+      {
+        "statementId": "b1e1f56e7d6a",
+        "sql": "SELECT subject_id FROM trust.report_cases WHERE status = 'OPEN' AND reason = 'SUSPICIOUS_BEHAVIOR' AND staff_due_at > $1",
+        "calls": 27,
+        "maxMs": 0.02,
+        "maxSharedBlocks": 2,
+        "shapes": [
+          {
+            "shape": "Index Only Scan on report_cases using ix_report_case_serious",
+            "calls": 27,
+            "maxMs": 0.02,
+            "maxSharedBlocks": 2
+          }
+        ]
+      }
+    ]
+  }
+}

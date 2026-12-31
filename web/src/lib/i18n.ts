@@ -8,6 +8,7 @@ import { englishHome, kannadaHome } from "./copy-home";
 import { englishOffers, kannadaOffers } from "./copy-offers";
 import { englishProfile, kannadaProfile } from "./copy-profile";
 import { englishReport, kannadaReport } from "./copy-report";
+import { englishResultGroups, kannadaResultGroups } from "./copy-result-groups";
 import { englishSite, kannadaSite } from "./copy-site";
 import { englishStay, kannadaStay } from "./copy-stay";
 import { englishTrust, kannadaTrust } from "./copy-trust";
@@ -32,12 +33,6 @@ const english = {
   "results.count": "{n} results",
   "results.countMore": "More than {n} results",
   "results.needsArea": "Choose your area to see results.",
-  "results.group.EXACT_OFFER": "Confirmed by providers",
-  "results.group.PROVIDER": "Businesses and services",
-  "results.group.POTENTIAL_SELLER": "Businesses that may sell this",
-  "results.noneConfirmed": "No provider has confirmed this item nearby",
-  "results.maySellInfo":
-    "These shops sell this kind of product. They have not confirmed this item.",
   "results.more": "Show more results",
   "results.widen": "Widen search to {km} km",
   "results.end": "That is everything within {km} km.",
@@ -236,6 +231,7 @@ const english = {
   ...englishHome,
   ...englishBusiness,
   ...englishReport,
+  ...englishResultGroups,
   ...englishProfile,
   ...englishTrust,
 } as const;
@@ -257,11 +253,6 @@ const kannada: Record<CopyKey, string> = {
   "results.count": "{n} ಫಲಿತಾಂಶಗಳು",
   "results.countMore": "{n} ಕ್ಕಿಂತ ಹೆಚ್ಚು ಫಲಿತಾಂಶಗಳು",
   "results.needsArea": "ಫಲಿತಾಂಶಗಳನ್ನು ನೋಡಲು ನಿಮ್ಮ ಪ್ರದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
-  "results.group.EXACT_OFFER": "ಪೂರೈಕೆದಾರರು ದೃಢೀಕರಿಸಿದವು",
-  "results.group.PROVIDER": "ವ್ಯಾಪಾರಗಳು ಮತ್ತು ಸೇವೆಗಳು",
-  "results.group.POTENTIAL_SELLER": "ಇದನ್ನು ಮಾರಬಹುದಾದ ವ್ಯಾಪಾರಗಳು",
-  "results.noneConfirmed": "ಹತ್ತಿರದ ಯಾವ ಪೂರೈಕೆದಾರರೂ ಈ ವಸ್ತುವನ್ನು ದೃಢೀಕರಿಸಿಲ್ಲ",
-  "results.maySellInfo": "ಈ ಅಂಗಡಿಗಳು ಇಂತಹ ಉತ್ಪನ್ನಗಳನ್ನು ಮಾರುತ್ತವೆ. ಈ ವಸ್ತುವನ್ನು ಅವು ದೃಢೀಕರಿಸಿಲ್ಲ.",
   "results.more": "ಇನ್ನಷ್ಟು ಫಲಿತಾಂಶಗಳನ್ನು ತೋರಿಸಿ",
   "results.widen": "{km} ಕಿ.ಮೀ ವರೆಗೆ ಹುಡುಕಿ",
   "results.end": "{km} ಕಿ.ಮೀ ಒಳಗಿನ ಎಲ್ಲವೂ ಇಷ್ಟೇ.",
@@ -458,6 +449,7 @@ const kannada: Record<CopyKey, string> = {
   ...kannadaHome,
   ...kannadaBusiness,
   ...kannadaReport,
+  ...kannadaResultGroups,
   ...kannadaProfile,
   ...kannadaTrust,
 };

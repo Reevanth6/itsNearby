@@ -13,6 +13,12 @@ public sealed record ResultCard
     /// <summary>EXACT_OFFER, PROVIDER or POTENTIAL_SELLER.</summary>
     public required string ResultKind { get; init; }
 
+    /// <summary>
+    /// The heading a client puts it under (DEC-117): NAMED (offers that name what was asked for), BUSINESS, RELATED or
+    /// MAY_SELL. A search lists all of one group before the next, in the order the groups first appear.
+    /// </summary>
+    public required string Group { get; init; }
+
     /// <summary>FIRST_PARTY (THIRD_PARTY comes with the third-party adapter, OD-04).</summary>
     public required string Source { get; init; }
 

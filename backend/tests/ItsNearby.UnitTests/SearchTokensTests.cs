@@ -171,13 +171,14 @@ public sealed class SearchTokensTests
     }
 
     [Fact]
-    public void Positions_order_by_tier_sort_value_score_distance_branch_then_document()
+    public void Positions_order_by_place_sort_value_score_distance_branch_then_document()
     {
-        // 07 SR-5 keyset and D002 tiers: a deterministic total order, so pages never repeat or skip a result.
+        // 07 SR-5 keyset and DEC-117's places: a deterministic total order, so pages never repeat or skip a result.
         var branch = Guid.Parse("00000000-0000-0000-0000-000000000002");
-        var position = new ResultPosition(1, 2, 0.5, 3, branch, Guid.Parse("00000000-0000-0000-0000-000000000002"));
+        var position = new ResultPosition(ResultPlace.Business, 2, 0.5, 3, branch,
+            Guid.Parse("00000000-0000-0000-0000-000000000002"));
 
-        Assert.True(position.CompareTo(position with { Tier = 0 }) > 0);
+        Assert.True(position.CompareTo(position with { Place = ResultPlace.NamedOffer }) > 0);
         Assert.True(position.CompareTo(position with { SortValue = 3 }) < 0);
         Assert.True(position.CompareTo(position with { Score = 0.6 }) > 0);
         Assert.True(position.CompareTo(position with { DistanceKm = 2 }) > 0);
