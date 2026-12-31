@@ -95,6 +95,18 @@ environment** (security scan, 2026-12-26)
 - Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
   arrives as a PR.
 
+**The React that Next.js brings carries a fix of React's own** (BUG-071, 2026-12-31)
+- Our pages don't run on `react-dom` of `web/package.json` but on the copy inside Next.js, for 15.5 a React of August 2025. It lost its place
+  in the server's page when a part of the page's data came late, and drew the page again (error #418). `web/patches/next@15.5.29.patch`
+  lays React's repair (facebook/react#35494) over that copy; `pnpm install` does it.
+- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until the patch is looked at, a Dependabot PR too. Take the entry in
+  `pnpm.patchedDependencies` out and run `next-react.test.ts`. It passes: delete the patch and its folder, as for 16.5.3, whose React has the
+  repair. It fails, as for 15.5.31: make the patch again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines.
+- What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
+- Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
+- To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
+  of 600 without the relay on a calm laptop.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
