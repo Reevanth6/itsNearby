@@ -12,8 +12,8 @@ Last updated: 2026-12-31
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 5 | 1 | 48 |
-| S4 cosmetic | 1 | 6 | 21 |
+| S3 minor | 6 | 1 | 48 |
+| S4 cosmetic | 1 | 4 | 23 |
 
 ## Lifecycle
 
@@ -41,13 +41,12 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | | | |
 | BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | FIXED | ST-097 | NFR-11.1 (WCAG 2.1 AA 1.4.4) | 2026-12-31, web, main 848155a0 (developer, during BUG-092) | `fix/bug-092-account-in-header` | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | |
 | BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | FIXED | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | `fix/bug-092-account-in-header` | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
-| BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
-| BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers, and near three of them no cement at all | S4 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | `fix/bug-085-cement` | `IntegrationTests/WordInsideAWordSearchTests`, `UnitTests/WordStartTests`; corpus eh-087, eh-088 | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | FIXED | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | `fix/bug-075-first-visit-font` | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
@@ -59,6 +58,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | ST-053, ST-097 | `fix/bug-088-preview-hours` (merged) | web `e2e/small-parts.spec.ts` (BUG-088) | 2026-12-31 (tester, main 646e338b on a stack of its own, web, before and after the branch was published: at 412, 360 and 320 px the preview shows today's hours, "Show all days" opens the week and "Show less" folds it; at 1280 and 1024 px the week shows and there is no button. The shop's own page does the same at 1280 and 412 px. The regression test fails at both widths without the preview's style, and on the desktop without its width; with both it passed in main's own check of this commit) |
+| BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers, and near three of them no cement at all | S4 | ST-032 | `fix/bug-085-cement` (merged) | `IntegrationTests/WordInsideAWordSearchTests`, `UnitTests/WordStartTests`; corpus eh-087, eh-088 | 2026-12-31 (tester, main 646e338b on a stack of its own, API with the relevance seed: "cement" and "cement dealer" from four places, near the cement, 11 km from it and among the replacements, list the cement or its shop and no replacement. "cemment", "cemen", "replacment", "laptop screen replacement" and "1200" still find what they should. 2 of the 8 regression tests fail without the fix. What the fix gave up is BUG-094) |
 | BUG-087 | The list of a PG, a plumber or a rental can be filtered by stock, which nothing in it has: every choice empties the list | S4 | ST-060 | `fix/bug-087-stock-filters` (merged) | web `catalog-rules.test.ts`, `CatalogPage.words.test.tsx` (BUG-087) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web: a plumber, a rental and a PG are offered no stock filter and no "Stock needs confirming", an old address with either lists everything, and a shop keeps both. 4 of the regression tests fail without the fix) |
 | BUG-083 | A business that customers can find already: its claim's page still says what to publish first | S4 | ST-053, ST-054 | `fix/bug-056-057-058-061-062-083` (merged) | web `ClaimPage.approved.test.tsx` (BUG-083); mobile `claim_screen_test.dart` (BUG-083) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web and Android 17 emulator: the claim says what to publish while there is no branch, a draft or a hidden one, and nothing of it once one is published, also when the app's Today was opened before. The regression tests fail without the fix on both) |
 | BUG-062 | Staff console: Suspend, Lock and Unlock in lighter type and touching the card below; a tick above its label; "on track" and "On track" | S4 | ST-081, ST-052 | `fix/bug-056-057-058-061-062-083` (merged) | web `e2e/small-parts.spec.ts` (BUG-062), both `admin/grievances` page tests | 2026-12-30 (tester, main d84295e1 on a stack of its own, web at 1280, 412 and 320 px: every button and field of Suspend, Lift, Lock and Unlock is at least 48 px high, each button in the usual weight and apart from the card under it; the tick stands beside its label, and "On track" reads the same in both lists. The regression tests fail without the fix) |
@@ -158,6 +159,29 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-094: "brush" finds no toothbrush, and "lock" no padlock
+
+Severity: S3        Status: NEW        Story: ST-032
+
+- **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos, and still finds what is there)
+- **Role / language / location:** guest / en / Indiranagar, API with the relevance seed
+- **Steps:** Search "brush", "colgate brush", "oral b brush", "lock" and "godrej lock".
+- **Expected:** The toothbrushes, and the padlock 0.9 km away, as before BUG-085's fix.
+- **Actual:** the three with "brush" find nothing at all. "lock" gives a key maker, and "godrej lock" the same key maker as a shop that may
+  sell it. The padlock, which the corpus grades as the best answer to "godrej lock" (eh-012), isn't listed.
+- **Compared** with the API just before that fix (e518616e), on the same data: "Colgate ZigZag toothbrush" and "Oral-B toothbrush" came for
+  "brush", and "Godrej Ultra 7-lever padlock" first for "lock" and "godrej lock". Of 22 searches from four places, only these five and the two
+  with "cement" changed. Of the corpus's queries without filters, eh-012 lost its best answer and er-064 ("lakshmi stores") a weak one,
+  "Mahalakshmi Provision Stores"; no other lost one that it should have. "locks" still finds the padlock, by the category's name.
+- **Cause:** since BUG-085 a typed word that stands only inside a longer word of the title doesn't resemble it. "brush" in "toothbrush" is to that
+  rule what "cement" in "replacement" is. Its note counted on categories' names and aliases; Personal care & toiletries has "toothbrush" but
+  not "brush", and Locks & door hardware is named "Locks" and has neither "lock" nor "padlock".
+- **For the fix:** where the word stands can't decide it: "replacement" ends in "cement" as "toothbrush" ends in "brush". Best are words in the
+  catalog's data, checked one by one: "lock" and "padlock", "brush" for a toothbrush and for a paint brush too, so it can't name one category.
+  Judged queries for them come first. A look for words inside words when nothing else is found would list "replacement" again wherever there is
+  no cement. ST-060's Q6 doesn't touch this part. "bike" and "motorbike" weren't tried: the seed has none.
+- **Found:** 2026-12-31, while verifying BUG-085
+
 ### BUG-093: The opened "Account" menu hangs over a phone's left edge
 
 Severity: S3        Status: FIXED        Story: ST-097
@@ -240,7 +264,7 @@ Severity: S3        Status: NEW        Story: ST-119
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
 
-Severity: S4        Status: FIXED        Story: ST-053, ST-097
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-053, ST-097
 
 - **IDs violated:** SCR-WP-05 (the preview shows what customers will see)
 - **Role / language / client:** owner / en / web, 1280 and 412 px
@@ -284,7 +308,7 @@ Severity: S4        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-054
 
 ### BUG-085: "cement" also lists "replacement" offers
 
-Severity: S4        Status: FIXED        Story: ST-032
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-032
 
 - **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos)
 - **Role / language / location:** guest / en / Bengaluru, API with the relevance seed
@@ -297,8 +321,8 @@ Severity: S4        Status: FIXED        Story: ST-032
   `SearchSql.cs` asks for. It doesn't come from BUG-007's fix: the word is typed right, and no second look is made.
 - **Fix:** a title that has the typed word only inside a longer one, at the start of no word, doesn't resemble it. Misspelt words, the
   beginning of a word ("photo" for "photographer") and a part of a model number ("1200" for "HS1200") are found as before.
-- **What it costs:** "lock" no longer finds "padlock" by its title alone, nor "brush" "toothbrush" or "bike" "motorbike". Their categories'
-  names and aliases find them; where one doesn't, it needs an alias.
+- **What it costs:** "lock" no longer finds "padlock" by its title alone, nor "brush" "toothbrush" or "bike" "motorbike". The word needs a
+  category's name or an alias that finds it, and "lock" and "brush" have none: BUG-094.
 - **Measured** (2026-12-31, local): relevance 98.9 % before (568386c5), 99.3 % after (a24f7868), nDCG@10 0.782 and 0.784, corpus a6aa4aa037d0 of
   272 queries. eh-087 ("cement", 11.4 km away) failed and passes; no query got to fail, but the brand queries' nDCG went from 0.745 to 0.734.
   Speed, 40,000 documents: `search` p95 92.0 ms (main 90.6 and 92.9), `search-second-look` 143.8 ms (main 133.5 and 141.1). Two earlier
