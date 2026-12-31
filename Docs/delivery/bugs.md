@@ -12,8 +12,8 @@ Last updated: 2026-12-31
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 6 | 1 | 48 |
-| S4 cosmetic | 1 | 4 | 23 |
+| S3 minor | 6 | 0 | 49 |
+| S4 cosmetic | 2 | 1 | 26 |
 
 ## Lifecycle
 
@@ -41,16 +41,13 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
 | BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | | | |
-| BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | FIXED | ST-097 | NFR-11.1 (WCAG 2.1 AA 1.4.4) | 2026-12-31, web, main 848155a0 (developer, during BUG-092) | `fix/bug-092-account-in-header` | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | |
-| BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | FIXED | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | `fix/bug-092-account-in-header` | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
-| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | FIXED | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | `fix/bug-075-first-visit-font` | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
-| BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | FIXED | ST-052, ST-115 | PROV-03.1, UX-AD-03, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | `fix/bug-045-staff-message` | integration `ClaimMessageTests`; web `ClaimPage.approved.test.tsx`, `Overview.verification.test.tsx` (BUG-045); mobile `claim_message_test.dart` | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -58,6 +55,10 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: on a customer's, an owner's and a staff page at 320 to 1280 px and text at 100 to 200 %, the open menu and each of its lines are inside the window. The regression tests fail without the fix) |
+| BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: signed in, `/en/for-business` with its scripts and font 1.2 s late keeps its header's height at 14 widths from 320 to 430 px, 0.005 at most. The regression tests fail without the fix) |
+| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | ST-097 | `fix/bug-075-first-visit-font` (merged) | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | 2026-12-31 (tester, main 646e338b on a stack of its own, web: with the scripts and the font 1.5 s late nothing moves as the font arrives, and the header stays, at 320 to 412 px. What still moves is what only the scripts can know: BUG-095. The regression tests fail without the fix) |
+| BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | ST-052, ST-115 | `fix/bug-045-staff-message` (merged) | integration `ClaimMessageTests`; web `ClaimPage.approved.test.tsx`, `Overview.verification.test.tsx` (BUG-045); mobile `claim_message_test.dart` | 2026-12-31 (tester, main 646e338b on a stack of its own, web and Android 17 emulator: the message with an approval and the one with an upheld appeal, before the next decision, are on the claim's page, with a way there from the overview and from Today, and in the person's file. The regression tests fail without the fix on all three) |
 | BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | ST-053, ST-097 | `fix/bug-088-preview-hours` (merged) | web `e2e/small-parts.spec.ts` (BUG-088) | 2026-12-31 (tester, main 646e338b on a stack of its own, web, before and after the branch was published: at 412, 360 and 320 px the preview shows today's hours, "Show all days" opens the week and "Show less" folds it; at 1280 and 1024 px the week shows and there is no button. The shop's own page does the same at 1280 and 412 px. The regression test fails at both widths without the preview's style, and on the desktop without its width; with both it passed in main's own check of this commit) |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers, and near three of them no cement at all | S4 | ST-032 | `fix/bug-085-cement` (merged) | `IntegrationTests/WordInsideAWordSearchTests`, `UnitTests/WordStartTests`; corpus eh-087, eh-088 | 2026-12-31 (tester, main 646e338b on a stack of its own, API with the relevance seed: "cement" and "cement dealer" from four places, near the cement, 11 km from it and among the replacements, list the cement or its shop and no replacement. "cemment", "cemen", "replacment", "laptop screen replacement" and "1200" still find what they should. 2 of the 8 regression tests fail without the fix. What the fix gave up is BUG-094) |
 | BUG-087 | The list of a PG, a plumber or a rental can be filtered by stock, which nothing in it has: every choice empties the list | S4 | ST-060 | `fix/bug-087-stock-filters` (merged) | web `catalog-rules.test.ts`, `CatalogPage.words.test.tsx` (BUG-087) | 2026-12-30 (tester, main d84295e1 on a stack of its own, web: a plumber, a rental and a PG are offered no stock filter and no "Stock needs confirming", an old address with either lists everything, and a shop keeps both. 4 of the regression tests fail without the fix) |
@@ -159,6 +160,24 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-095: The home and the results move down as the visitor's area becomes known
+
+Severity: S4        Status: NEW        Story: ST-119, ST-097
+
+- **IDs violated:** none by name, as BUG-075. The usual limit for layout shift is 0.1
+- **Role / language / client:** guest / en / web, desktop Chromium at a phone's widths
+- **Steps:** With an empty browser and an API that knows an area for the visitor's address, open 1. `/en`; 2. `/en/search?q=fan`; 3. the same
+  with the `lat` and `lon` of a place.
+- **Expected:** The page keeps its place while it finishes loading.
+- **Actual:** 1. The home moves by 0.20 at 320 and 360 px, 0.23 at 390 px and 0.17 at 412 px: "Nearby" comes in above "Browse categories" and
+  pushes it down 196 px, then gives back 75 px, as no shop was near. 2. The results move by 0.14 at 320 and 360 px and 0.06 to 0.09 from 390 px:
+  the button with the area's name takes a second line. 3. They move by 0.19 to 0.22, most of it the notice "These results are for another
+  place". Up to 0.10 of each results page is the footer, which comes into the window as nothing was found.
+- **Not the cause:** the font and the header, which stay still (BUG-075). It is the same with nothing held back.
+- **Why no test sees it:** `e2e/first-visit.spec.ts` answers the area with none, so "Nearby", the area's name and the notice never come.
+- **Not measured:** the home with shops near, a results page that has results, a phone.
+- **Found:** 2026-12-31, while verifying BUG-075
+
 ### BUG-094: "brush" finds no toothbrush, and "lock" no padlock
 
 Severity: S3        Status: NEW        Story: ST-032
@@ -184,7 +203,7 @@ Severity: S3        Status: NEW        Story: ST-032
 
 ### BUG-093: The opened "Account" menu hangs over a phone's left edge
 
-Severity: S3        Status: FIXED        Story: ST-097
+Severity: S3        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-097
 
 - **IDs violated:** NFR-11.1: WCAG 2.1 AA 1.4.4, text can be made twice as large and still be read and used
 - **Role / language / client:** signed in / en / web, a phone up to 394 px wide; with larger text at 412 px too
@@ -203,7 +222,7 @@ Severity: S3        Status: FIXED        Story: ST-097
 
 ### BUG-092: Signed in, a customer page moves down as "Account" appears
 
-Severity: S4        Status: FIXED        Story: ST-097
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-097
 
 - **IDs violated:** none by name, as BUG-075
 - **Role / language / client:** signed in / en / web, a phone 389 to 394 px wide
@@ -457,7 +476,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-082
 
 ### BUG-075: On a first visit a customer page jumps as its font arrives
 
-Severity: S4        Status: FIXED        Story: ST-097
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-097
 
 - **IDs violated:** none by name: the requirements set no limit for layout shift. The usual limit is 0.1
 - **Steps:** With an empty browser cache, on a phone 390 px wide, open `/en/search?q=fan` with an area, and
@@ -996,7 +1015,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-050,
 
 ### BUG-045: A message with an approval or an upheld appeal is never shown
 
-Severity: S4        Status: FIXED        Story: ST-052, ST-115
+Severity: S4        Status: VERIFIED → CLOSED 2026-12-31        Story: ST-052, ST-115
 
 - **IDs violated:** PROV-03.1, UX-AD-03, DEC-092 item 1
 - **Role / language / client:** claimant / any / API, web, Android
