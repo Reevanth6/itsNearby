@@ -28,3 +28,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A changed corpus is read by its own parser before a run is started.** Check: `parseCorpus` of `perf/lib/relevance.mjs` over the new file with
   the seed's documents; it knows which tags, languages and document keys exist. *(BUG-085, 2026-12-31: two queries had a tag of their own
   invention, and both runs stopped at the first query, after the stack was built)*
+- **A rule that finds less is tried on the very words it gives up.** Check: search each example that its note names as lost, on the relevance
+  seed before and after, and write what comes; a query that still passes but has lost its best answer counts too. *(verifying BUG-085,
+  2026-12-31: its note said that names and aliases find a padlock and a toothbrush; "brush" found nothing, and eh-012 had lost its best: BUG-094)*
