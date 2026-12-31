@@ -43,9 +43,12 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 const TEST_PHONE_PREFIX = "+9199999";
 const TEST_PHONE_COUNT = 100000; // the 5 digits after the prefix
 
-/** Signs in `count` users with the required consents, each with their own test phone; returns their tokens. */
-export function signInUsers(baseUrl, count) {
-  const first = Math.floor(Math.random() * TEST_PHONE_COUNT);
+/**
+ * Signs in `count` users with the required consents, each with their own test phone; returns their tokens. The phones
+ * follow each other from a random one, or from `first`: provider-offer-update.js's shop owners have the first ones
+ * (perf/data/provider-owners.sql).
+ */
+export function signInUsers(baseUrl, count, first = Math.floor(Math.random() * TEST_PHONE_COUNT)) {
   return Array.from({ length: count }, (_, index) => {
     const number = String((first + index) % TEST_PHONE_COUNT).padStart(5, "0");
     return signIn(baseUrl, `${TEST_PHONE_PREFIX}${number}`);

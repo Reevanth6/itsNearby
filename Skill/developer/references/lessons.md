@@ -2081,6 +2081,15 @@ developer got wrong, and the check that would have caught it.
 - **A test that expects a request to be let through names the answers that count.** Check: no assertion takes "anything below 500" for a
   pass; a 400 for a badly written body then looks like a door that opened, or like one that said nothing. *(architect hook on ST-085,
   2026-12-30: the access matrix took any 4xx for an answer to the caller's own requests)*
+- **Read a guard to its last condition before writing that it forbids something.** Check: a design or a note that says "can't be
+  deleted" or "never" cites the trigger or the check, with the case it lets through. *(architect's design review of ST-060 slice 7,
+  2026-12-30, V-1: the plan gave up catalog rows for the perf shops because offers "can't be deleted"; 0056 lets one go that was
+  REMOVED over 30 days ago)*
+- **A number that a data file and a script both hold has a test that reads both, and one that asks for the most.** Check: for each count a
+  seed fixes (owners, shops, phones), a test compares it with the script's, and with the largest profile or caller. *(architect hook on
+  ST-060 slice 7, 2026-12-30: 100 owners in the SQL, and nothing that stopped a profile of 101 users but an unclear 404)*
+- **A callback handed to `map` by name takes the element only.** Check: a function with a second parameter is called in an arrow that names
+  what it passes. *(architect hook on ST-060 slice 7, 2026-12-30: `tokens.map(offerOf)` made the array's index an owner's number unsaid)*
 - **A part whose behaviour is in a style sheet brings that sheet to every page that draws it.** Check: when a style hides or folds something,
   list who renders the component (`grep "<Name"`), and see each of them load the sheet and stand in the scope its rules name.
   *(BUG-088, 2026-12-30: the shop page's week was folded by `profile.css`; the owner's preview drew it without, and its button did nothing)*
@@ -2094,3 +2103,10 @@ developer got wrong, and the check that would have caught it.
 - **A test's helper never falls back from one field of an answer to another.** Check: no `??` between two fields in what a test reads; it
   returns both, and each case says which one is empty. *(architect hook on BUG-045, 2026-12-30: the file gave an answered question as a
   decision's message, and the test read "the one or the other")*
+- **A seed that writes what a module writes is checked against the module's rule for each column, not against its own source.** Check: for
+  every column a seed fills by hand, name the line of the writer that fills it, and test the rows where the writer leaves it empty.
+  *(ST-060 slice 7, 2026-12-31: the stocked seed gave 241,968 offers a model key that the indexer leaves empty, and its test asked that
+  the two tables agree; a count of 485,000 in a measurement showed it)*
+- **A time limit of my own is longer than the whole of what it may cut off.** Check: a break-check runs its tests once for every break and
+  twice more; add that up before giving it a `timeout`, or run it in the background. *(ST-060 slice 7, 2026-12-30: 590 s ended the last
+  run, which then read as a failure of right code)*

@@ -22,6 +22,39 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 | 2026-12-30 | 1a2ed985 | search | smoke @ local | postgres | p95 119.6 (control) | control | BUG-085: a word inside a longer one is no misspelling. Ignore this session: other tests ran on the laptop, and main itself read 100.7 and 119.6, 556.7 and 165.8 ms. The third session counts |
 | 2026-12-30 | 1a2ed985 | search-second-look | smoke @ local | postgres | p95 556.7 (control) | control: p95 556.7 ms is over the 500 ms target | BUG-085: a word inside a longer one is no misspelling. Ignore this session: other tests ran on the laptop, and main itself read 100.7 and 119.6, 556.7 and 165.8 ms. The third session counts |
 | 2026-12-30 | 1a2ed985 | search | smoke @ local | postgres | p95 100.7 (control) | control | BUG-085: a word inside a longer one is no misspelling. Ignore this session: other tests ran on the laptop, and main itself read 100.7 and 119.6, 556.7 and 165.8 ms. The third session counts |
+| 2026-12-30 | 8db06145 | provider-offer-update | steady-40 @ local | postgres | p95 56.4 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | provider-offer-update | steady-20 @ local | postgres | p95 43.5 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | provider-offer-update | steady-10 @ local | postgres | p95 39.4 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | offer-pages | steady-40 @ local | postgres | p95 19.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-models | steady-40 @ local | postgres | p95 103.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | discovery-home | steady-40 @ local | postgres | p95 120.7 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-signed-in | steady-40 @ local | postgres | p95 1598.7 (no baseline) | fail: p95 1598.7 ms is over the 500 ms target; 17.21% of requests skipped best-effort work (over 1%) | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search | steady-40 @ local | postgres | p95 870.3 (no baseline) | fail: p95 870.3 ms is over the 500 ms target | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | offer-pages | steady-20 @ local | postgres | p95 19.7 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-models | steady-20 @ local | postgres | p95 88.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | discovery-home | steady-20 @ local | postgres | p95 95.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-signed-in | steady-20 @ local | postgres | p95 369.7 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search | steady-20 @ local | postgres | p95 362 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | offer-pages | steady-10 @ local | postgres | p95 18.8 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-models | steady-10 @ local | postgres | p95 84.8 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | discovery-home | steady-10 @ local | postgres | p95 78.5 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-signed-in | steady-10 @ local | postgres | p95 322.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search | steady-10 @ local | postgres | p95 297.5 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | discovery-home | steady-40 @ local | postgres | p95 3315.2 (no baseline) | fail: p95 3315.2 ms is over the 500 ms target; error rate 11.38% is over 1%; 14.60% of the profile's iterations were dropped (over 1%): k6 ran out of virtual users, so the run sent less than its rate | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-signed-in | steady-40 @ local | postgres | p95 167.5 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search | steady-40 @ local | postgres | p95 180.1 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | discovery-home | steady-20 @ local | postgres | p95 294.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-signed-in | steady-20 @ local | postgres | p95 144.2 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search | steady-20 @ local | postgres | p95 168.6 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | discovery-home | steady-10 @ local | postgres | p95 219.5 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search-signed-in | steady-10 @ local | postgres | p95 100.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | search | steady-10 @ local | postgres | p95 96.8 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy |
+| 2026-12-30 | 8db06145 | offer-pages | smoke @ local | postgres | p95 32.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy; Defender's nightly scan may fall into it |
+| 2026-12-30 | 8db06145 | search-models | smoke @ local | postgres | p95 116.6 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy; Defender's nightly scan may fall into it |
+| 2026-12-30 | 8db06145 | discovery-home | smoke @ local | postgres | p95 121.1 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy; Defender's nightly scan may fall into it |
+| 2026-12-30 | 8db06145 | search | smoke @ local | postgres | p95 426 (no baseline) | fail: p95 is over the 500 ms target for some query kinds: place 510.1 ms | ST-060 slice 7, on a stack of its own; nothing else heavy; Defender's nightly scan may fall into it |
+| 2026-12-30 | 8db06145 | discovery-home | smoke @ local | postgres | p95 279.4 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy; Defender's nightly scan may fall into it |
+| 2026-12-30 | 8db06145 | search | smoke @ local | postgres | p95 198.3 (no baseline) | ok | ST-060 slice 7, on a stack of its own; nothing else heavy; Defender's nightly scan may fall into it |
 | 2026-12-30 | 93f879ef | search-second-look | smoke @ local | postgres | p95 134.8 (control median 132.05, +2.1%) | ok | BUG-084 title question within reach |
 | 2026-12-30 | 93f879ef | search | smoke @ local | postgres | p95 91.5 (control median 98.4, -7.0%) | ok | BUG-084 title question within reach |
 | 2026-12-30 | 9acbc7de | search-second-look | smoke @ local | postgres | p95 130.7 (control) | control | BUG-084 title question within reach |

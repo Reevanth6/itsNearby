@@ -11,7 +11,7 @@ perf/relevance/run.sh --note "what changed" [--require-reference]
 It needs bash, Docker and Node 24. It builds and starts the compose stack with the perf settings (as `perf/run.sh` does, and under the same run lock), loads `documents.json` through `seed.sql`, then:
 
 1. **Warms up:** sends every query once and keeps nothing (`evaluate.mjs measure`), so a cold API or database doesn't slow the first searches.
-2. **Measures:** marks the API log, sends every query again one at a time to `http://localhost:5080`, and writes what each returned to `perf/out/relevance/results.json` (`evaluate.mjs measure --output`).
+2. **Measures:** marks the API log, sends every query again one at a time to the API on this machine (port `API_HOST_PORT`, 5080 when unset), and writes what each returned to `perf/out/relevance/results.json` (`evaluate.mjs measure --output`).
 3. **Counts probe fallbacks** in the API log after the mark, as `perf/run.sh` does. A probe slower than `Search:ProbeTimeoutMs` makes a search fall back to 10 km (07 SR-7), where a sparse-area query can't find what it should, so the pass rate would measure the machine, not the ranking.
 4. **Records** the run (`evaluate.mjs record`), unless a search fell back: then it records nothing and exits 1; run it again on a quieter machine. It also exits 1 when the API log can't be read.
 

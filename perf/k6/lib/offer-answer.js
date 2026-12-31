@@ -1,4 +1,5 @@
-// What provider-offer-update.js reads from an offer answer (API-50.4 to API-50.6). No k6 imports, so node tests it.
+// What provider-offer-update.js (API-50.4 to API-50.6) and offer-pages.js (API-21.2, API-21.3) read from an offer
+// answer. No k6 imports, so node tests it.
 
 /**
  * The offer's version (its ETag, API-01.3) from a provider offer answer, or null. A 2xx whose body isn't an offer
@@ -16,21 +17,23 @@ export function offerVersionOf(response) {
   }
 }
 
-/** The id of a created offer, business or branch (a 201's `id`), or null. */
-export function createdIdOf(response) {
+/** The id an offer's own page answers (API-21.3), or null. */
+export function offerIdOf(response) {
   try {
-    const created = response.json();
-    return typeof created?.id === "string" && created.id.length > 0 ? created.id : null;
+    const id = response.json()?.id;
+    return typeof id === "string" ? id : null;
   } catch {
     return null;
   }
 }
 
-/** The id of the first item of a list answer (`items[0].id`, API-01.4), or null. */
-export function firstItemIdOf(response) {
+/** How many offers a page of a shop's list holds and whether more follow (API-21.2, API-01.4), or null. */
+export function offerPageOf(response) {
   try {
-    const id = response.json()?.items?.[0]?.id;
-    return typeof id === "string" && id.length > 0 ? id : null;
+    const page = response.json();
+    return Array.isArray(page?.items)
+      ? { offerCount: page.items.length, hasMore: typeof page.nextCursor === "string" }
+      : null;
   } catch {
     return null;
   }

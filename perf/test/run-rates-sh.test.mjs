@@ -331,6 +331,47 @@ describe("perf/run.sh --rates", { concurrency: true }, () => {
     );
   });
 
+  it("measures the stocked shops as a dataset apart, with their owners for the offer updates", async (context) => {
+    const run = await createCheckout(context);
+    await letK6Measure(run, "steady-10", { p95: 40 });
+
+    const result = await runPerfScript(run, ["provider-offer-update", "--rates", "10"], {
+      PERF_STOCKED_SHOPS: "1",
+      DOCKER_PROVIDER_OWNER_COUNT: "100",
+    });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(
+      result.stdout,
+      /Loading 500000 synthetic search documents \(perf\/data\/stocked-shops\.sql\)/,
+    );
+    assert.match(result.stdout, /Loading 100 shop owners/);
+    const [record] = await readSearchRecords(run, "provider-offer-update");
+    assert.match(record.dataset.version, /^stocked-\d+$/);
+    // Its sign-ins would count as the writes' CPU time.
+    assert.equal("cpuMsPerRequest" in record, false);
+    const dockerCalls = await readFile(run.dockerCallsFile, "utf8");
+    assert.match(dockerCalls, /-e PERF_SEARCH_DOCUMENTS=500000 /);
+    // What an earlier run left goes before the load, what this one wrote after it, each with the worker stopped.
+    assert.deepEqual(
+      [...dockerCalls.matchAll(/ (stop|start) worker\n/g)].map(([, action]) => action),
+      ["stop", "start", "stop", "start"],
+    );
+  });
+
+  it("doesn't measure while the worker still indexes what a write left", async (context) => {
+    const run = await createCheckout(context);
+    await letK6Measure(run, "steady-10", { p95: 240 });
+
+    const result = await runPerfScript(run, ["search", "--rates", "10"], {
+      DOCKER_INDEX_BACKLOG: "unknown",
+    });
+
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /The index wasn't up to date before the search run/);
+    assert.doesNotMatch(await readFile(run.dockerCallsFile, "utf8"), /PERF_PROFILE=/);
+  });
+
   it("refuses PERF_STALE_STOCK other than 1, before touching the stack", async (context) => {
     const run = await createCheckout(context);
     for (const value of ["yes", "0", "true"]) {

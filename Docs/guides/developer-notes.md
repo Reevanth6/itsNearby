@@ -2589,10 +2589,8 @@ Remove a story's section once its items are done.
 - **`Search:Match:Title` is 0.95 and `Identity` 1.0** (slice 6, design §23.14 item 7), and the cursor purpose is v2:
   a test or a corpus judgment that assumed a title match scores 1.0 must use `SearchMatchScores.Title`. A later
   change to the scores that a cursor holds moves the purpose again (`SearchTokens.CursorPurpose`).
-- **Open from slice 6:** the index build time on dataset v6, the corpus in four steps and the perf run with a
-  `brand-model` entry need a stack apart from the shared one (design §23.15). The corpus run is also
-  search-relevance's sign-off of `Match.Title` 0.95, which moves every title match, not only model queries
-  (architect review of slice 6); a provider's own brand spelling
+- **Open from slice 6:** search-relevance's sign-off of `Match.Title` 0.95, which moves every title match, not only
+  model queries (architect review of slice 6); a provider's own brand spelling
   ("Havells India") is keyed as typed and missed by the arm until ST-065 (DEC-058).
 
 - **A copy (slice 5, `OfferCopier`) is a create of each source**: `OfferCopier.InputOf` builds the `OfferInput` a
@@ -2656,12 +2654,23 @@ Remove a story's section once its items are done.
   business's badge and management status don't change how branches and offers mix in ranking.
 - **Slices 3 and 4 deploy together** (slice 3 is merged and waits for slice 4), with the OFFER rebuild and count check
   of `Docs/ops/runbooks/st-060-offer-search-deploy.md` (A-4, B-12).
-- **Not done in slice 3, waiting on the shared stack:** perf dataset v5 with real catalog rows and a branch-heavy
-  profile, the control run of `main` on it, the 20,000-confirmation HOT measurement, the seed guard on document
-  counts (A-13, B-2, B-10; design §17), the k6 `provider-offer-update` run, and search-relevance's three corpus
-  queries (Q6). `perf/run.sh` and `perf/relevance/run.sh` bring up the compose project `itsnearby` from the checkout
-  on the shared stack's ports, which replaces the containers another session uses. They need either a perf stack
-  that runs apart (its own compose project and ports) or a window the owner gives.
+- **Still open from slice 3:** search-relevance's corpus queries (Q6; design §23.10 R-2 and R-3). ST-060 stays open
+  until they are recorded.
+- **A perf or relevance run on the shared stack replaces the containers another session uses.** Give it a project and
+  ports of its own (slice 7, design §23.16): `COMPOSE_PROJECT_NAME`, `API_HOST_PORT` and the other `…_HOST_PORT`
+  variables of `infra/docker-compose.yml` (the command is in `perf/README.md`). 0 takes a free port, but not for the
+  API, whose address the scripts must know. Take the project down with `-v` afterwards. The two stacks still share
+  the processor, so note what else ran.
+- **The stocked shops of the perf harness have catalog rows, and a clean-up can take offers away only as the purge
+  does** (slice 7): 0056's guards let an offer and its histories go once it was REMOVED over 30 days ago, so
+  `perf/lib/stack.sh`'s `catalog_removal_sql` first dates them so. A new table that refers to an offer must be added
+  there. The 100 shop owners' accounts stay in the database, as consents are append-only; they are found again by
+  phone.
+- **`provider-offer-update` runs by itself** (slice 7): the worker indexes its writes while it runs and after it.
+  `run.sh` waits for an empty outbox and index queue before each scenario, five minutes at most, so a stack whose worker is
+  stopped measures nothing and says so.
+- **Search holds 20 req/s over full catalogs, not 40** (slice 7, 2026-12-31, design §23.17, BUG-090): what costs is each offer of a
+  home-visit business carrying the whole service area. The stocked seed is at shape version 2 since; the recorded runs are of version 1.
 
 - **Migration 0059** (slice 2: `catalog.v_public_offers`, `management_changed_at` appended to
   `provider.v_public_branches`, BRIN indexes on the histories' times, `ix_offers_removed`). Until it merges, a local
@@ -2738,8 +2747,6 @@ Remove a story's section once its items are done.
   business left behind showed in other tests' public lists and duplicate checks.
 - **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,
   with each category's windows passed as arrays. Change both together; `OfferListTests` pins them at the window's end.
-- **`provider-offer-update` (k6) has not been run yet** (see slice 3's perf item above). Its offers stay drafts (a
-  creator can't publish, S-2), so it leaves out the `OfferingChanged` row of a published offer's write.
 - **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. The story
   that adds the admin profile editor (or any producer) builds it; until then category rules change only by migration,
   and such a migration must say what happens to the PUBLISHED offers it makes refusable (design §23.8).

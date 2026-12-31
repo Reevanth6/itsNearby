@@ -1,0 +1,182 @@
+{
+  "scenario": "discovery-home",
+  "profile": "smoke",
+  "date": "2026-12-30T20:20:48.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": 5,
+    "searchDocuments": 500000,
+    "offers": 0,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 208.5,
+    "p95": 279.4,
+    "p99": 357.3
+  },
+  "rps": 24.4,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 192.2,
+    "api": 27.3
+  },
+  "byQueryKind": {
+    "city": {
+      "p95": 290.2
+    },
+    "edge": {
+      "p95": 166.5
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": [],
+  "plans": {
+    "unreadablePlans": 0,
+    "statements": [
+      {
+        "statementId": "054e2df8fb0f",
+        "sql": "WITH offers AS MATERIALIZED ( (SELECT d.id, d.doc_kind, NULL::float8 AS storefront_meters, true AS covers_origin FROM se",
+        "calls": 28,
+        "maxMs": 421.89,
+        "maxSharedBlocks": 17215,
+        "shapes": [
+          {
+            "shape": "Limit(Sort(Nested Loop(Append(CTE Scan CTE offers, Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Sort(Bitmap Heap Scan on search_documents(BitmapAnd(Bitmap Index Scan using ix_sd_categories_cells, Bitmap Index Scan using ix_sd_verified))))), Subquery Scan(Subquery Scan(Limit(Aggregate(CTE Scan CTE offers), Index Scan on search_documents using gx_sd_branch_point)))), Index Scan on search_documents using search_documents_pkey)))",
+            "calls": 28,
+            "maxMs": 421.89,
+            "maxSharedBlocks": 17215
+          }
+        ]
+      },
+      {
+        "statementId": "34ac74247150",
+        "sql": "SELECT branch_id AS branchId, name, name_kn AS nameKn, business_name AS businessName, business_name_kn AS businessNameKn",
+        "calls": 28,
+        "maxMs": 3.45,
+        "maxSharedBlocks": 80,
+        "shapes": [
+          {
+            "shape": "Nested Loop(Index Scan on branches using branches_pkey, Index Scan on businesses using businesses_pkey)",
+            "calls": 28,
+            "maxMs": 3.45,
+            "maxSharedBlocks": 80
+          }
+        ]
+      },
+      {
+        "statementId": "9f45b31a9b74",
+        "sql": "SELECT branch_id AS branchId, schedule_kind AS scheduleKind, day_of_week::int AS dayOfWeek, opens_at::interval AS opensA",
+        "calls": 28,
+        "maxMs": 2.68,
+        "maxSharedBlocks": 100,
+        "shapes": [
+          {
+            "shape": "Bitmap Heap Scan on branch_hours(Bitmap Index Scan using ix_hours_branch)",
+            "calls": 28,
+            "maxMs": 2.68,
+            "maxSharedBlocks": 100
+          }
+        ]
+      },
+      {
+        "statementId": "9b966a7358a4",
+        "sql": "SELECT branch_id AS branchId, status, set_at AS setAt, expires_at AS expiresAt FROM provider.branch_live_status WHERE br",
+        "calls": 28,
+        "maxMs": 0.67,
+        "maxSharedBlocks": 36,
+        "shapes": [
+          {
+            "shape": "Index Scan on branch_live_status using branch_live_status_pkey",
+            "calls": 28,
+            "maxMs": 0.67,
+            "maxSharedBlocks": 36
+          }
+        ]
+      },
+      {
+        "statementId": "3b3740f736f5",
+        "sql": "SELECT count(*) FROM platform.schema_migrations",
+        "calls": 2,
+        "maxMs": 0.15,
+        "maxSharedBlocks": 1,
+        "shapes": [
+          {
+            "shape": "Aggregate(Seq Scan on schema_migrations)",
+            "calls": 2,
+            "maxMs": 0.15,
+            "maxSharedBlocks": 1
+          }
+        ]
+      },
+      {
+        "statementId": "bc5b14dbd701",
+        "sql": "-- ux_branch_primary_contact serves it: at most one primary phone a branch. A guest's read learns which branches -- have",
+        "calls": 28,
+        "maxMs": 0.09,
+        "maxSharedBlocks": 20,
+        "shapes": [
+          {
+            "shape": "Index Scan on branch_contacts using ux_branch_primary_contact",
+            "calls": 28,
+            "maxMs": 0.09,
+            "maxSharedBlocks": 20
+          }
+        ]
+      },
+      {
+        "statementId": "b1e1f56e7d6a",
+        "sql": "SELECT subject_id FROM trust.report_cases WHERE status = 'OPEN' AND reason = 'SUSPICIOUS_BEHAVIOR' AND staff_due_at > $1",
+        "calls": 28,
+        "maxMs": 0.02,
+        "maxSharedBlocks": 2,
+        "shapes": [
+          {
+            "shape": "Index Only Scan on report_cases using ix_report_case_serious",
+            "calls": 28,
+            "maxMs": 0.02,
+            "maxSharedBlocks": 2
+          }
+        ]
+      },
+      {
+        "statementId": "cef4f262914e",
+        "sql": "SELECT branch_id AS branchId, date_from AS dateFrom, date_to AS dateTo, kind, opens_at::interval AS opensAt, closes_at::",
+        "calls": 28,
+        "maxMs": 0.02,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Seq Scan on branch_special_hours",
+            "calls": 28,
+            "maxMs": 0.02,
+            "maxSharedBlocks": 0
+          }
+        ]
+      },
+      {
+        "statementId": "e3b0c44298fc",
+        "sql": "(no SQL text: an SQL function's body, run while planning)",
+        "calls": 28,
+        "maxMs": 0.01,
+        "maxSharedBlocks": 0,
+        "shapes": [
+          {
+            "shape": "Result",
+            "calls": 28,
+            "maxMs": 0.01,
+            "maxSharedBlocks": 0
+          }
+        ]
+      }
+    ]
+  }
+}
