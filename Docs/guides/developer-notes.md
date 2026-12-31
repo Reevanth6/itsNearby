@@ -1502,6 +1502,8 @@ Remove a story's section once its items are done.
   and macOS. Safari takes `size-adjust` from version 17 and the `override`s from 27.3 (MDN's data, 2026-12-31); in
   Chromium the pages stay still without the `override`s too. Where a device has neither font, or its browser no
   `size-adjust`, the page moves as it did before BUG-075. Look at it on the first iPhone at hand.
+- **`e2e/first-visit.spec.ts` answers the visitor's area with none,** so it doesn't see the home and the results move as an area
+  becomes known (BUG-095, 2026-12-31). A test of that needs an area and an answer for "Nearby".
 - **`e2e/first-visit.spec.ts` holds back the scripts, then the font,** and adds up how far the page jumps. It knows the
   test machine's Arial or its twin only: look at Roboto in Chrome on the emulator. A Playwright screenshot waits for the
   fonts, so none can be taken while they are held.
