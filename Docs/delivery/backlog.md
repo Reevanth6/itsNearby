@@ -254,5 +254,5 @@ story isn't moving (owner, 2026-12-29):
 
 | Measure | Added | Remove when | Owner |
 |---|---|---|---|
-| `web/package.json` → `pnpm.overrides.postcss = 8.5.34` (Next 15.5.29 pins PostCSS 8.4.31, which has 4 advisories) | ST-004, 2026-11-28 | A Next 15.x release pins a patched PostCSS, or the Next 16 upgrade (needs an ADR) | developer |
+| `web/package.json` → `pnpm.overrides.postcss = 8.5.34` (Next 15.5.31 pins PostCSS 8.4.31, which has 4 advisories) | ST-004, 2026-11-28 | A Next 15.x release pins a patched PostCSS, or the Next 16 upgrade (needs an ADR) | developer |
 | ESLint 9 (deprecated upstream) | ST-004 | Next 16 / ESLint 10 upgrade | developer |
