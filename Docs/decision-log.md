@@ -55,6 +55,36 @@ Rationale / citations: owner decision. Forks and clones keep what was public, so
 Affects: DEC-002 (its "Revisit when"); the launch list (ST-085); the CI workflows on that day (devops).
 Revisit when: something confidential has to be in the repository earlier.
 
+## DEC-114 Monetization: businesses pay to reach customers; marked ads above the normal results; listing stays free   (2026-12-31)
+Status: APPROVED in direction (by owner, 2026-12-31: asked for the best plan "don't consider my old decision", then "Agree"). Prices, slot counts
+and dates are provisional; each stream needs its own design, its architect and security-privacy reviews, and the owner's go before it is built.
+Question: How should the product earn money, with no earlier decision taken as given?
+Decision (`Docs/delivery/proposals/monetization.md`):
+1. **A free listing stays permanent, and the normal order of results is never for sale** (INV-01, INV-02 and D010 stand: ads are chosen by a
+   separate step, and ranking still reads no billing data).
+2. **Businesses pay to reach customers.** Promoted listings: up to 2 spots above the normal results, marked "Ad", charged per customer contact
+   from a prepaid balance. A Growth plan: a fixed prepaid bundle with promotion credit and a "Verified Plus" badge given after a real check.
+3. **Later streams:** Get quotes for service jobs (a customer picks up to 3 providers, each pays for the lead); paid deal notifications to
+   customers who opted in; a paid set-up service; an ad network on web pages for visitors who are not signed in, and an optional customer plan;
+   at scale, commission on bookings, brand campaigns and referral fees.
+4. **Never:** charging to be listed; an unmarked paid spot; giving a customer's number to a business the customer did not pick; selling users'
+   data; money for removing or changing a review; ads chosen by who the customer is.
+5. **Staff switches** (one master, one per stream) are built before anything is sold; switching off never takes away what was paid for.
+6. **Answers of the same day** (proposal §13): the public wording changes before the 15 January launch; starting prices per customer contact are
+   ₹5 for shops, ₹35 for services and ₹150 for high-value services, and the Growth plan ₹499 a month for shops and ₹999 for services; a paid
+   Growth month with fewer than 10 customer contacts is added again free; businesses verified before sales start get 3 months of the Growth plan
+   and ₹300 of promotion balance; the set-up service starts in the pilot only if the legal entity is settled in time; Razorpay first, Cashfree
+   second.
+Rationale / citations: local search earns from paid visibility and leads, not tools (monetization-research.md MF-14, MF-15, MF-20); per-contact
+pricing fits ADR-12, under which every contact comes from a signed-in, phone-verified customer.
+Affects: this **closes OD-08** (sponsored policy) and replaces the public promise "Nobody can pay to appear above you" with "The order of results
+can't be bought; ads are always marked" (the wording in the proposal §11 is still to be applied, before the 15 January launch). It replaces the
+seed plan of 04 §18.3 and V2-OI-10, and V2-SUB-07's "no customer-visible badge" for Verified Plus only. INV-11 and D001 (customers never pay) stand
+until a customer stream is designed, and are replaced then. Requirement edits (ReqSec 01, 02, 03, 04), the R4 stories (ST-401 to ST-408) and the
+Terms, FAQ and Privacy Notice follow stream by stream (proposal §10 to §12). DEC-027 item 6, 08 §5 Q14, DEC-078 and DEC-080 stand.
+Revisit when: the lawyer or the accountant objects to a stream; the first paid stream has run for a quarter; or customers' trust measures fall
+after ads appear.
+
 ## DEC-113 Shops are signed up in Jayanagar, Bellandur and Koramangala first; starter listings cover all of Bengaluru   (2026-12-30)
 Status: APPROVED (by owner, 2026-12-30: "Okay make it 2 jayanagar and Bellandur", then "Even kormangla")
 Question: Can the whole of Bengaluru be the pilot area?
