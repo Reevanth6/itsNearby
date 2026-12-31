@@ -2111,3 +2111,21 @@ developer got wrong, and the check that would have caught it.
 - **A time limit of my own is longer than the whole of what it may cut off.** Check: a break-check runs its tests once for every break and
   twice more; add that up before giving it a `timeout`, or run it in the background. *(ST-060 slice 7, 2026-12-30: 590 s ended the last
   run, which then read as a failure of right code)*
+- **A test that says nothing happened reads until it is quiet, not once after a fixed time.** Check: where a test asserts that a sum, a
+  count or a list stayed the same, it reads again until two readings with a pause between them are equal, and after a limit it fails with
+  words that say what didn't settle; it is seen failing both ways. *(architect hook on BUG-075, 2026-12-31: the page's jumps were read
+  once, 100 ms after the font; the loop that replaced it had no limit)*
+- **A fix that rests on what a device has says in the developer notes where it was seen, and what happens elsewhere.** Check: for a font, a
+  sensor or a browser's feature, the note names each platform tried and each one not tried, with the source for those; the bug's "FIXED"
+  claims no more. *(architect hook on BUG-075, 2026-12-31: the iPhone was named in the bug's details only, and older Androids nowhere)*
+- **A row that fits by a pixel or two is decided by a rule, not by its letters.** Check: where a layout breaks by the width of its text, work
+  out the room left at each usual width (320, 360, 375, 384, 390, 393, 402, 412, 430); under 3 % of the text, a rule on the window's width
+  decides; a test draws the letters narrower and wider and sees the same rows; and before a push the pages are tried with a font 3 %
+  narrower and wider. *(BUG-075, 2026-12-31: GitHub's Linux broke the header at 375 px, then the quick buttons at 402 px, whose 2.4 px
+  to spare had been measured and let pass)*
+- **A test that is widened to a second case still does all it did for the first.** Check: when a test's body changes to serve another case,
+  compare what it touches and asserts for the first case before and after, and see it fail there again. *(architect hook on BUG-075,
+  2026-12-31: the letters of the whole header were changed; with the quick buttons added, those of its links and buttons only)*
+- **A loop over cases collects what fails and asserts once, at the end.** Check: no `expect` that can stop a loop over widths, languages or
+  roles; the failure lists every case, so one run on GitHub says them all. *(BUG-075, 2026-12-31: the letters test stopped at 412 px on
+  GitHub, with two more widths not looked at)*

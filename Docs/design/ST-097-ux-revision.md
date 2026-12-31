@@ -21,8 +21,9 @@ developer needs to build from: the tokens, the rules, and where the owner's scre
 | Bad, on `#FDE8E8` | `#B71C1C` | Out of stock, closed, overdue |
 | Verified, on `#FFF8E1` | `#7A5500` | Verified business |
 
-- Type: Inter, served from our own site (no call to a font service). Titles 700 to 800, body 400 to 500. Figures in prices
-  line up (`tabular-nums`). Body text stays 16 px, and nothing a person must read is under 13 px.
+- Type: Inter, served from our own site (no call to a font service). Until it arrives on a first visit, the device's own
+  font stands in at Inter's width and height (BUG-075). Titles 700 to 800, body 400 to 500. Figures in prices line up
+  (`tabular-nums`). Body text stays 16 px, and nothing a person must read is under 13 px.
 - Corners: cards 16 px, buttons and fields 12 px, chips and labels round. Spacing in steps of 4 px.
 - Dark mode exists today and stays: its colours are chosen and measured in the first slice.
 
