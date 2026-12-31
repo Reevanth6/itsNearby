@@ -13,7 +13,7 @@ Last updated: 2026-12-31
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 5 | 0 | 48 |
-| S4 cosmetic | 3 | 3 | 21 |
+| S4 cosmetic | 3 | 4 | 21 |
 
 ## Lifecycle
 
@@ -41,12 +41,13 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-092 | Signed in, on a phone 389 to 393 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | NEW | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | | | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
 | BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers, and near three of them no cement at all | S4 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | `fix/bug-085-cement` | `IntegrationTests/WordInsideAWordSearchTests`, `UnitTests/WordStartTests`; corpus eh-087, eh-088 | |
-| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
+| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | FIXED | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | `fix/bug-075-first-visit-font` | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | FIXED | ST-052, ST-115 | PROV-03.1, UX-AD-03, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | `fix/bug-045-staff-message` | integration `ClaimMessageTests`; web `ClaimPage.approved.test.tsx`, `Overview.verification.test.tsx` (BUG-045); mobile `claim_message_test.dart` | |
@@ -155,6 +156,22 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-092: Signed in, a customer page moves down as "Account" appears
+
+Severity: S4        Status: NEW        Story: ST-097
+
+- **IDs violated:** none by name, as BUG-075
+- **Role / language / client:** signed in / en / web, a phone 389 to 393 px wide
+- **Steps:** Signed in, open `/en/for-business` on a phone 390 px wide.
+- **Expected:** The page keeps its place while it finishes loading.
+- **Actual:** The header keeps the place of "Sign in" (81 px) until the session is known. "Account" is 99 px wide, so the menu goes
+  under the logo and the page moves down 48 px. The header has one row again from 402 px. Up to 388 px it has two rows from the start.
+- **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits at 389 px. The workflow pictures of
+  signed-in customer pages on a phone may change then.
+- **For the fix:** `e2e/first-visit.spec.ts` draws a guest's header with letters a little narrower and wider; run the same for a
+  signed-in person (architect hook, 2026-12-31).
+- **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so on every phone up to 406 px
 
 ### BUG-091: "personal care products" finds nothing
 
@@ -391,7 +408,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-082
 
 ### BUG-075: On a first visit a customer page jumps as its font arrives
 
-Severity: S4        Status: NEW        Story: ST-097
+Severity: S4        Status: FIXED        Story: ST-097
 
 - **IDs violated:** none by name: the requirements set no limit for layout shift. The usual limit is 0.1
 - **Steps:** With an empty browser cache, on a phone 390 px wide, open `/en/search?q=fan` with an area, and
@@ -401,7 +418,21 @@ Severity: S4        Status: NEW        Story: ST-097
   width, so lines break elsewhere. Chromium counts a shift of 0.24 on the results page, with or without the
   footer of BUG-052, and of 0.17 on the Grievance Officer page (0.03 without the footer, which moves with the text
   above it). Under 0.06 on the home, shop, sign-in, account and complaint pages.
-- **Idea:** a stand-in font in `globals.css` with Inter's measures (`size-adjust`), or Inter asked for ahead.
+- **Causes:** 1. The device's font and Inter have letters of another width. 2. The header's row had 1.3 px to spare at 390 px, so the font
+  of the moment decided whether it broke in two. 3. "Sign in" appears once the page's scripts have run, and on a phone under 389 px it
+  started a second row then: with the right font too, a shift of 0.19 to 0.25 at 320, 360 and 375 px.
+- **Fix:** until Inter is there, the device's own Arial or Roboto stands in at Inter's width and height (`stand-in-fonts.css`). Up to
+  388 px the menu has a row of its own, by the window's width and not by the letters'; above that it stands beside the logo with no gap
+  asked for. Up to 409 px the results' quick buttons are as wide as on a phone of 360 px, so they always take two rows. The place of
+  "Sign in" is kept unseen from the first drawing, as in the consoles.
+- **Seen:** in their first form the regression tests failed on main (6 of 19) and without the kept place (3 of 19). GitHub's Linux, whose
+  stand-in is Liberation Sans, failed at 375 px (the header) and at 402 px (the quick buttons) before the two rules by width. With the
+  stand-ins 3 % narrower or wider only the labels in a result's card still wrap (0.07 by the font). At 320 px the results page moves
+  by 0.107 in all, 0.016 of it by the font: the rest is mostly the notice "These results are for another place". On the emulator
+  (Android 17, Chrome 145, its own Roboto) at 360, 384 and 411 px the pages move by 0.027 at most; at 360 px it was 0.28. Not seen on
+  an iPhone, a Mac or an older Android: the developer notes (ST-097) say what is known of them.
+- **UX review** (2026-12-31): a guest's header is as before at every width. On a phone of 402 px the quick buttons
+  take two rows, as they do at 390. A person who is signed in still never sees "Sign in" flash. No new words.
 - **Found:** 2026-12-29, a production build of `fix/bug-052-legal-links`, desktop Chromium at a phone's width
 
 ### BUG-074: Android: an item with an endless deposit doesn't open
