@@ -103,18 +103,27 @@ WITH facts AS (
     (document.body ->> 'priceAmount')::numeric(12, 2) AS price_amount,
     document.body ->> 'priceType' AS price_type,
     document.body ->> 'stockStatus' AS stock_status,
+    -- As the catalog's OfferRules: a product has a stock (every PRODUCT category but
+    -- pharmacies tracks one, 0015), a service has details.
+    first_category.kind = 'PRODUCT' AS has_stock,
+    first_category.kind = 'SERVICE' AS has_service_details,
     now() - interval '1 day' * coalesce((document.body ->> 'confirmedDaysAgo')::float8, 2) AS confirmed_at,
-    coalesce((document.body ->> 'isVerified')::boolean, false) AS is_verified_provider,
+    -- An offer carries its business's badge and management (OfferDocumentSource).
+    coalesce((coalesce(branch.body, document.body) ->> 'isVerified')::boolean, false) AS is_verified_provider,
+    -- Ahead of the writers: no review is indexed yet, so only the seed has ratings, for the rating filter's query.
     (document.body ->> 'rating')::numeric(3, 2) AS rating_avg,
     coalesce((document.body ->> 'reviewCount')::int, 0) AS review_count,
-    coalesce(document.body ->> 'managementStatus', 'MANAGED') AS management_status,
-    coalesce((document.body ->> 'qualityScore')::real, 0.5) AS quality_score
+    coalesce(coalesce(branch.body, document.body) ->> 'managementStatus', 'MANAGED') AS management_status
   FROM relevance_document document
   LEFT JOIN relevance_document branch
     ON document.body ->> 'kind' = 'OFFER' AND branch.key = document.body ->> 'branchKey'
+  JOIN taxonomy.categories first_category ON first_category.slug = document.body -> 'categories' ->> 0
 ),
 placed AS (
   SELECT facts.*,
+    CASE WHEN doc_kind = 'OFFER'
+      THEN coalesce(price_type, CASE WHEN price_amount IS NULL THEN 'QUOTE' ELSE 'FIXED' END)
+    END AS offer_price_type,
     CASE WHEN location_type <> 'SERVICE_AREA_ONLY' THEN point::geography END AS public_point,
     CASE WHEN location_type <> 'STOREFRONT'
       THEN ST_Multi(ST_Buffer(point::geography, coverage_km * 1000)::geometry)::geography
@@ -137,6 +146,9 @@ searchable AS (
     ST_GeoHash(coalesce(public_point::geometry, ST_Centroid(coverage::geometry)), 7) AS geohash7
   FROM placed
 )
+-- Prices, confirmations and completeness as the two document sources write them (RelevanceSeedTests): a business
+-- confirms nothing, and a quality score is the share of what may be left out that is filled in (ListingCompleteness).
+-- A managed business is taken to have set its hours and its exact place, and an unmanaged one neither.
 INSERT INTO search.search_documents (
   id, doc_kind, branch_id, business_id, category_ids, region_code, location_type, public_point, coverage,
   coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, identity_key, tsv, trigram_text,
@@ -150,15 +162,19 @@ SELECT id, doc_kind, branch_id, branch_id, category_ids, 'BLR', location_type, p
     || setweight(to_tsvector('public.itsnearby_simple', category_text), 'B')
     || setweight(to_tsvector('public.itsnearby_simple', detail_text), 'C'),
   title_text, translit_text,
-  CASE WHEN doc_kind = 'OFFER'
-    THEN coalesce(price_type, CASE WHEN price_amount IS NULL THEN 'QUOTE' ELSE 'FIXED' END) END,
+  offer_price_type,
   CASE WHEN doc_kind = 'OFFER' THEN price_amount END,
   CASE WHEN doc_kind = 'OFFER' THEN confirmed_at END,
-  CASE WHEN doc_kind = 'OFFER' THEN coalesce(stock_status, 'IN_STOCK') END,
-  CASE WHEN doc_kind = 'OFFER' THEN confirmed_at END,
-  CASE WHEN doc_kind = 'BRANCH' THEN confirmed_at END,
+  CASE WHEN doc_kind = 'OFFER' AND has_stock THEN coalesce(stock_status, 'IN_STOCK') END,
+  CASE WHEN doc_kind = 'OFFER' AND has_stock THEN confirmed_at END,
+  CASE WHEN doc_kind = 'OFFER' AND has_service_details THEN confirmed_at END,
   NULL,
-  is_verified_provider, rating_avg, review_count, management_status, 'ACTIVE', quality_score, true, 1
+  is_verified_provider, rating_avg, review_count, management_status, 'ACTIVE',
+  CASE WHEN doc_kind = 'OFFER'
+    THEN num_nonnulls(coalesce(description, description_kn), coalesce(brand, model, attributes_text),
+      nullif(offer_price_type, 'QUOTE'))
+    ELSE num_nonnulls(description) + CASE WHEN management_status = 'MANAGED' THEN 2 ELSE 0 END
+  END / 3.0, true, 1
 FROM searchable;
 
 COMMIT;

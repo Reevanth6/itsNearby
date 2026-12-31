@@ -13,8 +13,7 @@
     "coverageKm": 4,
     "isVerified": true,
     "rating": 4.6,
-    "reviewCount": 112,
-    "qualityScore": 0.7
+    "reviewCount": 112
   },
   {
     "key": "jayanagar-manjunatha-tap-repair",
@@ -248,9 +247,7 @@
     "locationType": "STOREFRONT",
     "lat": 12.93198,
     "lon": 77.57505,
-    "managementStatus": "UNMANAGED",
-    "qualityScore": 0.3,
-    "confirmedDaysAgo": 200
+    "managementStatus": "UNMANAGED"
   },
   {
     "key": "basavanagudi-vinayaka-pooja",
@@ -847,9 +844,7 @@
     "locationType": "STOREFRONT",
     "lat": 12.97329,
     "lon": 77.63586,
-    "managementStatus": "UNMANAGED",
-    "qualityScore": 0.3,
-    "confirmedDaysAgo": 200
+    "managementStatus": "UNMANAGED"
   },
   {
     "key": "indiranagar-petals-florist",
@@ -2044,8 +2039,7 @@
     "coverageKm": 25,
     "isVerified": true,
     "rating": 4.3,
-    "reviewCount": 840,
-    "qualityScore": 0.8
+    "reviewCount": 840
   },
   {
     "key": "citywide-urbanfix-tap",
@@ -2090,8 +2084,7 @@
     "coverageKm": 25,
     "isVerified": true,
     "rating": 4.2,
-    "reviewCount": 1300,
-    "qualityScore": 0.8
+    "reviewCount": 1300
   },
   {
     "key": "citywide-coolcare-ac-service",

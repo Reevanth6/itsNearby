@@ -17,8 +17,7 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
         Path.Combine(PostgresFixture.MigrationsDirectory, "..", "..", "..", "perf", "relevance");
 
     private static List<JsonElement> Documents() =>
-        JsonDocument.Parse(File.ReadAllText(Path.Combine(RelevanceFolder, "documents.json"))).RootElement
-            .EnumerateArray().ToList();
+        JsonDocument.Parse(DocumentsText()).RootElement.EnumerateArray().ToList();
 
     private static string? Text(JsonElement document, string name) =>
         document.TryGetProperty(name, out var value) ? value.GetString() : null;
@@ -70,8 +69,13 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
     /// <summary>seed.sql's id of the document at this place in documents.json (1-based, as its ordinality).</summary>
     private static Guid SeededIdOf(int position) => Guid.Parse($"00000000-0000-7000-9100-{position:x12}");
 
-    /// <summary>Loads documents.json through seed.sql, as perf/relevance/run.sh does, over an empty table.</summary>
-    private async Task LoadSeedAsync()
+    private static string DocumentsText() => File.ReadAllText(Path.Combine(RelevanceFolder, "documents.json"));
+
+    /// <summary>
+    /// Loads documents.json, or the test's own documents, through seed.sql, as perf/relevance/run.sh does, over an
+    /// empty table.
+    /// </summary>
+    private async Task LoadSeedAsync(string? documents = null)
     {
         await ExecuteAsync("DELETE FROM search.search_documents; DELETE FROM search.search_index_state;");
         var seed = File.ReadAllText(Path.Combine(RelevanceFolder, "seed.sql"));
@@ -79,7 +83,7 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
         var load = seed[..(seed.IndexOf("COMMIT;", StringComparison.Ordinal) + "COMMIT;".Length)];
         await using var connection = await Database.DataSource.OpenConnectionAsync();
         await connection.ExecuteAsync("CREATE TEMPORARY TABLE relevance_input AS SELECT @documents::jsonb AS documents",
-            new { documents = File.ReadAllText(Path.Combine(RelevanceFolder, "documents.json")) });
+            new { documents = documents ?? DocumentsText() });
         await connection.ExecuteAsync(load);
     }
 
@@ -111,6 +115,96 @@ public sealed class RelevanceSeedTests(PostgresFixture database) : SearchApiTest
         // Not its food ("true") nor its deposit: every room and every rental would match those words.
         Assert.Equal(new[] { "double", "women" }, roomWords.Order(StringComparer.Ordinal));
         Assert.Contains("tap", describedWords);
+    }
+
+    /// <summary>What a seeded document gives the score besides its text and its place.</summary>
+    private sealed record SeededFacts(Guid Id, Guid BranchId, string DocKind, string? StockStatus, bool HasPriceDate,
+        bool HasStockDate, bool HasServiceDate, bool IsVerified, string ManagementStatus, float QualityScore);
+
+    private async Task<Dictionary<string, SeededFacts>> SeededFactsByKeyAsync()
+    {
+        await LoadSeedAsync();
+        var facts = (await QueryAsync<SeededFacts>("""
+            SELECT id, branch_id AS branchId, doc_kind AS docKind, stock_status AS stockStatus,
+              price_confirmed_at IS NOT NULL AS hasPriceDate, stock_confirmed_at IS NOT NULL AS hasStockDate,
+              service_confirmed_at IS NOT NULL AS hasServiceDate, is_verified_provider AS isVerified,
+              management_status AS managementStatus, quality_score AS qualityScore
+            FROM search.search_documents
+            """)).ToDictionary(document => document.Id);
+        await ExecuteAsync("DELETE FROM search.search_documents");
+        return Documents().Select((document, index) => (Key: Text(document, "key")!, Facts: facts[SeededIdOf(index + 1)]))
+            .ToDictionary(document => document.Key, document => document.Facts);
+    }
+
+    [Fact]
+    public async Task The_facts_that_feed_the_score_are_what_the_document_sources_write()
+    {
+        // ST-060 design §23.18: the seed confirmed every business and verified no offer, so an order that looked right
+        // here would have left a grocer's offer above the plumber in production.
+        var facts = await SeededFactsByKeyAsync();
+        var branches = facts.Values.Where(document => document.DocKind == "BRANCH").ToDictionary(branch => branch.Id);
+
+        // BranchDocumentSource confirms nothing.
+        Assert.All(branches.Values, branch => Assert.Equal((null, false, false, false),
+            (branch.StockStatus, branch.HasPriceDate, branch.HasStockDate, branch.HasServiceDate)));
+        // OfferDocumentSource: the business's badge and management, never the offer's own.
+        var offers = facts.Values.Where(document => document.DocKind == "OFFER").ToList();
+        Assert.All(offers, offer => Assert.Equal(
+            (branches[offer.BranchId].IsVerified, branches[offer.BranchId].ManagementStatus),
+            (offer.IsVerified, offer.ManagementStatus)));
+        Assert.Contains(offers, offer => offer.IsVerified);
+        // Every offer has a price date, and either a product's stock or a service's details.
+        Assert.All(offers, offer => Assert.True(offer.HasPriceDate && offer.HasStockDate != offer.HasServiceDate));
+    }
+
+    [Fact]
+    public async Task An_offer_carries_its_businesss_management_and_a_quote_fills_in_no_price()
+    {
+        // documents.json has no such offer yet; a starter listing's would be one.
+        await LoadSeedAsync("""
+            [{"key": "shop", "kind": "BRANCH", "title": "Shop", "categories": ["fans"], "locationType": "STOREFRONT",
+              "lat": 12.93, "lon": 77.58, "managementStatus": "UNMANAGED"},
+             {"key": "fan", "kind": "OFFER", "branchKey": "shop", "title": "Fan", "categories": ["fans"],
+              "locationType": "STOREFRONT", "lat": 12.93, "lon": 77.58, "priceType": "QUOTE"}]
+            """);
+        var offer = (await QueryAsync<(string Management, float Quality)>("""
+            SELECT management_status, quality_score FROM search.search_documents WHERE doc_kind = 'OFFER'
+            """)).Single();
+        await ExecuteAsync("DELETE FROM search.search_documents");
+
+        Assert.Equal(("UNMANAGED", ListingCompleteness.OfOffer(false, false, hasPrice: false)), offer);
+    }
+
+    [Theory]
+    [InlineData("jayanagar-manjunatha-tap-repair", null, false, true)] // a service: its details, no stock
+    [InlineData("jayanagar-lakshmi-tap-fitting", null, false, true)] // a service of a shop
+    [InlineData("jayanagar-balaji-havells-hs1200", "IN_STOCK", true, false)] // a product whose category tracks stock
+    public async Task An_offer_confirms_what_the_catalog_lets_it(string key, string? stockStatus, bool hasStockDate,
+        bool hasServiceDate)
+    {
+        var offer = (await SeededFactsByKeyAsync())[key];
+
+        Assert.Equal((stockStatus, hasStockDate, hasServiceDate),
+            (offer.StockStatus, offer.HasStockDate, offer.HasServiceDate));
+    }
+
+    [Fact]
+    public async Task The_quality_score_is_the_listing_completeness_the_indexer_works_out()
+    {
+        var facts = await SeededFactsByKeyAsync();
+
+        Assert.All(Documents(), document =>
+        {
+            var seeded = facts[Text(document, "key")!];
+            var hasDescription = (Text(document, "description") ?? Text(document, "descriptionKn")) is not null;
+            var isManaged = seeded.ManagementStatus == "MANAGED";
+            var expected = seeded.DocKind == "BRANCH"
+                ? ListingCompleteness.OfBranch(hasDescription, hasHours: isManaged, hasExactPlace: isManaged)
+                : ListingCompleteness.OfOffer(hasDescription,
+                    hasDetails: Text(document, "brand") is not null || document.TryGetProperty("attributes", out _),
+                    hasPrice: Text(document, "priceType") != "QUOTE");
+            Assert.Equal(expected, seeded.QualityScore, 0.001f);
+        });
     }
 
     [Fact]
