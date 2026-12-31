@@ -97,11 +97,13 @@ environment** (security scan, 2026-12-26)
 
 **The React that Next.js brings carries a fix of React's own** (BUG-071, 2026-12-31)
 - Our pages don't run on `react-dom` of `web/package.json` but on the copy inside Next.js, for 15.5 a React of August 2025. It lost its place
-  in the server's page when a part of the page's data came late, and drew the page again (error #418). `web/patches/next@15.5.29.patch`
+  in the server's page when a part of the page's data came late, and drew the page again (error #418). `web/patches/next@15.5.31.patch`
   lays React's repair (facebook/react#35494) over that copy; `pnpm install` does it.
-- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until the patch is looked at, a Dependabot PR too. Take the entry in
-  `pnpm.patchedDependencies` out and run `next-react.test.ts`. It passes: delete the patch and its folder, as for 16.5.3, whose React has the
-  repair. It fails, as for 15.5.31: make the patch again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines.
+- **Delete the patch once Next.js brings a React with that repair,** as 16.5.3 does: the folder `web/patches/` and the entry in
+  `pnpm.patchedDependencies`. `next-react.test.ts` tells: take the entry out, install and run it; when it passes, the patch can go.
+- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until someone has done so, a Dependabot PR too. When the test fails without
+  the patch, as it did for 15.5.31, make it again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines, and delete
+  the old one. From 15.5.29 to 15.5.31 the patch stayed the same, byte for byte.
 - What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
 - Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
 - To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
