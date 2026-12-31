@@ -33,21 +33,28 @@ const countShifts = (page: Page) =>
     }).observe({ type: "layout-shift", buffered: true });
   });
 
-/** How long the sum must stay the same to count as final: the browser reports a shift late. */
+/** The sum is final once it stayed the same this long, some 18 frames: a shift is reported late. */
 const QUIET_MS = 300;
+
+/** A page that still moves after this long fails by name, and not by the test's own time limit. */
+const SETTLING_LIMIT_MS = 5_000;
 
 /** The sum once nothing has been added to it for a while. */
 const shiftSum = (page: Page) =>
-  page.evaluate(async (quietMs) => {
-    const counter = window as unknown as Shifts;
-    let last: number;
-    do {
-      last = counter.shiftSum;
-      await new Promise((resolve) => setTimeout(resolve, quietMs));
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    } while (counter.shiftSum !== last);
-    return last;
-  }, QUIET_MS);
+  page.evaluate(
+    async ({ quietMs, limitMs }) => {
+      const counter = window as unknown as Shifts;
+      const latest = performance.now() + limitMs;
+      while (performance.now() < latest) {
+        const before = counter.shiftSum;
+        await new Promise((resolve) => setTimeout(resolve, quietMs));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (counter.shiftSum === before) return before;
+      }
+      throw new Error(`The page still moves after ${limitMs} ms (sum ${counter.shiftSum})`);
+    },
+    { quietMs: QUIET_MS, limitMs: SETTLING_LIMIT_MS },
+  );
 
 /** Holds these files of the site back until `letIn` is called, as a slow first visit does. */
 async function hold(page: Page, files: string) {
