@@ -440,8 +440,7 @@ header.top {
   align-items: center;
   /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). No gap is
      asked for: with 12 px a guest's row had 1 px to spare on a phone of 390, and the font of the
-     moment decided whether it broke (BUG-075). A signed-in person's row is wider, and still breaks
-     late from 389 to 393 px (BUG-092). */
+     moment decided whether it broke (BUG-075). */
   flex-wrap: wrap;
   padding: 8px 0;
   overflow-wrap: anywhere;
@@ -469,6 +468,18 @@ header.top nav .sign-in {
 }
 .account-menu {
   position: relative;
+}
+/* The choices open from the menu's row here, not from the button. That stands to the left on a small
+   phone and at large text, and they hung over the window's edge: by half at 200 % (BUG-093). */
+header.top .account-menu {
+  position: static;
+}
+/* "Account" is wider than the place kept for "Sign in": with a button's own 16 px at the sides it
+   didn't fit beside the logo at 389 px, and moved the page down as it came (BUG-092). */
+@media (max-width: 409px) {
+  header.top .account-menu > button {
+    padding-inline: 10px;
+  }
 }
 .account-choices {
   position: absolute;
@@ -537,11 +548,14 @@ header.top .brand {
   color: var(--fg);
   text-decoration: none;
 }
+/* At the end of its row, also of a second one, so that the account's choices open inwards. */
 header.top nav {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
+  margin-inline-start: auto;
 }
 /* The menu has a row of its own on a small phone, by the window's width and not by the letters': at
    375 and 384 px it fits beside the logo in one font and not in the next (BUG-075). */
