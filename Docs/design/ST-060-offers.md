@@ -1418,9 +1418,9 @@ title, transliteration, brand and model are A text, categories B, description an
 | # | Severity | Finding | Done |
 |---|---|---|---|
 | R-1 | MAJOR | No test held Q6 condition (1). | Added (§23.9). |
-| R-2 | MAJOR | The Q6 corpus queries are neither added nor run. | **Open, gate before the slice 3+4 deploy**: entries below, with before and after runs. |
-| R-3 | MAJOR (measure first) | A match in an offer's description or attributes alone makes it EXACT_OFFER, ranked above every branch (`SearchSql`), a wider stuffing route than categories ("tap repair" in an atta offer's description). | **Open with R-2**: a description-only query joins the corpus; if it fails, a C-only or category-only match leaves the EXACT_OFFER tier, or a page caps results per branch (§23.7's options). |
-| R-4 | MINOR | `perf/relevance/seed.sql` builds an offer's detail text from the description alone, so NFR-05 can't see a regression in how the writer joins description, Kannada description and attributes. | **Open with dataset v5**: mirror the writer's text and give a few seed offers attributes. |
+| R-2 | MAJOR | The Q6 corpus queries are neither added nor run. | Done 2026-12-31 (§23.18): seven queries, run before and after the new order. |
+| R-3 | MAJOR (measure first) | A match in an offer's description or attributes alone makes it EXACT_OFFER, ranked above every branch (`SearchSql`), a wider stuffing route than categories ("tap repair" in an atta offer's description). | Done 2026-12-31 (§23.18): `tap repair` failed for it (a grocer's rice third), so such a match is now only related, after the businesses. |
+| R-4 | MINOR | `perf/relevance/seed.sql` builds an offer's detail text from the description alone, so NFR-05 can't see a regression in how the writer joins description, Kannada description and attributes. | Done 2026-12-31 (§23.18): the seed writes what the writer does, and `RelevanceSeedTests` compares the two column by column. |
 | R-5 | NIT | The Kannada description isn't transliterated, so a `kn-Latn` query can't match it. | Accepted (Kannada work deferred). |
 | R-6 | NIT | Every attribute value enters the text, booleans and numbers too. | Accepted: C weight, little noise. |
 
@@ -1953,6 +1953,33 @@ corrected, with a test for each column against the writer, and a clean "before" 
 3. **The rule is written twice**, in `ResultPlaces` for the ranker and as `SearchSql.Place` for the cut.
    `ResultPlaceSearchTests` puts the same documents through both and compares the places.
 4. `ResultPlaces` is a type of its own beside the ranker, made from the plan, so each second look has its own.
+
+**What the runs show** (`perf/relevance/history`, corpus version bd9750704cec, 279 queries, grades drafted by the developer):
+
+| | Before, 2f96a3b6 | After, 09e59c90 |
+|---|---|---|
+| Queries that pass | 98.9 % | 98.9 % |
+| nDCG@10 | 0.771 | 0.816 |
+| Home services | 0.796 | 0.886 |
+| Appliance repair | 0.813 | 0.880 |
+| Rentals | 0.878 | 0.937 |
+| Everyday retail | 0.763 | 0.802 |
+| Electrical and hardware | 0.715 | 0.719 |
+
+- `plumber` lists the plumbers, then their offers, then the grocer's fitting. `tap repair` has the grocer's rice last.
+  `toothbrush` starts with both toothbrushes; the rest of its page is still one supermarket's soap and razors.
+- No language, cluster or tag loses anything. 103 queries get better and 7 worse, each still passing:
+
+| Query | nDCG@10 | Why |
+|---|---|---|
+| `double sharing pg` | 1.000 → 0.834 | The PG comes before its room, which says "double sharing" only among its details |
+| `ಸಿಮೆಂಟ್` | 0.972 → 0.843 | The word is Kannada and the cement's title English, so the cement shop comes before its cement. `cement` and `simentu` lead with the cement |
+| `koli` | 0.458 → 0.392 | "Nati koli", further away, has the word in its title; the chicken nearby doesn't |
+| `kent ro service` | 1.000 → 0.944 | The shop's plain "RO service visit" doesn't say Kent, and goes below the two RO businesses |
+| `current kelasa` (Hoskote) | 0.926 → 0.881 | The electricians come before the fan installation of one of them |
+| `ಬೀಗ`, `beega` | 0.744 → 0.738 | As with cement: the key maker comes before the padlock |
+
+- Three queries failed before and still do: `ಹಣ್ಣಿನ ಅಂಗಡಿ`, `hs1200` and `personal care products` (BUG-091).
 
 **Not changed.** The ladder counts every offer as exact (01 §3.4), so three that only mention the words still end the climb
 at 5 km: a follow-up with judged queries of its own. A cap on one business's offers is §23.7's other option, and comes only

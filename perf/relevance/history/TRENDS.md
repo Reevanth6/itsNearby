@@ -4,6 +4,8 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | 09e59c90 | bd9750704cec | 279 (0) | 98.9 % (98.9 %) | 0.816 | ok | ST-060 Q6: an offer comes first when it names what was asked for (DEC-114) |
+| 2026-12-31 | 2f96a3b6 | bd9750704cec | 279 (0) | 98.9 % (none) | 0.771 | ok: first run of corpus version bd9750704cec: nothing to compare with | ST-060 Q6: before an offer has to name what was asked for (DEC-114) |
 | 2026-12-31 | 05fccb4b | df910f62b54e | 277 (0) | 97.5 % (none) | 0.77 | ok: first run of corpus version df910f62b54e: nothing to compare with | ST-060 Q6: the seed carries what the indexer writes; before the ranking change |
 | 2026-12-30 | a24f7868 | a6aa4aa037d0 | 272 (0) | 99.3 % (98.9 %) | 0.784 | ok | BUG-085: a word inside a longer one is no misspelling |
 | 2026-12-30 | 568386c5 | a6aa4aa037d0 | 272 (0) | 98.9 % (none) | 0.782 | ok: first run of corpus version a6aa4aa037d0: nothing to compare with | BUG-085: before the fix, with two cement queries, as the reference |
