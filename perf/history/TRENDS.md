@@ -4,6 +4,21 @@ One row per recorded run, newest first. Written by `perf/record.mjs`; see `perf/
 
 | Date | Git sha | Scenario | Profile @ environment | Engine | p95 ms (baseline median, change) | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | e85b6c8c | search-signed-in | smoke @ local | postgres | p95 156 (control median 165.5, -5.7%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | e85b6c8c | search | smoke @ local | postgres | p95 151.4 (control median 171.4, -11.7%) | improved | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 163.8 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 183.9 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 167.2 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 158.9 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | e85b6c8c | search-models | smoke @ local | postgres | p95 112.9 (control median 120.05, -6.0%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | e85b6c8c | search-signed-in | smoke @ local | postgres | p95 436 (control median 436.95, -0.2%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | e85b6c8c | search | smoke @ local | postgres | p95 416.8 (control median 428, -2.6%) | fail: p95 is over the 500 ms target for some query kinds: place 519.1 ms | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search-models | smoke @ local | postgres | p95 119.6 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 435.4 (control) | control: p95 is over the 500 ms target for some query kinds: place 525.5 ms | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 430.3 (control) | control: p95 is over the 500 ms target for some query kinds: place 515.7 ms | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search-models | smoke @ local | postgres | p95 120.5 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 438.5 (control) | control: p95 is over the 500 ms target for some query kinds: place 514.3 ms | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
+| 2026-12-31 | 935311bd | search | smoke @ local | postgres | p95 425.7 (control) | control: p95 is over the 500 ms target for some query kinds: place 505.7 ms | ST-060, the new order of results (DEC-114); nothing else runs; the other sessions idle |
 | 2026-12-31 | c5968358 | search-signed-in | smoke @ local | postgres | p95 171.8 (control median 172.14999999999998, -0.2%) | ok | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
 | 2026-12-31 | c5968358 | search | smoke @ local | postgres | p95 152 (control median 184.55, -17.6%) | improved | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |
 | 2026-12-31 | 935311bd | search-signed-in | smoke @ local | postgres | p95 182.6 (control) | control | ST-060, the new order of results (DEC-114); nothing else runs; two other sessions idle |

@@ -1987,6 +1987,24 @@ corrected, with a test for each column against the writer, and a clean "before" 
 
 - Three queries failed before and still do: `ಹಣ್ಣಿನ ಅಂಗಡಿ`, `hs1200` and `personal care products` (BUG-091).
 
+**Speed** (`perf/history`, 2026-12-31, commit e85b6c8c between two runs of `main`'s 935311bd, 5 lakh documents, 5 users at once;
+p95 in ms, `main`'s the median of its two runs):
+
+| Shape | Scenario | `main` | This | |
+|---|---|---|---|---|
+| `stocked-2`, full catalogs | `search` | 428.0 | 416.8 | -2.6 %, **gate failed**: a search of only a place took 519 ms |
+| `stocked-2` | `search-signed-in` | 437.0 | 436.0 | -0.2 % |
+| `stocked-2` | `search-models` | 120.1 | 112.9 | -6.0 % |
+| version 5, the launch-like shape | `search` | 171.4 | 151.4 | -11.7 % |
+| version 5 | `search-signed-in` | 165.5 | 156.0 | -5.7 % |
+
+- **Nothing got slower than the 10 % allowed. One absolute limit is missed, by `main` as well:** a search of only a place took 506 and
+  516 ms on `main` in that session. Its slowest statement is `PlaceSearchSql`'s read of candidates, which this change leaves as it
+  was (BUG-090). The same statement read 17,652 pages in the afternoon's load of the documents (354 to 384 ms, both versions) and
+  22,814 in the evening's; why the loads differ isn't looked into.
+- The afternoon's comparison, before item 5 above, is the one whose `search-models` failed at +11.0 %. An earlier one over 40,000
+  documents passed.
+
 **Not changed.** The ladder counts every offer as exact (01 §3.4), so three that only mention the words still end the climb
 at 5 km: a follow-up with judged queries of its own. A cap on one business's offers is §23.7's other option, and comes only
 if `toothbrush` and `personal care` still need it after this.

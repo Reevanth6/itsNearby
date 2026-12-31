@@ -147,7 +147,8 @@ public sealed class ResultPlaceSearchTests(PostgresFixture database) : SearchApi
         var lines = await connection.QueryAsync<string>(new CommandDefinition("EXPLAIN " + command.CommandText,
             command.Parameters));
 
-        // One finds the documents through the index; the other two are the words and the other words of the score.
+        // One finds the documents through the index; the other two are the words and the other words of the score. It
+        // was 12. "keyword" is the alias in SearchSql's sub-query: rename the two together.
         Assert.Equal(3, lines.Count(line => line.Contains("Function Scan on jsonb_array_elements keyword",
             StringComparison.Ordinal)));
     }

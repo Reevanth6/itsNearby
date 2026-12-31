@@ -246,6 +246,8 @@ Severity: S3        Status: NEW        Story: ST-032, ST-060
 - **Cause of the place searches (the plan pass):** 298 and 481 ms went into one statement, `PlaceSearchSql`'s candidates. It reads every
   offer whose service area may cover the place, 33,895 of them, and sorts the 22,052 that do to keep 1,000. Each offer of a home-visit
   business carries its whole area. The other kinds' cause isn't looked into.
+- **Also at 5 users at once** (2026-12-31, evening, design §23.18): 506 and 516 ms on `main` 935311bd and 519 ms with DEC-117, so the speed
+  gate can fail on it whatever a change does. The afternoon's runs took 354 to 384 ms, with 17,652 pages read in that statement, not 22,814.
 - **Bearing:** not at launch, when shops list little. The seed lets a quarter of the shops be home-visit businesses, with up to 999
   offers each; real ones list far fewer, so this is the bad end.
 - **Found:** 2026-12-31, ST-060 slice 7
