@@ -15,7 +15,7 @@ const PAGES = [
 ];
 
 /** The widths most phones have; 390 px is in every test above. */
-const PHONE_WIDTHS = [320, 360, 375, 384, 393, 412, 430];
+const PHONE_WIDTHS = [320, 360, 375, 384, 393, 402, 412, 430];
 
 /** Up to here a page counts as still (web.dev, "Cumulative Layout Shift": good). */
 const STILL_PAGE_SHIFT = 0.1;
@@ -80,6 +80,8 @@ const loadedInterFaces = (page: Page) =>
       ).length,
   );
 
+const signIn = (page: Page) => page.locator("header").getByRole("link", { name: "Sign in" });
+
 /** How far the page jumps from its first drawing on: its scripts come next, and its font last. */
 async function jumpOfFirstVisit(page: Page, path: string): Promise<number> {
   await scriptApi(page);
@@ -93,7 +95,7 @@ async function jumpOfFirstVisit(page: Page, path: string): Promise<number> {
   await shiftSum(page);
 
   scripts.letIn();
-  await expect(page.locator("header").getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(signIn(page)).toBeVisible();
   if (path === FANS_URL) await expect(card(page, "fan 1")).toBeVisible();
   await shiftSum(page);
   expect(await loadedInterFaces(page)).toBe(0);
@@ -113,14 +115,41 @@ for (const path of PAGES)
     expect(await jumpOfFirstVisit(page, path)).toBeLessThan(STILL_PAGE_SHIFT);
   });
 
-// The header's row breaks in two on a small phone, and must not do so after the first drawing.
+// The header's row breaks in two on a small phone, and so do the results' quick buttons: neither may
+// do so after the first drawing. The results aren't measured at 320 px: there the notice "These
+// results are for another place", which only the scripts can know of, alone takes 0.09.
 for (const width of PHONE_WIDTHS)
-  test(`BUG-075: a page stays where it is on a phone ${width} px wide`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, "a phone's width");
-    await page.setViewportSize({ width, height: 844 });
+  for (const path of width === 320 ? ["/en/for-business"] : ["/en/for-business", FANS_URL])
+    test(`BUG-075: ${path} stays where it is on a phone ${width} px wide`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, "a phone's width");
+      await page.setViewportSize({ width, height: 844 });
 
-    expect(await jumpOfFirstVisit(page, "/en/for-business")).toBeLessThan(STILL_PAGE_SHIFT);
-  });
+      expect(await jumpOfFirstVisit(page, path)).toBeLessThan(STILL_PAGE_SHIFT);
+    });
+
+// No font is as wide as another to the pixel, and each system draws it in its own way.
+test("BUG-075: letters a little narrower or wider leave the header's rows as they are", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "phones' widths");
+  await scriptApi(page);
+  await page.goto("/en/for-business");
+  await expect(signIn(page)).toBeVisible();
+
+  for (const width of [...PHONE_WIDTHS, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const heights = await page.locator("header.top").evaluate(
+      (header: HTMLElement, spacings) =>
+        spacings.map((spacing) => {
+          header.style.letterSpacing = spacing;
+          return header.getBoundingClientRect().height;
+        }),
+      ["-0.2px", "0px", "0.2px"],
+    );
+    expect(new Set(heights).size, `${width} px wide: ${heights.join(", ")}`).toBe(1);
+  }
+});

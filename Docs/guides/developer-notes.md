@@ -1491,8 +1491,8 @@ Remove a story's section once its items are done.
   needs new measures. `size-adjust`: draw the words of the customer pages on a canvas in both fonts, each weight by
   itself, and divide Inter's width by the other's; 600 and 700 differ by more than 1 %. The two `override`s are Inter's
   ascent (96.88 %) and descent (24.12 %) over `size-adjust`.
-- **Where the stand-ins were measured:** Arial in Chromium on Windows; Roboto in Chrome 145 on the Android 17 emulator at
-  360, 384 and 411 px. **Not on an iPhone, a Mac or an older Android.** Apple lists Arial and Arial Bold as fonts of iOS
+- **Where the stand-ins were measured:** Arial in Chromium on Windows; Liberation Sans on GitHub's Linux, which draws it a
+  little narrower; Roboto in Chrome 145 on the Android 17 emulator at 360, 384 and 411 px. **Not on an iPhone, a Mac or an older Android.** Apple lists Arial and Arial Bold as fonts of iOS
   and macOS. Safari takes `size-adjust` from version 17 and the `override`s from 27.3 (MDN's data, 2026-12-31); in
   Chromium the pages stay still without the `override`s too. Where a device has neither font, or its browser no
   `size-adjust`, the page moves as it did before BUG-075. Look at it on the first iPhone at hand.
@@ -1500,7 +1500,8 @@ Remove a story's section once its items are done.
   test machine's Arial or its twin only: look at Roboto in Chrome on the emulator. A Playwright screenshot waits for the
   fonts, so none can be taken while they are held.
 - **What the header shows only after its scripts have run needs its place from the start** (`.account-wait`): on a phone it
-  can start a second row and move the page.
+  can start a second row and move the page. Under 384 px the menu has its own row by a rule on the window's width: a row
+  that fits by a pixel or two breaks in one font and not in the next.
 
 ### ST-097 the PeekNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
 

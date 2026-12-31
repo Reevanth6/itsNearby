@@ -163,7 +163,7 @@ Severity: S4        Status: NEW        Story: ST-097
 - **Steps:** Signed in, open `/en/for-business` on a phone 390 px wide.
 - **Expected:** The page keeps its place while it finishes loading.
 - **Actual:** The header keeps the place of "Sign in" (81 px) until the session is known. "Account" is 99 px wide, so the menu goes
-  under the logo and the page moves down 48 px. The header has one row again from 402 px. Under 380 px it has two rows from the start.
+  under the logo and the page moves down 48 px. The header has one row again from 402 px. Under 384 px it has two rows from the start.
 - **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits from 384 px. The workflow pictures of
   signed-in customer pages on a phone change then.
 - **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so up to 406 px
@@ -364,13 +364,15 @@ Severity: S4        Status: FIXED        Story: ST-097
 - **Causes:** 1. The device's font and Inter have letters of another width. 2. The header's row had 1.3 px to spare at 390 px, so the font
   of the moment decided whether it broke in two. 3. "Sign in" appears once the page's scripts have run, and on a phone under 389 px it
   started a second row then: with the right font too, a shift of 0.19 to 0.25 at 320, 360 and 375 px.
-- **Fix:** until Inter is there, the device's own Arial or Roboto stands in at Inter's width and height (`stand-in-fonts.css`). The header
-  asks for no gap between the logo and the menu, so a guest's row breaks under 380 px, between the usual widths of 375 and 384. The place
-  of "Sign in" is kept unseen from the first drawing, as in the consoles.
-- **Seen:** the regression tests fail on main (6 of 19) and without the kept place (3 of 19), and pass with the fix. On the emulator
+- **Fix:** until Inter is there, the device's own Arial or Roboto stands in at Inter's width and height (`stand-in-fonts.css`). Under
+  384 px the menu has a row of its own, by the window's width and not by the letters'; from there on it stands beside the logo with no
+  gap asked for. The place of "Sign in" is kept unseen from the first drawing, as in the consoles.
+- **Seen:** in their first form the regression tests failed on main (6 of 19) and without the kept place (3 of 19). GitHub's Linux, whose
+  stand-in is Liberation Sans, failed at 375 px before the rule by width. At 320 px the results page still moves by 0.107 in all, 0.016
+  of it by the font: the rest is mostly the notice "These results are for another place". On the emulator
   (Android 17, Chrome 145, its own Roboto) at 360, 384 and 411 px the pages move by 0.027 at most; at 360 px it was 0.28. Not seen on
   an iPhone, a Mac or an older Android: the developer notes (ST-097) say what is known of them.
-- **UX review** (2026-12-31, 320 to 390 px): the header is as before, but for one row in place of two from 380 to 388 px, with at least 7 px
+- **UX review** (2026-12-31, 320 to 390 px): the header is as before, but for one row in place of two from 384 to 388 px, with 11 px
   after the logo. A person who is signed in still never sees "Sign in" flash. No new words.
 - **Found:** 2026-12-29, a production build of `fix/bug-052-legal-links`, desktop Chromium at a phone's width
 
