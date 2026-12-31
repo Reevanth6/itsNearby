@@ -2154,3 +2154,6 @@ developer got wrong, and the check that would have caught it.
 - **A speed run's profile and size are written in its command, and read in its first output line.** Check: `--profile`, the documents and the
   shape stand in the script; the line "== control-before: … dataset" says them before the run is left alone. *(ST-060, 2026-12-31: a script
   without them measured 40,000 documents where 5 lakh were meant)*
+- **A suspected order of arrival is forced, not waited for.** Check: hold back the part that should come late, inside the test's own page; when
+  the fault then comes every time, the cause is found and the test stays. *(BUG-073, 2027-01-01: none of 27 tries showed it, 6 of them in a
+  slowed browser; with Next's title held back it was 10 of 10)*
