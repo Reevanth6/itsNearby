@@ -2142,6 +2142,12 @@ developer got wrong, and the check that would have caught it.
 - **A figure in a comment is measured, also the one that says why a check is there.** Check: next to each number stands what gave it; an
   estimate is run once before it is written. *(BUG-092, 2026-12-31: the reason for the header's height check was worked out as 0.06;
   measured it is 0.054 in the test and 0.189 on the Android emulator)*
+- **What brings a fault that comes now and then is named only after enough tries without it.** Check: where one try in N fails, make at least
+  3 N on the other side, on the same pages and at the same speed; until then the report says "seen with", not "for". *(BUG-071, 2026-12-31:
+  "1 of 90 with an area, 0 of 196 without" put it down to the area; it was 15 of 600 either way, and a fault of React's)*
+- **A copy of a package that a framework brings along is the one to read and to test.** Check: before a fault in a library is looked up or a
+  test is written, print the file and the version that the built page loads. *(BUG-071, 2026-12-31: `package.json` says React 19.3.1, which has
+  the repair; the pages run on the 19.2 of August 2025 inside Next.js)*
 - **What a search statement mentions more than once is worked out once.** Check: after a change to `SearchSql`, count the InitPlans in the
   `EXPLAIN` of the statement before and after; a number that grew is a sub-query copied to a new mention. *(ST-060, 2026-12-31: the order of
   results mentioned the words five more times; model searches got 11 % slower on 5 lakh documents, found by the speed comparison before the merge)*
@@ -2161,3 +2167,6 @@ developer got wrong, and the check that would have caught it.
 - **What Kotlin answers on a channel is a number, a text, a list, a map or null, never `Unit`.** Check: `fault_contract_test.dart` reads
   every `result.success` in the Android code; and a check by hand has two of a thing, not one, and reads the phone's log.
   *(ST-088, architect, 2027-01-01: the first crash was told, then the app heard of a failure and stopped, with no test or check to see it)*
+- **A suspected order of arrival is forced, not waited for.** Check: hold back the part that should come late, inside the test's own page; when
+  the fault then comes every time, the cause is found and the test stays. *(BUG-073, 2027-01-01: none of 27 tries showed it, 6 of them in a
+  slowed browser; with Next's title held back it was 10 of 10)*

@@ -95,6 +95,20 @@ environment** (security scan, 2026-12-26)
 - Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
   arrives as a PR.
 
+**The React that Next.js brings carries a fix of React's own** (BUG-071, 2026-12-31)
+- Our pages don't run on `react-dom` of `web/package.json` but on the copy inside Next.js, for 15.5 a React of August 2025. It lost its place
+  in the server's page when a part of the page's data came late, and drew the page again (error #418). `web/patches/next@15.5.31.patch`
+  lays React's repair (facebook/react#35494) over that copy; `pnpm install` does it.
+- **Delete the patch once Next.js brings a React with that repair,** as 16.5.3 does: the folder `web/patches/` and the entry in
+  `pnpm.patchedDependencies`. `next-react.test.ts` tells: take the entry out, install and run it; when it passes, the patch can go.
+- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until someone has done so, a Dependabot PR too. When the test fails without
+  the patch, as it did for 15.5.31, make it again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines, and delete
+  the old one. From 15.5.29 to 15.5.31 the patch stayed the same, byte for byte.
+- What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
+- Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
+- To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
+  of 600 without the relay on a calm laptop.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
@@ -1075,6 +1089,13 @@ scan, 2026-12-26)
   of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
 
+**A page of a console names its tab with `usePageTitle`, never with `document.title`** (BUG-073, 2027-01-01)
+- Next's answer to a move comes in parts, and the layout's title is in one of the last: on a slow line it goes in over the title the page has
+  set. `useTabTitle` (`src/lib/use-page-title.ts`) names the tab again when another `<title>` element comes in, and the consoles' and the
+  error pages' `usePageTitle` both use it. It leaves the words inside the element alone: a browser's translation writes there.
+- `e2e/tab-title.spec.ts` holds a part of Next's answer back inside the page (`window.fetch`), since `page.route` can only give a whole answer.
+  The copy needs the answer's `url`, which Next reads.
+
 **The account menu is one component in three headers** (BUG-063, 2026-12-28)
 - `AccountMenu.tsx` is the menu. `AccountNav` puts it in the customer's header; `ConsoleAccount` in the consoles', with "Back to
   customer site" in it. An owner's header ends in `HeaderEnd` (`ProviderParts.tsx`); the staff's is in `StaffMenu`. A console page that
@@ -1519,6 +1540,8 @@ Remove a story's section once its items are done.
   and macOS. Safari takes `size-adjust` from version 17 and the `override`s from 27.3 (MDN's data, 2026-12-31); in
   Chromium the pages stay still without the `override`s too. Where a device has neither font, or its browser no
   `size-adjust`, the page moves as it did before BUG-075. Look at it on the first iPhone at hand.
+- **`e2e/first-visit.spec.ts` answers the visitor's area with none,** so it doesn't see the home and the results move as an area
+  becomes known (BUG-095, 2026-12-31). A test of that needs an area and an answer for "Nearby".
 - **`e2e/first-visit.spec.ts` holds back the scripts, then the font,** and adds up how far the page jumps. It knows the
   test machine's Arial or its twin only: look at Roboto in Chrome on the emulator. A Playwright screenshot waits for the
   fonts, so none can be taken while they are held.
