@@ -1500,8 +1500,10 @@ Remove a story's section once its items are done.
   test machine's Arial or its twin only: look at Roboto in Chrome on the emulator. A Playwright screenshot waits for the
   fonts, so none can be taken while they are held.
 - **What the header shows only after its scripts have run needs its place from the start** (`.account-wait`): on a phone it
-  can start a second row and move the page. Under 384 px the menu has its own row by a rule on the window's width: a row
-  that fits by a pixel or two breaks in one font and not in the next.
+  can start a second row and move the page.
+- **A row that fits by a pixel or two breaks in one font and not in the next,** so two rules on the window's width decide:
+  up to 388 px the menu has its own row, up to 409 px the results' quick buttons are 328 px wide. With another item, or
+  longer words, work both out again. To try a change, multiply every `size-adjust` in the built CSS by 0.97 and 1.03.
 
 ### ST-097 the PeekNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
 

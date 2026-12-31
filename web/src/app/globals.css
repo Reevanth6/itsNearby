@@ -441,7 +441,7 @@ header.top {
   /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). No gap is
      asked for: with 12 px a guest's row had 1 px to spare on a phone of 390, and the font of the
      moment decided whether it broke (BUG-075). A signed-in person's row is wider, and still breaks
-     late from 384 to 393 px (BUG-092). */
+     late from 389 to 393 px (BUG-092). */
   flex-wrap: wrap;
   padding: 8px 0;
   overflow-wrap: anywhere;
@@ -544,8 +544,8 @@ header.top nav {
   gap: 0 8px;
 }
 /* The menu has a row of its own on a small phone, by the window's width and not by the letters': at
-   375 px it fits beside the logo in one font and not in the next (BUG-075). */
-@media (max-width: 383px) {
+   375 and 384 px it fits beside the logo in one font and not in the next (BUG-075). */
+@media (max-width: 388px) {
   header.top nav {
     flex-basis: 100%;
   }
@@ -1255,6 +1255,13 @@ table.report td {
   padding: 8px 10px;
   font-size: 0.875rem;
   font-weight: 600;
+}
+/* As wide as on a phone of 360 px, so they take two rows by the window's width: at 402 px the fourth
+   fits beside the others in one font and not in the next, and moved the results (BUG-075). */
+@media (max-width: 409px) {
+  .choice-row.quick-filters {
+    max-width: 328px;
+  }
 }
 .filter-side {
   display: none;

@@ -131,25 +131,31 @@ for (const width of PHONE_WIDTHS)
     });
 
 // No font is as wide as another to the pixel, and each system draws it in its own way.
-test("BUG-075: letters a little narrower or wider leave the header's rows as they are", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "phones' widths");
-  await scriptApi(page);
-  await page.goto("/en/for-business");
-  await expect(signIn(page)).toBeVisible();
+const ROWS = [
+  { what: "the header", path: "/en/for-business", selector: "header.top" },
+  { what: "the quick buttons", path: FANS_URL, selector: ".quick-filters" },
+];
+for (const { what, path, selector } of ROWS)
+  test(`BUG-075: letters a little narrower or wider leave the rows of ${what} as they are`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "phones' widths");
+    await scriptApi(page);
+    await page.goto(path);
+    await expect(signIn(page)).toBeVisible();
 
-  for (const width of [...PHONE_WIDTHS, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    const heights = await page.locator("header.top").evaluate(
-      (header: HTMLElement, spacings) =>
-        spacings.map((spacing) => {
-          header.style.letterSpacing = spacing;
-          return header.getBoundingClientRect().height;
-        }),
-      ["-0.2px", "0px", "0.2px"],
-    );
-    expect(new Set(heights).size, `${width} px wide: ${heights.join(", ")}`).toBe(1);
-  }
-});
+    for (const width of [...PHONE_WIDTHS, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const heights = await page.locator(selector).evaluate(
+        (row: HTMLElement, spacings) =>
+          spacings.map((spacing) => {
+            for (const part of row.querySelectorAll<HTMLElement>("a, button"))
+              part.style.letterSpacing = spacing;
+            return row.getBoundingClientRect().height;
+          }),
+        ["-0.2px", "0px", "0.2px"],
+      );
+      expect(new Set(heights).size, `${width} px wide: ${heights.join(", ")}`).toBe(1);
+    }
+  });

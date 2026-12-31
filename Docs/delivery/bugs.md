@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-092 | Signed in, on a phone 384 to 393 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | NEW | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | | | |
+| BUG-092 | Signed in, on a phone 389 to 393 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | NEW | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | | | |
 | BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | FIXED | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | `fix/bug-075-first-visit-font` | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | |
@@ -159,16 +159,16 @@ Verification: <date, client, result>
 Severity: S4        Status: NEW        Story: ST-097
 
 - **IDs violated:** none by name, as BUG-075
-- **Role / language / client:** signed in / en / web, a phone 384 to 393 px wide
+- **Role / language / client:** signed in / en / web, a phone 389 to 393 px wide
 - **Steps:** Signed in, open `/en/for-business` on a phone 390 px wide.
 - **Expected:** The page keeps its place while it finishes loading.
 - **Actual:** The header keeps the place of "Sign in" (81 px) until the session is known. "Account" is 99 px wide, so the menu goes
-  under the logo and the page moves down 48 px. The header has one row again from 402 px. Under 384 px it has two rows from the start.
-- **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits from 384 px. The workflow pictures of
+  under the logo and the page moves down 48 px. The header has one row again from 402 px. Up to 388 px it has two rows from the start.
+- **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits at 389 px. The workflow pictures of
   signed-in customer pages on a phone may change then.
 - **For the fix:** `e2e/first-visit.spec.ts` draws a guest's header with letters a little narrower and wider; run the same for a
   signed-in person (architect hook, 2026-12-31).
-- **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so up to 406 px
+- **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so on every phone up to 406 px
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
 
@@ -366,16 +366,18 @@ Severity: S4        Status: FIXED        Story: ST-097
 - **Causes:** 1. The device's font and Inter have letters of another width. 2. The header's row had 1.3 px to spare at 390 px, so the font
   of the moment decided whether it broke in two. 3. "Sign in" appears once the page's scripts have run, and on a phone under 389 px it
   started a second row then: with the right font too, a shift of 0.19 to 0.25 at 320, 360 and 375 px.
-- **Fix:** until Inter is there, the device's own Arial or Roboto stands in at Inter's width and height (`stand-in-fonts.css`). Under
-  384 px the menu has a row of its own, by the window's width and not by the letters'; from there on it stands beside the logo with no
-  gap asked for. The place of "Sign in" is kept unseen from the first drawing, as in the consoles.
+- **Fix:** until Inter is there, the device's own Arial or Roboto stands in at Inter's width and height (`stand-in-fonts.css`). Up to
+  388 px the menu has a row of its own, by the window's width and not by the letters'; above that it stands beside the logo with no gap
+  asked for. Up to 409 px the results' quick buttons are as wide as on a phone of 360 px, so they always take two rows. The place of
+  "Sign in" is kept unseen from the first drawing, as in the consoles.
 - **Seen:** in their first form the regression tests failed on main (6 of 19) and without the kept place (3 of 19). GitHub's Linux, whose
-  stand-in is Liberation Sans, failed at 375 px before the rule by width. At 320 px the results page still moves by 0.107 in all, 0.016
-  of it by the font: the rest is mostly the notice "These results are for another place". On the emulator
+  stand-in is Liberation Sans, failed at 375 px (the header) and at 402 px (the quick buttons) before the two rules by width. With the
+  stand-ins 3 % narrower or wider only the labels in a result's card still wrap (0.07 by the font). At 320 px the results page moves
+  by 0.107 in all, 0.016 of it by the font: the rest is mostly the notice "These results are for another place". On the emulator
   (Android 17, Chrome 145, its own Roboto) at 360, 384 and 411 px the pages move by 0.027 at most; at 360 px it was 0.28. Not seen on
   an iPhone, a Mac or an older Android: the developer notes (ST-097) say what is known of them.
-- **UX review** (2026-12-31, 320 to 390 px): the header is as before, but for one row in place of two from 384 to 388 px, with 11 px
-  after the logo. A person who is signed in still never sees "Sign in" flash. No new words.
+- **UX review** (2026-12-31): a guest's header is as before at every width. On a phone of 402 px the quick buttons
+  take two rows, as they do at 390. A person who is signed in still never sees "Sign in" flash. No new words.
 - **Found:** 2026-12-29, a production build of `fix/bug-052-legal-links`, desktop Chromium at a phone's width
 
 ### BUG-074: Android: an item with an endless deposit doesn't open

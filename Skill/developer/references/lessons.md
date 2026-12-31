@@ -2102,6 +2102,7 @@ developer got wrong, and the check that would have caught it.
   sensor or a browser's feature, the note names each platform tried and each one not tried, with the source for those; the bug's "FIXED"
   claims no more. *(architect hook on BUG-075, 2026-12-31: the iPhone was named in the bug's details only, and older Androids nowhere)*
 - **A row that fits by a pixel or two is decided by a rule, not by its letters.** Check: where a layout breaks by the width of its text, work
-  out the room left at each usual width (320, 360, 375, 384, 390, 393, 402, 412, 430); under 2 % of the text, a rule on the window's width
-  decides, and a test draws the letters a little narrower and wider and sees the same rows. *(BUG-075, 2026-12-31: the header's breaking
-  point was moved from 389 to 377 px, and GitHub's Linux broke it at 375, where the laptop didn't)*
+  out the room left at each usual width (320, 360, 375, 384, 390, 393, 402, 412, 430); under 3 % of the text, a rule on the window's width
+  decides; a test draws the letters narrower and wider and sees the same rows; and before a push the pages are tried with a font 3 %
+  narrower and wider. *(BUG-075, 2026-12-31: GitHub's Linux broke the header at 375 px, then the quick buttons at 402 px, whose 2.4 px
+  to spare had been measured and let pass)*
