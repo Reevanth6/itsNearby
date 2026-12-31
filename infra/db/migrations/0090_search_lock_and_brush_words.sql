@@ -2,8 +2,8 @@
 -- inside a longer one doesn't resemble it, so the words themselves have to say that they belong together. English only
 -- while Kannada is on hold.
 
--- Matched by text or sound, so a plural needs no row of its own: "locks" and "brushes" read these too. Each row therefore
--- lists the singular and the plural; the form that was typed is left out when it is read.
+-- Matched by text or sound, so a plural needs no row of its own: "locks" and "brushes" read these too. So each row lists
+-- the singular and the plural; the form that was typed is left out when it is read.
 -- "Paint brush" and "hair brush" are phrases, so the "brush" in them doesn't ask for toothbrushes. So is "lock repair",
 -- which asks for a locksmith ("key maker" is a name of that category) and not for a lock to buy.
 INSERT INTO taxonomy.search_synonyms (id, locale, term_normalized, expands_to, kind) VALUES

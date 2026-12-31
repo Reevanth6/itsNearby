@@ -1330,8 +1330,11 @@ Remove a story's section once its items are done.
 - **Words the catalog doesn't have are looked up in the offers' titles, but only when it knows none of the query's words** (BUG-084,
   `ListedWordsQuestion`, `SearchSql.OfferedWordsSql`), and only in offers within the search's widest radius. So a new alias for one of them ("dal") changes what "toor dal urgent" searches: only "dal".
 - **A typed word that is only inside a longer word of the title doesn't count as similar** (BUG-085, `SearchSql.InsideAWord`): "cement" isn't
-  "replacement". So "lock" doesn't find "padlock", nor "bike" "motorbike", by the title: give the category an alias. "lock" and "brush" have
-  none yet, so "brush" finds no toothbrush (BUG-094, open). A word with a digit is let through, for model numbers.
+  "replacement". So "lock" doesn't find "padlock", nor "bike" "motorbike", by the title: give the words a
+  synonym, as "lock" and "brush" have (BUG-094, migration 0090). A word with a digit is let through, for model numbers.
+- **A product word as a category's alias takes the services of that thing with it** (BUG-094): with "lock" as an alias, "lock repair" asked for a
+  product, and the locksmith was gone. Give "<thing> repair" a synonym that expands to a name of the service's category ("key maker"). Not an
+  alias: aliases also match by likeness, and "clock repair" is like "lock repair" (0.64); synonyms match by text or sound only.
 - **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
   keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
   answers 400 `invalid_cursor` during a rolling deploy, as with every version before.
