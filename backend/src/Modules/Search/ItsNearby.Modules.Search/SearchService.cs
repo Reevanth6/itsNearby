@@ -47,10 +47,8 @@ internal sealed class SearchService(
         var (interpretation, plan) = ring.SecondLook ?? firstLook;
         var scope = new SearchScope(origin, originSource, ring.RadiusKm, query.RadiusKm.HasValue);
         var ranked = collaborators.Ranker.Rank(ring.Candidates, new RankingContext(scope.RadiusKm, rankedAt,
-            SearchPlanner.IsProductSearch(interpretation, query, vocabulary), query.Filters.ResultKinds, query.Sort,
-            vocabulary)
+            ResultPlaces.Of(plan), query.Filters.ResultKinds, query.Sort, vocabulary)
         {
-            ListsShops = plan.ListsShops,
             // Between the search's own reads, so that it still holds one connection at a time (DEC-025).
             SeriouslyReported = await collaborators.SeriousReports.SubjectsAsync(rankedAt, ct)
         });

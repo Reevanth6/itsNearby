@@ -130,7 +130,8 @@ public sealed class ZeroResultLogTests
             [
                 new ResultCard
                 {
-                    ResultKind = "PROVIDER", Source = "FIRST_PARTY", BranchId = Guid.CreateVersion7(),
+                    ResultKind = "PROVIDER", Group = "BUSINESS", Source = "FIRST_PARTY",
+                    BranchId = Guid.CreateVersion7(),
                     BusinessId = Guid.CreateVersion7(), LocationType = "STOREFRONT", Categories = [],
                     IsVerifiedProvider = false, ManagementStatus = SearchDocumentValues.Managed
                 }

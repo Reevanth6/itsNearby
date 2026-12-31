@@ -4,7 +4,7 @@ Every requirement ID defined in `ReqSec/0*.md`, with its status in the coverage 
 `python Skill/tester/scripts/requirements_trace.py --inventory`; do not edit by hand. The tester re-runs it
 at the start of every session (tester SKILL.md, project rules).
 
-**628 requirements; 263 tracked in the coverage map; 238 passing.**
+**628 requirements; 266 tracked in the coverage map; 240 passing.**
 
 
 ## ReqSec/00
@@ -136,7 +136,7 @@ at the start of every session (tester SKILL.md, project rules).
 | PROV-03.5 | 4.3 Claim / verification state machine ( | SLA target PROVISIONAL(OD-09): first decision within 3 business days; displayed to claimant as expected timeli… | PARTIAL | AUTO_PASS |
 | CAT-01 | 5.1 Model | Branch-specific offers; updating one branch never changes another (copy-to-branches is explicit action creatin… | PARTIAL | AUTO_PASS |
 | CAT-02 | 5.1 Model | Price types (table below), INR only. | PARTIAL | AUTO_PASS |
-| CAT-03 | 5.1 Model | Manual entry and templates; templates never assert price or stock. | - | NOT TRACKED |
+| CAT-03 | 5.1 Model | Manual entry and templates; templates never assert price or stock. | NOT_BUILT | NONE |
 | CAT-04 | 5.1 Model | CSV/XLSX import with validation, mapping, duplicate detection, preview. | NOT_BUILT | NONE |
 | CAT-05 | 5.1 Model | Async, idempotent, permission-scoped, recoverable imports. | NOT_BUILT | NONE |
 | CAT-06 | 5.1 Model | Independent confirmation timestamps for price, stock, service details, live status. | BUILT | AUTO_PASS |
@@ -300,7 +300,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ARC-06.1 | 1.7 External adapters and local fakes | Every adapter call MUST be wrapped with timeout (**Build default (provisional)**: Places 1.5 s, OTP 5 s, AI 30… | PARTIAL | AUTO_PASS |
 | ARC-06.2 | 1.7 External adapters and local fakes | Degradation (Arch §16): Places failure → return first-party results with `meta.thirdPartyStatus="UNAVAILABLE"`… | - | NOT TRACKED |
 | ARC-06.3 | 1.7 External adapters and local fakes | Fakes MUST NOT be selectable when `ASPNETCORE_ENVIRONMENT=Production` (startup fails). Outside Development a f… | BUILT | AUTO_PASS |
-| ARC-06.4 | 1.7 External adapters and local fakes | OTP values MUST NOT be logged by real or fake adapters except into the Development-only dev inbox. | - | NOT TRACKED |
+| ARC-06.4 | 1.7 External adapters and local fakes | OTP values MUST NOT be logged by real or fake adapters except into the Development-only dev inbox. | BUILT | AUTO_PASS |
 | ARC-06.5 | 1.7 External adapters and local fakes | Third-party data from `IPlacesProvider` is stored only in `platform.third_party_places` with `allowed_cache_un… | - | NOT TRACKED |
 | ARC-07.1 | 1.8 Web and mobile client architecture | web-customer | PARTIAL | AUTO_PASS |
 | ARC-07.2 | 1.8 Web and mobile client architecture | web-customer | - | NOT TRACKED |
@@ -635,7 +635,7 @@ at the start of every session (tester SKILL.md, project rules).
 | ID | Section | Requirement | Build | Test |
 |---|---|---|---|---|
 | NFR-01 | 1. Non-functional requirements (expanded | First-party search API p95 ≤ 500 ms | BUILT | AUTO_PASS |
-| NFR-02 | 1. Non-functional requirements (expanded | Standard API p95 ≤ 300 ms | - | NOT TRACKED |
+| NFR-02 | 1. Non-functional requirements (expanded | Standard API p95 ≤ 300 ms | BUILT | AUTO_PASS |
 | NFR-03 | 1. Non-functional requirements (expanded | 99.9% monthly | - | NOT TRACKED |
 | NFR-04 | 1. Non-functional requirements (expanded | p95 ≤ 3 s | - | NOT TRACKED |
 | NFR-05 | 1. Non-functional requirements (expanded | ≥ 90% on curated set | BUILT | AUTO_PASS |

@@ -26,9 +26,9 @@ type ResultListProps = {
 };
 
 /**
- * The results in their groups, in the order the API sends them, page after page: offers the
- * providers confirmed, then businesses, then shops that may sell it (D002, SRCH-01.1); businesses
- * first when a shop is what was asked for (DEC-110).
+ * The results in their groups, in the order the API sends them, page after page: offers that name
+ * what was asked for, then businesses, then what is only related, then shops that may sell it
+ * (DEC-117, SRCH-01.1); businesses first when a shop is what was asked for (DEC-110).
  */
 export function ResultList({
   locale,
@@ -45,21 +45,19 @@ export function ResultList({
   const hasOnlyPotentialSellers = cards.every((card) => card.kind === "POTENTIAL_SELLER");
   // Each card's 1-based place in the answer's order, counted once (a Call tap sends it, ENG-04).
   const rankedCards = cards.map((card, index) => ({ card, rankPosition: index + 1 }));
-  const kinds = [...new Set(cards.map((card) => card.kind))];
+  const groups = [...new Set(cards.map((card) => card.group))];
 
   return (
     <>
       {hasOnlyPotentialSellers && <p role="status">{t(locale, "results.noneConfirmed")}</p>}
-      {kinds.map((kind) => {
-        const group = rankedCards.filter(({ card }) => card.kind === kind);
+      {groups.map((group) => {
+        const cardsOfGroup = rankedCards.filter(({ card }) => card.group === group);
         return (
-          <section key={kind}>
-            <h2>{t(locale, `results.group.${kind}`)}</h2>
-            {kind === "POTENTIAL_SELLER" && (
-              <p className="muted">{t(locale, "results.maySellInfo")}</p>
-            )}
+          <section key={group}>
+            <h2>{t(locale, `results.group.${group}`)}</h2>
+            {group === "MAY_SELL" && <p className="muted">{t(locale, "results.maySellInfo")}</p>}
             <ul className="results">
-              {group.map(({ card, rankPosition }) => (
+              {cardsOfGroup.map(({ card, rankPosition }) => (
                 <ResultCard
                   key={card.key}
                   ref={card.key === nearEndKey ? nearEnd : undefined}

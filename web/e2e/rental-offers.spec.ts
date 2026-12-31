@@ -177,6 +177,7 @@ test("a rental in the results says if it can be had and what to bring (ST-112)",
   const confirmedAt = new Date().toISOString();
   const card = (number: number, title: string, rental: object) => ({
     resultKind: "EXACT_OFFER",
+    group: "NAMED",
     source: "FIRST_PARTY",
     offerId: `0193b000-0000-7000-8000-0000000f10${number}0`,
     title,

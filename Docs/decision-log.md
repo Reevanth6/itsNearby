@@ -2,6 +2,89 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-117 A search lists what names the thing asked for first, then the businesses of that kind, then related results   (2026-12-31)
+Status: APPROVED (by owner, 2026-12-31: "Agree with other 2", to the new order and the heading "Related results")
+Question: "Plumber" lists a grocer's "Tap and pipe fitting" first and the plumber next door fourth, and "tap repair" lists a grocer's
+rice for a line in its description: every offer that matches in any way stands above every business (D002). What comes first?
+Decision:
+1. **Each result has one place, and scores count only inside it:**
+   1. an offer that names what was asked for: every word is in its title, brand or model. A word that names the category the offer is
+      in counts too, beside another word ("havells fan" and a "Havells Festiva" filed under fans);
+   2. a business or service in a category the words name, or one searched for by its name;
+   3. an offer in such a category that doesn't name it, or, when the words name no category, one with the words anywhere in its text;
+   4. what is left of the offers and businesses;
+   5. a business that may sell it, unconfirmed.
+2. **Places 3 and 4 stand under a new heading, "Related results".** The other headings, and every card, stay as they are.
+3. **A search that asks for shops keeps its shops first** (DEC-110), and in a browse every offer is what was asked for. Sorted by the
+   lowest price, offers aren't divided, so that a price request never stands before a price.
+4. This is the second exception to D002's order. A business that may sell something still comes after everything else (SRCH-01.1).
+Rationale / citations: 01 §3.3 gives the first place to an offer "matching requested item attributes", and the build had no such
+threshold; D002, D010 (nothing new goes into the score), SRCH-01, SRCH-05. Measured before and after on the judged queries
+(NFR-05): `perf/relevance/history`. Design and its review: `Docs/design/ST-060-offers.md` §23.18.
+Affects: 01 §3.3; 02 SCR-MC-05; 03 §4.7 (`group` on the card, ranking); 07 §4.4, §4.5; DEC-110; the results page and the app; ST-060.
+Number: on its branch this was DEC-114, which `main` gave to another decision the same day; the relevance and speed records of
+2026-12-31 made before that name it DEC-114.
+Revisit when: one shop's offers still fill a list like "toothbrush" or "personal care" (a limit for each business, §23.7), or three offers
+that only mention the words keep a search from looking further away (01 §3.4).
+
+## DEC-116 A category's changed rules pause its published offers, built with the screen that edits those rules   (2026-12-31)
+Status: APPROVED (by owner, 2026-12-31: "Yes")
+Question: ST-060's design pauses offers already published in a category when its rules change and no longer allow them (§23.4.3).
+Nothing can change a category's rules yet except a migration. When is the pause built?
+Decision:
+1. **Together with the screen that edits category rules** (ST-081's taxonomy edit, after the launch), in the same story and before
+   that screen is switched on.
+2. Until then a category's rules change only by migration, and such a migration says what happens to the published offers it makes
+   refusable.
+Rationale / citations: the pause starts from `TaxonomyChanged`, which nothing sends before that screen exists, so until then only tests
+could run it. Design: `Docs/design/ST-060-offers.md` §23.4.3.
+Affects: ST-060 (nothing of it is open for the owner), ST-081; every migration that changes a category's rules.
+Revisit when: a category's rules must change after the launch and before that screen exists.
+
+## DEC-115 The repository goes private just before the first public announcement or store listing   (2026-12-31)
+Status: APPROVED (by owner, 2026-12-31: "Agree with other 2")
+Question: DEC-002 keeps the repository public until development is done and names several moments to look at it again; launch work
+has begun. When does it go private?
+Decision:
+1. **Just before the first public announcement or the first store listing,** whichever comes first.
+2. Until then, what is confidential stays out of it, as before: contracts, prices agreed with vendors, the lawyer's comments, the
+   Grievance Officer's details, and any weakness that isn't fixed yet.
+3. On that day the checks start to use GitHub's monthly allowance for private repositories. The runs that `main` repeats after a green
+   pull request are cut first, and reports are kept for a shorter time.
+Rationale / citations: owner decision. Forks and clones keep what was public, so going private protects only what comes after.
+Affects: DEC-002 (its "Revisit when"); the launch list (ST-085); the CI workflows on that day (devops).
+Revisit when: something confidential has to be in the repository earlier.
+
+## DEC-114 Monetization: businesses pay to reach customers; marked ads above the normal results; listing stays free   (2026-12-31)
+Status: APPROVED in direction (by owner, 2026-12-31: asked for the best plan "don't consider my old decision", then "Agree"). Prices, slot counts
+and dates are provisional; each stream needs its own design, its architect and security-privacy reviews, and the owner's go before it is built.
+Question: How should the product earn money, with no earlier decision taken as given?
+Decision (`Docs/delivery/proposals/monetization.md`):
+1. **A free listing stays permanent, and the normal order of results is never for sale** (INV-01, INV-02 and D010 stand: ads are chosen by a
+   separate step, and ranking still reads no billing data).
+2. **Businesses pay to reach customers.** Promoted listings: up to 2 spots above the normal results, marked "Ad", charged per customer contact
+   from a prepaid balance. A Growth plan: a fixed prepaid bundle with promotion credit and a "Verified Plus" badge given after a real check.
+3. **Later streams:** Get quotes for service jobs (a customer picks up to 3 providers, each pays for the lead); paid deal notifications to
+   customers who opted in; a paid set-up service; an ad network on web pages for visitors who are not signed in, and an optional customer plan;
+   at scale, commission on bookings, brand campaigns and referral fees.
+4. **Never:** charging to be listed; an unmarked paid spot; giving a customer's number to a business the customer did not pick; selling users'
+   data; money for removing or changing a review; ads chosen by who the customer is.
+5. **Staff switches** (one master, one per stream) are built before anything is sold; switching off never takes away what was paid for.
+6. **Answers of the same day** (proposal §13): the public wording changes before the 15 January launch; starting prices per customer contact are
+   ₹5 for shops, ₹35 for services and ₹150 for high-value services, and the Growth plan ₹499 a month for shops and ₹999 for services; a paid
+   Growth month with fewer than 10 customer contacts is added again free; businesses verified before sales start get 3 months of the Growth plan
+   and ₹300 of promotion balance; the set-up service starts in the pilot only if the legal entity is settled in time; Razorpay first, Cashfree
+   second.
+Rationale / citations: local search earns from paid visibility and leads, not tools (monetization-research.md MF-14, MF-15, MF-20); per-contact
+pricing fits ADR-12, under which every contact comes from a signed-in, phone-verified customer.
+Affects: this **closes OD-08** (sponsored policy) and replaces the public promise "Nobody can pay to appear above you" with "The order of results
+can't be bought; ads are always marked" (the wording in the proposal §11 is still to be applied, before the 15 January launch). It replaces the
+seed plan of 04 §18.3 and V2-OI-10, and V2-SUB-07's "no customer-visible badge" for Verified Plus only. INV-11 and D001 (customers never pay) stand
+until a customer stream is designed, and are replaced then. Requirement edits (ReqSec 01, 02, 03, 04), the R4 stories (ST-401 to ST-408) and the
+Terms, FAQ and Privacy Notice follow stream by stream (proposal §10 to §12). DEC-027 item 6, 08 §5 Q14, DEC-078 and DEC-080 stand.
+Revisit when: the lawyer or the accountant objects to a stream; the first paid stream has run for a quarter; or customers' trust measures fall
+after ads appear.
+
 ## DEC-113 Shops are signed up in Jayanagar, Bellandur and Koramangala first; starter listings cover all of Bengaluru   (2026-12-30)
 Status: APPROVED (by owner, 2026-12-30: "Okay make it 2 jayanagar and Bellandur", then "Even kormangla")
 Question: Can the whole of Bengaluru be the pilot area?
@@ -61,8 +144,8 @@ Decision:
    part of its name ("Lakshmi store").
 2. **A search with such a word lists shops first, then offers.** A shop is a place to go to within the distance searched. A business that
    only comes to you is listed after the shops and before the offers. Each is listed once, without its offers, and none is marked "may
-   sell". This is the one exception to D002's order. Not when the search names a brand ("Havells dealer"), and not when the lowest price is
-   asked for.
+   sell". This is an exception to D002's order (DEC-117 is the other). Not when the search names a brand ("Havells dealer"), and not when
+   the lowest price is asked for.
 3. **Three shops are enough** to stop looking further away, as three offers are for a thing. Ten of both kinds are too.
 4. **A search that finds nothing at all tries other words:** first with misspelt words corrected and the shop word left out of a name, then
    without the words the catalog doesn't know ("best", "cheapest"). A word it knows is never left out: "dog food" never becomes "food".
@@ -2504,6 +2587,7 @@ Decision: The repository stays **public until development is done**, then goes p
 Rationale / citations: owner decision. The history was checked for secrets before it went public: none found, only dev-only placeholder credentials. Anything pushed while public stays public, because forks and clones keep it.
 Affects: everything pushed from now on, including ReqSec and the product docs. CI now uses `permissions: contents: read` (ST-006).
 Revisit when (make the repository private, at the first of these): before ST-084 (staging infra); before committing anything business-confidential (lawyer feedback, vendor contracts or pricing, partner data); at the latest when launch-readiness work starts (ST-085) and before any public announcement or store listing.
+Answered 2026-12-31: just before the first public announcement or store listing (DEC-115).
 
 ## DEC-001 No branch protection on `main` for now   (2026-11-29)
 Status: APPROVED (by owner)

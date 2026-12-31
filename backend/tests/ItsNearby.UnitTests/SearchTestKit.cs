@@ -63,7 +63,15 @@ internal static class SearchTestKit
 
     public static RankingContext Context(int radiusKm = 5, bool isProductSearch = true,
         IReadOnlyList<ResultKind>? resultKinds = null, SearchSort sort = SearchSort.Relevance) =>
-        new(radiusKm, Now, isProductSearch, resultKinds ?? [], sort, TestVocabulary.Prepared);
+        new(radiusKm, Now, new ResultPlaces
+        {
+            HasWords = true,
+            HasPotentialSellers = isProductSearch,
+            ComparesPrices = sort == SearchSort.PriceLow
+        }, resultKinds ?? [], sort, TestVocabulary.Prepared);
+
+    /// <summary>The places of a search that asks for shops (DEC-110).</summary>
+    public static ResultPlaces ShopPlaces { get; } = new() { HasWords = true, ListsShops = true };
 
     /// <summary>A search as JSON: records compare lists by reference, so searches read back compare this way.</summary>
     public static string Json(SearchQuery? query) => JsonSerializer.Serialize(query);

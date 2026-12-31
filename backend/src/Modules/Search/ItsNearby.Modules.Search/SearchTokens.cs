@@ -9,19 +9,19 @@ using ItsNearby.SharedKernel;
 namespace ItsNearby.Modules.Search;
 
 /// <summary>
-/// Where a page ended, in the order results are sorted (07 SR-5): the tier, the sort's own value (0 for relevance,
+/// Where a page ended, in the order results are sorted (07 SR-5): the place, the sort's own value (0 for relevance,
 /// the distance, or the price), the score, the distance, the branch and the document. The next page starts after it.
 /// </summary>
 internal sealed record ResultPosition(
-    int Tier, double SortValue, double Score, double DistanceKm, Guid BranchId, Guid Id)
+    ResultPlace Place, double SortValue, double Score, double DistanceKm, Guid BranchId, Guid Id)
     : IComparable<ResultPosition>
 {
-    /// <summary>Tier and sort value ascending, score descending, then distance, branch, document ascending.</summary>
+    /// <summary>Place and sort value ascending, score descending, then distance, branch, document ascending.</summary>
     public int CompareTo(ResultPosition? other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        var byTier = Tier.CompareTo(other.Tier);
-        if (byTier != 0) return byTier;
+        var byPlace = Place.CompareTo(other.Place);
+        if (byPlace != 0) return byPlace;
         var bySortValue = SortValue.CompareTo(other.SortValue);
         if (bySortValue != 0) return bySortValue;
         var byScore = other.Score.CompareTo(Score);
@@ -67,9 +67,9 @@ internal sealed class SearchTokens(SearchOptions options, IClock clock)
 {
     // The number goes up when an older token must be refused. Cursor v2 (ST-060 design §23.14 item 7): it holds its
     // page's last score, and the scores changed (Match:Identity, Title 0.95), so an older one would repeat or skip
-    // results. Cursor v3 and state v2 (ST-119): sealed, no longer only signed. Cursor v4 (DEC-110): the tiers of a
-    // search that asks for shops changed.
-    private const string CursorPurpose = "itsnearby.search.cursor.v4";
+    // results. Cursor v3 and state v2 (ST-119): sealed, no longer only signed. Cursor v4 (DEC-110) and v5 (DEC-117):
+    // the order of the places changed (ResultPlace).
+    private const string CursorPurpose = "itsnearby.search.cursor.v5";
     private const string StatePurpose = "itsnearby.search.state.v2";
     private const string KeyPurpose = "itsnearby.search.tokens";
     private const short KeyVersion = 1;

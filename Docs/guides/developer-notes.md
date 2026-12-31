@@ -95,6 +95,18 @@ environment** (security scan, 2026-12-26)
 - Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
   arrives as a PR.
 
+**The React that Next.js brings carries a fix of React's own** (BUG-071, 2026-12-31)
+- Our pages don't run on `react-dom` of `web/package.json` but on the copy inside Next.js, for 15.5 a React of August 2025. It lost its place
+  in the server's page when a part of the page's data came late, and drew the page again (error #418). `web/patches/next@15.5.29.patch`
+  lays React's repair (facebook/react#35494) over that copy; `pnpm install` does it.
+- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until the patch is looked at, a Dependabot PR too. Take the entry in
+  `pnpm.patchedDependencies` out and run `next-react.test.ts`. It passes: delete the patch and its folder, as for 16.5.3, whose React has the
+  repair. It fails, as for 15.5.31: make the patch again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines.
+- What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
+- Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
+- To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
+  of 600 without the relay on a calm laptop.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
@@ -2776,8 +2788,8 @@ Remove a story's section once its items are done.
   business left behind showed in other tests' public lists and duplicate checks.
 - **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,
   with each category's windows passed as arrays. Change both together; `OfferListTests` pins them at the window's end.
-- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. The story
-  that adds the admin profile editor (or any producer) builds it; until then category rules change only by migration,
+- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. ST-081's
+  taxonomy edit builds it with the screen (DEC-116); until then category rules change only by migration,
   and such a migration must say what happens to the PUBLISHED offers it makes refusable (design §23.8).
 - **Slice 3 carries search-relevance's Q6 conditions** (design §23.7): BRANCH documents keep the business's own
   categories (they do: `BranchPlaces` reads the business's `category_ids`), and three corpus queries (an
@@ -3972,7 +3984,7 @@ Remove a story's section once its items are done.
   - Kannada suffixes: "ವೈರ್" against "ವೈರ್‌ಗಳು", "ನೀರಿನ ಟ್ಯಾಂಕ್" against "ನೀರಿನ ಟ್ಯಾಂಕ್‌ಗಳು" (it finds only tank
     cleaning), "ಹಣ್ಣಿನ ಅಂಗಡಿ" against "ಹಣ್ಣು";
   - ranking: for "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" from Hesaraghatta, offers 20 km away rank above the village store
-    0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
+    0.4 km away (every offer came first then; DEC-110 and DEC-117 changed that); "electrical shop" finds only shops whose
     description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
     required.
 - **The vocabulary round (migration 0030, 2026-12-12): 89.5 % → 98.2 %, nDCG@10 0.703 → 0.784** (corpus 2552b1153e21,
@@ -4431,13 +4443,23 @@ Remove a story's section once its items are done.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
-- The 1,000-candidate cut orders the way the relevance sort ranks: offers first (they can reach EXACT_OFFER), then
-  the match score, then distance with a service area covering the origin counting as 0 km. The DISTANCE and
+- The 1,000-candidate cut orders the way the relevance sort ranks: by place (DEC-117, `ResultPlaces`), then
+  the match score, then distance with a service area covering the origin counting as 0 km. The place is written twice,
+  in C# (`ResultPlaces.PlaceOf`) and in SQL (`SearchSql.Place`): change both, and
+  `The_cut_and_the_ranking_give_every_document_the_same_place` compares them. A change of what a place means also needs a
+  new cursor version (`SearchTokens`), or a page two asked for across the release repeats or skips results. The DISTANCE and
   PRICE_LOW sorts use the same cut, so in a dense area with more than 1,000 matches the nearest or cheapest can be
   cut before ranking (ST-034 makes the cut follow the sort). A HYBRID branch whose coverage includes the origin takes
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
   they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
   ST-086 rewords 07.
+- **A sub-query in a `CROSS JOIN LATERAL (SELECT (SELECT …) AS words)` is copied to every mention of `words`,** and each copy
+  is planned. In `SearchSql.Relevance` that was 12 copies of the keywords' sub-query a read (`EXPLAIN` numbers them as
+  InitPlans); `OFFSET 0` keeps the lateral whole, so it is worked out once (ST-060 design §23.18, 2026-12-31). The cost is
+  in the planning, so it shows on searches that find little (`search-models`), not on the broad ones.
+- To compare versions of one statement on a laptop whose speed changes, give `pgbench` a file for each (`-f a.sql -f b.sql`,
+  one client): it picks one at random for each transaction, so all see the same laptop. One version after another gave
+  22 ms and 66 ms for the same statement (ST-060, 2026-12-31).
 - For a keyword query or a category browse, a search does both things 07 SR-2 rejects. Past 10 km it is "one 50 km
   query with ring bucketing": the probe matches everything within 50 km once and counts the rings from that set, so
   SR-2's "each ring count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the

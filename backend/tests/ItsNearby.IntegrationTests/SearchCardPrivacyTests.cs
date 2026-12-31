@@ -32,13 +32,13 @@ public sealed class SearchCardPrivacyTests(PostgresFixture database) : SearchApi
 
     /// <summary>
     /// The card fields 03 §4.7, slice 2, ST-041, ST-042 (slug), ST-051 (isLocationApproximate), ST-066 (offerSlug),
-    /// ST-112 (rental) and BUG-035 (hasPhone) allow; any other name fails.
+    /// ST-112 (rental), BUG-035 (hasPhone) and DEC-117 (group) allow; any other name fails.
     /// </summary>
     private static readonly string[] CardFields =
     [
         "availabilityConfirmed", "branchId", "brand", "businessId", "catalogItemId", "categories", "contactAccess",
-        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "hasPhone", "isLocationApproximate",
-        "isSponsored",
+        "coversYourArea", "directionsAvailable", "disclaimer", "distanceKm", "group", "hasPhone",
+        "isLocationApproximate", "isSponsored",
         "isVerifiedProvider", "liveStatus", "localityName", "locationType", "managementStatus", "model", "name",
         "offerId", "offerSlug", "openNow", "operationalStatus", "price", "primaryPhone", "rating", "rental",
         "resultKind", "slug", "source", "stock", "title", "todayHours",

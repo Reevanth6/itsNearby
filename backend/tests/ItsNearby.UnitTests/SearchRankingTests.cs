@@ -6,8 +6,9 @@ using static ItsNearby.UnitTests.SearchTestKit;
 namespace ItsNearby.UnitTests;
 
 /// <summary>
-/// Ranking (ST-032; 07 §4.5, 01 §3.3/§3.6, D002, D010): tiers first, then the weighted score, then a deterministic
-/// tiebreak; potential sellers only where nothing better from the same branch is listed.
+/// Ranking (ST-032; 07 §4.5, 01 §3.3/§3.6, D002, D010): places first (<see cref="ResultPlacesTests"/>), then the
+/// weighted score, then a deterministic tiebreak; potential sellers only where nothing better from the same branch is
+/// listed.
 /// </summary>
 public sealed class SearchRankingTests
 {
@@ -25,18 +26,6 @@ public sealed class SearchRankingTests
 
         Assert.Equal([ResultKind.ExactOffer, ResultKind.Provider, ResultKind.PotentialSeller],
             ranked.Select(result => result.Kind));
-    }
-
-    [Fact]
-    public void A_branch_matching_only_by_category_is_a_potential_seller_for_a_product_and_a_provider_for_a_service()
-    {
-        // 01 §3.3: it "may sell" a product; for a service, the category is what it does.
-        var branch = Branch();
-
-        Assert.Equal(ResultKind.PotentialSeller, SearchRanker.KindOf(branch, isProductSearch: true));
-        Assert.Equal(ResultKind.Provider, SearchRanker.KindOf(branch, isProductSearch: false));
-        Assert.Equal(ResultKind.Provider, SearchRanker.KindOf(Branch(matchesTitle: true), isProductSearch: true));
-        Assert.Equal(ResultKind.ExactOffer, SearchRanker.KindOf(Offer(), isProductSearch: false));
     }
 
     [Fact]

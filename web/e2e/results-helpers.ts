@@ -16,6 +16,7 @@ export const FANS_URL = "/en/search?q=fan&lat=12.935&lon=77.624";
 
 const offer = (query: string, number: number) => ({
   resultKind: "EXACT_OFFER",
+  group: "NAMED",
   source: "FIRST_PARTY",
   offerId: `${query}-${number}`,
   title: `${query} ${number}`,

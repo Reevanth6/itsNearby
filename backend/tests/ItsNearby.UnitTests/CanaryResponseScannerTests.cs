@@ -157,8 +157,9 @@ public sealed class CanaryResponseScannerTests
 
     private static ResultCard Card(double? distanceKm) => new()
     {
-        ResultKind = "PROVIDER", Source = "FIRST_PARTY", BranchId = BranchId, BusinessId = Guid.Parse(NeighbourId),
-        Name = "Canary Bakery", LocationType = LocationTypes.ServiceAreaOnly, DistanceKm = distanceKm,
+        ResultKind = "PROVIDER", Group = "BUSINESS", Source = "FIRST_PARTY", BranchId = BranchId,
+        BusinessId = Guid.Parse(NeighbourId), Name = "Canary Bakery",
+        LocationType = LocationTypes.ServiceAreaOnly, DistanceKm = distanceKm,
         CoversYourArea = distanceKm is null ? true : null, Categories = [new CardCategory(Guid.Parse(NeighbourId),
             "Bakery")], IsVerifiedProvider = false, ManagementStatus = "MANAGED"
     };

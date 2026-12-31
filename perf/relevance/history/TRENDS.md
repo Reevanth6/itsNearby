@@ -4,8 +4,12 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | 09e59c90 | bd9750704cec | 279 (0) | 98.9 % (98.9 %) | 0.816 | ok | ST-060 Q6: an offer comes first when it names what was asked for (DEC-114) |
+| 2026-12-31 | 2f96a3b6 | bd9750704cec | 279 (0) | 98.9 % (none) | 0.771 | ok: first run of corpus version bd9750704cec: nothing to compare with | ST-060 Q6: before an offer has to name what was asked for (DEC-114) |
+| 2026-12-31 | 05fccb4b | df910f62b54e | 277 (0) | 97.5 % (none) | 0.77 | ok: first run of corpus version df910f62b54e: nothing to compare with | ST-060 Q6: the seed carries what the indexer writes; before the ranking change |
 | 2026-12-30 | a24f7868 | a6aa4aa037d0 | 272 (0) | 99.3 % (98.9 %) | 0.784 | ok | BUG-085: a word inside a longer one is no misspelling |
 | 2026-12-30 | 568386c5 | a6aa4aa037d0 | 272 (0) | 98.9 % (none) | 0.782 | ok: first run of corpus version a6aa4aa037d0: nothing to compare with | BUG-085: before the fix, with two cement queries, as the reference |
+| 2026-12-30 | 1b3868f1 | 05c3e70dc25c | 276 (0) | 98.6 % (none) | 0.776 | ok: first run of corpus version 05c3e70dc25c: nothing to compare with | ST-060 Q6: offers outside their shop's trade, descriptions and attributes; no ranking change |
 | 2026-12-30 | 93f879ef | dfb9a89c2b94 | 270 (0) | 99.3 % (99.3 %) | 0.787 | ok |  |
 | 2026-12-30 | 4d3873e4 | dfb9a89c2b94 | 270 (0) | 99.3 % (none) | 0.787 | ok: first run of corpus version dfb9a89c2b94: nothing to compare with | BUG-084: words only the listings know; two new queries |
 | 2026-12-29 | 349a3456 | 2e4841dce384 | 268 (0) | 99.3 % (97.8 %) | 0.787 | ok | DEC-110: shops with premises first; common words name nothing; two edits from 10 letters |

@@ -13,7 +13,7 @@ Last updated: 2026-12-31
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 6 | 0 | 49 |
-| S4 cosmetic | 3 | 0 | 26 |
+| S4 cosmetic | 2 | 1 | 26 |
 
 ## Lifecycle
 
@@ -47,7 +47,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
-| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
+| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -265,6 +265,8 @@ Severity: S3        Status: NEW        Story: ST-032, ST-060
 - **Cause of the place searches (the plan pass):** 298 and 481 ms went into one statement, `PlaceSearchSql`'s candidates. It reads every
   offer whose service area may cover the place, 33,895 of them, and sorts the 22,052 that do to keep 1,000. Each offer of a home-visit
   business carries its whole area. The other kinds' cause isn't looked into.
+- **Also at 5 users at once** (2026-12-31, evening, design §23.18): 506 and 516 ms on `main` 935311bd and 519 ms with DEC-117, so the speed
+  gate can fail on it whatever a change does. The afternoon's runs took 354 to 384 ms, with 17,652 pages read in that statement, not 22,814.
 - **Bearing:** not at launch, when shops list little. The seed lets a quarter of the shops be home-visit businesses, with up to 999
   offers each; real ones list far fewer, so this is the bad end.
 - **Found:** 2026-12-31, ST-060 slice 7
@@ -551,18 +553,26 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-035
   Race 12 and "after a reload, keeps its place" with their neighbours, 20 times each at both widths: 200 of 200 passed.
 - **Found:** 2026-12-28, while testing BUG-063
 
-### BUG-071: React draws a customer page a second time, for a guest whose area is kept
+### BUG-071: React draws a customer page a second time
 
-Severity: S4        Status: NEW        Story: ST-024, ST-088
+Severity: S4        Status: FIXED        Story: ST-024, ST-088
 
 - **IDs violated:** UX-WEB-10 (the page is drawn twice), NFR-09 (a fault report that says nothing went wrong)
-- **Role / client:** guest with an area kept in the tab / web, production build
+- **Role / client:** guest, with an area or without / web, production build
 - **Steps:** 1. As a guest choose an area. 2. Load the home, a category's page and a shop's products, again and again.
 - **Expected:** No error in the browser's console.
 - **Actual:** Now and then "Minified React error #418": what the server sent and what the browser drew differ, so React throws the
   server's away and draws the page again. Nothing wrong was seen on the screen; each one also becomes a fault report (ST-088).
 - **Evidence:** 1 of 90 loads on main at dfd544e4 and 2 of 45 on BUG-063's branch; 0 of 196 for a guest without an area. Met in the
-  walkthrough on the home and on a shop's products. The part of the page isn't known yet: a development build names it.
+  walkthrough on the home and on a shop's products.
+- **It isn't the area** (2026-12-31, main 646e338b, on a busy laptop): 15 of 600 loads with an area and 15 of 600 without one. It is how the page
+  arrives. Alone on the laptop none of 600 loads had it; with the page's data in pieces, as on a slow network, 93 of 240 had it, and 72 of the
+  120 of a category's page. The browser reports about 4 in 10 of them as an error.
+- **Cause:** React's own. A large page's data comes in parts. When React meets an element whose part isn't there yet, it stops and starts that
+  element again; its place in the server's page was then already at the element's first child, so it found a card where it looked for the list.
+  React repaired it on 2026-01-13 (facebook/react#35494), but Next.js 15.5 brings a React of August 2025, up to 15.5.31.
+- **Fix:** React's own change, laid over that copy at each install (`web/patches/`), until a Next.js that has it; 16.5.3 does.
+- **Measured** on the built site without the fix and with it, side by side, the data in pieces 60 and 150 ms apart: 93 of 240 loads and 0 of 240.
 - **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out

@@ -156,6 +156,7 @@ test("a guest's Website signs in and opens it once, untold of us (ST-121)", asyn
 test("a signed-in card calls from the results with its rank (ENG-04)", async ({ page }) => {
   const card = {
     resultKind: "PROVIDER",
+    group: "BUSINESS",
     source: "FIRST_PARTY",
     name: "Sharma Hardware",
     branchId: storefrontId,

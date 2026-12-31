@@ -1169,7 +1169,9 @@ branch's row (`INSERT … ON CONFLICT DO UPDATE`), increments `requested_generat
 the leftmost search lock: generation row → index state → availability → documents. The architect confirms the shape
 in slice 3's review (S-5 asks for it). Test: 50 `BranchUpdated` in a row → at most two reindex jobs for the branch.
 
-#### 23.4.3 Category-rule change pauses published offers (A-5, B-11; owner Q18, slice 2)
+#### 23.4.3 Category-rule change pauses published offers (A-5, B-11; owner Q18)
+
+**Not built yet:** it comes with the screen that edits category rules, ST-081's taxonomy edit (DEC-116).
 
 A Catalog consumer of `TaxonomyChanged` (its own delivery job, ARC-04.5) queues `catalog.pause-offers-for-category
 {categoryId, afterId}` for the changed category and its descendants (rules inherit). Each batch takes PUBLISHED offers
@@ -1341,8 +1343,8 @@ What the build settled that the sections above left open; listed for ST-086 wher
 - **Not built in slice 2: the category-rule pause (§23.4.3, Q18).** Its trigger, `TaxonomyChanged`, has no producer
   yet (no admin profile editor, §23.7 A-15), so a consumer here could only be run by tests. It is left for the story
   that builds the profile editor or the first producer of `TaxonomyChanged`; until then a category's rules change only
-  by migration, and such a migration must say what happens to the published offers it makes refusable. Recorded for
-  the owner (backlog row).
+  by migration, and such a migration must say what happens to the published offers it makes refusable. The owner
+  agreed (DEC-116): it is built with ST-081's taxonomy edit.
 
 ### 23.9 Slice 3 as built (branch `st-060-slice3`, 2026-12-19)
 
@@ -1418,9 +1420,9 @@ title, transliteration, brand and model are A text, categories B, description an
 | # | Severity | Finding | Done |
 |---|---|---|---|
 | R-1 | MAJOR | No test held Q6 condition (1). | Added (§23.9). |
-| R-2 | MAJOR | The Q6 corpus queries are neither added nor run. | **Open, gate before the slice 3+4 deploy**: entries below, with before and after runs. |
-| R-3 | MAJOR (measure first) | A match in an offer's description or attributes alone makes it EXACT_OFFER, ranked above every branch (`SearchSql`), a wider stuffing route than categories ("tap repair" in an atta offer's description). | **Open with R-2**: a description-only query joins the corpus; if it fails, a C-only or category-only match leaves the EXACT_OFFER tier, or a page caps results per branch (§23.7's options). |
-| R-4 | MINOR | `perf/relevance/seed.sql` builds an offer's detail text from the description alone, so NFR-05 can't see a regression in how the writer joins description, Kannada description and attributes. | **Open with dataset v5**: mirror the writer's text and give a few seed offers attributes. |
+| R-2 | MAJOR | The Q6 corpus queries are neither added nor run. | Done 2026-12-31 (§23.18): seven queries, run before and after the new order. |
+| R-3 | MAJOR (measure first) | A match in an offer's description or attributes alone makes it EXACT_OFFER, ranked above every branch (`SearchSql`), a wider stuffing route than categories ("tap repair" in an atta offer's description). | Done 2026-12-31 (§23.18): `tap repair` failed for it (a grocer's rice third), so such a match is now only related, after the businesses. |
+| R-4 | MINOR | `perf/relevance/seed.sql` builds an offer's detail text from the description alone, so NFR-05 can't see a regression in how the writer joins description, Kannada description and attributes. | Done 2026-12-31 (§23.18): the seed writes what the writer does, and `RelevanceSeedTests` compares the two column by column. |
 | R-5 | NIT | The Kannada description isn't transliterated, so a `kn-Latn` query can't match it. | Accepted (Kannada work deferred). |
 | R-6 | NIT | Every attribute value enters the text, booleans and numbers too. | Accepted: C weight, little noise. |
 
@@ -1886,3 +1888,144 @@ may take 500, an offer page or change 300.
    is now shape version 2 (`stocked-2`), which no run has measured yet, so the next run starts its series.
 9. **Seen beside it:** with 40,000 events published in ten minutes, the dispatcher's look for new ones took 64 to 69 ms
    on average. Not looked into.
+
+### 23.18 An offer ranks first when it names what was asked (2026-12-31)
+
+Second draft. The first was reviewed the same day as the architect and search-relevance (APPROVE WITH CHANGES, two
+blockers, five majors); what it changed is at the end. The owner approved the order and the new heading before any code
+(DEC-117), as it departs from D002. What the build settled is under "As built".
+
+**Why.** Q6's judged queries ran for the first time at 1b3868f1 (98.6 %, nDCG@10 0.776), and both conditions of §23.7 and
+R-3's fail. Every offer that matches in any way stands above every business:
+
+| Query | What stands where |
+|---|---|
+| `plumber` | A grocer's "Tap and pipe fitting" first, the plumber next door fourth |
+| `tap repair` | A grocer's *rice* third, for a line in its description; the plumber fifth |
+| `toothbrush` | One supermarket's soap, shampoo and razors take 8 of the first 10 places; the other shop's toothbrush isn't among them |
+
+01 §3.3 gives the first place to an `EXACT_OFFER` "matching requested item attributes", with a match "≥ exact threshold",
+and the build has no such threshold. §23.7 and R-3 agreed on this class of fix beforehand.
+
+**The rule.** Each result has one place, and scores are compared only inside a place:
+
+| Place | Who | Heading |
+|---|---|---|
+| 1 | An offer that **names** it: every word in its title, brand or model, or beside another word the word that named a category it is in; the exact-model rows; in a browse, every offer | Confirmed by providers |
+| 2 | A `PROVIDER` in a category the query names, or searched for by its name; every `PROVIDER` when it names none | Businesses and services |
+| 3 | An offer in a category the query names; when it names none, an offer with the words anywhere in its text | **Related results** (new) |
+| 4 | What is left and is no `POTENTIAL_SELLER`: an offer or a `PROVIDER` in none of the named categories, an offer found only by a similar title | **Related results** |
+| 5 | `POTENTIAL_SELLER` | Businesses that may sell this |
+
+- A card's kind, label and content stay as they are. `POTENTIAL_SELLER` stays last, so SRCH-01.1 holds as it stands.
+- A search that asks for shops (DEC-110) keeps its shops and visiting businesses before all of these.
+- **Why a place of its own and no common score:** a business confirms nothing, so its freshness is 0.5
+  (`UnconfirmedFreshness`), and a fresh offer's is 1. Scored together, the grocer's offer stays above the plumber.
+- Sorted by the lowest price, every offer keeps one place, as today, so a quote never stands before a price (01 §3.5).
+- No input is new: the rule reads the text, the categories and the kind (D010, SRCH-04.1).
+
+**First, the seed must say what the indexer writes.** `perf/relevance/seed.sql` gives every branch a fresh confirmation, a
+service offer a stock, and no offer its shop's verified badge. `BranchDocumentSource` and `OfferDocumentSource` write none of
+that so. With the seed as it is, the corpus would have passed the first draft while production kept the fault. It is
+corrected, with a test for each column against the writer, and a clean "before" run is recorded on the new corpus version.
+
+**Where.**
+
+1. `Relevance` returns `matches_text` (`d.tsv @@ keywords`: title, categories' names and descriptions alike; false in a
+   browse) beside `matches_title`. `SearchCandidate` carries it.
+2. `SearchPlan` carries whether a product is searched, set when the plan is made, so that each second look has its own.
+   `SearchRanker` and the SQL read that one value; `SearchService` no longer works it out afterwards.
+3. `SearchRanker` gives the place in one pure function, with a named value for each.
+4. `CandidatesSql`'s `ORDER BY` starts with the same places, so that the cut at 1,000 never drops a better place for a worse
+   one. Inside a place it stays as it is, by match and distance. One test puts the same documents through both and compares
+   the places; another has over 1,000 offers of place 3 and sees the businesses kept. `PlaceSearchSql` is a browse: unchanged.
+5. The card gains `group` (`NAMED`, `BUSINESS`, `RELATED`, `MAY_SELL`). The web makes one section per kind today, which
+   would put the rice back above the plumbers, and Android repeats a heading at each change of kind. Both draw one heading
+   per group, in the order the groups come.
+6. The cursor goes to v5: an older one is refused, as with v4.
+
+**As built.**
+
+1. **A word that named a category the offer is in counts as being in its title, when another word is there** (left open by the
+   design): `havells fan` names a "Havells Festiva" filed under fans, which would otherwise stand below every fan shop.
+   `SearchPlan.OtherKeywords` are the words that named no category, and `Relevance` returns `matches_other_words` for them.
+   A category's word alone never counts, so `plumber` still doesn't name a tap fitting.
+2. **A business searched for by its name is in place 2 in whatever category**, when a word of the name isn't just a
+   category's: `ravi electricals`, but not every shop called "… pipes" for `pipe`.
+3. **The rule is written twice**, in `ResultPlaces` for the ranker and as `SearchSql.Place` for the cut.
+   `ResultPlaceSearchTests` puts the same documents through both and compares the places.
+4. `ResultPlaces` is a type of its own beside the ranker, made from the plan, so each second look has its own.
+5. **The words are worked out once a statement** (`OFFSET 0` in `Relevance`; `ResultPlaceSearchTests` counts them). Postgres
+   copied their sub-query to every mention and planned each copy: 7 in the read of candidates before this, 12 with the places,
+   3 now. The first speed comparison showed it: `search-models`, whose reads find few rows, got 11 % slower on 5 lakh
+   documents (p95 114 to 127 ms), and no other scenario did.
+
+**What the runs show** (`perf/relevance/history`, corpus version bd9750704cec, 279 queries, grades drafted by the developer):
+
+| | Before, 2f96a3b6 | After, 09e59c90 |
+|---|---|---|
+| Queries that pass | 98.9 % | 98.9 % |
+| nDCG@10 | 0.771 | 0.816 |
+| Home services | 0.796 | 0.886 |
+| Appliance repair | 0.813 | 0.880 |
+| Rentals | 0.878 | 0.937 |
+| Everyday retail | 0.763 | 0.802 |
+| Electrical and hardware | 0.715 | 0.719 |
+
+- `plumber` lists the plumbers, then their offers, then the grocer's fitting. `tap repair` has the grocer's rice last.
+  `toothbrush` starts with both toothbrushes; the rest of its page is still one supermarket's soap and razors.
+- No language, cluster or tag loses anything. 103 queries get better and 7 worse, each still passing:
+
+| Query | nDCG@10 | Why |
+|---|---|---|
+| `double sharing pg` | 1.000 → 0.834 | The PG comes before its room, which says "double sharing" only among its details |
+| `ಸಿಮೆಂಟ್` | 0.972 → 0.843 | The word is Kannada and the cement's title English, so the cement shop comes before its cement. `cement` and `simentu` lead with the cement |
+| `koli` | 0.458 → 0.392 | "Nati koli", further away, has the word in its title; the chicken nearby doesn't |
+| `kent ro service` | 1.000 → 0.944 | The shop's plain "RO service visit" doesn't say Kent, and goes below the two RO businesses |
+| `current kelasa` (Hoskote) | 0.926 → 0.881 | The electricians come before the fan installation of one of them |
+| `ಬೀಗ`, `beega` | 0.744 → 0.738 | As with cement: the key maker comes before the padlock |
+
+- Three queries failed before and still do: `ಹಣ್ಣಿನ ಅಂಗಡಿ`, `hs1200` and `personal care products` (BUG-091).
+
+**Speed** (`perf/history`, 2026-12-31, commit e85b6c8c between two runs of `main`'s 935311bd, 5 lakh documents, 5 users at once;
+p95 in ms, `main`'s the median of its two runs):
+
+| Shape | Scenario | `main` | This | |
+|---|---|---|---|---|
+| `stocked-2`, full catalogs | `search` | 428.0 | 416.8 | -2.6 %, **gate failed**: a search of only a place took 519 ms |
+| `stocked-2` | `search-signed-in` | 437.0 | 436.0 | -0.2 % |
+| `stocked-2` | `search-models` | 120.1 | 112.9 | -6.0 % |
+| version 5, the launch-like shape | `search` | 171.4 | 151.4 | -11.7 % |
+| version 5 | `search-signed-in` | 165.5 | 156.0 | -5.7 % |
+
+- **Nothing got slower than the 10 % allowed. One absolute limit is missed, by `main` as well:** a search of only a place took 506 and
+  516 ms on `main` in that session. Its slowest statement is `PlaceSearchSql`'s read of candidates, which this change leaves as it
+  was (BUG-090). The same statement read 17,652 pages in the afternoon's load of the documents (354 to 384 ms, both versions) and
+  22,814 in the evening's; why the loads differ isn't looked into.
+- The afternoon's comparison, before item 5 above, is the one whose `search-models` failed at +11.0 %. An earlier one over 40,000
+  documents passed.
+
+**Not changed.** The ladder counts every offer as exact (01 §3.4), so three that only mention the words still end the climb
+at 5 km: a follow-up with judged queries of its own. A cap on one business's offers is §23.7's other option, and comes only
+if `toothbrush` and `personal care` still need it after this.
+
+**How it is judged.** The same corpus version before and after, then the speed runs before and after from one base commit, on
+`stocked-2` (`search`, `search-signed-in`, `search-models`): each candidate costs one more text match and category test, and
+`search` misses its limit at 40 req/s already (BUG-090). It stays when:
+
+- `plumber` and `tap repair` list the plumbers before the grocer's offers, and `toothbrush` starts with both toothbrushes;
+- the pass rate doesn't drop, no language, cluster or tag loses more than 2 points of nDCG@10, and every query that gets
+  worse is named and explained;
+- the speed gate passes.
+
+**Documents.** A decision that names D002's second exception, and with it 01 §3.3, 02 SCR-MC-05, 03 §4.7 and its SRCH-01.1
+text, 07 §4.4 and §4.5, DEC-110's "the one exception", the README's rule 3, the search-relevance guide, and the workflow
+pages with results.
+
+**Order of work.** The owner's answer; BUG-085 on main (it changes `Relevance` too); the seed and the "before" runs; the
+code; the "after" runs; the two lists side by side for the owner, before the merge.
+
+**What the review changed.** The first draft scored offers of the trade together with the businesses (blocker: right on the
+seed's facts, wrong on production's) and didn't mention the two clients (blocker). It also left one kind of candidate without
+a place, let a business that only mentions the word lead its group (`ಪೈಪ್`: a motor repairer before the pipe), read a fact
+in SQL that wasn't there yet, and accepted a repeated card where the cursor's version answers it.

@@ -61,6 +61,7 @@ public sealed class SearchContractTests
     [Theory]
     [InlineData("ItsNearby.Modules.Search.SearchCandidate")]
     [InlineData("ItsNearby.Modules.Search.RankingContext")]
+    [InlineData("ItsNearby.Modules.Search.ResultPlaces")]
     [InlineData("ItsNearby.Modules.Search.SearchWeights")]
     [InlineData("ItsNearby.Modules.Search.SearchSignals")]
     public void Ranking_takes_no_plan_entitlement_or_payment_input(string rankingInputTypeName)
@@ -119,6 +120,7 @@ public sealed class SearchContractTests
     private static ResultCard CardOf(string resultKind, string locationType) => new()
     {
         ResultKind = resultKind,
+        Group = "MAY_SELL",
         Source = "FIRST_PARTY",
         BranchId = Guid.CreateVersion7(),
         BusinessId = Guid.CreateVersion7(),
