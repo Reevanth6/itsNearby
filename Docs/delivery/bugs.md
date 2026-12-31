@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Summary
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-31
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 6 | 0 | 49 |
-| S4 cosmetic | 2 | 1 | 26 |
+| S4 cosmetic | 1 | 2 | 26 |
 
 ## Lifecycle
 
@@ -46,7 +46,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
-| BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
+| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | FIXED | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | `fix/bug-073-tab-title` | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
@@ -519,7 +519,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-114,
 
 ### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
 
-Severity: S4        Status: NEW        Story: ST-053
+Severity: S4        Status: FIXED        Story: ST-053
 
 - **IDs violated:** WCAG 2.4.2 (NFR-11), UX U19 (a page's own title)
 - **Role / client:** owner / web, production build
@@ -529,8 +529,13 @@ Severity: S4        Status: NEW        Story: ST-053
 - **Evidence:** 1 failure of `e2e/provider-offer-edit.spec.ts` in a whole run at 100 % processor; 0 of 15 on the test alone, and 0 of 12
   while the title's changes were recorded, 6 of them with the browser slowed 8 times. The record shows what can go wrong: on each
   move inside the console Next takes the `<title>` out and puts the layout's in, and the page writes its own over it afterwards
-  (`usePageTitle` in `ProviderParts.tsx`). If the page writes first, the layout's stays. That order itself was not seen.
-- **For the fix:** the hook keeps the title while its page is open, whoever writes it, and a unit test replaces the `<title>`.
+  (`usePageTitle` in `ProviderParts.tsx`). If the page writes first, the layout's stays. That order itself was not seen then.
+- **Cause** (2026-12-31): Next's answer to a move comes in parts, and the layout's title is in one of the last. When that part comes after the
+  page has named the tab, the layout's title goes in over it. A slow line is enough: with that part held back until then, it happened 10 of 10
+  times.
+- **Fix:** the page names the tab again when Next puts another `<title>` in. The error pages use the same hook. What is written into the
+  title the page has named is left alone, such as a browser's translation: answering that could go on without end.
+- **Measured:** the browser test holds that part back: 10 of 10 failed on the site built without the fix, 10 of 10 passed with it.
 - **Found:** 2026-12-29, while testing ST-119 slice 4a
 
 ### BUG-072: After a reload, Back to the results now and then forgets their area and the place in the list
