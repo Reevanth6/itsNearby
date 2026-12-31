@@ -48,6 +48,9 @@
   "pnpm": {
     "overrides": {
       "postcss": "8.5.34"
+    },
+    "patchedDependencies": {
+      "next@15.5.29": "patches/next@15.5.29.patch"
     }
   }
 }
