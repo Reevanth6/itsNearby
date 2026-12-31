@@ -12,6 +12,7 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
 {
     private static readonly Guid Plumbing = Guid.Parse("0193b000-0000-7000-8000-000000000011");
     private static readonly Guid Fans = Guid.Parse("0193b000-0000-7000-8000-000000000021");
+    private static readonly Guid Locksmiths = Guid.Parse("0193b000-0000-7000-8000-000000001018");
     private static readonly Guid PaintingSupplies = Guid.Parse("0193b000-0000-7000-8000-000000003007");
     private static readonly Guid LocksAndDoorHardware = Guid.Parse("0193b000-0000-7000-8000-000000003015");
     private static readonly Guid Toiletries = Guid.Parse("0193b000-0000-7000-8000-000000004015");
@@ -160,12 +161,26 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
             brush.Categories.Select(category => category.Id).Order());
     }
 
+    [Theory] // BUG-094: who mends or opens a lock, not a lock to buy
+    [InlineData("lock repair")]
+    [InlineData("lock opening")]
+    [InlineData("locksmith")]
+    [InlineData("lock smith")]
+    public async Task Work_on_a_lock_is_a_locksmiths(string query)
+    {
+        var interpretation = await InterpretAsync(query);
+
+        Assert.Equal([Locksmiths], interpretation.Categories.Select(category => category.Id));
+        Assert.Equal(QueryIntent.Service, interpretation.Intent);
+    }
+
     [Fact]
-    public async Task A_clock_repair_is_not_taken_for_a_lock() // BUG-094: the two resemble each other
+    public async Task A_clock_repair_is_not_taken_for_a_lock_repair() // BUG-094: the two are alike
     {
         var interpretation = await InterpretAsync("clock repair");
 
-        Assert.DoesNotContain(LocksAndDoorHardware, interpretation.Categories.Select(category => category.Id));
+        Assert.Equal(["clock", "repair"], interpretation.Keywords.Select(keyword => keyword.Text));
+        Assert.Empty(interpretation.Categories);
     }
 
     [Fact]

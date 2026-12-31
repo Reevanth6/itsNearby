@@ -4,6 +4,7 @@ One row per corpus run, newest first. Written by `perf/relevance/evaluate.mjs`; 
 
 | Date | Git sha | Corpus | Queries (judged by a person) | Pass rate (reference) | nDCG@10 | Verdict | Note |
 |---|---|---|---|---|---|---|---|
+| 2026-12-31 | 9e5a1e48 | 3aa09d9fe2b8 | 286 (0) | 98.3 % (97.6 %) | 0.813 | ok | BUG-094: "lock" and "brush" know the longer words they stand in (migration 0090) |
 | 2026-12-31 | 15b1e006 | 3aa09d9fe2b8 | 286 (0) | 97.6 % (none) | 0.803 | ok: first run of corpus version 3aa09d9fe2b8: nothing to compare with | BUG-094: before the fix, with seven lock and brush queries, as the reference |
 | 2026-12-31 | 09e59c90 | bd9750704cec | 279 (0) | 98.9 % (98.9 %) | 0.816 | ok | ST-060 Q6: an offer comes first when it names what was asked for (DEC-114) |
 | 2026-12-31 | 2f96a3b6 | bd9750704cec | 279 (0) | 98.9 % (none) | 0.771 | ok: first run of corpus version bd9750704cec: nothing to compare with | ST-060 Q6: before an offer has to name what was asked for (DEC-114) |
