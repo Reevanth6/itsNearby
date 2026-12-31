@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/faults/fault_words.dart';
 import '../../core/look/brand_bar.dart';
 import '../../core/search/results_query.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -59,6 +60,7 @@ class CategoryListScreen extends ConsumerWidget {
   /// Arguments another version wrote, that don't read, open the root categories' list.
   @pragma('vm:entry-point')
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.category),
     builder: (_) => switch (arguments) {
       {
         'name': final String name,

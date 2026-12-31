@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/faults/fault_words.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../status/live_status_changes.dart';
@@ -128,6 +129,7 @@ class LiveStatusControl extends ConsumerWidget {
 
   void _openScreen(BuildContext context, LiveStatusOptions options) => Navigator.of(context).push(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: AppScreens.liveStatus),
       builder: (_) => LiveStatusScreen(branch: branch, options: options),
     ),
   );

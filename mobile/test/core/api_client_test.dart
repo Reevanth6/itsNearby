@@ -75,6 +75,24 @@ void main() {
       });
     }
 
+    test('a build that reports its faults says which commit it is (ST-088)', () {
+      void check(String reports, String build) => ensureReleaseConfiguration(
+        isReleaseBuild: true,
+        apiUrl: httpsApi,
+        webUrl: httpsWeb,
+        uploadOrigin: httpsStore,
+        reports: reports,
+        release: build,
+      );
+
+      expect(
+        () => check('on', ''),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('APP_RELEASE'))),
+      );
+      expect(() => check('on', '0123456789abcdef0123456789abcdef01234567'), returnsNormally);
+      expect(() => check('', ''), returnsNormally);
+    });
+
     test('a release build with an HTTPS API, web site and evidence store starts', () {
       expect(
         () => ensureReleaseConfiguration(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/clock.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/look/brand_bar.dart';
 import '../../../core/look/brand_colors.dart';
 import '../../../core/notice_text.dart';
@@ -36,6 +37,7 @@ class BranchOffersScreen extends ConsumerStatefulWidget {
   /// (another app version's state) is not available, without asking the API.
   @pragma('vm:entry-point')
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.offers),
     builder: (_) => arguments is String && arguments.isNotEmpty
         ? BranchOffersScreen(branchId: arguments)
         : const NotAvailableScreen(),

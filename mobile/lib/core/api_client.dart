@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'faults/app_exits.dart' show releaseShape;
+import 'faults/fault_reporter.dart';
+import 'faults/fault_steps.dart';
+
 /// Local-development API, reached from the Android emulator through 10.0.2.2.
 const developmentApiBaseUrl = 'http://10.0.2.2:5080';
 
@@ -25,6 +29,16 @@ const evidenceUploadOrigin = String.fromEnvironment(
   defaultValue: developmentEvidenceUploadOrigin,
 );
 
+/// Whether the app reports its faults to our API (ST-088, DEC-118), with
+/// `--dart-define=FAULT_REPORTS=on`. Off by default: an installed app can't be changed in a day,
+/// so it stays off until the lawyer has answered on consent (launch readiness C5).
+const faultReports = String.fromEnvironment('FAULT_REPORTS');
+const faultReportsOn = 'on';
+
+/// The full git commit the app is built from, for its fault reports:
+/// `--dart-define=APP_RELEASE=...`.
+const appRelease = String.fromEnvironment('APP_RELEASE');
+
 const _connectTimeout = Duration(seconds: 5);
 const _receiveTimeout = Duration(seconds: 10);
 
@@ -35,12 +49,14 @@ const _unavailableStatus = 503;
 
 /// Release builds must use an HTTPS API, web site and evidence store; otherwise they would
 /// silently call a developer machine or send traffic in clear text (architect review ST-005,
-/// CS-17, NFR-08 TLS everywhere).
+/// CS-17, NFR-08 TLS everywhere). One that reports faults must say which build it is.
 void ensureReleaseConfiguration({
   required bool isReleaseBuild,
   String apiUrl = apiBaseUrl,
   String webUrl = webBaseUrl,
   String uploadOrigin = evidenceUploadOrigin,
+  String reports = faultReports,
+  String release = appRelease,
 }) {
   if (!isReleaseBuild) return;
   for (final (name, url) in [
@@ -51,6 +67,9 @@ void ensureReleaseConfiguration({
     if (Uri.tryParse(url)?.scheme != 'https') {
       throw StateError('Release build needs --dart-define=$name=https://... (got "$url")');
     }
+  }
+  if (reports == faultReportsOn && !releaseShape.hasMatch(release)) {
+    throw StateError('FAULT_REPORTS=on needs --dart-define=APP_RELEASE=<full commit>');
   }
 }
 
@@ -86,6 +105,9 @@ final dioProvider = Provider<Dio>((ref) {
       receiveTimeout: _receiveTimeout,
     ),
   );
+  if (ref.watch(faultReporterProvider) case final reporter?) {
+    dio.interceptors.add(FaultCallInterceptor(reporter.steps));
+  }
   ref.onDispose(dio.close);
   return dio;
 });

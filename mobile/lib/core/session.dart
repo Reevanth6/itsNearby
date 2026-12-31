@@ -10,6 +10,8 @@ import 'api_problem.dart';
 import 'api_reach.dart';
 import 'clock.dart';
 import 'error_reporting.dart';
+import 'faults/fault_reporter.dart';
+import 'faults/fault_steps.dart' show FaultCallInterceptor;
 import 'provider/live_status_queue.dart';
 import 'provider/pick_cache.dart';
 import 'search/last_results.dart';
@@ -204,9 +206,10 @@ class SessionNotifier extends Notifier<Session> {
   /// one the API has already replaced. A session missing consents stays so until they are recorded.
   Future<void> _adoptLocked(_SignedIn signedIn) async {
     final previous = state.account;
+    final isAnotherAccount = previous != null && previous.id != signedIn.user.id;
     // Another user's session replaces this one: the results kept for the last one go first, so an
     // app ended in between can't show them under the new session (ST-036 S-4).
-    if (previous != null && previous.id != signedIn.user.id) {
+    if (isAnotherAccount) {
       await ref.read(lastResultsProvider).forgetAccountResults();
       // Its queued live-status changes and picked claim files go too (S-3, S-9).
       await ref.read(liveStatusQueueProvider).forget();
@@ -216,6 +219,7 @@ class SessionNotifier extends Notifier<Session> {
     // Once the session is kept: an account the Keystore refused never owns the queue.
     await ref.read(liveStatusQueueProvider).ownedBy(signedIn.user.id);
     _access = signedIn.access;
+    if (isAnotherAccount) _forgetSteps();
     final isMissingConsents = state is ConsentsMissingSession && previous?.id == signedIn.user.id;
     state = isMissingConsents
         ? ConsentsMissingSession(signedIn.user)
@@ -244,8 +248,12 @@ class SessionNotifier extends Notifier<Session> {
     // one (design ST-054 §9.3, §9.8; S-3, S-9). Neither throws.
     await ref.read(liveStatusQueueProvider).forget();
     await ref.read(pickCacheProvider).sweep();
+    if (state.account != null) _forgetSteps();
     state = const GuestSession();
   }
+
+  /// The next fault report must hold nothing this account did (ST-088 design §9.3, security M-5).
+  void _forgetSteps() => ref.read(faultReporterProvider)?.steps.forget();
 
   /// Runs [work] once every earlier exclusive work has ended, however it ended. [work] must not
   /// call anything that takes this lock again: it would wait for itself (CS-48).
@@ -320,7 +328,11 @@ class SessionNotifier extends Notifier<Session> {
         path,
         data: data,
         queryParameters: queryParameters,
-        options: Options(method: method, headers: headers),
+        options: Options(
+          method: method,
+          headers: headers,
+          extra: {FaultCallInterceptor.sessionKey: ref.read(faultReporterProvider)?.steps.session},
+        ),
         cancelToken: cancelToken,
       );
       reach.answered(answer.headers.value('date'));

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
 import '../../../core/look/brand_bar.dart';
@@ -50,6 +51,7 @@ class ResultsScreen extends ConsumerStatefulWidget {
   /// don't read (another app version's) open an empty search, which asks for words or an area.
   @pragma('vm:entry-point')
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.results),
     builder: (_) =>
         ResultsScreen(query: resultsQueryFromJson(arguments) ?? const ResultsQuery(text: '')),
   );
@@ -346,8 +348,12 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
   });
 
   void _openPicker() => unawaited(
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const LocationPickerScreen())),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppScreens.location),
+        builder: (_) => const LocationPickerScreen(),
+      ),
+    ),
   );
 
   void _followChosenOrigin(StoredLocation? stored) {
