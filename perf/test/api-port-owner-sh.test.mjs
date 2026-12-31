@@ -65,11 +65,14 @@ test("a listener whose owner can't be read is let through with a warning", async
   assert.match(run.stderr, /couldn't read who listens on port 5080/);
 });
 
-test("a port that isn't a number stops the run instead of checking nothing", async (context) => {
-  const run = await checkWithListener(context, "", "//api.example");
+test("a port that isn't a number, or 0, stops the run instead of checking nothing", async (context) => {
+  // 0 gives the API any free port (infra/docker-compose.yml), which no script would know.
+  for (const port of ["//api.example", "0"]) {
+    const run = await checkWithListener(context, "", port);
 
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /isn't a number/);
+    assert.equal(run.status, 1, port);
+    assert.match(run.stderr, new RegExp(`port "${port}" isn't a number from 1 up`));
+  }
 });
 
 test("a URL's port is its own, else its scheme's", () => {

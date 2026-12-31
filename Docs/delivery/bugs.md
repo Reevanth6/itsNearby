@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-30
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 2 | 0 | 48 |
+| S3 minor | 5 | 0 | 48 |
 | S4 cosmetic | 4 | 2 | 21 |
 
 ## Lifecycle
@@ -41,6 +41,9 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
+| BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
+| BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
 | BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
@@ -152,6 +155,48 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-091: "personal care products" finds nothing
+
+Severity: S3        Status: NEW        Story: ST-032
+
+- **IDs violated:** NFR-05, 01 §3.2 (understanding a query)
+- **Role / language / client:** anyone / en / API, relevance seed of `st-060-q6-queries` (query er-069)
+- **Steps:** Search "personal care products" beside a supermarket with nine personal-care offers and near a fancy store.
+- **Expected:** The shops and offers of Personal care & toiletries.
+- **Actual:** No result.
+- **Cause (by reading):** every word must match. "products" stands in one alias, "cleaning products", so the catalog knows it, and
+  a second look never leaves out a word the catalog knows (`SecondLookWords.TextsOf`). No document has all three.
+- **To decide with the fix:** which words name nothing by themselves ("products", "items"), by the lesson on lists of words to ignore.
+- **Found:** 2026-12-31, the first run of ST-060's Q6 queries
+
+### BUG-090: Search over full catalogs is too slow at 40 req/s
+
+Severity: S3        Status: NEW        Story: ST-032, ST-060
+
+- **IDs violated:** NFR-01 (p95 at most 500 ms)
+- **Steps:** `PERF_STOCKED_SHOPS=1 bash perf/run.sh search search-signed-in --rates 10,20,40` (design ST-060 §23.17)
+- **Expected:** p95 at most 500 ms, for each kind of query.
+- **Actual:** 298, 362 and 870 ms; signed in 322, 370 and 1,599 ms. A search of only a place: 367, 499 and 1,108 ms. Over the launch-like
+  shape the same searches take 97, 169 and 180 ms.
+- **Cause of the place searches (the plan pass):** 298 and 481 ms went into one statement, `PlaceSearchSql`'s candidates. It reads every
+  offer whose service area may cover the place, 33,895 of them, and sorts the 22,052 that do to keep 1,000. Each offer of a home-visit
+  business carries its whole area. The other kinds' cause isn't looked into.
+- **Bearing:** not at launch, when shops list little. The seed lets a quarter of the shops be home-visit businesses, with up to 999
+  offers each; real ones list far fewer, so this is the bad end.
+- **Found:** 2026-12-31, ST-060 slice 7
+
+### BUG-089: The home's "Nearby" gives out between 20 and 40 req/s
+
+Severity: S3        Status: NEW        Story: ST-119
+
+- **IDs violated:** NFR-01 (p95 at most 500 ms; an error rate of at most 1 %)
+- **Steps:** `bash perf/run.sh discovery-home --rates 10,20,40` over 5 lakh launch-like documents (design ST-060 §23.17)
+- **Expected:** p95 at most 500 ms.
+- **Actual:** 220 and 294 ms at 10 and 20 req/s; at 40, 3.3 s, 11 % of the requests failed, and Postgres kept 6.3 processors busy.
+- **Bearing:** its cost grows with the verified businesses. In the seed they are 30 % of all; with 110 it took 33 ms one at a time and 67 ms
+  at five (developer notes, ST-119 slice 4a). Every opening of the home asks for it, so it comes before the search does.
+- **Found:** 2026-12-31, ST-060 slice 7
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
 

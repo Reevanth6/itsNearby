@@ -1,0 +1,44 @@
+{
+  "scenario": "discovery-home",
+  "profile": "steady-10",
+  "date": "2026-12-30T21:30:34.000Z",
+  "gitSha": "8db06145",
+  "environment": "local",
+  "searchEngine": "postgres",
+  "dataset": {
+    "version": "stocked-1",
+    "searchDocuments": 500000,
+    "offers": 485000,
+    "categories": 379,
+    "localities": 1632
+  },
+  "latencyMs": {
+    "p50": 58.1,
+    "p95": 78.5,
+    "p99": 101.9
+  },
+  "rps": 10,
+  "errorRate": 0,
+  "droppedIterationRate": 0,
+  "cpuMsPerRequest": {
+    "postgres": 56.3,
+    "api": 26.5
+  },
+  "role": "step",
+  "session": "steady-8db06145-20261230T212703Z",
+  "byQueryKind": {
+    "city": {
+      "p95": 82.2
+    },
+    "edge": {
+      "p95": 45.7
+    }
+  },
+  "verdict": "ok",
+  "baseline": {
+    "medianP95Ms": null,
+    "changePercent": null,
+    "runs": []
+  },
+  "reasons": []
+}

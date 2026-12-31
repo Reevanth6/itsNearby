@@ -194,7 +194,15 @@ public sealed partial class AccessMatrixTests(PostgresFixture database) : Access
     {
         var body = await answer.Content.ReadAsStringAsync();
         if ((int)answer.StatusCode < 400 || body.Length == 0) return null;
-        return JsonDocument.Parse(body).RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+        try
+        {
+            using var problem = JsonDocument.Parse(body);
+            return problem.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null; // not a problem of the API's own, so the caller's failure shows the body
+        }
     }
 
     [GeneratedRegex(@"\{[^}]+\}")]

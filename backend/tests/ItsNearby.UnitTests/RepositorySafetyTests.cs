@@ -16,7 +16,7 @@ public sealed partial class RepositorySafetyTests
 
         var published = PublishedPortRegex().Matches(compose).Select(match => match.Groups[1].Value).ToList();
 
-        Assert.True(published.Count >= 10, "The pattern no longer finds the compose file's ports.");
+        Assert.True(published.Count >= 11, "The pattern no longer finds the compose file's ports.");
         Assert.All(published, port => Assert.StartsWith("127.0.0.1:", port, StringComparison.Ordinal));
     }
 
@@ -92,8 +92,8 @@ public sealed partial class RepositorySafetyTests
         Assert.Equal(["infra/*", "!infra/db", "infra/db/*", "!infra/db/migrations"], lines);
     }
 
-    // A port entry of a `ports: [...]` list: "5432:5432" or "127.0.0.1:5432:5432".
-    [GeneratedRegex("""(?<=ports:\s*\[[^\]]*)"([0-9.:]+)"(?=[^\]]*\])""")]
+    // Any entry of a `ports: [...]` list: "5432:5432", "127.0.0.1:5432:5432" or "127.0.0.1:${NAME:-5432}:5432".
+    [GeneratedRegex("""(?<=ports:\s*\[[^\]]*)"([^"]+)"(?=[^\]]*\])""")]
     private static partial Regex PublishedPortRegex();
 
     private static string RepositoryRoot()
