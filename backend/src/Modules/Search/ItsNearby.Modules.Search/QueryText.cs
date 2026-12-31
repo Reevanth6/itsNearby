@@ -163,7 +163,8 @@ public static class QueryText
     private static IEnumerable<string> WordsOfModelNumberOrPhrase(string word) =>
         word.Any(char.IsAsciiDigit) ? [word] : word.Split(InnerPunctuation, StringSplitOptions.RemoveEmptyEntries);
 
-    private static bool IsWordCharacter(char character) =>
+    /// <summary>A letter, a digit or a mark on one, such as a Kannada vowel sign.</summary>
+    internal static bool IsWordCharacter(char character) =>
         char.IsLetterOrDigit(character) || char.GetUnicodeCategory(character)
             is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 

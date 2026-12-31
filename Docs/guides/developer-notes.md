@@ -1317,6 +1317,9 @@ Remove a story's section once its items are done.
   another connection there (DEC-025).
 - **Words the catalog doesn't have are looked up in the offers' titles, but only when it knows none of the query's words** (BUG-084,
   `ListedWordsQuestion`, `SearchSql.OfferedWordsSql`), and only in offers within the search's widest radius. So a new alias for one of them ("dal") changes what "toor dal urgent" searches: only "dal".
+- **A typed word that is only inside a longer word of the title doesn't count as similar** (BUG-085, `SearchSql.InsideAWord`): "cement" isn't
+  "replacement". So "lock" doesn't find "padlock", nor "bike" "motorbike", by the title: give the category an alias. A word with a digit is
+  let through, for model numbers.
 - **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
   keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
   answers 400 `invalid_cursor` during a rolling deploy, as with every version before.

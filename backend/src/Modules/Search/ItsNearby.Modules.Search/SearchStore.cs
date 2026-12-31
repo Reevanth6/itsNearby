@@ -303,6 +303,7 @@ internal sealed class PostgresSearchDocumentReader(
             now = plan.Now,
             keywords = JsonSerializer.Serialize(plan.Keywords, KeywordJson),
             typedKeywords = plan.TypedKeywords.ToArray(),
+            typedWordStarts = plan.TypedKeywords.Select(SearchSql.WordStart).ToArray(),
             categoryIds = plan.Categories.Select(category => category.Id).ToArray(),
             categoryConfidences = plan.Categories.Select(category => category.Confidence).ToArray(),
             maxCategoryConfidence = plan.Categories.Select(category => category.Confidence).DefaultIfEmpty(0).Max(),
@@ -340,6 +341,7 @@ internal sealed class PostgresSearchDocumentReader(
         for (var position = 0; position < plan.TypedKeywords.Count; position++)
         {
             parameters.Add(SearchSql.TypedKeywordParameter + position, plan.TypedKeywords[position]);
+            parameters.Add(SearchSql.WordStartParameter + position, SearchSql.WordStart(plan.TypedKeywords[position]));
         }
 
         return parameters;
