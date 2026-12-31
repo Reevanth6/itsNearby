@@ -12,8 +12,8 @@ Last updated: 2026-12-31
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 5 | 0 | 48 |
-| S4 cosmetic | 3 | 4 | 21 |
+| S3 minor | 5 | 1 | 48 |
+| S4 cosmetic | 2 | 5 | 21 |
 
 ## Lifecycle
 
@@ -41,7 +41,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-092 | Signed in, on a phone 389 to 393 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | NEW | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | | | |
+| BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | FIXED | ST-097 | NFR-11.1 (WCAG 2.1 AA 1.4.4) | 2026-12-31, web, main 848155a0 (developer, during BUG-092) | `fix/bug-092-account-in-header` | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | |
+| BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | FIXED | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | `fix/bug-092-account-in-header` | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
@@ -157,20 +158,42 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-093: The opened "Account" menu hangs over a phone's left edge
+
+Severity: S3        Status: FIXED        Story: ST-097
+
+- **IDs violated:** NFR-11.1: WCAG 2.1 AA 1.4.4, text can be made twice as large and still be read and used
+- **Role / language / client:** signed in / en / web, a phone up to 394 px wide; with larger text at 412 px too
+- **Steps:** 1. Signed in, open any customer page on a phone 360 px wide. 2. Press "Account". 3. The same with the text at 200 %.
+- **Expected:** The menu stands inside the window, and each of its lines can be read.
+- **Actual:** Its left 14 px are outside the window, so its edge is cut off. At 200 % text and 390 px it reaches 178 px past the edge:
+  of "Sign out" nothing is seen, and of "Sign out of all devices" only "f all".
+- **Cause:** the menu opened to the left from its button. On a small phone, and with larger text, the header has more rows and the button
+  stands at the left of one. So since the menu was built (ST-097 slice 4). The place of the menu was tested in both consoles
+  (BUG-063), not in the customer's header.
+- **Fix:** in the customer's header the menu opens from the row that holds the button, and that row stands at the right.
+  Nothing is new for a guest at the usual text size; with larger text "For businesses" and "Sign in" stand at the right of a second row.
+- **Seen:** the tests failed before the fix, and again with each of its three rules taken out. Text at 125, 150 and 200 % at 320 to 640 px, on
+  an owner's, a staff member's and a customer's page. In Chrome on the Android emulator at 360 and 392 px, at the usual text size.
+- **Found:** 2026-12-31, by measuring the narrower button for BUG-092, which would have cut off 26 px
+
 ### BUG-092: Signed in, a customer page moves down as "Account" appears
 
-Severity: S4        Status: NEW        Story: ST-097
+Severity: S4        Status: FIXED        Story: ST-097
 
 - **IDs violated:** none by name, as BUG-075
-- **Role / language / client:** signed in / en / web, a phone 389 to 393 px wide
+- **Role / language / client:** signed in / en / web, a phone 389 to 394 px wide
 - **Steps:** Signed in, open `/en/for-business` on a phone 390 px wide.
 - **Expected:** The page keeps its place while it finishes loading.
 - **Actual:** The header keeps the place of "Sign in" (81 px) until the session is known. "Account" is 99 px wide, so the menu goes
-  under the logo and the page moves down 48 px. The header has one row again from 402 px. Up to 388 px it has two rows from the start.
-- **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits at 389 px. The workflow pictures of
-  signed-in customer pages on a phone may change then.
-- **For the fix:** `e2e/first-visit.spec.ts` draws a guest's header with letters a little narrower and wider; run the same for a
-  signed-in person (architect hook, 2026-12-31).
+  under the logo and the page moves down 48 px. The header has one row again from 395 px. Up to 388 px it has two rows from the start.
+- **Fix:** up to 409 px "Account" has 10 px at its sides in place of 16. The row needs 350.6 px then, and a phone of 389 px has 357. The
+  button is 87 px wide and 48 px high. From 410 px on nothing changes, so the workflow pictures (412 and 1280 px) stay true.
+- **Seen:** the tests failed before the fix and again with its rule taken out. With the letters 0.2 px and the stand-in fonts 3 %
+  narrower or wider the header keeps its rows. In Chrome on the Android emulator (Android 17) at 392 px the page moved by 0.189 in all
+  before, and by 0.0002 with the fix. Not seen on an iPhone.
+- **UX review** (2026-12-31, both bugs): the button keeps its 48 px, its words and its place in the keyboard's order; axe finds nothing
+  in the open menu at 412 and 1280 px, light and dark. No new words.
 - **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so on every phone up to 406 px
 
 ### BUG-091: "personal care products" finds nothing
