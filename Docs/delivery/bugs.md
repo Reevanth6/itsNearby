@@ -165,7 +165,9 @@ Severity: S4        Status: NEW        Story: ST-097
 - **Actual:** The header keeps the place of "Sign in" (81 px) until the session is known. "Account" is 99 px wide, so the menu goes
   under the logo and the page moves down 48 px. The header has one row again from 402 px. Under 384 px it has two rows from the start.
 - **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits from 384 px. The workflow pictures of
-  signed-in customer pages on a phone change then.
+  signed-in customer pages on a phone may change then.
+- **For the fix:** `e2e/first-visit.spec.ts` draws a guest's header with letters a little narrower and wider; run the same for a
+  signed-in person (architect hook, 2026-12-31).
 - **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so up to 406 px
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
