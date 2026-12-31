@@ -17,6 +17,11 @@ Decision (`Docs/delivery/proposals/monetization.md`):
 4. **Never:** charging to be listed; an unmarked paid spot; giving a customer's number to a business the customer did not pick; selling users'
    data; money for removing or changing a review; ads chosen by who the customer is.
 5. **Staff switches** (one master, one per stream) are built before anything is sold; switching off never takes away what was paid for.
+6. **Answers of the same day** (proposal §13): the public wording changes before the 15 January launch; starting prices per customer contact are
+   ₹5 for shops, ₹35 for services and ₹150 for high-value services, and the Growth plan ₹499 a month for shops and ₹999 for services; a paid
+   Growth month with fewer than 10 customer contacts is added again free; businesses verified before sales start get 3 months of the Growth plan
+   and ₹300 of promotion balance; the set-up service starts in the pilot only if the legal entity is settled in time; Razorpay first, Cashfree
+   second.
 Rationale / citations: local search earns from paid visibility and leads, not tools (monetization-research.md MF-14, MF-15, MF-20); per-contact
 pricing fits ADR-12, under which every contact comes from a signed-in, phone-verified customer.
 Affects: this **closes OD-08** (sponsored policy) and replaces the public promise "Nobody can pay to appear above you" with "The order of results

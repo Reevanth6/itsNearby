@@ -73,7 +73,8 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
   lists it), made from the promoted spot or the page opened from it. One charge per customer per business in 7 days.
   Taps by the business's own people or by staff never count. A tap from the normal listing is never charged.
 - **Prices to test:** shops ₹3–8 a contact; services ₹15–60; high-value services (interiors, movers, coaching)
-  ₹80–300. A fixed price per category group first, with promoters taking turns; bidding only if demand shows.
+  ₹80–300. **Starting prices (decided): ₹5, ₹35 and ₹150.** A fixed price per category group first, with promoters
+  taking turns; bidding only if demand shows.
 - **Paid from a prepaid balance:** from ₹200, by UPI, on the website. A daily limit, pause at any time, unused
   balance refundable (D035). The business sees how often it was shown, tapped and what it spent.
 - **Why above the results:** that is where customers look first. Two spots at most keeps the page honest.
@@ -92,7 +93,7 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
 - **Prices to test:** ₹499 a month for shops, ₹999 for services, sold prepaid for 3 or 12 months (shops ₹1,499 or
   ₹4,999; services ₹2,999 or ₹9,999). No monthly auto-debit at the start: small debits are the costliest and least
   reliable payment to collect (MF-02, MF-07, MF-08).
-- **A results promise (to decide):** a paid month with fewer than 10 customer contacts is added again free.
+- **A results promise (decided):** a paid month with fewer than 10 customer contacts is added again free.
 - **Cancelling:** runs to the end of the paid term; a first purchase is refunded in full within 7 days.
 
 ### 4.3 Get quotes, for service jobs
@@ -116,7 +117,8 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
 
 - **What:** we build the catalog, take the photos and give a QR kit. A one-time fee, ₹499–1,499 (to test), done by
   field agents on commission.
-- **When:** can start in the pilot. Taking the fee needs the entity decision (launch blocker C7) and a receipt.
+- **When (decided):** in the pilot only if the legal entity (launch blocker C7) and a receipt are settled in time;
+  otherwise at the public launch.
 
 ### 4.6 Customers
 
@@ -265,16 +267,18 @@ Made stream by stream, with each design, not by this document.
   customers' numbers to businesses) becomes "never without the customer picking the business".
 - **Backlog:** the R4 stories (ST-401 to ST-408) are re-cut when stage B is designed.
 
-## 13. Still to decide
+## 13. Decided by the owner on 2026-12-31
 
-| # | Decision | Proposed |
+| # | Decision | Answer |
 |---|---|---|
-| 1 | Apply the wording of §11 before 15 January | Yes |
-| 2 | Start the set-up service in the pilot | Only if the entity question is settled in time; otherwise at the public launch |
-| 3 | The results promise on the Growth plan (§4.2) | Yes |
-| 4 | An opening offer for businesses verified before sales start | 3 months of the Growth plan free and ₹300 of promotion balance |
-| 5 | Prices | Start at the middle of each range in §4 and adjust on what sells |
-| 6 | Gateway | Razorpay first, Cashfree second; final choice on written quotes |
+| 1 | Apply the wording of §11 before 15 January | Yes, now, as its own change with a copy review |
+| 2 | The set-up service | In the pilot only if the entity and a receipt are settled in time; otherwise at the public launch |
+| 3 | The results promise on the Growth plan (§4.2) | Yes: a paid month with fewer than 10 customer contacts is added again free |
+| 4 | Opening offer for businesses verified before sales start | 3 months of the Growth plan free and ₹300 of promotion balance |
+| 5 | Starting prices per customer contact | Shops ₹5, services ₹35, high-value services ₹150; the Growth plan ₹499 a month for shops, ₹999 for services |
+| 6 | Gateway | Razorpay first, Cashfree second, checked against written auto-debit quotes before going live |
+
+All prices stay settings that staff can change.
 
 ## 14. Not verified
 
