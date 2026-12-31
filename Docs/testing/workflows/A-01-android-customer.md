@@ -208,14 +208,14 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 23
 
 - **Do:** Search for `plumber`.
-- **See:** The service: "Serves your area", no Directions.
+- **See:** The plumber, "Serves your area", no Directions; under "Related results", its service.
 - **Picture:** `a01-30-results-service`
 
 <img src="img/android/a01-30-results-service.webp" width="300" alt="a01-30-results-service">
 
 ### Step 24
 
-- **Do:** Press it.
+- **Do:** Press the service.
 - **See:** "Provided by", with the area and no address.
 - **Picture:** `a01-31-service`
 
@@ -232,7 +232,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 26
 
 - **Do:** Search for `pg`.
-- **See:** The room: "Women only", "Call for the address".
+- **See:** The PG; under "Related results", its room: "Women only", "Call for the address".
 - **Picture:** `a01-33-results-pg`
 - **Known problems:** [UX-26](ux-review.md#ux-26)
 

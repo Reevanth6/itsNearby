@@ -24,6 +24,7 @@ ResultCard _card({
 }) => ResultCard(
   key: 'k',
   kind: kind,
+  group: ResultGroup.named,
   title: 't',
   branchId: 'b',
   categories: const [],

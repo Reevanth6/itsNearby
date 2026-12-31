@@ -32,6 +32,7 @@ const branchId = (number: number) => `0193b000-0000-7000-8000-0000000000e${numbe
 /** A verified business as the API answers it. */
 const shop = (number: number, name: string, change: Record<string, unknown> = {}) => ({
   resultKind: "PROVIDER",
+  group: "BUSINESS",
   source: "FIRST_PARTY",
   name,
   branchId: branchId(number),

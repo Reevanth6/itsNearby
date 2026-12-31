@@ -1,4 +1,5 @@
 import { cardContactOf, cardSlugOf, type CardContact } from "@/lib/card-contact";
+import { cardGroupOf, RESULT_KINDS, type ResultGroup, type ResultKind } from "@/lib/card-group";
 import { cardHoursOf, type CardHours } from "@/lib/card-hours";
 import { cardRentalOf, type CardRental } from "@/lib/card-rental";
 import { reportUnreadable } from "@/lib/faults/unreadable";
@@ -7,9 +8,6 @@ import { isSlug } from "@/lib/slug";
 
 // What the results page shows of an API-20.1 answer (03 §4.7), checked field by field before
 // anything is rendered (CS-17): an answer of another shape is refused, one odd card is left out.
-
-export const RESULT_KINDS = ["EXACT_OFFER", "PROVIDER", "POTENTIAL_SELLER"] as const;
-export type ResultKind = (typeof RESULT_KINDS)[number];
 
 /** 01 §5.4, computed by the API: the page never works freshness out itself (UX-DS-03). */
 export const FRESHNESS_STATES = ["FRESH", "AGING", "STALE"] as const;
@@ -61,6 +59,7 @@ export type ResultCard = {
   /** One per result of a search: the offer's id, or the branch's id with its kind. */
   key: string;
   kind: ResultKind;
+  group: ResultGroup;
   /** An offer's title, or the branch's name. */
   title: string;
   /**
@@ -232,6 +231,7 @@ function cardOf(value: unknown): ResultCard | null {
   const withOfferDetails = {
     key: `${kind}:${id}`,
     kind,
+    group: cardGroupOf(kind, card.group),
     title,
     name: textOrNull(card.name) ?? title,
     slug: cardSlugOf(card),

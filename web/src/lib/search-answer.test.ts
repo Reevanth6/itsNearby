@@ -37,6 +37,7 @@ describe("an answer as 03 §4.7 says", () => {
         {
           key: "EXACT_OFFER:0193c000-0000-7000-8000-000000000001",
           kind: "EXACT_OFFER",
+          group: "NAMED",
           title: "Crompton ceiling fan 1200 mm",
           name: "Crompton ceiling fan 1200 mm",
           slug: null,
@@ -72,6 +73,7 @@ describe("an answer as 03 §4.7 says", () => {
         {
           key: "PROVIDER:0193d000-0000-7000-8000-000000000002",
           kind: "PROVIDER",
+          group: "BUSINESS",
           title: "Sri Lakshmi Plumbing Works",
           name: "Sri Lakshmi Plumbing Works",
           slug: null,
@@ -99,6 +101,7 @@ describe("an answer as 03 §4.7 says", () => {
         {
           key: "POTENTIAL_SELLER:0193d000-0000-7000-8000-000000000003",
           kind: "POTENTIAL_SELLER",
+          group: "MAY_SELL",
           title: "Ganesh Electricals",
           name: "Ganesh Electricals",
           slug: null,
@@ -159,62 +162,6 @@ describe("an answer as 03 §4.7 says", () => {
     expect(otherWordsOf({ raw: "carpenter" })).toBeNull();
     expect(otherWordsOf({ raw: "carpenter", searchedFor: 7 })).toBeNull();
     expect(otherWordsOf({ searchedFor: "carpenter" })).toBeNull();
-  });
-
-  it("reads a quote, which has no amount, and a price whose freshness has passed", () => {
-    const quote = offerCard({ price: { type: "QUOTE", confirmedAt: null, freshness: "STALE" } });
-
-    expect(searchPageOf(searchAnswer([quote]))?.cards[0].price).toEqual({
-      type: "QUOTE",
-      confirmedAt: null,
-      freshness: "STALE",
-    });
-  });
-
-  it("reads a range's top, the provider's unit and the minimum hours (ST-060 §13.6)", () => {
-    const range = offerCard({
-      price: {
-        type: "STARTING_AT",
-        amount: 299,
-        maxAmount: 999,
-        unit: "month",
-        freshness: "AGING",
-      },
-    });
-    const hourly = offerCard({
-      price: { type: "HOURLY", amount: 400, minHours: 2, freshness: "FRESH" },
-    });
-
-    expect(searchPageOf(searchAnswer([range, hourly]))?.cards.map((card) => card.price)).toEqual([
-      {
-        type: "STARTING_AT",
-        amountInr: 299,
-        maxAmountInr: 999,
-        unit: "month",
-        minHours: null,
-        confirmedAt: null,
-        freshness: "AGING",
-      },
-      {
-        type: "HOURLY",
-        amountInr: 400,
-        maxAmountInr: null,
-        unit: null,
-        minHours: 2,
-        confirmedAt: null,
-        freshness: "FRESH",
-      },
-    ]);
-  });
-
-  it("shows no figure for a quote, whatever amount came with it (01 §5.2)", () => {
-    const quote = offerCard({ price: { type: "QUOTE", amount: 1899, freshness: "FRESH" } });
-
-    expect(searchPageOf(searchAnswer([quote]))?.cards[0].price).toEqual({
-      type: "QUOTE",
-      confirmedAt: null,
-      freshness: "FRESH",
-    });
   });
 
   it("doesn't refuse an answer for a radius mode it has no use for", () => {

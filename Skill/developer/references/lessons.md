@@ -1226,7 +1226,9 @@ developer got wrong, and the check that would have caught it.
 - **Every e2e spec a change touches runs on a fresh build before the commit.** Check: `pnpm build`, then
   `npx playwright test <each changed spec> --trace off`; a role query doesn't see a control inside a closed
   `<details>`, so open it as a person would. *(ST-053 e2, 2026-12-22: the S-77 assertion changed for BUG-020 was
-  written without a run and failed on the Publish button inside the row's "More")*
+  written without a run and failed on the Publish button inside the row's "More"; ST-060, architect hook, 2026-12-31: a script put the
+  card's new field into the scripted answers of nine files, and into what one test expects the page to send)* Enforced by:
+  `unrun_browser_tests` in `self-check.sh`, which names each browser test changed after the last passing run.
 - **A scripted edit that cuts text between markers is checked by its test count.** Check: before and after a
   script rewrites a test file, compare the number of `it(` lines (`grep -c`); a drop that wasn't meant fails the
   edit. *(ST-053 e2, 2026-12-22: a cut that ran to the first `});` after a marker removed the "gone category"
@@ -1599,7 +1601,8 @@ developer got wrong, and the check that would have caught it.
   to pass. *(the search card test failed on 25 December 2026, and its first fix held for that day only)*
 - **A commit waits for its checks to pass, not only to end.** Check: the commit is joined to the checks by `&&` under
   `set -eo pipefail`, never by `;`, and no `| tail` hides an exit code, also for a change of comments only. *(ST-098,
-  54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25)*
+  54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25;
+  ST-060, 05fccb4b: `self-check | tail; git commit` hid a line that was too long, 2026-12-31)* Enforced by: `Skill/developer/scripts/checked-commit.sh`, which commits only after the self-check passes.
 - **The last backend run before a commit is the coverage gate.** Check: `backend/scripts/coverage.ps1` ended with 100 % of
   lines and branches; `dotnet test` alone measures none. *(CI on ST-111, 79df1d5f: 4,411 tests passed and four branches had
   no test, 2026-12-25)*
@@ -2145,3 +2148,9 @@ developer got wrong, and the check that would have caught it.
 - **A copy of a package that a framework brings along is the one to read and to test.** Check: before a fault in a library is looked up or a
   test is written, print the file and the version that the built page loads. *(BUG-071, 2026-12-31: `package.json` says React 19.3.1, which has
   the repair; the pages run on the 19.2 of August 2025 inside Next.js)*
+- **What a search statement mentions more than once is worked out once.** Check: after a change to `SearchSql`, count the InitPlans in the
+  `EXPLAIN` of the statement before and after; a number that grew is a sub-query copied to a new mention. *(ST-060, 2026-12-31: the order of
+  results mentioned the words five more times; model searches got 11 % slower on 5 lakh documents, found by the speed comparison before the merge)*
+- **A speed run's profile and size are written in its command, and read in its first output line.** Check: `--profile`, the documents and the
+  shape stand in the script; the line "== control-before: … dataset" says them before the run is left alone. *(ST-060, 2026-12-31: a script
+  without them measured 40,000 documents where 5 lakh were meant)*

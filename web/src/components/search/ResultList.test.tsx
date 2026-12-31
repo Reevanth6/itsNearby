@@ -89,6 +89,25 @@ describe("the groups", () => {
     expect(screen.queryByText("No provider has confirmed this item nearby")).toBeNull();
   });
 
+  it("a grocer's tap fitting is related, under the plumbers (DEC-117)", () => {
+    const fitting = offerCard({ title: "Tap and pipe fitting", group: "RELATED" });
+    const elsewhere = providerCard({ branchId: "b-9", name: "Motor Works", group: "RELATED" });
+
+    render(list(searchOf([...fans(1), providerCard(), fitting, elsewhere])));
+
+    const sections = screen.getAllByRole("heading", { level: 2 }).map((heading) => [
+      heading.textContent,
+      ...within(heading.parentElement!)
+        .getAllByRole("heading", { level: 3 })
+        .map((title) => title.textContent),
+    ]);
+    expect(sections).toEqual([
+      ["Confirmed by providers", "Fan 1"],
+      ["Businesses and services", "Sri Lakshmi Plumbing Works"],
+      ["Related results", "Tap and pipe fitting", "Motor Works"],
+    ]);
+  });
+
   it("a search for a shop lists the shops first, as the API sends them (DEC-110, BUG-011)", () => {
     render(list(searchOf([providerCard(), ...fans(6)], { nextCursor: "cursor-2" })));
 

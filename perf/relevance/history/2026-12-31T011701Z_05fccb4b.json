@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-31T01:17:01.168Z",
+  "gitSha": "05fccb4b",
+  "corpusVersion": "df910f62b54e",
+  "documentCount": 205,
+  "queryCount": 277,
+  "passRatePercent": 97.5,
+  "ndcgAt10": 0.77,
+  "judgedByPersonCount": 0,
+  "byLanguage": {
+    "en": {
+      "queryCount": 126,
+      "passRatePercent": 96,
+      "ndcgAt10": 0.761
+    },
+    "kn": {
+      "queryCount": 54,
+      "passRatePercent": 98.1,
+      "ndcgAt10": 0.792
+    },
+    "kn-Latn": {
+      "queryCount": 54,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.767
+    },
+    "mixed": {
+      "queryCount": 43,
+      "passRatePercent": 97.7,
+      "ndcgAt10": 0.773
+    }
+  },
+  "byCluster": {
+    "APPLIANCE_REPAIR": {
+      "queryCount": 52,
+      "passRatePercent": 98.1,
+      "ndcgAt10": 0.806
+    },
+    "ELECTRICAL_HARDWARE": {
+      "queryCount": 81,
+      "passRatePercent": 96.3,
+      "ndcgAt10": 0.72
+    },
+    "EVERYDAY_RETAIL": {
+      "queryCount": 71,
+      "passRatePercent": 97.2,
+      "ndcgAt10": 0.763
+    },
+    "HOME_SERVICES": {
+      "queryCount": 59,
+      "passRatePercent": 98.3,
+      "ndcgAt10": 0.791
+    },
+    "RENTALS": {
+      "queryCount": 14,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.878
+    }
+  },
+  "byTag": {
+    "brand": {
+      "queryCount": 38,
+      "passRatePercent": 97.4,
+      "ndcgAt10": 0.738
+    },
+    "category": {
+      "queryCount": 67,
+      "passRatePercent": 98.5,
+      "ndcgAt10": 0.79
+    },
+    "compound": {
+      "queryCount": 4,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.797
+    },
+    "filler": {
+      "queryCount": 14,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.719
+    },
+    "filter": {
+      "queryCount": 7,
+      "passRatePercent": 57.1,
+      "ndcgAt10": 0.653
+    },
+    "location": {
+      "queryCount": 17,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.714
+    },
+    "model": {
+      "queryCount": 16,
+      "passRatePercent": 93.8,
+      "ndcgAt10": 0.652
+    },
+    "service-area": {
+      "queryCount": 11,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.836
+    },
+    "shop-word": {
+      "queryCount": 7,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.777
+    },
+    "sparse": {
+      "queryCount": 11,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.778
+    },
+    "typo": {
+      "queryCount": 20,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.788
+    },
+    "unknown-word": {
+      "queryCount": 5,
+      "passRatePercent": 100,
+      "ndcgAt10": 0.799
+    }
+  },
+  "failingQueries": [
+    {
+      "id": "hs-013",
+      "top3": [
+        "jayanagar-manjunatha-tap-repair",
+        "citywide-urbanfix-tap",
+        "jayanagar-manjunatha-plumbing"
+      ]
+    },
+    {
+      "id": "ar-014",
+      "top3": [
+        "citywide-coolcare-ac-service",
+        "citywide-coolcare"
+      ]
+    },
+    {
+      "id": "eh-015",
+      "top3": [
+        "citywide-urbanfix-fan-install",
+        "indiranagar-bright-crompton-fan",
+        "sarjapura-usha-fan"
+      ]
+    },
+    {
+      "id": "eh-045",
+      "top3": [
+        "indiranagar-hanuman-duplicate-key",
+        "indiranagar-hanuman-godrej-padlock",
+        "rajajinagar-siddeshwara-dorset-handle"
+      ]
+    },
+    {
+      "id": "er-033",
+      "top3": [
+        "koramangala-annapoorna-supermarket",
+        "koramangala-fresh-vegetables",
+        "jayanagar-siridhanya-store"
+      ]
+    },
+    {
+      "id": "eh-064",
+      "top3": [
+        "jayanagar-balaji-hs1200-regulator"
+      ]
+    },
+    {
+      "id": "er-069",
+      "top3": []
+    }
+  ],
+  "verdict": "ok",
+  "reasons": [
+    "first run of corpus version df910f62b54e: nothing to compare with"
+  ],
+  "reference": null
+}

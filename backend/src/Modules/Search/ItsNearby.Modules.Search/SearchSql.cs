@@ -18,10 +18,21 @@ internal static class SearchSql
     /// <summary>
     /// Each keyword's forms OR-ed, the keywords AND-ed (aggregates from migration 0019). Null when there are none.
     /// </summary>
-    private const string Keywords = """
+    private const string Keywords = $"{AllOfStart}@keywords{AllOfEnd}";
+
+    /// <summary>The same of the keywords that named no category (<see cref="SearchPlan.OtherKeywords"/>).</summary>
+    private const string OtherKeywords = $"{AllOfStart}@otherKeywords{AllOfEnd}";
+
+    /// <summary>Before the JSON parameter that holds the keywords.</summary>
+    private const string AllOfStart = """
         (SELECT search.tsquery_all(keyword.forms)
          FROM (SELECT search.tsquery_any(phraseto_tsquery('public.itsnearby_simple', form.text)) AS forms
-               FROM jsonb_array_elements(@keywords::jsonb) WITH ORDINALITY AS keyword(forms, position)
+               FROM jsonb_array_elements(
+        """;
+
+    /// <summary>After it.</summary>
+    private const string AllOfEnd = """
+        ::jsonb) WITH ORDINALITY AS keyword(forms, position)
                CROSS JOIN LATERAL jsonb_array_elements_text(keyword.forms) AS form(text)
                GROUP BY keyword.position) AS keyword)
         """;
@@ -122,15 +133,18 @@ internal static class SearchSql
         """;
 
     /// <summary>
-    /// The match feature (<see cref="SearchMatchScores"/>) and whether every keyword is in the title text. A similar
-    /// title scores the word similarity of the keyword it resembles least (<c>&lt;%</c> is that similarity at the
-    /// threshold), and nothing when a keyword is only inside a longer word (<see cref="InsideAWord"/>). On 5 lakh
-    /// documents each similarity cost about 9 µs a row, so a row whose score it can't raise skips it (each score is
-    /// at most its scale times 1): a text match, when any scores at least what a similar title, a category or a
-    /// browse can (DEC-024), and a document in a category that scores at least what any similar title can (DEC-025).
+    /// The match feature (<see cref="SearchMatchScores"/>), and the three facts of the text that a result's place
+    /// depends on (<see cref="SearchCandidate.MatchesTitle"/> and the two after it). A similar title scores the word
+    /// similarity of the keyword it resembles least (<c>&lt;%</c> is that similarity at the threshold), and nothing
+    /// when a keyword is only inside a longer word (<see cref="InsideAWord"/>). On 5 lakh documents each similarity
+    /// cost about 9 µs a row, so a row whose score it can't raise skips it (each score is at most its scale times 1):
+    /// a text match, when any scores at least what a similar title, a category or a browse can (DEC-024), and a
+    /// document in a category that scores at least what any similar title can (DEC-025).
+    /// The <c>OFFSET 0</c> has the words worked out once: without it, Postgres copies their sub-query to each mention
+    /// of them and plans every copy (12 a read of candidates, ST-060 design §23.18).
     /// </summary>
     private static readonly string Relevance = $$"""
-        CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords) AS query
+        CROSS JOIN LATERAL (SELECT {{Keywords}} AS keywords, {{OtherKeywords}} AS other_keywords OFFSET 0) AS query
         CROSS JOIN LATERAL (SELECT
             CASE WHEN least(@titleScore, @textScore) >= greatest(@similarScale,
                         @categoryScale * @maxCategoryConfidence, CASE WHEN @isBrowse THEN @browseScore ELSE 0 END)
@@ -153,7 +167,9 @@ internal static class SearchSql
                                AS category(id, confidence)
                              WHERE category.id = ANY(d.category_ids)), 0) * @categoryScale,
                    CASE WHEN @isBrowse THEN @browseScore ELSE 0 END) END AS score,
-            coalesce(ts_filter(d.tsv, '{a}') @@ query.keywords, false) AS matches_title) AS relevance
+            coalesce(ts_filter(d.tsv, '{a}') @@ query.keywords, false) AS matches_title,
+            coalesce(d.tsv @@ query.keywords, false) AS matches_text,
+            coalesce(ts_filter(d.tsv, '{a}') @@ query.other_keywords, false) AS matches_other_words) AS relevance
         """;
 
     /// <summary>
@@ -201,20 +217,45 @@ internal static class SearchSql
           d.quality_score::float8 AS qualityScore
         """;
 
+    /// <summary>Whether the document is in a category the words name.</summary>
+    private const string InNamedCategory = "d.category_ids && @categoryIds::uuid[]";
+
+    private const string NamesNoCategory = "cardinality(@categoryIds::uuid[]) = 0";
+
+    /// <summary>
+    /// <see cref="ResultPlaces.PlaceOf"/> in SQL, for the cut; a test compares the two over the same documents. Only
+    /// the parts a row needs are worked out, and those that depend on the search alone fold away when it is planned.
+    /// </summary>
+    private static readonly string Place = $"""
+        CASE WHEN d.doc_kind = '{DocKinds.Offer}' THEN CASE
+               WHEN NOT @hasWords OR @comparesPrices OR relevance.matches_title THEN {NumberOf(ResultPlace.NamedOffer)}
+               WHEN {NamesNoCategory} AND relevance.matches_text THEN {NumberOf(ResultPlace.RelatedOffer)}
+               WHEN {NamesNoCategory} OR NOT {InNamedCategory} THEN {NumberOf(ResultPlace.LooselyRelated)}
+               WHEN relevance.matches_other_words THEN {NumberOf(ResultPlace.NamedOffer)}
+               ELSE {NumberOf(ResultPlace.RelatedOffer)} END
+             WHEN @listsShops AND storefront.distance_km IS NOT NULL THEN {NumberOf(ResultPlace.Shop)}
+             WHEN @listsShops THEN {NumberOf(ResultPlace.VisitingBusiness)}
+             WHEN @hasPotentialSellers AND NOT relevance.matches_title THEN {NumberOf(ResultPlace.MaySell)}
+             WHEN {NamesNoCategory} OR {InNamedCategory}
+               OR (relevance.matches_title AND relevance.matches_other_words) THEN {NumberOf(ResultPlace.Business)}
+             ELSE {NumberOf(ResultPlace.LooselyRelated)} END
+        """;
+
+    private static string NumberOf(ResultPlace place) => ((int)place).ToString(CultureInfo.InvariantCulture);
+
     internal static readonly string CandidatesSql = $"""
-        SELECT {CandidateColumns}, storefront.distance_km AS distanceKm, reach.covers_origin AS coversOrigin,
-          relevance.score AS matchScore, relevance.matches_title AS matchesTitle
+        SELECT {Place} AS place,
+          {CandidateColumns}, storefront.distance_km AS distanceKm, reach.covers_origin AS coversOrigin,
+          relevance.score AS matchScore, relevance.matches_title AS matchesTitle, relevance.matches_text AS matchesText,
+          relevance.matches_other_words AS matchesOtherWords
         FROM search.search_documents d {Relevance} {Reach}
         CROSS JOIN LATERAL (SELECT CASE WHEN reach.storefront_meters <= @radiusMeters
             THEN reach.storefront_meters / 1000 END AS distance_km) AS storefront
         WHERE {Matches} AND {InRingCells} AND {WithinRadius}
-        -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): offers first, the tier they can
-        -- reach, or, when shops are asked for (DEC-110), the shops within the radius and then the businesses that only
-        -- come to you; then the match; then distance, a service area covering the origin counting as 0 km. The
-        -- DISTANCE and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
-        ORDER BY (d.doc_kind = '{DocKinds.Offer}') <> @listsShops DESC,
-          (@listsShops AND storefront.distance_km IS NOT NULL) DESC, relevance.score DESC,
-          coalesce(storefront.distance_km, 0), d.id
+        -- For the relevance sort the cut orders as ranking does (07 SR-2 step 3): by place (DEC-117), so that it never
+        -- drops a better one for a worse one; then the match; then distance, a service area covering the origin
+        -- counting as 0 km. The DISTANCE and PRICE_LOW sorts use the same cut (ST-034 makes it follow the sort's key).
+        ORDER BY place, relevance.score DESC, coalesce(storefront.distance_km, 0), d.id
         LIMIT @candidateLimit
         """;
 

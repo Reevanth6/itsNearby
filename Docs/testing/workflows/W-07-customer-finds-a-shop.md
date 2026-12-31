@@ -92,7 +92,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 8
 
 - **Do:** Clear the filters and search for `plumber`.
-- **See:** A service with "Starting at ₹300 / visit", "Serves your area": no address, no distance, no Directions. Under it, the business itself.
+- **See:** The plumber first, under "Businesses and services": "Serves your area", no address, no distance, no Directions. Then its "Tap and pipe leak repair", "Starting at ₹300 / visit", under "Related results", as its name doesn't say plumber.
 - **Address:** `/en/search?q=plumber` · **As:** asha · **Picture:** `w07-10-results-service`
 - **Known problems:** [UX-19](ux-review.md#ux-19)
 
@@ -113,7 +113,7 @@ The customer's whole path: location, search, filters, the pages of a product, a 
 ### Step 10
 
 - **Do:** Search for `house for rent`.
-- **See:** "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the room: "Women only", "Call for the address".
+- **See:** "Showing PGs, hostels and service apartments. PeekNear doesn't list single houses or rooms." Then the PG, and its room under "Related results": "Women only", "Call for the address".
 - **Address:** `/en/search?q=house+for+rent` · **As:** asha · **Picture:** `w07-12-results-house`
 - **Known problems:** [UX-26](ux-review.md#ux-26)
 

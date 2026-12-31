@@ -39,10 +39,10 @@ a01-27-report-chosen | Choose "The opening hours". | "What should it be? (option
 a01-28-report-sent | Press "Send report". | "Thank you. We asked the shop to check its opening hours." |
 
 == A service, a rental, a PG
-a01-30-results-service | Search for `plumber`. | The service: "Serves your area", no Directions. |
-a01-31-service | Press it. | "Provided by", with the area and no address. |
+a01-30-results-service | Search for `plumber`. | The plumber, "Serves your area", no Directions; under "Related results", its service. |
+a01-31-service | Press the service. | "Provided by", with the area and no address. |
 a01-32-results-rental | Search for `scooter on rent`. | "₹450 / day", "Available now", what to bring. |
-a01-33-results-pg | Search for `pg`. | The room: "Women only", "Call for the address". | UX-26
+a01-33-results-pg | Search for `pg`. | The PG; under "Related results", its room: "Women only", "Call for the address". | UX-26
 a01-34-pg-shop | Press the PG. | "Rooms", "In Jayanagar 3rd Block. Call for the address." |
 a01-35-results-none | Search for `xyzzy gadget`. | "No matches within 50 km" with "Change area" and "Browse categories". |
 a01-41-results-other-words | Search for `best electrical shop`. | "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it. |

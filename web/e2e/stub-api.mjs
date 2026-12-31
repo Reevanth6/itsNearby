@@ -292,6 +292,7 @@ const UNREADABLE_SHOP = "0193b000-0000-7000-8000-0000000000e3";
 function providerCard(found, distanceKm) {
   return {
     resultKind: "PROVIDER",
+    group: "BUSINESS",
     source: "FIRST_PARTY",
     name: found.name,
     branchId: found.id,
