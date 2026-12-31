@@ -130,7 +130,8 @@ for (const width of PHONE_WIDTHS)
       expect(await jumpOfFirstVisit(page, path)).toBeLessThan(STILL_PAGE_SHIFT);
     });
 
-// No font is as wide as another to the pixel, and each system draws it in its own way.
+// No font is as wide as another to the pixel. Letters are drawn at their designed width here, as on a
+// phone: by itself GitHub's Linux draws the quick buttons over 5 px wider than Windows does.
 const ROWS = [
   { what: "the header", path: "/en/for-business", selector: "header.top" },
   { what: "the quick buttons", path: FANS_URL, selector: ".quick-filters" },
@@ -145,18 +146,22 @@ for (const { what, path, selector } of ROWS)
     await page.goto(path);
     await expect(signIn(page)).toBeVisible();
 
+    const moved: string[] = [];
     for (const width of [...PHONE_WIDTHS, 390]) {
       await page.setViewportSize({ width, height: 844 });
       const heights = await page.locator(selector).evaluate(
         (row: HTMLElement, spacings) =>
           spacings.map((spacing) => {
-            // The row's own reaches all of its text but the buttons'.
-            for (const part of [row, ...row.querySelectorAll<HTMLElement>("button")])
+            // What is set on the row passes down to all of its text but the buttons'.
+            for (const part of [row, ...row.querySelectorAll<HTMLElement>("button")]) {
+              part.style.textRendering = "geometricPrecision";
               part.style.letterSpacing = spacing;
+            }
             return row.getBoundingClientRect().height;
           }),
         ["-0.2px", "0px", "0.2px"],
       );
-      expect(new Set(heights).size, `${width} px wide: ${heights.join(", ")}`).toBe(1);
+      if (new Set(heights).size > 1) moved.push(`${width} px wide: ${heights.join(", ")}`);
     }
+    expect(moved).toEqual([]);
   });

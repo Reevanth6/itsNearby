@@ -1504,6 +1504,9 @@ Remove a story's section once its items are done.
 - **A row that fits by a pixel or two breaks in one font and not in the next,** so two rules on the window's width decide:
   up to 388 px the menu has its own row, up to 409 px the results' quick buttons are 328 px wide. With another item, or
   longer words, work both out again. To try a change, multiply every `size-adjust` in the built CSS by 0.97 and 1.03.
+- **GitHub's Linux draws the same letters wider or narrower than a laptop or a phone:** the quick buttons need over 5 px
+  more there. A browser test of what just fits asks for `text-rendering: geometricPrecision`, also on each button, which
+  doesn't inherit it; a test that measures the page as it is keeps the machine's own.
 
 ### ST-097 the PeekNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
 
