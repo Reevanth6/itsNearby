@@ -1486,6 +1486,16 @@ Remove a story's section once its items are done.
 - **Amber is never a text colour**: 1.8:1 on white. Links and focus rings are ink.
 - **`inter-rupee.woff2` holds one sign.** Inter keeps ₹ in an 85 kB file that every page with a price would load. Another
   sign outside `inter-latin.woff2` falls back to the system's font.
+- **A first visit is drawn in "Arial as Inter" or "Roboto as Inter"** (`stand-in-fonts.css`, BUG-075, 2026-12-31): the
+  device's own font at Inter's width and height, so that little moves when Inter arrives. A new font or a new weight
+  needs new measures. `size-adjust`: draw the words of the customer pages on a canvas in both fonts, each weight by
+  itself, and divide Inter's width by the other's; 600 and 700 differ by more than 1 %. The two `override`s are Inter's
+  ascent (96.88 %) and descent (24.12 %) over `size-adjust`.
+- **`e2e/first-visit.spec.ts` holds back the scripts, then the font,** and adds up how far the page jumps. It knows the
+  test machine's Arial or its twin only: look at Roboto in Chrome on the emulator. A Playwright screenshot waits for the
+  fonts, so none can be taken while they are held.
+- **What the header shows only after its scripts have run needs its place from the start** (`.account-wait`): on a phone it
+  can start a second row and move the page.
 
 ### ST-097 the PeekNear look on Android (slice A1, `st-097-android-look`, 2026-12-26, DEC-095)
 

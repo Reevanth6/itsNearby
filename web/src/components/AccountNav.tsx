@@ -16,8 +16,14 @@ export function AccountNav({ locale, returnTo }: { locale: Locale; returnTo: str
     void restoreSession();
   }, []);
 
-  // Nothing until the session is known: a returning user never sees "Sign in" flash first.
-  if (session.status === "unknown") return null;
+  // Unseen until the session is known, so a returning user never sees "Sign in" flash first. Its
+  // place is kept: on a small phone it starts a row, which would move the whole page (BUG-075).
+  if (session.status === "unknown")
+    return (
+      <span className="sign-in account-wait" aria-hidden="true">
+        {t(locale, "nav.signIn")}
+      </span>
+    );
   if (session.status === "guest")
     return (
       <SignInLink locale={locale} returnTo={returnTo} className="sign-in">

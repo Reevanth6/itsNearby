@@ -13,12 +13,15 @@ afterEach(() => {
 });
 
 describe("header account link (ST-013)", () => {
-  it("shows nothing until the session is known, so a signed-in user sees no Sign in flash", () => {
+  it("keeps its place until the session is known, and shows no Sign in flash (BUG-075)", () => {
     startAs(UNKNOWN);
 
-    const { container } = render(<AccountNav locale="en" returnTo="/en" />);
+    render(<AccountNav locale="en" returnTo="/en" />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("link")).toBeNull();
+    const place = screen.getByText("Sign in");
+    expect(place).toHaveClass("sign-in", "account-wait");
+    expect(place).toHaveAttribute("aria-hidden", "true");
   });
 
   it("offers a guest sign-in, coming back to this page", () => {

@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Summary
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-30
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 2 | 0 | 48 |
-| S4 cosmetic | 4 | 2 | 21 |
+| S4 cosmetic | 4 | 3 | 21 |
 
 ## Lifecycle
 
@@ -41,9 +41,10 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-092 | Signed in, on a phone 384 to 393 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | NEW | ST-097 | none by name | 2026-12-31, web, `fix/bug-075-first-visit-font` (developer, during BUG-075) | | | |
 | BUG-088 | The owner's preview of the hours: "Show all days" does nothing, as every day shows already | S4 | FIXED | ST-053, ST-097 | SCR-WP-05 (what customers will see) | 2026-12-30, web, both widths, main d84295e1 on a stack of its own (tester, verifying BUG-058) | `fix/bug-088-preview-hours` | web `e2e/small-parts.spec.ts` (BUG-088) | |
 | BUG-085 | "cement" also lists tap, laptop and phone "replacement" offers | S4 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-30, API, main b356c2a9 with the relevance seed (tester, verifying BUG-007) | | | |
-| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | NEW | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | | | |
+| BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | FIXED | ST-097 | none by name | 2026-12-29, web, `fix/bug-052-legal-links` (developer, during BUG-052) | `fix/bug-075-first-visit-font` | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | |
 | BUG-073 | Business console: on a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | NEW | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | | | |
 | BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), for a guest whose area is kept | S4 | NEW | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | | | |
 | BUG-045 | A message staff send with an approval or an upheld appeal is kept but never shown to the person, nor put in their data file | S4 | FIXED | ST-052, ST-115 | PROV-03.1, UX-AD-03, DEC-092 item 1 | 2026-12-27, by reading (security review of ST-116's design, S-14) | `fix/bug-045-staff-message` | integration `ClaimMessageTests`; web `ClaimPage.approved.test.tsx`, `Overview.verification.test.tsx` (BUG-045); mobile `claim_message_test.dart` | |
@@ -152,6 +153,20 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-092: Signed in, a customer page moves down as "Account" appears
+
+Severity: S4        Status: NEW        Story: ST-097
+
+- **IDs violated:** none by name, as BUG-075
+- **Role / language / client:** signed in / en / web, a phone 384 to 393 px wide
+- **Steps:** Signed in, open `/en/for-business` on a phone 390 px wide.
+- **Expected:** The page keeps its place while it finishes loading.
+- **Actual:** The header keeps the place of "Sign in" (81 px) until the session is known. "Account" is 99 px wide, so the menu goes
+  under the logo and the page moves down 48 px. The header has one row again from 402 px. Under 380 px it has two rows from the start.
+- **Idea:** less room at the sides of "Account" on a phone: 12 px less in all, and the row fits from 384 px. The workflow pictures of
+  signed-in customer pages on a phone change then.
+- **Found:** 2026-12-31, by measuring the header for BUG-075. Before that fix it did so up to 406 px
 
 ### BUG-088: "Show all days" does nothing in the owner's preview
 
@@ -336,7 +351,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-30        Story: ST-082
 
 ### BUG-075: On a first visit a customer page jumps as its font arrives
 
-Severity: S4        Status: NEW        Story: ST-097
+Severity: S4        Status: FIXED        Story: ST-097
 
 - **IDs violated:** none by name: the requirements set no limit for layout shift. The usual limit is 0.1
 - **Steps:** With an empty browser cache, on a phone 390 px wide, open `/en/search?q=fan` with an area, and
@@ -346,7 +361,16 @@ Severity: S4        Status: NEW        Story: ST-097
   width, so lines break elsewhere. Chromium counts a shift of 0.24 on the results page, with or without the
   footer of BUG-052, and of 0.17 on the Grievance Officer page (0.03 without the footer, which moves with the text
   above it). Under 0.06 on the home, shop, sign-in, account and complaint pages.
-- **Idea:** a stand-in font in `globals.css` with Inter's measures (`size-adjust`), or Inter asked for ahead.
+- **Causes:** 1. The device's font and Inter have letters of another width. 2. The header's row had 1.3 px to spare at 390 px, so the font
+  of the moment decided whether it broke in two. 3. "Sign in" appears once the page's scripts have run, and on a phone under 389 px it
+  started a second row then: with the right font too, a shift of 0.19 to 0.25 at 320, 360 and 375 px.
+- **Fix:** until Inter is there, the device's own Arial or Roboto stands in at Inter's width and height (`stand-in-fonts.css`). The header
+  asks for no gap between the logo and the menu, so a guest's row breaks under 380 px, between the usual widths of 375 and 384. The place
+  of "Sign in" is kept unseen from the first drawing, as in the consoles.
+- **Seen:** the regression tests fail on main (6 of 19) and without the kept place (3 of 19), and pass with the fix. On the emulator
+  (Android 17, Chrome 145, its own Roboto) at 360, 384 and 411 px the pages move by 0.027 at most; at 360 px it was 0.28. Not seen on an iPhone.
+- **UX review** (2026-12-31, 320 to 390 px): the header is as before, but for one row in place of two from 380 to 388 px, with at least 7 px
+  after the logo. A person who is signed in still never sees "Sign in" flash. No new words.
 - **Found:** 2026-12-29, a production build of `fix/bug-052-legal-links`, desktop Chromium at a phone's width
 
 ### BUG-074: Android: an item with an endless deposit doesn't open

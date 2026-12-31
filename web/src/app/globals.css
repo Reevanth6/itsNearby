@@ -1,3 +1,5 @@
+@import "./stand-in-fonts.css";
+
 /* The PeekNear look (ST-097, DEC-081; Docs/design/ST-097-ux-revision.md): tokens, then every
    control's base. Amber is a ground for ink, never a text colour: on white it is 1.8:1. */
 @font-face {
@@ -43,7 +45,8 @@
   --bad: #b71c1c;
   --bad-ground: #fde8e8;
   --shadow: 0 1px 2px rgb(15 20 30 / 4%), 0 6px 18px rgb(15 20 30 / 6%);
-  font-family: Inter, system-ui, "Noto Sans Kannada", sans-serif;
+  font-family:
+    Inter, "Arial as Inter", "Roboto as Inter", system-ui, "Noto Sans Kannada", sans-serif;
   line-height: 1.45;
 }
 
@@ -435,9 +438,10 @@ header.top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). */
+  /* In Kannada at 200 % text the menu goes under the name, and its words break (ST-066). No gap is
+     asked for: a guest's row breaks under 380 px then, a width few phones have. With 12 px it broke
+     at 389, where on a phone of 390 the font of the moment decided it (BUG-075). */
   flex-wrap: wrap;
-  gap: 0 12px;
   padding: 8px 0;
   overflow-wrap: anywhere;
   /* As wide as the window, painted outside its box: no sideways scroll, and nothing clipped. */
@@ -446,7 +450,8 @@ header.top {
 main:has(> header.top) {
   padding-top: 0;
 }
-header.top nav a {
+header.top nav a,
+header.top nav .sign-in {
   padding: 0 4px;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -455,7 +460,7 @@ header.top nav a {
 header.top nav a:hover {
   text-decoration: underline;
 }
-header.top nav a.sign-in {
+header.top nav .sign-in {
   padding: 0 16px;
   border-radius: 12px;
   background: var(--fg);
@@ -539,6 +544,7 @@ header.top nav {
 }
 header.top .brand,
 header.top nav a,
+header.top nav .sign-in,
 header.top nav button.link {
   display: inline-flex;
   align-items: center;
