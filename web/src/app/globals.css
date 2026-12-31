@@ -1256,8 +1256,9 @@ table.report td {
   font-size: 0.875rem;
   font-weight: 600;
 }
-/* As wide as on a phone of 360 px, so they take two rows by the window's width: at 402 px the fourth
-   fits beside the others in one font and not in the next, and moved the results (BUG-075). */
+/* As wide as on a phone of 360 px (less 16 px at each side), so they take two rows by the window's
+   width: at 402 px the fourth fits beside the others in one font and not in the next, and moved the
+   results (BUG-075). */
 @media (max-width: 409px) {
   .choice-row.quick-filters {
     max-width: 328px;

@@ -150,7 +150,8 @@ for (const { what, path, selector } of ROWS)
       const heights = await page.locator(selector).evaluate(
         (row: HTMLElement, spacings) =>
           spacings.map((spacing) => {
-            for (const part of row.querySelectorAll<HTMLElement>("a, button"))
+            // The row's own reaches all of its text but the buttons'.
+            for (const part of [row, ...row.querySelectorAll<HTMLElement>("button")])
               part.style.letterSpacing = spacing;
             return row.getBoundingClientRect().height;
           }),

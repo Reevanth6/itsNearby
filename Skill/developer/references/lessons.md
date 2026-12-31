@@ -2106,3 +2106,6 @@ developer got wrong, and the check that would have caught it.
   decides; a test draws the letters narrower and wider and sees the same rows; and before a push the pages are tried with a font 3 %
   narrower and wider. *(BUG-075, 2026-12-31: GitHub's Linux broke the header at 375 px, then the quick buttons at 402 px, whose 2.4 px
   to spare had been measured and let pass)*
+- **A test that is widened to a second case still does all it did for the first.** Check: when a test's body changes to serve another case,
+  compare what it touches and asserts for the first case before and after, and see it fail there again. *(architect hook on BUG-075,
+  2026-12-31: the letters of the whole header were changed; with the quick buttons added, those of its links and buttons only)*
