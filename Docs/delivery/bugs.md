@@ -13,7 +13,7 @@ Last updated: 2027-01-01
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 6 | 0 | 49 |
-| S4 cosmetic | 1 | 2 | 26 |
+| S4 cosmetic | 1 | 0 | 28 |
 
 ## Lifecycle
 
@@ -46,8 +46,6 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
-| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | FIXED | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | `fix/bug-073-tab-title` | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | |
-| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -55,6 +53,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | ST-053 | `fix/bug-073-tab-title` (merged) | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: an owner opens a branch's products and one of them, goes back and on to the overview. With Next's title held back the product's page kept its own title 5 of 5 times, and without the fix it was "PeekNear for businesses" 5 of 5 times; the pages gone to afterwards were named right. The regression tests fail without the fix) |
+| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | ST-024, ST-088 | `fix/bug-071-drawn-twice` (merged) | web `src/test/next-react.test.ts` (BUG-071) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: the home and `/en/categories?cluster=HOME_SERVICES`, their data in pieces 60 and 150 ms apart, were drawn a second time in 107 of 240 loads without the fix and in none of 240 with it. The regression test fails without the fix) |
 | BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: on a customer's, an owner's and a staff page at 320 to 1280 px and text at 100 to 200 %, the open menu and each of its lines are inside the window. The regression tests fail without the fix) |
 | BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: signed in, `/en/for-business` with its scripts and font 1.2 s late keeps its header's height at 14 widths from 320 to 430 px, 0.005 at most. The regression tests fail without the fix) |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | ST-097 | `fix/bug-075-first-visit-font` (merged) | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | 2026-12-31 (tester, main 646e338b on a stack of its own, web: with the scripts and the font 1.5 s late nothing moves as the font arrives, and the header stays, at 320 to 412 px. What still moves is what only the scripts can know: BUG-095. The regression tests fail without the fix) |
@@ -519,7 +519,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-114,
 
 ### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
 
-Severity: S4        Status: FIXED        Story: ST-053
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-053
 
 - **IDs violated:** WCAG 2.4.2 (NFR-11), UX U19 (a page's own title)
 - **Role / client:** owner / web, production build
@@ -560,7 +560,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-035
 
 ### BUG-071: React draws a customer page a second time
 
-Severity: S4        Status: FIXED        Story: ST-024, ST-088
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-024, ST-088
 
 - **IDs violated:** UX-WEB-10 (the page is drawn twice), NFR-09 (a fault report that says nothing went wrong)
 - **Role / client:** guest, with an area or without / web, production build
@@ -578,6 +578,9 @@ Severity: S4        Status: FIXED        Story: ST-024, ST-088
   React repaired it on 2026-01-13 (facebook/react#35494), but Next.js 15.5 brings a React of August 2025, up to 15.5.31.
 - **Fix:** React's own change, laid over that copy at each install (`web/patches/`), until a Next.js that has it; 16.5.3 does.
 - **Measured** on the built site without the fix and with it, side by side, the data in pieces 60 and 150 ms apart: 93 of 240 loads and 0 of 240.
+- **To see it:** without the fix, load `/en` and `/en/categories?cluster=HOME_SERVICES` in one tab, again and again. The category's page
+  had it in 78 of 120 loads and the home in 29 of 120 when the fix was verified. With a new browser window for each load it came in none
+  of 240, the home among them: why wasn't looked into.
 - **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out
