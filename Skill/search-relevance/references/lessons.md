@@ -25,3 +25,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **The seed's facts that feed the score are the ones the indexer writes.** Check: for each input of `RankingFeatures`, compare `seed.sql`
   with the document sources: confirmations, stock, the verified badge, ratings. *(ST-060 §23.18, 2026-12-31: the seed confirmed every
   business and verified no offer; a new order looked right on it and left a grocer above the plumber on production's facts)*
+- **A changed corpus is read by its own parser before a run is started.** Check: `parseCorpus` of `perf/lib/relevance.mjs` over the new file with
+  the seed's documents; it knows which tags, languages and document keys exist. *(BUG-085, 2026-12-31: two queries had a tag of their own
+  invention, and both runs stopped at the first query, after the stack was built)*
