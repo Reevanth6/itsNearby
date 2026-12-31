@@ -16,10 +16,15 @@ import { aCase, summaryItem } from "../src/components/admin/verification/fixture
 
 // BUG-063: an owner and a staff member see who is signed in, sign out, and get back to the
 // customer's site from every page of theirs, on the built site against the scripted API.
+// The customer's header has the same menu, so where it opens is tested there too (BUG-093).
 
 const OVERVIEW = `/provider/b/${BUSINESS_ID}`;
 const CASE = "/admin/verification/case-1";
+const CUSTOMER_PAGE = "/en/for-business";
 const NUMBER = "Signed in as +91******0001";
+
+/** The menu opens 4 px under its button; in the staff's header the row's own gap is added. */
+const FARTHEST_BELOW_PX = 8;
 
 /**
  * One browser, signed in as somebody who owns a business and is staff too, until the API hears of a
@@ -60,6 +65,17 @@ async function expectAccessible(page: Page) {
       colorScheme,
     ).toEqual([]);
   }
+}
+
+/** Where the open menu lies: past the window's sides, or not right under its button; else null. */
+async function strayMenu(page: Page, width: number): Promise<string | null> {
+  const choices = await page.locator(".account-choices").boundingBox();
+  const button = await account(page).boundingBox();
+  if (!choices || !button) throw new Error("the menu is closed");
+  const [left, right] = [choices.x, choices.x + choices.width];
+  const below = choices.y - (button.y + button.height);
+  const isInPlace = left >= 0 && right <= width && below >= 0 && below <= FARTHEST_BELOW_PX;
+  return isInPlace ? null : `from ${left} to ${right} px, ${below} px below the button`;
 }
 
 /** Every page there is of both consoles, so a new one can't be without it. */
@@ -147,7 +163,7 @@ test("a staff page left for the customer's site and signed out there is empty on
   await expect(page.getByText(summaryItem.businessName)).toHaveCount(0);
 });
 
-for (const path of [OVERVIEW, CASE])
+for (const path of [OVERVIEW, CASE, CUSTOMER_PAGE])
   test(`the open menu of ${path} fits the window and axe finds nothing`, async ({ context }) => {
     test.slow();
     await signedInBrowser(context);
@@ -156,11 +172,30 @@ for (const path of [OVERVIEW, CASE])
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       await account(page).click();
-      const choices = await page.locator(".account-choices").boundingBox();
-      expect(choices?.x, `${width} px`).toBeGreaterThanOrEqual(0);
+      expect(await strayMenu(page, width), `${width} px`).toBeNull();
       expect(await pastTheWidth(page), `${width} px`).toEqual([]);
       if (width === 412 || width === 1280) await expectAccessible(page);
     }
+  });
+
+// WCAG 1.4.4: with larger text the header takes more rows, and the button stands elsewhere in them.
+for (const path of [OVERVIEW, CASE, CUSTOMER_PAGE])
+  test(`BUG-093: the open menu of ${path} is in the window at larger text`, async ({ context }) => {
+    await signedInBrowser(context);
+    const page = await context.newPage();
+    await page.goto(path);
+    await account(page).click();
+
+    const strays: string[] = [];
+    for (const size of ["125%", "150%", "200%"]) {
+      await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
+      for (const width of [320, 360, 390, 412, 640]) {
+        await page.setViewportSize({ width, height: 800 });
+        const stray = await strayMenu(page, width);
+        if (stray) strays.push(`${size}, ${width} px wide: ${stray}`);
+      }
+    }
+    expect(strays).toEqual([]);
   });
 
 test("a staff member's page opens with one press while the account is open", async ({

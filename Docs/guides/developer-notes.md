@@ -1084,6 +1084,9 @@ scan, 2026-12-26)
   page or header must have one.
 - A page that holds typed text hands `askFirst` to the header (`useGuardedLeave().ask` in `ProviderShell`). "Your data" and
   "Back to customer site" need no guard of ours: they are in the other root layout, so the browser loads a page and `beforeunload` asks.
+- **Where the menu opens is each header's own rule** (BUG-093, 2026-12-31). In the customer's header it is placed by the row that holds
+  the button (`header.top nav`), in the owner's by the button, which stands at the end of its row, and in the staff's it lies in the page.
+  A button that can stand at the left can't place it. `strayMenu` in `e2e/console-account.spec.ts` looks at all three, also at larger text.
 - In the staff's console the choices lie in the page (`staysOpen`), as over the links they half cover one. Such a menu must not
   close when the focus leaves it: the page would move between the press and the release, and the click land on nothing.
 - `ForOnePerson` begins the staff's pages anew when a person signs out, as `ProviderLocaleProvider` does for owners. State that must
@@ -1501,9 +1504,12 @@ Remove a story's section once its items are done.
   fonts, so none can be taken while they are held.
 - **What the header shows only after its scripts have run needs its place from the start** (`.account-wait`): on a phone it
   can start a second row and move the page.
-- **A row that fits by a pixel or two breaks in one font and not in the next,** so two rules on the window's width decide:
-  up to 388 px the menu has its own row, up to 409 px the results' quick buttons are 328 px wide. With another item, or
-  longer words, work both out again. To try a change, multiply every `size-adjust` in the built CSS by 0.97 and 1.03.
+- **A row that fits by a pixel or two breaks in one font and not in the next,** so rules on the window's width decide:
+  up to 388 px the menu has its own row; up to 409 px the results' quick buttons are 328 px wide, and "Account" has 10 px
+  at its sides (BUG-092), as it is wider than the place kept for "Sign in". With another item, or longer words, work them
+  all out again. To try a change, multiply every `size-adjust` in the built CSS by 0.97 and 1.03.
+- **The build writes some rules twice,** as `-webkit-margin-start` beside `margin-inline-start`. To see a test fail without
+  a rule, take both out of the built CSS, and look at what is left.
 - **GitHub's Linux draws the same letters wider or narrower than a laptop or a phone:** the quick buttons need over 5 px
   more there. A browser test of what just fits asks for `text-rendering: geometricPrecision`, also on each button, which
   doesn't inherit it; a test that measures the page as it is keeps the machine's own.

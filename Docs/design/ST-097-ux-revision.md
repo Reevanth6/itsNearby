@@ -93,6 +93,7 @@ What the app does differently from the web, and why:
   photographs of the built pages are theirs to see before the merge). Added: "Needs your attention". Different: the
   status set is tinted, not filled, for its contrast; how long it holds is one folded line; products show the first
   five; "Products & services" is under a branch, not a tab, as each branch has its own.
-- **"For businesses"** stays in the header beside "Sign in", on a phone too: it fits.
+- **"For businesses"** stays in the header beside "Sign in", on a phone too: it fits. Beside "Account" it fits from 389 px,
+  as that button has 10 px at its sides up to 409 px, not 16 (BUG-092).
 - **The shop's QR standee:** ST-098. Nothing is printed before the name and the web
   address are final, since a printed code can't be changed.

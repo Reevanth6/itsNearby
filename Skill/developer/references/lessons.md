@@ -2128,3 +2128,14 @@ developer got wrong, and the check that would have caught it.
 - **A loop over cases collects what fails and asserts once, at the end.** Check: no `expect` that can stop a loop over widths, languages or
   roles; the failure lists every case, so one run on GitHub says them all. *(BUG-075, 2026-12-31: the letters test stopped at 412 px on
   GitHub, with two more widths not looked at)*
+- **What opens from a button is looked at in every header, page or sheet that draws the button.** Check: `grep "<Name"` for who draws it;
+  a browser test opens it in each of them at 320, 390 and 412 px and with text at 125, 150 and 200 %, and says where it lies: inside both sides
+  of the window, and right under its button. Before a button gets another width or place, open what hangs on it. *(BUG-093, 2026-12-31: the
+  account menu's place was tested in the two consoles, not in the customer's header, where it was cut off from the day it was built)*
+- **A rule taken out to see a test fail is seen to be out.** Check: print what is left of the rule in the built page before the tests run;
+  when none fails, ask first whether the fault was really there, then whether the test looks at the right thing. *(BUG-092, 2026-12-31: the
+  build had written the margin twice, and one was left; without another rule the menu opened at the foot of the window, and the test
+  looked at its sides only)*
+- **A figure in a comment is measured, also the one that says why a check is there.** Check: next to each number stands what gave it; an
+  estimate is run once before it is written. *(BUG-092, 2026-12-31: the reason for the header's height check was worked out as 0.06;
+  measured it is 0.054 in the test and 0.189 on the Android emulator)*

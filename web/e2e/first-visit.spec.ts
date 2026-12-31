@@ -1,5 +1,6 @@
 import { card, FANS_URL, scriptApi } from "./results-helpers";
-import { expect, test, type Page } from "./watched";
+import { ScriptedApi, signedIn } from "./scripted-api";
+import { expect, test, type Locator, type Page } from "./watched";
 
 // BUG-075: on a first visit the page is drawn before its scripts and its font are there, and must
 // stay where it is when they arrive.
@@ -80,11 +81,31 @@ const loadedInterFaces = (page: Page) =>
       ).length,
   );
 
-const signIn = (page: Page) => page.locator("header").getByRole("link", { name: "Sign in" });
+/** Who opens the page, and what its header shows them once the page knows who they are. */
+type Visitor = { arrive: (page: Page) => Promise<unknown>; inHeader: (page: Page) => Locator };
+
+const GUEST: Visitor = {
+  arrive: (page) => scriptApi(page),
+  inHeader: (page) => page.locator("header").getByRole("link", { name: "Sign in" }),
+};
+
+/** The page asks the API for their session, and shows "Account" when the answer is there. */
+const SIGNED_IN: Visitor = {
+  arrive: async (page) => {
+    await page.addInitScript(() => localStorage.setItem("itsnearby.signedIn", "1"));
+    await new ScriptedApi()
+      .on("POST /v1/auth/token/refresh", () => ({ status: 200, body: signedIn("access-1") }))
+      .attach(page);
+  },
+  inHeader: (page) => page.locator("header").getByRole("button", { name: "Account" }),
+};
+
+const headerHeight = (page: Page) =>
+  page.locator("header.top").evaluate((header) => header.getBoundingClientRect().height);
 
 /** How far the page jumps from its first drawing on: its scripts come next, and its font last. */
-async function jumpOfFirstVisit(page: Page, path: string): Promise<number> {
-  await scriptApi(page);
+async function jumpOfFirstVisit(page: Page, path: string, visitor = GUEST): Promise<number> {
+  await visitor.arrive(page);
   await countShifts(page);
   const scripts = await hold(page, "**/_next/**/*.js");
   const fonts = await hold(page, "**/*.woff2");
@@ -93,9 +114,10 @@ async function jumpOfFirstVisit(page: Page, path: string): Promise<number> {
   await expect.poll(() => scripts.held.length).toBeGreaterThan(0);
   await expect.poll(() => fonts.held.length).toBeGreaterThan(0);
   await shiftSum(page);
+  const firstHeight = await headerHeight(page);
 
   scripts.letIn();
-  await expect(signIn(page)).toBeVisible();
+  await expect(visitor.inHeader(page)).toBeVisible();
   if (path === FANS_URL) await expect(card(page, "fan 1")).toBeVisible();
   await shiftSum(page);
   expect(await loadedInterFaces(page)).toBe(0);
@@ -105,7 +127,10 @@ async function jumpOfFirstVisit(page: Page, path: string): Promise<number> {
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  return shiftSum(page);
+  const sum = await shiftSum(page);
+  // A second row that comes late can stay under the limit: 0.054 for "Account" at 390 px (BUG-092).
+  expect(await headerHeight(page), "the header's height").toBeCloseTo(firstHeight, 0);
+  return sum;
 }
 
 for (const path of PAGES)
@@ -130,24 +155,40 @@ for (const width of PHONE_WIDTHS)
       expect(await jumpOfFirstVisit(page, path)).toBeLessThan(STILL_PAGE_SHIFT);
     });
 
+for (const width of [...PHONE_WIDTHS, 390])
+  test(`BUG-092: a signed-in person's page stays where it is on a phone ${width} px wide`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "a phone's width");
+    await page.setViewportSize({ width, height: 844 });
+
+    const jump = await jumpOfFirstVisit(page, "/en/for-business", SIGNED_IN);
+
+    expect(jump).toBeLessThan(STILL_PAGE_SHIFT);
+  });
+
 // No font is as wide as another to the pixel. Letters are drawn at their designed width here, as on a
 // phone: by itself GitHub's Linux draws the quick buttons over 5 px wider than Windows does.
+const HEADER = { path: "/en/for-business", selector: "header.top" };
 const ROWS = [
-  { what: "the header", path: "/en/for-business", selector: "header.top" },
-  { what: "the quick buttons", path: FANS_URL, selector: ".quick-filters" },
+  { what: "the header", ...HEADER, visitor: GUEST },
+  { what: "a signed-in person's header", ...HEADER, visitor: SIGNED_IN },
+  { what: "the quick buttons", path: FANS_URL, selector: ".quick-filters", visitor: GUEST },
 ];
-for (const { what, path, selector } of ROWS)
+for (const { what, path, selector, visitor } of ROWS)
   test(`BUG-075: letters a little narrower or wider leave the rows of ${what} as they are`, async ({
     page,
     isMobile,
   }) => {
     test.skip(!isMobile, "phones' widths");
-    await scriptApi(page);
+    await visitor.arrive(page);
     await page.goto(path);
-    await expect(signIn(page)).toBeVisible();
+    await expect(visitor.inHeader(page)).toBeVisible();
 
     const moved: string[] = [];
-    for (const width of [...PHONE_WIDTHS, 390]) {
+    // 389 px is the narrowest phone whose header has one row, and so the tightest.
+    for (const width of [...PHONE_WIDTHS, 389, 390]) {
       await page.setViewportSize({ width, height: 844 });
       const heights = await page.locator(selector).evaluate(
         (row: HTMLElement, spacings) =>
