@@ -159,6 +159,23 @@ describe("the verification of a new owner's business", () => {
     expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();
   });
 
+  // BUG-045: nothing else tells the owner that our team wrote something with its decision.
+  it.each([
+    ["an approval with a message", "VERIFIED", "APPROVED", true, "Message from our team"],
+    ["an approval without one", "VERIFIED", "APPROVED", false, "See your claim"],
+    ["an upheld appeal with a message", "UNVERIFIED", "IN_REVIEW", true, "Message from our team"],
+  ])(
+    "after %s, the claim's link says so",
+    async (_, verificationStatus, status, hasMessage, name) => {
+      claims(aClaimSummary({ id: "c-1", status, hasMessage }));
+      await renderOverview(aBusiness({ verificationStatus }));
+      const links = within(verification()).getAllByRole("link");
+      expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        [name, "/provider/claims/c-1"],
+      ]);
+    },
+  );
+
   it("offers verification only to the person who made the draft", async () => {
     await renderOverview(draft({ roles: ["BRANCH_MANAGER"] }));
     expect(screen.queryByRole("link", { name: /Verify your business/ })).toBeNull();

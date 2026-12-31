@@ -104,10 +104,12 @@ Map<String, Object?> claimJson({
   String id = 'claim-1',
   String status = 'SUBMITTED',
   String businessId = 'business-1',
+  bool? hasMessage = false,
 }) => {
   'id': id,
   'status': status,
   'target': {'businessId': businessId},
+  'hasMessage': ?hasMessage,
 };
 
 const optionsJson = {

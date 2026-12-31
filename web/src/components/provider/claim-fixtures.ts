@@ -55,6 +55,7 @@ export function aClaimSummary(overrides: Partial<ClaimSummary> = {}): ClaimSumma
     target: { businessId: "business-1", name: "Lakshmi Stores" },
     createdAt: "2026-12-18T05:00:00Z",
     appealable: false,
+    hasMessage: false,
     ...overrides,
   };
 }

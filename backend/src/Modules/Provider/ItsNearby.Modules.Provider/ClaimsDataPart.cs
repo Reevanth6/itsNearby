@@ -4,8 +4,10 @@ namespace ItsNearby.Modules.Provider;
 
 /// <summary>
 /// The claims of a person's file (ID-05.3, DEC-092; ST-115 design §4). What a claim's own page shows, from the page's
-/// own read, so the file can't say more about a decision than the page does (DEC-068; security review ST-115 S-6); and
-/// what the person gave us: their notes, replies, appeals and the reference number. Of a paper its kind and dates.
+/// own read, so the file can't say more about a decision than the page does (DEC-068; security review ST-115 S-6);
+/// what our staff wrote to the person, a decision's words and a question's apart, also once the page has gone on to
+/// the next step (BUG-045); and what the person gave us: their notes, replies, appeals and the reference number. Of a
+/// paper its kind and dates.
 /// Never our staff's notes, the risk marks, the queue or who decided (DEC-092 item 2). A closed claim says until when
 /// its words are kept, and one whose words are gone, since when (DEC-099). What they prepared for the listing is there
 /// while it is kept, whatever the claim's status (ST-119 design §4.6).
@@ -17,21 +19,25 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
     public async Task<object> ReadAsync(PersonalDataReader reader, CancellationToken ct)
     {
         var person = new { reader.UserId };
-        var claims = await reader.ListAsync<GivenNote>("claims", $"""
-            SELECT claim.id AS claimId, claim.note, {ClaimRetention.KeepUntilSql} AS wordsKeptUntil,
-                   claim.words_deleted_at AS wordsDeletedAt
+        var claims = await reader.ListAsync<ClaimWords>("claims", $"""
+            SELECT claim.id AS claimId, claim.note,
+                   CASE WHEN {ClaimMessages.IsQuestionSql} THEN NULL ELSE claim.decision_note END AS decisionNote,
+                   CASE WHEN {ClaimMessages.IsQuestionSql} THEN claim.decision_note END AS infoRequested,
+                   {ClaimRetention.KeepUntilSql} AS wordsKeptUntil, claim.words_deleted_at AS wordsDeletedAt
             FROM provider.claims claim
             WHERE claim.claimant_user_id = @UserId ORDER BY claim.created_at DESC, claim.id DESC
-            """, ClaimRetention.Parameters(review, person), ct);
+            """, ClaimRetention.Parameters(review,
+                new { reader.UserId, questionReasons = ClaimMessages.QuestionReasons() }), ct);
         var replies = (await reader.ListAsync<ReplyRow>("claims.replies", """
             SELECT claim_id AS claimId, note, created_at AS sentAt FROM provider.claim_responses
             WHERE responder_user_id = @UserId ORDER BY created_at DESC, id DESC
             """, person, ct)).ToLookup(reply => reply.ClaimId, reply => new ReplyInFile(reply.Note, reply.SentAt));
         var appeals = (await reader.ListAsync<AppealRow>("claims.appeals", """
-            SELECT claim_id AS claimId, reason, status, created_at AS sentAt, decided_at AS decidedAt
+            SELECT claim_id AS claimId, reason, status, decision_note AS decisionNote, created_at AS sentAt,
+                   decided_at AS decidedAt
             FROM provider.claim_appeals WHERE appellant_user_id = @UserId ORDER BY created_at DESC, id DESC
             """, person, ct)).ToLookup(appeal => appeal.ClaimId, appeal => new AppealInFile(appeal.Reason,
-            appeal.Status, appeal.SentAt, appeal.DecidedAt));
+            appeal.Status, appeal.DecisionNote, appeal.SentAt, appeal.DecidedAt));
         var papers = (await reader.ListAsync<PaperRow>("claims.papers", """
             SELECT evidence.id, evidence.claim_id AS claimId, evidence.reference_ciphertext AS reference,
                    evidence.key_version AS keyVersion, evidence.retention_until AS keepUntil,
@@ -57,8 +63,8 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
                 claim.ClaimId, review, ct))!;
             inFile.Add(new ClaimInFile(page.Target.Name, page.Target.BusinessId, page.ClaimType, page.Relationship,
                 page.Status, page.CreatedAt, claim.Note, claim.WordsKeptUntil, claim.WordsDeletedAt,
-                page.DecisionReasonCode, page.DecisionNote,
-                page.InfoRequested, page.SubmitBy, page.RespondBy, page.AppealBy, page.History,
+                page.DecisionReasonCode, claim.DecisionNote, claim.InfoRequested, page.SubmitBy, page.RespondBy,
+                page.AppealBy, page.History,
                 replies[claim.ClaimId].ToList(), appeals[claim.ClaimId].ToList(),
                 papers[claim.ClaimId].Select(paper => PaperInFileOf(paper, page.Evidence)).ToList(),
                 listingDrafts.GetValueOrDefault(claim.ClaimId)));
@@ -91,16 +97,19 @@ internal sealed class ClaimsDataPart(ClaimReviewOptions review, FieldEncryptor e
 
     private sealed record ReplyInFile(string? Note, DateTime SentAt);
 
-    private sealed record AppealInFile(string? Reason, string Status, DateTime SentAt, DateTime? DecidedAt);
+    private sealed record AppealInFile(string? Reason, string Status, string? DecisionNote, DateTime SentAt,
+        DateTime? DecidedAt);
 
     private sealed record PaperInFile(string Type, string Status, DateTimeOffset AddedAt, string? Reference,
         DateTime? KeepUntil, DateTime? DeletedAt);
 
-    private sealed record GivenNote(Guid ClaimId, string? Note, DateTime? WordsKeptUntil, DateTime? WordsDeletedAt);
+    private sealed record ClaimWords(Guid ClaimId, string? Note, string? DecisionNote, string? InfoRequested,
+        DateTime? WordsKeptUntil, DateTime? WordsDeletedAt);
 
     private sealed record ReplyRow(Guid ClaimId, string? Note, DateTime SentAt);
 
-    private sealed record AppealRow(Guid ClaimId, string? Reason, string Status, DateTime SentAt, DateTime? DecidedAt);
+    private sealed record AppealRow(Guid ClaimId, string? Reason, string Status, string? DecisionNote, DateTime SentAt,
+        DateTime? DecidedAt);
 
     private sealed record PaperRow(Guid Id, Guid ClaimId, byte[]? Reference, short? KeyVersion, DateTime? KeepUntil,
         DateTime? DeletedAt);

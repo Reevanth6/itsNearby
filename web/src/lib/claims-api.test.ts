@@ -149,16 +149,18 @@ describe("the claim's reads", () => {
     expect(auth.getWithSession).toHaveBeenCalledWith("/v1/provider/claims?limit=50");
   });
 
-  it("§33.1: keeps a summary's appealable, the previous API's none as false", async () => {
+  it("§33.1, BUG-045: keeps a summary's flags, the previous API's none as false", async () => {
     const previous = aClaimSummary();
     Reflect.deleteProperty(previous, "appealable");
+    Reflect.deleteProperty(previous, "hasMessage");
     const appealable = aClaimSummary({ id: "c-2", status: "REJECTED", appealable: true });
+    const answered = aClaimSummary({ id: "c-3", status: "APPROVED", hasMessage: true });
     auth.getWithSession.mockResolvedValue(
-      json({ items: [previous, appealable], nextCursor: null }),
+      json({ items: [previous, appealable, answered], nextCursor: null }),
     );
     expect(await listClaims()).toEqual({
       status: "found",
-      value: [{ ...previous, appealable: false }, appealable],
+      value: [{ ...previous, appealable: false, hasMessage: false }, appealable, answered],
     });
   });
 
@@ -201,6 +203,11 @@ describe("the claim's reads", () => {
       "a summary's appealable of another shape",
       () => listClaims(),
       { items: [{ ...aClaimSummary(), appealable: "no" }] },
+    ],
+    [
+      "a summary's message flag of another shape",
+      () => listClaims(),
+      { items: [{ ...aClaimSummary(), hasMessage: "no" }] },
     ],
     ["evidence of another shape", () => readClaim("c"), { ...aClaim(), evidence: [{ id: "e" }] }],
     [

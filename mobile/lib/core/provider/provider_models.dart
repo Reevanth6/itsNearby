@@ -312,12 +312,19 @@ class WeeklyInterval {
 
 /// API-40.21's list: one of the caller's claims. The reviewer is never named.
 class ClaimSummary {
-  const ClaimSummary({required this.id, required this.status, required this.businessId});
+  const ClaimSummary({
+    required this.id,
+    required this.status,
+    required this.businessId,
+    this.hasMessage = false,
+  });
 
   factory ClaimSummary.fromJson(Map<String, dynamic> json) => ClaimSummary(
     id: json['id'] as String,
     status: json['status'] as String,
     businessId: (json['target'] as Map<String, dynamic>)['businessId'] as String,
+    // Missing from the API of the release before (BUG-045).
+    hasMessage: json['hasMessage'] == true,
   );
 
   final String id;
@@ -328,6 +335,9 @@ class ClaimSummary {
 
   /// The business the claim is about now (a claim can be moved to another, ST-053 §28.1).
   final String businessId;
+
+  /// Whether the claim's screen has a message from our team now.
+  final bool hasMessage;
 }
 
 /// `GET /v1/provider/live-status-options` (ST-054 design §9.2 item 3): what API-40.12 takes.

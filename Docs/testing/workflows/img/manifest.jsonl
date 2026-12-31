@@ -63,8 +63,8 @@
 {"id":"w03-51-escalate-filled","person":"kavya","note":"Escalate: a reason and an internal note","url":"/admin/verification/01a2c247-c5a5-7497-8bd2-15859fffc566","at":"2026-12-29T14:52:16.312Z"}
 {"id":"w03-52-case-escalated","person":"kavya","note":"After escalating: the case is in the High risk queue","url":"/admin/verification/01a2c247-c5a5-7497-8bd2-15859fffc566","at":"2026-12-29T14:52:20.792Z"}
 {"id":"w03-53-queue-after","person":"kavya","note":"The queue after four decisions","url":"/admin/verification","at":"2026-12-29T14:52:24.075Z"}
-{"id":"w04-01-overview-approved","person":"ravi","note":"Approved: verified, but customers can't find the business without a branch","url":"/provider/b/01a2c4f2-5410-7fdc-acaa-49ed573a7043","at":"2026-12-30T03:18:58.936Z"}
-{"id":"w04-02-claim-approved","person":"ravi","note":"The claim after approval, with the reviewer's note","url":"/provider/claims/01a2c4f2-60a8-773d-85ca-f3447ae9e6eb","at":"2026-12-30T03:19:00.762Z"}
+{"id":"w04-01-overview-approved","person":"ravi","note":"Approved: verified, but customers can't find the business without a branch","url":"/provider/b/01a2c82f-b08a-7b59-906d-b0729ec20135","at":"2026-12-30T18:24:19.921Z"}
+{"id":"w04-02-claim-approved","person":"ravi","note":"The claim after approval, with the reviewer's note","url":"/provider/claims/01a2c82f-bb0b-75ce-b868-97d832840538","at":"2026-12-30T18:24:21.277Z"}
 {"id":"w04-03-business-profile","person":"ravi","note":"Business profile: name, description, website, categories, open or closed","url":"/provider/b/01a2c0ce-fd1d-7e9b-aa9d-70a48e51baf5/profile","at":"2026-12-29T08:01:22.580Z"}
 {"id":"w04-04-branches-none","person":"ravi","note":"Branches: none yet","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches","at":"2026-12-28T16:32:18.963Z"}
 {"id":"w04-10-branch-form","person":"ravi","note":"Add branch: name, how customers reach you, address, area, pincode, location","url":"/provider/b/01a2c5ce-5faa-7e8f-bf57-b20745578246/branches/new","at":"2026-12-30T07:18:51.890Z"}
@@ -103,8 +103,8 @@
 {"id":"w06-02-ready-to-publish","person":"ravi","note":"The location was accepted: nothing left to fix","url":"/provider/b/01a2c5ce-5faa-7e8f-bf57-b20745578246/branches/01a2c5d1-1422-7da0-98c9-e9bb4cf96d2a","at":"2026-12-30T07:21:08.804Z"}
 {"id":"w06-03-published","person":"ravi","note":"Published: customers can see the branch","url":"/provider/b/01a2c5ce-5faa-7e8f-bf57-b20745578246/branches/01a2c5d1-1422-7da0-98c9-e9bb4cf96d2a","at":"2026-12-30T07:21:14.853Z"}
 {"id":"w06-04-public-listing","person":"ravi","note":"The customer's page of the branch, opened from the owner's","url":"/en/b/sri-balaji-electricals-c9eb18ed-01a2bf90-4ee9-7dd4-a930-b4faf93ccbbe","at":"2026-12-29T02:12:41.710Z"}
-{"id":"w06-10-overview-today","person":"ravi","note":"The overview with a published branch: live status, attention, products","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:34:57.787Z"}
-{"id":"w06-11-live-status-set","person":"ravi","note":"Busy pressed: when it ends and how to clear it","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:35:01.067Z"}
+{"id":"w06-10-overview-today","person":"ravi","note":"The overview with a published branch: live status, attention, products","url":"/provider/b/01a2c82f-b08a-7b59-906d-b0729ec20135","at":"2026-12-30T18:26:37.486Z"}
+{"id":"w06-11-live-status-set","person":"ravi","note":"Busy pressed: when it ends and how to clear it","url":"/provider/b/01a2c82f-b08a-7b59-906d-b0729ec20135","at":"2026-12-30T18:26:40.795Z"}
 {"id":"w06-12-live-status-page","person":"ravi","note":"The branch's Live status page","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/status","at":"2026-12-28T16:35:03.253Z"}
 {"id":"w06-13-live-status-available","person":"ravi","note":"Changed to Available","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/status","at":"2026-12-28T16:35:06.146Z"}
 {"id":"w06-14-live-status-durations","person":"ravi","note":"\"For how long\" opened: the lengths to choose from","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97/branches/01a2bd7f-2064-7df2-b330-74b0c720c84b/status","at":"2026-12-28T16:35:09.059Z"}
@@ -224,8 +224,8 @@
 {"id":"w09-11-suspended-shop-page","person":"guest","note":"The suspended shop's page for a customer","url":"/en/b/city-bike-rentals-60888ee2-01a2bf93-eb88-7063-ab03-f4578a30d30c","at":"2026-12-29T02:20:54.026Z"}
 {"id":"w09-20-locked-sign-in","person":"troll","note":"A locked person asks for a code","url":"/en/signin","at":"2026-12-29T02:20:56.799Z"}
 {"id":"w09-21-locked-refused","person":"troll","note":"A locked person gives the right code","url":"/en/signin","at":"2026-12-29T02:20:59.546Z"}
-{"id":"w09-30-owner-report","person":"ravi","note":"The owner's overview with a customer's report to answer","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:43:46.936Z"}
-{"id":"w09-31-owner-answered","person":"ravi","note":"\"It is right\" pressed","url":"/provider/b/01a2bd7c-09d2-7842-88f6-72c8ebdcef97","at":"2026-12-28T16:43:52.328Z"}
+{"id":"w09-30-owner-report","person":"ravi","note":"The owner's overview with a customer's report to answer","url":"/provider/b/01a2c82f-b08a-7b59-906d-b0729ec20135","at":"2026-12-30T18:35:05.400Z"}
+{"id":"w09-31-owner-answered","person":"ravi","note":"\"It is right\" pressed","url":"/provider/b/01a2c82f-b08a-7b59-906d-b0729ec20135","at":"2026-12-30T18:35:09.422Z"}
 {"id":"w09-40-reports-after-answer","person":"arjun","note":"Reports after the shop answered","url":"/admin/reports","at":"2026-12-29T15:08:26.835Z"}
 {"id":"w09-41-lift-form","person":"arjun","note":"Lift the suspension: what it asks","url":"/admin/businesses/01a2c64d-5752-7d8b-8297-378dcf745cd4","at":"2026-12-30T09:48:14.883Z"}
 {"id":"w09-42-reports-closed","person":"arjun","note":"Closed reports: how each ended","url":"/admin/reports","at":"2026-12-29T15:08:38.104Z"}

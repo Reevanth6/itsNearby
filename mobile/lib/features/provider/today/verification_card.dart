@@ -26,7 +26,7 @@ class VerificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final (line, action) = _contentOf(strings);
+    final (line, actions) = _contentOf(strings);
 
     return Card(
       child: Padding(
@@ -47,7 +47,7 @@ class VerificationCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(strings.mpClaimApprovedUnpublished),
             ],
-            if (action case (final label, final onPressed)) ...[
+            for (final (label, onPressed) in actions) ...[
               const SizedBox(height: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -64,33 +64,44 @@ class VerificationCard extends StatelessWidget {
   void _openOnWeb(BuildContext context) =>
       openInBrowser(context, ProviderWebPages.business(businessId));
 
-  (String, (String, void Function(BuildContext))?) _contentOf(AppLocalizations strings) =>
+  /// What the card says, and its buttons.
+  (String, List<(String, void Function(BuildContext))>) _contentOf(AppLocalizations strings) =>
       switch (verification) {
         NotSubmitted() => (
           strings.mpTodayVerificationUnverified,
-          (strings.mpTodayFinishOnWeb, _openOnWeb),
+          [(strings.mpTodayFinishOnWeb, _openOnWeb)],
         ),
-        BeingChecked(claimId: final claimId?) => (
+        BeingChecked(claimId: final claimId?, :final hasMessage) => (
           strings.mpTodayVerificationPending,
-          (strings.mpTodaySeeDetails, (context) => openClaim(context, claimId)),
+          [
+            (
+              hasMessage ? strings.mpClaimTeamMessage : strings.mpTodaySeeDetails,
+              (context) => openClaim(context, claimId),
+            ),
+          ],
         ),
-        BeingChecked(claimId: null) => (strings.mpTodayVerificationPending, null),
+        BeingChecked(claimId: null) => (strings.mpTodayVerificationPending, const []),
         NeedsInformation(:final claimId) => (
           strings.mpTodayVerificationNeedsInfo,
-          (strings.mpTodayReply, (context) => openClaim(context, claimId)),
+          [(strings.mpTodayReply, (context) => openClaim(context, claimId))],
         ),
         NotApproved(claimId: final claimId?) => (
           strings.mpTodayVerificationRejectedShort,
-          (strings.mpTodaySeeDetails, (context) => openClaim(context, claimId)),
+          [(strings.mpTodaySeeDetails, (context) => openClaim(context, claimId))],
         ),
         // Someone else's claim was turned down: there is nothing of the caller's to open.
-        NotApproved(claimId: null) => (strings.mpTodayVerificationRejectedShort, null),
-        Verified() => (
+        NotApproved(claimId: null) => (strings.mpTodayVerificationRejectedShort, const []),
+        Verified(:final messageClaimId) => (
           strings.mpTodayVerificationVerified,
-          isNotFindable ? (strings.mpCommonOpenOnWeb, _openOnWeb) : null,
+          [
+            // Right under the line it belongs to, that customers can't find the business.
+            if (isNotFindable) (strings.mpCommonOpenOnWeb, _openOnWeb),
+            if (messageClaimId != null)
+              (strings.mpClaimTeamMessage, (context) => openClaim(context, messageClaimId)),
+          ],
         ),
-        Revoked() => (strings.mpTodayVerificationRevoked, null),
-        Suspended() => (strings.mpTodaySuspended, null),
-        OtherVerification(:final status) => (status, null),
+        Revoked() => (strings.mpTodayVerificationRevoked, const []),
+        Suspended() => (strings.mpTodaySuspended, const []),
+        OtherVerification(:final status) => (status, const []),
       };
 }
