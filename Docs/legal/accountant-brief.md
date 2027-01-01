@@ -1434,8 +1434,8 @@ credit. Paid before the entity exists, it is a founder's pre-entity cost (sectio
     itself after 5 months. Does that name sit with the tax treatment you advise in question 2?
 43. On a 3-month plan each paid month under 10 customer contacts adds a free month at the end of the term, so the
     plan can run to 6 months. No plan runs past 365 days from its start, and a 12-month plan is never made longer. Do
-    you agree with deferring that month's income on a 3-month plan (section 9.4)? With the cap, is any plan income still touched by the
-    company-deposit rule?
+    you agree with deferring that month's income on a 3-month plan (section 9.4)? With the cap, is any plan income
+    still touched by the company-deposit rule?
 44. Prices include GST. On the day of registration, may a plan or top-up paid for earlier run on with no tax, and
     must any notice or document go to a customer whose price does not change?
 45. The company's first financial year may run to 31 March 2028 (`entity-decision.md`, section 3.5). Which dates
