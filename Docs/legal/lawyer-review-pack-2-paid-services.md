@@ -1,4 +1,4 @@
-# Lawyer review pack 2: paid services (items L-22 to L-67)
+# Lawyer review pack 2: paid services (items L-22 to L-68)
 
 > **Status:** DRAFT prepared by the product team with AI assistance, for review by a qualified Indian lawyer. It is
 > **not legal advice**. Nothing in it is decided until a lawyer has answered and the owner has recorded a decision.
@@ -10,6 +10,8 @@
 them.
 **Reviewed:** strictly, on 2027-01-01, by a second reader acting as a senior lawyer. The findings, the changes made and
 what is still unverified are in the last section, "Review (strict, 2027-01-01)". Item L-67 was added by that review.
+**Changed after the review, on 2027-01-02:** item L-68 (coupon codes) is new; L-30, L-31, L-58 and L-60 have questions
+marked "Added 2027-01-02". No second reader has checked these, and no new law was read for them.
 
 **How to use it.** Each item has: the question; what we plan; the options; our proposed answer; the law and its
 status; the source in our papers; and an urgency. Please answer each with **Approve**, **Change** (say how) or **Not
@@ -548,6 +550,13 @@ Stream (promoted listings); the description to the gateway, First sale.**
   bank account (Terms 8.13) must still reach the payer within 15 days of falling due, under both deposit laws.
   (3) Should unspent balances sit in a separate bank account, so that they are never spent on running costs? No law
   we found requires it; we propose it. (4) The balance cap of [₹10,000] is our proposal; no draft has it yet.
+- **Added 2027-01-02 (DEC-129).** (5) A "12-month" plan is now exactly **365 days**, so that a year with a 29 February
+  does not pass the limit. Is that enough, and may we still call it "12 months" if "365 days" stands beside it? (6) May a
+  business pay for its next 12-month plan **before** the current one ends? The money would be held for more than 365 days
+  from payment. Until you answer, a 12-month plan can be bought only once the current plan has ended. The next 3-month plan
+  can be bought in the last 14 days; that money is used up well within 365 days. (7) When we lose a business days on a
+  12-month plan (our fault, or a suspension by mistake), we cannot add them without passing 365 days. We plan to pay back
+  the price of those days. Terms 16.6 still adds the days, and 9.13(d) lets the business choose that: please approve the change.
 - **Law and status:**
   - Closed system instruments: see L-25. **[Confirmed]**. The Directions do not say whether a refund to source is
     "cash withdrawal". Minimum validity and expiry rules (para 13) bind only regulated issuers. **[Confirmed]**.
@@ -615,7 +624,8 @@ Stream (promoted listings); the description to the gateway, First sale.**
   customer counted once" wherever "10 customer contacts" is shown to a buyer? (1A) To count distinct customers we
   must tell one customer's taps from another's. Today the record of taps holds no user id (a session number that
   changes; 90 days). What may we keep to count each customer once in a month, for how long, and on which ground,
-  so that the business still never learns who tapped (L-58, L-61)? The product has no design for this yet. (2) Terms
+  so that the business still never learns who tapped (L-58, L-61)? There is a design now: see "Added
+  2027-01-02" below. (2) Terms
   11.7 removes the promise when the business paused promotion for more than [7] days. Is each exclusion fair, and
   must each be printed with the promise? (3) If our counting fails, who bears it (11.8 favours the business)? (4)
   Answered by the owner's cap: no plan runs past 365 days from its start, so added months no longer reach the
@@ -633,6 +643,21 @@ Stream (promoted listings); the description to the gateway, First sale.**
   then held for up to 3 months before the term starts and is used up as late as 15 months after payment, past 365
   days (L-30). May we do that, for example by taking the payment only when the free months end? Until you answer,
   Terms 9.3 keeps the paid term starting on the day of payment, with this in brackets; it is not decided.
+- **Added 2027-01-02: how customers are counted** (answers the gap in (1A); `Docs/design/ST-411-counting-customers.md`,
+  DEC-130). When a signed-in customer taps Call or Directions of a business with a paid plan, we also keep a **coded
+  mark**, made with a secret key from the customer's account, the business and the plan month. It holds no name, number,
+  time or button, and the business never sees it. The same customer gives the same mark in that month, so we can count
+  each once. A month that closes under 10 has its marks deleted at once. A month of 10 or more keeps them 60 days, so that
+  the business can question the count; then only the number is left. At the longest a mark lives about 3 months. While it
+  exists, someone of ours with both the database and the key could check whether a known account left one, so we treat it as
+  personal data.
+  (10) On which ground may we keep the mark: the customer's consent to the service, as stated in the notice, or a yes of
+  its own? (11) May a customer refuse it and still see the phone number? (12) Is the notice line proposed in L-58 enough?
+  (13) Are 60 days a fair time to question a count, if after that the number cannot be checked again? (14) The business
+  sees "fewer than 10", not the exact number, until it reaches 10, and then a number as of the day before. This protects
+  customers; is it fair to a business whose voucher depends on the count? (15) One plan covers all branches of a business,
+  and their customers count together. Terms 11.3 says "for a listing": please approve the change. (16) If a plan ends
+  early, the unfinished month earns nothing (proposed). Is that fair where we ended it?
 - **Law and status:** 2022 Guidelines, clause 4 (an advertisement must be truthful and must not exaggerate), clause
   11 (a disclaimer must not "correct a misleading claim" and must be in the same language and font), clause 12
   (claims "capable of substantiation"; no misleading "by implication, or by omission, or by ambiguity, or by
@@ -762,6 +787,43 @@ Stream (promoted listings); the description to the gateway, First sale.**
 - **Law and status:** section 2(47) and 2(28) (L-29); rule 4(11)(c) (L-22) **[Confirmed]**. A principal's liability
   for an agent's misrepresentation within his authority (Indian Contract Act, section 238): **[To confirm]**.
 - **Source in our papers:** `monetization.md` §2, §5, §11; DEC-114; Terms 3, 4.4, 23.2; INV-01, INV-02.
+
+**L-68. Coupon codes for businesses. Urgency: First sale. (Added 2027-01-02.)**
+- **Question:** may we give businesses single-use codes for a free trial or a lower price, and what must the Terms and the
+  code itself say? The draft Terms and Refund Policy say nothing about codes.
+- **What we plan** (DEC-129; `Docs/delivery/stories/monetization-stage-b.md` §9). Our staff make codes and hand them out in
+  person, at events or through partners. Each code works once, for one business, on our website. Two kinds: a **free trial**
+  of the Growth plan, 90 days at most, with no payment details, which ends by itself; and a **discount** on one purchase, 50 %
+  at most. A business sees what a code gives, its last day and its terms before it says yes. A code has no cash value, is
+  never sold by us, and changes neither the order of results nor any check. Two of our staff approve each campaign.
+- **A coupon is not a voucher.** A voucher is earned under the results promise (L-31). The two cannot be used on the same
+  purchase: both totals are shown, the lower one is chosen, and the business may change it.
+- **Sub-questions:**
+  1. **Different prices.** Terms 13.10 says that every business in a group pays the same price. With a code, two equal shops
+     pay different prices. Is a code handed to some businesses, and not offered to all, "discrimination between consumers of
+     the same class"? Must there be a stated rule for who gets one?
+  2. **Prior price.** A business that uses a code sees the list price and the lower price side by side. Is that a "price
+     reduction" under the new rule? If so, does a sale with a code lower "the lowest price" of the last 30 days for every
+     later offer?
+  3. **Refunds.** A first purchase made with a code and cancelled within 7 days gives back what was paid, not the list price.
+     The code is not given back, unless the reason was ours. Is that fair if it is said before payment?
+  4. **Vouchers set aside.** A business that chooses the code keeps its vouchers, but their 60 days run on, and so they may
+     lapse. Terms 11.13(e) says that vouchers are taken off by themselves. Is a clear line at the order summary enough?
+  5. **Free months once.** A business gets free months once: the opening offer or a trial code. A trial earns nothing under the
+     results promise, and the first purchase after it still has the 7 days. Anything to add to L-32?
+  6. **Ending a campaign.** May we stop a campaign or cancel unused codes at any time, if the code's terms say so? Is a printed
+     code an offer that binds us until its last day?
+  7. **Partners and agents.** If someone else hands out the codes, or sells them on, who answers for what was said (L-39)?
+- **Our proposed answer:** allow both kinds, with a short new section in the Terms (what a code gives, once per business and
+  campaign, its last day, no cash value, no combining with vouchers, what a refund gives back, how we may end a campaign);
+  change 13.10 to "the same list price; an offer or a code may lower it, by conditions we publish"; and print the last day
+  and the main conditions on everything that carries a code.
+- **Law and status:** no law was read for this item. It rests on passages read for others: rules 4(11)(b) and 4(13) (L-34);
+  section 2(46) on unfair terms (L-33); 2022 Guidelines, clause 7 on "free" and the Dark Patterns Annexure (L-32). Whether
+  the printed code is an offer under the Indian Contract Act: **[To confirm]**.
+- **For the accountant as well:** the tax on a discount and on a free trial (`accountant-brief.md`, question 47).
+- **Source in our papers:** DEC-129; `business-facts.md` §5 ("Coupon codes"); `ReqSec/04` §19 (V2-CPN-01 to 10); Terms 11.13,
+  12, 13.10, 13.11; Refund Policy 5.
 
 ---
 
@@ -1259,6 +1321,13 @@ tap record; Stream for each other row.**
   before commencement, a notice "as soon as it is reasonably practicable" **[Confirmed]**. Until May 2027 the notice
   is judged by the 2011 Rules and by consumer law: a notice that leaves out a record we keep risks being a
   misleading statement **[To confirm]**.
+- **Added 2027-01-02: the mark for counting customers (L-31).** Row 2 above speaks of one record for charging and for the
+  promise. The promise now has its own, with no link to the record of taps, and it comes with the Growth plan, before
+  charging per contact. The notice says today that taps are kept "not with your account", which would no longer be the whole
+  truth. Proposed addition, before the first sale: "For a business with a paid plan we also keep a coded mark, so that you
+  are counted once a month. The business can't read it back to you. We delete it when the month closes, or about 3 months
+  later at the latest." May the file a person downloads about themselves leave these marks out, and say why: they cannot be
+  read back to a shop or a time?
 - **Source in our papers:** `business-facts.md` §4; draft Privacy Notice §3; Consent texts C-12 and its note (1);
   Terms 5.7 and note (5); ST-063; pack 1 L-06.
 
@@ -1294,6 +1363,7 @@ record, Pilot.**
 | Record | Proposed period | Why |
 |---|---|---|
 | Tap on Call or Directions, with the customer's account reference | [12] months, then totals only; the reference is cut from the customer's identity when the account is deleted | Dispute window (60 days) plus time to find fraud. Is 12 months too long before billing exists? For the pilot we propose [90] days |
+| The mark for counting customers for the results promise (added 2027-01-02) | Deleted when the month closes under 10; otherwise 60 days later. The number is kept with the payment records | L-31. The row above is about the record of taps, which today holds no account |
 | Charge, statement, receipt, refund, invoice | 8 years | Accounts and tax law |
 | Verified Plus papers (images) | Deleted within [30] days of the decision; the result, date and paper type kept while the badge shows and [3] years after | L-48 |
 | Get quotes request and the yes to share | [12] months after the request | To act on misuse |
@@ -1477,6 +1547,8 @@ grievance period; Stream for the rest.**
 | | Paid Services Terms, Refund Policy and Ad Policy approved; acceptance record; Kannada key-facts sheet | L-27, L-28, L-33 to L-38 |
 | | Results promise wording: customer contacts; on a 3-month plan one free month at the end, no free month earning another; on a 12-month plan the voucher, its limit of 3, its 60 days and "no cash", shown before purchase | L-31 |
 | | Opening offer wording | L-32 |
+| | Before any coupon code is handed out: a section on codes in the Terms, and Terms 13.10 changed | L-68 |
+| | The mark for counting customers: its ground, and its line in the Privacy Notice | L-31, L-58 |
 | | Verified Plus open to any business: what the badge says, papers, licence, retention; the fee of about ₹299 outside the plan, and the badge's 12 months | L-47, L-48 |
 | | Never-promoted categories switched off in the product; professions and health excluded from the plan | L-41, L-43, L-44 |
 | | Gateway application describing what is sold; receipts | L-30, L-38 |
@@ -1515,6 +1587,9 @@ grievance period; Stream for the rest.**
 8. L-28: whether to treat every buyer as a consumer.
 9. L-27: acceptance, language and stamp duty.
 10. L-31: the results promise as decided, with its cap of 365 days and the voucher on a 12-month plan.
+    - Added 2027-01-02: L-31 (10) to (16) with L-58: the coded mark for counting customers. **We build nothing of it until you
+      answer.**
+    - Added 2027-01-02: L-68: coupon codes. L-30 (5) to (7): the 365 days, buying early, and days we lose.
 11. L-47, L-48: the Verified Plus badge now that any business may ask for the check; papers and retention.
 12. L-41, L-43, L-44: the never-promoted table; health; accountants.
 13. L-33, L-35, L-36: refunds, ending, liability.
