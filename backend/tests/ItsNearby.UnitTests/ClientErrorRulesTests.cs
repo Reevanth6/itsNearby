@@ -192,6 +192,19 @@ public sealed class ClientErrorRulesTests
     }
 
     [Fact]
+    public void One_sender_can_t_use_up_a_faults_lines()
+    {
+        // Design §9.4: five forged crashes would otherwise hide the real one.
+        var quota = Quota(new SettableClock());
+
+        Assert.Equal([true, true, false], Enumerable.Range(0, 3).Select(_ => quota.TryTake(Fault("crash"))));
+        Assert.Equal([true, true, false],
+            Enumerable.Range(0, 3).Select(_ => quota.TryTake(Fault("crash", address: "two"))));
+        Assert.True(quota.TryTake(Fault("crash", address: "three")));
+        Assert.False(quota.TryTake(Fault("crash", address: "four"))); // the fault has had its five
+    }
+
+    [Fact]
     public void Many_senders_making_faults_up_can_t_hide_one_on_a_page_nobody_reported()
     {
         // Security review S-1: the room is used up by reports that differ only in what a sender can invent.
@@ -249,6 +262,7 @@ public sealed class ClientErrorRulesTests
     [InlineData(nameof(ClientErrorOptions.PerAddressPerHour), 0)]
     [InlineData(nameof(ClientErrorOptions.TotalPerMinute), 0)]
     [InlineData(nameof(ClientErrorOptions.LinesPerErrorPerHour), 0)]
+    [InlineData(nameof(ClientErrorOptions.LinesPerErrorPerAddressPerHour), 0)]
     [InlineData(nameof(ClientErrorOptions.DistinctPerHour), 0)]
     [InlineData(nameof(ClientErrorOptions.DistinctPerAddressPerHour), 0)]
     [InlineData(nameof(ClientErrorOptions.ReservedPerHour), 0)]

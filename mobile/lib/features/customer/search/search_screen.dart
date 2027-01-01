@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/faults/fault_words.dart';
 import '../../../core/look/brand_bar.dart';
 import '../../../core/look/header_panel.dart';
 import '../../../core/search/search_suggestions.dart';
@@ -25,6 +26,7 @@ class SearchScreen extends ConsumerStatefulWidget {
   /// (SRCH-06.1, ST-036 design §13). [arguments] is the text to start with, if any.
   @pragma('vm:entry-point')
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.search),
     builder: (_) => SearchScreen(initialText: arguments is String ? arguments : ''),
   );
 

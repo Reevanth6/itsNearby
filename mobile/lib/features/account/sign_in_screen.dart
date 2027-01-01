@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
+import '../../core/faults/fault_words.dart';
 import '../../core/notice_text.dart';
 import '../../core/session.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -18,8 +19,12 @@ Future<bool> ensureSignedIn(BuildContext context, WidgetRef ref) async {
   final session = ref.read(sessionProvider);
   if (session is SignedInSession) return true;
   final isConsentsOnly = session is ConsentsMissingSession;
-  final isSignedIn = await Navigator.of(context)
-      .push<bool>(MaterialPageRoute(builder: (_) => SignInScreen(isConsentsOnly: isConsentsOnly)));
+  final isSignedIn = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      settings: const RouteSettings(name: AppScreens.signIn),
+      builder: (_) => SignInScreen(isConsentsOnly: isConsentsOnly),
+    ),
+  );
   return isSignedIn == true;
 }
 

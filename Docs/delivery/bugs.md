@@ -12,7 +12,7 @@ Last updated: 2027-01-01
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 6 | 0 | 49 |
+| S3 minor | 5 | 1 | 49 |
 | S4 cosmetic | 1 | 0 | 28 |
 
 ## Lifecycle
@@ -42,7 +42,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
-| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | | | |
+| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | `fix/bug-094-lock-brush` (migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
@@ -180,7 +180,7 @@ Severity: S4        Status: NEW        Story: ST-119, ST-097
 
 ### BUG-094: "brush" finds no toothbrush, and "lock" no padlock
 
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos, and still finds what is there)
 - **Role / language / location:** guest / en / Indiranagar, API with the relevance seed
@@ -199,6 +199,15 @@ Severity: S3        Status: NEW        Story: ST-032
   catalog's data, checked one by one: "lock" and "padlock", "brush" for a toothbrush and for a paint brush too, so it can't name one category.
   Judged queries for them come first. A look for words inside words when nothing else is found would list "replacement" again wherever there is
   no cement. ST-060's Q6 doesn't touch this part. "bike" and "motorbike" weren't tried: the seed has none.
+- **Fix:** words in the catalog's data (migration 0090), and no change to how titles are compared. "Lock" also searches "padlock", and "brush"
+  also "toothbrush", "paintbrush" and "hairbrush"; "paint brush" and "hair brush" are phrases of their own. "Lock", "padlock" and "door lock"
+  name Locks & door hardware, and "paint brush" names Paints & painting supplies. "Lock repair", "lock opening" and "locksmith" name the
+  locksmiths: with "lock" as a name alone, "lock repair" had begun to ask for a lock to buy, and lost the key maker.
+- **Seen:** on the relevance seed, before (15b1e006) and after (ddf85c41), 98.6 % of the queries pass instead of 97.6 %, and nDCG is 0.816 instead of
+  0.803. "Lock", "godrej lock" and "padlock" give the padlock first; "brush", "colgate brush" and "oral b brush" the toothbrushes, where they
+  found nothing. "Cement" still finds no "replacement". The regression tests fail without the migration.
+- **Left:** "paint brush" (eh-092) lists the paint shop's paint and putty, as no document in the seed is a paint brush. It found nothing before, and
+  the query still counts as failing. "Bike" and "motorbike" still weren't tried.
 - **Found:** 2026-12-31, while verifying BUG-085
 
 ### BUG-093: The opened "Account" menu hangs over a phone's left edge

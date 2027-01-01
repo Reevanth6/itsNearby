@@ -421,7 +421,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Web faults by surface and kind",
+      "title": "Web and app faults by surface and kind",
       "datasource": {
         "type": "prometheus",
         "uid": "${prometheus}"

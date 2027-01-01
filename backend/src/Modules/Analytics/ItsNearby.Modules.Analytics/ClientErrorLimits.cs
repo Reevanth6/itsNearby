@@ -18,7 +18,10 @@ public sealed class ClientErrorOptions
     /// <summary>Log lines for one fault in an hour; the counter keeps counting.</summary>
     public int LinesPerErrorPerHour { get; set; } = 5;
 
-    /// <summary>Different faults logged in an hour.</summary>
+    /// <summary>Of which one address gets this many, so one sender can't use up a real fault's lines.</summary>
+    public int LinesPerErrorPerAddressPerHour { get; set; } = 2;
+
+    /// <summary>Different faults logged in an hour, for each platform.</summary>
     public int DistinctPerHour { get; set; } = 200;
 
     /// <summary>Of which one address may bring this many, so a few can't use up everyone's room (S-1).</summary>
@@ -34,8 +37,8 @@ public sealed class ClientErrorOptions
     {
         int[] values =
         [
-            PerAddressPerMinute, PerAddressPerHour, TotalPerMinute, LinesPerErrorPerHour, DistinctPerHour,
-            DistinctPerAddressPerHour, ReservedPerHour
+            PerAddressPerMinute, PerAddressPerHour, TotalPerMinute, LinesPerErrorPerHour,
+            LinesPerErrorPerAddressPerHour, DistinctPerHour, DistinctPerAddressPerHour, ReservedPerHour
         ];
         if (values.Any(value => value <= 0))
             throw new InvalidOperationException("Every Analytics:ClientErrors setting must be greater than 0.");
@@ -94,6 +97,14 @@ public sealed class ClientErrorLimiter(AnalyticsOptions options) : IDisposable
 /// <summary>A fault as the quota tells it from others: who sent it, what the lists say of it, and all of it.</summary>
 public sealed record ReportedFault(string Address, string Listed, string Whole);
 
+/// <summary>A log quota for each platform, so a flood on one can't hide the other's faults (design §9.4).</summary>
+public sealed class ClientErrorLogQuotas(AnalyticsOptions options, IClock clock)
+{
+    public ClientErrorLogQuota Web { get; } = new(options, clock);
+
+    public ClientErrorLogQuota Android { get; } = new(options, clock);
+}
+
 /// <summary>
 /// Which reports become a log line: the first few of each fault in the hour, so a flood of one can't hide another. How
 /// many different ones is bounded, for each address and in all, so the memory is too, and when that room is used up a
@@ -104,6 +115,7 @@ public sealed class ClientErrorLogQuota(AnalyticsOptions options, IClock clock)
     private readonly ClientErrorOptions _limits = options.ClientErrors;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, int> _lines = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Whole, string Address), int> _linesByAddress = [];
     private readonly Dictionary<string, int> _newByAddress = new(StringComparer.Ordinal);
     private readonly HashSet<string> _listed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _refusals = new(StringComparer.Ordinal);
@@ -118,8 +130,11 @@ public sealed class ClientErrorLogQuota(AnalyticsOptions options, IClock clock)
             StartHour();
             if (_lines.TryGetValue(fault.Whole, out var lines))
             {
-                if (lines >= _limits.LinesPerErrorPerHour) return false;
+                var own = _linesByAddress.GetValueOrDefault((fault.Whole, fault.Address));
+                if (lines >= _limits.LinesPerErrorPerHour || own >= _limits.LinesPerErrorPerAddressPerHour)
+                    return false;
                 _lines[fault.Whole] = lines + 1;
+                _linesByAddress[(fault.Whole, fault.Address)] = own + 1;
                 return true;
             }
             var brought = _newByAddress.GetValueOrDefault(fault.Address);
@@ -127,6 +142,7 @@ public sealed class ClientErrorLogQuota(AnalyticsOptions options, IClock clock)
             _newByAddress[fault.Address] = brought + 1;
             _listed.Add(fault.Listed);
             _lines[fault.Whole] = 1;
+            _linesByAddress[(fault.Whole, fault.Address)] = 1;
             return true;
         }
     }
@@ -160,6 +176,7 @@ public sealed class ClientErrorLogQuota(AnalyticsOptions options, IClock clock)
         if (hour == _hour) return;
         _hour = hour;
         _lines.Clear();
+        _linesByAddress.Clear();
         _newByAddress.Clear();
         _listed.Clear();
         _refusals.Clear();

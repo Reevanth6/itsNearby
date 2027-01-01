@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
+import '../../core/faults/fault_words.dart';
 import '../../core/look/brand_bar.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'category_list_screen.dart';
@@ -18,8 +19,10 @@ class AllCategoriesScreen extends ConsumerWidget {
   /// Pushed with `Navigator.restorablePush`, so Android can bring it back after ending the app
   /// (SRCH-06.1, ST-036 design §13).
   @pragma('vm:entry-point')
-  static Route<void> route(BuildContext context, Object? arguments) =>
-      MaterialPageRoute(builder: (_) => const AllCategoriesScreen());
+  static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.categories),
+    builder: (_) => const AllCategoriesScreen(),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

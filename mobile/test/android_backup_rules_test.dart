@@ -3,12 +3,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 // Security ST-054 S-10: Android backup and device transfer leave out the app's stores, all kept by
-// flutter_secure_storage with its default options in these two files (FlutterSecureStorageConfig).
-const _storeFiles = ['FlutterSecureStorage.xml', 'FlutterSecureKeyStorage.xml'];
+// flutter_secure_storage with its default options in these two files (FlutterSecureStorageConfig),
+// but for when a crash was last told (ExitRecords.kt; ST-088 S-7).
+const _storeFiles = ['FlutterSecureStorage.xml', 'FlutterSecureKeyStorage.xml', 'FaultMarks.xml'];
 const _rules = 'android/app/src/main/res/xml';
 
 void main() {
-  test('both backup rule files exclude both store files, in every section', () {
+  test('both backup rule files exclude every store file, in every section', () {
     final extraction = File('$_rules/data_extraction_rules.xml').readAsStringSync();
     final fullBackup = File('$_rules/backup_rules.xml').readAsStringSync();
     for (final file in _storeFiles) {

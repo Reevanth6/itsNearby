@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
 import '../../../core/browser.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/look/state_label.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/shop_report.dart';
@@ -144,9 +145,12 @@ class _BranchPart extends ConsumerWidget {
               leading: const Icon(Icons.schedule),
               title: Text(strings.hoursTitle),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => HoursScreen(branch: branch))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: AppScreens.hours),
+                  builder: (_) => HoursScreen(branch: branch),
+                ),
+              ),
             ),
             ListTile(
               minTileHeight: 48,
@@ -154,8 +158,12 @@ class _BranchPart extends ConsumerWidget {
               leading: const Icon(Icons.event_busy),
               title: Text(strings.hoursSpecial),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => SpecialDaysScreen(branch: branch))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: AppScreens.specialDays),
+                  builder: (_) => SpecialDaysScreen(branch: branch),
+                ),
+              ),
             ),
           ],
         ],
