@@ -1350,6 +1350,9 @@ Remove a story's section once its items are done.
   second try may leave out. An alias with a common English word in it ("best") makes that word "known" everywhere, unless it is a filler, a
   shop word, a rental word or one of `JoiningWords`. A new word of those kinds hides every category word that sounds the same: when it does,
   `ShopSearchTests.The_words_of_categories_that_name_nothing_are_only_these` fails and shows it.
+- **"Products", "items" and "things" are known words that a second try still leaves out, unless the query names a category** (BUG-091,
+  `CatalogWords.IsGeneral`, design §3.4). A new one goes in that list only if the query means the same without it, in every category;
+  `ShopSearchTests.A_general_word_is_never_all_that_a_category_is_called` reads the catalog's terms.
 - **To try a query for the second look, take one that names no category.** One that does ("best plumber", "plumbar", which is an alias too)
   finds the category's shops at the first look, whatever its other words.
 - **A search holds its one connection through all three tries** (`CandidateFinder.LookAgainAsync`), and they share one `ReadTimeoutMs`. Don't open
