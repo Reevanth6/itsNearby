@@ -2175,3 +2175,7 @@ developer got wrong, and the check that would have caught it.
 - **A mark that a test's stand-in sets to say "this happened" is only ever raised.** Check: for each mark set inside a replaced `fetch` or
   handler, a later call that doesn't match leaves it as it was. *(architect review, BUG-073's browser test, 2027-01-01: each answer set it
   anew, so a later one without the title would have failed the test for no fault)*
+- **A test that takes "the first" row of the migrated catalog asks for everything the code will ask of it.** Check: before a migration that
+  hides or changes such a row is pushed, grep the tests for `LIMIT 1` on its table; the query names the slug, or every condition that is
+  checked first (`is_active`). *(BUG-103, 2027-01-01: hiding two categories broke two offer tests; the filtered runs passed, and the full
+  suite found it)*

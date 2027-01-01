@@ -212,14 +212,9 @@ public sealed class OfferApiTests(PostgresFixture database) : OfferApiTestBase(d
         // 08 §2, design §11: hidden or unknown, directory-only, restricted (owner Q5), then the price type and kind.
         await using var host = Host();
         var branch = await DraftBranchAsync(host);
-        var directory = await ScalarAsync<Guid>("""
-            SELECT category_id FROM taxonomy.category_profiles WHERE is_directory_only ORDER BY category_id LIMIT 1
-            """);
-        var restricted = await ScalarAsync<Guid>("""
-            SELECT category_id FROM taxonomy.category_profiles
-            WHERE is_restricted AND is_directory_only IS NOT TRUE AND category_id IS NOT NULL
-            ORDER BY category_id LIMIT 1
-            """);
+        var directory = await ShownCategoryAsync("profile.is_directory_only");
+        var restricted = await ShownCategoryAsync(
+            "profile.is_restricted AND profile.is_directory_only IS NOT TRUE");
         async Task<HttpResponseMessage> InCategory(Guid categoryId, string kind = "SERVICE", string type = "QUOTE")
         {
             var body = await FanAsync(branch.BranchId);
