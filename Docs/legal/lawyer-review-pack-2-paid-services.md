@@ -44,14 +44,15 @@ that the decision is safe.
 2. **Nothing is sold in the pilot.** The set-up service starts with the public launch, through the company and the
    gateway. No bank transfer or cash is taken for a sale (L-59).
 3. **Two defined words.** A **customer contact** is a signed-in customer's tap on Call or Directions anywhere on a
-   business's listing, from a paid spot or not. A **chargeable contact** is a customer contact made from a promoted
-   spot or the page opened from it; only these are billed, once per customer per business in 7 days. A tap on
-   WhatsApp is never charged (L-29, L-31).
+   business's listing, from a paid spot or not. For the results promise each customer counts once in a plan month
+   for a listing, however many taps. A **chargeable contact** is a customer contact made from a promoted spot or the
+   page opened from it; only these are billed, once per customer per business in 7 days. A tap on WhatsApp is never
+   charged (L-29, L-31).
 4. **Results promise.** It never pays money. On a 3-month plan each paid month with fewer than 10 customer contacts
    adds one free month at the end of the term, 3 at most; a free month cannot earn another. A plan never runs past
    365 days in all from its start, so a 12-month plan is never made longer: each such month gives a voucher worth
-   one month's price off the next 12-month plan, 3 at most, used within 60 days of the plan ending, with no cash
-   value (L-31).
+   one month's price, rounded up to the next rupee, off the next 12-month plan, 3 at most, used within 60 days of
+   the plan ending, with no cash value (L-31).
 5. **Prepaid balance.** The oldest money is used first. Paid balance still unused 5 months after its top-up goes
    back automatically to the original payment method. A business may also ask for its unused paid balance at any
    time, with nothing deducted. Nothing "never expires". Free credit and the plan's monthly credit (₹150 for shops,
@@ -462,10 +463,10 @@ streams 1 and 2; Stream for stream 7.**
 - **What we plan:** a **chargeable contact** is a signed-in customer's tap on Call or Directions from a promoted spot
   or the page opened from it; one charge per customer per business in 7 days; a tap on WhatsApp is never charged;
   taps by the business's own people, by staff, or found to be false are not charged (Terms 5.2 to 5.8). A tap on
-  Call or Directions anywhere on the listing is a **customer contact**; it is counted for the results promise (L-31)
-  and never billed unless it is also a chargeable contact. We bear the burden of proof (6.5). The business never
-  learns who tapped (5.9, 6.7, 19.1). The words are "contact" or "tap", never "call", "lead" or "sale" (5.6;
-  product rule INV-07).
+  Call or Directions anywhere on the listing is a **customer contact**; the results promise counts the customers
+  who made one, each once in a plan month (L-31), and it is never billed unless it is also a chargeable contact. We
+  bear the burden of proof (6.5). The business never learns who tapped (5.9, 6.7, 19.1). The words are "contact" or
+  "tap", never "call", "lead" or "sale" (5.6; product rule INV-07).
 - **Options:** for disputes: (a) our records are final; (b) we must show the tap passed every test, or refund.
 - **Our proposed answer:** (b), as drafted. Keep 6.10 (the 60 days do not cut off legal rights). Keep the tap record
   for the dispute window plus the limitation period in a form that does not name the customer to the business (L-60).
@@ -578,21 +579,25 @@ Stream (promoted listings); the description to the gateway, First sale.**
 **L-31. The results promise. Urgency: First sale.**
 - **Question:** how do we word the results promise so that it is clear, provable, not a guarantee of sales, and not a
   misleading advertisement?
-- **What the owner decided (2027-01-01):** every customer contact counts: a signed-in customer's tap on Call or
-  Directions anywhere on the listing, from the normal listing as well as from a promoted spot. Each paid month with
-  fewer than 10 adds **one free month at the end of the term**. A free month cannot earn another, whether it comes
-  from the promise or from the opening offer.
+- **What the owner decided (2027-01-01):** a customer contact counts wherever it is made: a signed-in customer's tap
+  on Call or Directions anywhere on the listing, from the normal listing as well as from a promoted spot. Each
+  customer counts once in a plan month for a listing, however many taps (DEC-121; this replaces "every tap counts"
+  of DEC-119). Charging is separate and unchanged: once per customer per business in 7 days (L-29). Each paid month
+  with fewer than 10 adds **one free month at the end of the term**. A free month cannot earn another, whether it
+  comes from the promise or from the opening offer.
 - **The cap (decided 2027-01-01, DEC-120 as amended by DEC-121):** a plan never runs past 365 days in all from its
   start, and the promise never pays money. A 3-month plan earns at most 3 free months and runs 6 months at most. A
   12-month plan is never made longer: each of its paid months under 10 gives a voucher worth one month's price (the
-  plan's price divided by 12: about ₹417 for shops, ₹833 for services) off the next 12-month Growth plan. At most 3
-  vouchers for one plan, so at most ₹1,250 or ₹2,500. A voucher must be used within 60 days of the plan ending or it
-  lapses. It has no cash value, cannot be passed on and cannot be used as prepaid balance (Terms 11.13). The
+  plan's price divided by 12, rounded up to the next whole rupee: ₹417 for shops, ₹834 for services) off the next
+  12-month Growth plan. At most 3 vouchers for one plan, so at most ₹1,251 or ₹2,502. A voucher must be used within
+  60 days of the plan ending or it lapses. It has no cash value, cannot be passed on and cannot be used as prepaid
+  balance (Terms 11.13). The
   difference, the limit, the 60 days and "no cash" are shown before purchase, where the plans are compared and in
   the order summary (Consent text C-2). We never say "free months" of the 12-month plan. The voucher is an offer we
   may withdraw: withdrawal changes only plans bought after it, a plan bought while the offer ran keeps it to its
   end, and vouchers already earned stay usable until their own expiry (Terms 11.13(i)).
-- **The two words (decided):** "**customer contact**" is any such tap on the listing, and is what the promise counts;
+- **The two words (decided):** "**customer contact**" is any such tap on the listing; the promise counts the
+  customers who made one, each once in a plan month;
   "**chargeable contact**" is a customer contact from a promoted spot, and is what is billed (L-29). An earlier draft
   of this item proposed "listing contact" for the first and "customer contact" for the second; those names are
   dropped. Terms 5.2 and 11.3, the fact sheet and Consent texts C-2 to C-4 are being changed to the decided words.
@@ -602,13 +607,18 @@ Stream (promoted listings); the description to the gateway, First sale.**
   advertised; exclude own and false taps by the same tests as section 5; a free or added month never earns another;
   the added month is not money (11.9); it is a service credit, not a guarantee of calls, visits or sales (11.11).
   Sales staff never say "10 customers guaranteed" or "money back".
-- **Sub-questions:** (1) Counting every tap on the listing, the promise applies less often than if only taps from
+- **Sub-questions:** (1) Counting taps from the whole listing, the promise applies less often than if only taps from
   promoted spots counted. Is it still fair to call it a "results promise", or should the name be plainer
-  ("low-contact month added free")? Must a customer's repeat taps in 7 days count once here too, as they do for
-  billing, and must the promise say so? (2) Terms 11.7 removes the promise when
-  the business paused promotion for more than [7] days. Is each exclusion fair, and must each be printed with the
-  promise? (3) If our counting fails, who bears it (11.8 favours the business)? (4) Answered by the owner's cap: no
-  plan runs past 365 days from its start, so added months no longer reach the deposit rule in L-30. Please confirm.
+  ("low-contact month added free")? The promise counts each customer once in a plan month, and billing charges each
+  customer once in 7 days: is it enough to state the two rules apart, as Terms 5.2 and 11.3 do, and to say "each
+  customer counted once" wherever "10 customer contacts" is shown to a buyer? (1A) To count distinct customers we
+  must tell one customer's taps from another's. Today the record of taps holds no user id (a session number that
+  changes; 90 days). What may we keep to count each customer once in a month, for how long, and on which ground,
+  so that the business still never learns who tapped (L-58, L-61)? The product has no design for this yet. (2) Terms
+  11.7 removes the promise when the business paused promotion for more than [7] days. Is each exclusion fair, and
+  must each be printed with the promise? (3) If our counting fails, who bears it (11.8 favours the business)? (4)
+  Answered by the owner's cap: no plan runs past 365 days from its start, so added months no longer reach the
+  deposit rule in L-30. Please confirm.
   (5) On a 12-month plan the promise is paid as a voucher off the next 12-month plan. Are the 60 days, the limit of
   3 vouchers and "no cash value" fair terms if they are disclosed before purchase, or could any be struck down as
   an unfair contract term (section 2(46))? (6) Could a promise that is paid as a discount on a further purchase be
@@ -617,7 +627,11 @@ Stream (promoted listings); the description to the gateway, First sale.**
   when the plan it was used on is refunded in full? We propose that it comes back with the lapse day it had (Terms
   11.13(j)). (8) Is "withdrawn for plans bought later only" clear enough as Terms 11.13(i) words it, and must a
   business that already holds a plan be told when the offer is withdrawn? A 12-month term that holds a 29 February
-  is 366 days long; is "12 months" or "365 days" the safer limit for the deposit rule?
+  is 366 days long; is "12 months" or "365 days" the safer limit for the deposit rule? (9) The opening offer. The
+  owner would like a plan bought during the 3 free months to start when they end. On a 12-month plan the money is
+  then held for up to 3 months before the term starts and is used up as late as 15 months after payment, past 365
+  days (L-30). May we do that, for example by taking the payment only when the free months end? Until you answer,
+  Terms 9.3 keeps the paid term starting on the day of payment, with this in brackets; it is not decided.
 - **Law and status:** 2022 Guidelines, clause 4 (an advertisement must be truthful and must not exaggerate), clause
   11 (a disclaimer must not "correct a misleading claim" and must be in the same language and font), clause 12
   (claims "capable of substantiation"; no misleading "by implication, or by omission, or by ambiguity, or by
@@ -1523,8 +1537,8 @@ area); L-59 (nothing sold in the pilot);
 L-22 and L-65 (a One Person Company runs the pilot).
 
 **Still for the owner** (product questions): L-30 a cap on the balance, and whether credit about to lapse is spent
-before paid money; L-31 the name of the promise, its exclusions, the rounding of a voucher, and what becomes of the
-opening offer's free months when a 12-month plan is bought during them; L-33 a pro-rata refund for 12-month plans, if
+before paid money; L-31 the name of the promise and its exclusions (the rounding of a voucher and the counting of
+each customer once are decided; the start of a plan bought during the opening offer waits for your answer); L-33 a pro-rata refund for 12-month plans, if
 you say "no refund after day 7" cannot stand; L-47 whether the fee is paid again when the check is done again;
 L-54 whether to run network ads at all.
 

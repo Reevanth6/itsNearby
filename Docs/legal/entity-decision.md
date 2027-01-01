@@ -738,10 +738,11 @@ owner has dropped that promise.
    reverse) is the money paid by bank transfer or UPI, to an account of the business or of the person who paid,
    after a check that the account is theirs, and with the proof kept.
 5. A paid term and the 365 days. A 12-month plan starts on the payment day and its paid months end within 365
-   days. Under the results promise, each paid month with fewer than 10 customer contacts (any tap on Call or
-   Directions on the listing) adds one free month at the end of a 3-month plan, 3 at most, and a free month cannot
-   earn another. The owner decided on 2027-01-01 that no plan runs past 365 days in all from its start, and that
-   the promise never pays money. So a 12-month plan is never made longer: each such month gives a voucher worth one
+   days. Under the results promise, each paid month with fewer than 10 customer contacts (a tap on Call or
+   Directions on the listing, each customer counted once in the month) adds one free month at the end of a 3-month
+   plan, 3 at most, and a free month cannot earn another. The owner decided on 2027-01-01 that no plan runs past
+   365 days in all from its start, and that the promise never pays money. So a 12-month plan is never made longer:
+   each such month gives a voucher worth one
    month's price off the next 12-month plan, 3 at most, used within 60 days of the plan ending, with no cash value.
    No plan runs past 365 days from payment. Our view is that the advance is fully applied within the 365 days, so
    no advance is left outstanding, and that a voucher is not money received, so it is not an advance.
@@ -1543,7 +1544,8 @@ The owner's decisions of that day, and an editing pass across all the papers, cl
   who can act), and the note that a 12-month plan with free months can run past 365 days from payment. That note
   was replaced later the same day: the owner capped every plan at 365 days from its start (3.10, point 5).
 - **Words.** "Chargeable contact" is a tap from a promoted spot, which is billed. "Customer contact" is any tap
-  on Call or Directions on the listing, which the results promise counts.
+  on Call or Directions on the listing; the results promise counts the customers who made one, each once in a plan
+  month.
 - **Prices** include GST once the company is registered.
 - **Marks.** The 365-day rule and the board-meeting rule are **[Likely]**; the tax-holiday turnover limit is
   **[To confirm]**; a business loss against salary is **[Likely]**.

@@ -388,9 +388,10 @@ A month added at no charge changes neither the price nor the tax. No credit note
 
 **Row 6a: the voucher on a 12-month plan (decided 2027-01-01).** The promise never pays money, and no refund of a
 month's share exists. On a 12-month plan each paid month with fewer than 10 customer contacts gives a voucher worth
-one month's price: the plan's price divided by 12, about ₹417 for shops and ₹833 for services. At most 3 for one
-plan, so at most ₹1,250 or ₹2,500. It can be used only against the next 12-month Growth plan, within 60 days of the
-plan ending, and lapses after that. It has no cash value, cannot be passed on and cannot be used as prepaid balance.
+one month's price: the plan's price divided by 12 and rounded up to the next whole rupee, ₹417 for shops and ₹834
+for services. At most 3 for one plan, so at most ₹1,251 or ₹2,502. It can be used only against the next 12-month
+Growth plan, within 60 days of the plan ending, and lapses after that. It has no cash value, cannot be passed on and
+cannot be used as prepaid balance.
 We treat it as a discount on the next plan that is known before that supply and shown on its invoice, so tax is
 charged on the lower price and no credit note is needed. **[To confirm]** Please say whether that is right, whether
 GST's voucher rules reach it, and whether the promised discount needs a provision (question 46). The accounting is
@@ -850,7 +851,7 @@ that include GST (decided, section 2.4) and a customer in Karnataka.
 | Free balance used | No entry | Same |
 | A paid month has fewer than 10 customer contacts, so a free month is added at the end of the term | That month's revenue stays in Deferred plan revenue and is recognised in the added month (the other reading is in section 9.4) | Same; no tax entry |
 | A paid month of a 12-month shop plan has fewer than 10 customer contacts: a voucher is given | No entry, as we propose. A record in the product, tagged "voucher", with its lapse date (a provision is question 46) | Same; no tax entry |
-| A 12-month shop plan at ₹4,999 is bought again with 3 vouchers, ₹1,250 off | Dr Gateway receivable 3,749.00; Cr Deferred plan revenue 3,749.00 | Dr Gateway receivable 3,749.00; Cr Deferred plan revenue 3,177.12; Cr Output CGST 285.94; Cr Output SGST 285.94 |
+| A 12-month shop plan at ₹4,999 is bought again with 3 vouchers, ₹1,251 off | Dr Gateway receivable 3,748.00; Cr Deferred plan revenue 3,748.00 | Dr Gateway receivable 3,748.00; Cr Deferred plan revenue 3,176.27; Cr Output CGST 285.86; Cr Output SGST 285.86; Cr Rounding 0.01 |
 | A voucher lapses unused | No entry. A record in the product only | Same |
 | Verified Plus check paid for outside the Growth plan, ₹299 | Dr Gateway receivable 299.00; Cr Verified Plus fees received in advance 299.00; to income when the check is done | Dr Gateway receivable 299.00; Cr Verified Plus fees received in advance 253.39; Cr Output CGST 22.81; Cr Output SGST 22.81; Dr Rounding 0.01 |
 | Plan credit or free credit lapses | No entry. A record in the product only | Same |
@@ -1184,8 +1185,8 @@ in full and bear the ₹28.22 (section 2.3). It must in any case be paid within 
 
 ### 9.4 A free "results promise" month
 
-Every tap on Call or Directions counts, from a paid spot or not. Since 2027-01-01 no plan runs past 365 days in
-all from its start, so the two terms are treated differently.
+Each customer who taps Call or Directions counts once in a plan month, from a paid spot or not. Since 2027-01-01 no
+plan runs past 365 days in all from its start, so the two terms are treated differently.
 
 **A 3-month shop plan at ₹1,499, unregistered.** In month 2 the listing gets 7 customer contacts.
 
@@ -1202,17 +1203,18 @@ all from its start, so the two terms are treated differently.
 **A 12-month shop plan at ₹4,999, unregistered.** In month 3 the listing gets 7 customer contacts.
 
 - No month is added: the plan already runs 365 days. Nothing is refunded. The business gets a voucher worth one
-  month's price, about ₹417 (₹4,999 divided by 12 is ₹416.58; the rounding is not settled).
-- Months 5 and 9 also fall short, so it holds 3 vouchers, the most a plan can earn: ₹1,250 in all. A fourth short
+  month's price, ₹417 (₹4,999 divided by 12 is ₹416.58, rounded up to the next whole rupee).
+- Months 5 and 9 also fall short, so it holds 3 vouchers, the most a plan can earn: ₹1,251 in all. A fourth short
   month adds nothing.
 - Books for this plan, as we propose: no entry for a voucher. Income is taken month by month as before, ₹4,999 over
   the plan.
-- Within 60 days of the plan ending, the business buys the next 12-month plan. Price ₹4,999, less ₹1,250: it pays
-  ₹3,749. Dr Gateway receivable 3,749.00; Cr Deferred plan revenue 3,749.00. Income is ₹312.42 a month, and ₹3,749
-  over the plan. We treat the ₹1,250 as a discount known before the supply, so it is never income and never a cost.
-- Registered: one tax invoice for the second plan that shows ₹4,999 less a discount of ₹1,250. Of the ₹3,749 paid,
-  ₹3,177.12 is value and ₹571.88 is tax. No credit note, because the first plan's price does not change.
-  **[To confirm]**
+- Within 60 days of the plan ending, the business buys the next 12-month plan. Price ₹4,999, less ₹1,251: it pays
+  ₹3,748. Dr Gateway receivable 3,748.00; Cr Deferred plan revenue 3,748.00. Income is ₹312.33 a month (₹312.37 in
+  the last), and ₹3,748 over the plan. We treat the ₹1,251 as a discount known before the supply, so it is never
+  income and never a cost.
+- Registered: one tax invoice for the second plan that shows ₹4,999 less a discount of ₹1,251. Of the ₹3,748 paid,
+  ₹3,176.27 is value and ₹571.72 is tax (₹285.86 each of CGST and SGST), with ₹0.01 of rounding. No credit note,
+  because the first plan's price does not change. **[To confirm]**
 - If the business does not buy again within the 60 days, the vouchers lapse. No entry.
 - The other reading is that part of the first plan's price was paid for the right to the discount, and should be
   held back until the voucher is used or lapses. Please say which is right, and whether a provision is needed at a
@@ -1336,8 +1338,9 @@ credit. Paid before the entity exists, it is a founder's pre-entity cost (sectio
 35. A Verified Plus check given inside the Growth plan is part of that one supply. A business outside the plan
     pays a one-time fee of about ₹299 for it, GST included once we register; the fee is a separate service at
     18 %, recognised when the check is done (section 2.2, row 9a).
-36. The results promise counts customer contacts (every tap on Call or Directions on the listing); only
-    chargeable contacts (from a promoted spot) are billed. The two words are not mixed in any statement or receipt.
+36. The results promise counts the customers who made a customer contact (a tap on Call or Directions on the
+    listing), each once in a plan month; only chargeable contacts (from a promoted spot) are billed, once per
+    customer in 7 days. The two words are not mixed in any statement or receipt.
 
 ### 10.2 Questions for the accountant
 
@@ -1661,7 +1664,7 @@ into line. This too was AI-assisted editing, not a professional's review. No new
 | Prices after registration | GST is inside the price: the price shown is the price paid. Income falls 15.25 % on registration | 2.4, 3.3, 9.1; position 34 |
 | Entity | A one person company, formed now. No proprietorship is used, even for the pilot, which waits until the company may trade. Proprietor and LLP material is kept as comparison; the section 58(3) audit point is no longer our case | Header, 4.3, 6, 7; positions 18 to 20 |
 | Set-up service | Not sold in the pilot; from the public launch, by the company, through the gateway | 2.2, row 9 |
-| Results promise | Counts every customer contact; a paid month under 10 adds one free month at the end of the term; a free month cannot earn another. "Chargeable contact" is the billed tap | 2.3, 5.2, 9.4; positions 27, 36 |
+| Results promise | Counts customer contacts (since DEC-121: each customer once in a plan month); a paid month under 10 adds one free month at the end of the term; a free month cannot earn another. "Chargeable contact" is the billed tap | 2.3, 5.2, 9.4; positions 27, 36 |
 | Verified Plus | Any business may ask; the Growth plan includes it at no extra cost. Tax and income treatment of a possible fee added | 2.2 row 9a, 2.3; position 35; question 41 |
 | Decided later on 2027-01-01 (DEC-120) | The fee for Verified Plus outside the plan is about ₹299, one time, and the badge lasts 12 months from the check. The plan's monthly credit is ₹150 for shops and ₹300 for services. No plan runs past 365 days from its start. Amended the same day (DEC-121): the promise never pays money, and a 12-month plan earns vouchers towards the next 12-month plan in place of the refund of a month's share | 2.2 rows 6a and 9a, 2.3, 5.2, 5.3, 9.4; positions 27, 35; questions 41, 43, 46 |
 | Tax-holiday turnover limit | **[To confirm]** in both papers, in the same words | Section 7; question 40 |
@@ -1678,7 +1681,9 @@ into line. This too was AI-assisted editing, not a professional's review. No new
 - **For the accountant, added by the decisions of DEC-120 and DEC-121:** the treatment of the ₹299 fee (question
   41) and of the voucher on a 12-month plan (question 46).
 - **For the owner:** nothing from the list before; the fee, the monthly credit and the cap were decided on
-  2027-01-01 (DEC-120). Left from them: whether the fee is paid again when the check is done again after 12 months;
-  how a voucher is rounded (a twelfth of ₹4,999 is ₹416.58, and three are ₹1,249.75, not ₹1,250).
+  2027-01-01 (DEC-120). Left from them: whether the fee is paid again when the check is done again after 12 months.
+  A voucher is rounded up to the next whole rupee (decided). Not settled: the owner would like a plan bought during
+  the opening offer's free months to start when they end, which holds a 12-month plan's price for more than 365
+  days; the lawyer is asked first, and section 5.3 stands as written until then.
 - **Not re-checked:** no arithmetic outside the lines changed on 2027-01-01 was re-done in this pass. The new
   figures (the price table in 2.4, ₹744.56 in 9.1, the dates in 9.3) were computed and checked.

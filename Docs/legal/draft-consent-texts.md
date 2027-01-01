@@ -55,9 +55,11 @@ where to use your rights and to complain: the Privacy Notice, section 6, and the
 **R-12 Language.** English at the start. The person can ask to read a notice in [Kannada] when we have it.
 
 **R-13 Two words, one meaning each.** A **customer contact** is a signed-in customer's tap on Call or Directions
-anywhere on a business's listing, from an ad or not; the results promise counts these. A **chargeable contact** is a
-customer contact made from a promoted spot ("your ad") or the page opened from it; only these are billed, once for
-each customer and business in 7 days. A tap on WhatsApp is never charged. No text uses either word in the other sense.
+anywhere on a business's listing, from an ad or not. The results promise counts the customers who made one: each
+customer once in a plan month for a listing, however many taps. A **chargeable contact** is a customer contact made
+from a promoted spot ("your ad") or the page opened from it; only these are billed, once for each customer and
+business in 7 days. A tap on WhatsApp is never charged. No text uses either word in the other sense, and no text puts
+the two counting rules side by side without saying which is for the promise and which is for the charge.
 
 **R-14 Days are calendar days.** A period we promise counts weekends and holidays. Every refund is sent within 7 days.
 
@@ -162,7 +164,8 @@ advance: it picks 3 or 12 months itself. Nothing else is added to the order.
 > or they lapse. A voucher has no cash value: it is never refunded or paid out, cannot be passed on and cannot be used
 > as balance. This plan is not made longer. You never have to buy again. If we later stop offering vouchers, this
 > plan keeps them to its end.} A customer contact is a signed-in customer's tap on Call or Directions anywhere on
-> your listing, from an ad or not. The promise never pays money. See the [conditions].
+> your listing, from an ad or not. We count customers, not taps: each customer counts once in a month, however many
+> times that customer taps. The promise never pays money. See the [conditions].
 >
 > {If vouchers are used on this order: **Vouchers:** ₹{voucher total} taken off. Price ₹{list price}, you pay
 > ₹{price}.}
@@ -647,7 +650,8 @@ customer's tap on Call or Directions anywhere on its listing. The business choos
 
 **N-8 The results promise.** Shown in the dashboard within [3] days after each paid plan month.
 
-> From {date} to {date} you had {n} customer contacts: taps on Call or Directions anywhere on your listing. {That is
+> From {date} to {date}, {n} customers tapped Call or Directions anywhere on your listing. Each customer is counted
+> once, however many times that customer tapped. {That is
 > fewer than 10, so we have added one free month at the end of your plan. Your plan now ends on {date}. | That is 10 or
 > more, so no month is added.} [How we count]
 

@@ -200,14 +200,16 @@ plan.]**
 paid out. We ask for no payment details. Nothing is charged at the end. As nothing is paid, nothing is refunded.
 
 **6.2** **The results promise.** For each paid month of a 3-month Growth plan in which your business gets fewer than 10
-customer contacts, we add one free month at the end of your term. A customer contact here is any tap by a signed-in
-customer on Call or Directions on your listing, from a promoted spot or not. You do not have to claim it: we tell you
+customer contacts, we add one free month at the end of your term. A customer contact here is a tap by a signed-in
+customer on Call or Directions on your listing, from a promoted spot or not. We count customers, not taps: each
+customer counts once in a month, however many times that customer taps. You do not have to claim it: we tell you
 after each month. A free month cannot earn another, so there are 3 free months at most.
 
 **6.3** **The results promise on a 12-month plan.** A 12-month plan is never made longer. For each paid month with
-fewer than 10 customer contacts you get a voucher worth one month's price (the plan's price divided by 12), and at most
-3 vouchers for one plan. A voucher lowers the price of your next 12-month Growth plan, if you buy it within 60 days
-after this plan ends. After that it lapses. A voucher has no cash value: it is never refunded or paid out, cannot be
+fewer than 10 customer contacts, counted as in 6.2, you get a voucher worth one month's price (the plan's price divided
+by 12 and rounded up to the next rupee: ₹417 for shops, ₹834 for services), and at most 3 vouchers for one plan. A
+voucher lowers the price of your next 12-month Growth plan, if you buy it within 60 days after this plan ends. After
+that it lapses. A voucher has no cash value: it is never refunded or paid out, cannot be
 moved to another business and cannot be used as prepaid balance. You never have to buy again. We show all this on the
 plan page and in the order summary before you pay. When you buy that next plan, we take the vouchers off the price by
 ourselves. Vouchers are an offer we may withdraw: that changes only plans bought afterwards. A plan bought while the
