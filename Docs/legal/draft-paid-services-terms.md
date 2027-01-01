@@ -439,8 +439,9 @@ whatever is unused 5 months after its top-up is returned automatically (8.5, 8.2
 so that the refund can still go back through the gateway, which is reported to refund a payment only for about six
 months. Please confirm that a firm return counted from each top-up keeps every rupee outside "deposit", and that calling
 the balance an "advertising advance" (2.8, 8.1) is the right name. The same rule reaches a 12-month Growth plan that
-runs past 365 days because free months were added (section 11; lawyer pack 2, L-30). (3) Deposits, whatever the entity.
-Section 2(4)(l)(i) of the Banning of Unregulated Deposit Schemes Act, 2019 (read on IndianKanoon on 2026-12-31) keeps
+could run past 365 days because free months were added; the owner decided on 2027-01-01 that no plan runs past 365 days
+in all from its start (11.6; lawyer pack 2, L-30). (3) Deposits, whatever the entity. Section 2(4)(l)(i) of the
+Banning of Unregulated Deposit Schemes Act, 2019 (read on IndianKanoon on 2026-12-31) keeps
 outside "deposit" an advance "for the supply or hire of goods or provision of services" that is repayable if they are
 not provided, but its proviso deems such an amount a deposit "on the expiry of fifteen days from the date on which they
 become due for refund". So every refund must reach the payer within 15 days of falling due. The 7 days of 8.13 and 8.21
@@ -540,9 +541,9 @@ in your paid term. Months added without charge are left out of both. We send it 
 used (8.13 applies if that fails).
 
 **9.15** At the end of the term: promoted spots paid for by promotion credit stop; unused promotion credit lapses; the
-extras of the richer page are hidden, not deleted, [for [90] days]; the alerts and the demand view stop. [The Verified
-Plus badge stays until its check is due again (10.9).] Nothing is charged. Your free listing stays exactly as it is.
-Your paid balance is not touched.
+extras of the richer page are hidden, not deleted, [for [90] days]; the alerts and the demand view stop. The Verified
+Plus badge stays until its check is 12 months old (10.9), whether or not a plan is running. Nothing is charged. Your
+free listing stays exactly as it is. Your paid balance is not touched.
 
 **9.16** A month given without charge, under the opening offer or the results promise, has the same contents as a paid
 month. We ask for no payment details for it. It ends by itself.
@@ -568,20 +569,21 @@ E-Commerce Rules, 2020 bars "cancellation charges" unless we bear similar charge
 The 7 days (9.9, 9.10). Settled by the owner on 2027-01-01: the business may cancel within 7 days of paying, and the
 refund is then sent within 7 days of the request. The owner has not agreed to a pro-rata refund after day 7; point (3)
 stays open for you and the owner. (5) Advance for a 12-month plan: please confirm the 365-day rule noted under section 8
-is met when the whole price is set against one identified plan on the day of purchase, also when months are added
-without charge and the plan runs past 365 days: with the results promise a 12-month plan can run up to 24 months (11.6;
-lawyer pack 2, L-30).]**
+is met when the whole price is set against one identified plan on the day of purchase. The owner decided on 2027-01-01
+that no plan runs past 365 days in all from its start, months added without charge included, and that a month the
+limit stops is refunded as one month's share of the price (11.6); please confirm that this answers the question of free
+months past day 365 (lawyer pack 2, L-30).]**
 
-**[Owner: missing or open. (a) The monthly promotion credit in rupees for each plan; the proposal says "about a third of
-the price each month". (b) When promotion credit lapses; 9.8(e) is our proposal, and lapsing at the end of each plan
-month is the stricter choice. (c) What decides shop plan or service plan, and whether one plan covers all branches. (d)
-The channel of the alert. (e) Whether the badge goes when the plan ends. 9.15 now assumes it stays until the check is
-due again, because any business may ask for the check (decision of 2027-01-01); this depends on whether a fee is charged
-outside the plan (10.2). (f) The proposal's order of work (§7, stage B) sells the Growth plan first "as a fixed bundle
-whose promoted spots take turns", before the prepaid balance and per-contact charging exist. If that happens, 9.2(a) and
-9.8 must be reworded for that stage: there would be turns in promoted spots, not credit. (g) Never advertise "₹499 a
-month" or "₹999 a month" beside the 3-month plans: 3 × ₹499 is ₹1,497 and the price is ₹1,499; 3 × ₹999 is ₹2,997 and
-the price is ₹2,999. Quote the total for the term.]**
+**[Owner: decided on 2027-01-01 (DEC-120), and drafted so: the monthly promotion credit is ₹150 for shops and ₹300 for
+services (Schedule 1), and the badge stays until its check is 12 months old, whether or not a plan is running (9.15,
+10.9). Still missing or open. (b) When promotion credit lapses; 9.8(e) is our proposal, and lapsing at the end of each
+plan month is the stricter choice. (c) What decides shop plan or service plan, and whether one plan covers all branches.
+(d) The channel of the alert. (e) Whether a business that takes the 7-day refund (9.9) after passing the check keeps the
+badge without paying the fee of 10.2. (f) The proposal's order of work (§7, stage B) sells the Growth plan first "as a
+fixed bundle whose promoted spots take turns", before the prepaid balance and per-contact charging exist. If that
+happens, 9.2(a) and 9.8 must be reworded for that stage: there would be turns in promoted spots, not credit. (g) Never
+advertise "₹499 a month" or "₹999 a month" beside the 3-month plans: 3 × ₹499 is ₹1,497 and the price is ₹1,499; 3 ×
+₹999 is ₹2,997 and the price is ₹2,999. Quote the total for the term.]**
 
 ## 10. The Verified Plus badge
 
@@ -589,8 +591,9 @@ the price is ₹2,999. Quote the total for the term.]**
 address and, where your trade needs a licence, of that licence. It says what we checked and when.
 
 **10.2** Any verified business may ask for the check, with or without a paid plan. A Growth plan includes it at no extra
-cost. [OWNER TO DECIDE: outside a plan the check is free, or costs ₹[FEE], shown before you ask.] The badge is given
-only after you pass the check. You can ask for the check before you buy a plan.
+cost. Outside a plan the check costs a one-time fee. The fee is in Schedule 1, it is the total with all taxes, and we
+show it before you ask. The badge is given only after you pass the check. You can ask for the check before you buy a
+plan.
 
 **10.3** We check these things:
 
@@ -612,8 +615,8 @@ do not pass, we tell you why, and you can try again at no charge.
 
 **10.6** When a customer taps the badge, we show what was checked and when, in these words: "Verified Plus. [BRAND NAME]
 checked this business's papers and its address[, and its [NAME OF LICENCE],] in [MONTH AND YEAR]. We have not checked
-its products, prices or quality. It is not a rating and not a guarantee." [IF A FEE IS CHARGED OUTSIDE A PLAN, ADD: "A
-business may pay us for this check."]
+its products, prices or quality. It is not a rating and not a guarantee." [IF THE LAWYER ADVISES IT, ADD: "A business
+may pay us for this check."]
 
 **10.7** The badge does not say any of these things, and you must not say that it does:
 
@@ -631,7 +634,7 @@ business may pay us for this check."]
 - (b) a paper has expired, has been cancelled or withdrawn, or is found to be false or altered;
 - (c) your business name, your address or the person who runs the business changes, until we have checked again;
 - (d) your listing is suspended, becomes unmanaged or is marked closed;
-- (e) [12] months have passed since the check, until we have checked again;
+- (e) 12 months have passed since the check, whether or not a plan is running, until we have checked again;
 - (f) you ask us to.
 
 **10.10** When we remove it, we tell you why and how to ask us to look again. You can ask within [15] days. We answer
@@ -657,9 +660,10 @@ promise to anyone about how you run your business.
 badge says what was checked; the earlier line that limited the badge to businesses on a paid plan is gone. (1) Please
 review 10.6 and 10.7 against the consumer authority's order of 28 October 2026 and the Delhi High Court's reading of
 "verified" (lawyer pack 2, L-47): the words must say what was checked, and a badge given without the licence the trade
-needs would repeat what was penalised, which is why 10.3(d) makes the licence part of the check. If a fee is charged
-outside a plan, please say whether customers must be told that the check can be paid for (the bracketed sentence in
-10.6), so that the badge does not pass for an independent trust mark under section 2(28) of the 2019 Act. (2) Our
+needs would repeat what was penalised, which is why 10.3(d) makes the licence part of the check. A business outside the
+Growth plan pays a one-time fee of about ₹299 for the check (owner, 2027-01-01). Please say whether customers must be
+told that the check can be paid for (the bracketed sentence in 10.6), so that the badge does not pass for an
+independent trust mark under section 2(28) of the 2019 Act. (2) Our
 liability to a customer who relies on the badge and is cheated by the business: is 10.15 enough, and should the customer
 Terms carry the same words? (3) Whether checking papers, for money or as part of a paid plan, makes us less of an
 "intermediary" for that listing under section 79 of the Information Technology Act, 2000 (lawyer pack L-03). (4) 10.4:
@@ -668,15 +672,16 @@ never asked for and are masked if a paper shows one. (5) Which papers are enough
 registration in particular (L-05 asks the same for licensed categories).]**
 
 **[Owner: missing facts. (a) Which papers, and which licence for which category. (b) How the address is checked, and by
-whom. (c) How long the papers are kept. (d) Whether a business outside the Growth plan pays for the check, and how much
-(10.2); and so whether the badge stays when a plan ends or is refunded (9.15 assumes it stays). (e) The extra days in
-10.14 are our proposal: without them a business whose check ends after day 7 pays for a plan whose badge it cannot
-get.]**
+whom. (c) How long the papers are kept. (d) Decided on 2027-01-01 (DEC-120): outside the Growth plan the check costs a
+one-time fee of about ₹299, a setting staff can change, and the badge lasts 12 months from the check, plan or no plan.
+Not decided: whether the fee is paid again when the check is done again after 12 months, whether it is returned when the
+business does not pass, and whether it counts towards a Growth plan bought later. (e) The extra days in 10.14 are our
+proposal: without them a business whose check ends after day 7 pays for a plan whose badge it cannot get.]**
 
 ## 11. The results promise
 
 **11.1** The promise: for each paid plan month in which your business gets fewer than 10 customer contacts, we add one
-month to the end of your term at no charge.
+month to the end of your term at no charge, up to the limit in 11.6.
 
 **11.2** A "paid plan month" is a plan month of a Growth plan term you paid for. A month given without charge is not a
 paid plan month. A month of a plan refunded under 9.9 is not one either.
@@ -692,8 +697,12 @@ count so far during the month.
 **11.5** The added month goes on the end of your term. It has the same contents as a paid month, with that month's
 promotion credit. We ask for no payment details. It ends by itself.
 
-**11.6** One paid plan month can earn one added month. An added month cannot earn another. So a 3-month plan runs 6
-months at most, and a 12-month plan 24 months at most.
+**11.6** One paid plan month can earn one added month. An added month cannot earn another. No plan runs past 365 days in
+all, counted from the day its term starts, added months included. So a 3-month plan runs 6 months at most, and a
+12-month plan is not made longer. Where this limit stops a month you have earned from being added, we refund one month's
+share of the price instead: the price you paid, divided by the number of paid months in your term. We send it within 7
+days of showing you the count (11.4), to the payment method you used (8.13 applies if that fails). You do not need to
+ask.
 
 **11.7** [A paid plan month does not earn an added month if, in that month:
 
@@ -704,7 +713,8 @@ months at most, and a 12-month plan 24 months at most.
 **11.8** A month in which we switched a service off, or in which a fault on our side stopped your listing or your
 promoted spots from showing, is not left out. The promise still applies to it.
 
-**11.9** The added month is not money. It cannot be refunded or exchanged for cash.
+**11.9** The added month is not money. It cannot be refunded or exchanged for cash. The refund in 11.6 is made only
+where the limit stops a month from being added.
 
 **11.10** If you think the count is wrong, use section 6.
 
@@ -718,15 +728,20 @@ paid spot or not; each paid month under 10 adds one free month at the end of the
 Three points are left. (1) Repeat taps: 11.3 counts every tap, so one customer tapping twice counts twice; say if each
 customer should count once. (2) The exclusions in 11.7 are not in `business-facts.md`. The earlier exclusion for pausing
 a promotion is removed, because the count no longer depends on promotion. Each one that stays narrows the promise and
-must be printed beside it wherever it is advertised; delete 11.7 if you are not ready to do that. (3) The cost: a quiet
-listing on a 12-month plan can earn 12 free months, each with its promotion credit (11.5, 11.6).]**
+must be printed beside it wherever it is advertised; delete 11.7 if you are not ready to do that. (3) The cost, under
+the limit decided on 2027-01-01 (DEC-120; 11.6): a quiet listing on a 3-month plan can earn 3 free months, each with its
+promotion credit, and a quiet listing on a 12-month plan gets a twelfth of its price back for each quiet month, up to
+the whole price, after using the plan. (4) "One month's share" is read in 11.6 as the price divided by the paid months
+of the term, and a 12-month term that holds a 29 February is 366 days long; say if either should be read differently.]**
 
 **[Lawyer: (1) Every place that advertises the promise must carry its conditions, or a link one tap away; a disclaimer
 may not "correct a misleading claim" (Misleading Advertisements Guidelines, 2022, as summarised). (2) Please confirm the
 promise is not a "guarantee" of results in a sense that creates wider liability, and that 11.11 is a fair limit. (3)
 Sales staff and field agents must not describe it as "10 customers guaranteed" or as money back. (4) The seller is a
-company: a 12-month plan with added months runs past 365 days from payment. Please say whether that touches the 365-day
-rule for advances (note under section 8; lawyer pack 2, L-30), and whether 11.6 should cap a term so that it cannot.]**
+company, and a 12-month plan with added months would have run past 365 days from payment. The owner decided on
+2027-01-01 that no plan runs past 365 days in all from its start, and that a month the limit stops is refunded as one
+month's share of the price (11.6). Please confirm that this keeps every plan clear of the 365-day rule for advances
+(note under section 8; lawyer pack 2, L-30), and that a refund in place of an added month is a fair remedy.]**
 
 ## 12. The opening offer
 
@@ -1175,15 +1190,15 @@ contact costs nothing.
 | Top-up of the prepaid balance | From ₹200 | Section 8 |
 | Growth plan, shops | ₹1,499 for 3 months, or ₹4,999 for 12 months | Section 9 |
 | Growth plan, services | ₹2,999 for 3 months, or ₹9,999 for 12 months | Section 9 |
-| Promotion credit in a Growth plan | [OWNER TO FILL] a month for shops; [OWNER TO FILL] a month for services | 9.8 |
-| Verified Plus check | Included in a Growth plan at no extra cost. Outside a plan: [OWNER TO DECIDE: free, or ₹[FEE]] | Section 10 |
+| Promotion credit in a Growth plan | ₹150 a month for shops; ₹300 a month for services | 9.8 |
+| Verified Plus check | Included in a Growth plan at no extra cost. Outside a plan: a one-time fee of ₹299 | Section 10 |
 | Opening offer | 3 months of the Growth plan free and ₹300 of promotion balance (promotion credit) | Section 12 |
 
 **[Owner: missing facts. (a) Which categories are "shops", which are "services" and which are "high-value services"; the
 proposal gives interiors, movers and coaching as examples of the last. A business must be able to see its group before
-it buys. (b) The price for a business with listings in more than one group. (c) The monthly promotion credit. (d) The
-fee, if any, for the Verified Plus check outside a Growth plan. (Decided on 2027-01-01: these prices include GST once we
-are registered.)]**
+it buys. (b) The price for a business with listings in more than one group. (Decided on 2027-01-01: these prices include
+GST once we are registered; the monthly promotion credit is ₹150 for shops and ₹300 for services; the Verified Plus
+check outside a Growth plan costs a one-time fee of about ₹299, which is provisional and a setting staff can change.)]**
 
 ## Schedule 2: Get quotes (not on sale yet)
 
@@ -1346,14 +1361,17 @@ customer is searching, not a deal notification.
 1. Whether promotion credit is spent before paid money, or strictly the oldest first across both (8.11 now says the
 latter, as the owner's words and the other papers do). 2.
 Whether the results promise counts a repeat tap by the same customer (11.3 says yes, as decided), and whether 11.7
-stays. 3. The fee, if any, for the Verified Plus check outside a Growth plan, and so whether the badge stays when a plan
-ends or is refunded (9.15 and 10.2 assume it stays). 4. A pro-rata refund after day 7 of a 12-month plan: not granted
-(9.12); the lawyer is asked. 5. Every figure still in square brackets, above all the monthly promotion credit, the cap
-on the balance, and the periods in 8.15 to 8.17, 10.14 and 16.7.
+stays. 3. Decided on 2027-01-01 (DEC-120) and drafted: the fee of about ₹299 for the Verified Plus check outside a
+Growth plan; the badge lasting 12 months from the check, plan or no plan; the monthly promotion credit of ₹150 and ₹300;
+and the limit of 365 days on a plan, with a refund of one month's share where it stops an earned month. Left from these:
+whether the fee is paid again for the next check, is returned after a failed check, or counts towards a plan; whether a
+business refunded under 9.9 keeps the badge; and when the monthly credit lapses (9.8(e)). 4. A pro-rata refund after
+day 7 of a 12-month plan: not granted (9.12); the lawyer is asked. 5. Every figure still in square brackets, above all
+the cap on the balance, and the periods in 8.15 to 8.17, 10.14 and 16.7.
 
 **Left for the lawyer, and still unverified.** Whether a self-employed buyer of a service is a "consumer" (note under
-section 4). Whether a 12-month plan that grows to as much as 24 months stays outside the 365-day rule (notes under
-sections 8 and 11). Whether the fallback refund route in 8.13 is within the payment-aggregator directions. What to do
+section 4). Whether the limit of 365 days on a plan (11.6) keeps it clear of the 365-day rule (notes under sections 8
+and 11). Whether the fallback refund route in 8.13 is within the payment-aggregator directions. What to do
 with money that cannot be returned (8.15). Whether the Grievance Officer may be shown by role alone (section 21). Every
 text in the source table was read by the drafting team on 2026-12-31, mostly in reproductions; none was opened again in
 this review, and the periods of 24 hours, 7 days and 36 hours rest on the reading recorded in lawyer pack 2.

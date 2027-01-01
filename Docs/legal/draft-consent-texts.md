@@ -149,14 +149,16 @@ advance: it picks 3 or 12 months itself. Nothing else is added to the order.
 > before, so the 7-day refund does not apply. The plan runs to {end date} and is not refunded.} See the [Refund and
 > Cancellation Policy].
 >
-> **What you get:** ₹{credit} of promotion credit each month, which lapses on {date} if you do not use it and is never
-> refunded; the Verified Plus check at no extra cost (the badge is shown only after we have checked your papers, your
-> address and, if your trade needs one, its licence); a richer page; an alert when a customer taps to contact you; a
-> monthly view of local demand.
+> **What you get:** ₹{credit} of promotion credit each month, to spend on promoted spots, which lapses on {date} if you
+> do not use it and is never refunded; the Verified Plus check at no extra cost (the badge is shown only after we have
+> checked your papers, your address and, if your trade needs one, its licence, and it stays for 12 months from the
+> check); a richer page; an alert when a customer taps to contact you; a monthly view of local demand.
 >
 > **Results promise:** for each paid month with fewer than 10 customer contacts, we add one free month at the end of
 > your plan. A customer contact is a signed-in customer's tap on Call or Directions anywhere on your listing, from an
-> ad or not. A free month cannot earn another. See the [conditions].
+> ad or not. A free month cannot earn another, and a plan never runs past 365 days from its start. {Your plan can
+> run to {latest end date} at most. | Your plan is 12 months long, so no month can be added: for each such month we
+> refund one month's share of the price, ₹{share}, instead.} See the [conditions].
 >
 > You pay on the next page, by UPI or card, through {gateway name}. We do not see or keep your card or bank details.
 >
@@ -175,11 +177,14 @@ business may ask for the check, and the plan includes it; please confirm this wo
 The results promise line states the owner's decision of 2027-01-01 (Terms, 11.3). Two points from the review: (1) a
 sole proprietor who buys to earn a living may be a "consumer" under section 2(7) of the Consumer Protection Act, 2019,
 so "not refunded" after day 7 on a 12-month plan may be tested as an unfair contract term; lawyer pack 2 (L-33)
-proposes a refund for unused months, and the owner has not decided. (2) With free months added, a 12-month plan runs
-past 365 days from payment, which matters for the company-deposit rule (lawyer pack 2, L-30).]**
+proposes a refund for unused months, and the owner has not decided. (2) With free months added, a 12-month plan would
+have run past 365 days from payment, which matters for the company-deposit rule. The owner decided on 2027-01-01 that
+no plan runs past 365 days in all from its start, and that a month this limit stops is refunded as one month's share of
+the price (Terms, 11.6); please confirm that this answers the point (lawyer pack 2, L-30).]**
 
 **[Owner: the tax line keeps two forms, before and after GST registration; the price is the same in both (decided
-2027-01-01). The amount of the monthly credit and its lapse date are not decided (Terms, 9.8).]**
+2027-01-01). The monthly credit is ₹150 for shops and ₹300 for services (decided 2027-01-01, DEC-120); {credit} shows
+the one for the plan. Its lapse date is not decided (Terms, 9.8).]**
 
 ## C-3 Order summary: topping up the prepaid balance
 
@@ -273,7 +278,11 @@ business can open the page; it does not need a plan.
 > **Why:** only to check that your business, its address and its licence are what your listing says, and to decide on
 > the Verified Plus badge. The badge will say what we checked and when.
 >
-> **What it costs:** {Nothing more: the check is part of your Growth plan. | ₹{fee}, shown in full before you pay.}
+> **What it costs:** {Nothing more: the check is part of your Growth plan. | ₹{fee}, once, for this check. This is the
+> full price, with all taxes. You pay it before the check starts.}
+>
+> **How long the badge stays:** 12 months from the check, with or without a plan. After that it is removed unless we
+> check again.
 >
 > **Who sees them:** the [BRAND NAME] staff who check papers. Customers and other businesses never see them. We do not
 > share them, and we do not use them for anything else.
@@ -309,11 +318,12 @@ refusal and 3 years after an approval (DEC-099); the same periods here would be 
 on withdrawal can wait while a complaint or a suspected forgery is open. (3) Aadhaar: please confirm the wording against
 the Aadhaar Act; `business-facts.md` says Aadhaar numbers are not asked for. (4) If the address is checked by a visit,
 the person visited should be told the same things before the visit. (5) Added on review: the check now covers the
-trade's licence where one is needed (lawyer pack 2, L-47), and any business may ask for it. Whether a business outside
-the Growth plan pays a fee is not decided; the cost line has both forms. Please say whether a fee for the check makes
-the badge a paid endorsement that must be disclosed as such. (6) The badge stays after the papers' period ends only
-while the note of the check is current; please say how often the check must be repeated, above all for a licence
-that expires.]**
+trade's licence where one is needed (lawyer pack 2, L-47), and any business may ask for it. A business outside the
+Growth plan pays a one-time fee of about ₹299 for the check (owner, 2027-01-01; provisional, a setting staff can
+change); the cost line has both forms. Please say whether a fee for the check makes the badge a paid endorsement that
+must be disclosed as such. (6) The badge stays until the check is 12 months old, with or without a plan, and is then
+removed unless the check is done again (owner, 2027-01-01). Please say whether 12 months is short enough, above all for
+a licence that expires sooner.]**
 
 ## C-6 Get quotes: sharing a number with up to 3 chosen providers (not on sale yet)
 
@@ -610,8 +620,8 @@ old, and again on the day it is returned. It is a notice, not a sales message.
 **N-5 Before a Growth plan ends.** Sent [14] days and [3] days before the end. Not sent again.
 
 > Your Growth plan ends on {date}. It does not renew, and nothing will be charged. After that date the promotion credit,
-> the richer page, the alerts and the demand view stop. Your free listing stays as it is. If you want to carry on, you
-> can buy again in the dashboard.
+> the richer page, the alerts and the demand view stop. Your free listing stays as it is. {Your Verified Plus badge
+> stays until {date}, 12 months after its check.} If you want to carry on, you can buy again in the dashboard.
 
 **N-6 A price rise for chargeable contacts.** Sent at least [30] days before, and shown in the dashboard (Terms, 13.8).
 
@@ -628,8 +638,10 @@ customer's tap on Call or Directions anywhere on its listing. The business choos
 **N-8 The results promise.** Shown in the dashboard within [3] days after each paid plan month.
 
 > From {date} to {date} you had {n} customer contacts: taps on Call or Directions anywhere on your listing. {That is
-> fewer than 10, so we have added one free month at the end of your plan. Your plan now ends on {date}. | That is 10 or
-> more, so no month is added.} [How we count]
+> fewer than 10, so we have added one free month at the end of your plan. Your plan now ends on {date}. | That is
+> fewer than 10. A plan cannot run past 365 days from its start, so no month can be added. We are refunding one month's
+> share of the price instead: ₹{share}, to {payment method}, within 7 days. | That is 10 or more, so no month is
+> added.} [How we count]
 
 In a free month the dashboard shows the count and the words "This is a free month, so it does not earn another."
 
@@ -653,9 +665,10 @@ and that the Privacy Notice paragraph P-6 is enough. If N-7 goes by WhatsApp, Me
 review: N-4A, so that money coming back is never a surprise, and N-10, because credit that lapses without a warning
 invites a complaint of unfairness; N-10 must not become a sales nag, so it is sent once.]**
 
-**[Owner: N-3 and N-5 no longer say that the Verified Plus badge stops with the plan, because the badge is no longer
-tied to a plan. Please decide what happens to a badge earned through the plan when the plan ends, or is cancelled and
-refunded within 7 days. We propose that it stays until the check is next due.]**
+**[Owner: decided on 2027-01-01 (DEC-120): the badge stays until its check is 12 months old, whether or not a plan is
+still running, and N-5 now says so. N-8 has a third form for a month that the 365-day limit stops, with its refund. Not
+decided: whether a badge earned through a plan stays when that plan is cancelled and refunded within 7 days (N-3 is
+silent on it).]**
 
 ## C-12 Paragraphs to add to the Privacy Notice
 
@@ -917,11 +930,11 @@ counts as no); C-9's renewal and cancellation words; C-10's "no card asked"; N-5
   2027), and that date itself.
 - Whether "not refunded" after day 7 on a 12-month plan stands against a sole proprietor who may be a consumer
   (lawyer pack 2, L-33). **Owner:** refund of unused months, or not.
-- Whether a 12-month plan lengthened by free months, and an advance held up to 5 months, are clear of the deposit
-  rules (L-30).
+- Whether a plan that never runs past 365 days from its start (owner, 2027-01-01), and an advance held up to 5 months,
+  are clear of the deposit rules (L-30).
 - The GST line on a top-up: tax on an advance may be due on receipt (accountant's brief, 2.3).
-- **Owner:** the fee, if any, for the Verified Plus check outside the Growth plan; what happens to a badge when a plan
-  ends or is refunded; how long papers and Get-quotes requests are kept; the monthly credit and its lapse date;
+- **Owner:** whether the fee for the Verified Plus check is paid again for the next check; what happens to a badge when
+  a plan is refunded within 7 days; how long papers and Get-quotes requests are kept; the monthly credit's lapse date;
   whether free credit is spent before older paid money; the quiet hours; whether the deals area follows later
   searches; what "no ads" means for a Plus customer; the set-up service's refund rule (C-14).
 - The Paid Services Terms and the Refund Policy must say what these screens say (above all 8.21, 9.12, 11.3 and
