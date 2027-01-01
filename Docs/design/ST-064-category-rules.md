@@ -34,7 +34,7 @@ individuals (Q6, R1); PGs' registration (ST-114, waiting for the lawyer; PGs sta
 - **A new profile field, `is_closed_to_businesses`** (additive migration, its number taken at merge, inherited like the
   others). Data, not code: opening a category later is one row. `CategoryRules` gains `IsClosedToBusinesses`.
 - **Closed** (§8 Q1): every category that requires a credential, home tutors, the five individual care categories and the two
-  for document agents, and banks: 17 categories named below, and 6 kinds of doctor that inherit it.
+  for document agents, and banks: 17 categories named below, and 6 kinds of doctor that inherit it. Two more since DEC-123: lawyers and notaries (0091).
 
 | Rule | Categories |
 |---|---|

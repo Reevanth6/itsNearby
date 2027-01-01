@@ -68,8 +68,9 @@ or in the strip on the home screen. It is always marked "Ad".
 **2.6** "Customer" means a person who uses [BRAND NAME] to find a business.
 
 **2.7** "Customer contact" and "chargeable contact" have the exact meanings in section 5. In short: a customer contact
-is a signed-in customer's tap on Call or Directions anywhere on your listing, and it is what the results promise counts.
-A chargeable contact is a customer contact made from your promoted spot, and it is the only thing we bill.
+is a signed-in customer's tap on Call or Directions anywhere on your listing. The results promise counts the customers
+who made one: each customer once in a plan month (11.3). A chargeable contact is a customer contact made from your
+promoted spot, and it is the only thing we bill: once for each customer in 7 days (5.2).
 
 **2.8** "Paid balance" means money you have paid us in advance and not yet used. It is the prepaid balance of section 8.
 In law it is an advertising advance: money paid ahead for advertising we have not yet provided.
@@ -172,7 +173,9 @@ A tap that only opens your page is free. A tap on Call or Directions from your n
 is counted for the results promise (section 11) and it is never charged.
 
 **5.2** A "customer contact" is one tap that passes tests (a), (b), (e) and (f) below. A "chargeable contact" is a
-customer contact that also passes tests (c) and (d). Only a chargeable contact is billed.
+customer contact that also passes tests (c) and (d). Only a chargeable contact is billed. The two are counted by
+different rules, and neither changes the other: billing charges a customer's taps once in 7 days (test (d)); the
+results promise counts each customer once in a plan month, however many customer contacts that customer makes (11.3).
 
 - (a) **Signed in.** The person who taps is signed in to a customer account. We have checked that account's mobile
   number with a one-time code.
@@ -243,9 +246,9 @@ today; please confirm the reference). (5) Clause 5.7's period should match the t
 Notice; the notice does not yet list the record of contact taps or how long it is kept.]**
 
 **[Owner: decided on 2027-01-01. Only taps on Call and Directions are charged; a tap on WhatsApp is never charged and is
-not counted. The results promise counts every customer contact, so a repeat tap by the same customer counts again there,
-while it is charged only once in 7 days. If the promise is meant to count each customer once, 5.2 and 11.3 must say so;
-counting each customer once would give free months more often.]**
+not counted. Changed later that day (DEC-121): for the results promise each customer counts once in a plan month for a
+listing, however many taps; 5.2 and 11.3 now say so. Charging stays as it was: once for each customer and business in 7
+days. Counting each customer once gives free months and vouchers more often than counting every tap.]**
 
 ## 6. If you think a charge is wrong
 
@@ -273,7 +276,9 @@ do not tell you who the customer was.
 **6.9** If you do not agree with our decision, write to the Grievance Officer (section 21).
 
 **6.10** The [60] days are for this quick check only. They do not take away any right the law gives you to claim later.
-The same steps apply if you think the count of customer contacts for the results promise is wrong (11.10).
+The same steps apply if you think the count for the results promise is wrong (11.10). That count is of customers, each
+once in the plan month (11.3), so it can be lower than the number of taps in your contact report. We show you both
+numbers, and never who the customers were (6.7).
 
 **6.11** If we see that many invalid taps were aimed at your business, we tell you, and we tell you what we did about
 it.
@@ -439,8 +444,10 @@ whatever is unused 5 months after its top-up is returned automatically (8.5, 8.2
 so that the refund can still go back through the gateway, which is reported to refund a payment only for about six
 months. Please confirm that a firm return counted from each top-up keeps every rupee outside "deposit", and that calling
 the balance an "advertising advance" (2.8, 8.1) is the right name. The same rule reaches a 12-month Growth plan that
-runs past 365 days because free months were added (section 11; lawyer pack 2, L-30). (3) Deposits, whatever the entity.
-Section 2(4)(l)(i) of the Banning of Unregulated Deposit Schemes Act, 2019 (read on IndianKanoon on 2026-12-31) keeps
+could run past 365 days because free months were added; the owner decided on 2027-01-01 that no plan runs past 365 days
+in all from its start, and a 12-month plan earns vouchers, not added months (11.6, 11.13; lawyer pack 2, L-30). (3)
+Deposits, whatever the entity. Section 2(4)(l)(i) of the
+Banning of Unregulated Deposit Schemes Act, 2019 (read on IndianKanoon on 2026-12-31) keeps
 outside "deposit" an advance "for the supply or hire of goods or provision of services" that is repayable if they are
 not provided, but its proviso deems such an amount a deposit "on the expiry of fifteen days from the date on which they
 become due for refund". So every refund must reach the payer within 15 days of falling due. The 7 days of 8.13 and 8.21
@@ -486,7 +493,10 @@ it, 8.11, 9.8(c) and consent text C-4 change together. The figures in brackets i
   groups of at least 10 people. It never shows anything about one person.
 
 **9.3** The term is 3 months or 12 months. You choose when you buy. The term starts when the gateway confirms your
-payment.
+payment. [NOT SETTLED, THE OWNER'S PREFERENCE, FOR THE LAWYER FIRST: If you buy during the free months of the opening
+offer (section 12), the term starts on the day after those months end.] Both terms carry the results promise (section
+11), in different ways: a 3-month plan earns added months, and a 12-month plan earns vouchers towards your next
+12-month plan. The plan page and the order summary show the difference before you pay.
 
 **9.4** The price is in Schedule 1. It is one payment, made in advance. It is the total, with all taxes.
 
@@ -540,9 +550,9 @@ in your paid term. Months added without charge are left out of both. We send it 
 used (8.13 applies if that fails).
 
 **9.15** At the end of the term: promoted spots paid for by promotion credit stop; unused promotion credit lapses; the
-extras of the richer page are hidden, not deleted, [for [90] days]; the alerts and the demand view stop. [The Verified
-Plus badge stays until its check is due again (10.9).] Nothing is charged. Your free listing stays exactly as it is.
-Your paid balance is not touched.
+extras of the richer page are hidden, not deleted, [for [90] days]; the alerts and the demand view stop. The Verified
+Plus badge stays until its check is 12 months old (10.9), whether or not a plan is running. Nothing is charged. Your
+free listing stays exactly as it is. Your paid balance is not touched.
 
 **9.16** A month given without charge, under the opening offer or the results promise, has the same contents as a paid
 month. We ask for no payment details for it. It ends by itself.
@@ -568,20 +578,21 @@ E-Commerce Rules, 2020 bars "cancellation charges" unless we bear similar charge
 The 7 days (9.9, 9.10). Settled by the owner on 2027-01-01: the business may cancel within 7 days of paying, and the
 refund is then sent within 7 days of the request. The owner has not agreed to a pro-rata refund after day 7; point (3)
 stays open for you and the owner. (5) Advance for a 12-month plan: please confirm the 365-day rule noted under section 8
-is met when the whole price is set against one identified plan on the day of purchase, also when months are added
-without charge and the plan runs past 365 days: with the results promise a 12-month plan can run up to 24 months (11.6;
-lawyer pack 2, L-30).]**
+is met when the whole price is set against one identified plan on the day of purchase. The owner decided on 2027-01-01
+that no plan runs past 365 days in all from its start, months added without charge included. A 3-month plan runs 6
+months at most, and a 12-month plan is never made longer: it earns vouchers towards the next plan instead (11.6,
+11.13). Please confirm that this answers the question of free months past day 365 (lawyer pack 2, L-30).]**
 
-**[Owner: missing or open. (a) The monthly promotion credit in rupees for each plan; the proposal says "about a third of
-the price each month". (b) When promotion credit lapses; 9.8(e) is our proposal, and lapsing at the end of each plan
-month is the stricter choice. (c) What decides shop plan or service plan, and whether one plan covers all branches. (d)
-The channel of the alert. (e) Whether the badge goes when the plan ends. 9.15 now assumes it stays until the check is
-due again, because any business may ask for the check (decision of 2027-01-01); this depends on whether a fee is charged
-outside the plan (10.2). (f) The proposal's order of work (§7, stage B) sells the Growth plan first "as a fixed bundle
-whose promoted spots take turns", before the prepaid balance and per-contact charging exist. If that happens, 9.2(a) and
-9.8 must be reworded for that stage: there would be turns in promoted spots, not credit. (g) Never advertise "₹499 a
-month" or "₹999 a month" beside the 3-month plans: 3 × ₹499 is ₹1,497 and the price is ₹1,499; 3 × ₹999 is ₹2,997 and
-the price is ₹2,999. Quote the total for the term.]**
+**[Owner: decided on 2027-01-01 (DEC-120), and drafted so: the monthly promotion credit is ₹150 for shops and ₹300 for
+services (Schedule 1), and the badge stays until its check is 12 months old, whether or not a plan is running (9.15,
+10.9). Still missing or open. (b) When promotion credit lapses; 9.8(e) is our proposal, and lapsing at the end of each
+plan month is the stricter choice. (c) What decides shop plan or service plan, and whether one plan covers all branches.
+(d) The channel of the alert. (e) Whether a business that takes the 7-day refund (9.9) after passing the check keeps the
+badge without paying the fee of 10.2. (f) The proposal's order of work (§7, stage B) sells the Growth plan first "as a
+fixed bundle whose promoted spots take turns", before the prepaid balance and per-contact charging exist. If that
+happens, 9.2(a) and 9.8 must be reworded for that stage: there would be turns in promoted spots, not credit. (g) Never
+advertise "₹499 a month" or "₹999 a month" beside the 3-month plans: 3 × ₹499 is ₹1,497 and the price is ₹1,499; 3 ×
+₹999 is ₹2,997 and the price is ₹2,999. Quote the total for the term.]**
 
 ## 10. The Verified Plus badge
 
@@ -589,8 +600,9 @@ the price is ₹2,999. Quote the total for the term.]**
 address and, where your trade needs a licence, of that licence. It says what we checked and when.
 
 **10.2** Any verified business may ask for the check, with or without a paid plan. A Growth plan includes it at no extra
-cost. [OWNER TO DECIDE: outside a plan the check is free, or costs ₹[FEE], shown before you ask.] The badge is given
-only after you pass the check. You can ask for the check before you buy a plan.
+cost. Outside a plan the check costs a one-time fee. The fee is in Schedule 1, it is the total with all taxes, and we
+show it before you ask. The badge is given only after you pass the check. You can ask for the check before you buy a
+plan.
 
 **10.3** We check these things:
 
@@ -612,8 +624,8 @@ do not pass, we tell you why, and you can try again at no charge.
 
 **10.6** When a customer taps the badge, we show what was checked and when, in these words: "Verified Plus. [BRAND NAME]
 checked this business's papers and its address[, and its [NAME OF LICENCE],] in [MONTH AND YEAR]. We have not checked
-its products, prices or quality. It is not a rating and not a guarantee." [IF A FEE IS CHARGED OUTSIDE A PLAN, ADD: "A
-business may pay us for this check."]
+its products, prices or quality. It is not a rating and not a guarantee." [IF THE LAWYER ADVISES IT, ADD: "A business
+may pay us for this check."]
 
 **10.7** The badge does not say any of these things, and you must not say that it does:
 
@@ -631,7 +643,7 @@ business may pay us for this check."]
 - (b) a paper has expired, has been cancelled or withdrawn, or is found to be false or altered;
 - (c) your business name, your address or the person who runs the business changes, until we have checked again;
 - (d) your listing is suspended, becomes unmanaged or is marked closed;
-- (e) [12] months have passed since the check, until we have checked again;
+- (e) 12 months have passed since the check, whether or not a plan is running, until we have checked again;
 - (f) you ask us to.
 
 **10.10** When we remove it, we tell you why and how to ask us to look again. You can ask within [15] days. We answer
@@ -657,9 +669,10 @@ promise to anyone about how you run your business.
 badge says what was checked; the earlier line that limited the badge to businesses on a paid plan is gone. (1) Please
 review 10.6 and 10.7 against the consumer authority's order of 28 October 2026 and the Delhi High Court's reading of
 "verified" (lawyer pack 2, L-47): the words must say what was checked, and a badge given without the licence the trade
-needs would repeat what was penalised, which is why 10.3(d) makes the licence part of the check. If a fee is charged
-outside a plan, please say whether customers must be told that the check can be paid for (the bracketed sentence in
-10.6), so that the badge does not pass for an independent trust mark under section 2(28) of the 2019 Act. (2) Our
+needs would repeat what was penalised, which is why 10.3(d) makes the licence part of the check. A business outside the
+Growth plan pays a one-time fee of about ₹299 for the check (owner, 2027-01-01). Please say whether customers must be
+told that the check can be paid for (the bracketed sentence in 10.6), so that the badge does not pass for an
+independent trust mark under section 2(28) of the 2019 Act. (2) Our
 liability to a customer who relies on the badge and is cheated by the business: is 10.15 enough, and should the customer
 Terms carry the same words? (3) Whether checking papers, for money or as part of a paid plan, makes us less of an
 "intermediary" for that listing under section 79 of the Information Technology Act, 2000 (lawyer pack L-03). (4) 10.4:
@@ -668,22 +681,27 @@ never asked for and are masked if a paper shows one. (5) Which papers are enough
 registration in particular (L-05 asks the same for licensed categories).]**
 
 **[Owner: missing facts. (a) Which papers, and which licence for which category. (b) How the address is checked, and by
-whom. (c) How long the papers are kept. (d) Whether a business outside the Growth plan pays for the check, and how much
-(10.2); and so whether the badge stays when a plan ends or is refunded (9.15 assumes it stays). (e) The extra days in
-10.14 are our proposal: without them a business whose check ends after day 7 pays for a plan whose badge it cannot
-get.]**
+whom. (c) How long the papers are kept. (d) Decided on 2027-01-01 (DEC-120): outside the Growth plan the check costs a
+one-time fee of about ₹299, a setting staff can change, and the badge lasts 12 months from the check, plan or no plan.
+Not decided: whether the fee is paid again when the check is done again after 12 months, whether it is returned when the
+business does not pass, and whether it counts towards a Growth plan bought later. (e) The extra days in 10.14 are our
+proposal: without them a business whose check ends after day 7 pays for a plan whose badge it cannot get.]**
 
 ## 11. The results promise
 
-**11.1** The promise: for each paid plan month in which your business gets fewer than 10 customer contacts, we add one
-month to the end of your term at no charge.
+**11.1** The promise: for each paid plan month in which your business gets fewer than 10 customer contacts, we give you
+something at no charge. On a 3-month plan we add one month to the end of your term (11.5, 11.6). On a 12-month plan we
+give you a voucher towards your next 12-month plan (11.13). The promise never pays money.
 
 **11.2** A "paid plan month" is a plan month of a Growth plan term you paid for. A month given without charge is not a
 paid plan month. A month of a plan refunded under 9.9 is not one either.
 
-**11.3** We count every customer contact, as section 5 defines it, made in that plan month: each tap by a signed-in
-customer on Call or Directions anywhere on your listing, from a promoted spot or not, charged or not. If the count is 9
-or lower, the promise applies. If it is 10 or higher, it does not.
+**11.3** We count customers, not taps. A customer counts if he or she made at least one customer contact, as section 5
+defines it, in that plan month: a tap by a signed-in customer on Call or Directions anywhere on your listing, from a
+promoted spot or not, charged or not. Each customer counts once in a plan month for a listing, however many times that
+customer taps. "Fewer than 10 customer contacts" in this section and wherever we state the promise means fewer than 10
+such customers. If the count is 9 or lower, the promise applies. If it is 10 or higher, it does not. This is a
+different rule from the one for charging (5.2): there, one customer is charged once in 7 days.
 
 **11.4** You do not need to ask or to claim. Within [3] days after each paid plan month ends, we show the count in the
 dashboard and tell you by message whether a month was added and the new date your term ends. The dashboard shows the
@@ -692,8 +710,10 @@ count so far during the month.
 **11.5** The added month goes on the end of your term. It has the same contents as a paid month, with that month's
 promotion credit. We ask for no payment details. It ends by itself.
 
-**11.6** One paid plan month can earn one added month. An added month cannot earn another. So a 3-month plan runs 6
-months at most, and a 12-month plan 24 months at most.
+**11.6** On a 3-month plan, one paid plan month can earn one added month. An added month cannot earn another. So a
+3-month plan can earn 3 added months at most, and runs 6 months at most. No plan runs past 365 days in all, counted
+from the day its term starts. A 12-month plan already fills that year, so it is never made longer; it earns vouchers
+instead (11.13).
 
 **11.7** [A paid plan month does not earn an added month if, in that month:
 
@@ -704,7 +724,7 @@ months at most, and a 12-month plan 24 months at most.
 **11.8** A month in which we switched a service off, or in which a fault on our side stopped your listing or your
 promoted spots from showing, is not left out. The promise still applies to it.
 
-**11.9** The added month is not money. It cannot be refunded or exchanged for cash.
+**11.9** The added month is not money. It cannot be refunded or exchanged for cash. Nor can a voucher (11.13).
 
 **11.10** If you think the count is wrong, use section 6.
 
@@ -713,20 +733,72 @@ promoted spots from showing, is not left out. The promise still applies to it.
 **11.12** We may change or end this promise for plans bought later, and we say so before you buy. A term you have
 already paid for keeps the promise as it stood on the day you paid.
 
-**[Owner: decided on 2027-01-01, and drafted so. Every customer tap on Call or Directions on the listing counts, from a
+**11.13** **How vouchers work.** This is the promise on a 12-month plan.
+
+- (a) **How you earn one.** Each paid plan month of a 12-month plan with fewer than 10 customer contacts earns one
+  voucher. You do not need to ask.
+- (b) **When you see it.** After that month closes: within [3] days it is in your dashboard, with its amount and the
+  day it lapses, and we tell you by message (11.4).
+- (c) **What it is worth.** One month's price: the price of your plan in Schedule 1 on the day you bought it, divided
+  by 12 and rounded up to the next whole rupee. Schedule 1 shows the amounts.
+- (d) **The limit.** One plan can earn 3 vouchers at most. A fourth month under 10 earns nothing more.
+- (e) **How you use it.** When you buy your next 12-month Growth plan, we take your vouchers off the price by
+  ourselves, and the order summary shows the price before and after. All your vouchers are used together, on that
+  one plan. A voucher cannot be used for a 3-month plan or for any other service.
+- (f) **When it lapses.** 60 days after the day the plan that earned it ends. If you have not bought your next
+  12-month plan by then, the voucher is gone. Every voucher has this end date, and the dashboard shows it. [We
+  remind you once, [14] days before it lapses.]
+- (g) **No cash value.** A voucher is not money and not balance. It cannot be refunded, exchanged for cash, moved to
+  another business, or used as prepaid balance or as promotion credit.
+- (h) **You never have to buy again.** If you do not, the vouchers lapse and neither of us owes the other anything
+  for them.
+- (i) **If we withdraw the offer.** Vouchers are an offer we may withdraw. Withdrawing it changes only plans bought
+  after that day, and from that moment the plan page and the order summary no longer show it. A plan bought while
+  the offer ran keeps it to the end of its term. Vouchers already earned stay usable until their own lapse day.
+- (j) [If a plan bought with vouchers is refunded in full, the vouchers come back with the lapse day they had.]
+- (k) [If we have switched the Growth plan off for new purchases (section 17) on any of a voucher's 60 days, we add
+  those days to it.]
+- (l) 11.3, 11.4, 11.7, 11.8, 11.10 and 11.11 apply to a voucher as they apply to an added month.
+
+**[Owner: decided on 2027-01-01, and drafted so. A customer's tap on Call or Directions on the listing counts, from a
 paid spot or not; each paid month under 10 adds one free month at the end of the term; a free month cannot earn another.
-Three points are left. (1) Repeat taps: 11.3 counts every tap, so one customer tapping twice counts twice; say if each
-customer should count once. (2) The exclusions in 11.7 are not in `business-facts.md`. The earlier exclusion for pausing
-a promotion is removed, because the count no longer depends on promotion. Each one that stays narrows the promise and
+These points are left. (1) Repeat taps, decided later that day (DEC-121): each customer counts once in a plan month for
+a listing (11.3). This replaces "every tap counts" of DEC-119. The record of taps holds no user id today, so the product
+cannot yet count distinct customers; how to do that without learning more about a customer than it needs is for the
+design, and the lawyer is asked (lawyer pack 2, L-31). (2) The exclusions in 11.7 are not in `business-facts.md`. The
+earlier exclusion for pausing a promotion is removed, because the count no longer depends on promotion. Each one that
+stays narrows the promise and
 must be printed beside it wherever it is advertised; delete 11.7 if you are not ready to do that. (3) The cost: a quiet
-listing on a 12-month plan can earn 12 free months, each with its promotion credit (11.5, 11.6).]**
+listing on a 3-month plan can earn 3 free months, each with its promotion credit; a quiet listing on a 12-month plan
+can earn 3 vouchers, about a quarter of the price of its next plan. (4) Decided on 2027-01-01 (DEC-121), and drafted
+in 11.13: never a cash refund; on a 12-month plan a voucher of one month's price for each paid month under 10, at most
+3, used within 60 days of the plan ending, with no cash value. The refund of one month's share (DEC-120) is gone from
+every paper. (a) Rounding, decided: each voucher is rounded up to the next whole rupee, so ₹417 for shops and ₹834 for
+services, and 3 vouchers are ₹1,251 or ₹2,502 at most. Open. (b) 11.13(j) is our
+proposal. The 7-day refund is for a first purchase only (9.9), and a plan bought with vouchers is never a first
+purchase, so (j) matters only where we refund a plan in full for a reason on our side (9.13). (c) 11.13(c) takes the
+Schedule 1 price, so a voucher is not made smaller by vouchers used on that plan; say if it should be the price paid.
+(d) Also decided on 2027-01-01 and drafted in 11.13(f) and (i): the 60 days stay, and the voucher is an offer we may
+withdraw for plans bought later, by a staff switch. Our proposals, in brackets: the reminder in (f), and (k), which
+keeps a voucher from lapsing while we ourselves have stopped selling the plan it is for. (5) A business in the free
+months of the opening offer that buys a plan. Your preference (2027-01-01) is that the paid term starts when the free
+months end. It is not settled: on a 12-month plan it holds paid money for longer than 365 days before it is used up,
+which is the company-deposit point, so the lawyer must confirm it first (lawyer pack 2, L-30). Until then 9.3 keeps
+today's rule, the paid term starts on the day of payment, with your preference in brackets; under today's rule the
+free months still left are lost when the paid term starts.]**
 
 **[Lawyer: (1) Every place that advertises the promise must carry its conditions, or a link one tap away; a disclaimer
 may not "correct a misleading claim" (Misleading Advertisements Guidelines, 2022, as summarised). (2) Please confirm the
 promise is not a "guarantee" of results in a sense that creates wider liability, and that 11.11 is a fair limit. (3)
 Sales staff and field agents must not describe it as "10 customers guaranteed" or as money back. (4) The seller is a
-company: a 12-month plan with added months runs past 365 days from payment. Please say whether that touches the 365-day
-rule for advances (note under section 8; lawyer pack 2, L-30), and whether 11.6 should cap a term so that it cannot.]**
+company, and a 12-month plan with added months would have run past 365 days from payment. The owner decided on
+2027-01-01 that no plan runs past 365 days in all from its start, and that the promise never pays money: a 12-month
+plan earns vouchers towards the next 12-month plan (11.13). Please confirm that this keeps every plan clear of the
+365-day rule for advances (note under section 8; lawyer pack 2, L-30), and that a voucher with no cash value is not
+itself an advance or a deposit. (5) Are the 60 days, the limit of 3 vouchers and "no cash value" fair terms if they are
+shown on the plan page and in the order summary before purchase? Could a promise that is paid as a discount on a
+further purchase be attacked as misleading, or as pressing the business to renew (lawyer pack 2, L-31)? (6) 11.13(i):
+is "withdrawn for plans bought later only" clear enough, and is it consistent with 11.12?]**
 
 ## 12. The opening offer
 
@@ -1175,15 +1247,17 @@ contact costs nothing.
 | Top-up of the prepaid balance | From ₹200 | Section 8 |
 | Growth plan, shops | ₹1,499 for 3 months, or ₹4,999 for 12 months | Section 9 |
 | Growth plan, services | ₹2,999 for 3 months, or ₹9,999 for 12 months | Section 9 |
-| Promotion credit in a Growth plan | [OWNER TO FILL] a month for shops; [OWNER TO FILL] a month for services | 9.8 |
-| Verified Plus check | Included in a Growth plan at no extra cost. Outside a plan: [OWNER TO DECIDE: free, or ₹[FEE]] | Section 10 |
+| Results promise, 3-month plan | One month added for each paid month under 10 customer contacts; 3 at most | Section 11 |
+| Results promise, 12-month plan | For each paid month under 10 customer contacts, a voucher of ₹417 (shops) or ₹834 (services) off the next 12-month plan; 3 at most, so ₹1,251 or ₹2,502; used within 60 days of the plan ending; no cash value | 11.13 |
+| Promotion credit in a Growth plan | ₹150 a month for shops; ₹300 a month for services | 9.8 |
+| Verified Plus check | Included in a Growth plan at no extra cost. Outside a plan: a one-time fee of ₹299 | Section 10 |
 | Opening offer | 3 months of the Growth plan free and ₹300 of promotion balance (promotion credit) | Section 12 |
 
 **[Owner: missing facts. (a) Which categories are "shops", which are "services" and which are "high-value services"; the
 proposal gives interiors, movers and coaching as examples of the last. A business must be able to see its group before
-it buys. (b) The price for a business with listings in more than one group. (c) The monthly promotion credit. (d) The
-fee, if any, for the Verified Plus check outside a Growth plan. (Decided on 2027-01-01: these prices include GST once we
-are registered.)]**
+it buys. (b) The price for a business with listings in more than one group. (Decided on 2027-01-01: these prices include
+GST once we are registered; the monthly promotion credit is ₹150 for shops and ₹300 for services; the Verified Plus
+check outside a Growth plan costs a one-time fee of about ₹299, which is provisional and a setting staff can change.)]**
 
 ## Schedule 2: Get quotes (not on sale yet)
 
@@ -1345,15 +1419,20 @@ customer is searching, not a deal notification.
 
 1. Whether promotion credit is spent before paid money, or strictly the oldest first across both (8.11 now says the
 latter, as the owner's words and the other papers do). 2.
-Whether the results promise counts a repeat tap by the same customer (11.3 says yes, as decided), and whether 11.7
-stays. 3. The fee, if any, for the Verified Plus check outside a Growth plan, and so whether the badge stays when a plan
-ends or is refunded (9.15 and 10.2 assume it stays). 4. A pro-rata refund after day 7 of a 12-month plan: not granted
-(9.12); the lawyer is asked. 5. Every figure still in square brackets, above all the monthly promotion credit, the cap
-on the balance, and the periods in 8.15 to 8.17, 10.14 and 16.7.
+Decided (DEC-121): the results promise counts each customer once in a plan month (11.3). Whether 11.7
+stays. 3. Decided on 2027-01-01 (DEC-120) and drafted: the fee of about ₹299 for the Verified Plus check outside a
+Growth plan; the badge lasting 12 months from the check, plan or no plan; the monthly promotion credit of ₹150 and ₹300;
+and the limit of 365 days on a plan. Changed the same day (DEC-121): the promise never pays money, and a 12-month plan
+earns vouchers towards the next 12-month plan (11.13; its open points are in the note under section 11). Left from
+these:
+whether the fee is paid again for the next check, is returned after a failed check, or counts towards a plan; whether a
+business refunded under 9.9 keeps the badge; and when the monthly credit lapses (9.8(e)). 4. A pro-rata refund after
+day 7 of a 12-month plan: not granted (9.12); the lawyer is asked. 5. Every figure still in square brackets, above all
+the cap on the balance, and the periods in 8.15 to 8.17, 10.14 and 16.7.
 
 **Left for the lawyer, and still unverified.** Whether a self-employed buyer of a service is a "consumer" (note under
-section 4). Whether a 12-month plan that grows to as much as 24 months stays outside the 365-day rule (notes under
-sections 8 and 11). Whether the fallback refund route in 8.13 is within the payment-aggregator directions. What to do
+section 4). Whether the limit of 365 days on a plan (11.6) keeps it clear of the 365-day rule (notes under sections 8
+and 11). Whether the fallback refund route in 8.13 is within the payment-aggregator directions. What to do
 with money that cannot be returned (8.15). Whether the Grievance Officer may be shown by role alone (section 21). Every
 text in the source table was read by the drafting team on 2026-12-31, mostly in reproductions; none was opened again in
 this review, and the periods of 24 hours, 7 days and 36 hours rest on the reading recorded in lawyer pack 2.

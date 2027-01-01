@@ -18,11 +18,15 @@ public sealed record GrievanceStatus(
     string? Outcome);
 
 /// <summary><c>GET /v1/legal/policies</c> (LEG-01, LEG-04): one source for the legal pages and the apps.</summary>
-public sealed record LegalPoliciesResponse(IReadOnlyList<PolicyDto> Policies, GrievanceOfficerDto GrievanceOfficer);
+public sealed record LegalPoliciesResponse(
+    IReadOnlyList<PolicyDto> Policies, GrievanceOfficerDto GrievanceOfficer, GrievancePeriodsDto GrievancePeriods);
 
 public sealed record PolicyDto(string Type, string Version, DateOnly? EffectiveDate);
 
 public sealed record GrievanceOfficerDto(string Name, string Email);
+
+/// <summary>The periods a new ticket gets, so that no page can promise another (BUG-097, LEG-05 c).</summary>
+public sealed record GrievancePeriodsDto(int AcknowledgeWithinHours, int ResolveWithinDays);
 
 /// <summary>The grievance categories and target types the migration allows (0050).</summary>
 internal static class GrievanceValues

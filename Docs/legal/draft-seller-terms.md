@@ -25,7 +25,7 @@ You must not offer, sell, promote or show on [BRAND NAME]:
    - animals sold in ways the law prohibits;
    - anything else the law bars.
 3. **Services that need a licence you do not hold.** Such as a clinic without a registration, or a PG without the required permission. [LAWYER L-05]
-4. **Anything in a closed category.** For the pilot, 17 categories are closed to businesses (DEC-078). They cannot be listed until we open them.
+4. **Anything in a closed category.** For the pilot, 19 categories are closed to businesses (DEC-078, DEC-123). They cannot be listed until we open them.
 5. **Misleading content:** false claims, fake reviews, or any content meant to deceive customers. [LAWYER L-15]
 6. **Personal contact details in public text.** Phone numbers and email addresses are not allowed in names or descriptions (DEC-032).
 
@@ -35,7 +35,7 @@ If you break this section we may remove your listing, suspend your account, and 
 
 - Customers can report a listing ("Report wrong info"). The report is sent to our staff, who may hide the listing while they check. The customer who reports is not identified to you.
 - You can reply to reports and see the outcome. [LAWYER L-14]
-- A complaint about the platform or a listing goes to our Grievance Officer (see the Privacy Notice, section 6). We acknowledge within 24 hours and reply within 48 hours [LAWYER L-02].
+- A complaint about the platform or a listing goes to our Grievance Officer (see the Privacy Notice, section 6). We acknowledge within 24 hours, reply within 48 hours and resolve it within 7 days [LAWYER L-02, L-26].
 
 ## D. Information we show that others make
 

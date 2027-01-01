@@ -764,7 +764,7 @@ AC-ENT-02: Given premium expired, then listing still appears with identical orga
 | OPS-01.4 | Four-eyes PROVISIONAL for: support-exception transfer, revoking verified owner, bulk taxonomy deletion. |
 | OPS-01.5 | Taxonomy changes: categories never hard-deleted (deactivate/merge with redirect); IDs stable and language-independent. |
 | OPS-01.6 | Feature flags per environment with audit; kill switches for third-party search, AI, WhatsApp, SMS. |
-| OPS-01.7 | Grievance queue (05 LEG-01): grievances from the app/web form with ticket numbers, SLA timers (ack 24 h, resolve 15 days, provisional), assignment, decision with reason code, complainant notification, audit. Takedown of unlawful content uses the moderation actions in RPT-02.3. |
+| OPS-01.7 | Grievance queue (05 LEG-01): grievances from the app/web form with ticket numbers, SLA timers (ack 24 h, resolve 7 days, provisional), assignment, decision with reason code, complainant notification, audit. Takedown of unlawful content uses the moderation actions in RPT-02.3. |
 
 AC-OPS-01: Given a moderator hides a review, then audit shows actor, target, time, action and reason.
 

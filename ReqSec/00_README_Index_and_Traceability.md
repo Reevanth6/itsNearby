@@ -212,7 +212,7 @@ None of the values below is confirmed. Each one must be configurable and revisit
 | V2-OI-07 | Transfer approval timeout, re-authentication, exception evidence | 7-day approval window; step-up requires a fresh OTP within 5 min; 2-person review of exceptions | 04 §11; 03 §3.14; 01 §4.9 |
 | V2-OI-08 | V2 retention | See OD-11 | 05 §4 |
 | V2-OI-09 | Support SLAs | First response within 2 business days; decision within 15 business days | 04 §11.3 |
-| LEG-05 | Legal review items | k-anonymity k = 10; retention periods per 05 §4; grievance ack 24 h / resolve 15 days; under-18s guest-only (no parental-consent flow yet) | 05 §4.1 |
+| LEG-05 | Legal review items | k-anonymity k = 10; retention periods per 05 §4; grievance ack 24 h / resolve 7 days (BUG-097); under-18s guest-only (no parental-consent flow yet) | 05 §4.1 |
 | Legal/GST/stored value | Wallet classification | **Launch blocker:** `wallet.live_payments` stays OFF until sign-off | 04 §2, §15 |
 
 ## 8. Change log and known gaps

@@ -18,8 +18,8 @@ This pack is not legal advice. It lists the questions our product decisions depe
 
 **L-02. Grievance officer and timelines (C10). URGENT.**
 - Question: confirm the officer's name, email and postal address; confirm the statutory timelines for acknowledgement and resolution, and whether a 48-hour reply target is acceptable.
-- Product today: product owner is the officer (DEC-079). Acknowledge in 24 h, resolve in 15 days (LEG-05 c, config). A 48-hour reply target is proposed in the drafts.
-- Options: keep 24 h to acknowledge and 15 days to resolve, plus a 48 h reply target; or change any of them.
+- Product today: product owner is the officer (DEC-079). Acknowledge in 24 h, resolve in 7 days (LEG-05 c, config; 15 until 2027-01-01, see pack 2 L-26). A 48-hour reply target is proposed in the drafts.
+- Options: keep 24 h to acknowledge and 7 days to resolve, plus a 48 h reply target; or change any of them.
 - Source: LEG-01, LEG-05 (c).
 
 ## B. Seller terms and prohibited items (C8)
@@ -36,7 +36,7 @@ This pack is not legal advice. It lists the questions our product decisions depe
 
 **L-05. Licences and registrations per category (ST-064, DEC-078).**
 - Question: for each category that needs a licence or registration, which document is required, and is a check of the document enough? Examples: medical registration (NMC or state council), RERA, FSSAI, trade licence, PG registration, vehicle rental licence.
-- Product today: 17 categories closed for the pilot (DEC-078). Credential checks are planned (slice a) but the list of documents per category is not final.
+- Product today: 19 categories closed for the pilot (DEC-078, DEC-123). Credential checks are planned (slice a) but the list of documents per category is not final.
 - Source: 08 §5 (credentials), ST-064.
 
 **L-14. Reports and reporter identity (ST-071).**
@@ -159,7 +159,7 @@ These are the owner's answers to the product questions. The lawyer confirms or c
 
 | Item | Owner's answer | Effect on the drafts |
 |---|---|---|
-| **L-02** grievance timelines | Not sure it is legal. **The lawyer must confirm.** | The 48-hour reply promise is held back until the lawyer confirms it. The legal minimum (24 hours to acknowledge, 15 days to resolve) stays. |
+| **L-02** grievance timelines | Not sure it is legal. **The lawyer must confirm.** | The 48-hour reply promise is held back until the lawyer confirms it. The legal minimum (24 hours to acknowledge, 15 days to resolve) stays. **Since 2027-01-01: 7 days (pack 2 L-26, BUG-097).** |
 | **L-07** audit log period | Lawyer to decide | 3 years kept, marked for the lawyer. |
 | **L-07** search words | **30 days** raw, then aggregated | Privacy notice changed from 90 to 30 days. |
 | **L-07** account deletion | Lawyer to decide | "At once" (DEC-092) kept, marked for the lawyer. |
