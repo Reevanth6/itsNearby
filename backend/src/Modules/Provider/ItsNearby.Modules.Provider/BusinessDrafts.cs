@@ -79,12 +79,14 @@ public static class BusinessFieldRules
     /// <summary>
     /// The fields to store, or the first problem found, naming its field in <c>errors[]</c>. A website that stays
     /// <paramref name="keptWebsite"/> isn't checked again: one from before a rule would stop every other edit, and
-    /// customers see none that breaks a rule, as its approval checks it (ST-121 design §4).
+    /// customers see none that breaks a rule, as its approval checks it (ST-121 design §4). Nor is a category of
+    /// <paramref name="keptCategories"/>, which may have been hidden since (BUG-103); customers don't see that one.
     /// </summary>
     public static Result<BusinessFields> Check(BusinessFields fields, SearchVocabulary vocabulary,
-        string? keptWebsite = null)
+        string? keptWebsite = null, IReadOnlyList<Guid>? keptCategories = null)
     {
-        var problem = NameProblem(fields) ?? TextProblem(fields) ?? CategoryProblem(fields, vocabulary)
+        var problem = NameProblem(fields) ?? TextProblem(fields)
+            ?? CategoryProblem(fields, vocabulary, keptCategories ?? [])
             ?? (Blank(fields.Website) == keptWebsite ? null : WebsiteProblem(fields.Website));
         if (problem is not null) return Result<BusinessFields>.Fail(problem);
 
@@ -157,14 +159,15 @@ public static class BusinessFieldRules
             : null;
     }
 
-    private static Error? CategoryProblem(BusinessFields fields, SearchVocabulary vocabulary)
+    private static Error? CategoryProblem(BusinessFields fields, SearchVocabulary vocabulary,
+        IReadOnlyList<Guid> keptCategories)
     {
         var visible = vocabulary.Categories.Select(category => category.Id).ToHashSet();
         var all = fields.CategoryIds.Append(fields.PrimaryCategoryId).Distinct().ToList();
         if (all.Count > MaximumCategories)
             return Invalid("categoryIds", ProviderFieldCodes.TooLong,
                 $"A business has at most {MaximumCategories} categories.");
-        return all.All(visible.Contains)
+        return all.Except(keptCategories).All(visible.Contains)
             ? null
             : Invalid("categoryIds", ProviderFieldCodes.Invalid,
                 "Every category must be one of the published categories.");
