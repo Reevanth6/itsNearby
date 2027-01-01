@@ -7,10 +7,10 @@ import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'typed_place.dart';
 
-/// What the search screen lists under the input (SCR-MC-04): the recent searches while it is
-/// empty, else the suggestions for its text in their groups, after the place it names
-/// (SRCH-03.1) and "Did you mean". A guest's matching recents on this phone show at once; the API's
-/// suggestions once typing pauses.
+/// What the search screen lists under the input once something is typed (SCR-MC-04): the
+/// suggestions for its text in their groups, after the place it names (SRCH-03.1) and "Did you
+/// mean". A guest's matching recents on this phone show at once; the API's suggestions once typing
+/// pauses.
 class SuggestionList extends ConsumerWidget {
   const SuggestionList({
     super.key,
@@ -51,13 +51,6 @@ class SuggestionList extends ConsumerWidget {
 
   Suggestions _listed(BuildContext context, WidgetRef ref) {
     final recents = ref.watch(recentSearchListProvider);
-    if (typed.isEmpty) {
-      return Suggestions(
-        suggestions: [
-          for (final recent in recents.take(recentSearchesShown)) Suggestion.recent(recent.text),
-        ],
-      );
-    }
     if (!isLongEnoughToSuggest(typed)) return Suggestions.none;
     // A signed-in user's matching recents come in the API's answer (API-20.2).
     final isGuest = ref.watch(sessionProvider) is GuestSession;

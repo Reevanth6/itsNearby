@@ -17,7 +17,7 @@ void main() {
     api = FakeIdentityApi(DateTime.now);
     container = testContainer(api.adapter);
     addTearDown(container.dispose);
-    await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
   });
 
   test('the chosen business and branch are forgotten when the account changes (S-3)', () async {
@@ -33,7 +33,7 @@ void main() {
     expect(container.read(todaySelectionProvider), (businessId: 'business-2', branchId: null));
 
     api.userId = 'user-2';
-    await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-2', '123456');
 
     expect(container.read(todaySelectionProvider), (businessId: null, branchId: null));
   });
@@ -64,7 +64,7 @@ void main() {
     api
       ..userId = 'user-2'
       ..answers['/v1/provider/reports'] = (_) => held.future;
-    await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-2', '123456');
     // Today draws an AsyncData alone, so nothing of the first account's is on the screen.
     expect(shown.read(), isNot(isA<AsyncData<List<ShopReport>>>()));
 

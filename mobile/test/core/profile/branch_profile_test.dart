@@ -84,7 +84,7 @@ void main() {
     await container.read(branchProfileProvider(query).future);
     final session = container.read(sessionProvider.notifier);
 
-    await session.verifyCode('challenge-1', '123456');
+    await session.signInWithCode('challenge-1', '123456');
     final signedIn = await container.read(branchProfileProvider(query).future);
     await session.refresh();
     await pumpEventQueue();

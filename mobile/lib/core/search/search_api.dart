@@ -131,6 +131,7 @@ Map<String, String> searchParametersOf(SearchRequest request) {
     if (filters.maxPriceInr != null) 'maxPrice': '${filters.maxPriceInr}',
     if (filters.minRating != null) 'minRating': '${filters.minRating}',
     if (filters.isVerifiedOnly) 'verifiedOnly': 'true',
+    if (filters.isOpenNowOnly) 'openNow': 'true',
     if (query.sort != SearchSort.relevance) 'sort': query.sort.apiName,
     if (request.cursor != null) 'cursor': request.cursor!,
     'limit': '${request.limit}',

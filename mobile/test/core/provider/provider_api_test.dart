@@ -20,7 +20,7 @@ void main() {
     api = FakeIdentityApi(DateTime.now);
     container = testContainer(api.adapter);
     addTearDown(container.dispose);
-    await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
     provider = ProviderApi(container.read(sessionProvider.notifier), random: Random(1));
   });
 
@@ -274,7 +274,7 @@ void main() {
     const path = '/v1/provider/branches/branch-1/live-status';
     api.answers[path] = (_) async {
       api.userId = 'user-2';
-      await container.read(sessionProvider.notifier).verifyCode('challenge-2', '123456');
+      await container.read(sessionProvider.notifier).signInWithCode('challenge-2', '123456');
       return const FakeResponse(401, {'code': 'unauthenticated'});
     };
 

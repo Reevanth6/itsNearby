@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/session.dart';
-import 'package:itsnearby/features/account/sign_in_screen.dart';
-import 'package:itsnearby/features/customer/location/location_chip.dart';
+import 'package:itsnearby/features/account/sign_in_sheet.dart';
 import 'package:itsnearby/features/customer/results/results_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,7 +74,7 @@ void main() {
       final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
       await app.search('bulb');
 
-      await tester.tap(find.byType(AreaButton));
+      await tester.tap(find.text('Change area'));
       await tester.pumpAndSettle();
       await chooseInPicker(tester, app, 'Vinayaka Layout');
 
@@ -84,7 +83,7 @@ void main() {
       expect(app.searches.last.queryParameters, containsPair('lon', '77.7'));
 
       // The same area again changes nothing.
-      await tester.tap(find.byType(AreaButton));
+      await tester.tap(find.text('Change area'));
       await tester.pumpAndSettle();
       await chooseInPicker(tester, app, 'Vinayaka Layout');
       expect(app.searches, hasLength(2));
@@ -174,8 +173,15 @@ void main() {
 
       await tester.tap(find.text('Sign in to see more results'));
       await tester.pumpAndSettle();
-      expect(find.byType(SignInScreen), findsOneWidget);
-      await app.signInFromSignInScreen();
+      expect(find.byType(SignInSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SignInSheet),
+          matching: find.text('Sign in to see more results'),
+        ),
+        findsOneWidget,
+      );
+      await app.signInFromSheet();
 
       expect(app.searches.last.queryParameters['cursor'], 'page-11');
       expect(app.searches.last.headers['Authorization'], startsWith('Bearer '));

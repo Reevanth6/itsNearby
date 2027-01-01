@@ -72,7 +72,10 @@ void main() {
 
       expect(find.text('Search is busy. Try again in a moment.'), findsOneWidget);
       expect(find.textContaining('No matches'), findsNothing);
-      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+      expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Try again')).onPressed,
+        isNull,
+      );
       await tester.pump(const Duration(seconds: 10));
       expect(app.searches, hasLength(1));
 
@@ -95,7 +98,10 @@ void main() {
       expect(find.text('Too many searches. Try again in 0:59.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 59));
       expect(find.text('Too many searches. You can try again now.'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+      expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Try again')).onPressed,
+        isNotNull,
+      );
 
       await tester.tap(find.text('Try again'));
       await tester.pump(const Duration(milliseconds: 100));

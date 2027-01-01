@@ -8,6 +8,7 @@ import 'package:itsnearby/features/provider/claim/appeal_screen.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
 import 'claim_test_support.dart';
 import 'provider_fixtures.dart';
@@ -364,7 +365,9 @@ void main() {
         if (isSending) await send(tester);
 
         app.api.userId = 'user-2';
-        unawaited(app.container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456'));
+        unawaited(
+          app.container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456'),
+        );
         await tester.pump();
         held.complete(FakeResponse(201, claimDetailJson(status: 'APPEALED')));
         await tester.pumpAndSettle();

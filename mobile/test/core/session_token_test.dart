@@ -261,7 +261,7 @@ void main() {
       await pumpEventQueue();
       await session().signOut();
       api.userId = 'user-2';
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
 
       gate.complete();
       await expectLater(call, throwsA(isA<ApiProblem>()));
@@ -275,7 +275,7 @@ void main() {
       await session().restore();
       api.userId = 'user-2';
 
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
 
       expect(state(), isA<SignedInSession>());
       expect(state().account?.id, 'user-2');
