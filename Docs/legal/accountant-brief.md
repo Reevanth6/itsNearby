@@ -1449,6 +1449,11 @@ credit. Paid before the entity exists, it is a founder's pre-entity cost (sectio
     on that plan's invoice, with tax on the lower price and no credit note? (b) Do GST's rules on vouchers apply to
     it, and if so when is tax due? (c) Does the promised discount need a provision in the accounts, or part of the
     first plan's income held back, while a voucher can still be used?
+47. Added 2027-01-02: from the public launch we also give businesses single-use coupon codes (`business-facts.md` §5), for a
+    free trial of the Growth plan (90 days at most) or a discount on one purchase (50 % at most). (a) For a discount known
+    before payment and shown on the invoice, is tax due on the lower price, as we propose for vouchers? (b) Does a free
+    trial have any tax effect, and is a paper needed for it? (c) On a 12-month plan, days lost through our fault are paid
+    back in money and not added: is that a credit note, and is the tax on it returned?
 
 ### 10.3 What we could not verify
 
