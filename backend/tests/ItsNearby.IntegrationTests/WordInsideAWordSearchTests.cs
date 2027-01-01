@@ -41,6 +41,24 @@ public sealed class WordInsideAWordSearchTests(PostgresFixture database) : Searc
         Assert.True((await MatchScoresAsync([typed]))[offer.Id] > 0);
     }
 
+    [Theory] // BUG-094: the vocabulary says which words belong together, since the title's letters no longer do
+    [InlineData("lock", "Godrej Ultra 7-lever padlock")]
+    [InlineData("godrej lock", "Godrej Ultra 7-lever padlock")]
+    [InlineData("brush", "Colgate ZigZag toothbrush, pack of 4")]
+    [InlineData("colgate brush", "Colgate ZigZag toothbrush, pack of 4")]
+    [InlineData("oral b brush", "Oral-B toothbrush, pack of 2")]
+    public async Task A_lock_finds_a_padlock_and_a_brush_a_toothbrush(string query, string title)
+    {
+        // In a category neither word names, so the title has to be what finds it.
+        var offer = OfferAt(1, title, Kirana);
+        await SeedAsync([offer, OfferAt(1, "Phone battery replacement", Fans)]);
+        await using var factory = Api();
+
+        var page = await SearchAsync(factory.CreateClient(), Near(query));
+
+        Assert.Equal([offer.Id], IdsOf(page));
+    }
+
     [Fact]
     public async Task A_title_with_one_typed_word_only_inside_another_scores_nothing_for_the_rest()
     {
