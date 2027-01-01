@@ -3,18 +3,20 @@
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
 ## DEC-129 Coupon codes come with the public launch, in a small form, and the selling stories are written in full   (2027-01-01)
-Status: APPROVED (by owner, 2027-01-01: "Agree to this", to items 1 and 2). Item 3 is PROPOSED, needs owner approval.
+Status: APPROVED (by owner, 2027-01-01: "Agree to this", to items 1 and 2; "Yes to all", to item 3)
 Question: the monetization plan doesn't say when coupon codes come, and the R4 stories were one line in the backlog.
 Decision:
 1. **Coupon codes are ready for the public launch, with the Growth plan,** for two things only: a free trial, and a discount. Codes that
    give credit wait for the prepaid balance.
 2. **The R4 stories are written in full now, and no code is started:** `Docs/delivery/stories/monetization-stage-b.md`.
-3. **Twelve rules are proposed there** (its §3), among them: a 12-month plan is exactly 365 days; a coupon and vouchers aren't used on one
-   purchase; a discount is 50 % at most; free months are given once. The stories use them until the owner answers.
+3. **Twelve rules are settled** (its §3 has them in full). Among them: a 12-month plan is exactly 365 days; a coupon and vouchers aren't used
+   on one purchase; a discount is 50 % at most; free months are given once; one plan covers all branches, whose customers count together;
+   promoted spots take turns at first, and the monthly credit and the opening offer's ₹300 start with the prepaid balance.
 Rationale / citations: V2-CPN-01 to 10 and D040 had coupons, the plan of DEC-114 didn't. Counted in calendar months, a 12-month plan that
 starts from 1 March 2027 to 28 February 2028 runs 366 days, past the limit of 365 of DEC-121.
-Affects: ST-403 to ST-406, ST-409 to ST-414 (new); `ReqSec/04` §18 and §19 change with each design; the draft Terms need a section on codes.
-Revisit when: the owner answers §3, or the lawyer and the accountant answer.
+Affects: ST-403 to ST-406, ST-409 to ST-414 (new); `ReqSec/04` §18 and §19 change with each design; `Docs/legal/business-facts.md` §5
+(changed here); the draft Terms need a section on codes and changes to 9.13(d), 13.10 and 16.6, after the lawyer's answer.
+Revisit when: the lawyer, the accountant or security-privacy answers (Q5: buying a 12-month plan early; Q8: counts under 10).
 
 ## DEC-127 An intimate or impersonating picture is hidden first and checked after, and the Grievance Officer has a backup   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Yes to hide first, and yes to a backup")

@@ -1,19 +1,20 @@
 # Selling to businesses: the stories for the public launch
 
-**Status:** READY FOR THE OWNER'S REVIEW, 2027-01-01 (DEC-129). No code is written, and nothing is sold in the pilot (DEC-119).
+**Status:** APPROVED by the owner on 2027-01-01, with all twelve answers of §3 (DEC-129). No code is written, and nothing is sold in the pilot (DEC-119).
 **What it is:** the full stories for stage B of the [monetization plan](../proposals/monetization.md) §7: the Growth plan, payments, coupon codes,
 vouchers, receipts, refunds and the staff switches. It replaces the one-line ST-401 to ST-406 of the backlog.
 **Where papers differ:** [business-facts.md](../../legal/business-facts.md) is right on prices and rules, then the decision log (DEC-114, 119, 120,
 121), then the requirements (`ReqSec/04`). The Terms and the Refund Policy are drafts until a lawyer approves them.
 
-**Marks.** A rule with no mark is decided or already in the requirements. **[P]** is our proposal, used until the owner answers (§3).
+**Marks.** A rule with no mark is decided or already in the requirements. **[Q1]** to
+**[Q12]** is the owner's answer in §3. **[P]** is a smaller proposal of ours, for the owner to see in that story's design.
 **[L]** waits for the lawyer, **[A]** for the accountant.
 
 ## Contents
 
 1. [The stories and their order](#1-the-stories-and-their-order)
 2. [What the review found](#2-what-the-review-found)
-3. [For the owner to decide](#3-for-the-owner-to-decide)
+3. [Decided by the owner](#3-decided-by-the-owner)
 4. [Rules every story shares](#4-rules-every-story-shares)
 5. [ST-409 Staff switches](#5-st-409-staff-switches)
 6. [ST-410 Payments](#6-st-410-payments-through-the-gateway)
@@ -71,11 +72,11 @@ draft Terms and the draft Refund Policy.
 | F11 | **Two people must approve a coupon campaign** (V2-CPN-02), and today there is one | The rule stays, so a second platform admin is needed before the first campaign |
 | F12 | **The draft Terms (13.10) say that every business in a group pays the same price.** A coupon changes that | For the lawyer (§9.7) |
 
-## 3. For the owner to decide
+## 3. Decided by the owner
 
-Until you answer, the stories use the recommended answer.
+The owner said yes to all twelve on 2027-01-01. Q5 and Q8 still wait for the lawyer and for security-privacy, as they say.
 
-| # | Question | Recommended |
+| # | Question | Decided |
 |---|---|---|
 | Q1 | How long is a "12-month" plan? | **365 days**, said on the plan page. Never 366 |
 | Q2 | May a coupon and vouchers be used on the same purchase? | **No: one or the other.** The page shows both totals with the lower one chosen, and the business may change it |
@@ -217,8 +218,8 @@ One plan at a time for each business. A next plan that is paid for early (Q5) wa
 - **403-AC2** (error) Given a business that isn't verified, is suspended or has no owner, then it sees why it can't buy, and what to do. The API answers
   422.
 - **403-AC3** Given the payment is confirmed on 10 April 2027 at 2:05 pm, then a 3-month plan ends on 10 July 2027 at 2:05 pm, and a 12-month plan on
-  9 April 2028 at 2:05 pm: 365 days, not 366 **[P, Q1]**.
-- **403-AC4** Given a main category in a service group, then the service price is shown before anything is bought **[P, Q9]**. Given the category changes
+  9 April 2028 at 2:05 pm: 365 days, not 366 **[Q1]**.
+- **403-AC4** Given a main category in a service group, then the service price is shown before anything is bought **[Q9]**. Given the category changes
   during a plan, then the plan stays as bought, and the next one has the new price.
 - **403-AC5** Given a price rise is announced, then plans already paid for don't change.
 
@@ -228,7 +229,7 @@ One plan at a time for each business. A next plan that is paid for early (Q5) wa
   receipts.
 - **403-AC7** Given two businesses that differ only in their plan, then the normal order of results is the same.
 - **403-AC8** Given the business is suspended for its own breach, then the extras stop and the time runs on. Given we suspended it by mistake, then the
-  lost days are added to a 3-month plan, and paid back in money on a 12-month plan **[P, Q7]**.
+  lost days are added to a 3-month plan, and paid back in money on a 12-month plan **[Q7]**.
 - **403-AC9** Given the business changes owner, then the plan, its vouchers and its receipts stay with the business, and the new owner is told.
 - **403-AC10** Given the owner deletes the account or closes the business, then the page first says that the plan stops, whether money comes back, and
   that vouchers are lost.
@@ -245,15 +246,15 @@ One plan at a time for each business. A next plan that is paid for early (Q5) wa
 **Buying again**
 
 - **403-AC15** Given a 3-month plan in its last 14 days, then the next 3-month plan can be paid for, and starts when the current one ends, added months
-  included **[P, Q5]**.
-- **403-AC16** Given someone wants a 12-month plan while a paid plan is running, then the page names the day from which it can be bought **[P, Q5] [L]**.
+  included **[Q5]**.
+- **403-AC16** Given someone wants a 12-month plan while a paid plan is running, then the page names the day from which it can be bought **[Q5] [L]**.
 - **403-AC17** Given the business is in its free months, then it is told before paying that the paid plan starts today and how many free days end **[L]**.
 
 **The opening offer**
 
 - **403-AC18** Given a business verified before the first day of sales, when its owner accepts the offer and the terms, then it has 3 free months, with no
   payment details asked. They end by themselves, earn no voucher or added month, and aren't a "first purchase".
-- **403-AC19** Given it was accepted once, or the business has used a trial code, then it can't be accepted again **[P, Q4]**.
+- **403-AC19** Given it was accepted once, or the business has used a trial code, then it can't be accepted again **[Q4]**.
 
 **Errors**
 
@@ -293,7 +294,7 @@ questions (60 days) is over; only the number stays. The Privacy Notice names it 
 EARNED --order opened for a 12-month plan--> HELD --payment confirmed--> USED
 HELD --order fails or ends--> EARNED (same last day)
 EARNED --60 days after the plan's end--> LAPSED
-USED --that plan is refunded in full--> EARNED (same last day, and never less than 14 days) [P]
+USED --that plan is refunded in full--> EARNED (same last day, and never less than 14 days) [Q12]
 EARNED or HELD --fraud, or the bank took the plan's payment back--> CANCELLED
 ```
 
@@ -304,7 +305,7 @@ EARNED or HELD --fraud, or the bank took the plan's payment back--> CANCELLED
 - **411-AC1** Given 9 customers in a paid month, then the promise applies. Given 10, it doesn't. Given one customer who taps 12 times, that is 1.
 - **411-AC2** Given the same customer in two plan months, then they count in both.
 - **411-AC3** Given a tap one second before the month ends, and another one second after, then each counts in its own month.
-- **411-AC4** Given the month is running, then the dashboard says "Fewer than 10 so far", then the number from 10 on **[P, Q8]**. It never says who.
+- **411-AC4** Given the month is running, then the dashboard says "Fewer than 10 so far", then the number from 10 on **[Q8]**. It never says who.
 - **411-AC5** Given a month closes, then within 3 days the dashboard and a message say whether something was earned, and its last day.
 - **411-AC6** Given our fault or our switch hid the listing in a month, then the promise still applies to it. Given the listing was hidden for more than 7
   days because of the business's own breach, or because it marked itself closed, then the month earns nothing, and the page says why **[P] [L]**.
@@ -337,9 +338,9 @@ EARNED or HELD --fraud, or the bank took the plan's payment back--> CANCELLED
 
 **The end of a voucher**
 
-- **411-AC17** Given 14 days before the last day, then the business is told once **[P, Q12]**.
+- **411-AC17** Given 14 days before the last day, then the business is told once **[Q12]**.
 - **411-AC18** Given the last day passes, then the voucher is shown as lapsed, and nothing is owed.
-- **411-AC19** Given we had switched off the sale of the plan on some of the 60 days, then that many days are added **[P, Q12]**.
+- **411-AC19** Given we had switched off the sale of the plan on some of the 60 days, then that many days are added **[Q12]**.
 - **411-AC20** Given a request to pay a voucher out, to move it to another business or to use it for something else, then no; the page says so before the
   plan is bought.
 
@@ -348,7 +349,7 @@ EARNED or HELD --fraud, or the bank took the plan's payment back--> CANCELLED
 - **411-AC21** Given the business asks about a count, then it gets an answer with the number of customers and of taps, figures under 10 shown as in AC4,
   within 7 days, and never who they were.
 - **411-AC22** Given a recount lowers a month to 9 or fewer, then the voucher or month is given late. If the next plan is already bought, the voucher works
-  until 60 days after that plan ends **[P, Q11]**.
+  until 60 days after that plan ends **[Q11]**.
 - **411-AC23** Given a recount raises a month to 10 or more, then what we already gave stays, except after fraud **[P]**.
 
 **Out of scope:** a promise for free listings, vouchers as gifts, a voucher code to type.
@@ -364,7 +365,7 @@ IDs: V2-CPN-01 to 10, D040, DEC-129. Journeys: V2-J9. Release: R4.
 | In | Later |
 |---|---|
 | **Free trial:** the Growth plan free for a number of days, 90 at most, no payment details | Credit codes: with the prepaid balance |
-| **Discount:** a percentage or rupees off **one** purchase, 50 % at most **[P, Q3]** | Codes for a single feature |
+| **Discount:** a percentage or rupees off **one** purchase, 50 % at most **[Q3]** | Codes for a single feature |
 | Codes made in batches, each used once | One shared code such as `LAUNCH500` |
 | For businesses only | For customers at a shop |
 
@@ -409,9 +410,9 @@ Code:     ISSUED --discount, order opened--> HELD --payment confirmed--> USED
   only when the payment is confirmed.
 - **404-AC13** (discount) Given the payment fails or the order ends, then the code can be used again.
 - **404-AC14** (discount) Given the campaign ends or the code is revoked while an order is open, then that order keeps its price.
-- **404-AC15** Given vouchers and a discount code, then the page shows both totals, the lower one chosen, and says what happens to the vouchers **[P, Q2]**.
+- **404-AC15** Given vouchers and a discount code, then the page shows both totals, the lower one chosen, and says what happens to the vouchers **[Q2]**.
 - **404-AC16** Given one business has used a code of a campaign, then another code of that campaign is refused. Given it has had free months of any kind,
-  then a trial code is refused **[P, Q4]**.
+  then a trial code is refused **[Q4]**.
 
 ### 9.5 When a code is refused
 
@@ -477,7 +478,7 @@ IDs: V2-REF-01 to 03, DEC-119; draft Refund Policy. Release: R4.
 | We make the Terms worse during the term, and the owner says no | The unused part | The owner's answer |
 | The law asks for it | What the law says | We do |
 | Paid twice, or what was bought can't be given | All of that payment | We do |
-| We lost days on a 12-month plan **[P, Q7]** | Those days | We do |
+| We lost days on a 12-month plan **[Q7]** | Those days | We do |
 | We end it for fraud or a breach | As the lawyer decides **[L]** | Staff, two people |
 
 **The unused part** is the price paid, times the paid days left, divided by all paid days. A shop's 12-month plan of ₹4,999, ended by us after 100 days:
@@ -568,12 +569,12 @@ For the builder and the tester: one line, one test. **V** is a voucher, **C** a 
 | 14 | V: the offer was withdrawn after the plan was bought | Still earned and usable | 409-AC6 |
 | 15 | V: the offer was withdrawn before the plan was bought | That plan earns none; its page never named it | 409-AC6 |
 | 16 | V: plan sales are switched off during the 60 days | Those days are added | 411-AC19 |
-| 17 | V: the plan bought with it is refunded in full | It comes back, same last day, at least 14 days **[P]** | §8.3 |
+| 17 | V: the plan bought with it is refunded in full | It comes back, same last day, at least 14 days **[Q12]** | §8.3 |
 | 18 | V: that plan is refunded in part | It doesn't come back | §11 |
-| 19 | V: the plan that earned it ends early, no breach | 60 days from the real end **[P]** | §3 Q10 |
+| 19 | V: the plan that earned it ends early, no breach | 60 days from the real end **[Q10]** | §3 Q10 |
 | 20 | V: fraud, or the bank took the payment back | Cancelled | 406-AC11 |
 | 21 | V: new owner | Stays with the business | 403-AC9 |
-| 22 | V: the business is suspended or without an owner in the 60 days | It can't buy, and the days run on. A suspension that was our mistake adds its days **[P]** | §3 Q12 |
+| 22 | V: the business is suspended or without an owner in the 60 days | It can't buy, and the days run on. A suspension that was our mistake adds its days **[Q12]** | §3 Q12 |
 | 23 | V: account deleted or business closed | Gone, and said before | 403-AC10 |
 | 24 | V: asks for cash, or to give it away | No; said before buying | 411-AC20 |
 | 25 | V: a recount finds it late | Given late; a longer last day if the next plan is bought | 411-AC22 |
