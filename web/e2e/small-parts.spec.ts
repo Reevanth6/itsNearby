@@ -4,11 +4,12 @@ import { ScriptedApi, signedIn } from "./scripted-api";
 import { expect, test, type BrowserContext, type Locator, type Page } from "./watched";
 import { aStaffBusiness } from "../src/components/admin/enforcement/fixtures";
 import { aSummary } from "../src/components/admin/grievances/fixtures";
+import { aCase } from "../src/components/admin/verification/fixtures";
 import { aClaim, aClaimSummary, anEvidence } from "../src/components/provider/claim-fixtures";
 import { storefront } from "../src/test/profile";
 
 // The small faults of layout found by the screen-by-screen review of 2026-12-27 (BUG-056, BUG-057,
-// BUG-061, BUG-062) and while its fixes were checked (BUG-088), measured on the built site at both
+// BUG-061, BUG-062) and while fixes were checked (BUG-088, BUG-107), measured on the built site at both
 // widths, as jsdom draws nothing.
 
 const PHONE = { width: 320, height: 800 };
@@ -311,4 +312,37 @@ test("BUG-088: the preview's week folds as on the shop's page", async ({ context
   }
   await expect(monday).toBeVisible();
   expect(await pastTheWidth(page)).toEqual([]);
+});
+
+test("BUG-107: 'Delete the file' stands clear of 'Keep the file'", async ({ context }) => {
+  const reviewed = aCase();
+  const evidence = `/v1/admin/verification/cases/case-1/evidence/${reviewed.evidence[0].id}`;
+  await context.addInitScript(() => localStorage.setItem("itsnearby.signedIn", "1"));
+  await new ScriptedApi()
+    .on("POST /v1/auth/token/refresh", ok(signedIn("access-1")))
+    .on("GET /v1/me", ok({ roles: [{ role: "MODERATOR" }] }))
+    .on("GET /v1/admin/verification/cases/case-1", ok(reviewed))
+    .on(`POST ${evidence}/view`, ok({ reference: null, viewId: "view-1" }))
+    .on(`GET ${evidence}/content`, () => ({
+      status: 200,
+      headers: { "Content-Type": "image/png" },
+    }))
+    .attach(context);
+  const page = await context.newPage();
+  await page.goto("/admin/verification/case-1");
+  await page
+    .getByRole("button", { name: /^Open file/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "This file shows an Aadhaar number" }).click();
+
+  for (const width of [page.viewportSize()!.width, 412, PHONE.width]) {
+    await page.setViewportSize({ ...PHONE, width });
+    const keep = await boxOf(page.getByRole("button", { name: "Keep the file" }));
+    const remove = await boxOf(page.getByRole("button", { name: "Delete the file" }));
+    // Beside it, or under it where the line is too short.
+    const gap = Math.max(remove.x - (keep.x + keep.width), remove.y - (keep.y + keep.height));
+    expect(gap, `${width} px`).toBeGreaterThanOrEqual(MIN_GAP_PX);
+    expect(await pastTheWidth(page), `${width} px`).toEqual([]);
+  }
 });

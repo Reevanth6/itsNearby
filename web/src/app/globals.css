@@ -2363,7 +2363,8 @@ main.provider:has(> .provider-steps) {
 .shop-report .rental-answers > button {
   flex: 1 1 9rem;
 }
-.rental-answers {
+.rental-answers,
+.delete-file-answers {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

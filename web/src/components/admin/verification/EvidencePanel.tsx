@@ -240,30 +240,32 @@ function DeleteFile({ onDelete }: { onDelete: () => Promise<void> }) {
         Delete this file for good? Nobody can bring it back. The claimant reads that it showed an
         Aadhaar number, and your name is recorded.
       </p>
-      <button
-        ref={keep}
-        type="button"
-        disabled={isDeleting}
-        onClick={() => {
-          setIsAsking(false);
-          // The first button comes back with the next paint.
-          requestAnimationFrame(() => start.current?.focus());
-        }}
-      >
-        Keep the file
-      </button>
-      <button
-        type="button"
-        disabled={isDeleting}
-        aria-busy={isDeleting}
-        onClick={async () => {
-          setIsDeleting(true);
-          await onDelete();
-          setIsDeleting(false);
-        }}
-      >
-        {isDeleting ? "Deleting…" : "Delete the file"}
-      </button>
+      <div className="delete-file-answers">
+        <button
+          ref={keep}
+          type="button"
+          disabled={isDeleting}
+          onClick={() => {
+            setIsAsking(false);
+            // The first button comes back with the next paint.
+            requestAnimationFrame(() => start.current?.focus());
+          }}
+        >
+          Keep the file
+        </button>
+        <button
+          type="button"
+          disabled={isDeleting}
+          aria-busy={isDeleting}
+          onClick={async () => {
+            setIsDeleting(true);
+            await onDelete();
+            setIsDeleting(false);
+          }}
+        >
+          {isDeleting ? "Deleting…" : "Delete the file"}
+        </button>
+      </div>
     </div>
   );
 }

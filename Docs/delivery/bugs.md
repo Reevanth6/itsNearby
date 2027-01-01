@@ -13,7 +13,7 @@ Last updated: 2027-01-02
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 7 | 0 | 9 |
 | S3 minor | 6 | 2 | 50 |
-| S4 cosmetic | 2 | 0 | 29 |
+| S4 cosmetic | 1 | 1 | 29 |
 
 ## Lifecycle
 
@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | NEW | ST-052 | none by name | 2027-01-02, web, main 6e06f98c (tester, verifying BUG-106) | | | |
+| BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | FIXED | ST-052 | none by name | 2027-01-02, web, main 6e06f98c (tester, verifying BUG-106) | `docs/verify-bug-104-106` | web `e2e/small-parts.spec.ts` (BUG-107) | |
 | BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
@@ -174,7 +174,7 @@ Verification: <date, client, result>
 
 ### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
 
-Severity: S4        Status: NEW        Story: ST-052
+Severity: S4        Status: FIXED        Story: ST-052
 
 - **Role / language / client:** moderator / en / web, 1280 px wide, main 6e06f98c
 - **Steps:** 1. Open a claim in the staff console. 2. Open a file. 3. Press "This file shows an Aadhaar number".
@@ -182,6 +182,7 @@ Severity: S4        Status: NEW        Story: ST-052
 - **Actual:** the two buttons stand edge to edge, with no gap, and look the same (`EvidencePanel.tsx`, the group `delete-file-question`).
 - **Clear ask:** put a gap between them, and check the page at phone width. **Needs first:** nothing.
 - **Found:** 2027-01-02, while verifying BUG-106
+- **Fix:** the two buttons share a row with an 8 px gap, which wraps on a narrow screen. The test measures it at 1280, 412 and 320 px.
 
 ### BUG-106: Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives
 
