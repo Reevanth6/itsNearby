@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:itsnearby/core/api_problem.dart';
+import 'package:itsnearby/core/look/state_label.dart';
 import 'package:itsnearby/core/provider/provider_models.dart';
 import 'package:itsnearby/features/provider/special/special_checks.dart';
 import 'package:itsnearby/features/provider/special/special_text.dart';
 import 'package:itsnearby/l10n/generated/app_localizations_en.dart';
-import 'package:material_ui/material_ui.dart';
 
 // The special days' rules and words (ST-054 m2b2; PO AC-m2.7), without a screen.
 
@@ -209,11 +209,12 @@ void main() {
   });
 
   group('words', () {
-    test('a kind this app does not know reads as changed hours, with the clock icon', () {
+    test('a kind this app does not know reads as changed hours, in no colour', () {
       expect(kindTextOf(strings, 'HOLIDAY_SALE'), 'Changed hours');
-      expect(kindIconOf('HOLIDAY_SALE'), Icons.schedule);
-      expect(kindIconOf(kindClosed), Icons.event_busy);
-      expect(kindIconOf(kindEmergencyOnly), Icons.medical_services_outlined);
+      expect(kindToneOf('HOLIDAY_SALE'), LabelTone.plain);
+      expect(kindToneOf(kindClosed), LabelTone.bad);
+      expect(kindToneOf(kindSpecialHours), LabelTone.careful);
+      expect(kindToneOf(kindEmergencyOnly), LabelTone.plain);
     });
 
     test('a row with hours names them, "next day" past midnight', () {
@@ -225,8 +226,8 @@ void main() {
         closesAt: '02:00',
       );
 
-      expect(kindAndHoursOf(strings, late), 'Emergency service only, 8:00 PM – 2:00 AM (next day)');
-      expect(kindAndHoursOf(strings, _christmas), 'Closed');
+      expect(hoursTextOf(strings, late), '8:00 PM – 2:00 AM (next day)');
+      expect(hoursTextOf(strings, _christmas), isNull);
       expect(entryDatesOf(strings, late), '31 Dec');
     });
 

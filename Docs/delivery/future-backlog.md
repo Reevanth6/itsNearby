@@ -5,12 +5,12 @@ Ideas from [product discovery](../discovery/README.md) that the **owner approved
 - **Not a way into R0.** R0 scope is fixed by ADR-01.
 - **Full analysis:** the idea card in `Docs/discovery/ideas.md` (problem, evidence, impact, cost, risks, owner's decision).
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 | Idea | Title | Release | Priority | Requirement areas | Approved | Status | Notes |
 |---|---|---|---|---|---|---|---|
 | — (the owner's own, DEC-027) | "Most searched near you" where a search starts | R1 | P1 (proposed) | SRCH, ENG, ANA; SCR-MC-03, SCR-MC-04, SCR-WC-01, SCR-WC-02 | 2026-12-11 | WAITING | Needs ST-037's counts (R0). It didn't come through discovery, so it has no idea card: the analysis is DEC-027. The owner gave the release ("right after launch"), not a priority. |
-| — (the owner's own, DEC-114) | Monetization: staff switches, the Growth plan and promoted listings; then Get quotes, deals broadcast, customer ads and a customer plan | From the public launch, in stages (proposal §7) | P1 (proposed) | ENT, V2-MON, V2-SUB, V2-WAL, SRCH (ad spots), NOT, LEG; SCR-AD-16 | 2026-12-31 | WAITING | `Docs/delivery/proposals/monetization.md`. Each stream needs its own design and reviews; the R4 stories ST-401 to ST-408 are re-cut then |
+| — (the owner's own, DEC-114) | Monetization: staff switches, the Growth plan and promoted listings; then Get quotes, deals broadcast, customer ads and a customer plan | From the public launch, in stages (proposal §7) | P1 (proposed) | ENT, V2-MON, V2-SUB, V2-WAL, SRCH (ad spots), NOT, LEG; SCR-AD-16 | 2026-12-31 | SCHEDULED in part (ST-403 to ST-406, ST-409 to ST-414) | `Docs/delivery/proposals/monetization.md`. Each stream needs its own design and reviews; the public launch's stories are in [monetization-stage-b.md](stories/monetization-stage-b.md) (DEC-129); the later streams still wait |
 
 Status: `WAITING` → `SCHEDULED (ST-xxx)`, or `WITHDRAWN` (with the owner's reason).
 

@@ -191,6 +191,14 @@ export default function VerificationCasePage() {
         evidence={found.evidence}
         staffId={staffId}
         appealMarks={appealMarksOf(found.history.appeals)}
+        onDeleted={() => {
+          setActionRefusal(null);
+          setSaved(
+            "The file was deleted. If the claim is still open, choose “Ask for more information” " +
+              "and ask for another paper.",
+          );
+          reload();
+        }}
       />
       <Conflicts found={found} />
       <History found={found} />

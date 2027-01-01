@@ -95,6 +95,8 @@ type Props = {
 
 export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props) {
   const ids = useId();
+  // A deleted file takes no status, also one that was chosen before the file went (DEC-128).
+  const kept = evidence.filter((item) => !item.isPurged);
   const decisions = isAppeal ? ON_APPEAL : ON_CLAIM;
   const [decision, setDecision] = useState(decisions[0]);
   const [reasonCode, setReasonCode] = useState("");
@@ -116,7 +118,7 @@ export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props)
       note,
       internalNote,
       evidenceDecisions: Object.entries(evidenceStatuses)
-        .filter(([, status]) => status !== "")
+        .filter(([id, status]) => status !== "" && kept.some((item) => item.id === id))
         .map(([evidenceId, status]) => ({ evidenceId, status })),
     });
   }
@@ -185,10 +187,10 @@ export function DecisionForm({ isAppeal, evidence, isSending, onDecide }: Props)
           />
         )}
       </FormField>
-      {evidence.length > 0 && (
+      {kept.length > 0 && (
         <fieldset>
           <legend>Evidence (optional)</legend>
-          {evidence.map((item) => (
+          {kept.map((item) => (
             <label key={item.id}>
               {labelOf(EVIDENCE_TYPE_LABELS, item.evidenceType)}
               <select

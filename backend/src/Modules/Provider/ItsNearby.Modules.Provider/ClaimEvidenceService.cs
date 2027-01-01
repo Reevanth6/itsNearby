@@ -125,7 +125,8 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
         if (await closedCategories.RefusalOfBusinessAsync(connection, transaction, businessId, ct) is { } closed)
             return Result<ClaimDto>.Fail(closed);
         var attachedTypes = (await connection.QueryAsync<string>(new CommandDefinition(
-            "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @claimId",
+            // A draft can hold a file that staff deleted through another claim of theirs (DEC-128).
+            "SELECT evidence_type FROM provider.claim_evidence WHERE claim_id = @claimId AND purged_at IS NULL",
             new { claimId }, transaction, cancellationToken: ct))).ToList();
         if (!EvidenceRules.AreMetBy(attachedTypes, claim.NeedsShopPhoto))
             return Result<ClaimDto>.Fail(ProviderErrors.EvidenceRequired);
@@ -189,15 +190,15 @@ public sealed class ClaimEvidenceService(IDbConnectionFactory database, IMediaAs
 
     /// <summary>
     /// A file already on the claim (in any round) is refused; the limit counts the current round only: a draft's
-    /// every file, a reply's or an appeal's since its round began (PROV-02.3, DEC-066). Counted under the claim lock,
+    /// every file, a reply's or an appeal's since its round began, not one that was deleted (PROV-02.3, DEC-066). Counted under the claim lock,
     /// and the retention job never deletes rows, so the count holds until this commits.
     /// </summary>
     private static async Task<Error?> AttachProblemAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         AttachTarget target, CancellationToken ct)
     {
         var attached = await connection.QuerySingleAsync<AttachedCount>(new CommandDefinition("""
-            SELECT count(*) FILTER (WHERE CAST(@roundStartedAt AS timestamptz) IS NULL
-                                       OR created_at > @roundStartedAt) AS inRound,
+            SELECT count(*) FILTER (WHERE purged_at IS NULL AND (CAST(@roundStartedAt AS timestamptz) IS NULL
+                                       OR created_at > @roundStartedAt)) AS inRound,
                    count(*) FILTER (WHERE media_asset_id = @mediaId) AS sameFile
             FROM provider.claim_evidence WHERE claim_id = @claimId
             """, new { target.ClaimId, target.MediaId, target.RoundStartedAt }, transaction,

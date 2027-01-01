@@ -202,7 +202,7 @@ The free account stays the base of the product.
 | Stage | What | Needs first |
 |---|---|---|
 | A. Now, before the pilot | Form the One Person Company. Reword the public promise (§11). A no-money question in the dashboard, "which of these would you pay for?". Nothing is sold. The pilot starts only once the company may lawfully trade: about 2 to 4 weeks after 15 January 2027, no new date yet | The company's certificate, bank account and commencement filing; the owner's yes to the wording |
-| B. For the public launch | The staff switches (§8). The Growth plan as a fixed bundle whose promoted spots take turns; the Verified Plus check; the set-up service; payment by gateway; the contact report | Accountant and lawyer sign-off, gateway account in the company's name (§10) |
+| B. For the public launch | The staff switches (§8). The Growth plan as a fixed bundle whose promoted spots take turns; the Verified Plus check; the set-up service; payment by gateway; the contact report; coupon codes for a free trial or a discount (DEC-129). The stories: [monetization-stage-b.md](../stories/monetization-stage-b.md) | Accountant and lawyer sign-off, gateway account in the company's name (§10) |
 | C. Next | The prepaid balance, with its automatic return at 5 months, and pay-per-contact promoted listings | The ledger designed in 04 §4–5, run silently for 4 weeks with no mismatch; the gateway's written answer that a refund to the original method is certain at 5 months |
 | D. About 6 months in | Get quotes; deals broadcast | Their own designs and reviews |
 | E. From 25,000 monthly users | Web ads for signed-out visitors; the Plus plan | Privacy Notice change and consent |
@@ -328,7 +328,8 @@ Made stream by stream, with each design, not by this document.
 - **`ReqSec/03`:** the promotion and balance tables, the contact-charge events, the switch store.
 - **Discovery:** IDEA-001 (a page saying payment never changes the order) fits the new wording; IDEA-002 (never pass
   customers' numbers to businesses) becomes "never without the customer picking the business".
-- **Backlog:** the R4 stories (ST-401 to ST-408) are re-cut when stage B is designed.
+- **Backlog:** the R4 stories were re-cut on 2027-01-01 (DEC-129): [monetization-stage-b.md](../stories/monetization-stage-b.md). Its §2
+  lists more places where the requirements and the draft Terms must change.
 
 ## 13. Decided by the owner
 

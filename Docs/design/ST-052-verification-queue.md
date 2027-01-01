@@ -693,3 +693,20 @@ Built as §27, with the changes of §29 and §30. Departures:
 - Routing moved out of `ClaimEvidenceService` into `ClaimRouting`, which both the evidence step and the link use.
 - The web shows "Reload the case" for a stale link candidate (`not-a-match`), a status line after each action, and
   the link confirmation resets when its note changes (ux-localization review).
+
+## 32. Deleting one file that shows an Aadhaar number (BUG-106, DEC-128, 2027-01-01)
+
+API-90.2b, `StaffEvidenceDeletion`. The evidence row stays and is purged as the retention job purges one, with a `purge_reason`
+(migration 0093), so staff and the claimant read the true cause.
+
+- **Opened first.** The caller needs a used row in `evidence_views`. A deletion can't be undone and says what the file shows; the hourly
+  limit of views (S-3) then bounds deletions too. Those rows live a day, so later the file is opened again.
+- **Every copy.** One file may be on several claims of one person, and Media keeps it while one unpurged row holds it. All are purged, and
+  a part in any of those cases is a conflict of interest.
+- **Locks:** the claimant, the claims by id, the evidence by id, as every claim path (ST-050 §5). An attach waits for the same claimant
+  lock. A decision locks the claim rows, so the two take turns; the claim's version rises, so a decision made on the old page is 412.
+  The retention job waits for nobody (BUG-022).
+- **Approval:** refused (`409 evidence_deleted`) while a required kind has files, all of them deleted by staff. A paper sent since counts, and a shop needs its own photo, as at the submission (ST-120).
+- **No If-Match:** whatever else changed on the claim, the file must go.
+- **The claimant** reads `deletedReason` on the file (API-40.21). A decision sends no message today, so the page is where they learn of it.
+- **The GSTIN** given with the file goes with it, as in a retention purge; the new paper brings its own.

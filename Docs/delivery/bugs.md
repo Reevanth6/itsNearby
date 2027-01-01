@@ -41,10 +41,10 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106) | |
+| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | |
-| BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091) | `IntegrationTests/ClosedCategoryTests`; web `closed-kinds.test.ts` | |
+| BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
 | BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | FIXED | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | `st-083-starter-listings`: the design (§3, §4, §5, §9) and DEC-124 | none: a design. The import's own tests come with ST-083's slice 1 | |
 | BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | NEW | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
@@ -200,7 +200,10 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Fix:** the line stands on the upload form, web and Android; `Docs/ops/runbooks/verification-queue.md` has the staff's steps; the draft notice
   says the same.
-- **Left for the owner:** staff can't delete one file of a claim. Until that is built, the runbook sends it to the developer.
+- **Decided (DEC-128, owner, 2027-01-01):** any staff member who reviews claims may delete one file, only because it shows an Aadhaar number.
+  Built on `fix/bug-106-delete-aadhaar-file` (API-90.2b, migration 0093): the button stands beside the open file, the owner reads it on their
+  claim's page (web and Android), and no approval rests on a deleted file. Tests: `IntegrationTests/StaffEvidenceDeletionTests`, web
+  `EvidencePanel.test.tsx`, `ClaimPage.test.tsx`, Android `claim_evidence_removal_test.dart`.
 
 ### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
 
@@ -294,7 +297,9 @@ Severity: S2        Status: BLOCKED        Story: ST-064
   5. **Needs first:** nothing for 1. The product owner for 2; the lawyer for 3 and to reopen either.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Fixed so far (2027-01-01, DEC-123):** part 1. Migration 0091 closes both categories, and the "For businesses" page and the form say why.
-- **Waits for:** the owner on part 2 (customers still see both categories, and a listing already there stays), and the lawyer on part 3.
+  Part 2, DEC-122: the owner had the categories taken out for now, so migration 0092 hides both: no page, list, search word, suggestion or
+  sitemap entry has them (`HiddenCategoryTests`). The starter listings leave them out too (ST-083).
+- **Waits for:** the lawyer on part 3 (accountants), and on how lawyers may be shown.
 
 ### BUG-102: The starter listings' design has not settled their filter, their "unverified" label or their Call button
 

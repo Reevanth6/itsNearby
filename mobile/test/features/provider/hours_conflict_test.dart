@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:itsnearby/features/provider/hours/time_buttons.dart';
 
 import '../../support/test_app.dart';
 import 'hours_test_support.dart';
@@ -64,7 +64,7 @@ void main() {
         findsOneWidget,
         reason: 'opening was edited: it stays as the user left it',
       );
-      expect(inDay(2, find.byType(FilterChip)), findsNothing);
+      expect(inDay(2, find.byType(TimeButtons)), findsNothing);
 
       await save(tester);
       final second = api.requestsTo(hoursPath()).last;

@@ -3,6 +3,7 @@ import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/test_app.dart';
 import '../../support/url_launcher.dart';
 import 'claim_test_support.dart';
 import 'provider_fixtures.dart';
@@ -76,25 +77,77 @@ void main() {
       expect(find.byType(ClaimScreen), findsOneWidget);
     }
 
-    testWidgets('information asked for: Reply, and the attention row (AC-m1.7)', (tester) async {
-      await tapClaimAction(
+    Future<void> openAsked(
+      WidgetTester tester, {
+      required Object? Function() claimAnswer,
+      List<Object> reports = const [],
+    }) => openToday(
+      tester,
+      answers: {
+        businessesPath: (_) => {
+          'items': [businessJson(verificationStatus: 'UNVERIFIED')],
+        },
+        claimsPath: (_) => {
+          'items': [claimJson(status: 'INFO_REQUESTED')],
+        },
+        claimPath(): (_) => claimAnswer(),
+        '/v1/provider/reports': (_) => {'items': reports},
+      },
+    );
+
+    const asked = 'Our team needs more information for your claim.';
+
+    testWidgets('information asked for: what needs attention, by when, and Reply (AC-m1.7)', (
+      tester,
+    ) async {
+      await openAsked(
         tester,
-        verificationStatus: 'UNVERIFIED',
-        claimStatus: 'INFO_REQUESTED',
-        line: 'We need more information',
-        action: 'Reply',
+        claimAnswer: () =>
+            claimDetailJson(status: 'INFO_REQUESTED', respondBy: '2026-12-24T06:30:00Z'),
       );
-      expect(find.text('Status: We need more from you'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
 
       expect(find.text('Needs your attention (1)'), findsOneWidget);
-      final row = find.text('Ravi Stores: our team needs more information for your claim');
-      await tester.ensureVisible(row);
-      await tester.pumpAndSettle();
-      await tester.tap(row);
+      expect(find.text('$asked Reply by 24 Dec 2026.'), findsOneWidget);
+      expect(find.text('Verification'), findsNothing, reason: 'said once');
+      await tester.tap(find.widgetWithText(FilledButton, 'Reply'));
       await tester.pumpAndSettle();
       expect(find.byType(ClaimScreen), findsOneWidget);
+      expect(find.bySemanticsLabel('Status: We need more from you'), findsOneWidget);
+    });
+
+    testWidgets("a deadline that can't be read holds nothing up", (tester) async {
+      await openAsked(tester, claimAnswer: () => problem(500, 'internal'));
+
+      expect(find.text(asked), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Reply'), findsOneWidget);
+    });
+
+    testWidgets('after a report, Reply is not a second amber button (UX-58)', (tester) async {
+      await openAsked(
+        tester,
+        claimAnswer: () => claimDetailJson(status: 'INFO_REQUESTED'),
+        reports: [
+          {
+            'id': 'report-1',
+            'branchId': 'branch-1',
+            'offer': null,
+            'reason': 'WRONG_HOURS',
+            'people': 2,
+            'lastReportedOn': '2026-12-19',
+            'answerBy': '2026-12-22T06:30:00Z',
+            'currentPhone': null,
+            'version': 3,
+          },
+        ],
+      );
+
+      await showOnToday(tester, asked);
+      expect(find.widgetWithText(OutlinedButton, 'Reply'), findsOneWidget);
+      expect(
+        find.byType(FilledButton, skipOffstage: false),
+        findsOneWidget,
+        reason: 'the first thing that needs an answer',
+      );
     });
 
     testWidgets("not approved, the caller's claim: See details", (tester) async {
@@ -236,6 +289,7 @@ void main() {
     );
 
     expect(find.text('Your business is suspended. Contact support.'), findsNWidgets(2));
+    expect(find.text('Verified business'), findsNothing, reason: 'nothing vouches for it now');
     expect(find.text('Busy'), findsNothing);
   });
 }

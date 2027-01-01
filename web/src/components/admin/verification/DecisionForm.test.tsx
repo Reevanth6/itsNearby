@@ -7,12 +7,14 @@ import { aCase } from "./fixtures";
 // AD-03 / API-90.4 (ST-052 slice 3): the decision, its reason, the note the claimant reads, and the
 // optional status of each piece of evidence.
 
+const keptEvidence = aCase().evidence.map((item) => ({ ...item, isPurged: false }));
+
 function renderForm(isAppeal = false, isSending = false) {
   const onDecide = vi.fn();
   render(
     <DecisionForm
       isAppeal={isAppeal}
-      evidence={aCase().evidence}
+      evidence={keptEvidence}
       isSending={isSending}
       onDecide={onDecide}
     />,
@@ -96,6 +98,20 @@ describe("DecisionForm", () => {
   it("shows the sending state", () => {
     renderForm(false, true);
     expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+  });
+
+  it("sends no status for a file that was deleted after one was chosen (DEC-128)", () => {
+    const onDecide = vi.fn();
+    const form = (evidence: typeof keptEvidence) => (
+      <DecisionForm isAppeal={false} evidence={evidence} isSending={false} onDecide={onDecide} />
+    );
+    const { rerender } = render(form(keptEvidence));
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "DOCUMENTS_VERIFIED" } });
+    fireEvent.change(screen.getByLabelText("GST certificate"), { target: { value: "ACCEPTED" } });
+    rerender(form(keptEvidence.map((item, at) => (at === 0 ? { ...item, isPurged: true } : item))));
+    expect(screen.queryByLabelText("GST certificate")).toBeNull();
+    record();
+    expect(onDecide).toHaveBeenCalledWith(expect.objectContaining({ evidenceDecisions: [] }));
   });
 
   it("leaves out the evidence choices when there is none", () => {

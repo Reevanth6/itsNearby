@@ -9,7 +9,7 @@
  },
  {
   "id": "a02-03-today",
-  "note": "Business mode opens on Today: verification, live status, hours, things to answer"
+  "note": "Business mode opens on Today: the business, its branch, its live status and its hours"
  },
  {
   "id": "a02-04-status-duration",
@@ -41,11 +41,15 @@
  },
  {
   "id": "a02-22-claim-more-info-lower",
-  "note": "The claim, further down: the files and the reply"
+  "note": "The claim, further down: the files and the history"
  },
  {
   "id": "a02-23-claim-work-photo",
   "note": "For someone who has no shop: a photo of the tools, or of them at work"
+ },
+ {
+  "id": "a02-24-claim-reply",
+  "note": "Writing the reply"
  },
  {
   "id": "a02-30-today-claim-refused",
@@ -57,11 +61,11 @@
  },
  {
   "id": "a02-32-claim-refused-lower",
-  "note": "The refused claim, further down: the files and the appeal"
+  "note": "The refused claim, further down: the files that go with an appeal"
  },
  {
   "id": "a02-33-claim-appeal",
-  "note": "The refused claim, at its foot: the button that opens the appeal"
+  "note": "The refused claim, at its foot: its history"
  },
  {
   "id": "a02-34-appeal-form",

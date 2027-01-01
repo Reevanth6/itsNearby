@@ -108,7 +108,11 @@ export const REFUSAL_TEXT: Readonly<Record<Refusal, string>> = {
   invalid: "Something in the form isn't valid. Check the reason and the note.",
   "not-now": "The claim can't take that decision in its current state.",
   "too-many": "You've opened a lot of evidence in the last hour. Wait a while, then try again.",
-  purged: "This evidence was deleted under the retention rules.",
+  purged: "This evidence was deleted.",
+  "not-opened": "Open the file first, then delete it if it shows an Aadhaar number.",
+  "evidence-deleted":
+    "A file this claim needs was deleted. Choose “Ask for more information” and ask for another " +
+    "paper, then approve the claim once it arrives.",
   "listing-verified":
     "That listing already has a verified owner. Reject this claim; the claimant can ask for a " +
     "transfer.",

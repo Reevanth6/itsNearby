@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/url_launcher.dart';
@@ -13,21 +14,17 @@ void main() {
   ) async {
     await openToday(tester);
 
-    expect(find.widgetWithText(AppBar, 'Ravi Stores'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'Ravi Stores'), findsOneWidget);
     expect(find.text('Your role: Owner'), findsOneWidget);
-    expect(find.text('Verified – we\'ve confirmed you run this business.'), findsOneWidget);
+    expect(find.text('Verified business'), findsOneWidget);
+    expect(find.text('Verification'), findsNothing, reason: 'nothing more to say of it');
     expect(find.text('Changes stay private until verification is approved.'), findsNothing);
-    expect(find.text('Status for Indiranagar'), findsOneWidget);
-    expect(find.text('No status set. Customers see only your hours.'), findsOneWidget);
-    expect(find.text(clock('4 hours – until 4:00 PM')), findsOneWidget);
-    expect(find.text('Needs your attention (0)'), findsOneWidget);
-    expect(find.text('Nothing needs your attention.'), findsOneWidget);
-    // The list builds lazily; drag it, as the ListView lesson says.
-    await tester.dragUntilVisible(
-      find.text('Your listing is free forever'),
-      find.byType(ListView),
-      const Offset(0, -200),
-    );
+    expect(statusHeading(noStatusSet), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('A new status lasts 4 hours.'), findsOneWidget);
+    expect(find.textContaining('Needs your attention'), findsNothing);
+    await showOnToday(tester, 'Nothing needs your attention.');
+    await showOnToday(tester, 'Your listing is free forever');
     expect(find.text('Your listing is free forever'), findsOneWidget);
   });
 
@@ -48,6 +45,8 @@ void main() {
 
     expect(find.text('Being checked. This usually takes up to 3 working days.'), findsOneWidget);
     expect(find.text('Changes stay private until verification is approved.'), findsOneWidget);
+    expect(find.text('Not verified yet'), findsOneWidget);
+    expect(find.text('Verified business'), findsNothing);
     expect(
       find.text('Your role: Owner'),
       findsOneWidget,
@@ -76,6 +75,11 @@ void main() {
     );
 
     expect(find.text('Needs your attention (3)'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Needs your attention (3)')).dy,
+      lessThan(tester.getTopLeft(find.text('Live status')).dy),
+      reason: 'what needs an answer comes first (UX-57)',
+    );
     expect(find.text('Indiranagar: waiting for our team to check the location'), findsOneWidget);
     expect(find.text('Indiranagar: add opening hours'), findsOneWidget);
     await tester.ensureVisible(find.text('Indiranagar: not ready to publish – 1 item missing'));
@@ -151,7 +155,7 @@ void main() {
     );
 
     expect(find.text("You don't manage any branch of this business yet."), findsNothing);
-    expect(find.textContaining('Status for'), findsNothing);
+    expect(find.text('Live status'), findsNothing);
   });
 
   testWidgets('the owner closes the business on the web (AC-W1)', (tester) async {
@@ -186,8 +190,8 @@ void main() {
       await tester.tap(find.text('Asha Clinic'));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(AppBar, 'Asha Clinic'), findsOneWidget);
-      expect(find.text('Status for Jayanagar'), findsOneWidget);
+      expect(find.widgetWithText(PageTitle, 'Asha Clinic'), findsOneWidget);
+      expect(statusHeading(noStatusSet, branch: 'Jayanagar'), findsOneWidget);
       expect(api.requestsTo(branchesPath('business-2')), hasLength(1));
     });
 
@@ -206,7 +210,7 @@ void main() {
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(AppBar, 'Ravi Stores'), findsOneWidget);
+      expect(find.widgetWithText(PageTitle, 'Ravi Stores'), findsOneWidget);
     });
 
     testWidgets('several branches: only those listed, read as "Branch: …. Change branch."', (
@@ -234,29 +238,28 @@ void main() {
       await tester.tap(find.text('Koramangala').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Status for Koramangala'), findsOneWidget);
+      expect(statusHeading(noStatusSet, branch: 'Koramangala'), findsOneWidget);
       expect(find.bySemanticsLabel('Branch: Koramangala. Change branch.'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.arrow_drop_down));
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
-      expect(find.text('Status for Koramangala'), findsOneWidget);
+      expect(statusHeading(noStatusSet, branch: 'Koramangala'), findsOneWidget);
       semantics.dispose();
     });
   });
 
-  testWidgets('the overflow menu opens the web, or customer mode', (tester) async {
+  testWidgets('a row opens the web, and the account sheet customer mode', (tester) async {
     final opened = mockUrlLauncher();
     final (api: _, :container) = await openToday(tester);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
+    await showOnToday(tester, 'Open on web');
     await tester.tap(find.text('Open on web'));
     await tester.pumpAndSettle();
     expect(opened, ['$webBaseUrl/provider/b/business-1']);
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Customer mode').last);
     await tester.pumpAndSettle();
@@ -277,7 +280,7 @@ void main() {
       },
     );
 
-    expect(find.widgetWithText(AppBar, 'ರವಿ ಸ್ಟೋರ್ಸ್'), findsOneWidget);
+    expect(find.widgetWithText(PageTitle, 'ರವಿ ಸ್ಟೋರ್ಸ್'), findsOneWidget);
     expect(
       find.text('ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ. ಸಾಮಾನ್ಯವಾಗಿ 3 ಕೆಲಸದ ದಿನಗಳವರೆಗೆ ಬೇಕಾಗುತ್ತದೆ.'),
       findsOneWidget,

@@ -50,7 +50,12 @@ export type CaseEvidence = {
   uploadedAt: string;
   /** A storefront photo's distance band as the photo records it; editable by its uploader (S-8). */
   geotagBand: string | null;
+  /** Why staff deleted it (DEC-128); null when its time was over, absent on an older replica. */
+  purgeReason?: string | null;
 };
+
+/** The one reason staff may delete a file for (API-90.2b, DEC-128). */
+export const SHOWS_AADHAAR = "SHOWS_AADHAAR";
 
 /** API-90.2: one case as staff see it. Risk signals are codes, for staff only (S-5). */
 export type VerificationCase = {
@@ -158,6 +163,8 @@ export type Refusal =
   | "not-now"
   | "too-many"
   | "purged"
+  | "not-opened"
+  | "evidence-deleted"
   | "listing-verified"
   | "not-a-match"
   | "already-claimed"
@@ -250,6 +257,23 @@ export function openEvidence(
     const file = await content.blob();
     if (!SHOWN_TYPES.has(file.type)) return { kind: "not-shown", mimeType: file.type };
     return { kind: "file", url: URL.createObjectURL(file), mimeType: file.type };
+  });
+}
+
+/** API-90.2b: deletes for good a file that shows an Aadhaar number, once the caller opened it. */
+export function deleteEvidence(
+  caseId: string,
+  evidenceId: string,
+): Promise<Outcome<VerificationCase>> {
+  const casePath = `${BASE}/cases/${encodeURIComponent(caseId)}`;
+  return attempt(async () => {
+    const response = await sendWithSession(
+      `${casePath}/evidence/${encodeURIComponent(evidenceId)}/delete`,
+      "POST",
+      { reasonCode: SHOWS_AADHAAR },
+      { "Idempotency-Key": crypto.randomUUID() },
+    );
+    return shaped(await response.json(), isCase);
   });
 }
 
@@ -383,6 +407,8 @@ export function refusalOf(error: unknown): Refusal {
     case 404:
       return "not-found";
     case 409:
+      if (error.code === "evidence_not_opened") return "not-opened";
+      if (error.code === "evidence_deleted") return "evidence-deleted";
       return error.code === "ownership_transfer_required" ? "listing-verified" : "taken";
     case 410:
       return "purged";

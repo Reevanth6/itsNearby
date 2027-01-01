@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/info_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import 'day_card.dart';
+import 'day_section.dart';
 import 'hours_checks.dart';
 import 'hours_draft.dart';
 import 'hours_editor_text.dart';
@@ -9,11 +10,12 @@ import 'hours_editor_text.dart';
 // The parts of the hours editor around the day cards (UX SCR-MP-04 Hours, Q6 and the Common
 // table's 412 row).
 
-/// One kind's header, its hint, the two copy buttons and its seven days.
+/// One kind's header, its hint, the two copy buttons and its seven days in one card.
 class KindSection extends StatelessWidget {
   const KindSection({
     super.key,
     required this.kind,
+    required this.hasTitle,
     required this.days,
     required this.problems,
     required this.keyOf,
@@ -22,6 +24,7 @@ class KindSection extends StatelessWidget {
   });
 
   final String kind;
+  final bool hasTitle;
   final List<DayDraft> days;
   final Map<RangeKey, RangeProblem> problems;
   final GlobalKey Function(RangeKey key) keyOf;
@@ -31,33 +34,52 @@ class KindSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    Widget copyPill(String label, CopyTarget target) => OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        shape: const StadiumBorder(),
+        textStyle: Theme.of(context).textTheme.labelMedium,
+      ),
+      onPressed: () => onCopy(target),
+      child: Text(label, textAlign: TextAlign.center),
+    );
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(top: 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(kindTitleOf(strings, kind), style: Theme.of(context).textTheme.titleMedium),
-          ),
-          if (kind == emergencyKind) Text(strings.mpHoursEmergencyHint),
-          TextButton(
-            onPressed: () => onCopy(CopyTarget.weekdays),
-            child: Text(strings.mpHoursCopyWeekdays),
-          ),
-          TextButton(
-            onPressed: () => onCopy(CopyTarget.everyDay),
-            child: Text(strings.mpHoursCopyAll),
-          ),
-          for (final day in weekDays)
-            DayCard(
-              kind: kind,
-              dayOfWeek: day,
-              day: days[day - 1],
-              problems: problems,
-              keyOf: keyOf,
-              onChanged: (changed) => onDayChanged(day, changed),
+          if (hasTitle)
+            Semantics(
+              header: true,
+              child: Text(
+                kindTitleOf(strings, kind),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
+          if (kind == emergencyKind) Text(strings.mpHoursEmergencyHint),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              copyPill(strings.mpHoursCopyWeekdays, CopyTarget.weekdays),
+              copyPill(strings.mpHoursCopyAll, CopyTarget.everyDay),
+            ],
+          ),
+          RowsCard(
+            margin: const EdgeInsets.only(top: 8),
+            rows: [
+              for (final day in weekDays)
+                DaySection(
+                  kind: kind,
+                  dayOfWeek: day,
+                  day: days[day - 1],
+                  problems: problems,
+                  keyOf: keyOf,
+                  onChanged: (changed) => onDayChanged(day, changed),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -73,11 +95,14 @@ class EmergencySwitch extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(AppLocalizations.of(context).mpHoursEmergency),
-    value: hasEmergency,
-    onChanged: onChanged,
+  Widget build(BuildContext context) => RowsCard(
+    rows: [
+      SwitchListTile(
+        title: Text(AppLocalizations.of(context).mpHoursEmergency),
+        value: hasEmergency,
+        onChanged: onChanged,
+      ),
+    ],
   );
 }
 
@@ -139,37 +164,6 @@ class HoursErrorSummary extends StatelessWidget {
                 TextButton(onPressed: () => onOpen(key), child: Text(rangeNameOf(strings, key))),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The sticky Save, the result line above it, and offline, why it is off (UX Q6).
-class SaveBar extends StatelessWidget {
-  const SaveBar({super.key, required this.result, required this.isOffline, required this.onSave});
-
-  final String result;
-  final bool isOffline;
-  final VoidCallback? onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(container: true, liveRegion: true, child: Text(result)),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: onSave,
-              child: Text(strings.mpCommonSave),
-            ),
-            if (isOffline) Text(strings.mpCommonNeedsConnection),
-          ],
         ),
       ),
     );

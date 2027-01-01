@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/api_problem.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../customer/profile/hours_text.dart';
@@ -40,6 +41,10 @@ String datesTextOf(AppLocalizations strings, String dateFrom, String dateTo) => 
     ? dateText(strings.localeName, dateFrom)
     : '${dateText(strings.localeName, dateFrom)} – ${dateText(strings.localeName, dateTo)}';
 
+/// "25 Dec 2026", in the form's fields.
+String dateWithYearOf(AppLocalizations strings, String date) =>
+    DateFormat('d MMM y', strings.localeName).format(DateTime.parse(date));
+
 String entryDatesOf(AppLocalizations strings, SpecialHoursEntry entry) =>
     datesTextOf(strings, entry.dateFrom, entry.dateTo);
 
@@ -50,20 +55,22 @@ String kindTextOf(AppLocalizations strings, String kind) => switch (kind) {
   _ => strings.mpSpecialKindOther,
 };
 
-/// UX: the kind is shown as text and an icon.
-IconData kindIconOf(String kind) => switch (kind) {
-  kindClosed => Icons.event_busy,
-  kindEmergencyOnly => Icons.medical_services_outlined,
-  _ => Icons.schedule,
+/// The colour of the kind's label.
+LabelTone kindToneOf(String kind) => switch (kind) {
+  kindClosed => LabelTone.bad,
+  kindSpecialHours => LabelTone.careful,
+  _ => LabelTone.plain,
 };
 
-/// "Special hours, 10:00 AM – 2:00 PM": the kind, and its hours when it has them.
-String kindAndHoursOf(AppLocalizations strings, SpecialHoursEntry entry) {
-  final (opensAt, closesAt) = (entry.opensAt, entry.closesAt);
-  final kind = kindTextOf(strings, entry.kind);
-  if (opensAt == null || closesAt == null) return kind;
-  return '$kind, ${rangeTextOf(strings, TimeRange(opensAt: opensAt, closesAt: closesAt))}';
-}
+/// "10:00 AM – 2:00 PM", for a kind that has hours.
+String? hoursTextOf(AppLocalizations strings, SpecialHoursEntry entry) =>
+    switch ((entry.opensAt, entry.closesAt)) {
+      (final opensAt?, final closesAt?) => rangeTextOf(
+        strings,
+        TimeRange(opensAt: opensAt, closesAt: closesAt),
+      ),
+      _ => null,
+    };
 
 String problemTextOfSpecial(AppLocalizations strings, SpecialProblem problem) => switch (problem) {
   NoDates() => strings.mpSpecialErrDate,

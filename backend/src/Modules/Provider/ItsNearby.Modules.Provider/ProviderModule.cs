@@ -45,6 +45,7 @@ public sealed class ProviderModule : IModule
             .AddSingleton<BranchContactService>()
             .AddSingleton<BranchPublicationDependencies>().AddSingleton<BranchPublicationService>()
             .AddSingleton<CaseEscalation>().AddSingleton<ClaimLinking>()
+            .AddSingleton<StaffEvidenceDeletion>()
             .AddSingleton<BranchReviewQueue>().AddSingleton<BranchReviewDependencies>()
             .AddSingleton<BranchReviewDecider>()
             // ST-053 slice a2: hours, special hours, live status and the business's operational status.

@@ -49,6 +49,8 @@ export type ClaimEvidence = {
   status: string;
   hasReference: boolean;
   createdAt: string;
+  /** Why our staff deleted the file (DEC-128); absent while it is kept. It counts for nothing. */
+  deletedReason?: string | null;
 };
 
 /** What a listing says that its claimant may prepare (API-40.21b, DEC-105). */

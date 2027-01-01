@@ -34,7 +34,7 @@ public sealed class RentalQuerySeedTests(PostgresFixture database) : IAsyncLifet
     [InlineData("chair on rent", "tent-shamiana-chairs event-equipment-rental")]
     [InlineData("wheelchair on rent", "medical-equipment")]
     [InlineData("meeting room on rent", "co-working-spaces")]
-    [InlineData("house rent agreement", "notary")]
+    [InlineData("house rent agreement", "documentation-agents")] // Notary is hidden (0092)
     [InlineData("house on rent", Homes, true)]
     [InlineData("flat for rent", Homes, true)]
     [InlineData("2 bhk house for rent in whitefield", Homes, true)]

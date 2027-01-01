@@ -69,6 +69,29 @@ void main() {
       expect(find.text('Too many changes. Try again in 1:05.'), findsOneWidget);
     });
 
+    testWidgets('nothing can be set until the wait is over', (tester) async {
+      var now = todayNow;
+      await openToday(
+        tester,
+        clock: () => now,
+        answers: {liveStatusPath(): (_) => problem(429, 'rate_limited', retryAfterSeconds: 65)},
+      );
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Available'));
+      await tester.pumpAndSettle();
+      bool isOn(Type type, String label) =>
+          tester.widget<ButtonStyleButton>(find.widgetWithText(type, label)).onPressed != null;
+      expect(isOn(OutlinedButton, 'Busy'), isFalse);
+      expect(isOn(TextButton, 'Change'), isFalse);
+
+      now = todayNow.add(const Duration(seconds: 66));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Try again in'), findsNothing);
+      expect(isOn(OutlinedButton, 'Busy'), isTrue);
+      expect(isOn(TextButton, 'Change'), isTrue);
+    });
+
     testWidgets('429 without it: later', (tester) async {
       await failWith(tester, (_) => const FakeResponse(429, {'code': 'rate_limited'}));
       expect(find.text('Too many changes. Try again later.'), findsOneWidget);

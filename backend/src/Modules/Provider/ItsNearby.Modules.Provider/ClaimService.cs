@@ -251,7 +251,8 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             ORDER BY history.occurred_at, history.id;
 
             SELECT evidence.id, evidence.evidence_type AS evidenceType, {EvidenceRules.ClaimantStatusSql} AS status,
-                   evidence.reference_ciphertext IS NOT NULL AS hasReference, evidence.created_at AS createdAt
+                   evidence.reference_ciphertext IS NOT NULL AS hasReference, evidence.created_at AS createdAt,
+                   evidence.purge_reason AS deletedReason
             FROM provider.claim_evidence evidence
             JOIN provider.claims claim ON claim.id = evidence.claim_id
             WHERE evidence.claim_id = @claimId AND claim.claimant_user_id = @caller
@@ -269,7 +270,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
             .Select(row => new ClaimHistoryDto(row.Status, Utc(row.At))).ToList();
         var evidence = (await reader.ReadAsync<EvidenceRow>())
             .Select(row => new ClaimEvidenceDto(row.Id, row.EvidenceType, row.Status, row.HasReference,
-                Utc(row.CreatedAt))).ToList();
+                Utc(row.CreatedAt), row.DeletedReason)).ToList();
         var listingDraft = await reader.ReadSingleOrDefaultAsync<ClaimListingDrafts.OnClaimPage>();
         if (claim is null) return null;
 
@@ -295,7 +296,7 @@ public sealed class ClaimService(IDbConnectionFactory database, IIdGenerator ids
     private sealed record HistoryRow(string Status, DateTime At);
 
     private sealed record EvidenceRow(Guid Id, string EvidenceType, string Status, bool HasReference,
-        DateTime CreatedAt);
+        DateTime CreatedAt, string? DeletedReason);
 
     // Npgsql reads timestamptz as a UTC DateTime.
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

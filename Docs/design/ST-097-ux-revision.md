@@ -96,6 +96,26 @@ all the others, which would else stay in front of it.
 - A wrong code is red edges and a sentence, never the colour alone. The six boxes are one field with one name to a screen reader.
 - **MINOR, accepted:** TalkBack reads "I accept the …" at the box and again at its links, so that each link can be opened by itself.
 
+**A3, the owner's screens, as built (2027-01-01).** What differs from the drawings, or wasn't in them:
+
+| On Android | Why |
+|---|---|
+| "Open on web" stays, as the last row of Today | The menu that held it is gone, and branches and products are still changed on the web |
+| The verification card shows only when it has something to say | "Verified business" stands under the name, and a request for more is in "Needs your attention" |
+| The length sheet's button reads "Set Busy for 2 hours", or "until 9:00 PM" for closing time | It says what it does; the length alone sets nothing |
+| A day's bin is there only when the day has more than one pair of times | With one, "Closed" does the same |
+| The reply is a page of its own, as the appeal is, and says how many new files go with it | The claim's page has one action at its foot |
+| The claim keeps the sentence about Aadhaar cards, the privacy text and the permission box | BUG-106, LEG-04 and S-32 ask for them |
+| The history shows dates without times, oldest first, as on the web | UX-58, UX-59 |
+| An empty date, and a file whose kind isn't chosen, read "Choose" | The field needs words |
+
+**Checked for words and accessibility (ux-localization, 2027-01-01), on the built screens, light, dark and at twice the letters:**
+
+- One amber button a page: what needs an answer first on Today, and the foot of every other page.
+- Three states or choices stand side by side only where their words fit (`FittingRow`); else each has a line.
+- The live status is read as one line, and a claim's status by itself, before its details.
+- A button that is off says why, beside it or at the page's foot.
+
 ## 5. Open
 
 - **The star rating and price type filters stay** (DEC-082), in the Filters sheet; the drawings leave them out.
