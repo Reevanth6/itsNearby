@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-122 Lawyers and notaries are hidden from customers and businesses for now   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "remove lawyer category for now completely")
+Question: BUG-103, ask 2: closing the category to new businesses leaves it visible. Is it hidden from customers as well?
+Decision:
+1. **Lawyers & advocates and Notary are switched off:** in no list, page, search, suggestion or sitemap, and not in the starter listings
+   (ST-083). Their rows stay, so showing them again is one change.
+2. **Notary goes with lawyers** (our reading of "the lawyer category", told to the owner): lawyer pack 2 L-42 treats the two as one.
+3. **"Rent agreement" now points to Documentation agents,** which had been Notary's. Otherwise "house rent agreement" would show PGs and
+   hostels. That category is closed to businesses too (DEC-078), so the search finds nobody yet.
+Rationale / citations: BUG-103; lawyer pack 2 L-42 (Bar Council of India Rules, Rule 36; the Madras High Court's 2024 decision). It costs
+nothing in a pilot of invited shops.
+Affects: 08 §5 Q4 and §3.16; ST-064, ST-083; migration 0092. Accountants stay as they are until the lawyer answers L-44.
+Revisit when: the lawyer says how advocates may be shown, or the Supreme Court decides.
+
 ## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
 accountant and a lawyer to confirm; an answer of theirs can reopen any item.

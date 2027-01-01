@@ -1067,6 +1067,10 @@ scan, 2026-12-26)
   and domestic help and home tutors (Q6), "Licence verified" for pre-schools and day care (Q7, which are not
   restricted, even in the restricted care cluster), and keeping lawyers out of the
   coverage bonus and "Nearby" highlights (Q4).
+- **A category is hidden with `is_active = false`, not deleted** (BUG-103, DEC-122, 2027-01-01): lawyers and notaries since 0092. It then
+  has no page, list, search word, suggestion or sitemap entry, and no business can choose it. Before you hide another: a business that is
+  already in it stays public and can be found by its name, so move or hide it too; and look at what its `category_rented_items` and aliases
+  answered, since another category may now take the same words. To bring these two back, also delete 0092's "agreement" row.
 - The API matches on `category_aliases.alias`, normalised when the snapshot loads. `normalized_alias` is only
   `lower(alias)` here, and `weight` and `locale` are unused (the search-relevance review of `TextMatch`, ST-020).
 
