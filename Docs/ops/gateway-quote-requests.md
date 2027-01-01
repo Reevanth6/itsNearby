@@ -94,14 +94,11 @@ later, if the price and the success rate make it worth building.
 **Refunds expected.** (1) A first purchase of the Growth plan, in full, if the business cancels within 7 days of
 paying. (2) Unused paid balance, on request at any time. (3) Unused paid balance at 5 months, automatically: these
 will be part refunds of one top-up, often small, sent by API in a run each [DAY OR WEEK]. (4) A payment made twice by
-mistake. (5) One month's share of a Growth plan's price, where a month had fewer than 10 customer contacts and the
-plan cannot be made longer because no plan runs past 365 days from its start (owner, 2027-01-01). This is a part
-refund of the plan's payment, a twelfth of it on a 12-month plan, and there can be several for one payment. All go
-to the original method, and we send each within 7 calendar days of the day it falls due. Cases 1, 2 and 4 should be
-few. Case 3 depends on how much balance is left unused, and once top-ups are on sale it may be the largest count
-[OWNER TO GIVE A FIGURE FOR EACH: a gateway will ask]. Case 5 can fall due up to 12 months after the payment, which
-is later than the six months in which both gateways' pages allow a refund to source (§5.1); question 20 asks about
-that limit and question 62 about a refund that cannot reach its source.
+mistake. All go to the original method, and we send each within 7 calendar days of the day it falls due. Cases 1, 2
+and 4 should be few. Case 3 depends on how much balance is left unused, and once top-ups are on sale it may be the
+largest count [OWNER TO GIVE A FIGURE FOR EACH: a gateway will ask]. No refund is made under the results promise: it
+adds free months to a 3-month plan, and on a 12-month plan gives a voucher that lowers the price of the next 12-month
+plan. It never pays money (owner, 2027-01-01), so a renewed plan is simply one payment of a lower amount.
 
 **Disputes expected.** Rare: the payers are businesses, every payment is authenticated, and we keep a record of
 what each rupee bought.
