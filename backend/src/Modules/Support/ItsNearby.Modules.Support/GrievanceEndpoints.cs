@@ -58,12 +58,14 @@ public static class GrievanceEndpoints
             : Refusal(context, outcome.Error, outcome.RetryAfterSeconds);
     }
 
-    private static IResult Policies(ILegalPolicies policies, GrievanceOptions options) =>
+    private static IResult Policies(ILegalPolicies policies, GrievanceOptions options, OperatorOptions company) =>
         Results.Ok(new LegalPoliciesResponse(
             policies.Current().Select(policy => new PolicyDto(policy.Type, policy.Version, policy.EffectiveDate))
                 .ToList(),
-            new GrievanceOfficerDto(options.OfficerName, options.OfficerEmail),
-            new GrievancePeriodsDto(options.AcknowledgeWithinHours, options.ResolveWithinDays)));
+            new GrievanceOfficerDto(options.OfficerName, options.OfficerEmail, options.OfficerPostalAddress),
+            new GrievancePeriodsDto(options.AcknowledgeWithinHours, options.ResolveWithinDays),
+            new OperatorDto(company.LegalName, company.RegisteredOffice, company.CompanyNumber,
+                company.CustomerCareEmail, company.CustomerCarePhone)));
 
     private static IResult Refusal(HttpContext context, Error error, int? retryAfterSeconds)
     {

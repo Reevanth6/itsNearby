@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/branch_profile.dart';
 import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
+import '../../support/url_launcher.dart';
 
 const _path = '/v1/branches/$branchId';
 
@@ -85,6 +86,22 @@ void main() {
     expect(find.text('Closed'), findsNWidgets(2));
     expect(find.text('Holidays and special hours'), findsNothing);
     expect(find.textContaining('Serves'), findsNothing);
+  });
+
+  testWidgets('BUG-101: says beside the mark what was checked, and leads to the whole of it', (
+    tester,
+  ) async {
+    final opened = mockUrlLauncher();
+    await openProfile(tester);
+
+    expect(
+      find.text('We checked who runs it, not its trade licences or the quality of its work.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'What “Verified business” means'));
+    await tester.pumpAndSettle();
+
+    expect(opened, ['http://10.0.2.2:3000/en/legal/verified-business']);
   });
 
   testWidgets('the business is the title, its branch the line under it (DEC-084, BUG-053)', (

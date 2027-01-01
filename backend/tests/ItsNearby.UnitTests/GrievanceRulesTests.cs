@@ -160,8 +160,5 @@ public sealed class GrievanceRulesTests
         Assert.Equal((24, 7, 3, 3, 10, 200), (options.AcknowledgeWithinHours, options.ResolveWithinDays,
             options.GuestPerDevicePerDay, options.GuestPerIpPerDay, options.PerUserPerDay,
             options.GuestPerHourTotal));
-        options.OfficerEmail = " ";
-        Assert.Throws<InvalidOperationException>(options.EnsureValid);
-        Assert.Throws<InvalidOperationException>(new GrievanceOptions { OfficerName = "" }.EnsureValid);
     }
 }

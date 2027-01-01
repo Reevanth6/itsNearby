@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
+import { OperatorContact } from "@/components/legal/OperatorContact";
 import { BRAND_NAME } from "@/lib/brand";
 import { getLegalPolicies, policyOf, within } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
@@ -37,6 +38,8 @@ export default async function TermsPage({ params }: PageProps) {
         directory: we do not sell, deliver, book or take payment for anything. Any deal you make is
         between you and the business.
       </p>
+      <h2>Who runs {BRAND_NAME}</h2>
+      <OperatorContact operator={found?.operator} />
       <h2>Who can use it</h2>
       <p>
         Anyone can search and view listings without an account. To create an account, call or get
@@ -46,8 +49,13 @@ export default async function TermsPage({ params }: PageProps) {
       <h2>Listings and what they claim</h2>
       <ul>
         <li>
-          Businesses add and keep their own details. A &quot;verified&quot; badge means we checked
-          who owns the listing, not that every price or item is correct.
+          Businesses add and keep their own details. “Verified business” means we checked who runs
+          the business, not its trade licences, its prices or the quality of its work.{" "}
+          <Link href="/en/legal/verified-business">What we check</Link>.
+        </li>
+        <li>
+          Payment never changes the order of results.{" "}
+          <Link href="/en/legal/how-results-are-ordered">How results are ordered</Link>.
         </li>
         <li>
           Prices, stock and services show when the business last confirmed them. Check with the

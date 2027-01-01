@@ -11,6 +11,9 @@ export const englishSite = {
   "legal.privacy": "Privacy Notice",
   "legal.officer": "Grievance Officer",
   "legal.grievance": "Raise or check a grievance",
+  "legal.about": "About and contact",
+  "legal.ranking": "How results are ordered",
+  "legal.runBy": "Run by {name}",
 } as const;
 
 export const kannadaSite: Record<keyof typeof englishSite, string> = {
@@ -21,4 +24,7 @@ export const kannadaSite: Record<keyof typeof englishSite, string> = {
   "legal.privacy": "ಗೌಪ್ಯತಾ ಸೂಚನೆ",
   "legal.officer": "ಕುಂದುಕೊರತೆ ಅಧಿಕಾರಿ",
   "legal.grievance": "ದೂರು ಸಲ್ಲಿಸಿ ಅಥವಾ ದೂರಿನ ಸ್ಥಿತಿ ನೋಡಿ",
+  "legal.about": "ನಮ್ಮ ಬಗ್ಗೆ ಮತ್ತು ಸಂಪರ್ಕ",
+  "legal.ranking": "ಫಲಿತಾಂಶಗಳ ಕ್ರಮ ಹೇಗೆ",
+  "legal.runBy": "ನಡೆಸುವವರು: {name}",
 };

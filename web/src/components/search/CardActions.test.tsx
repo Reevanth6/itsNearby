@@ -55,7 +55,8 @@ describe("a card's link to its profile (UX-WEB-02)", () => {
 
     const title = screen.getByRole("heading", { level: 3 });
     expect(within(title).getAllByRole("link")).toHaveLength(1);
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    // The title, the two actions, and the verified mark (BUG-101).
+    expect(screen.getAllByRole("link")).toHaveLength(4);
   });
 });
 
@@ -189,6 +190,9 @@ describe("cards without actions", () => {
     const article = show(card);
 
     expect(article.querySelector(".card-actions")).toBeNull();
-    expect(within(article).getAllByRole("link")).toHaveLength(1);
+    // The title, and no action: the verified mark leads to a legal page (BUG-101).
+    const links = within(article).getAllByRole("link");
+    const others = links.filter((link) => !link.getAttribute("href")!.startsWith("/en/legal/"));
+    expect(others).toHaveLength(1);
   });
 });

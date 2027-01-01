@@ -375,6 +375,28 @@ fieldset > .field-error {
 .nearby li {
   flex: 0 0 min(272px, 85vw);
 }
+/* The mark leads to what it means (BUG-101): as easy to hit as a finger needs. */
+.verified-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: inherit;
+}
+.verified-mark::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+/* Links that stand alone on lines under each other, far enough apart for a finger. */
+.link-list a {
+  display: inline-block;
+  padding-block: 12px;
+}
+.verified-note {
+  font-size: 0.9375rem;
+}
 .nearby .verified {
   display: flex;
   align-items: center;
@@ -1620,15 +1642,26 @@ body:has(> .site-footer) > main {
   margin-top: auto;
   border-top: 1px solid var(--hairline);
 }
-.site-footer nav {
+.site-footer nav,
+.site-operator {
   max-width: 960px;
   margin: 0 auto;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
   color: var(--muted);
   font-size: 0.9375rem;
 }
-.site-footer p {
+.site-footer nav {
+  padding: 8px 16px 0;
+}
+.site-footer nav p {
   margin: 12px 0 0;
+}
+/* It keeps its line while the server reads who runs the service, so the page's foot stays still. */
+.site-operator {
+  box-sizing: content-box;
+  min-height: 48px;
+  padding: 0 16px calc(8px + env(safe-area-inset-bottom));
+  line-height: 48px;
+  overflow-wrap: anywhere;
 }
 .site-footer ul {
   display: flex;
@@ -1640,7 +1673,7 @@ body:has(> .site-footer) > main {
 }
 /* As wide as the two pages that are wider than the rest, so its links start under the logo. */
 @media (min-width: 1024px) {
-  main:is(.results-page, .shop-page) ~ .site-footer nav {
+  main:is(.results-page, .shop-page) ~ .site-footer :is(nav, .site-operator) {
     max-width: 1160px;
   }
 }

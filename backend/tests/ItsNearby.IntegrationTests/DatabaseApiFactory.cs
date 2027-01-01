@@ -46,6 +46,8 @@ internal sealed class DatabaseApiFactory(
         builder.UseSetting("Search:StateSigningKey", TestSearchStateKey);
         // A test host runs the fakes by saying so (ARC-06.3).
         builder.UseSetting("Adapters:AllowFakes", "true");
+        // And with the placeholders for who runs the service (BUG-098).
+        builder.UseSetting("Legal:AllowPlaceholders", "true");
         builder.UseSetting("Security:FieldEncryption:CurrentKeyVersion", "1");
         builder.UseSetting("Security:FieldEncryption:Keys:1", TestFieldKey);
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

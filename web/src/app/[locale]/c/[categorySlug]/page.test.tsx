@@ -64,7 +64,8 @@ describe("the city page (SCR-WC-03)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Plumbing in Bengaluru");
     expect(screen.getByText(/^2 places/)).toBeInTheDocument();
     const list = screen.getAllByRole("list").find((element) => element.className === "results")!;
-    const links = within(list).getAllByRole("link");
+    const titles = within(list).getAllByRole("heading", { level: 2 });
+    const links = titles.map((title) => within(title).getByRole("link"));
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/en/b/ravi-plumbing-0193d000-0000-7000-8000-000000000002",
       "/en/b/0193d000-0000-7000-8000-000000000001/o/0193c000-0000-7000-8000-000000000001",
@@ -230,6 +231,12 @@ describe("the questions (02 §7, ST-119 slice 6)", () => {
         "and shown apart from these results.",
     );
     expect(section).toHaveTextContent(`${BRAND_NAME} takes no payment and no booking.`);
+    // BUG-099, BUG-101: the two open answers lead to the whole of it.
+    const more = within(section).getAllByRole("link");
+    expect(more.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["What this means", "/en/legal/verified-business"],
+      ["How results are ordered", "/en/legal/how-results-are-ordered"],
+    ]);
   });
 
   it("asks nothing where no place is listed", async () => {

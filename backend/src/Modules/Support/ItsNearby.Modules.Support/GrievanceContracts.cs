@@ -19,11 +19,17 @@ public sealed record GrievanceStatus(
 
 /// <summary><c>GET /v1/legal/policies</c> (LEG-01, LEG-04): one source for the legal pages and the apps.</summary>
 public sealed record LegalPoliciesResponse(
-    IReadOnlyList<PolicyDto> Policies, GrievanceOfficerDto GrievanceOfficer, GrievancePeriodsDto GrievancePeriods);
+    IReadOnlyList<PolicyDto> Policies, GrievanceOfficerDto GrievanceOfficer, GrievancePeriodsDto GrievancePeriods,
+    OperatorDto Operator);
 
 public sealed record PolicyDto(string Type, string Version, DateOnly? EffectiveDate);
 
-public sealed record GrievanceOfficerDto(string Name, string Email);
+public sealed record GrievanceOfficerDto(string Name, string Email, string PostalAddress);
+
+/// <summary>Who runs the service and how to reach them (BUG-098).</summary>
+public sealed record OperatorDto(
+    string LegalName, string RegisteredOffice, string CompanyNumber, string CustomerCareEmail,
+    string CustomerCarePhone);
 
 /// <summary>The periods a new ticket gets, so that no page can promise another (BUG-097, LEG-05 c).</summary>
 public sealed record GrievancePeriodsDto(int AcknowledgeWithinHours, int ResolveWithinDays);

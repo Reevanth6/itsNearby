@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
+import { OperatorContact } from "@/components/legal/OperatorContact";
 import { BRAND_NAME } from "@/lib/brand";
 import { getLegalPolicies, policyOf } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
@@ -115,6 +116,7 @@ export default async function PrivacyPage({ params }: PageProps) {
         <li>complain to our Grievance Officer, and then to the Data Protection Board of India.</li>
       </ul>
       <h2>Contact</h2>
+      <OperatorContact operator={found?.operator} />
       <OfficerContact officer={found?.grievanceOfficer} />
     </LegalDocument>
   );

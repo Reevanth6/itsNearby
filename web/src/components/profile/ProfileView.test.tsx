@@ -28,6 +28,12 @@ describe("profile view", () => {
     expect(screen.getByText("Jayanagar")).toBeInTheDocument();
     expect(screen.getByText("Hardware shop")).toBeInTheDocument();
     expect(screen.getByText("Verified business")).toBeInTheDocument();
+    // BUG-101: what it means, beside it, and one tap to the whole of it.
+    expect(screen.getByText(/^We checked who runs it, not its trade licences/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "What this means" })).toHaveAttribute(
+      "href",
+      "/en/legal/verified-business",
+    );
     expect(screen.getByText("actions")).toBeInTheDocument();
     expect(screen.getByText("Pipes, taps and fittings.")).toBeInTheDocument();
     expect(screen.getByText("12, 4th Main, Jayanagar")).toBeInTheDocument();
@@ -45,6 +51,7 @@ describe("profile view", () => {
 
     expect(screen.getAllByText("Sharma Hardware")).toHaveLength(1);
     expect(screen.queryByText("Verified business")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "What this means" })).toBeNull();
   });
 
   it("passes the open-now line only the hours and live status (UX-WEB-04)", () => {

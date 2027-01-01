@@ -23,9 +23,10 @@ export const englishBusiness = {
     `No commission, and nobody in between. ${BRAND_NAME} takes no orders ` + "and no payments.",
   "business.fair.title": "The order of results can't be bought",
   "business.fair.body":
-    "Results are ordered mainly by how well they match, how near they are, and how recently the " +
-    "shop confirmed its details. Payment never changes that order. When we add advertisements, " +
-    "each will be marked “Ad” and shown apart from the normal results.",
+    "Results are ordered by how well they match, how near they are, how recently the shop " +
+    "confirmed its details, whether we checked who runs it and how complete its listing is. " +
+    "Payment never changes that order. When we add advertisements, each will be marked “Ad” and " +
+    "shown apart from the normal results.",
   // LOC-05: true only of a business that goes to its customers.
   "business.home.title": "Work from home and visit customers? Your address stays private",
   "business.home.body":
