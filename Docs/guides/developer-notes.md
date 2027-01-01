@@ -1231,7 +1231,7 @@ Remove a story's section once its items are done.
   test, a log or a message. Tests use invented places.
 - **Whoever reads public businesses without `provider.v_public_branches` asks `StarterListings.VisibleSql` too;** else starter listings show
   while the switch is off. Four do today (`ClaimService`, `DuplicateFinder`, `ProfileStore`, `AddressMatches`). **The next migration that
-  replaces the view carries 0093's last condition on,** word for word: `StarterListingSwitchTests` compares the two.
+  replaces the view carries 0094's last condition on,** word for word: `StarterListingSwitchTests` compares the two.
 - **A change to the kinds, the words or the tags** (`StarterKinds`, `StarterHomes`, `StarterStreets`, `StarterPlaceRules`, `BarredWords`) takes
   a new `StarterPlaceRules.Version`. `A_change_of_the_lists_takes_a_new_version_of_the_rules` fails until both values are written anew. `BarredWords`
   is shared on purpose: BUG-100's screen of names and items is to use it, so a word added there counts here as well.

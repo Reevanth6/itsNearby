@@ -11,7 +11,7 @@ namespace ItsNearby.Modules.Provider;
 public static class StarterListings
 {
     /// <summary>
-    /// The public rule for <c>provider.businesses business</c>, word for word as in <c>v_public_branches</c> (0093):
+    /// The public rule for <c>provider.businesses business</c>, word for word as in <c>v_public_branches</c> (0094):
     /// whoever reads public businesses without that view asks this too. No row in the switch means off.
     /// </summary>
     public const string VisibleSql = """
