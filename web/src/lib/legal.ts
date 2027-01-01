@@ -9,7 +9,21 @@ export type PolicyType = "TERMS" | "PRIVACY";
 
 export type Policy = { type: PolicyType; version: string; effectiveDate: string | null };
 
-export type GrievanceOfficer = { name: string; email: string };
+export type GrievanceOfficer = {
+  name: string;
+  email: string;
+  /** Absent from an API older than this page. */
+  postalAddress?: string;
+};
+
+/** Who runs the service (BUG-098): the company's own details, from the API's deploy settings. */
+export type Operator = {
+  legalName: string;
+  registeredOffice: string;
+  companyNumber: string;
+  customerCareEmail: string;
+  customerCarePhone: string;
+};
 
 /** How soon a grievance is acknowledged and resolved: what a new ticket gets (BUG-097). */
 export type GrievancePeriods = { acknowledgeWithinHours: number; resolveWithinDays: number };
@@ -19,6 +33,8 @@ export type LegalPolicies = {
   grievanceOfficer: GrievanceOfficer;
   /** Absent from an API older than this page. */
   grievancePeriods?: GrievancePeriods;
+  /** Absent from an API older than this page. */
+  operator?: Operator;
 };
 
 /** The policies and the officer; an answer of another shape is unavailable (CS-17). */
@@ -46,12 +62,16 @@ export function within(count: number | undefined, unit: "hour" | "day"): string 
 
 function isLegalPolicies(value: unknown): value is LegalPolicies {
   if (typeof value !== "object" || value === null) return false;
-  const { policies, grievanceOfficer, grievancePeriods } = value as Record<string, unknown>;
+  const { policies, grievanceOfficer, grievancePeriods, operator } = value as Record<
+    string,
+    unknown
+  >;
   return (
     Array.isArray(policies) &&
     policies.every(isPolicy) &&
     isOfficer(grievanceOfficer) &&
-    (grievancePeriods === undefined || isPeriods(grievancePeriods))
+    (grievancePeriods === undefined || isPeriods(grievancePeriods)) &&
+    (operator === undefined || isOperator(operator))
   );
 }
 
@@ -73,6 +93,22 @@ function isPeriods(value: unknown): value is GrievancePeriods {
 
 function isOfficer(value: unknown): value is GrievanceOfficer {
   if (typeof value !== "object" || value === null) return false;
-  const { name, email } = value as Record<string, unknown>;
-  return typeof name === "string" && typeof email === "string";
+  const { name, email, postalAddress } = value as Record<string, unknown>;
+  return (
+    typeof name === "string" &&
+    typeof email === "string" &&
+    (postalAddress === undefined || typeof postalAddress === "string")
+  );
+}
+
+function isOperator(value: unknown): value is Operator {
+  if (typeof value !== "object" || value === null) return false;
+  const details = value as Record<string, unknown>;
+  return [
+    details.legalName,
+    details.registeredOffice,
+    details.companyNumber,
+    details.customerCareEmail,
+    details.customerCarePhone,
+  ].every((detail) => typeof detail === "string");
 }

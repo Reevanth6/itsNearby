@@ -1,5 +1,6 @@
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { OperatorLine } from "@/components/legal/OperatorLine";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BRAND_NAME } from "@/lib/brand";
@@ -43,7 +44,9 @@ describe("customer root layout", () => {
   ])("ends every page of /%s with the legal links, in %s (BUG-052)", async (asked, locale) => {
     const last = partsOf(await renderLayout(asked)).at(-1);
 
-    expect(last).toMatchObject({ type: SiteFooter, props: { locale } });
+    // BUG-098: no page waits for the line that names the company.
+    const line = { type: Suspense, props: { children: { type: OperatorLine, props: { locale } } } };
+    expect(last).toMatchObject({ type: SiteFooter, props: { locale, children: line } });
   });
 
   it("draws an address without a language in English, as a throw is a blank page", async () => {

@@ -12,6 +12,7 @@ import '../support/branch_profile.dart';
 import '../support/location.dart';
 import '../support/location_app.dart';
 import '../support/test_app.dart';
+import '../support/url_launcher.dart';
 import 'results/results_test_app.dart';
 
 // "Nearby" on the home (ENG-01, SCR-MC-03, DEC-104): verified businesses around where searches
@@ -124,6 +125,25 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('BUG-101: the mark on a card says what it means, without opening the business', (
+    tester,
+  ) async {
+    final opened = mockUrlLauncher();
+    await _home(
+      tester,
+      lastUsed: koramangala,
+      answer: (_) => {
+        'nearby': [_shop(1)],
+      },
+    );
+
+    await tester.tap(find.text('Verified business'));
+    await tester.pumpAndSettle();
+
+    expect(opened, ['http://10.0.2.2:3000/en/legal/verified-business']);
+    expect(find.byType(BranchProfileScreen), findsNothing);
   });
 
   testWidgets('the row scrolls sideways, its cards as high as the highest, also with letters twice '

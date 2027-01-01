@@ -16,10 +16,8 @@ is not done yet; the number after it is its entry in our own list of faults (`Do
   which people search for products, shops and services near them.
 - **Businesses list free.** A listing shows products and services with prices and stock, hours, whether the shop is
   open now, and contact details. The free **"verified"** mark means staff saw papers that show who runs the business.
-  It does not mean the trade's licence was checked or the address was visited. **Today** the mark is the two words
-  "Verified business" alone, with no link; only the foot of a category page says what was checked, and nowhere is
-  it said that no licence was. **Planned before the pilot:** what was and was not checked is said beside the mark or
-  one tap from it (BUG-101).
+  It does not mean the trade's licence was checked or the address was visited. What was and was not checked is said
+  beside the mark on a shop's and an item's page, and one tap from it on a card, on a page of its own (BUG-101).
 - **Customers** search without an account. To see a phone number or get directions they sign in with their mobile
   number and a one-time code sent on WhatsApp, and confirm they are 18 or older.
 - **What it does not do:** it takes no orders, no payments from customers, no bookings, no delivery, and has no chat.
@@ -45,8 +43,8 @@ is not done yet; the number after it is its entry in our own list of faults (`Do
   impersonating images; 3 hours after a court or government order). All are calendar time; no paper may promise a
   longer one. **Today** the product works to 24 hours and 15 days, with one clock for every kind of complaint, and
   its public pages say 15 days. **Planned before the pilot:** 7 days and the shorter clocks (BUG-097).
-- **How results are ordered. Today** no page explains it, and the one answer on a category page names three of the
-  five things the order depends on. **Planned before the pilot:** a page that names all five (BUG-099).
+- **How results are ordered.** A page, linked from the foot of every page and from the app, names the groups results
+  are listed in and the five things the order depends on, heaviest first, and says that no payment is one (BUG-099).
 
 ## 2. Where it stands
 
@@ -55,10 +53,10 @@ is not done yet; the number after it is its entry in our own list of faults (`Do
   filing). That moves it from 15 January 2027 by about 2 to 4 weeks; no new date is set. There is no fallback in the
   owner's own name. The pilot is website only, English only, for invited shops in Jayanagar, Bellandur and
   Koramangala. The public launch has no date.
-- **The company runs the pilot and everything after it. Today** no page says who runs the service: there is no
-  legal name, office address or customer-care contact, the Grievance Officer's name and email are placeholders, and
-  there is no place to set a postal address. **Planned before the pilot:** the site shows the company's name, its
-  registered office, a customer-care contact and the Grievance Officer's contact (BUG-098). The owner's own name is
+- **The company runs the pilot and everything after it. Today** the site and the app have the places for the
+  company's name, registered office, company number and customer-care contact, and for the Grievance Officer's name,
+  email and postal address, all with placeholders. **Planned before the pilot:** the real values, once the company
+  exists; a deployed service doesn't start without them (BUG-098). The owner's own name is
   not published as the operator; whether the Grievance Officer may be shown by role alone is a question for the
   lawyer.
 - **Nothing is sold in the pilot**, the set-up service included. No GST registration, current account or gateway

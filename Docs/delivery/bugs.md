@@ -11,8 +11,8 @@ Last updated: 2027-01-01
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
-| S2 major | 7 | 0 | 9 |
-| S3 minor | 6 | 2 | 50 |
+| S2 major | 6 | 1 | 9 |
+| S3 minor | 5 | 3 | 50 |
 | S4 cosmetic | 1 | 0 | 29 |
 
 ## Lifecycle
@@ -46,10 +46,10 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
 | BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
-| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | NEW | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | FIXED | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `legal-pages.test.tsx`, `NearbySection.test.tsx`, `ProfileView.test.tsx`, `e2e/legal-links.spec.ts` (BUG-101); mobile `result_cards_test.dart`, `nearby_section_test.dart`, `branch_profile_screen_test.dart` (BUG-101) | |
 | BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | NEW | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | NEW | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | FIXED | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` | web `ranking-factors.test.ts`, `legal-pages.test.tsx` (BUG-099); mobile `legal_screen_test.dart` | |
+| BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | BLOCKED | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-098-099-101` (part 1: the settings and the pages) | `PublishedDetailsTests`, `PipelineTests` (BUG-098), `GrievanceStatusTests`; web `legal-pages.test.tsx`, `OperatorLine.test.tsx`; mobile `legal_screen_test.dart`, `legal_test.dart` | |
 | BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | BLOCKED | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: 7 days) | web `legal-pages.test.tsx`, `grievance-page.test.tsx`, `legal.test.ts` (BUG-097); `GrievanceRulesTests`, `GrievanceApiTests`, `GrievanceStatusTests` | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
@@ -328,7 +328,7 @@ Severity: S2        Status: NEW        Story: ST-083
 
 ### BUG-101: "Verified business" says nothing of what was checked, nor that no trade licence was
 
-Severity: S3        Status: NEW        Story: no story
+Severity: S3        Status: FIXED        Story: no story
 
 - **Launch row:** C1 (no row of its own)
 - **IDs violated:** D012 in spirit. Lawyer pack 2, L-47 and launch item 5
@@ -349,6 +349,11 @@ Severity: S3        Status: NEW        Story: no story
   2. **Done when:** from every place the mark shows, its meaning is one tap away at most, on the web and Android, with tests; the words are
      those the lawyer approved (L-47, sub-question 5: may "verified" be used when the licence wasn't checked?).
   3. **Needs first:** ux-localization for the words and the place; the lawyer for L-47. The build needs neither to start.
+- **Fixed (2027-01-01):** `/en/legal/verified-business` says which papers and photo we look at, when, and what we don't check: the trade's
+  licences, the quality, the prices, and the address in person. The mark on a card (results, the home's "Nearby", a category's list) leads
+  there on the web and Android; the shop's and the item's page say it in a line beside the mark, with the link. The standee keeps the two
+  words: it is paper, and its QR code opens the shop's page, where the line stands. The lawyer still reads the words (L-47, sub-question 5)
+  before C1 closes.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-100: Nothing screens a business's name, its description or a catalog item for barred goods
@@ -385,7 +390,7 @@ Severity: S2        Status: NEW        Story: ST-117 (the list and the gate), ST
 
 ### BUG-099: No page says how results are ordered, and the category page names three factors where the ranking has five
 
-Severity: S2        Status: NEW        Story: no story (the words: ST-119, ST-032)
+Severity: S2        Status: FIXED        Story: no story (the words: ST-119, ST-032)
 
 - **Launch row:** C1 (no row of its own)
 - **IDs violated:** SRCH-04 in what is said of it. Lawyer pack 2, L-40, L-39 and launch item 3
@@ -412,11 +417,16 @@ Severity: S2        Status: NEW        Story: no story (the words: ST-119, ST-03
   3. **Done when:** the page is live in both clients, every sentence about the order agrees with the weights, and the lawyer has read it (L-40).
   4. **Needs first:** search-relevance for the true list; ux-localization for the words. The lawyer's reading before C1 closes, not before
      the build.
+- **Fixed (2027-01-01):** `/en/legal/how-results-are-ordered` gives the groups of DEC-117, then the five factors by weight, linked from the
+  footer, the Terms, the category page and the Android Legal screen. `web/src/lib/ranking-factors.test.ts` reads the API's `Search:Weights`
+  and fails when their order and the words differ, also for the category answer and "For businesses". The page says that a verified business
+  can count for a little less while staff look into a possible fraud (DEC-104), without the number of reports; the owner agreed to that
+  sentence on 2027-01-02. The lawyer still reads the page (L-40) before C1 closes.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-098: No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address
 
-Severity: S2        Status: NEW        Story: ST-080 (the setting and the pages), ST-117 (C7)
+Severity: S2        Status: BLOCKED        Story: ST-080 (the setting and the pages), ST-117 (C7)
 
 - **Launch row:** C7, C10, C2
 - **IDs violated:** LEG-01 (name, email and postal address). Lawyer pack 2, L-22, L-65 and launch item 2
@@ -442,6 +452,10 @@ Severity: S2        Status: NEW        Story: ST-080 (the setting and the pages)
      the deployed site shows the company's own details.
   4. **Needs first:** nothing for 1. For 2: the company (DEC-119: a One Person Company; the pilot waits for it), the owner's values, and
      the lawyer on whether the officer is named or shown by role (L-22 sub-question 6).
+- **Fixed so far (2027-01-01):** part 1. `Legal:Operator` and `Support:Grievances:OfficerPostalAddress`, given by
+  `GET /v1/legal/policies`, stand in the footer, the Terms, the Privacy Notice, the Grievance Officer page, "About and contact"
+  (`/en/legal/about`) and the Android Legal screen. Outside Development the API doesn't start while one is a placeholder.
+- **Waits for:** part 2, the company's own values in the deploy settings (DEC-119), and the lawyer on the officer's name.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-097: A grievance is given 15 days and one clock, where the rules now ask for 7 days, 36 hours, 2 hours and 3 hours

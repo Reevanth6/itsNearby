@@ -18,6 +18,12 @@ export function OfficerContact({ officer }: { officer?: GrievanceOfficer }) {
           Grievance Officer: {officer.name}
           <br />
           Email: <a href={`mailto:${officer.email}`}>{officer.email}</a>
+          {officer.postalAddress !== undefined && (
+            <>
+              <br />
+              Address: {officer.postalAddress}
+            </>
+          )}
         </p>
       )}
       <p>

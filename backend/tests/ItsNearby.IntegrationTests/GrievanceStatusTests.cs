@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Dapper;
 
 namespace ItsNearby.IntegrationTests;
@@ -156,12 +157,18 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
             .ToList();
         Assert.Equal([("TERMS", "draft-2026-11", "2026-11-30"), ("PRIVACY", "draft-2026-11", "2026-11-30")],
             policies);
-        Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("grievanceOfficer").GetProperty("email").GetString()));
+        // BUG-098: who runs the service, and where to write to them and to the officer.
+        Assert.Equal(["name", "email", "postalAddress"], GivenIn(body.GetProperty("grievanceOfficer")));
+        Assert.Equal(["legalName", "registeredOffice", "companyNumber", "customerCareEmail", "customerCarePhone"],
+            GivenIn(body.GetProperty("operator")));
         // BUG-097: the pages say these, so they are the ones a ticket gets.
         var periods = body.GetProperty("grievancePeriods");
         Assert.Equal((24, 7), (periods.GetProperty("acknowledgeWithinHours").GetInt32(),
             periods.GetProperty("resolveWithinDays").GetInt32()));
     }
+
+    private static List<string> GivenIn(JsonElement details) => details.EnumerateObject()
+        .Where(detail => !string.IsNullOrWhiteSpace(detail.Value.GetString())).Select(detail => detail.Name).ToList();
 
     private AuthTestHost Host() => new(database, new TestHostOverrides(ClientIpAddress: Grievances.NewIp()));
 

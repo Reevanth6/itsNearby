@@ -11,16 +11,22 @@ const LINKS: readonly { href: string; label: CopyKey }[] = [
   { href: "/en/legal/privacy", label: "legal.privacy" },
   { href: "/en/legal/grievance-officer", label: "legal.officer" },
   { href: "/en/grievance", label: "legal.grievance" },
+  { href: "/en/legal/about", label: "legal.about" },
+  { href: "/en/legal/how-results-are-ordered", label: "legal.ranking" },
 ];
+
+type SiteFooterProps = { locale: Locale; children?: React.ReactNode };
 
 const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
 
 /**
- * Under every customer page: the Terms, the Privacy Notice, the Grievance Officer and the complaint
- * form (LEG-01, LEG-04; BUG-052). They are on every page and seldom opened, so none is fetched
- * ahead. Where someone is writing they open in a new tab, as the links of the sign-in's ticks do.
+ * Under every customer page: the Terms, the Privacy Notice, the Grievance Officer, the complaint
+ * form, who runs the service and how results are ordered (LEG-01, LEG-04; BUG-052, BUG-098,
+ * BUG-099). They are on every page and seldom opened, so none is fetched ahead. Where someone is
+ * writing they open in a new tab, as the links of the sign-in's ticks do. `children` is the line
+ * that names the company, which the server draws.
  */
-export function SiteFooter({ locale }: { locale: Locale }) {
+export function SiteFooter({ locale, children }: SiteFooterProps) {
   const path = usePathname();
   const isWriting = isWritingPage(path);
   return (
@@ -42,6 +48,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           ))}
         </ul>
       </nav>
+      <p className="site-operator">{children}</p>
     </footer>
   );
 }

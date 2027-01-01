@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Lookup } from "@/lib/api";
 import { BRAND_NAME } from "@/lib/brand";
 import type { LegalPolicies } from "@/lib/legal";
+import { RANKING_FACTORS } from "@/lib/ranking-factors";
 import { expectNotFound } from "@/test/expect-not-found";
 import { GUEST, startAs } from "@/test/session-store";
+import AboutPage from "./about/page";
 import GrievanceOfficerPage from "./grievance-officer/page";
+import RankingPage from "./how-results-are-ordered/page";
 import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
+import VerifiedBusinessPage from "./verified-business/page";
 
 // ST-080 slice 3 (design §2, LEG-01, LEG-04): the legal pages, English only, from the policies API.
 const getLegalPolicies = vi.hoisted(() => vi.fn<() => Promise<Lookup<LegalPolicies>>>());
@@ -22,7 +26,18 @@ const legal: LegalPolicies = {
     { type: "TERMS", version: "2026-12-01", effectiveDate: "2026-12-01" },
     { type: "PRIVACY", version: "2026-12-05", effectiveDate: null },
   ],
-  grievanceOfficer: { name: "Grievance Officer (to be named)", email: "grievance@example.invalid" },
+  grievanceOfficer: {
+    name: "Grievance Officer (to be named)",
+    email: "grievance@example.invalid",
+    postalAddress: "2 Test Road, Bengaluru 560001",
+  },
+  operator: {
+    legalName: "Example Services Private Limited",
+    registeredOffice: "1 Test Road, Bengaluru 560001",
+    companyNumber: "U00000KA2027PTC000000",
+    customerCareEmail: "care@example.invalid",
+    customerCarePhone: "080 0000 0000",
+  },
   grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
 };
 
@@ -123,6 +138,9 @@ describe("legal pages (ST-080, LEG-04)", () => {
     [TermsPage, "terms"],
     [PrivacyPage, "privacy"],
     [GrievanceOfficerPage, "grievance-officer"],
+    [AboutPage, "about"],
+    [RankingPage, "how-results-are-ordered"],
+    [VerifiedBusinessPage, "verified-business"],
   ])("leads back to the site, and from Sign in back to it: %# (BUG-052)", async (Page, name) => {
     startAs(GUEST);
     render(await Page(props("en")));
@@ -140,12 +158,76 @@ describe("legal pages (ST-080, LEG-04)", () => {
     render(await PrivacyPage(props("en")));
     expect(screen.getByText(/Version details are unavailable/)).toBeInTheDocument();
     cleanup();
-    for (const Page of [TermsPage, PrivacyPage, GrievanceOfficerPage]) {
+    for (const Page of [TermsPage, PrivacyPage, GrievanceOfficerPage, AboutPage]) {
       const { unmount } = render(await Page(props("en")));
 
       expect(screen.getByText(/contact is unavailable right now/)).toBeInTheDocument();
+      expect(screen.getByText(/company's details are unavailable right now/)).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it.each([TermsPage, PrivacyPage, GrievanceOfficerPage, AboutPage])(
+    "BUG-098: names the company, its office, its number and customer care: %#",
+    async (Page) => {
+      render(await Page(props("en")));
+
+      const company = screen.getByText(/^Example Services Private Limited/);
+      expect(company).toHaveTextContent("Registered office: 1 Test Road, Bengaluru 560001");
+      expect(company).toHaveTextContent("Company number (CIN): U00000KA2027PTC000000");
+      expect(screen.getByRole("link", { name: "care@example.invalid" })).toHaveAttribute(
+        "href",
+        "mailto:care@example.invalid",
+      );
+      expect(screen.getByText(/^Customer care:/)).toHaveTextContent("Phone: 080 0000 0000");
+      expect(screen.getByText(/^Grievance Officer: /)).toHaveTextContent(
+        "Address: 2 Test Road, Bengaluru 560001",
+      );
+    },
+  );
+
+  it("BUG-098: an API older than the page gives the officer without an address", async () => {
+    const { name, email } = legal.grievanceOfficer;
+    const older = { ...legal, grievanceOfficer: { name, email }, operator: undefined };
+    getLegalPolicies.mockResolvedValue({ status: "found", value: older });
+
+    render(await AboutPage(props("en")));
+
+    expect(screen.getByText(/^Grievance Officer: /)).not.toHaveTextContent("Address:");
+    expect(screen.getByText(/company's details are unavailable right now/)).toBeInTheDocument();
+  });
+
+  it("BUG-099: says the groups, then the five things in order, and that none is bought", async () => {
+    render(await RankingPage(props("en")));
+
+    const [groups, factors] = screen
+      .getAllByRole("list")
+      .filter((list) => list.tagName === "OL")
+      .map((list) => [...list.querySelectorAll("li")].map((item) => item.textContent));
+    expect(groups).toHaveLength(5);
+    expect(groups.at(-1)).toMatch(/^Businesses that may sell it .* always last\.$/);
+    expect(factors).toEqual(
+      RANKING_FACTORS.map(({ title }) => expect.stringMatching(new RegExp(`^${title}\\.`))),
+    );
+    // Freshness and trust weigh the same, and only the second of them says so.
+    expect(factors.map((text) => text!.includes("as much as the one above it"))).toEqual(
+      RANKING_FACTORS.map(({ isEqualToPrevious }) => isEqualToPrevious),
+    );
+    expect(screen.getByText("The order can't be bought.").parentElement).toHaveTextContent(
+      "No payment, plan or advertisement is part of it.",
+    );
+  });
+
+  it("BUG-101: says what was checked, and that no licence and no quality was", async () => {
+    render(await VerifiedBusinessPage(props("en")));
+
+    expect(screen.getByText(/^A paper that shows who runs the business/)).toBeInTheDocument();
+    const unchecked = screen.getByRole("heading", { name: "What we don't check" });
+    expect(unchecked.nextElementSibling).toHaveTextContent(
+      "Whether the business holds the licences its trade needs.",
+    );
+    expect(unchecked.nextElementSibling).toHaveTextContent("The quality of its work");
+    expect(screen.getByText(/This mark is free\./)).toBeInTheDocument();
   });
 
   it("says a version the API doesn't list is unavailable", async () => {
@@ -160,6 +242,9 @@ describe("legal pages (ST-080, LEG-04)", () => {
     [TermsPage, "/en/legal/terms"],
     [PrivacyPage, "/en/legal/privacy"],
     [GrievanceOfficerPage, "/en/legal/grievance-officer"],
+    [AboutPage, "/en/legal/about"],
+    [RankingPage, "/en/legal/how-results-are-ordered"],
+    [VerifiedBusinessPage, "/en/legal/verified-business"],
   ])(
     "moves the Kannada page to %# English (308), Kannada being deferred",
     async (Page, location) => {

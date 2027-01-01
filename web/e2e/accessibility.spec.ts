@@ -94,6 +94,9 @@ const CUSTOMER_PAGES = [
   "/legal/privacy",
   "/legal/terms",
   "/legal/grievance-officer",
+  "/legal/about",
+  "/legal/how-results-are-ordered",
+  "/legal/verified-business",
   "/grievance",
   "/for-business",
 ];

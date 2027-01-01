@@ -49,6 +49,8 @@ void main() {
     expect(find.text('Sold by'), findsOneWidget);
     expect(find.text('Koramangala'), findsOneWidget);
     expect(_label('Verified business'), findsOneWidget);
+    // BUG-101.
+    expect(find.textContaining('We checked who runs it, not its trade licences'), findsOneWidget);
     expect(_label('Open now · Closes 6:00$_pm'), findsOneWidget);
     expect(find.text('Fast charger with a USB-C socket. Cable not included.'), findsOneWidget);
     for (final words in ['Socket', 'USB-C', 'Power', '25 W', 'Original', 'Yes']) {

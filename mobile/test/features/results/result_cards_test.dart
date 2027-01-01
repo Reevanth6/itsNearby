@@ -1,7 +1,9 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/isolated.dart';
 import 'package:itsnearby/core/look/state_label.dart';
 
+import '../../support/url_launcher.dart';
 import 'results_test_app.dart';
 
 // SCR-MC-05 on Android (ST-036, ST-097): what one card says, to the eye and to a screen reader.
@@ -63,6 +65,34 @@ void main() {
     expect(find.text('Confirmed 2 days ago'), findsOneWidget);
     expect(find.text('In stock · Confirmed 3 hours ago'), findsOneWidget);
     expect(find.text('4.3 out of 5, PeekNear reviews: 12'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('BUG-101: the verified mark says what it means, to a finger and to TalkBack', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final opened = mockUrlLauncher();
+    final app = await ResultsApp.open(
+      tester,
+      answer: (_) => resultsPage([
+        resultCard(1, kind: 'PROVIDER', changes: {'isVerifiedProvider': true}),
+        resultCard(2, kind: 'PROVIDER'),
+      ]),
+    );
+    await app.search('electrician');
+
+    await tester.tap(find.text('Verified business'));
+    await tester.pumpAndSettle();
+    expect(opened, ['http://10.0.2.2:3000/en/legal/verified-business']);
+
+    // The card is one button, so TalkBack has the meaning among the card's actions.
+    const action = CustomSemanticsAction(label: 'What “Verified business” means');
+    final card = tester.getSemantics(find.bySemanticsLabel(RegExp('Verified business')));
+    expect(card, isSemantics(customActions: [action]));
+    tester.semantics.customAction(find.semantics.byLabel(RegExp('Verified business')), action);
+    await tester.pumpAndSettle();
+    expect(opened, hasLength(2));
     semantics.dispose();
   });
 

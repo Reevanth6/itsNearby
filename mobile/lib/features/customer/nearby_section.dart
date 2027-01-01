@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/isolated.dart';
 import '../../core/location/location.dart';
 import '../../core/location/stored_location.dart';
-import '../../core/look/state_label.dart';
 import '../../core/search/nearby.dart';
 import '../../core/search/search_page.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'location/watched_origin.dart';
 import 'profile/branch_profile_screen.dart';
 import 'results/result_text.dart';
+import 'verified_mark.dart';
 
 /// "Nearby" on the home (ENG-01, SCR-MC-03, DEC-104): verified businesses around where searches
 /// start from, in a row that scrolls sideways, ordered as the search orders them and never by plan.
@@ -106,6 +106,7 @@ class _NearbyCard extends StatelessWidget {
       // "~2.4 km" is said "About 2.4 km" (ST-051 UX §19).
       label: [card.title, ?card.localityName, ?place?.spoken, ...trust].join(', '),
       onTap: open,
+      customSemanticsActions: card.isVerifiedProvider ? verifiedMeaningAction(context) : null,
       child: ExcludeSemantics(
         child: SizedBox(
           width: _width,
@@ -122,8 +123,7 @@ class _NearbyCard extends StatelessWidget {
                   children: [
                     Text(isolated(card.title), style: Theme.of(context).textTheme.titleSmall),
                     if (where.isNotEmpty) Text(where, style: Theme.of(context).textTheme.bodySmall),
-                    for (final label in trust)
-                      StateLabel(label, tone: LabelTone.verified, icon: Icons.check),
+                    if (card.isVerifiedProvider) const VerifiedMark(),
                   ],
                 ),
               ),
