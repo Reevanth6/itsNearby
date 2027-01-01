@@ -17,6 +17,7 @@ public sealed class GeneralWordsTests
     [InlineData("personal care products shop", "personal care shop")]
     [InlineData("cleaning products")] // a category's name keeps its word: "cleaning" is a service
     [InlineData("best cleaning products", "cleaning products")]
+    [InlineData("best plumber items", "plumber items")] // whatever category it is
     [InlineData("zubaida products")] // "products" alone is no search
     [InlineData("products items")]
     public void A_general_word_is_left_out_unless_a_category_is_named(string query, params string[] tries)

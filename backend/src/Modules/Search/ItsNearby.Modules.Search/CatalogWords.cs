@@ -26,7 +26,8 @@ public sealed class CatalogWords
     /// <summary>
     /// They say that things are wanted, and not which: "personal care products", "milk products" (BUG-091). Only words
     /// that leave the same things without them: "painting supplies" and "mobile accessories" are others than
-    /// "painting" and "mobile". Matched as written, so no name that sounds like one is taken for it.
+    /// "painting" and "mobile". Matched as written (a normalised query's words are in lower case), so no name that
+    /// sounds like one is taken for it.
     /// </summary>
     private static readonly HashSet<string> GeneralWords =
         new(["product", "products", "item", "items", "thing", "things"], StringComparer.Ordinal);

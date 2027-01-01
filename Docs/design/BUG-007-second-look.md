@@ -134,6 +134,9 @@ the second try kept it.
 - **Never when the query names a category:** "cleaning products" with no such shop near doesn't become "cleaning", which is a service.
 - **Never enough on their own:** "zubaida products" doesn't become "products".
 - The first look is as before: a listing that says "milk products" is found by all its words.
+- **Relevance** (corpus 50dba23c5e61, 289 queries): 98.3 % and nDCG@10 0.812 before (fc06b2fb), 99.0 % and 0.817 with it (4d9f6d13);
+  "personal care products" and "milk products" pass. The three that fail failed before: er-033, eh-064 and eh-092.
+- Seen beside it, as before the change: "bakery items" lists three things that bakeries sell and no bakery, though "bakery" lists them.
 - Kannada's words for these wait until Kannada is taken up again (DEC-071).
 
 ## 4. Cost
