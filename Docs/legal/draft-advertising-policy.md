@@ -56,9 +56,10 @@ visitors who are not signed in and who said yes to it.
 **2.4** These are not ads: the normal results; a free listing; what a business writes on its own page; a customer's
 review. Nobody pays us for them, and nobody can.
 
-**2.5** The Verified Plus badge is not an ad, and it is not sold. Any business may ask for the check behind it; the
-Growth plan includes the check at no extra cost. The badge is shown only after the check is passed, and it says what
-was checked and when.
+**2.5** The Verified Plus badge is not an ad, and the badge itself cannot be bought. Any business may ask for the check
+behind it; the Growth plan includes the check at no extra cost, and outside the plan the check costs a one-time fee
+(Paid Services Terms, Schedule 1). Paying for the check does not give the badge: it is shown only after the check is
+passed, and it says what was checked and when. It stays until the check is 12 months old, with or without a plan.
 
 **2.6** The rules in sections 7 to 9 about claims, trade marks and prices also apply to what a business writes in its
 free listing, under the Seller Terms.
@@ -66,9 +67,10 @@ free listing, under the Seller Terms.
 **[Lawyer: section 2(1) of the Consumer Protection Act, 2019 defines "advertisement" widely, and a business's own page
 may itself be an advertisement by the business (not re-read today). 2.4 says only that those things are not paid
 placements sold by us. Please confirm the line between 2.1 and 2.4 is safe. On 2.5: the owner decided on 2027-01-01
-that the badge is open to every business and is no longer tied to a paid plan. Please confirm that a check which the
-Growth plan includes "at no extra cost" is still not a badge sold, above all if a business outside the plan pays a fee
-for the check (not decided; see the note under section 10 of the Paid Services Terms and lawyer pack 2, L-47).]**
+that the badge is open to every business and is no longer tied to a paid plan, and that a business outside the plan
+pays a one-time fee of about ₹299 for the check. Please confirm that a check which the Growth plan includes "at no
+extra cost", and which others pay a fee for, is still not a badge sold, and whether customers must be told that the
+check can be paid for (see the note under section 10 of the Paid Services Terms and lawyer pack 2, L-47).]**
 
 ## 3. How an ad is marked
 
@@ -195,6 +197,11 @@ individuals, and individual breeders; and anything illegal in Karnataka or in In
 and ATMs; gold loan; money exchange. **Lawyers and advocates** are never promoted either. During the closed pilot
 their category is hidden altogether, imported entries included. Whether and how a free entry for an advocate may be
 shown after the pilot waits for the lawyer's answer (lawyer pack 2, L-42).
+
+**[Owner: 6.2 and 5.7 say what the product must do, not what it does on 2027-01-01. Today lawyers and notaries can
+join, be verified and carry a Call button (BUG-103 in `Docs/delivery/bugs.md`), nothing screens a listing or an item
+for barred goods (BUG-100), and no listings are imported yet (BUG-102). Each is planned before the pilot, and this
+policy is not published before they are done.]**
 
 **6.3** **Funeral and last-rites services.** They may be listed. They are never promoted and never shown in a sponsored
 place.
@@ -511,7 +518,9 @@ running out, or that a competitor has bought, unless it is true.
 
 **13.4** We do not promise a position, a number of taps or contacts, a call or a sale. The one promise we make about
 results is the results promise of the Growth plan, and we state it only in these words: each paid month with fewer
-than 10 customer contacts adds one free month at the end of the term, and a free month cannot earn another.
+than 10 customer contacts adds one free month at the end of the term, a free month cannot earn another, and a plan
+never runs past 365 days from its start; where that limit stops a month that was earned, one month's share of the price
+is refunded instead.
 
 **13.5** We say "verified" and "Verified Plus" only with what was checked. We do not use "trusted", "top", "popular" or
 "recommended" for any business.
@@ -585,8 +594,7 @@ escalation steps (12.2, 12.6).
   must be shown in the ad itself.
 - Whether the second look in 12.3 by the same person is fair process; who stands in for the Grievance Officer.
 - **Owner:** the list of restricted categories in 6.4 (the strict reading was kept); 4.2(g) and (h); the number of
-  spots in the home strip; whether a business outside the Growth plan pays for the Verified Plus check; the quiet
-  hours for deal notifications; whether the deals area follows a customer's later searches by itself or only when
-  the customer changes it; staff time for the check in 5.7.
+  spots in the home strip; the quiet hours for deal notifications; whether the deals area follows a customer's later
+  searches by itself or only when the customer changes it; staff time for the check in 5.7.
 - The Paid Services Terms must carry 12.4A and the last sentence of 6.8, or these clauses promise more than the
   contract.
