@@ -114,10 +114,13 @@ bundles sold in person. With 4,000 businesses and 3 % paying about ₹700 a mont
   ₹4,999; services ₹2,999 or ₹9,999), GST included once the company is registered. No monthly auto-debit at the
   start: small debits are the costliest and least reliable payment to collect (MF-02, MF-07, MF-08).
 - **A results promise (decided; made exact on 2027-01-01):** every customer contact counts, from a paid spot or not.
-  Each paid month with fewer than 10 adds one free month at the end of the term. A free month cannot earn another.
-  **Capped (DEC-120):** at most one free month for each paid month, and a plan never runs past 365 days in all from
-  its start. Where the cap stops a free month that was earned, the business is refunded one month's share of the
-  price instead. A 3-month plan can so run to 6 months; a 12-month plan is never made longer.
+  The promise never pays money, and a plan never runs past 365 days in all from its start (DEC-120, DEC-121).
+  **3-month plan:** each paid month with fewer than 10 adds one free month at the end of the term, 3 at most; a free
+  month cannot earn another. **12-month plan:** it is never made longer; each paid month with fewer than 10 gives a
+  voucher worth one month's price (about ₹417 for shops, ₹833 for services) off the next 12-month plan, 3 at most
+  (₹1,250 or ₹2,500), used within 60 days of the plan ending or it lapses. No cash value, not transferable, not
+  usable as prepaid balance. The difference is shown before purchase, and the 12-month plan is never said to give
+  "free months".
 - **Cancelling:** a first purchase is refunded in full if cancelled within 7 days of paying; otherwise the plan runs
   to the end of the paid term. Every refund is sent within 7 days.
 
@@ -211,7 +214,8 @@ them (part of ST-081) is paused; `ReqSec/04 §13` and `ReqSec/03 ARC-08.5` name 
 **To build first (stage B):**
 
 - **One master switch, "Monetization"**, and one per stream: promoted listings, Growth plan, Get quotes, deals
-  broadcast, customer ads, Plus plan, live payments. The master being off hides everything.
+  broadcast, customer ads, Plus plan, live payments. The master being off hides everything. One more switch
+  withdraws the 12-month plan's voucher offer alone (DEC-121); its "off" is in the table below.
 - **Changed in the admin console** by a platform or billing admin, with a fresh sign-in check, a written reason and
   an audit entry (SCR-AD-16, API-90.13); live within a minute on every server, without a restart.
 - **Can be on for a named list of businesses or areas first.**
@@ -221,7 +225,8 @@ them (part of ST-081) is paused; `ReqSec/04 §13` and `ReqSec/03 ARC-08.5` name 
 |---|---|
 | New purchases, top-ups and renewals | Stop at once; prices and buy pages disappear |
 | Promoted spots and deal notifications | Stop being shown or sent at once; nothing is charged |
-| Bundles already paid for | Keep working to the end of the paid term, free months earned included (never past 365 days from the start), or are refunded for the unused part |
+| Bundles already paid for | Keep working to the end of the paid term, free months earned included (never past 365 days from the start), or are refunded for the unused part. Vouchers already earned keep their own expiry |
+| The 12-month plan's voucher offer (its own switch, DEC-121) | Changes only plans bought after it: plan pages and the order summary stop showing the offer from that moment. A plan bought while the offer ran keeps it to its end, and vouchers already earned stay usable until their own expiry |
 | Prepaid balance | Kept and refundable on request; paid balance unused 5 months after its top-up still goes back automatically. INV-04 ("never expires") is reworded when the stream is designed: paid money is never forfeited |
 | Payments in flight | Still recorded when the gateway confirms them: money taken is never lost |
 | Free listings, search, contact | Unchanged, always |
@@ -358,11 +363,25 @@ Four points that 13.2 left open, each answered by the owner as a question.
 | 1 | **Verified Plus outside the Growth plan** costs a one-time fee of about ₹299: provisional, a setting staff can change, GST included once the company is registered. The Growth plan still includes the check at no extra cost | "A fee, if any" as an open point |
 | 2 | **The badge stays until the check is 12 months old,** whether or not a plan is still running. It lapses then unless the check is done again. It shows what was checked and when | An open point in the drafts ("until its check is due again") |
 | 3 | **Promotion credit in the Growth plan:** ₹150 a month for shops, ₹300 a month for services. It is spent on the promoted spots, lapses if unused as the terms say, and is never refunded | "About a third of the price each month" (§4.2) |
-| 4 | **The results promise is capped:** at most one free month for each paid month, and a plan never runs past 365 days in all from its start. Where the cap stops a free month that was earned, the business is refunded one month's share of the price instead | Free months without a limit in days (13.2 row 3) |
+| 4 | **The results promise is capped:** at most one free month for each paid month, and a plan never runs past 365 days in all from its start. ~~Where the cap stops a free month that was earned, the business is refunded one month's share of the price instead~~ **Replaced** by 13.4 | Free months without a limit in days (13.2 row 3) |
+
+### 13.4 Later still on 2027-01-01 (DEC-121)
+
+| # | Decision | Replaces |
+|---|---|---|
+| 1 | **The results promise never pays money.** No refund of a month's share exists | 13.3 row 4, its last sentence |
+| 2 | **3-month plan:** unchanged. One free month for each paid month under 10 customer contacts, 3 at most, at the end of the term | Nothing |
+| 3 | **12-month plan:** each paid month under 10 customer contacts gives a voucher worth one month's price (the plan's price divided by 12: about ₹417 for shops, ₹833 for services) off the next 12-month Growth plan. At most 3 for one plan, so at most ₹1,250 or ₹2,500. Used within 60 days of the plan ending, or it lapses. No cash value, not transferable, not usable as prepaid balance | The refund on a 12-month plan |
+| 4 | **Shown before purchase:** the difference between the two plans, the limit of 3, the 60 days and "no cash", where the plans are compared and in the order summary. The 12-month plan is never said to give "free months" | Nothing |
+| 5 | **The voucher is an offer we may withdraw,** by a staff switch (§8). Withdrawal affects only plans bought after it: a plan bought while the offer ran keeps it to its end, and vouchers already earned stay usable until their own expiry. The 60 days stay; no voucher is without an end date | Nothing |
 
 **Still for the owner:** whether credit about to lapse is spent before paid money, and when the monthly credit lapses;
 whether the Verified Plus fee is paid again when the check is done again, and whether it is returned when a business
-does not pass; the pilot's new date.
+does not pass; how a voucher is rounded (three twelfths of ₹4,999 are ₹1,249.75); what happens to a voucher when the
+plan it was used on is refunded (proposed: it comes back with the lapse day it had); whether a voucher gets days
+added when the plan cannot be bought during its 60 days (proposed: yes), and a reminder before it lapses; what
+becomes of the opening
+offer's free months when a 12-month plan is bought during them; the pilot's new date.
 
 ## 14. Not verified
 

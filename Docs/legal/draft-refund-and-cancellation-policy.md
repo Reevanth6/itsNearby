@@ -199,16 +199,21 @@ plan.]**
 ₹300 of promotion balance. The ₹300 is promotion credit: it is not money, it lapses on the date we show, and it is never
 paid out. We ask for no payment details. Nothing is charged at the end. As nothing is paid, nothing is refunded.
 
-**6.2** **The results promise.** For each paid month of the Growth plan in which your business gets fewer than 10
+**6.2** **The results promise.** For each paid month of a 3-month Growth plan in which your business gets fewer than 10
 customer contacts, we add one free month at the end of your term. A customer contact here is any tap by a signed-in
 customer on Call or Directions on your listing, from a promoted spot or not. You do not have to claim it: we tell you
-after each month. A free month cannot earn another. The added month is not money and cannot be exchanged for a refund.
+after each month. A free month cannot earn another, so there are 3 free months at most.
 
-**6.3** **The limit on the results promise.** One paid month can earn one free month, and no plan runs past 365 days in
-all from its start, free months included. So a 3-month plan runs 6 months at most, and a 12-month plan is not made
-longer. Where this limit stops a free month you have earned, we refund one month's share of the price instead: the price
-you paid, divided by the number of paid months in your term. You do not have to ask. We send it within 7 days of
-showing you the month's count, to the payment method you used; if that fails, the fallback in 3.6 applies. The exact
+**6.3** **The results promise on a 12-month plan.** A 12-month plan is never made longer. For each paid month with
+fewer than 10 customer contacts you get a voucher worth one month's price (the plan's price divided by 12), and at most
+3 vouchers for one plan. A voucher lowers the price of your next 12-month Growth plan, if you buy it within 60 days
+after this plan ends. After that it lapses. A voucher has no cash value: it is never refunded or paid out, cannot be
+moved to another business and cannot be used as prepaid balance. You never have to buy again. We show all this on the
+plan page and in the order summary before you pay. When you buy that next plan, we take the vouchers off the price by
+ourselves. Vouchers are an offer we may withdraw: that changes only plans bought afterwards. A plan bought while the
+offer ran keeps it to its end, and vouchers already earned stay usable until their own lapse day (Terms, 11.13).
+
+**6.4** **The promise never pays money.** Neither a free month nor a voucher can be exchanged for a refund. The exact
 conditions are in the Terms, section 11.
 
 ## 7. Failed, double and mistaken payments
@@ -340,7 +345,8 @@ chargeback rule adds no penalty (10.1). Legal rights are kept (section 12).
 
 **Decided by the owner on 2027-01-01, after this review (DEC-120).** A one-time fee of about ₹299 for the Verified Plus
 check outside a plan; the badge stays until its check is 12 months old (5.9, 5.11); no plan runs past 365 days from its
-start, and a free month that this stops is refunded as one month's share of the price (new 6.3).
+start. Changed the same day (DEC-121): the promise never pays money; a 12-month plan earns vouchers towards the next
+12-month plan (6.2, new 6.3 and 6.4).
 
 **Left for the owner.** When the fee for the Verified Plus check is refunded (5.11). A pro-rata refund after day 7 of a
 12-month plan: not given here; the lawyer is asked (note under section 5). Whether one person can keep 24 hours and 7

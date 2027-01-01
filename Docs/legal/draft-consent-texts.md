@@ -154,11 +154,18 @@ advance: it picks 3 or 12 months itself. Nothing else is added to the order.
 > checked your papers, your address and, if your trade needs one, its licence, and it stays for 12 months from the
 > check); a richer page; an alert when a customer taps to contact you; a monthly view of local demand.
 >
-> **Results promise:** for each paid month with fewer than 10 customer contacts, we add one free month at the end of
-> your plan. A customer contact is a signed-in customer's tap on Call or Directions anywhere on your listing, from an
-> ad or not. A free month cannot earn another, and a plan never runs past 365 days from its start. {Your plan can
-> run to {latest end date} at most. | Your plan is 12 months long, so no month can be added: for each such month we
-> refund one month's share of the price, ₹{share}, instead.} See the [conditions].
+> **Results promise:** {3-month plan: for each paid month with fewer than 10 customer contacts, we add one free month
+> at the end of your plan. A free month cannot earn another, so you can get 3 free months at most. | 12-month plan:
+> for each paid month with fewer than 10 customer contacts, you get a voucher of ₹{voucher} off your next 12-month
+> Growth plan. You can get 3 vouchers at most, ₹{voucher total} in all. Each appears in your dashboard after its
+> month closes, and is taken off the price when you buy that next plan. Use them within 60 days after this plan ends,
+> or they lapse. A voucher has no cash value: it is never refunded or paid out, cannot be passed on and cannot be used
+> as balance. This plan is not made longer. You never have to buy again. If we later stop offering vouchers, this
+> plan keeps them to its end.} A customer contact is a signed-in customer's tap on Call or Directions anywhere on
+> your listing, from an ad or not. The promise never pays money. See the [conditions].
+>
+> {If vouchers are used on this order: **Vouchers:** ₹{voucher total} taken off. Price ₹{list price}, you pay
+> ₹{price}.}
 >
 > You pay on the next page, by UPI or card, through {gateway name}. We do not see or keep your card or bank details.
 >
@@ -179,8 +186,11 @@ sole proprietor who buys to earn a living may be a "consumer" under section 2(7)
 so "not refunded" after day 7 on a 12-month plan may be tested as an unfair contract term; lawyer pack 2 (L-33)
 proposes a refund for unused months, and the owner has not decided. (2) With free months added, a 12-month plan would
 have run past 365 days from payment, which matters for the company-deposit rule. The owner decided on 2027-01-01 that
-no plan runs past 365 days in all from its start, and that a month this limit stops is refunded as one month's share of
-the price (Terms, 11.6); please confirm that this answers the point (lawyer pack 2, L-30).]**
+no plan runs past 365 days in all from its start, and that the promise never pays money: a 12-month plan earns
+vouchers towards the next 12-month plan (Terms, 11.13). Please confirm that this answers the point (lawyer pack 2,
+L-30), and say whether the 60 days, the limit of 3 vouchers and "no cash value" are fair when they are disclosed here
+and where the two plans are compared, and whether a discount on a further purchase presses a business to renew
+(L-31).]**
 
 **[Owner: the tax line keeps two forms, before and after GST registration; the price is the same in both (decided
 2027-01-01). The monthly credit is ₹150 for shops and ₹300 for services (decided 2027-01-01, DEC-120); {credit} shows
@@ -638,10 +648,13 @@ customer's tap on Call or Directions anywhere on its listing. The business choos
 **N-8 The results promise.** Shown in the dashboard within [3] days after each paid plan month.
 
 > From {date} to {date} you had {n} customer contacts: taps on Call or Directions anywhere on your listing. {That is
-> fewer than 10, so we have added one free month at the end of your plan. Your plan now ends on {date}. | That is
-> fewer than 10. A plan cannot run past 365 days from its start, so no month can be added. We are refunding one month's
-> share of the price instead: ₹{share}, to {payment method}, within 7 days. | That is 10 or more, so no month is
-> added.} [How we count]
+> fewer than 10, so we have added one free month at the end of your plan. Your plan now ends on {date}. | That is 10 or
+> more, so no month is added.} [How we count]
+
+On a 12-month plan the second part reads: {That is fewer than 10, so you have a voucher of ₹{voucher} off your next
+12-month Growth plan. You now have {n} of 3. Use them by {date}, 60 days after this plan ends, or they lapse. A voucher
+has no cash value. | That is fewer than 10. You already have the 3 vouchers a plan can earn, so none is added. | That
+is 10 or more, so no voucher is added.}
 
 In a free month the dashboard shows the count and the words "This is a free month, so it does not earn another."
 
@@ -666,7 +679,14 @@ review: N-4A, so that money coming back is never a surprise, and N-10, because c
 invites a complaint of unfairness; N-10 must not become a sales nag, so it is sent once.]**
 
 **[Owner: decided on 2027-01-01 (DEC-120): the badge stays until its check is 12 months old, whether or not a plan is
-still running, and N-5 now says so. N-8 has a third form for a month that the 365-day limit stops, with its refund. Not
+still running, and N-5 now says so. Decided the same day (DEC-121): the promise never pays money; a 12-month plan
+earns vouchers towards the next 12-month plan, 3 at most, used within 60 days of its end. C-2 says so before payment
+and N-8 has the forms for it. Where the two plans are compared, the same difference, the limit, the 60 days and "no
+cash value" must stand beside the 12-month plan, which is never said to give "free months". N-5 does not mention
+vouchers, so that a reminder cannot read as pressure to renew; say if it should. Also decided (DEC-121): the voucher
+is an offer staff can withdraw by a switch. From that moment the 12-month form of the results promise in C-2, and
+the line beside the 12-month plan where the plans are compared, are not shown to new buyers; N-8 still shows for a
+plan bought before. Not
 decided: whether a badge earned through a plan stays when that plan is cancelled and refunded within 7 days (N-3 is
 silent on it).]**
 

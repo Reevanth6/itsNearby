@@ -440,7 +440,8 @@ so that the refund can still go back through the gateway, which is reported to r
 months. Please confirm that a firm return counted from each top-up keeps every rupee outside "deposit", and that calling
 the balance an "advertising advance" (2.8, 8.1) is the right name. The same rule reaches a 12-month Growth plan that
 could run past 365 days because free months were added; the owner decided on 2027-01-01 that no plan runs past 365 days
-in all from its start (11.6; lawyer pack 2, L-30). (3) Deposits, whatever the entity. Section 2(4)(l)(i) of the
+in all from its start, and a 12-month plan earns vouchers, not added months (11.6, 11.13; lawyer pack 2, L-30). (3)
+Deposits, whatever the entity. Section 2(4)(l)(i) of the
 Banning of Unregulated Deposit Schemes Act, 2019 (read on IndianKanoon on 2026-12-31) keeps
 outside "deposit" an advance "for the supply or hire of goods or provision of services" that is repayable if they are
 not provided, but its proviso deems such an amount a deposit "on the expiry of fifteen days from the date on which they
@@ -487,7 +488,9 @@ it, 8.11, 9.8(c) and consent text C-4 change together. The figures in brackets i
   groups of at least 10 people. It never shows anything about one person.
 
 **9.3** The term is 3 months or 12 months. You choose when you buy. The term starts when the gateway confirms your
-payment.
+payment. Both terms carry the results promise (section 11), in different ways: a 3-month plan earns added months, and
+a 12-month plan earns vouchers towards your next 12-month plan. The plan page and the order summary show the
+difference before you pay.
 
 **9.4** The price is in Schedule 1. It is one payment, made in advance. It is the total, with all taxes.
 
@@ -570,9 +573,9 @@ The 7 days (9.9, 9.10). Settled by the owner on 2027-01-01: the business may can
 refund is then sent within 7 days of the request. The owner has not agreed to a pro-rata refund after day 7; point (3)
 stays open for you and the owner. (5) Advance for a 12-month plan: please confirm the 365-day rule noted under section 8
 is met when the whole price is set against one identified plan on the day of purchase. The owner decided on 2027-01-01
-that no plan runs past 365 days in all from its start, months added without charge included, and that a month the
-limit stops is refunded as one month's share of the price (11.6); please confirm that this answers the question of free
-months past day 365 (lawyer pack 2, L-30).]**
+that no plan runs past 365 days in all from its start, months added without charge included. A 3-month plan runs 6
+months at most, and a 12-month plan is never made longer: it earns vouchers towards the next plan instead (11.6,
+11.13). Please confirm that this answers the question of free months past day 365 (lawyer pack 2, L-30).]**
 
 **[Owner: decided on 2027-01-01 (DEC-120), and drafted so: the monthly promotion credit is ₹150 for shops and ₹300 for
 services (Schedule 1), and the badge stays until its check is 12 months old, whether or not a plan is running (9.15,
@@ -680,8 +683,9 @@ proposal: without them a business whose check ends after day 7 pays for a plan w
 
 ## 11. The results promise
 
-**11.1** The promise: for each paid plan month in which your business gets fewer than 10 customer contacts, we add one
-month to the end of your term at no charge, up to the limit in 11.6.
+**11.1** The promise: for each paid plan month in which your business gets fewer than 10 customer contacts, we give you
+something at no charge. On a 3-month plan we add one month to the end of your term (11.5, 11.6). On a 12-month plan we
+give you a voucher towards your next 12-month plan (11.13). The promise never pays money.
 
 **11.2** A "paid plan month" is a plan month of a Growth plan term you paid for. A month given without charge is not a
 paid plan month. A month of a plan refunded under 9.9 is not one either.
@@ -697,12 +701,10 @@ count so far during the month.
 **11.5** The added month goes on the end of your term. It has the same contents as a paid month, with that month's
 promotion credit. We ask for no payment details. It ends by itself.
 
-**11.6** One paid plan month can earn one added month. An added month cannot earn another. No plan runs past 365 days in
-all, counted from the day its term starts, added months included. So a 3-month plan runs 6 months at most, and a
-12-month plan is not made longer. Where this limit stops a month you have earned from being added, we refund one month's
-share of the price instead: the price you paid, divided by the number of paid months in your term. We send it within 7
-days of showing you the count (11.4), to the payment method you used (8.13 applies if that fails). You do not need to
-ask.
+**11.6** On a 3-month plan, one paid plan month can earn one added month. An added month cannot earn another. So a
+3-month plan can earn 3 added months at most, and runs 6 months at most. No plan runs past 365 days in all, counted
+from the day its term starts. A 12-month plan already fills that year, so it is never made longer; it earns vouchers
+instead (11.13).
 
 **11.7** [A paid plan month does not earn an added month if, in that month:
 
@@ -713,8 +715,7 @@ ask.
 **11.8** A month in which we switched a service off, or in which a fault on our side stopped your listing or your
 promoted spots from showing, is not left out. The promise still applies to it.
 
-**11.9** The added month is not money. It cannot be refunded or exchanged for cash. The refund in 11.6 is made only
-where the limit stops a month from being added.
+**11.9** The added month is not money. It cannot be refunded or exchanged for cash. Nor can a voucher (11.13).
 
 **11.10** If you think the count is wrong, use section 6.
 
@@ -723,25 +724,66 @@ where the limit stops a month from being added.
 **11.12** We may change or end this promise for plans bought later, and we say so before you buy. A term you have
 already paid for keeps the promise as it stood on the day you paid.
 
+**11.13** **How vouchers work.** This is the promise on a 12-month plan.
+
+- (a) **How you earn one.** Each paid plan month of a 12-month plan with fewer than 10 customer contacts earns one
+  voucher. You do not need to ask.
+- (b) **When you see it.** After that month closes: within [3] days it is in your dashboard, with its amount and the
+  day it lapses, and we tell you by message (11.4).
+- (c) **What it is worth.** One month's price: the price of your plan in Schedule 1 on the day you bought it, divided
+  by 12. Schedule 1 shows the amounts.
+- (d) **The limit.** One plan can earn 3 vouchers at most. A fourth month under 10 earns nothing more.
+- (e) **How you use it.** When you buy your next 12-month Growth plan, we take your vouchers off the price by
+  ourselves, and the order summary shows the price before and after. All your vouchers are used together, on that
+  one plan. A voucher cannot be used for a 3-month plan or for any other service.
+- (f) **When it lapses.** 60 days after the day the plan that earned it ends. If you have not bought your next
+  12-month plan by then, the voucher is gone. Every voucher has this end date, and the dashboard shows it. [We
+  remind you once, [14] days before it lapses.]
+- (g) **No cash value.** A voucher is not money and not balance. It cannot be refunded, exchanged for cash, moved to
+  another business, or used as prepaid balance or as promotion credit.
+- (h) **You never have to buy again.** If you do not, the vouchers lapse and neither of us owes the other anything
+  for them.
+- (i) **If we withdraw the offer.** Vouchers are an offer we may withdraw. Withdrawing it changes only plans bought
+  after that day, and from that moment the plan page and the order summary no longer show it. A plan bought while
+  the offer ran keeps it to the end of its term. Vouchers already earned stay usable until their own lapse day.
+- (j) [If a plan bought with vouchers is refunded in full, the vouchers come back with the lapse day they had.]
+- (k) [If we have switched the Growth plan off for new purchases (section 17) on any of a voucher's 60 days, we add
+  those days to it.]
+- (l) 11.3, 11.4, 11.7, 11.8, 11.10 and 11.11 apply to a voucher as they apply to an added month.
+
 **[Owner: decided on 2027-01-01, and drafted so. Every customer tap on Call or Directions on the listing counts, from a
 paid spot or not; each paid month under 10 adds one free month at the end of the term; a free month cannot earn another.
 Three points are left. (1) Repeat taps: 11.3 counts every tap, so one customer tapping twice counts twice; say if each
 customer should count once. (2) The exclusions in 11.7 are not in `business-facts.md`. The earlier exclusion for pausing
 a promotion is removed, because the count no longer depends on promotion. Each one that stays narrows the promise and
-must be printed beside it wherever it is advertised; delete 11.7 if you are not ready to do that. (3) The cost, under
-the limit decided on 2027-01-01 (DEC-120; 11.6): a quiet listing on a 3-month plan can earn 3 free months, each with its
-promotion credit, and a quiet listing on a 12-month plan gets a twelfth of its price back for each quiet month, up to
-the whole price, after using the plan. (4) "One month's share" is read in 11.6 as the price divided by the paid months
-of the term, and a 12-month term that holds a 29 February is 366 days long; say if either should be read differently.]**
+must be printed beside it wherever it is advertised; delete 11.7 if you are not ready to do that. (3) The cost: a quiet
+listing on a 3-month plan can earn 3 free months, each with its promotion credit; a quiet listing on a 12-month plan
+can earn 3 vouchers, about a quarter of the price of its next plan. (4) Decided on 2027-01-01 (DEC-121), and drafted
+in 11.13: never a cash refund; on a 12-month plan a voucher of one month's price for each paid month under 10, at most
+3, used within 60 days of the plan ending, with no cash value. The refund of one month's share (DEC-120) is gone from
+every paper. Open. (a) Rounding: a twelfth of ₹4,999 is ₹416.58 and of ₹9,999 is ₹833.25; three of them are ₹1,249.75
+and ₹2,499.75, not ₹1,250 and ₹2,500. Say whether each voucher is rounded, or only the total. (b) 11.13(j) is our
+proposal. The 7-day refund is for a first purchase only (9.9), and a plan bought with vouchers is never a first
+purchase, so (j) matters only where we refund a plan in full for a reason on our side (9.13). (c) 11.13(c) takes the
+Schedule 1 price, so a voucher is not made smaller by vouchers used on that plan; say if it should be the price paid.
+(d) Also decided on 2027-01-01 and drafted in 11.13(f) and (i): the 60 days stay, and the voucher is an offer we may
+withdraw for plans bought later, by a staff switch. Our proposals, in brackets: the reminder in (f), and (k), which
+keeps a voucher from lapsing while we ourselves have stopped selling the plan it is for. (5) A business in the free
+months of the opening offer that buys a 12-month plan: 9.3 starts the paid term on the day of payment, which keeps the
+paid money inside 365 days, but no clause says what becomes of the free months still left. Please decide.]**
 
 **[Lawyer: (1) Every place that advertises the promise must carry its conditions, or a link one tap away; a disclaimer
 may not "correct a misleading claim" (Misleading Advertisements Guidelines, 2022, as summarised). (2) Please confirm the
 promise is not a "guarantee" of results in a sense that creates wider liability, and that 11.11 is a fair limit. (3)
 Sales staff and field agents must not describe it as "10 customers guaranteed" or as money back. (4) The seller is a
 company, and a 12-month plan with added months would have run past 365 days from payment. The owner decided on
-2027-01-01 that no plan runs past 365 days in all from its start, and that a month the limit stops is refunded as one
-month's share of the price (11.6). Please confirm that this keeps every plan clear of the 365-day rule for advances
-(note under section 8; lawyer pack 2, L-30), and that a refund in place of an added month is a fair remedy.]**
+2027-01-01 that no plan runs past 365 days in all from its start, and that the promise never pays money: a 12-month
+plan earns vouchers towards the next 12-month plan (11.13). Please confirm that this keeps every plan clear of the
+365-day rule for advances (note under section 8; lawyer pack 2, L-30), and that a voucher with no cash value is not
+itself an advance or a deposit. (5) Are the 60 days, the limit of 3 vouchers and "no cash value" fair terms if they are
+shown on the plan page and in the order summary before purchase? Could a promise that is paid as a discount on a
+further purchase be attacked as misleading, or as pressing the business to renew (lawyer pack 2, L-31)? (6) 11.13(i):
+is "withdrawn for plans bought later only" clear enough, and is it consistent with 11.12?]**
 
 ## 12. The opening offer
 
@@ -1190,6 +1232,8 @@ contact costs nothing.
 | Top-up of the prepaid balance | From ₹200 | Section 8 |
 | Growth plan, shops | ₹1,499 for 3 months, or ₹4,999 for 12 months | Section 9 |
 | Growth plan, services | ₹2,999 for 3 months, or ₹9,999 for 12 months | Section 9 |
+| Results promise, 3-month plan | One month added for each paid month under 10 customer contacts; 3 at most | Section 11 |
+| Results promise, 12-month plan | For each paid month under 10 customer contacts, a voucher of about ₹417 (shops) or ₹833 (services) off the next 12-month plan; 3 at most, so ₹1,250 or ₹2,500 [ROUNDING TO SETTLE]; used within 60 days of the plan ending; no cash value | 11.13 |
 | Promotion credit in a Growth plan | ₹150 a month for shops; ₹300 a month for services | 9.8 |
 | Verified Plus check | Included in a Growth plan at no extra cost. Outside a plan: a one-time fee of ₹299 | Section 10 |
 | Opening offer | 3 months of the Growth plan free and ₹300 of promotion balance (promotion credit) | Section 12 |
@@ -1363,7 +1407,9 @@ latter, as the owner's words and the other papers do). 2.
 Whether the results promise counts a repeat tap by the same customer (11.3 says yes, as decided), and whether 11.7
 stays. 3. Decided on 2027-01-01 (DEC-120) and drafted: the fee of about ₹299 for the Verified Plus check outside a
 Growth plan; the badge lasting 12 months from the check, plan or no plan; the monthly promotion credit of ₹150 and ₹300;
-and the limit of 365 days on a plan, with a refund of one month's share where it stops an earned month. Left from these:
+and the limit of 365 days on a plan. Changed the same day (DEC-121): the promise never pays money, and a 12-month plan
+earns vouchers towards the next 12-month plan (11.13; its open points are in the note under section 11). Left from
+these:
 whether the fee is paid again for the next check, is returned after a failed check, or counts towards a plan; whether a
 business refunded under 9.9 keeps the badge; and when the monthly credit lapses (9.8(e)). 4. A pro-rata refund after
 day 7 of a 12-month plan: not granted (9.12); the lawyer is asked. 5. Every figure still in square brackets, above all

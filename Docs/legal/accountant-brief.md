@@ -291,7 +291,7 @@ code would not change the tax.
 | 4 | Charge for each chargeable contact, drawn from the balance | The service for which the advance was paid | 998365 | No further tax | Nothing more | Monthly statement of chargeable contacts |
 | 5 | Opening offer: 3 free months and ₹300 of free balance | Given for no payment to unrelated businesses: not a supply | none | Nil | Never | None; an internal record |
 | 6 | "Results promise" free month, added at the end of the term | No extra payment; the same price buys a longer term | none | Nil | Never | A notice that the term is extended |
-| 6a | Refund of one month's share of the price, where the 365-day cap stops a free month that was earned (added 2027-01-01) | We propose: a reduction of the plan's price after the sale | As the plan | The tax in that share comes back, if a credit note is allowed | When the refund is made | Credit note once registered; before that, a refund record |
+| 6a | "Results promise" voucher on a 12-month plan: one month's price off the next 12-month plan, at most 3, used within 60 days of the plan ending, no cash value (added 2027-01-01) | We propose: a discount on the next plan, known before that supply. Nothing is paid or refunded | As the plan | Tax on the lower price of the next plan | When the next plan is paid for | None when the voucher is given; the next plan's invoice shows the discount |
 | 7 | Refund in full of a first purchase cancelled within 7 days of paying | Cancels the sale | as the plan | Tax reversed | Month of the credit note | Credit note |
 | 8 | Unused paid balance returned: on request at any time, or by itself 5 months after its top-up | Returns an advance not used | as the top-up | Tax reversed, within a time limit | Month of the credit note | Credit note (or refund voucher under option B) |
 | 9 | Set-up service with a printed QR kit (sold from the public launch, by the company, through the gateway; not in the pilot) | A composite supply; the main supply is the service, the kit is incidental | 998599 Other support services (998382 Advertising photography) | 18 % on the whole fee | Earlier of invoice and payment | Tax invoice |
@@ -382,16 +382,19 @@ contact** is a signed-in customer's tap on Call or Directions anywhere on the li
 **chargeable contact** is a customer contact made from a promoted spot; only these are billed. The promise counts
 customer contacts. Each paid month of the Growth plan with fewer than 10 adds one free month at the end of the
 term. A free month cannot earn another, and no plan runs past 365 days in all from its start (decided 2027-01-01).
-So a 3-month plan can grow to 6 months, and a 12-month plan is never made longer.
+So a 3-month plan can grow to 6 months, and a 12-month plan is never made longer; it earns vouchers (row 6a).
 A month added at no charge changes neither the price nor the tax. No credit note and no new invoice.
 **[To confirm]** The accounting is in sections 5.2 and 9.4.
 
-**Row 6a: the refund where the cap stops a free month (decided 2027-01-01).** Where the 365-day cap stops a free
-month that was earned, the business is refunded one month's share of the price instead: the price paid, divided by
-the paid months of the term. On a 12-month shop plan that is ₹416.58 for each month under 10. We treat it as a
-reduction of the price after the sale: a credit note once we are registered, so that the tax in that share comes
-back, and a plain refund record before. **[To confirm]** Please say whether it is that, or a payment for a
-shortfall in service with no change to the tax (question 46). The accounting is in section 9.4.
+**Row 6a: the voucher on a 12-month plan (decided 2027-01-01).** The promise never pays money, and no refund of a
+month's share exists. On a 12-month plan each paid month with fewer than 10 customer contacts gives a voucher worth
+one month's price: the plan's price divided by 12, about ₹417 for shops and ₹833 for services. At most 3 for one
+plan, so at most ₹1,250 or ₹2,500. It can be used only against the next 12-month Growth plan, within 60 days of the
+plan ending, and lapses after that. It has no cash value, cannot be passed on and cannot be used as prepaid balance.
+We treat it as a discount on the next plan that is known before that supply and shown on its invoice, so tax is
+charged on the lower price and no credit note is needed. **[To confirm]** Please say whether that is right, whether
+GST's voucher rules reach it, and whether the promised discount needs a provision (question 46). The accounting is
+in section 9.4.
 
 **Row 2: the plan's monthly promotion is a rupee credit (settled 2027-01-01).** GST is inside the plan's price
 and nothing more is due when the credit is used. The credit is a third kind of balance (paid, free, plan) with its
@@ -846,7 +849,9 @@ that include GST (decided, section 2.4) and a customer in Karnataka.
 | Free months or free balance granted (opening offer) | No entry. A record in the product, tagged "free" | Same |
 | Free balance used | No entry | Same |
 | A paid month has fewer than 10 customer contacts, so a free month is added at the end of the term | That month's revenue stays in Deferred plan revenue and is recognised in the added month (the other reading is in section 9.4) | Same; no tax entry |
-| A paid month of a 12-month shop plan has fewer than 10 customer contacts and the 365-day cap stops the free month: one month's share is refunded | Dr Deferred plan revenue 416.58; Cr Bank 416.58 | Credit note. Dr Deferred plan revenue 353.04; Dr Output CGST 31.77; Dr Output SGST 31.77; Cr Bank 416.58 |
+| A paid month of a 12-month shop plan has fewer than 10 customer contacts: a voucher is given | No entry, as we propose. A record in the product, tagged "voucher", with its lapse date (a provision is question 46) | Same; no tax entry |
+| A 12-month shop plan at ₹4,999 is bought again with 3 vouchers, ₹1,250 off | Dr Gateway receivable 3,749.00; Cr Deferred plan revenue 3,749.00 | Dr Gateway receivable 3,749.00; Cr Deferred plan revenue 3,177.12; Cr Output CGST 285.94; Cr Output SGST 285.94 |
+| A voucher lapses unused | No entry. A record in the product only | Same |
 | Verified Plus check paid for outside the Growth plan, ₹299 | Dr Gateway receivable 299.00; Cr Verified Plus fees received in advance 299.00; to income when the check is done | Dr Gateway receivable 299.00; Cr Verified Plus fees received in advance 253.39; Cr Output CGST 22.81; Cr Output SGST 22.81; Dr Rounding 0.01 |
 | Plan credit or free credit lapses | No entry. A record in the product only | Same |
 | First purchase cancelled within 7 days of paying: refund in full | Dr Deferred plan revenue 4,999.00; Cr Bank 4,999.00 | Credit note. Dr Deferred plan revenue 4,236.44; Dr Output CGST 381.28; Dr Output SGST 381.28; Cr Bank 4,999.00 |
@@ -881,10 +886,10 @@ before the balance goes live.
   Free and plan credit is not money received, so the rule does not touch it; it lapses as the terms say.
 - **The Growth plan and the 365 days (settled 2027-01-01).** A 12-month plan is paid in advance and is used up on
   day 365. Free months added by the results promise would have run after that. The owner has decided that no plan
-  runs past 365 days in all from its start: a free month that would pass that day is not added, and one month's
-  share of the price is refunded instead. So no part of a plan's price stays in Deferred plan revenue beyond 365
-  days from payment. The company secretary and the lawyer (lawyer pack 2, L-30) and you (question 43) are asked to
-  confirm that this is enough. **[To confirm]**
+  runs past 365 days in all from its start: a 12-month plan is never made longer, and earns vouchers towards the
+  next 12-month plan instead. A voucher is not money received. So no part of a plan's price stays in Deferred plan
+  revenue beyond 365 days from payment. The company secretary and the lawyer (lawyer pack 2, L-30) and you
+  (question 43) are asked to confirm that this is enough. **[To confirm]**
 - **The 15-day rule (added by the review).** The Banning of Unregulated Deposit Schemes Act, 2019 binds every
   kind of entity. An advance for a service that has become refundable is deemed a deposit 15 days after the refund
   falls due (`entity-decision.md`, section 3.10). **[Likely]** (read by the drafter of that paper, not by us.) So
@@ -1196,14 +1201,22 @@ all from its start, so the two terms are treated differently.
 
 **A 12-month shop plan at ₹4,999, unregistered.** In month 3 the listing gets 7 customer contacts.
 
-- No month is added: the plan already runs 365 days. One month's share of the price, ₹416.58 (₹4,999 divided by
-  12), is refunded to the original payment method within 7 days.
-- Books, as we propose: Dr Deferred plan revenue 416.58; Cr Bank 416.58. Income over the whole plan falls to
-  ₹4,582.42. So a month's share is taken to income only once its count is known to be 10 or more.
-- Registered: a credit note for ₹416.58 (₹353.04 and ₹63.54 of tax), if you agree that the refund reduces the
-  price (question 46). **[To confirm]**
-- If every month of the plan falls short, the whole ₹4,999 goes back, a twelfth at a time, although the plan was
-  delivered. Please say how that risk should be shown at a year end.
+- No month is added: the plan already runs 365 days. Nothing is refunded. The business gets a voucher worth one
+  month's price, about ₹417 (₹4,999 divided by 12 is ₹416.58; the rounding is not settled).
+- Months 5 and 9 also fall short, so it holds 3 vouchers, the most a plan can earn: ₹1,250 in all. A fourth short
+  month adds nothing.
+- Books for this plan, as we propose: no entry for a voucher. Income is taken month by month as before, ₹4,999 over
+  the plan.
+- Within 60 days of the plan ending, the business buys the next 12-month plan. Price ₹4,999, less ₹1,250: it pays
+  ₹3,749. Dr Gateway receivable 3,749.00; Cr Deferred plan revenue 3,749.00. Income is ₹312.42 a month, and ₹3,749
+  over the plan. We treat the ₹1,250 as a discount known before the supply, so it is never income and never a cost.
+- Registered: one tax invoice for the second plan that shows ₹4,999 less a discount of ₹1,250. Of the ₹3,749 paid,
+  ₹3,177.12 is value and ₹571.88 is tax. No credit note, because the first plan's price does not change.
+  **[To confirm]**
+- If the business does not buy again within the 60 days, the vouchers lapse. No entry.
+- The other reading is that part of the first plan's price was paid for the right to the discount, and should be
+  held back until the voucher is used or lapses. Please say which is right, and whether a provision is needed at a
+  year end for vouchers given and not yet used or lapsed (question 46).
 
 ### 9.5 ₹10,000 of commission to a field agent
 
@@ -1297,8 +1310,9 @@ credit. Paid before the entity exists, it is a founder's pre-entity cost (sectio
 26. Accrual, double-entry books from the first rupee, in the accountant's preferred tool, fed by daily summaries
     from the product.
 27. Plan income is recognised month by month; the income of a paid month with fewer than 10 customer contacts is
-    recognised in the free month added at the end of the term (the other reading is in section 9.4). Where the
-    365-day cap stops that free month, one month's share of the price is refunded and never becomes income.
+    recognised in the free month added at the end of the term (the other reading is in section 9.4). That is for a
+    3-month plan. A 12-month plan earns vouchers: no entry when one is given, and the next plan is recorded at the
+    lower price paid.
 28. Paid balance is a liability until used, is never taken to income, and is listed by age at each year end;
     nothing on the list should be older than 5 months and 7 days. Free balance is kept as a count outside the books.
 29. Paid balance still unused 5 months after its top-up is returned by itself, far inside the 365 days of the
@@ -1418,17 +1432,20 @@ credit. Paid before the entity exists, it is a founder's pre-entity cost (sectio
     or over the 12 months?
 42. The prepaid balance is named an "advertising advance", yet it can be taken back at any time and goes back by
     itself after 5 months. Does that name sit with the tax treatment you advise in question 2?
-43. Each paid month under 10 customer contacts adds a free month at the end of the term, but no plan runs past 365
-    days from its start, so a 3-month plan can run to 6 months and a 12-month plan is never made longer. Do you
-    agree with deferring that month's income (section 9.4)? With the cap, is any plan income still touched by the
+43. On a 3-month plan each paid month under 10 customer contacts adds a free month at the end of the term, so the
+    plan can run to 6 months. No plan runs past 365 days from its start, and a 12-month plan is never made longer. Do
+    you agree with deferring that month's income on a 3-month plan (section 9.4)? With the cap, is any plan income still touched by the
     company-deposit rule?
 44. Prices include GST. On the day of registration, may a plan or top-up paid for earlier run on with no tax, and
     must any notice or document go to a customer whose price does not change?
 45. The company's first financial year may run to 31 March 2028 (`entity-decision.md`, section 3.5). Which dates
     in section 8.1 move because of that?
-46. Where the 365-day cap stops a free month, we refund one month's share of the plan's price (section 9.4). Is
-    that a reduction of the price, with a credit note and the tax adjusted, or a payment with no change to the
-    tax? Until a month's count is known, should its share be held as a liability and not taken to income?
+46. On a 12-month plan the results promise gives vouchers: one month's price off the next 12-month plan for each
+    paid month under 10 customer contacts, at most 3, used within 60 days of the plan ending, with no cash value
+    (section 9.4). (a) Is it right to treat a voucher as a discount known before the supply of the next plan, shown
+    on that plan's invoice, with tax on the lower price and no credit note? (b) Do GST's rules on vouchers apply to
+    it, and if so when is tax due? (c) Does the promised discount need a provision in the accounts, or part of the
+    first plan's income held back, while a voucher can still be used?
 
 ### 10.3 What we could not verify
 
@@ -1646,7 +1663,7 @@ into line. This too was AI-assisted editing, not a professional's review. No new
 | Set-up service | Not sold in the pilot; from the public launch, by the company, through the gateway | 2.2, row 9 |
 | Results promise | Counts every customer contact; a paid month under 10 adds one free month at the end of the term; a free month cannot earn another. "Chargeable contact" is the billed tap | 2.3, 5.2, 9.4; positions 27, 36 |
 | Verified Plus | Any business may ask; the Growth plan includes it at no extra cost. Tax and income treatment of a possible fee added | 2.2 row 9a, 2.3; position 35; question 41 |
-| Decided later on 2027-01-01 (DEC-120) | The fee for Verified Plus outside the plan is about ₹299, one time, and the badge lasts 12 months from the check. The plan's monthly credit is ₹150 for shops and ₹300 for services. No plan runs past 365 days from its start; a free month the cap stops is refunded as one month's share of the price | 2.2 rows 6a and 9a, 2.3, 5.2, 5.3, 9.4; positions 27, 35; questions 41, 43, 46 |
+| Decided later on 2027-01-01 (DEC-120) | The fee for Verified Plus outside the plan is about ₹299, one time, and the badge lasts 12 months from the check. The plan's monthly credit is ₹150 for shops and ₹300 for services. No plan runs past 365 days from its start. Amended the same day (DEC-121): the promise never pays money, and a 12-month plan earns vouchers towards the next 12-month plan in place of the refund of a month's share | 2.2 rows 6a and 9a, 2.3, 5.2, 5.3, 9.4; positions 27, 35; questions 41, 43, 46 |
 | Tax-holiday turnover limit | **[To confirm]** in both papers, in the same words | Section 7; question 40 |
 | Business loss against salary | **[Likely]** in both papers | 4.1, 6 |
 | Startup recognition for an OPC | **[Likely]** yes in both papers | 1.1, 7 |
@@ -1658,9 +1675,10 @@ into line. This too was AI-assisted editing, not a professional's review. No new
 - **For the accountant:** the documents for a top-up and its return (question 2); whether the name "advertising
   advance" sits with the treatment advised (question 42); the results-promise income and the 365 days (question
   43); every **[To confirm]** above.
-- **For the accountant, added by the decisions of DEC-120:** the treatment of the ₹299 fee (question 41) and of
-  the refund of one month's share (question 46).
+- **For the accountant, added by the decisions of DEC-120 and DEC-121:** the treatment of the ₹299 fee (question
+  41) and of the voucher on a 12-month plan (question 46).
 - **For the owner:** nothing from the list before; the fee, the monthly credit and the cap were decided on
-  2027-01-01 (DEC-120). Left from them: whether the fee is paid again when the check is done again after 12 months.
+  2027-01-01 (DEC-120). Left from them: whether the fee is paid again when the check is done again after 12 months;
+  how a voucher is rounded (a twelfth of ₹4,999 is ₹416.58, and three are ₹1,249.75, not ₹1,250).
 - **Not re-checked:** no arithmetic outside the lines changed on 2027-01-01 was re-done in this pass. The new
   figures (the price table in 2.4, ₹744.56 in 9.1, the dates in 9.3) were computed and checked.

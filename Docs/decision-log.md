@@ -2,6 +2,43 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-121 The results promise never pays money: free months on the 3-month plan, a voucher towards the next plan on the 12-month plan   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01). Asked what happens when the 365-day limit blocks a free month that was earned, the owner first
+answered "No refund, it gets lapsed", then chose a voucher towards the next year's plan in place of a plain lapse. This amends DEC-120 point 4.
+Question: DEC-120 point 4 refunded one month's share of the price where the 365-day cap stopped an earned free month. A 12-month plan
+already fills the year, so every such month on it became a cash refund. What does the promise give instead?
+Decision:
+1. **Never a cash refund.** The rule "one month's share is refunded" of DEC-120 point 4 is removed everywhere.
+2. **3-month plan: unchanged.** One free month for each paid month under 10 customer contacts, at most 3, at the end of the term.
+3. **12-month plan:** each paid month under 10 customer contacts gives a voucher worth one month's price (the plan's price divided by 12:
+   about ₹417 for shops, ₹833 for services) off the next 12-month Growth plan. At most 3 for one plan, so at most ₹1,250 or ₹2,500. It
+   must be used within 60 days of the plan ending, or it lapses. No cash value, not transferable, not usable as prepaid balance.
+4. **Both plans carry the promise, differently, and the buyer is told before purchase:** the difference, the limit of 3, the 60 days and "no
+   cash" stand where the plans are compared and in the order summary, as well as in the terms (section 11) and the refund policy. The
+   12-month plan is never said to give "free months".
+5. **The 60 days stay.** Every voucher ends 60 days after its 12-month plan ends; no wording may say or suggest a voucher without an end
+   date.
+6. **The voucher is an offer we may withdraw later.** Withdrawal affects only plans bought after it: a plan bought while the offer ran
+   keeps it to its end, and vouchers already earned stay usable until their own expiry. Staff withdraw it with a switch, and plan pages
+   and the order summary stop showing it from that moment (proposal §8).
+Unchanged: the 7-day refund of a first purchase, refunds of the prepaid balance and its return at 5 months, the opening offer, and the rest
+of DEC-120 (the ₹299 check, the 12-month badge, the monthly credit, no plan past 365 days from its start).
+Rationale / citations: owner decision. Moot from DEC-120: a twelfth of the price refunded for each quiet month, up to the whole price;
+refunds falling due after the six months in which a gateway refunds to the source; a 366-day term as far as it touched the promise.
+Affects: DEC-120 (point 4), DEC-119 (item 3); `Docs/legal/business-facts.md`, `draft-paid-services-terms.md` (9.3, 11.1, 11.6, 11.9, new
+11.13, Schedule 1), `draft-refund-and-cancellation-policy.md` (6.2 to 6.4), `draft-consent-texts.md` (C-2, N-8),
+`draft-advertising-policy.md` (13.4), `lawyer-review-pack-2-paid-services.md` (L-30, L-31), `accountant-brief.md` (row 6a, 9.4, question 46),
+`entity-decision.md`, `Docs/ops/gateway-quote-requests.md`, `Docs/delivery/proposals/monetization.md` (13.4). The lawyer is asked whether
+the 60 days, the limit and "no cash" are fair if disclosed, whether a promise paid as a discount on a further purchase could be attacked as
+misleading or as forcing a renewal, and whether "withdrawn for new plans only" is clear enough. The accountant is asked to confirm the
+voucher as a discount known before the supply, whether GST's voucher rules apply, and whether a provision is needed.
+Still open: what happens to a voucher if the plan it was used on is refunded (proposed: it comes back with its original expiry; the 7-day
+refund itself is for a first purchase only, so this arises only where we refund a plan for a reason on our side); the exact rounding (a
+twelfth of ₹4,999 is ₹416.58, and three are ₹1,249.75); a reminder before a voucher lapses, and days added when the plan cannot be bought
+during the 60 days (both proposed in brackets, terms 11.13); what becomes of the opening offer's free months when a 12-month plan is bought
+during them (the paid term starts on payment, so the paid money stays inside 365 days).
+Revisit when: the lawyer or the accountant answers, or the first 12-month plans near their end.
+
 ## DEC-120 Growth plan details: a ₹299 Verified Plus check, a 12-month badge, ₹150 and ₹300 of credit, and a 365-day cap on free months   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts; an answer from the lawyer or
 the accountant can reopen any item.

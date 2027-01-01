@@ -142,11 +142,19 @@ meaning each in every paper:
   fee of about ₹299 (provisional, a setting staff can change; it includes GST once the company is registered). The
   badge says what was checked and when. It stays until the check is 12 months old, whether or not a plan is still
   running, and lapses then unless the check is done again.
-- **Results promise.** Each paid month of the Growth plan with fewer than 10 customer contacts adds one free month at
-  the end of the term. A free month cannot earn another, so there is at most one free month for each paid month. A
-  plan never runs past 365 days in all from its start; where that cap stops a free month that was earned, the
-  business is refunded one month's share of the price instead. A 12-month plan is therefore never made longer, and no
-  plan runs past 365 days from payment (the company-deposit point of lawyer pack 2, L-30).
+- **Results promise.** It never pays money, and it works differently on the two plans; a buyer is shown the
+  difference before paying.
+  - **3-month plan:** each paid month with fewer than 10 customer contacts adds one free month at the end of the
+    term. A free month cannot earn another, so there are at most 3 and the plan runs 6 months at most.
+  - **12-month plan:** it is never made longer. Each paid month with fewer than 10 customer contacts gives a voucher
+    worth one month's price (the plan's price divided by 12: about ₹417 for shops, ₹833 for services) off the next
+    12-month Growth plan. At most 3 for one plan, so at most ₹1,250 or ₹2,500. A voucher must be used within 60 days
+    of the plan ending or it lapses. It has no cash value, cannot be passed on and cannot be used as prepaid balance.
+    It shows in the dashboard after the month closes and is taken off the price when the next 12-month plan is
+    bought. The voucher is an offer the company may withdraw: that changes only plans bought afterwards; a plan
+    bought while it ran keeps it to its end, and vouchers already earned stay usable until their own expiry.
+  - No plan runs past 365 days in all from its start, so none runs past 365 days from payment (the company-deposit
+    point of lawyer pack 2, L-30).
 - **Refunds.** A first purchase of the Growth plan is refunded in full if cancelled within 7 days of paying;
   otherwise a plan runs to the end of its paid term. Every refund is sent within 7 days, to the original payment
   method where the gateway still allows it.

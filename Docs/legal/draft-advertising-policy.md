@@ -518,9 +518,9 @@ running out, or that a competitor has bought, unless it is true.
 
 **13.4** We do not promise a position, a number of taps or contacts, a call or a sale. The one promise we make about
 results is the results promise of the Growth plan, and we state it only in these words: each paid month with fewer
-than 10 customer contacts adds one free month at the end of the term, a free month cannot earn another, and a plan
-never runs past 365 days from its start; where that limit stops a month that was earned, one month's share of the price
-is refunded instead.
+than 10 customer contacts adds one free month at the end of a 3-month plan, 3 at most, and a free month cannot earn
+another; on a 12-month plan it gives a voucher of one month's price off the next 12-month plan, 3 at most, used within
+60 days of the plan ending, with no cash value. We never say "free months" of the 12-month plan.
 
 **13.5** We say "verified" and "Verified Plus" only with what was checked. We do not use "trusted", "top", "popular" or
 "recommended" for any business.
