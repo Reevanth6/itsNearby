@@ -706,7 +706,7 @@ API-90.2b, `StaffEvidenceDeletion`. The evidence row stays and is purged as the 
 - **Locks:** the claimant, the claims by id, the evidence by id, as every claim path (ST-050 §5). An attach waits for the same claimant
   lock. A decision locks the claim rows, so the two take turns; the claim's version rises, so a decision made on the old page is 412.
   The retention job waits for nobody (BUG-022).
-- **Approval:** refused (`409 evidence_deleted`) while a required kind has files, all of them deleted by staff. A paper sent since counts.
+- **Approval:** refused (`409 evidence_deleted`) while a required kind has files, all of them deleted by staff. A paper sent since counts, and a shop needs its own photo, as at the submission (ST-120).
 - **No If-Match:** whatever else changed on the claim, the file must go.
 - **The claimant** reads `deletedReason` on the file (API-40.21). A decision sends no message today, so the page is where they learn of it.
 - **The GSTIN** given with the file goes with it, as in a retention purge; the new paper brings its own.

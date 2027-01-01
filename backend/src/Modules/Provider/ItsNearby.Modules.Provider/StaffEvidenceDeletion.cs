@@ -39,7 +39,8 @@ public static class EvidenceDeletionErrors
 /// </summary>
 /// <remarks>
 /// Locks, in the module's order (design ST-050 §5): the claimant, the claims by id, then the evidence by id. An attach
-/// takes the same claimant lock, so no copy is added meanwhile. A decision locks the claim rows, so the two take turns,
+/// takes the same claimant lock, so no copy is added meanwhile. The file and the claimant are read before the locks,
+/// which is safe only while nothing changes either on an evidence row. A decision locks the claim rows, so the two take turns,
 /// and the claim's new version refuses a decision made on the page as it was. The retention job waits for nobody
 /// (BUG-022), and a view that holds a row FOR SHARE takes only its staff member's lock after it: no cycle (CS-45).
 /// </remarks>
@@ -79,8 +80,11 @@ public sealed class StaffEvidenceDeletion(IDbConnectionFactory database, Decisio
             SELECT evidence_type, purged_at IS NOT NULL FROM provider.claim_evidence
             WHERE claim_id = @claimId AND (purged_at IS NULL OR purge_reason IS NOT NULL)
             """, new { claimId }, transaction, cancellationToken: ct))).ToList();
-        // Either photo fills the second group here: whether a shop needs its own is the submission's rule (ST-120).
-        return EvidenceRules.RequiredFor(needsShopPhoto: false).Any(group =>
+        // As at the submission: a work photo can't stand in for the photo of a shop that is on record (ST-120).
+        var needsShopPhoto = await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
+            $"SELECT {EvidenceRules.NeedsShopPhotoSql} FROM provider.claims claim WHERE claim.id = @claimId",
+            new { claimId }, transaction, cancellationToken: ct));
+        return EvidenceRules.RequiredFor(needsShopPhoto).Any(group =>
         {
             var ofKind = files.Where(file => group.AnyOf.Contains(file.EvidenceType)).ToList();
             return ofKind.Count > 0 && ofKind.All(file => file.IsDeleted);

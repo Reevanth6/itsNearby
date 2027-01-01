@@ -232,7 +232,7 @@ public static class AuditActions
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
         BusinessRenameDropped, BusinessWebsiteApproved, BusinessWebsiteRejected, BusinessWebsiteRemoved,
-        BusinessWebsiteDropped, EvidenceRemoved, EvidenceDeleted, BusinessSuspended, BusinessReinstated, BranchSuspended,
-        BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
+        BusinessWebsiteDropped, EvidenceRemoved, EvidenceDeleted, BusinessSuspended, BusinessReinstated,
+        BranchSuspended, BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
     };
 }

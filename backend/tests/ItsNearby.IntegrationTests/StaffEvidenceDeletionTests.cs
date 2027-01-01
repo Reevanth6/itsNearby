@@ -157,6 +157,26 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
     }
 
     [Fact]
+    public async Task A_work_photo_does_not_stand_in_for_a_shop_s_deleted_photo()
+    {
+        // ST-120: where a shop is on record, only a photo of it will do, for an approval as for a submission.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync(withPhoneMatch: true);
+        await steps.ExecuteAsync("""
+            INSERT INTO provider.claim_evidence (id, claim_id, evidence_type)
+            VALUES (gen_random_uuid(), @ClaimId, 'WORK_PHOTO')
+            """, new { claim.ClaimId });
+        var moderator = await steps.StaffAsync();
+        await OpenAsync(host, steps, claim, 1, moderator.Token);
+        await DeleteFileAsync(host, steps, claim, 1, moderator.Token);
+
+        var approval = await steps.DecideAsync(moderator.Token, claim, Approve);
+
+        Assert.Equal("evidence_deleted", await AuthTestHost.ErrorCodeOf(approval));
+    }
+
+    [Fact]
     public async Task An_approved_claim_s_file_is_deleted_too()
     {
         // Papers are kept for 3 years after an approval (OD-11), so one may be noticed long after it.
