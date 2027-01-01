@@ -34,7 +34,9 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   its value in the code. *(DEC-072, 2026-12-23: three of its eight values were in no story, and nobody noticed for four days)*
 - **A picture is compared with its name before it is kept.** Check: open every picture a script took; wait for what the step
   should show, never for time, and open the fold the step is about. *(the workflow pages, 2026-12-27: three of 285 pictures
-  showed another state: a page still loading, the week's hours still folded, a claim page in place of its appeal form)*
+  showed another state: a page still loading, the week's hours still folded, a claim page in place of its appeal form; again on
+  2027-01-01, ST-097: two steps opened the card beside the one meant. In the app's walkthrough, a tap that reaches nothing now stops
+  the run)*
 - **A check that passes says what it saw.** Check: before a check that something is gone or refused, the script proves that it was there,
   or prints the words it read. *(sign-off of 2026-12-28: "the area is gone after the sign-out" passed though no area had been chosen,
   and "refused, in words" passed without the words)*
