@@ -2,6 +2,21 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-128 Staff may delete one uploaded file of a claim, only because it shows an Aadhaar number   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Option 1", to "any staff member checking claims, one file, for that one reason")
+Question: BUG-106. We may not keep an Aadhaar number, a person can't take back a file that staff have opened, and staff could not delete it.
+Decision:
+1. **Who:** any staff member who reviews claims (moderator or platform admin), not on a case they are part of.
+2. **What:** one file, for good, for the one reason that it shows an Aadhaar number. Otherwise a file that staff have opened stays (DEC-066).
+3. **The record** says who, when and why, never what the file showed.
+4. **The shop's owner is told** on their claim's page, and staff ask them for another paper.
+5. **No approval on a deleted file:** a claim can't be approved while a kind of paper it needs has only deleted files.
+How it is built, within that: staff must have opened the file first; a file on several claims of one person goes from all of them; it also
+works on a claim that is already decided, as its papers are kept for 1 to 3 years.
+Rationale / citations: Aadhaar Act, 2016, s.8A(4)(b), as read in lawyer pack 2, L-48; OPS-01, OPS-01.3, OD-11.
+Affects: BUG-106; ST-050, ST-052; API-90.2b; ST-084 (old versions of a file in storage must go too).
+Revisit when: the lawyer answers L-48 (masked copies), or another kind of paper must go the same way.
+
 ## DEC-127 An intimate or impersonating picture is hidden first and checked after, and the Grievance Officer has a backup   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Yes to hide first, and yes to a backup")
 Question: BUG-097 part 2. The pack reads the rules as 2 hours for such a picture, at any time of day (L-26). One person can't promise that.

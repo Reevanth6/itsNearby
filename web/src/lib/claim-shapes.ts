@@ -55,6 +55,7 @@ export function isEvidence(value: unknown): value is ClaimEvidence {
   return (
     isObject(value) &&
     hasTexts(value, ["id", "evidenceType", "status", "createdAt"]) &&
+    (value.deletedReason === undefined || isTextOrNull(value.deletedReason)) &&
     typeof value.hasReference === "boolean"
   );
 }

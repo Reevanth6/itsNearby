@@ -62,9 +62,11 @@ public static class VerificationErrors
     public static readonly Error EvidenceNotFound = new(ErrorCodes.NotFound, "No such evidence on this case.",
         StatusCodes.Status404NotFound);
 
-    /// <summary>The retention job removed it (ST-050 slice 3, architect review A-5).</summary>
+    /// <summary>
+    /// The retention job removed it (ST-050 slice 3, architect review A-5), or staff did (API-90.2b).
+    /// </summary>
     public static readonly Error EvidencePurged = new(EvidencePurgedCode,
-        "This evidence was deleted under the retention rules.", StatusCodes.Status410Gone);
+        "This evidence was deleted.", StatusCodes.Status410Gone);
 
     /// <summary>Security S-3: evidence views per staff member per hour.</summary>
     public static readonly Error TooManyViews = new(ErrorCodes.RateLimited,

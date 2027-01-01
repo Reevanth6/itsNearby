@@ -1155,6 +1155,8 @@
   "@mpClaimRemoved": {"description":"SCR-MP-03's line after a removal (= wp.claim.evidence.removed)."},
   "mpClaimRemoveSeen": "This file can't be removed now – our team has already seen it.",
   "@mpClaimRemoveSeen": {"description":"API-40.19b's 409 (= wp.claim.evidence.removeSeen)."},
+  "mpClaimFileDeleted": "Our team deleted this file because it showed an Aadhaar number. If we ask for another paper, cover the number first.",
+  "@mpClaimFileDeleted": {"description":"In place of a file's status: staff deleted it (= wp.claim.evidence.deleted, DEC-128)."},
   "mpClaimPageTitle": "Your claim",
   "@mpClaimPageTitle": {"description":"SCR-MP-03's app bar (= wp.claim.pageTitle)."},
   "mpClaimNoAccess": "We can't find this page, or you don't have access to it.",

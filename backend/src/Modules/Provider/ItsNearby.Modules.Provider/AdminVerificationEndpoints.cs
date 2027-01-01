@@ -108,6 +108,16 @@ public static class AdminVerificationEndpoints
 
         verification.MapGet("/cases/{caseId:guid}/evidence/{evidenceId:guid}/content", OpenEvidenceAsync)
             .WithName("OpenClaimEvidence").ProducesProblem(StatusCodes.Status404NotFound);
+
+        // API-90.2b (BUG-106, DEC-128). No If-Match: whatever else changed on the claim, the file must go.
+        verification.MapPost("/cases/{caseId:guid}/evidence/{evidenceId:guid}/delete", async (Guid caseId,
+                Guid evidenceId, DeleteEvidenceRequest request, HttpContext context, StaffEvidenceDeletion deletion) =>
+                Respond(context, await deletion.DeleteAsync(StaffCallerOf(context),
+                    new EvidenceRef(caseId, evidenceId), request, context.RequestAborted)))
+            .WithName("DeleteClaimEvidence").RequireIdempotencyKey().Produces<CaseDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone);
     }
 
     /// <summary>

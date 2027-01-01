@@ -1999,8 +1999,12 @@ Remove a story's section once its items are done.
   write "7 days" in a page: use `within()` of `web/src/lib/legal.ts`. Without an answer a page names no period.
 - **A raw event lives 90 to about 120 days,** not 90: whole months are dropped (`EventPartitions`). The Privacy Notice says "about 4
   months", so shorten or lengthen both together.
-- **Staff can't delete one file of a claim.** One that shows an Aadhaar number goes by `Docs/ops/runbooks/verification-queue.md`, which
-  sends it to the developer. A command for it waits for the owner's yes.
+- **A purged evidence row has two causes (DEC-128, migration 0093):** `purge_reason` NULL is the retention job's, `SHOWS_AADHAAR` is a staff
+  member's deletion (`StaffEvidenceDeletion`, API-90.2b), which can happen on an open claim. So code that counts a claim's files filters
+  `purged_at IS NULL`.
+- **For ST-084: a deleted file must not live on as an old version.** NFR-07.1 wants object storage versioned. There a delete only hides the
+  file, so the bucket needs a rule that removes old versions of claim papers within days, or the job must delete each version. Until one
+  of them is in place, don't tell a claimant that a file is gone for good on a hosted system.
 
 ### ST-053 provider dashboard (every planned slice, a1 to f, merged; IN_TEST since 2026-12-22)
 

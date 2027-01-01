@@ -41,7 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106) | |
+| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
 | BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091) | `IntegrationTests/ClosedCategoryTests`; web `closed-kinds.test.ts` | |
@@ -200,7 +200,10 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 - **Fix:** the line stands on the upload form, web and Android; `Docs/ops/runbooks/verification-queue.md` has the staff's steps; the draft notice
   says the same.
-- **Left for the owner:** staff can't delete one file of a claim. Until that is built, the runbook sends it to the developer.
+- **Decided (DEC-128, owner, 2027-01-01):** any staff member who reviews claims may delete one file, only because it shows an Aadhaar number.
+  Built on `fix/bug-106-delete-aadhaar-file` (API-90.2b, migration 0093): the button stands beside the open file, the owner reads it on their
+  claim's page (web and Android), and no approval rests on a deleted file. Tests: `IntegrationTests/StaffEvidenceDeletionTests`, web
+  `EvidencePanel.test.tsx`, `ClaimPage.test.tsx`, Android `claim_evidence_removal_test.dart`.
 
 ### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
 
