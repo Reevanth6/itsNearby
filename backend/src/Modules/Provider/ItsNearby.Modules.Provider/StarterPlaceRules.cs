@@ -18,6 +18,9 @@ public static class StarterRules
 
     /// <summary>For a listing whose place the newest map no longer has.</summary>
     public const string LeftTheMap = "LEFT_THE_MAP";
+
+    /// <summary>For a listing that still stands although staff removed its place.</summary>
+    public const string Removed = "REMOVED";
 }
 
 /// <summary>

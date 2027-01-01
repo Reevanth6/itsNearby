@@ -68,7 +68,8 @@ public static class StarterListingStore
     /// The shops that joined, where they are and under which names: a place of theirs on the map is a double. Also one
     /// whose owner hid it, or took it off after it was public, or that staff suspended: the map must not bring it back.
     /// One that doesn't say where it is (SERVICE_AREA_ONLY) counts by its name in the whole city: a listing at the
-    /// map's point would show what its owner hides (LOC-05).
+    /// map's point would show what its owner hides (LOC-05). All of them are held for the length of one run, which an
+    /// operator starts by hand: a few names and a point each (CS-42).
     /// </summary>
     public static async Task<StarterDoubles> JoinedShopsAsync(NpgsqlConnection connection, CancellationToken ct)
     {

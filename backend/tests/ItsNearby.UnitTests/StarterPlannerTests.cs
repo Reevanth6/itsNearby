@@ -217,6 +217,32 @@ public sealed class StarterPlannerTests
         Assert.Equal(StarterAction.Keep, Assert.Single(standing).Action);
     }
 
+    [Fact]
+    public void A_listing_that_still_stands_though_its_place_was_removed_ends_or_waits_for_staff()
+    {
+        // Forgetting the place would leave a listing that no read meets again.
+        var removed = new StarterRemovedPlaces([Removal(Node(1), Listing())], Keys(1));
+
+        Assert.Equal((StarterAction.End, StarterRules.Removed), StepOf(Standing(Listing())));
+        Assert.Equal((StarterAction.AskStaff, StarterRules.Removed), StepOf(Standing(Listing(), isWithStaff: true)));
+
+        (StarterAction, string?) StepOf(StarterRow row)
+        {
+            var step = Assert.Single(StarterPlanner.Plan(Input([Taken(1, Listing())], row) with { Removed = removed }));
+            return (step.Action, step.Rule);
+        }
+    }
+
+    [Fact]
+    public void A_point_that_staff_corrected_without_an_area_gets_the_area_of_the_map_s_point()
+    {
+        var row = Standing(Listing(), corrected: [StarterFields.Point]);
+
+        var step = PlanOne(Listing(), row with { Standing = row.Standing! with { LocalityId = null } });
+
+        Assert.Equal((StarterAction.Change, Koramangala), (step.Action, step.LocalityId));
+    }
+
     private static StarterAction SecondBeside(StarterListing second) =>
         StarterPlanner.Plan(Input([Taken(1, Listing()), Taken(2, second)]))[1].Action;
 

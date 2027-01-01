@@ -106,7 +106,11 @@ public static class StarterPlanner
     {
         var standing = row?.Standing;
         if (standing?.IsClaimed == true) return new StarterStep(StarterAction.LeaveAlone, id, row);
-        if (input.Removed.Has(id)) return new StarterStep(StarterAction.Forget, id, row);
+        // Only a place without a listing is forgotten: no read would meet a listing again whose row is gone.
+        if (input.Removed.Has(id))
+            return standing is null
+                ? new StarterStep(StarterAction.Forget, id, row)
+                : WithoutListing(input, id, StarterRules.Removed, row);
         if (verdict.Listing is not { } listing) return WithoutListing(input, id, verdict.Rule!, row);
 
         var shown = standing is null ? listing : WithCorrections(listing, standing);
@@ -171,10 +175,15 @@ public static class StarterPlanner
         return corrected.Contains(StarterFields.Point) ? listing with { Lat = kept.Lat, Lon = kept.Lon } : listing;
     }
 
-    private static Guid? LocalityOf(StarterPlanInput input, MapPlaceId id, StarterStanding? standing) =>
-        standing is not null && (standing.IsWithStaff || standing.CorrectedFields.Contains(StarterFields.Point))
-            ? standing.LocalityId
-            : input.LocalityByPlace[id];
+    /// <summary>
+    /// A published listing always has an area: where staff's own point has none, the map's point gives it.
+    /// </summary>
+    private static Guid? LocalityOf(StarterPlanInput input, MapPlaceId id, StarterStanding? standing)
+    {
+        if (standing is { IsWithStaff: true }) return standing.LocalityId;
+        var isCorrected = standing?.CorrectedFields.Contains(StarterFields.Point) == true;
+        return isCorrected && standing!.LocalityId is { } corrected ? corrected : input.LocalityByPlace[id];
+    }
 
     private static bool IsSame(StarterStanding standing, StarterListing shown, Guid? localityId)
     {

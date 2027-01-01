@@ -1691,7 +1691,9 @@ developer got wrong, and the check that would have caught it.
   A suite run in pieces shows branches as half taken that two pieces take between them: measure those in one run; again in
   #300, 2026-12-30: the self-check had said that 21 files weren't measured, and I left it to GitHub's run, which failed after
   33 minutes on `SearchedFor?.Shown` and on the closing brace of a `try` that opens an `await using` and returns, a trap the
-  developer notes name. Run the measurement when the self-check asks for it; it now names such a `try` too)*
+  developer notes name. Run the measurement when the self-check asks for it; it now names such a `try` too; architect hook on
+  ST-083 slice 1, 2027-01-01: a listed null branch was closed by writing `Nullable.Equals`, and that null would have emptied a
+  published listing's area. Say what the null does before you make its branch go away)*
 - **A step that starts to run more than once takes its counters along.** Check: when a method gets a second caller or a loop round it,
   list every metric, log line and audit row it writes, and say for each whether it counts the step or the whole request; a test runs
   the step twice and reads the count. *(DEC-110, 2026-12-30: a search that looked again was counted twice in
@@ -2189,3 +2191,6 @@ developer got wrong, and the check that would have caught it.
 - **A row left out because a value is missing is decided on, not dropped by the `WHERE`.** Check: for each `IS NOT NULL` or inner join that you
   add, a test has the row without the value and says what becomes of it. *(ST-083 security review F-1, 2027-01-01: a shop that hides where it
   is has no point, so it wasn't compared with the map, which would have shown its door)*
+- **The record of a thing is deleted only once the thing is gone.** Check: for each `DELETE` of a row that points to another, a test has the
+  other still standing and says what becomes of it. *(architect hook on ST-083 slice 1, 2027-01-01: the place of a removed shop would have
+  been forgotten while its listing stood, and no later read would have met that listing again)*

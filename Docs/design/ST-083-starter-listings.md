@@ -257,8 +257,8 @@ stored:** phone, e-mail, website, opening hours, operator, house or flat number.
   several), its claims, their cases, then the rows. Sending in and approving a claim refuse an archived business. Each pair has a test
   with two connections.
 - **A `read` that is running** plans from what stood when it began. So remove, correct and suspend of a starter listing take the command's own
-  lock too, and say so when they can't have it. And a listing that still stands although its place was removed ends, like any other that
-  a rule bars: today its row would go and the listing stay, which can't happen before there is a removal (slice 3).
+  lock too, and say so when they can't have it (slice 3). And a listing that still stands although its place was removed ends, like any
+  other that a rule bars.
 
 ### 9.7 Slices
 
