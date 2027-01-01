@@ -30,6 +30,17 @@ final claimProvider = FutureProvider.autoDispose.family<ProviderClaim, String>((
   return ref.watch(providerApiProvider).claim(claimId);
 });
 
+/// Until when the team waits for an answer to a claim. Apart from [claimProvider], which the
+/// claim's screen reads anew: Today holds this one (BUG-083). The list of claims doesn't carry the
+/// date, so this is one more read, and only while the team waits for an answer.
+final claimDeadlineProvider = FutureProvider.autoDispose.family<DateTime?, String>((
+  ref,
+  claimId,
+) async {
+  ref.watch(providerAccountProvider);
+  return (await ref.watch(providerApiProvider).claim(claimId)).respondBy;
+});
+
 final liveStatusOptionsProvider = FutureProvider.autoDispose<LiveStatusOptions>((ref) {
   ref.watch(providerAccountProvider);
   return ref.watch(providerApiProvider).liveStatusOptions();

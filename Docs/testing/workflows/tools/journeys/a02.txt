@@ -9,26 +9,27 @@ about: The business side of the Android app: Today, the live status, hours and h
 == Business mode
 a02-01-home-owner | Sign in as Ravi. | The customer's home, with an account button in place of "Sign in". |
 a02-02-account-menu | Press the account button. | "Your account": "Switch to business mode", "Your data" (opens the website), "Terms, privacy and grievances", "Sign out", "Sign out of all devices". |
-a02-03-today | Press "Switch to business mode". | Today: verification with "Message from our team", the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention". | UX-57
+a02-03-today | Press "Switch to business mode". | Today: the business with "Verified business" and your role, its branch, "Verification" with "Message from our team", "Live status" with Available, Busy and Unavailable, Opening hours, Holidays and special hours. What needs an answer comes first: here "Needs your attention (1)", a customer's report about the opening hours. |
 
 == Live status
-a02-04-status-duration | Press "Change" under the status. | "For how long?": 1, 2, 4, 8, 12 or 24 hours; beside it, the length chosen and the time it ends. "Until closing (9:00 PM)" is offered while the branch is open. |
-a02-05-status-busy | Press Busy. | "Status set: Busy until …. After this time customers see “Not recently confirmed”." |
+a02-04-status-duration | Press "Change" beside "A new status lasts 4 hours." | "For how long?" slides up: 1, 2, 4, 8, 12 or 24 hours, and "Until closing (9:00 PM)" while the branch is open; when the status would end; "Set Available for 4 hours". The length you pick is kept for the next status too. |
+a02-05-status-busy | Close it and press Busy. | Busy has a tick and a colour, "Until …" stands beside "Live status", and "Status set: Busy until …. After this time customers see “Not recently confirmed”." |
 
 == Hours
-a02-06-hours | Press "Opening hours". | Each day: Closed, Set times, Open 24 hours; the opening and closing times; "Add hours for …". | UX-58
-a02-07-special-days | Go back and press "Holidays and special hours". | The holidays, and "Add a holiday or special hours". |
+a02-06-hours | Press "Opening hours". | Each day: Closed, Set times, Open 24 hours; Opens and Closes, "Open until midnight", "+ Add hours"; copying Monday to other days. "Save opening hours" stays at the foot. |
+a02-07-special-days | Go back and press "Holidays and special hours". | The holidays with their kind, and "Add a holiday or special hours" at the foot. |
 a02-08-special-form | Press "Add a holiday or special hours". | From, To, what changes (closed, special hours, emergency service only), a note for customers. |
 
 == A claim that needs more
-a02-20-today-claim-open | Sign in as Nisha and switch to business mode. | "Verification: We need more information" with Reply, and "Needs your attention (1)". |
-a02-21-claim-more-info | Press Reply. | The claim: status, "Reply by …", the message from the team, "Add more evidence". | UX-58
-a02-22-claim-more-info-lower | Scroll down. | "Choose a file", "Take a photo", "Your reply", "Send to our team". |
-a02-23-claim-work-photo | Choose "Photo of your tools, or of you at work (only if you have no shop)": for someone who works from home or goes to customers. | What to leave out of the photo (other people, and anything that shows where you or a customer lives), and "Take a photo" first. "Withdraw claim" is at the foot. |
+a02-20-today-claim-open | Sign in as Nisha and switch to business mode. | "Needs your attention (1)" comes first: "Our team needs more information for your claim. Reply by …", with Reply. "Not verified yet" stands under the name. |
+a02-21-claim-more-info | Press Reply. | The claim: "We need more from you", "Reply by …", the message from the team, "Add more evidence". "Write your reply" stays at the foot. |
+a02-22-claim-more-info-lower | Scroll down. | "Choose a file" and "Take a photo", "Your documents", the history, "Withdraw claim". |
+a02-23-claim-work-photo | Under "What is this file?", choose "Photo of your tools, or of you at work (only if you have no shop)": for someone who works from home or goes to customers. | What to leave out of the photo (other people, and anything that shows where you or a customer lives), and "Take a photo" first. |
+a02-24-claim-reply | Press "Write your reply". | The reply (up to 1000 characters), how many new files go with it, and "Send to our team". Go back for a file: what you wrote stays. |
 
 == A refused claim
-a02-30-today-claim-refused | Sign in as Farid and switch to business mode. | "Verification: Not approved." with "See details"; "Needs your attention (0)". | UX-34
-a02-31-claim-refused | Press "See details". | "Status: Not approved", why, "You can appeal until …", the message from the team. |
-a02-32-claim-refused-lower | Scroll down. | "Write your appeal", "Your documents". | UX-58
-a02-33-claim-appeal | Scroll to the foot. | The whole history, newest first. |
-a02-34-appeal-form | Press "Write your appeal". | "Send appeal": why we should look again (20 to 2000 characters), and "Send appeal". |
+a02-30-today-claim-refused | Sign in as Farid and switch to business mode. | "Verification: Not approved." with "See details"; "Nothing needs your attention." | UX-34
+a02-31-claim-refused | Press "See details". | "Not approved", why, "You can appeal until …", the message from the team. "Write your appeal" stays at the foot. |
+a02-32-claim-refused-lower | Scroll down. | The files that can go with an appeal, and "Your documents". |
+a02-33-claim-appeal | Scroll to the foot. | The whole history, oldest first. |
+a02-34-appeal-form | Press "Write your appeal". | Why we should look again (20 to 2000 characters), how many new files go with it, and "Send appeal". |

@@ -25,6 +25,8 @@ const api = vi.hoisted(() => ({
       (caseId: string, version: number, decision: Decision) => Promise<Outcome<VerificationCase>>
     >(),
   openEvidence: vi.fn(),
+  deleteEvidence: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
+  SHOWS_AADHAAR: "SHOWS_AADHAAR",
   escalate: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
   linkClaim: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
 }));
@@ -215,6 +217,23 @@ describe("VerificationCasePage", () => {
       expect.objectContaining({ decision: "APPROVE" }),
     );
     expect(screen.getByRole("status")).toHaveTextContent("The decision was saved.");
+  });
+
+  it("says what to do next once a file was deleted, and reads the case again (DEC-128)", async () => {
+    URL.revokeObjectURL = vi.fn();
+    api.openEvidence.mockResolvedValue({
+      status: "done",
+      value: { kind: "file", url: "blob:a", mimeType: "image/png" },
+    });
+    api.deleteEvidence.mockResolvedValue({ status: "done", value: aCase() });
+    await renderPage();
+    await click("Open file: GST certificate");
+    await click("This file shows an Aadhaar number");
+    await click("Delete the file");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^The file was deleted\. .*“Ask for more information” and ask for another paper\.$/,
+    );
+    expect(api.readCase).toHaveBeenCalledTimes(2);
   });
 
   it("clears an old refusal when the case is read again", async () => {

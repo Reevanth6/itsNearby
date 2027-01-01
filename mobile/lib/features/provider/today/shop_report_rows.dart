@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api_problem.dart';
 import '../../../core/browser.dart';
 import '../../../core/faults/fault_words.dart';
+import '../../../core/look/brand_colors.dart';
+import '../../../core/look/main_or_second_button.dart';
 import '../../../core/profile/contact_links.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
@@ -32,14 +34,18 @@ List<BranchReport> branchReportsOf(List<ShopReport> reports, List<BranchSummary>
 class ShopReportRow extends ConsumerStatefulWidget {
   const ShopReportRow({
     super.key,
-    required this.businessId,
+    required this.business,
     required this.shown,
     required this.now,
+    required this.isFirst,
   });
 
-  final String businessId;
+  final MyBusiness business;
   final BranchReport shown;
   final DateTime now;
+
+  /// The first thing that needs an answer: its button is the page's amber one.
+  final bool isFirst;
 
   @override
   ConsumerState<ShopReportRow> createState() => _ShopReportRowState();
@@ -53,7 +59,7 @@ class _ShopReportRowState extends ConsumerState<ShopReportRow> {
     final strings = AppLocalizations.of(context);
     final (:report, :branch) = widget.shown;
     final languageCode = Localizations.localeOf(context).languageCode;
-    final page = reportFixPage(widget.businessId, report);
+    final page = reportFixPage(widget.business.id, report);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
@@ -66,15 +72,24 @@ class _ShopReportRowState extends ConsumerState<ShopReportRow> {
           Text(reportWhereText(strings, report, branch.nameIn(languageCode), widget.now)),
           if (report.currentPhone case final phone?) _CurrentPhone(phone: phone),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          MainOrSecondButton(
+            isMain: widget.isFirst,
             onPressed: () => unawaited(_change(page)),
-            icon: page == null ? null : const Icon(Icons.open_in_new),
-            label: Text(
-              reportFixText(strings, report),
-              semanticsLabel: page == null
-                  ? null
-                  : strings.mpCommonOpensInBrowser(reportFixText(strings, report)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                if (page != null) const Icon(Icons.open_in_new, size: 20),
+                Flexible(
+                  child: Text(
+                    reportFixText(strings, report),
+                    textAlign: TextAlign.center,
+                    semanticsLabel: page == null
+                        ? null
+                        : strings.mpCommonOpensInBrowser(reportFixText(strings, report)),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -89,7 +104,10 @@ class _ShopReportRowState extends ConsumerState<ShopReportRow> {
   Widget _answers(AppLocalizations strings, ShopReport report) {
     Widget button(String label, ShopAnswer answer) => Expanded(
       child: OutlinedButton(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          backgroundColor: BrandColors.of(context).card,
+        ),
         onPressed: _isSending ? null : () => unawaited(_answer(answer)),
         child: Text(label, textAlign: TextAlign.center),
       ),
@@ -107,7 +125,7 @@ class _ShopReportRowState extends ConsumerState<ShopReportRow> {
       ? Navigator.of(context).push(
           MaterialPageRoute<void>(
             settings: const RouteSettings(name: AppScreens.hours),
-            builder: (_) => HoursScreen(branch: widget.shown.branch),
+            builder: (_) => HoursScreen(business: widget.business, branch: widget.shown.branch),
           ),
         )
       : openInBrowser(context, page);

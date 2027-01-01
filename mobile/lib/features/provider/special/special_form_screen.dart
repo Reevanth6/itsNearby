@@ -3,16 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/labelled_field.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../customer/profile/hours_text.dart';
-import '../hours/day_card.dart';
-import '../hours/hours_draft.dart';
-import '../hours/hours_editor_text.dart';
+import '../common/action_foot_bar.dart';
 import '../status/status_panels.dart';
 import '../today/today_providers.dart';
 import 'special_checks.dart';
+import 'special_fields.dart';
 import 'special_text.dart';
 
 /// Picks a first and a last day between [first] and [last]; the app's is `showDateRangePicker`.
@@ -75,33 +75,39 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
       null => null,
     };
     return Scaffold(
-      appBar: AppBar(title: Text(strings.mpSpecialAdd)),
+      appBar: AppBar(title: BarTitle(strings.mpSpecialAdd)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           const OfflineBanner(),
-          _DatesField(draft: _draft, problem: problemOf(SpecialField.dates), onPick: _pickDates),
+          SpecialDatesField(
+            draft: _draft,
+            problem: problemOf(SpecialField.dates),
+            onPick: _pickDates,
+          ),
           const SizedBox(height: 16),
-          _KindField(
+          SpecialKindField(
             kind: _draft.kind,
             onChanged: (kind) => _edit(_draft.copyWith(kind: kind)),
           ),
           if (_draft.hasTimes)
-            _TimesField(
+            SpecialTimesField(
               draft: _draft,
               problem: problemOf(SpecialField.times),
-              onChanged: (opensAt, closesAt) => _edit(_draft.withTimes(opensAt, closesAt)),
+              onChanged: (range) => _edit(_draft.withTimes(range.opensAt, range.closesAt)),
             ),
           const SizedBox(height: 16),
-          TextField(
-            maxLength: maxNoteLength,
-            decoration: InputDecoration(
-              labelText: strings.mpSpecialNote,
-              helperText: strings.mpSpecialNoteHint,
-              errorText: problemOf(SpecialField.note),
-              errorMaxLines: 3,
+          LabelledField(
+            label: strings.mpSpecialNote,
+            child: TextField(
+              maxLength: maxNoteLength,
+              decoration: InputDecoration(
+                helperText: strings.mpSpecialNoteHint,
+                errorText: problemOf(SpecialField.note),
+                errorMaxLines: 3,
+              ),
+              onChanged: (note) => _edit(_draft.copyWith(note: note)),
             ),
-            onChanged: (note) => _edit(_draft.copyWith(note: note)),
           ),
         ],
       ),
@@ -111,22 +117,11 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
 
   Widget _submitBar(AppLocalizations strings) {
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(container: true, liveRegion: true, child: Text(_result)),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: isOffline || _isSending ? null : _submit,
-              child: Text(strings.mpSpecialSubmit),
-            ),
-            if (isOffline) Text(strings.mpCommonNeedsConnection),
-          ],
-        ),
-      ),
+    return ActionFootBar(
+      label: strings.mpSpecialSubmit,
+      result: _result,
+      isOffline: isOffline,
+      onPressed: isOffline || _isSending ? null : _submit,
     );
   }
 
@@ -210,125 +205,5 @@ class _SpecialFormScreenState extends ConsumerState<SpecialFormScreen> {
         SpecialField.dates: OverlapsEntry(overlapOf(entry.dateFrom, entry.dateTo, _rows)),
       };
     });
-  }
-}
-
-/// "From" and "To", each opening the range picker; TalkBack reads the dates and their error.
-class _DatesField extends StatelessWidget {
-  const _DatesField({required this.draft, required this.problem, required this.onPick});
-
-  final SpecialDraft draft;
-  final String? problem;
-  final VoidCallback onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    String textOf(String? date) => date == null ? '' : dateText(strings.localeName, date);
-    final problem = this.problem;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          children: [
-            LabelledValueButton(
-              label: strings.mpSpecialFrom,
-              value: textOf(draft.dateFrom),
-              onPressed: onPick,
-            ),
-            LabelledValueButton(
-              label: strings.mpSpecialTo,
-              value: textOf(draft.dateTo),
-              onPressed: onPick,
-            ),
-          ],
-        ),
-        if (problem != null) Semantics(liveRegion: true, child: ProblemText(text: problem)),
-      ],
-    );
-  }
-}
-
-/// UX SCR-MP-04: the three kinds, as a list (their names are too long to sit side by side).
-class _KindField extends StatelessWidget {
-  const _KindField({required this.kind, required this.onChanged});
-
-  final String kind;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(strings.mpSpecialKindLabel, style: Theme.of(context).textTheme.titleSmall),
-        RadioGroup<String>(
-          groupValue: kind,
-          onChanged: (chosen) => onChanged(chosen!),
-          child: Column(
-            children: [
-              for (final kind in specialKinds)
-                RadioListTile<String>(
-                  value: kind,
-                  title: Text(kindTextOf(strings, kind)),
-                  secondary: Icon(kindIconOf(kind)),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Opens" and "Closes" as the weekly editor's, with "Midnight" for a close at 24:00.
-class _TimesField extends ConsumerWidget {
-  const _TimesField({required this.draft, required this.problem, required this.onChanged});
-
-  final SpecialDraft draft;
-  final String? problem;
-  final void Function(String? opensAt, String? closesAt) onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final strings = AppLocalizations.of(context);
-    final (opensAt, closesAt) = (draft.opensAt, draft.closesAt);
-    final problem = this.problem;
-    Future<void> pick(String? current, void Function(String time) apply) async {
-      final picked = await pickTimeText(context, ref, current);
-      if (picked != null) apply(picked);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            LabelledValueButton(
-              label: strings.mpHoursOpens,
-              value: opensAt == null ? '' : timeTextOf(strings, opensAt),
-              onPressed: () => pick(opensAt, (time) => onChanged(time, closesAt)),
-            ),
-            LabelledValueButton(
-              label: strings.mpHoursCloses,
-              value: closesAt == null ? '' : timeTextOf(strings, closesAt),
-              onPressed: () => pick(closesAt, (time) => onChanged(opensAt, time)),
-            ),
-            FilterChip(
-              label: Text(strings.mpHoursMidnight),
-              selected: closesAt == midnightClose,
-              onSelected: (isMidnight) => onChanged(opensAt, isMidnight ? midnightClose : null),
-            ),
-          ],
-        ),
-        if (opensAt != null && closesAt != null && opensAt != closesAt)
-          Text(rangeTextOf(strings, TimeRange(opensAt: opensAt, closesAt: closesAt))),
-        if (problem != null) Semantics(liveRegion: true, child: ProblemText(text: problem)),
-      ],
-    );
   }
 }

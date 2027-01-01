@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/look/labelled_field.dart';
 import 'package:itsnearby/features/provider/claim/evidence_picker.dart';
 import 'package:itsnearby/features/provider/today/today_providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,11 @@ import 'provider_fixtures.dart';
 // m3; design §9.8; security S-32): the form, and the file that reaches the claim.
 
 const workPhotoLabel = 'Photo of your tools, or of you at work (only if you have no shop)';
+
+final _gstin = find.descendant(
+  of: find.widgetWithText(LabelledField, 'GSTIN (optional)'),
+  matching: find.byType(TextField),
+);
 
 void main() {
   testWidgets('a file reaches the claim, and the claim is read again (AC-m3.2)', (tester) async {
@@ -65,7 +71,7 @@ void main() {
 
   testWidgets('a chosen type without the box picks nothing (S-32)', (tester) async {
     final opened = await openEvidence(tester);
-    await tapAndSettle(tester, find.text(billType));
+    await chooseType(tester, billType);
 
     await chooseFile(tester);
 
@@ -87,13 +93,13 @@ void main() {
   testWidgets('a GSTIN goes with a GST certificate once it is right, in capitals', (tester) async {
     final opened = await openEvidence(tester);
     await fillForm(tester, type: 'GST certificate');
-    await tester.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '29ABCDE1234F1Z');
+    await tester.enterText(_gstin, '29ABCDE1234F1Z');
 
     await chooseFile(tester);
     expect(line('Check the GSTIN: 15 letters and digits, as on the certificate.'), findsOneWidget);
     expect(opened.picker.asked, isEmpty);
 
-    await tester.enterText(find.widgetWithText(TextField, 'GSTIN (optional)'), '29abcde1234f1z5');
+    await tester.enterText(_gstin, '29abcde1234f1z5');
     await chooseFile(tester);
 
     expect(
@@ -122,7 +128,8 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Choose a file'), findsNothing);
     final camera = tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Take a photo'));
     final photos = tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Choose a photo'));
-    expect(camera.dy, lessThan(photos.dy));
+    expect(camera.dy, photos.dy);
+    expect(camera.dx, lessThan(photos.dx));
 
     await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Choose a photo'));
     // The PDF fixture isn't a photo: refused on the phone.
@@ -170,7 +177,9 @@ void main() {
 
   testWidgets('a claim on a shop takes no work photo (DEC-108)', (tester) async {
     await openEvidence(tester);
+    await tapAndSettle(tester, find.byType(DropdownButton<String>));
 
+    expect(line(billType), findsOneWidget, reason: 'the list is open');
     expect(line(workPhotoLabel), findsNothing);
   });
 
@@ -181,9 +190,13 @@ void main() {
     expect(line('PDF, JPG or PNG, up to 10 MB.'), findsOneWidget);
     final files = tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Choose a file'));
     final camera = tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Take a photo'));
-    expect(files.dy, lessThan(camera.dy));
+    expect(files.dy, camera.dy);
+    expect(files.dx, lessThan(camera.dx));
     for (final label in ['Choose a file', 'Take a photo']) {
-      expectFullWidthAction(tester, find.widgetWithText(OutlinedButton, label));
+      expect(
+        tester.getSize(find.widgetWithText(OutlinedButton, label)).height,
+        greaterThanOrEqualTo(48),
+      );
     }
   });
 
@@ -196,7 +209,7 @@ void main() {
       ],
     );
 
-    expect(line('5 of 5 new files'), findsOneWidget);
+    expect(line('5 of 5 files'), findsOneWidget);
     expect(
       line(
         'A reply holds at most 5 new files. '

@@ -79,11 +79,17 @@ function photoNeedOf(claim: Pick<Claim, "requiredEvidence">, attached: ReadonlyS
   return attached.has(WORK_PHOTO) ? "wp.claim.needPhotoNotWork" : "wp.claim.needPhoto";
 }
 
+/** Whether our staff deleted the file (DEC-128). */
+export const isDeleted = (item: Pick<ClaimEvidence, "deletedReason">): boolean =>
+  typeof item.deletedReason === "string";
+
 /** What a submission still needs (U37): a missing group's line, in the API's order. */
 export function missingEvidence(
   claim: Pick<Claim, "requiredEvidence" | "evidence">,
 ): ProviderCopyKey[] {
-  const attached = new Set(claim.evidence.map((item) => item.evidenceType));
+  const attached = new Set(
+    claim.evidence.filter((item) => !isDeleted(item)).map((item) => item.evidenceType),
+  );
   return claim.requiredEvidence
     .filter((group) => !group.anyOf.some((type) => attached.has(type)))
     .map((group) =>
@@ -120,10 +126,16 @@ export function takesFiles(claim: RoundClaim): boolean {
   return roundStartedAt(claim) !== null;
 }
 
-/** Whether a file is in the open round: it counts towards its 5 and can be removed (API-40.19b). */
-export function isInRound(claim: RoundClaim, item: Pick<ClaimEvidence, "createdAt">): boolean {
+/**
+ * Whether a file is in the open round: it counts towards its 5 and can be removed (API-40.19b).
+ * One that our staff deleted is in no round.
+ */
+export function isInRound(
+  claim: RoundClaim,
+  item: Pick<ClaimEvidence, "createdAt" | "deletedReason">,
+): boolean {
   const startedAt = roundStartedAt(claim);
-  return startedAt !== null && Date.parse(item.createdAt) > startedAt;
+  return startedAt !== null && !isDeleted(item) && Date.parse(item.createdAt) > startedAt;
 }
 
 /** The open round's files: what a reply or an appeal sends, and what its "n of 5" counts. */

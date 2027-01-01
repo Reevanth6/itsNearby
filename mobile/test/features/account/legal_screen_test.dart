@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/core/app_mode.dart';
-import 'package:itsnearby/features/account/legal_button.dart';
+import 'package:itsnearby/features/account/legal_link.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/test_app.dart';
 import '../../support/url_launcher.dart';
+import '../provider/today_test_support.dart';
 
 /// Settings → Legal (ST-080 slice 4; LEG-01, LEG-04, DEC-047 Q9): the versions in force, the
 /// Grievance Officer, and raising or checking a grievance in the browser.
@@ -126,16 +126,15 @@ void main() {
     await tester.scrollUntilVisible(link, 200);
 
     expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
-    expect(find.byType(LegalButton), findsNothing);
+    expect(find.byIcon(Icons.policy_outlined), findsNothing);
   });
 
-  testWidgets('provider mode has the Legal button', (tester) async {
-    final container = testContainer(_api(() => _policies), hasProviderAccess: true);
-    addTearDown(container.dispose);
-    container.read(appModeProvider.notifier).switchToProvider();
-    await pumpApp(tester, container);
+  testWidgets('business mode has it in the account sheet', (tester) async {
+    await openToday(tester, answers: {'/v1/legal/policies': (_) => _policies});
 
-    await tester.tap(find.byType(LegalButton));
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terms, privacy and grievances'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Legal'), findsOneWidget);
   });

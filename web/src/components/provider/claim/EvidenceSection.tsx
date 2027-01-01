@@ -15,6 +15,7 @@ import {
   dateText,
   evidenceStatusText,
   evidenceTypeText,
+  isDeleted,
   isInRound,
   MAX_EVIDENCE,
   roundFiles,
@@ -166,10 +167,12 @@ function EvidenceRow({ claim, item, onRemoved, onReload, onBusy }: RowProps) {
         {isInRound(claim, item) && claim.status !== "DRAFT" && (
           <>{tp(locale, "wp.claim.evidence.new")} </>
         )}
-        {tp(locale, "wp.claim.evidence.added", {
-          status: evidenceStatusText(item.status, locale),
-          date: dateText(item.createdAt, locale),
-        })}
+        {isDeleted(item)
+          ? tp(locale, "wp.claim.evidence.deleted")
+          : tp(locale, "wp.claim.evidence.added", {
+              status: evidenceStatusText(item.status, locale),
+              date: dateText(item.createdAt, locale),
+            })}
       </span>
       {isInRound(claim, item) && (
         <button

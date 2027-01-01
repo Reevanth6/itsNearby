@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  deleteEvidence,
   openEvidence,
+  SHOWS_AADHAAR,
   type CaseEvidence,
   type OpenedEvidence,
   type Refusal,
@@ -34,14 +36,17 @@ type Props = {
   staffId: string;
   /** ST-093: the files an appeal sent, by id. */
   appealMarks: ReadonlyMap<string, AppealMark>;
+  /** Called once a file was deleted (API-90.2b): the case is then another one. */
+  onDeleted: () => void;
 };
 
-export function EvidencePanel({ caseId, evidence, staffId, appealMarks }: Props) {
+export function EvidencePanel({ caseId, evidence, staffId, appealMarks, onDeleted }: Props) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   // Focus goes back to the button that opened the viewer when it closes (WCAG 2.4.3).
   const opener = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   // An opening that ends after the panel is gone revokes its own URL, as no cleanup will (CS-40).
   const isMounted = useRef(true);
   useEffect(() => {
@@ -76,9 +81,25 @@ export function EvidencePanel({ caseId, evidence, staffId, appealMarks }: Props)
     else setRefusal(outcome.refusal);
   }
 
+  async function remove(evidenceId: string) {
+    setRefusal(null);
+    const outcome = await deleteEvidence(caseId, evidenceId);
+    if (!isMounted.current) return;
+    if (outcome.status === "refused") {
+      setRefusal(outcome.refusal);
+      return;
+    }
+    setShown(null);
+    // The button that opened the file goes with it, so focus goes to the list (WCAG 2.4.3).
+    heading.current?.focus();
+    onDeleted();
+  }
+
   return (
     <section aria-labelledby="evidence-heading">
-      <h2 id="evidence-heading">Evidence</h2>
+      <h2 id="evidence-heading" ref={heading} tabIndex={-1}>
+        Evidence
+      </h2>
       {evidence.length === 0 ? (
         <p>No evidence was attached.</p>
       ) : (
@@ -96,7 +117,11 @@ export function EvidencePanel({ caseId, evidence, staffId, appealMarks }: Props)
                 </span>
               )}
               {item.isPurged ? (
-                <span> Deleted under the retention rules.</span>
+                <span>
+                  {item.purgeReason === SHOWS_AADHAAR
+                    ? " Deleted by staff: it showed an Aadhaar number."
+                    : " Deleted under the retention rules."}
+                </span>
               ) : (
                 <>
                   {item.hasFile && (
@@ -129,7 +154,10 @@ export function EvidencePanel({ caseId, evidence, staffId, appealMarks }: Props)
       {refusal !== null && <p role="alert">{REFUSAL_TEXT[refusal]}</p>}
       {shown !== null && (
         <Viewer
+          // A new viewer for each opening, so a half-made deletion never passes to another file.
+          key={shown.at.getTime()}
           shown={shown}
+          onDelete={() => remove(shown.evidenceId)}
           label={labelOf(
             EVIDENCE_TYPE_LABELS,
             evidence.find((item) => item.id === shown.evidenceId)?.evidenceType ?? "",
@@ -152,9 +180,15 @@ function AppealLine({ mark }: { mark: AppealMark | undefined }) {
   return <span> Sent with the appeal of {UPLOADED.format(new Date(mark.at))}.</span>;
 }
 
-type ViewerProps = { shown: Shown; label: string; watermark: string; onClose: () => void };
+type ViewerProps = {
+  shown: Shown;
+  label: string;
+  watermark: string;
+  onClose: () => void;
+  onDelete: () => Promise<void>;
+};
 
-function Viewer({ shown, label, watermark, onClose }: ViewerProps) {
+function Viewer({ shown, label, watermark, onClose, onDelete }: ViewerProps) {
   const { opened } = shown;
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus(), [shown]);
@@ -178,6 +212,58 @@ function Viewer({ shown, label, watermark, onClose }: ViewerProps) {
           {watermark}
         </div>
       </div>
+      {opened.kind !== "reference" && <DeleteFile onDelete={onDelete} />}
+    </div>
+  );
+}
+
+/** DEC-128: offered beside the open file only, and asked twice, as nothing brings the file back. */
+function DeleteFile({ onDelete }: { onDelete: () => Promise<void> }) {
+  const [isAsking, setIsAsking] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const start = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isAsking) keep.current?.focus();
+  }, [isAsking]);
+
+  if (!isAsking) {
+    return (
+      <button ref={start} type="button" onClick={() => setIsAsking(true)}>
+        This file shows an Aadhaar number
+      </button>
+    );
+  }
+  return (
+    <div role="group" aria-labelledby="delete-file-question">
+      <p id="delete-file-question">
+        Delete this file for good? Nobody can bring it back. The claimant reads that it showed an
+        Aadhaar number, and your name is recorded.
+      </p>
+      <button
+        ref={keep}
+        type="button"
+        disabled={isDeleting}
+        onClick={() => {
+          setIsAsking(false);
+          // The first button comes back with the next paint.
+          requestAnimationFrame(() => start.current?.focus());
+        }}
+      >
+        Keep the file
+      </button>
+      <button
+        type="button"
+        disabled={isDeleting}
+        aria-busy={isDeleting}
+        onClick={async () => {
+          setIsDeleting(true);
+          await onDelete();
+          setIsDeleting(false);
+        }}
+      >
+        {isDeleting ? "Deleting…" : "Delete the file"}
+      </button>
     </div>
   );
 }

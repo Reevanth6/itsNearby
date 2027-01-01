@@ -26,7 +26,7 @@ void main() {
           regularHours: [_opening, intervalJson(7, '22:00', '02:00')],
           picks: picks,
         );
-        await tapIn(tester, 1, find.widgetWithText(TextButton, 'Add hours for Monday'));
+        await tapIn(tester, 1, find.text('+ Add hours'));
         await tapIn(tester, 2, find.text('Open 24 hours'));
         await tapIn(tester, 1, find.textContaining('Opens'), isLast: true);
 
@@ -55,7 +55,7 @@ void main() {
         ],
         picks: picks,
       );
-      await tapIn(tester, 1, find.widgetWithText(TextButton, 'Add hours for Monday'));
+      await tapIn(tester, 1, find.text('+ Add hours'));
       await tapIn(tester, 1, find.textContaining('Opens'), isLast: true);
       await tapIn(tester, 1, find.textContaining('Closes'), isLast: true);
 
@@ -86,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(dayCard(7)).top, lessThan(600), reason: 'scrolled into view');
 
-      await tapIn(tester, 7, find.widgetWithText(FilterChip, 'Midnight'));
+      await tapIn(tester, 7, find.text('Open until midnight'));
       expect(find.text("Opening and closing times can't be the same."), findsNothing);
       expect(find.textContaining("Your changes weren't saved"), findsNothing);
     });
@@ -105,9 +105,9 @@ void main() {
     testWidgets('a summary for a screen gone in the next frame does nothing', (tester) async {
       await openHours(tester, regularHours: [_opening]);
       // A range with no times: a problem, so Save shows the summary after this frame.
-      await tapIn(tester, 1, find.widgetWithText(TextButton, 'Add hours for Monday'));
+      await tapIn(tester, 1, find.text('+ Add hours'));
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save opening hours'));
       // The next frame unmounts the screen before the summary's callback runs.
       await tester.pumpWidget(const SizedBox());
 

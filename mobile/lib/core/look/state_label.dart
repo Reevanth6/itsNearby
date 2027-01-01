@@ -25,18 +25,22 @@ enum LabelTone {
 /// A round label that isn't a control: a state or a mark of trust, in words, on its colour (ST-097
 /// design §1). A long one wraps.
 class StateLabel extends StatelessWidget {
-  const StateLabel(this.text, {super.key, required this.tone, this.icon});
+  const StateLabel(this.text, {super.key, required this.tone, this.icon, this.isOnTint = false});
 
   final String text;
   final LabelTone tone;
   final IconData? icon;
 
+  /// On a card of its own colour: it stands on white.
+  final bool isOnTint;
+
   @override
   Widget build(BuildContext context) {
-    final (:words, :ground) = tone.inColors(BrandColors.of(context));
+    final colors = BrandColors.of(context);
+    final (:words, :ground) = tone.inColors(colors);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: ground,
+        color: isOnTint ? colors.card : ground,
         borderRadius: BorderRadius.circular(14),
         border: tone == LabelTone.verified ? Border.all(color: words) : null,
       ),

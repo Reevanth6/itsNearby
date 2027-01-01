@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/auth";
 import { FACTOR_REQUIRED } from "@/lib/staff-factor";
 import {
   decide,
+  deleteEvidence,
   escalate,
   linkClaim,
   listCases,
@@ -226,6 +227,23 @@ describe("evidence", () => {
   });
 });
 
+describe("deleting a file that shows an Aadhaar number (API-90.2b)", () => {
+  it("names the file and the one reason, with an idempotency key", async () => {
+    auth.sendWithSession.mockResolvedValue(json(aCase()));
+    expect(await deleteEvidence("case-1", "evidence-1")).toEqual({
+      status: "done",
+      value: aCase(),
+    });
+    const [path, method, body, headers] = auth.sendWithSession.mock.calls[0];
+    expect([path, method, body]).toEqual([
+      "/v1/admin/verification/cases/case-1/evidence/evidence-1/delete",
+      "POST",
+      { reasonCode: "SHOWS_AADHAAR" },
+    ]);
+    expect(headers?.["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
 describe("refusals", () => {
   it.each([
     [new ApiError(400, "validation_failed", null), "invalid"],
@@ -236,6 +254,8 @@ describe("refusals", () => {
     [new ApiError(403, "forbidden", null), "forbidden"],
     [new ApiError(404, "not_found", null), "not-found"],
     [new ApiError(409, "conflict", null), "taken"],
+    [new ApiError(409, "evidence_not_opened", null), "not-opened"],
+    [new ApiError(409, "evidence_deleted", null), "evidence-deleted"],
     [new ApiError(410, "gone", null), "purged"],
     [new ApiError(412, "precondition_failed", null), "changed"],
     [new ApiError(422, "invalid_state", null), "not-now"],

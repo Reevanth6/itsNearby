@@ -6,6 +6,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../customer/profile/hours_text.dart' show inIndia;
 import '../today/today_text.dart';
 import 'live_status_change_state.dart';
+import 'status_length.dart';
 
 // The words of the live-status lines (ST-054 m2, UX SCR-MP-04, B2 and M5).
 
@@ -21,6 +22,25 @@ String endTimeOf(AppLocalizations strings, DateTime end, DateTime now) {
       endDay.year == today.year && endDay.month == today.month && endDay.day == today.day;
   return isSameDay ? time : strings.mpStatusTomorrow(time);
 }
+
+/// "4 hours – until 6:30 PM" or "Until closing (9:00 PM)": an estimate from the server's clock as
+/// the phone knows it, until the server answers (UX SCR-MP-01).
+String lengthTextOf(AppLocalizations strings, StatusLength length, DateTime now) {
+  final end = endTimeOf(strings, length.endFrom(now), now);
+  final hours = length.hours;
+  return hours == null ? strings.mpStatusUntilClosing(end) : strings.mpStatusHours(hours, end);
+}
+
+/// Today's line under the buttons: what a tap there sets.
+String lengthLineOf(AppLocalizations strings, StatusLength length, DateTime now) =>
+    switch (length.hours) {
+      final hours? => strings.mpStatusNewLasts(hours),
+      null => lengthTextOf(strings, length, now),
+    };
+
+/// Whether a 429 still holds the buttons back.
+bool isWaitingOut(ChangeResult result, DateTime now) =>
+    result is ChangeFailed && (result.tryAgainAt?.isAfter(now) ?? false);
 
 /// The result line under the buttons; empty when there is nothing to say. [now] is the server's
 /// time as the phone estimates it.
@@ -41,6 +61,8 @@ String resultTextOf(AppLocalizations strings, ChangeResult result, DateTime now)
               ),
       ChangeCleared() => strings.mpStatusCleared,
       ChangeQueued(:final hasReplaced) => hasReplaced ? strings.mpStatusReplaced : '',
+      // The wait is over, and the buttons are on again.
+      ChangeFailed(:final tryAgainAt?) when !tryAgainAt.isAfter(now) => '',
       ChangeFailed() => failureTextOf(strings, result, now),
     };
 

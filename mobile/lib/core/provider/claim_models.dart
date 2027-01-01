@@ -121,7 +121,7 @@ class ProviderClaim {
     final latest = reachedAt.reduce((last, at) => at.isAfter(last) ? at : last);
     return [
       for (final item in evidence)
-        if (item.createdAt.isAfter(latest)) item.id,
+        if (!item.isDeleted && item.createdAt.isAfter(latest)) item.id,
     ];
   }
 }
@@ -148,6 +148,7 @@ class ClaimEvidence {
     required this.status,
     required this.hasReference,
     required this.createdAt,
+    this.deletedReason,
   });
 
   factory ClaimEvidence.fromJson(Map<String, dynamic> json) => ClaimEvidence(
@@ -156,6 +157,7 @@ class ClaimEvidence {
     status: json['status'] as String,
     hasReference: json['hasReference'] as bool,
     createdAt: DateTime.parse(json['createdAt'] as String),
+    deletedReason: json['deletedReason'] as String?,
   );
 
   final String id;
@@ -169,6 +171,12 @@ class ClaimEvidence {
 
   /// When it was attached: a reply or an appeal sends those attached since its round began.
   final DateTime createdAt;
+
+  /// Why our staff deleted the file (DEC-128), or null while it is kept.
+  final String? deletedReason;
+
+  /// A deleted file counts for nothing: it is in no reply or appeal, and can't be removed.
+  bool get isDeleted => deletedReason != null;
 }
 
 /// A status a claim reached, and when (API-40.21 `history[]`).

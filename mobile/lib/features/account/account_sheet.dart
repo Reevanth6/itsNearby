@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/look/info_card.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// What the account sheet offers.
@@ -29,6 +30,9 @@ class _AccountSheet extends StatelessWidget {
 
   final AccountAction modeAction;
 
+  Widget _rows(List<AccountAction> actions) =>
+      RowsCard(margin: EdgeInsets.zero, rows: [for (final action in actions) _ActionRow(action)]);
+
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
@@ -46,30 +50,11 @@ class _AccountSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          _Group([modeAction, AccountAction.yourData, AccountAction.legal]),
+          _rows([modeAction, AccountAction.yourData, AccountAction.legal]),
           const SizedBox(height: 12),
-          const _Group([AccountAction.signOut, AccountAction.signOutEverywhere]),
+          _rows([AccountAction.signOut, AccountAction.signOutEverywhere]),
         ],
       ),
-    ),
-  );
-}
-
-/// Rows in one card, with a line between them.
-class _Group extends StatelessWidget {
-  const _Group(this.actions);
-
-  final List<AccountAction> actions;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: ListTile.divideTiles(
-        context: context,
-        tiles: [for (final action in actions) _ActionRow(action)],
-      ).toList(),
     ),
   );
 }

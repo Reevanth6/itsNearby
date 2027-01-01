@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
+import 'package:itsnearby/core/look/info_card.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,15 +15,14 @@ import 'today_test_support.dart';
 // claim_appeal_test.
 
 void main() {
-  testWidgets('AC-m3.1: the header, and the timeline newest first with the current step marked', (
+  testWidgets('AC-m3.1: the header, and the timeline in order with the current step marked', (
     tester,
   ) async {
     await openClaimScreen(tester);
 
-    expect(find.text('Your claim: Ravi Stores'), findsOneWidget);
-    expect(find.text('Claim of an existing listing'), findsOneWidget);
-    expect(find.text('Your relationship: Owner'), findsOneWidget);
-    expect(find.text('Status: Being reviewed'), findsOneWidget);
+    expect(find.text('Ravi Stores'), findsOneWidget);
+    expect(find.text('Your role: Owner'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Being reviewed'), findsOneWidget);
     expect(
       find.text('We usually review within 3 working days. Your listing doesn\'t change meanwhile.'),
       findsOneWidget,
@@ -33,24 +33,21 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    final steps = tester.widgetList<ListTile>(find.byType(ListTile));
-    final titles = [
-      for (final step in steps)
-        if (step.title case final Text title) title.data,
-    ];
-    expect(titles.sublist(titles.length - 2), ['Being reviewed', 'Submitted – waiting for review']);
-    // 11:33 UTC is 5:03 PM in Bengaluru.
-    expect(find.text(clock('Dec 19, 2026, 5:03 PM')), findsOneWidget);
-    expect(find.text(clock('Dec 18, 2026, 10:00 AM')), findsOneWidget);
-
-    final current = tester.widget<Text>(find.text('Being reviewed'));
-    expect(current.style?.fontWeight, FontWeight.bold);
-    final earlier = tester.widget<Text>(find.text('Submitted – waiting for review'));
-    expect(earlier.style?.fontWeight, isNull);
-    expect(
-      tester.getSemantics(find.text('Being reviewed')),
-      isSemantics(isSelected: true, hasSelectedState: true),
+    final (first, last) = (
+      find.text('Submitted – waiting for review'),
+      find.descendant(
+        of: find.widgetWithText(InfoCard, 'What happened'),
+        matching: find.text('Being reviewed'),
+      ),
     );
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(last).dy));
+    expect(find.text('18 Dec 2026'), findsOneWidget);
+    expect(find.text('19 Dec 2026'), findsOneWidget);
+    expect(
+      tester.getSemantics(last),
+      isSemantics(label: 'Being reviewed\n19 Dec 2026', isSelected: true, hasSelectedState: true),
+    );
+    expect(tester.getSemantics(first), isSemantics(isSelected: false));
   });
 
   testWidgets('a new business, by a representative', (tester) async {
@@ -62,8 +59,7 @@ void main() {
       ),
     );
 
-    expect(find.text('New business verification'), findsOneWidget);
-    expect(find.text('Your relationship: Authorised representative'), findsOneWidget);
+    expect(find.text('Your role: Authorised representative'), findsOneWidget);
   });
 
   testWidgets("the files: each one's type and review, never the file (S-4)", (tester) async {
@@ -123,15 +119,15 @@ void main() {
         ),
       );
 
-      expect(find.text('Status: We need more from you'), findsOneWidget);
+      expect(find.bySemanticsLabel('Status: We need more from you'), findsOneWidget);
       expect(find.textContaining('The name on your document is different'), findsOneWidget);
-      expect(find.text('Reply by Dec 31, 2026.'), findsOneWidget);
+      expect(find.text('Reply by 31 Dec 2026.'), findsOneWidget);
       expect(find.text('Message from our team'), findsOneWidget);
       expect(find.text('Send a bill with the shop name.'), findsOneWidget);
       expect(find.text('Add more evidence'), findsOneWidget);
       final withdraw = find.widgetWithText(OutlinedButton, 'Withdraw claim');
       await tester.scrollUntilVisible(withdraw, 200, scrollable: find.byType(Scrollable).first);
-      expect(find.widgetWithText(FilledButton, 'Send to our team'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Write your reply'), findsOneWidget);
       expect(withdraw, findsOneWidget);
       // m3a's web Reply is gone: the phone replies itself.
       expect(find.bySemanticsLabel('Reply. Opens in your browser'), findsNothing);
@@ -151,10 +147,10 @@ void main() {
     final opened = mockUrlLauncher();
     await openClaimScreen(tester, claim: claimDetailJson(status: 'DRAFT'));
 
-    expect(find.text('Status: Not submitted yet'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Not submitted yet'), findsOneWidget);
     expect(find.textContaining('Submit it by'), findsNothing); // an older API gives no date
     expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsOneWidget);
-    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Finish on web'));
+    await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Finish on web'));
     expect(opened, ['$webBaseUrl/provider/claims/claim-1']);
   });
 
@@ -169,7 +165,7 @@ void main() {
 
     expect(
       find.text(
-        'Submit it by Mar 18, 2027. After that we close it and delete its files and your note.',
+        'Submit it by 18 Mar 2027. After that we close it and delete its files and your note.',
       ),
       findsOneWidget,
     );
@@ -180,7 +176,7 @@ void main() {
   ) async {
     await openClaimScreen(tester, claim: claimDetailJson(status: 'APPEALED'));
 
-    expect(find.text('Status: Appeal sent – being reviewed again'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Appeal sent – being reviewed again'), findsOneWidget);
     expect(find.textContaining('We usually review within 3 working days.'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsNothing);
   });
@@ -194,9 +190,9 @@ void main() {
       final opened = mockUrlLauncher();
       await openClaimScreen(tester, claim: claimDetailJson(status: status));
 
-      expect(find.text(text), findsOneWidget);
+      expect(find.bySemanticsLabel(text), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Withdraw claim'), findsNothing);
-      await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Start a new claim'));
+      await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Start a new claim'));
       expect(opened, ['$webBaseUrl/provider/onboarding']);
     });
   }
@@ -204,7 +200,7 @@ void main() {
   testWidgets('a status the app does not know is shown as sent, with no action', (tester) async {
     await openClaimScreen(tester, claim: claimDetailJson(status: 'CONFLICT_REVIEW'));
 
-    expect(find.text('Status: CONFLICT_REVIEW'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: CONFLICT_REVIEW'), findsOneWidget);
     expect(find.byType(OutlinedButton), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
   });
@@ -215,7 +211,7 @@ void main() {
     ) async {
       final app = await openClaimScreen(tester, claim: claimDetailJson(status: 'APPROVED'));
 
-      expect(find.text('Status: Approved – you\'re verified'), findsOneWidget);
+      expect(find.bySemanticsLabel('Status: Approved – you\'re verified'), findsOneWidget);
       expect(find.text("We've confirmed you run this business."), findsOneWidget);
       expect(find.textContaining("Customers can't find it"), findsNothing);
       expectFullWidthAction(tester, find.widgetWithText(FilledButton, 'Go to Today'));
@@ -310,9 +306,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Status: Not approved'), findsOneWidget);
+      expect(find.bySemanticsLabel('Status: Not approved'), findsOneWidget);
       expect(find.text("The details in your documents don't match this business."), findsOneWidget);
-      expect(find.text('You can appeal until Jan 18, 2027.'), findsOneWidget);
+      expect(find.text('You can appeal until 18 Jan 2027.'), findsOneWidget);
       expect(find.text('The address is in another area.'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.widgetWithText(FilledButton, 'Write your appeal'),
@@ -367,7 +363,7 @@ void main() {
       expect(find.text("We can't find this page, or you don't have access to it."), findsOneWidget);
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text('Status: Being reviewed'), findsOneWidget);
+      expect(find.bySemanticsLabel('Status: Being reviewed'), findsOneWidget);
       expect(claimReads(app), 2);
     });
   });
@@ -383,7 +379,7 @@ void main() {
     );
 
     expect(find.text(kn.mpClaimPageTitle), findsOneWidget);
-    expect(find.text(kn.mpClaimStatusLine(kn.mpClaimStatusRejected)), findsOneWidget);
+    expect(find.bySemanticsLabel(kn.mpClaimStatusLine(kn.mpClaimStatusRejected)), findsOneWidget);
     expect(find.text(kn.mpClaimReasonMismatch), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text(kn.mpClaimHistory),
