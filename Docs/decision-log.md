@@ -2,6 +2,16 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-130 A business sees its customer count once a day, and can question a month for 60 days   (2027-01-02)
+Status: APPROVED (by owner, 2027-01-02: "Okay", to both recommendations)
+Question: the design for counting customers privately (ST-411) left two choices to the owner.
+Decision:
+1. **The count from 10 on is updated once a day,** not at once. If it rose as the phone rang, the owner could tell which caller uses the app.
+2. **A month's count can be questioned for 60 days** after the month is settled. Afterwards only the number is left, and it can't be counted again.
+Rationale / citations: ANA-01.1, ANA-01.2, ANA-02.1; DEC-129 Q8; `Docs/design/ST-411-counting-customers.md` §5 to §7 and its security review.
+Affects: ST-411 (411-AC4, AC21), which carries it out; the draft Terms 11.3, 11.4 and 11.10 and the Privacy Notice, after the lawyer's answer.
+Revisit when: the lawyer answers L-31 (1A).
+
 ## DEC-129 Coupon codes come with the public launch, in a small form, and the selling stories are written in full   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Agree to this", to items 1 and 2; "Yes to all", to item 3)
 Question: the monetization plan doesn't say when coupon codes come, and the R4 stories were one line in the backlog.
