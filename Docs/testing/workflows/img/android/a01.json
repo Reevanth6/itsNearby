@@ -36,6 +36,10 @@
   "note": "Results for \"havells fan\""
  },
  {
+  "id": "a01-17-results-open-now",
+  "note": "The quick choice \"Open now\" pressed"
+ },
+ {
   "id": "a01-13-filters",
   "note": "The filter sheet"
  },
@@ -53,7 +57,7 @@
  },
  {
   "id": "a01-20-sign-in",
-  "note": "Sign in to call opens the sign-in screen"
+  "note": "Sign in to call slides sign-in up over the results"
  },
  {
   "id": "a01-21-sign-in-refused",

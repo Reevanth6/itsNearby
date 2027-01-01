@@ -195,9 +195,19 @@ class Phone {
     }
   }
 
+  /// Scrolls to it only when it can't be tapped where it is: a picture shows the page as a person
+  /// would have it.
   Future<void> tap(Finder finder) async {
-    await tester.ensureVisible(finder.first);
-    await tester.pump();
+    // The words of the search box let a tap through to the button around them.
+    final button = find.ancestor(of: finder.first, matching: find.byType(GestureDetector));
+    final canBeTapped = [
+      finder.first,
+      if (button.evaluate().isNotEmpty) button.first,
+    ].any((target) => target.hitTestable().evaluate().isNotEmpty);
+    if (!canBeTapped) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump();
+    }
     await tester.tap(finder.first, warnIfMissed: false);
     await settle();
   }

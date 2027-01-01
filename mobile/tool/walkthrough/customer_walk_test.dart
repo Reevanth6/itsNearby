@@ -136,7 +136,7 @@ void main() {
 
     await search('plumber');
     await phone.shot('a01-30-results-service', 'A home-visit service in the results');
-    await phone.tap(find.textContaining('Meena Home Plumbing'));
+    await phone.tap(find.text('Tap and pipe leak repair'));
     await phone.shot('a01-31-service', 'A home-visit service: who provides it, and no address');
     phone.outline();
     await tester.pageBack();
@@ -146,7 +146,7 @@ void main() {
     phone.outline();
     await search('pg');
     await phone.shot('a01-33-results-pg', 'A PG in the results');
-    await phone.tap(find.textContaining('Green Nest PG').last);
+    await phone.tap(find.textContaining('Green Nest PG').first);
     await phone.shot('a01-34-pg-shop', 'A PG: rooms, who can stay, call for the address');
     phone.outline();
     await tester.pageBack();
@@ -194,6 +194,12 @@ void main() {
   testWidgets('the legal screen', (tester) async {
     final phone = Phone(tester);
     await phone.start();
+    await tester.dragUntilVisible(
+      find.text('Terms, privacy and grievances'),
+      find.byType(Scrollable).first,
+      const Offset(0, -300),
+    );
+    await phone.settle();
     await phone.tap(find.text('Terms, privacy and grievances'));
     await phone.shot('a01-40-legal', 'Legal: the Terms, the Privacy Notice, the Grievance Officer');
     phone.outline();
