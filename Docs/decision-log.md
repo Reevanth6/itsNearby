@@ -2,6 +2,28 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
+accountant and a lawyer to confirm; an answer of theirs can reopen any item.
+Question: seven points raised by the drafts and their strict reviews (`Docs/legal/`, `Docs/ops/gateway-quote-requests.md`).
+Decision:
+1. **The prepaid balance is an advertising advance:** oldest money is used first, and paid money unused 5 months after its top-up is returned
+   automatically to the original payment method. This replaces "does not expire" (DEC-114, INV-04 for this balance).
+2. **Verified Plus** is a check any business may ask for; the Growth plan includes it. The badge says what was checked. Not a paid-only badge.
+3. **The results promise** counts every customer tap on Call or Directions on the listing; a paid month under 10 adds one free month at the end
+   of the term; a free month cannot earn another.
+4. **Prices include GST** once the firm is registered.
+5. **A One Person Company is formed now, and the pilot starts only once it may lawfully trade:** about 2 to 4 weeks after 15 January 2027, no
+   new date yet. The owner's own name is not published. This moves DEC-102's date.
+6. **Nothing is sold in the pilot;** the set-up service starts with the public launch (replaces DEC-114 item 6 on this point).
+7. The ten launch items in `lawyer-review-pack-2-paid-services.md` are checked against the product before anyone acts on them.
+Rationale / citations: company-law treatment of advances held over 365 days and the gateways' 6-month refund window; the consumer authority's
+order of 28 October 2026 on overstated "verified" marks; Companies Act section 10A on commencing business (all as read in the drafts, to be
+confirmed by the professionals).
+Affects: DEC-102 (pilot date), DEC-114, `ReqSec/04` INV-04 and §18, `Docs/launch-readiness.md` (C7), `Docs/delivery/proposals/monetization.md`
+(updated); the other sessions working to 15 January.
+Revisit when: the company secretary, accountant or lawyer answers; or the company's commencement filing is accepted (set the pilot date then).
+
 ## DEC-118 ST-088: the Android app's errors go to our own API, and its crashes are read on Google Play   (2026-12-31)
 Status: APPROVED (by owner, 2026-12-31: "Yes")
 Question: DEC-080 item 2 left the service for Android's errors and crashes until just before its launch. Which one?
