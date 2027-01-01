@@ -29,7 +29,7 @@ const NAMED_AS_OPEN = [
   ["salon-barber", "beauty-parlour", "gym"],
   ["pg-hostels", "service-apartments-guest-houses"],
   ["ca-tax-gst-filing", "insurance-agents"],
-  ["insurance-agents", "translation"],
+  ["translation"],
   ["driving-school"],
 ].flat();
 
