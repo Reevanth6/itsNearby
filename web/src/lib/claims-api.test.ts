@@ -171,7 +171,7 @@ describe("the claim's reads", () => {
       decisionNote: "Name differs",
       appealable: true,
       appealBy: "2027-01-18T00:00:00Z",
-      evidence: [anEvidence()],
+      evidence: [anEvidence(), anEvidence({ deletedReason: "SHOWS_AADHAAR" })],
     });
     auth.getWithSession.mockResolvedValueOnce(json(decided)).mockResolvedValueOnce(json(aClaim()));
     expect(await readClaim("a/b")).toEqual({ status: "found", value: decided });
@@ -210,6 +210,11 @@ describe("the claim's reads", () => {
       { items: [{ ...aClaimSummary(), hasMessage: "no" }] },
     ],
     ["evidence of another shape", () => readClaim("c"), { ...aClaim(), evidence: [{ id: "e" }] }],
+    [
+      "a deleted file whose reason is no text",
+      () => readClaim("c"),
+      { ...aClaim(), evidence: [{ ...anEvidence(), deletedReason: 1 }] },
+    ],
     [
       "a requirement of another shape",
       () => readClaim("c"),

@@ -109,6 +109,10 @@ public sealed class VerificationDecider(IDbConnectionFactory database, DecisionD
         if (scope.Request.Decision == Decisions.Approve && await scope.ClosedCategories.RefusalOfBusinessAsync(
                 scope.Connection, scope.Transaction, locked.Business.Id, ct) is { } closed)
             return closed;
+        // DEC-128: under the claim's lock, which a deletion takes too (API-90.2b).
+        if (scope.Request.Decision == Decisions.Approve && await StaffEvidenceDeletion.LeftAGapAsync(
+                scope.Connection, scope.Transaction, locked.Claim.Id, ct))
+            return EvidenceDeletionErrors.EvidenceDeleted;
         if (locked.Case.AssignedTo is { } assignee && assignee != caller) return DecisionErrors.CaseAssignedToOther;
         return locked.Claim.Version == claimVersion ? null : DecisionErrors.VersionConflict;
     }

@@ -80,11 +80,13 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
             leading: const Icon(Icons.description_outlined),
             title: Text(evidenceTypeText(strings, item.evidenceType)),
             subtitle: Text(
-              [
-                if (added.contains(item.id)) strings.mpClaimFileNew,
-                evidenceStatusText(strings, item.status),
-                if (item.hasReference) strings.mpClaimGstinAdded,
-              ].join(' · '),
+              item.isDeleted
+                  ? strings.mpClaimFileDeleted
+                  : [
+                      if (added.contains(item.id)) strings.mpClaimFileNew,
+                      evidenceStatusText(strings, item.status),
+                      if (item.hasReference) strings.mpClaimGstinAdded,
+                    ].join(' · '),
             ),
             trailing: added.contains(item.id)
                 ? _RemoveButton(

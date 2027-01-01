@@ -64,6 +64,34 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a file our team deleted says why, is in no reply and has no Remove (DEC-128)', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      claim: claimDetailJson(
+        status: 'INFO_REQUESTED',
+        history: [
+          {'status': 'INFO_REQUESTED', 'at': '2026-12-19T11:33:00Z'},
+        ],
+        evidence: [
+          evidenceJson(
+            id: 'since',
+            createdAt: '2026-12-20T05:00:00Z',
+            deletedReason: 'SHOWS_AADHAAR',
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.textContaining('Our team deleted this file because it showed an Aadhaar number.'),
+      findsOneWidget,
+    );
+    expect(_remove, findsNothing);
+    expect(find.textContaining('0 of 5'), findsOneWidget);
+  });
+
   testWidgets('another status has no Remove, whatever its files (the web removes a draft\'s)', (
     tester,
   ) async {
