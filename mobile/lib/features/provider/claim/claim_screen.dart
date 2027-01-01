@@ -26,7 +26,7 @@ const _unprocessableStatus = 422;
 const _invalidTransitionCode = 'invalid_state_transition';
 
 /// The withdrawal is full width and at least 48 dp tall (UX M1).
-final _actionStyle = ButtonStyle(minimumSize: WidgetStateProperty.all(const Size.fromHeight(48)));
+final _withdrawStyle = ButtonStyle(minimumSize: WidgetStateProperty.all(const Size.fromHeight(48)));
 
 /// The withdrawal last sent, with the status it was sent from: a retry of the same attempt sends
 /// its key again (security ST-053 S-68).
@@ -154,7 +154,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
           if (withdrawableStatuses.contains(claim.status)) ...[
             const SizedBox(height: 16),
             OutlinedButton(
-              style: _actionStyle,
+              style: _withdrawStyle,
               onPressed: _canSend(readProblem: readProblem) ? () => _confirmWithdraw(claim) : null,
               child: Text(strings.mpClaimWithdraw),
             ),

@@ -6,7 +6,7 @@ import 'fitting_row.dart';
 /// One choice out of a few, side by side in one frame with the chosen one in ink; a list of radio
 /// buttons where the letters leave no room. Flutter's own gives every part the widest one's width,
 /// which a phone 360 dp wide hasn't got (ST-097).
-class Segments<T> extends StatelessWidget {
+class Segments<T extends Object> extends StatelessWidget {
   const Segments({super.key, required this.labels, required this.chosen, required this.onChosen});
 
   /// Each choice with its words, in order.
@@ -45,7 +45,7 @@ class Segments<T> extends StatelessWidget {
         instead: RadioGroup<T>(
           groupValue: chosen,
           // A radio only ever chooses its value; none can be cleared.
-          onChanged: (value) => onChosen(value as T),
+          onChanged: (value) => onChosen(value!),
           child: Column(
             children: [
               for (final MapEntry(key: value, value: label) in labels.entries)

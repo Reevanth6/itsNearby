@@ -265,6 +265,11 @@ void main() {
     await tapAndSettle(tester, _send);
 
     expect(tester.widget<FilledButton>(_send).onPressed, isNull);
+    expect(
+      tester.getSemantics(find.text("We couldn't load this. Try again.").hitTestable()),
+      isSemantics(isLiveRegion: true),
+      reason: 'announced (UX N6)',
+    );
     isDown = false;
     await tester.tap(find.text('Try again').hitTestable());
     await tester.pumpAndSettle();

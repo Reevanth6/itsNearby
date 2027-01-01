@@ -4,7 +4,8 @@ import '../../../core/api_problem.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../today/today_text.dart';
 
-/// A provider screen's read that failed (the schedule, a claim): why, and Try again.
+/// A provider screen's read that failed (the schedule, a claim): why, announced (UX N6), and Try
+/// again.
 class LoadFailed extends StatelessWidget {
   const LoadFailed({super.key, required this.problem, required this.onRetry, this.noAccessText});
 
@@ -22,10 +23,14 @@ class LoadFailed extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            problem is ApiProblem && isNoAccess(problem)
-                ? noAccessText ?? strings.mpCommonNoAccess
-                : strings.mpCommonLoadFailed,
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              problem is ApiProblem && isNoAccess(problem)
+                  ? noAccessText ?? strings.mpCommonNoAccess
+                  : strings.mpCommonLoadFailed,
+            ),
           ),
           TextButton(onPressed: onRetry, child: Text(strings.tryAgain)),
         ],

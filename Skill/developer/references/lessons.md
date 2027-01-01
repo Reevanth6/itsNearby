@@ -2179,3 +2179,6 @@ developer got wrong, and the check that would have caught it.
 - **When a page's main action moves, what stood beside it is followed to each state of the page.** Check: for each button that can be off, in
   each status that shows it, a test finds the reason. *(ST-097 A3, 2027-01-01: "Needs a connection" went to the page's foot with the reply,
   and a claim in review, which has no such foot, had "Withdraw claim" off without a word; the old test caught it)*
+- **A message taken away because another one takes its place leaves the other one announced.** Check: for each line
+  that sets a result to empty after a failure, a test finds the message that stays in a live region
+  *(ST-097, architect review of A3, 2027-01-01: the reply's failure line went for a read failure that TalkBack missed)*
