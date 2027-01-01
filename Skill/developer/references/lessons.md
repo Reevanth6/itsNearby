@@ -2154,6 +2154,19 @@ developer got wrong, and the check that would have caught it.
 - **A speed run's profile and size are written in its command, and read in its first output line.** Check: `--profile`, the documents and the
   shape stand in the script; the line "== control-before: … dataset" says them before the run is left alone. *(ST-060, 2026-12-31: a script
   without them measured 40,000 documents where 5 lakh were meant)*
+- **A list handed to a framework has the framework's type, not the narrower one of what is in it.** Check: a test starts the app with the
+  switch on, not only the parts by themselves. *(ST-088, 2026-12-31: a `List<FaultPageObserver>` given as `navigatorObservers` broke the
+  first screen, only in a build with reports on; the parts' own tests passed)*
+- **After stopping a background run, look for its processes before you start another.** Check: on Windows, list the processes whose command
+  line has your worktree, end those by their number, and give the new run a log file of its own. *(ST-088, 2026-12-31: a stopped
+  `flutter test` went on under its shell, and two runs shared one build cache, one coverage file and one log)*
+- **A value that is logged to be searched for comes through the redaction whole.** Check: 20,000 random values of its shape go through
+  `LogRedactor.Redact` in a test and come out unchanged. *(BUG-077 for ids; ST-088 M-14, 2026-12-31: 1 commit in 23 was taken for a phone)*
+- **What ties a call to an account is put on it with the token, not when Dio gets to it.** Check: a test signs out between the two, with
+  an interceptor of its own in front. *(ST-088 M-15, 2026-12-31: the test waited for the queue first, which hid the gap)*
+- **What Kotlin answers on a channel is a number, a text, a list, a map or null, never `Unit`.** Check: `fault_contract_test.dart` reads
+  every `result.success` in the Android code; and a check by hand has two of a thing, not one, and reads the phone's log.
+  *(ST-088, architect, 2027-01-01: the first crash was told, then the app heard of a failure and stopped, with no test or check to see it)*
 - **A suspected order of arrival is forced, not waited for.** Check: hold back the part that should come late, inside the test's own page; when
   the fault then comes every time, the cause is found and the test stays. *(BUG-073, 2027-01-01: none of 27 tries showed it, 6 of them in a
   slowed browser; with Next's title held back it was 10 of 10)*

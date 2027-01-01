@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/browser.dart';
 import '../../../core/clock.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/location/location.dart';
 import '../../../core/location/location_store.dart';
 import '../../../core/location/stored_location.dart';
@@ -31,9 +32,12 @@ SearchArea watchSearchArea(BuildContext context, WidgetRef ref) {
     return (text: strings.locationBengaluru, onPressed: null, notes: const []);
   }
 
-  void openPicker() =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const LocationPickerScreen()));
+  void openPicker() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: AppScreens.location),
+      builder: (_) => const LocationPickerScreen(),
+    ),
+  );
   final origin = watchOrigin(context, ref);
   // Nor until the approximate area is known.
   if (origin == null) {

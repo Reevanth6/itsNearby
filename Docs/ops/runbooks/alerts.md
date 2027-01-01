@@ -122,6 +122,28 @@ come from more than one browser?
    `POST /v1/events/client-error`, and block it there.
 5. Too noisy or too quiet for the pilot? Change the 2.5 in the rule, and say why here.
 
+## app-faults
+
+**App faults (P2).** The Android app reported 3 or more faults, crashes or freezes in 30 minutes (`client_errors_total`,
+`surface="android"`). As with the web's, anyone can send three: does the release exist (`git show`)?
+1. Logs: search for `App fault`. `framework`, `uncaught` and `handled` are errors in our Dart code, and the app stayed open: the line
+   has the screen, the type, the places in `mobile/lib`, the release, the Android version and the last steps.
+2. `crash`, `native-crash` and `freeze` say only that Android closed the app, in which release and on which Android version. The
+   place in the code is on Google Play Console, Quality, Android vitals, when enough people share their data with Google.
+3. A failed call (`FailedCallId`)? Search the API's logs for that correlation id.
+4. One release only: stop its rollout on Play Console and send out a fixed one. An installed app can't be rolled back. Every
+   release at once: look at what the API answers now, since an answer may have changed its shape.
+5. Forged, or too noisy: as for the web's.
+
+## app-reports-refused
+
+**App reports refused (P3).** The API refused 3 or more of the Android app's fault reports in a day (`client_errors_total`,
+`kind="refused"`), so faults may go unheard.
+1. Logs: search for `Fault report from the app refused`; the line has the field, never what it held.
+2. A new version of the app came out? It uses a word that this API doesn't have: deploy the API with that word
+   (`AndroidErrorRules`). A crash that was refused isn't told again.
+3. No new version: somebody is trying things out. Nothing to do.
+
 ## privacy-canary-hit
 
 **Privacy canary hit (P1).** The privacy canary saw its seeded branch's private address marker, or a point within

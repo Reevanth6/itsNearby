@@ -1400,7 +1400,7 @@ Remove a story's section once its items are done.
   an iPhone, and scan the paper: Safari has its own rules for paper sizes.
 - A business that is all places to stay prints "Scan for rooms and rent" (DEC-112).
 
-### ST-088 error reporting (DEC-080, ADR-18; the API and the web built, 2026-12-24)
+### ST-088 error reporting (DEC-080, DEC-118, ADR-18, ADR-19; the API and the web 2026-12-24, Android 2026-12-31)
 
 - **A new page of the web goes on `PAGES` (`web/src/lib/faults/pages.ts`) and `ClientErrorRules.Pages`**, or a test of the
   web fails: `pages.test.ts` compares its list with `web/src/app/**/page.tsx`, `contract.test.ts` with the API's. Until the
@@ -1426,8 +1426,25 @@ Remove a story's section once its items are done.
 - **Never import `report.ts` in a server page**: it brings the browser's session. `server.ts` is for the server.
 - **In a test, an error dispatched on `window` with no listener fails the whole run**, though every test in it passes. Break-checks
   need a clean run first, or everything looks caught.
-- Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
-  Android's service before its launch.
+- **Android (slice c) reports only in a build with `--dart-define=FAULT_REPORTS=on` and `APP_RELEASE=<full commit>`**, over https in
+  a release build; any other build is silent. Don't switch it on before the lawyer has answered (launch readiness C5).
+- **A new page of the app** gets `settings: const RouteSettings(name: AppScreens.…)`, with the name in `AppScreens`
+  (`core/faults/fault_words.dart`) and in `AndroidErrorRules.Screens`. **A new call** gets its template in `callTemplates`. Tests of the
+  app and of the API compare the lists.
+- **The app's lists on the API only grow**, and the API is deployed before the app that uses a new word: people keep an old
+  version for months.
+- **A release build's stack has no column, and now and then no line** (tried with `dart compile exe`, 2026-12-31). With
+  `--split-debug-info` or `--obfuscate` it has no places at all, so ST-087 must not add either without a way to read them again.
+- **Riverpod keeps a provider's error to itself**: only a `ProviderObserver` hears of it, not `FlutterError.onError`.
+- **To see a crash and a freeze told** (tried on Android 17, 2027-01-01): a debug build with both settings; `adb shell am crash <app>`;
+  for a freeze `adb shell run-as <app> kill -19 <pid>` and a tap, and Android closes it after some seconds. The next start tells each
+  once. `adb shell dumpsys activity exit-info <app>` shows what Android keeps.
+- **`FakeHttpAdapter` answers `/v1/search`, `/v1/discovery/home` and `/v1/geocode/approximate-area` from fields of their own**, never
+  through `respond`: a test that holds an answer back takes another path, or sets that field.
+- **Starting the reporting leaves a callback waiting for a frame.** In a test it runs at the next frame, which may be another
+  test's in the same file: draw one before you count calls.
+- Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps; with
+  ST-087, the app's two settings, native symbols and Play's alerts (design §9.5).
 
 ### ST-097 the PeekNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
 
@@ -3219,8 +3236,8 @@ Remove a story's section once its items are done.
     (`_siteLanguages` in `share_text.dart`) copies the web's routed locales by hand: update it when the web adds
     one (architect follow-up, 26d3cd4).
   - A failed share (no share target) is reported by the error's type only. Unfixed review finding (architect NIT,
-    26d3cd4, optional): the report could also name a `PlatformException`'s code (not personal data); left as is,
-    as ST-088's crash reporter will settle what reports carry.
+    26d3cd4, optional): the report could also name a `PlatformException`'s code; settled by ST-088: it can't, since a
+    plugin writes that text.
   - Tests set the origin with `testContainer(overrides: [shareOriginProvider.overrideWithValue(...)])` and mock
     `dev.fluttercommunity.plus/share`.
 
@@ -4744,16 +4761,6 @@ Remove a story's section once its items are done.
     start replays it. That fails safe (the user signs in again), but list it.
   - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
     with both the API and the Keystore failing, the session stays live until the user tries again.
-- Crash reporting is ST-088 (owner approved 2026-12-07); until it ships `reportError` reaches only the device log
-  (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
-  an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route
-  template, not the concrete path (it holds the challenge id), also in `reportError`'s fallback print to logcat
-  when the reporter fails; decide where a reporter's asynchronous failures go (they reach
-  `PlatformDispatcher.onError`, not the caller); and security-privacy to check that flutter_secure_storage's
-  `PlatformException` message and details never carry stored values. Also decide whether location answers go into
-  a report with their source: `location_api.dart`'s `FormatException`s carry the whole odd answer (the locality of
-  the user's fix, or of their IP), while `session.dart` reports without the source; apply one rule to both
-  (architect, 9bc17db review, 2026-12-07).
 - security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
   challenge id, and the fallback print sends it to logcat if a reporter ever fails.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/clock.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/look/brand_bar.dart';
 import '../../../core/profile/branch_profile.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -31,6 +32,7 @@ class BranchProfileScreen extends ConsumerStatefulWidget {
   /// not available, without asking the API.
   @pragma('vm:entry-point')
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.business),
     builder: (_) => arguments is String && arguments.isNotEmpty
         ? BranchProfileScreen(branchId: arguments)
         : const NotAvailableScreen(),

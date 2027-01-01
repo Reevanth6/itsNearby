@@ -109,7 +109,7 @@ public static partial class ClientErrorRules
         if (report.Screen is { } screen && !Screens.Contains(screen)) return "screen";
         if (report.Locale is { } locale && !Locales.Contains(locale)) return "locale";
         if (report.Frames is { } frames && (frames.Count > MaximumFrames || !frames.All(IsFrame))) return "frames";
-        return report.Steps is { } steps && (steps.Count > MaximumSteps || !steps.All(IsStep)) ? "steps" : null;
+        return AreSteps(report.Steps) ? null : "steps";
     }
 
     /// <summary>The page if we know it, else <see cref="Unknown"/>: the web may be newer than this API.</summary>
@@ -146,6 +146,9 @@ public static partial class ClientErrorRules
         && file[..^FileEndLength].Count(char.IsAsciiDigit) <= MaximumFileDigits
         && frame.Line is >= 0 and <= MaximumPosition && frame.Column is >= 0 and <= MaximumPosition;
 
+    internal static bool AreSteps(IReadOnlyList<ClientErrorStep?>? steps) =>
+        steps is null || (steps.Count <= MaximumSteps && steps.All(IsStep));
+
     private static bool IsStep(ClientErrorStep? step) =>
         step?.Kind is { } kind && StepKinds.Contains(kind) && step.What is not null
         && step.Status is null or 0 or (>= 100 and <= 599) && step.SecondsBefore is >= 0 and <= MaximumSecondsBefore;
@@ -155,7 +158,7 @@ public static partial class ClientErrorRules
         SymbolShape().IsMatch(symbol) && symbol.Count(char.IsAsciiDigit) <= MaximumDigits;
 
     // TryParseExact alone would also take a padded one, however long.
-    private static bool IsId(string id) => id.Length == 36 && Guid.TryParseExact(id, "D", out _);
+    internal static bool IsId(string id) => id.Length == 36 && Guid.TryParseExact(id, "D", out _);
 
     private static IReadOnlySet<string> Set(params string[] values) =>
         new HashSet<string>(values, StringComparer.Ordinal);
