@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
 import { BRAND_NAME } from "@/lib/brand";
-import { getLegalPolicies, policyOf } from "@/lib/legal";
+import { getLegalPolicies, policyOf, within } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -23,6 +23,7 @@ export default async function TermsPage({ params }: PageProps) {
   requireEnglish(locale, "/en/legal/terms");
   const legal = await getLegalPolicies();
   const found = legal.status === "found" ? legal.value : undefined;
+  const periods = found?.grievancePeriods;
 
   return (
     <LegalDocument
@@ -70,7 +71,8 @@ export default async function TermsPage({ params }: PageProps) {
       <h2>Complaints</h2>
       <p>
         You can complain about content, an account or how we handled your data. Our Grievance
-        Officer acknowledges a complaint within 24 hours and aims to resolve it within 15 days.
+        Officer acknowledges a complaint{within(periods?.acknowledgeWithinHours, "hour")} and aims
+        to resolve it{within(periods?.resolveWithinDays, "day")}.
       </p>
       <OfficerContact officer={found?.grievanceOfficer} />
       <h2>Changes to these Terms</h2>

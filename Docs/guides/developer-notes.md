@@ -1993,6 +1993,15 @@ Remove a story's section once its items are done.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 
+### BUG-097, 103, 104, 106: launch gaps from lawyer pack 2 (2027-01-01, DEC-123)
+
+- **A grievance's periods come from the API:** `GET /v1/legal/policies` gives `grievancePeriods`, from `Support:Grievances`. Never
+  write "7 days" in a page: use `within()` of `web/src/lib/legal.ts`. Without an answer a page names no period.
+- **A raw event lives 90 to about 120 days,** not 90: whole months are dropped (`EventPartitions`). The Privacy Notice says "about 4
+  months", so shorten or lengthen both together.
+- **Staff can't delete one file of a claim.** One that shows an Aadhaar number goes by `Docs/ops/runbooks/verification-queue.md`, which
+  sends it to the developer. A command for it waits for the owner's yes.
+
 ### ST-053 provider dashboard (every planned slice, a1 to f, merged; IN_TEST since 2026-12-22)
 
 - **From the architect hook reviewing main's e0 code in ST-054 m3a's merge (2026-12-21).** Its MINOR (a unit of

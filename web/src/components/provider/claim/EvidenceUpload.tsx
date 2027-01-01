@@ -210,6 +210,7 @@ export function EvidenceUpload({ claim, onChanged, onBusy }: Props) {
             {messageOf("gstin")}
           </p>
         )}
+        <p>{tp(locale, "wp.upload.noAadhaar")}</p>
         <p id={`${id}-privacy`}>
           {tp(locale, "wp.upload.privacy")}{" "}
           <Link href={`/${locale}/legal/privacy`}>{tp(locale, "wp.upload.privacyLink")}</Link>
