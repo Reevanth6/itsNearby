@@ -2,7 +2,8 @@ import { BRAND_NAME } from "./brand";
 
 // Copy of "For businesses" (SCR-WC-13, BUG-051): what a listing is, that it is free (ENT-01), that
 // no payment changes the order of results (D010), and how to start. Only what is built is said
-// (design §2; marketing's claims list). Kannada is on hold (owner, 2026-12-13): English stands in.
+// (design §2; marketing's claims list), but for one sentence: an advertisement, when we add one, is
+// marked and stands apart (DEC-114). Kannada is on hold (owner, 2026-12-13): English stands in.
 
 export const englishBusiness = {
   "business.title": "List your shop or service for free",
@@ -20,10 +21,11 @@ export const englishBusiness = {
   "business.direct.title": "Customers call you directly",
   "business.direct.body":
     `No commission, and nobody in between. ${BRAND_NAME} takes no orders ` + "and no payments.",
-  "business.fair.title": "Nobody can pay to appear above you",
+  "business.fair.title": "The order of results can't be bought",
   "business.fair.body":
     "Results are ordered mainly by how well they match, how near they are, and how recently the " +
-    "shop confirmed its details. If we offer paid plans later, they won't change that order.",
+    "shop confirmed its details. Payment never changes that order. When we add advertisements, " +
+    "each will be marked “Ad” and shown apart from the normal results.",
   // LOC-05: true only of a business that goes to its customers.
   "business.home.title": "Work from home and visit customers? Your address stays private",
   "business.home.body":

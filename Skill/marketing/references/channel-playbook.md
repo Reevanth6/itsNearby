@@ -32,7 +32,7 @@ Clear first: the association's own consent; no payment for an endorsement that i
 
 **Provider brings provider.** The best recruiter on a street is the shop next door that got a call. Give activated providers an easy way to introduce a peer. Rewards beyond thanks need care: credits and coupons belong to V2 and its legal sign-off (`ReqSec/04 §19`), and nothing may touch ranking.
 
-**The page for businesses, and a short film.** The "For business" page (SCR-WC-13 in `ReqSec/02`) should say in both languages what is free, that position can't be bought, and what verification needs. A one-minute Kannada screen recording of listing a shop answers "how much work is it?".
+**The page for businesses, and a short film.** The "For business" page (SCR-WC-13 in `ReqSec/02`) should say in both languages what is free, that the order of results can't be bought, and what verification needs. A one-minute Kannada screen recording of listing a shop answers "how much work is it?".
 
 **Messages to providers.** A message from the owner's own number to a person who gave them that number is ordinary conversation. Bulk messages to collected or bought numbers are not: see section 8.
 

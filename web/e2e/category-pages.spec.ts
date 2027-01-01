@@ -96,7 +96,7 @@ test("the questions open and close", async ({ page }) => {
   await page.goto("/en/c/plumbers");
 
   const answer = page.getByText("No. You call or visit the business");
-  await expect(page.getByText("Payment never changes it.")).toBeVisible();
+  await expect(page.getByText("Payment never changes that order.")).toBeVisible();
   await expect(answer).toBeHidden();
   await page.getByText("Does PeekNear charge me?").click();
   await expect(answer).toBeVisible();

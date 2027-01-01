@@ -114,7 +114,7 @@ Decision (`Docs/delivery/proposals/monetization.md`):
 Rationale / citations: local search earns from paid visibility and leads, not tools (monetization-research.md MF-14, MF-15, MF-20); per-contact
 pricing fits ADR-12, under which every contact comes from a signed-in, phone-verified customer.
 Affects: this **closes OD-08** (sponsored policy) and replaces the public promise "Nobody can pay to appear above you" with "The order of results
-can't be bought; ads are always marked" (the wording in the proposal §11 is still to be applied, before the 15 January launch). It replaces the
+can't be bought; ads are always marked" (the wording in the proposal §11 was applied on 2026-12-31, as that section says). It replaces the
 seed plan of 04 §18.3 and V2-OI-10, and V2-SUB-07's "no customer-visible badge" for Verified Plus only. INV-11 and D001 (customers never pay) stand
 until a customer stream is designed, and are replaced then. Requirement edits (ReqSec 01, 02, 03, 04), the R4 stories (ST-401 to ST-408) and the
 Terms, FAQ and Privacy Notice follow stream by stream (proposal §10 to §12). DEC-027 item 6, 08 §5 Q14, DEC-078 and DEC-080 stand.
