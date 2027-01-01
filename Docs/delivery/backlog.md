@@ -22,7 +22,7 @@ Last updated: 2026-12-31
 | R1 | Jan 2027 | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | R2 | Feb 2027 | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
 | R3 | Mar 2027 | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| R4 (V2, flagged) | Q2 2027 | 8 | 0 | 0 | 0 | 0 | 0 | 8 |
+| R4 (V2, flagged) | Q2 2027 | 14 | 0 | 0 | 0 | 0 | 0 | 14 |
 
 "In test" means merged to `main` and waiting for the tester's verification.
 
@@ -182,12 +182,14 @@ story isn't moving (owner, 2026-12-29):
 | R2 | ST-201 CSV/XLSX import · ST-202 catalog templates · ST-203 image pipeline · ST-204 optional AI suggestions · ST-205 provider analytics |
 | R3 | ST-301 availability alerts · ST-302 push (FCM) · ST-303 SMS/WhatsApp orchestration · ST-304 appeals · ST-305 entitlements and daily-nudge push |
 | When a second region is planned (ADR-14 stage 3) | ST-501 region picker: states and districts from official boundaries, each district mapped to one search region (DEC-017); the IP picks the district when it can, else the picker asks for the state, then the district; area search shows only that district's localities; the region's localities, aliases and language seeded as data (owner approved, DEC-016) |
-| R4 (V2, flags off) | ST-401 shadow ledger and wallet · ST-402 metering and quotes · ST-403 monthly plan (D039) · ST-404 coupons (D040) · ST-405 invoicing and postpaid · ST-406 refunds · ST-407 lifecycle and unmanaged listings · ST-408 ownership transfer |
+| R4, for the public launch (V2, flags off) | In building order, each written in full in [monetization-stage-b.md](stories/monetization-stage-b.md) (DEC-129): ST-409 staff switches · ST-410 payments through the gateway · ST-405 receipts and invoices · ST-403 the Growth plan, 3 or 12 months, no renewal (D039) · ST-406 refunds and bank disputes · ST-411 the results promise and vouchers · ST-404 coupon codes, free trial and discount (D040) · ST-412 promoted spots in turns · ST-413 Verified Plus · ST-414 set-up service |
+| R4, later (V2, flags off) | ST-401 prepaid balance (shadow ledger first), with credit coupons · ST-402 charging per contact · ST-407 lifecycle and unmanaged listings · ST-408 ownership transfer |
 
 ## Change log
 
 | Date | Change |
 |---|---|
+| 2027-01-01 | R4 re-cut (DEC-129): ST-403 to ST-406 rewritten and ST-409 to ST-414 added, in [monetization-stage-b.md](stories/monetization-stage-b.md). ST-405 no longer has the postpaid bill. Nothing is started |
 | 2027-01-01 | ST-013, ST-032, ST-042, ST-050, ST-053, ST-116 and ST-122 → DONE (tester, web and API), ST-032 and ST-053 after the owner agreed to correct the IDs they cite; ST-033 and ST-119 wait for Android; BUG-094 and BUG-096 closed |
 | 2027-01-01 | ST-097 → IN_PROGRESS: the owner approved the app's sixteen remaining screens (DEC-125); slice A2, the customer's, built on `st-097-android-screens` |
 | 2027-01-01 | ST-060 → DONE (tester): every rule of the offers used on a real stack; BUG-096 filed, cosmetic, in the console's list |

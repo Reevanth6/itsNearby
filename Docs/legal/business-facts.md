@@ -167,6 +167,9 @@ meaning each in every paper:
   promotion balance (free credit). **Not settled:** the owner would like a plan bought during the 3 free months to
   start when they end. On a 12-month plan that holds paid money for more than 365 days, so the lawyer must confirm it
   first (lawyer pack 2, L-30). Until then a paid term starts on the day of payment.
+- **Coupon codes** (owner, 2027-01-01). Single-use codes that the company gives to businesses, for a free trial of the
+  Growth plan or a discount on one purchase, from the public launch. A code has no cash value. Their limits, and how
+  they go with vouchers, are still proposals; the draft Terms do not cover codes yet.
 - **Deal notifications** go by an area the customer saved or last searched, never by live location.
 - **Where it is sold:** on the website only, paid through the gateway by UPI or card, to the company. The Android app
   shows a business's plan and balance with no price and no way to buy.
