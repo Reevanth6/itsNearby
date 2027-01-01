@@ -78,6 +78,13 @@ class HeldSessionStore extends FakeSessionStore {
   }
 }
 
+/// Room for several cards under the header: a list builds only those near the screen.
+void useTallScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 class ResultsApp {
   ResultsApp._(this.tester, this.adapter, this.identity, this.container);
 
@@ -94,6 +101,7 @@ class ResultsApp {
     bool hasArea = true,
     Choice? area,
     String? signedInAs,
+    bool hasProviderOnboarding = false,
     SessionStore? sessionStore,
     FutureOr<Object?> approximate = const {'locality': null, 'attribution': null},
     Locale locale = const Locale('en'),
@@ -101,7 +109,7 @@ class ResultsApp {
     DateTime Function()? clock,
   }) async {
     final now = clock ?? () => locationNow;
-    final identity = FakeIdentityApi(now);
+    final identity = FakeIdentityApi(now)..hasProviderOnboarding = hasProviderOnboarding;
     // Typing asks for suggestions (ST-033): none here.
     identity.answers['/v1/search/suggestions'] = (_) => {
       'suggestions': <Object>[],
@@ -151,9 +159,11 @@ class ResultsApp {
   ];
 
   /// Signs in while sign-in is open, as its screen would, and goes back with true.
-  Future<void> signInFromSignInScreen() async {
+  Future<void> signInFromSheet() async {
     // Started, then pumped: its requests' timers are the test's fake ones, which only pumps move.
-    final signingIn = container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    final signingIn = container
+        .read(sessionProvider.notifier)
+        .signInWithCode('challenge-1', '123456');
     await tester.pumpAndSettle();
     await signingIn;
     tester.state<NavigatorState>(find.byType(Navigator)).pop(true);
@@ -173,7 +183,7 @@ Finder resultsHeading(String text) => find.descendant(
   matching: find.text(text),
 );
 
-/// Scrolls the results list (not the radius chips) until [finder] shows.
+/// Scrolls the results list (not the quick choices) until [finder] shows.
 Future<void> scrollResultsTo(
   WidgetTester tester,
   Finder finder,

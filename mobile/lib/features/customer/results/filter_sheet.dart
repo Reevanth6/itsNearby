@@ -7,28 +7,39 @@ import '../../../core/search/search_values.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'active_filters.dart';
 
-/// What "Apply filters" chose.
-typedef FilterChoice = ({SearchFilters filters, SearchSort sort});
+/// What "Apply filters" chose; no radius is Auto.
+typedef FilterChoice = ({int? radiusKm, SearchFilters filters, SearchSort sort});
+
+/// What "Clear all" chooses.
+const FilterChoice _noFilters = (
+  radiusKm: null,
+  filters: SearchFilters.none,
+  sort: SearchSort.relevance,
+);
 
 /// The digits a price may have: 1 crore is 8 (01 §3.5).
 const _priceDigits = '$maxPriceFilterInr'.length;
 
-/// Opens the filter sheet for [query]; its filters and sort once applied, null when closed
-/// without applying (ST-036 design §11).
+/// Opens the filter sheet for [query]; its choice once applied or cleared, null when closed without
+/// either (ST-036 design §11).
 Future<FilterChoice?> showFilterSheet(BuildContext context, ResultsQuery query) =>
     showModalBottomSheet<FilterChoice>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => FilterSheet(filters: query.filters, sort: query.sort),
+      builder: (_) =>
+          FilterSheet(radiusKm: query.radiusKm, filters: query.filters, sort: query.sort),
     );
 
-/// SRCH-08 and 01 §3.5: sort, price type, price range, rating and Verified only. The sheet edits a
-/// draft; only Apply searches, and a price the API would refuse keeps it open.
+/// LOC-03, SRCH-08 and 01 §3.5: distance, sort, price type, price range, rating, Open now and
+/// Verified only. The sheet edits a draft; only "Apply filters" and "Clear all" search, and a price
+/// the API would refuse keeps it open.
 class FilterSheet extends StatefulWidget {
-  const FilterSheet({super.key, required this.filters, required this.sort});
+  const FilterSheet({super.key, required this.radiusKm, required this.filters, required this.sort});
 
+  /// Null for Auto, which lets the search widen on its own; a chosen one stops it there (LOC-03.1).
+  final int? radiusKm;
   final SearchFilters filters;
   final SearchSort sort;
 
@@ -37,12 +48,14 @@ class FilterSheet extends StatefulWidget {
 }
 
 class _FilterSheetState extends State<FilterSheet> {
+  late int? _radiusKm = widget.radiusKm;
   late SearchSort _sort = widget.sort;
   late final Set<PriceType> _priceTypes = {...widget.filters.priceTypes};
   late final _minPrice = TextEditingController(text: _priceText(widget.filters.minPriceInr));
   late final _maxPrice = TextEditingController(text: _priceText(widget.filters.maxPriceInr));
   late int? _minRating = widget.filters.minRating;
   late bool _isVerifiedOnly = widget.filters.isVerifiedOnly;
+  late bool _isOpenNowOnly = widget.filters.isOpenNowOnly;
   bool _isPriceInvalid = false;
 
   @override
@@ -61,34 +74,8 @@ class _FilterSheetState extends State<FilterSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Heading(strings.resultsSort),
-          _choices([
-            for (final sort in SearchSort.values)
-              (sortName(strings, sort), _sort == sort, () => setState(() => _sort = sort)),
-          ]),
-          _Heading(strings.resultsPriceType),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final type in PriceType.values)
-                FilterChip(
-                  label: Text(priceTypeName(strings, type)),
-                  selected: _priceTypes.contains(type),
-                  onSelected: (isChosen) =>
-                      setState(() => isChosen ? _priceTypes.add(type) : _priceTypes.remove(type)),
-                ),
-            ],
-          ),
-          _Heading(strings.resultsPrice),
-          Row(
-            children: [
-              Expanded(child: _priceField(_minPrice, strings.resultsMinPrice)),
-              const SizedBox(width: 16),
-              Expanded(child: _priceField(_maxPrice, strings.resultsMaxPrice)),
-            ],
-          ),
-          // A live region: read out as soon as Apply finds the price wrong (WCAG 4.1.3).
-          if (_isPriceInvalid) NoticeText(strings.resultsPriceInvalid),
+          ..._distanceAndOrder(strings),
+          ..._price(strings),
           _Heading(strings.resultsRating),
           _choices([
             for (final rating in [null, ...searchMinRatings])
@@ -98,21 +85,75 @@ class _FilterSheetState extends State<FilterSheet> {
                 () => setState(() => _minRating = rating),
               ),
           ]),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(strings.resultsVerifiedOnly),
-            value: _isVerifiedOnly,
-            onChanged: (isOn) => setState(() => _isVerifiedOnly = isOn),
-          ),
+          _switch(strings.hoursOpenNow, _isOpenNowOnly, (isOn) => _isOpenNowOnly = isOn),
+          _switch(strings.resultsVerifiedOnly, _isVerifiedOnly, (isOn) => _isVerifiedOnly = isOn),
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: FilledButton(onPressed: _apply, child: Text(strings.resultsApplyFilters)),
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(_noFilters),
+              child: Text(strings.resultsClearFilters),
+            ),
+          ),
         ],
       ),
     );
   }
+
+  List<Widget> _distanceAndOrder(AppLocalizations strings) => [
+    _Heading(strings.resultsRadius),
+    _choices([
+      for (final km in [null, ...searchRadiiKm])
+        (
+          km == null ? strings.resultsRadiusAuto : strings.resultsKm('$km'),
+          _radiusKm == km,
+          () => setState(() => _radiusKm = km),
+        ),
+    ]),
+    _Heading(strings.resultsSort),
+    _choices([
+      for (final sort in SearchSort.values)
+        (sortName(strings, sort), _sort == sort, () => setState(() => _sort = sort)),
+    ]),
+  ];
+
+  List<Widget> _price(AppLocalizations strings) => [
+    _Heading(strings.resultsPriceType),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final type in PriceType.values)
+          FilterChip(
+            label: Text(priceTypeName(strings, type)),
+            selected: _priceTypes.contains(type),
+            onSelected: (isChosen) =>
+                setState(() => isChosen ? _priceTypes.add(type) : _priceTypes.remove(type)),
+          ),
+      ],
+    ),
+    _Heading(strings.resultsPrice),
+    Row(
+      children: [
+        Expanded(child: _priceField(_minPrice, strings.resultsMinPrice)),
+        const SizedBox(width: 16),
+        Expanded(child: _priceField(_maxPrice, strings.resultsMaxPrice)),
+      ],
+    ),
+    // A live region: read out as soon as Apply finds the price wrong (WCAG 4.1.3).
+    if (_isPriceInvalid) NoticeText(strings.resultsPriceInvalid),
+  ];
+
+  Widget _switch(String title, bool isOn, ValueChanged<bool> change) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    value: isOn,
+    onChanged: (isNowOn) => setState(() => change(isNowOn)),
+  );
 
   Widget _choices(List<(String, bool, VoidCallback)> options) => Wrap(
     spacing: 8,
@@ -145,12 +186,13 @@ class _FilterSheetState extends State<FilterSheet> {
       maxPriceInr: int.tryParse(_maxPrice.text),
       minRating: _minRating,
       isVerifiedOnly: _isVerifiedOnly,
+      isOpenNowOnly: _isOpenNowOnly,
     );
     if (!filters.hasValidPrice) {
       setState(() => _isPriceInvalid = true);
       return;
     }
-    Navigator.of(context).pop<FilterChoice>((filters: filters, sort: _sort));
+    Navigator.of(context).pop<FilterChoice>((radiusKm: _radiusKm, filters: filters, sort: _sort));
   }
 }
 

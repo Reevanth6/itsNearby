@@ -23,9 +23,8 @@ The business side of the Android app: Today, the live status, hours and holidays
 ### Step 2
 
 - **Do:** Press the account button.
-- **See:** "Switch to business mode", "Sign out", "Sign out of all devices".
+- **See:** "Your account": "Switch to business mode", "Your data" (opens the website), "Terms, privacy and grievances", "Sign out", "Sign out of all devices".
 - **Picture:** `a02-02-account-menu`
-- **Known problems:** [UX-56](ux-review.md#ux-56)
 
 <img src="img/android/a02-02-account-menu.webp" width="300" alt="a02-02-account-menu">
 

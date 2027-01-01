@@ -195,10 +195,34 @@ class Phone {
     }
   }
 
+  /// Taps it where it is, and scrolls to it only when it can't be: a picture shows the page as a
+  /// person would have it. A tap that would reach nothing stops the run, as the next picture would
+  /// be of the wrong screen.
   Future<void> tap(Finder finder) async {
-    await tester.ensureVisible(finder.first);
-    await tester.pump();
-    await tester.tap(finder.first, warnIfMissed: false);
+    var target = _tappable(finder.first);
+    if (target == null) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump();
+      target = _tappable(finder.first);
+    }
+    if (target == null) fail('Nothing can be tapped at ${finder.first}');
+    // The words inside a button may let the tap through to it, which isn't a miss.
+    await tester.tap(target, warnIfMissed: false);
+    await settle();
+  }
+
+  /// The words themselves, or the button around them: the search box's words let a tap through.
+  Finder? _tappable(Finder words) {
+    final button = find.ancestor(of: words, matching: find.byType(GestureDetector));
+    for (final target in [words, if (button.evaluate().isNotEmpty) button.first]) {
+      if (target.hitTestable().evaluate().isNotEmpty) return target;
+    }
+    return null;
+  }
+
+  /// What the phone's own Back does: it also closes a sheet.
+  Future<void> back() async {
+    await tester.state<NavigatorState>(find.byType(Navigator).first).maybePop();
     await settle();
   }
 

@@ -22,7 +22,7 @@ export 'session_user.dart';
 
 part 'session_sign_in.dart';
 
-/// The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in screen collects them.
+/// The consents every account needs (ID-02.0, LEG-02, LEG-04); the sign-in sheet collects them.
 const requiredConsents = ['TERMS', 'PRIVACY', 'AGE_18_PLUS'];
 
 // Refresh a little before expiry, so a request never leaves with a token that dies on the way.
@@ -203,8 +203,9 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   /// Stores the rotated refresh token before using the session, so a restart never presents the
-  /// one the API has already replaced. A session missing consents stays so until they are recorded.
-  Future<void> _adoptLocked(_SignedIn signedIn) async {
+  /// one the API has already replaced. A session missing consents stays so until they are recorded;
+  /// one [fromCode] starts so, since the API answers it nothing else before (ID-02.0).
+  Future<void> _adoptLocked(_SignedIn signedIn, {bool fromCode = false}) async {
     final previous = state.account;
     final isAnotherAccount = previous != null && previous.id != signedIn.user.id;
     // Another user's session replaces this one: the results kept for the last one go first, so an
@@ -220,7 +221,8 @@ class SessionNotifier extends Notifier<Session> {
     await ref.read(liveStatusQueueProvider).ownedBy(signedIn.user.id);
     _access = signedIn.access;
     if (isAnotherAccount) _forgetSteps();
-    final isMissingConsents = state is ConsentsMissingSession && previous?.id == signedIn.user.id;
+    final isMissingConsents =
+        fromCode || (state is ConsentsMissingSession && previous?.id == signedIn.user.id);
     state = isMissingConsents
         ? ConsentsMissingSession(signedIn.user)
         : SignedInSession(signedIn.user);

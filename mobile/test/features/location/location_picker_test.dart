@@ -271,7 +271,7 @@ void main() {
       await app.tap(find.widgetWithText(ListTile, 'Koramangala'));
 
       expect(find.byType(LocationPickerScreen), findsNothing);
-      expect(app.chipText, 'Koramangala');
+      expect(app.chipText, 'Near Koramangala');
       final kept = app.kept.lastUsed! as LocalityChoice;
       expect(kept.point, const GeoPoint(12.935, 77.624));
       expect(kept.localityId, 'loc-1');

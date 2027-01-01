@@ -25,7 +25,7 @@ void main() {
   SessionNotifier session() => container.read(sessionProvider.notifier);
 
   test('a sign-out sweeps the pickers\' copies', () async {
-    await session().verifyCode('challenge-1', '123456');
+    await session().signInWithCode('challenge-1', '123456');
     expect(cache.sweeps, 0);
 
     await session().signOut();
@@ -34,13 +34,13 @@ void main() {
   });
 
   test("another user's sign-in sweeps them; the same user's refresh doesn't", () async {
-    await session().verifyCode('challenge-1', '123456');
+    await session().signInWithCode('challenge-1', '123456');
     now = now.add(const Duration(hours: 1));
     await session().refresh();
     expect(cache.sweeps, 0);
 
     api.userId = 'user-2';
-    await session().verifyCode('challenge-2', '123456');
+    await session().signInWithCode('challenge-2', '123456');
 
     expect(cache.sweeps, 1);
   });

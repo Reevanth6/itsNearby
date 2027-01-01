@@ -34,8 +34,9 @@ class CardContactButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context);
     final placement = (resultKind: card.kind, rankPosition: rankPosition);
+    final target = (branchId: card.branchId, name: card.shopName ?? card.title);
     void runAfterSignIn(ContactAction action) =>
-        CardContactRunner.of(context).run(card.branchId, action, placement);
+        CardContactRunner.of(context).run(target, action, placement);
     final callNumber = contact.callNumber;
     final style = contactButtonStyle(context);
     final callAsGuest = contact.isSignInRequired && contact.hasPhone;

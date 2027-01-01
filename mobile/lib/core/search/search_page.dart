@@ -2,11 +2,13 @@ import '../error_reporting.dart';
 import '../shape.dart';
 import 'card_contact.dart';
 import 'card_facts.dart';
+import 'card_hours.dart';
 import 'card_rental.dart';
 import 'search_values.dart';
 
 export 'card_contact.dart' show CardContact;
 export 'card_facts.dart' hide cardPriceOf, cardStockOf;
+export 'card_hours.dart' hide cardHoursOf;
 export 'card_rental.dart' hide cardRentalOf;
 export 'search_values.dart';
 
@@ -59,6 +61,7 @@ class ResultCard {
     this.rental,
     this.disclaimer,
     this.rating,
+    this.hours,
     this.contact,
   });
 
@@ -109,6 +112,9 @@ class ResultCard {
   /// False for a listing its owner doesn't manage: its details may be out of date.
   final bool isManaged;
   final CardRating? rating;
+
+  /// Null when its hours aren't known, and for a potential seller.
+  final CardHours? hours;
 
   /// Call and Directions on the card; null for a potential seller or a closed business.
   final CardContact? contact;
@@ -291,6 +297,7 @@ ResultCard? _cardOf(Object? value) {
     isVerifiedProvider: value['isVerifiedProvider'] as bool,
     isManaged: value['managementStatus'] == 'MANAGED',
     rating: _ratingOf(value['rating']),
+    hours: kind == ResultKind.potentialSeller ? null : cardHoursOf(value),
     contact: cardContactOf(value),
   );
   return kind == ResultKind.potentialSeller ? _withoutOfferDetails(card) : card;

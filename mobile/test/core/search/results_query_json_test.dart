@@ -22,6 +22,7 @@ const _everything = ResultsQuery(
     maxPriceInr: 2500,
     minRating: 4,
     isVerifiedOnly: true,
+    isOpenNowOnly: true,
   ),
   sort: SearchSort.distance,
   queryPlace: 'loc-1',
@@ -47,6 +48,17 @@ void main() {
     expect(read.category!.name, 'Bulbs');
     expect(read.filters.priceTypes, [PriceType.fixed, PriceType.hourly]);
     expect(resultsQueryFromJson(jsonDecode(jsonEncode(json))), _everything);
+  });
+
+  test('a search saved before "Open now" was offered reads without it (ST-097)', () {
+    final json = _with(
+      'filters',
+      {...resultsQueryToJson(_everything)['filters']! as Map<String, Object?>}
+        ..remove('isOpenNowOnly'),
+    );
+
+    final filters = resultsQueryFromJson(json)!.filters;
+    expect(filters, _everything.filters.withOpenNowOnly(isOn: false));
   });
 
   test('a search with nothing set reads back the same', () {

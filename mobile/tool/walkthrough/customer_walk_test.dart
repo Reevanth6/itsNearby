@@ -14,7 +14,7 @@ void main() {
     final phone = Phone(tester);
     await phone.start();
     await phone.shot('a01-01-home', 'Home on first start: the area is guessed from the network');
-    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.text('Change area'));
     await phone.shot('a01-02-area-picker', 'The area picker');
     phone.outline();
     await phone.tap(find.textContaining('current location'));
@@ -33,9 +33,9 @@ void main() {
   testWidgets('a guest searches and filters', (tester) async {
     final phone = Phone(tester);
     await phone.start();
-    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.text('Change area'));
     await phone.tap(find.textContaining('current location'));
-    await phone.tap(find.text('Search a product, service or shop'));
+    await phone.tap(find.text('Product, service or shop'));
     await phone.shot('a01-10-search-empty', 'The search screen before typing');
     phone.outline();
     await phone.type(find.byType(TextField), 'hav');
@@ -45,11 +45,13 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await phone.settle();
     await phone.shot('a01-12-results', 'Results for "havells fan"');
+    await phone.tap(find.text('Open now'));
+    await phone.shot('a01-17-results-open-now', 'The quick choice "Open now" pressed');
+    await phone.tap(find.text('Open now'));
     await phone.tap(find.text('Filters'));
     await phone.shot('a01-13-filters', 'The filter sheet');
     phone.outline();
-    await tester.pageBack();
-    await phone.settle();
+    await phone.back();
     await phone.tap(find.text('Havells Pacer ceiling fan 1200 mm'));
     await phone.shot('a01-14-product', "A product's screen");
     phone.outline();
@@ -70,14 +72,14 @@ void main() {
     const mobile = '9999900012';
     final phone = Phone(tester);
     await phone.start();
-    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.text('Change area'));
     await phone.tap(find.textContaining('current location'));
-    await phone.tap(find.text('Search a product, service or shop'));
+    await phone.tap(find.text('Product, service or shop'));
     await phone.type(find.byType(TextField), 'havells fan');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await phone.settle();
     await phone.tap(find.text('Sign in to call'));
-    await phone.shot('a01-20-sign-in', 'Sign in to call opens the sign-in screen');
+    await phone.shot('a01-20-sign-in', 'Sign in to call slides sign-in up over the results');
     phone.outline();
     await phone.type(find.byType(TextField), mobile);
     await phone.tap(find.textContaining('Send'));
@@ -120,9 +122,9 @@ void main() {
   testWidgets('a guest looks at a home-visit service, a rental and a PG', (tester) async {
     final phone = Phone(tester);
     await phone.start();
-    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.text('Change area'));
     await phone.tap(find.textContaining('current location'));
-    var searched = 'Search a product, service or shop';
+    var searched = 'Product, service or shop';
     Future<void> search(String text) async {
       // The search box on Home and on the results is a button that opens the search screen.
       await phone.tap(find.text(searched));
@@ -134,7 +136,7 @@ void main() {
 
     await search('plumber');
     await phone.shot('a01-30-results-service', 'A home-visit service in the results');
-    await phone.tap(find.textContaining('Meena Home Plumbing'));
+    await phone.tap(find.text('Tap and pipe leak repair'));
     await phone.shot('a01-31-service', 'A home-visit service: who provides it, and no address');
     phone.outline();
     await tester.pageBack();
@@ -144,7 +146,7 @@ void main() {
     phone.outline();
     await search('pg');
     await phone.shot('a01-33-results-pg', 'A PG in the results');
-    await phone.tap(find.textContaining('Green Nest PG').last);
+    await phone.tap(find.textContaining('Green Nest PG').first);
     await phone.shot('a01-34-pg-shop', 'A PG: rooms, who can stay, call for the address');
     phone.outline();
     await tester.pageBack();
@@ -159,9 +161,9 @@ void main() {
   testWidgets('a guest names a place while typing, and comes back to the home', (tester) async {
     final phone = Phone(tester);
     await phone.start();
-    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.text('Change area'));
     await phone.tap(find.textContaining('current location'));
-    await phone.tap(find.text('Search a product, service or shop'));
+    await phone.tap(find.text('Product, service or shop'));
     await phone.type(find.byType(TextField), 'havells fan');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await phone.settle();
@@ -180,7 +182,7 @@ void main() {
     // Hosur, a town near enough that an area of the city is named.
     final phone = Phone(tester, latitude: 12.7409, longitude: 77.8253);
     await phone.start();
-    await phone.tap(find.textContaining('Approximate area'));
+    await phone.tap(find.text('Change area'));
     await phone.tap(find.textContaining('current location'));
     await phone.shot('a01-38-outside-bengaluru', 'Outside Bengaluru: the nearest area served');
     phone.outline();
@@ -192,7 +194,13 @@ void main() {
   testWidgets('the legal screen', (tester) async {
     final phone = Phone(tester);
     await phone.start();
-    await phone.tap(find.byIcon(Icons.policy_outlined));
+    await tester.dragUntilVisible(
+      find.text('Terms, privacy and grievances'),
+      find.byType(Scrollable).first,
+      const Offset(0, -300),
+    );
+    await phone.settle();
+    await phone.tap(find.text('Terms, privacy and grievances'));
     await phone.shot('a01-40-legal', 'Legal: the Terms, the Privacy Notice, the Grievance Officer');
     phone.outline();
   });

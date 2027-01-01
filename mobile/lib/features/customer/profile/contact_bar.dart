@@ -58,6 +58,9 @@ Widget? contactBarOf(
   );
 }
 
+ContactTarget _targetOf(PublicBranch branch, AppLocalizations strings) =>
+    (branchId: branch.id, name: shopTitleOf(branch, strings.localeName).title);
+
 List<Widget> _guestButtons(
   BuildContext context,
   WidgetRef ref,
@@ -65,7 +68,7 @@ List<Widget> _guestButtons(
   PublicBranch branch,
 ) {
   void run(ContactAction action) =>
-      unawaited(runContactAfterSignIn(context, ref, branch.id, action));
+      unawaited(runContactAfterSignIn(context, ref, _targetOf(branch, strings), action));
   final style = contactButtonStyle(context);
   return [
     if (branch.hasPhone)
@@ -100,7 +103,7 @@ Widget? _websiteButton(
     style: contactButtonStyle(context),
     onPressed: () => unawaited(
       isGuest
-          ? runContactAfterSignIn(context, ref, branch.id, action)
+          ? runContactAfterSignIn(context, ref, _targetOf(branch, strings), action)
           : openContact(ref.read, branch, action),
     ),
     icon: const Icon(Icons.language),
