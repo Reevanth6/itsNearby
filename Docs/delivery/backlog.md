@@ -182,13 +182,14 @@ story isn't moving (owner, 2026-12-29):
 | R2 | ST-201 CSV/XLSX import · ST-202 catalog templates · ST-203 image pipeline · ST-204 optional AI suggestions · ST-205 provider analytics |
 | R3 | ST-301 availability alerts · ST-302 push (FCM) · ST-303 SMS/WhatsApp orchestration · ST-304 appeals · ST-305 entitlements and daily-nudge push |
 | When a second region is planned (ADR-14 stage 3) | ST-501 region picker: states and districts from official boundaries, each district mapped to one search region (DEC-017); the IP picks the district when it can, else the picker asks for the state, then the district; area search shows only that district's localities; the region's localities, aliases and language seeded as data (owner approved, DEC-016) |
-| R4, for the public launch (V2, flags off) | In building order, each written in full in [monetization-stage-b.md](stories/monetization-stage-b.md) (DEC-129): ST-409 staff switches · ST-410 payments through the gateway · ST-405 receipts and invoices · ST-403 the Growth plan, 3 or 12 months, no renewal (D039) · ST-406 refunds and bank disputes · ST-411 the results promise and vouchers · ST-404 coupon codes, free trial and discount (D040) · ST-412 promoted spots in turns · ST-413 Verified Plus · ST-414 set-up service |
+| R4, for the public launch (V2, flags off) | In building order, each written in full in [monetization-stage-b.md](stories/monetization-stage-b.md) (DEC-129): ST-409 staff switches · ST-410 payments through the gateway · ST-405 receipts and invoices · ST-403 the Growth plan, 3 or 12 months, no renewal (D039) · ST-406 refunds and bank disputes · ST-411 the results promise and vouchers (counting customers: [design](../design/ST-411-counting-customers.md) and [security review](../security/reviews/ST-411.md); waits for the lawyer) · ST-404 coupon codes, free trial and discount (D040) · ST-412 promoted spots in turns · ST-413 Verified Plus · ST-414 set-up service |
 | R4, later (V2, flags off) | ST-401 prepaid balance (shadow ledger first), with credit coupons · ST-402 charging per contact · ST-407 lifecycle and unmanaged listings · ST-408 ownership transfer |
 
 ## Change log
 
 | Date | Change |
 |---|---|
+| 2027-01-02 | ST-411: the design for counting customers without knowing who they are, reviewed (DEC-130). Building waits for the lawyer |
 | 2027-01-01 | R4 re-cut (DEC-129): ST-403 to ST-406 rewritten and ST-409 to ST-414 added, in [monetization-stage-b.md](stories/monetization-stage-b.md). ST-405 no longer has the postpaid bill. Nothing is started |
 | 2027-01-01 | ST-097 → IN_TEST with its last slice: the business owner's Android screens (A3), on `st-097-android-owner` |
 | 2027-01-01 | ST-013, ST-032, ST-042, ST-050, ST-053, ST-116 and ST-122 → DONE (tester, web and API), ST-032 and ST-053 after the owner agreed to correct the IDs they cite; ST-033 and ST-119 wait for Android; BUG-094 and BUG-096 closed |
