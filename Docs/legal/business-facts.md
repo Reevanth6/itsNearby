@@ -167,6 +167,21 @@ meaning each in every paper:
   promotion balance (free credit). **Not settled:** the owner would like a plan bought during the 3 free months to
   start when they end. On a 12-month plan that holds paid money for more than 365 days, so the lawyer must confirm it
   first (lawyer pack 2, L-30). Until then a paid term starts on the day of payment.
+- **Coupon codes** (owner, 2027-01-01). Single-use codes that the company gives to businesses, for a free trial of the
+  Growth plan or a discount on one purchase, from the public launch. A code has no cash value. A trial
+  is 90 days at most, a discount 50 % at most. A code and vouchers are not used on the same purchase: the business picks
+  one. The draft Terms do not cover codes yet.
+- **Settled with the stories** (owner, 2027-01-01, DEC-129; where a line above differs, this one is right):
+  - A 12-month plan is exactly 365 days. Days lost through the company's fault are paid back in money on it, and added
+    on a 3-month plan.
+  - One plan covers all branches of a business. The customers of all branches count together, each once in a plan month.
+  - At the public launch the plan gives turns in the promoted spots. The monthly credit, and the opening offer's ₹300,
+    start only with the prepaid balance.
+  - Free months are given once to a business: the opening offer or a trial code, not both.
+  - The next 3-month plan can be bought in the last 14 days of the current one; a 12-month plan only after the current
+    plan has ended, until the lawyer answers.
+  - If a plan ends early without fraud or a payment taken back by the bank, its vouchers last 60 days from that end. A
+    voucher comes back if the plan bought with it is refunded in full.
 - **Deal notifications** go by an area the customer saved or last searched, never by live location.
 - **Where it is sold:** on the website only, paid through the gateway by UPI or card, to the company. The Android app
   shows a business's plan and balance with no price and no way to buy.

@@ -2,6 +2,22 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-129 Coupon codes come with the public launch, in a small form, and the selling stories are written in full   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Agree to this", to items 1 and 2; "Yes to all", to item 3)
+Question: the monetization plan doesn't say when coupon codes come, and the R4 stories were one line in the backlog.
+Decision:
+1. **Coupon codes are ready for the public launch, with the Growth plan,** for two things only: a free trial, and a discount. Codes that
+   give credit wait for the prepaid balance.
+2. **The R4 stories are written in full now, and no code is started:** `Docs/delivery/stories/monetization-stage-b.md`.
+3. **Twelve rules are settled** (its §3 has them in full). Among them: a 12-month plan is exactly 365 days; a coupon and vouchers aren't used
+   on one purchase; a discount is 50 % at most; free months are given once; one plan covers all branches, whose customers count together;
+   promoted spots take turns at first, and the monthly credit and the opening offer's ₹300 start with the prepaid balance.
+Rationale / citations: V2-CPN-01 to 10 and D040 had coupons, the plan of DEC-114 didn't. Counted in calendar months, a 12-month plan that
+starts from 1 March 2027 to 28 February 2028 runs 366 days, past the limit of 365 of DEC-121.
+Affects: ST-403 to ST-406, ST-409 to ST-414 (new); `ReqSec/04` §18 and §19 change with each design; `Docs/legal/business-facts.md` §5
+(changed here); the draft Terms need a section on codes and changes to 9.13(d), 13.10 and 16.6, after the lawyer's answer.
+Revisit when: the lawyer, the accountant or security-privacy answers (Q5: buying a 12-month plan early; Q8: counts under 10).
+
 ## DEC-128 Staff may delete one uploaded file of a claim, only because it shows an Aadhaar number   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Option 1", to "any staff member checking claims, one file, for that one reason")
 Question: BUG-106. We may not keep an Aadhaar number, a person can't take back a file that staff have opened, and staff could not delete it.
