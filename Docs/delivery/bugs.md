@@ -13,7 +13,7 @@ Last updated: 2027-01-01
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
 | S3 minor | 5 | 1 | 49 |
-| S4 cosmetic | 1 | 0 | 28 |
+| S4 cosmetic | 2 | 0 | 28 |
 
 ## Lifecycle
 
@@ -41,6 +41,7 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | NEW | ST-053, ST-097 | none by name | 2027-01-01, web, d7af9491 on a stack of its own (tester, testing ST-060) | | | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
 | BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | `fix/bug-094-lock-brush` (migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
@@ -159,6 +160,20 @@ Verification: <date, client, result>
 ```
 
 ## Bug details
+
+### BUG-096: On a phone an item's name and category touch the left edge of its card
+
+Severity: S4        Status: NEW        Story: ST-053, ST-097
+
+- **IDs violated:** none by name
+- **Role / language / client:** owner / en / web, desktop Chromium at 360 px
+- **Steps:** Open a branch's "Products and services" in a window narrower than 600 px.
+- **Expected:** All of an item's card starts at the same distance from its edge.
+- **Actual:** The name and "Product · Fans" start at the card's edge, 0 px in. The price, the stock and the status start 16 px in. From 600 px
+  everything has 16 px, and the list of branches has it at every width.
+- **Likely cause:** `globals.css` gives the cells 16 px by `.provider .branch-table :is(th, td)`, and below 600 px the later
+  `.catalog-table th[scope="row"]`, as strong, sets the name's padding to `0.25rem 0`.
+- **Found:** 2027-01-01, while testing ST-060
 
 ### BUG-095: The home and the results move down as the visitor's area becomes known
 

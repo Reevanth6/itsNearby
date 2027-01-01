@@ -281,6 +281,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   Done). `Docs/testing/workflows/tools/README.md` says how; `build-pages.mjs --check` fails when they disagree.
 - The scripts create accounts, suspend a business and delete an account. Run them only on their own stack
   (`tools/stack/compose.yml`: database on 55432, storage on 9100, API on 5190, web on 3210), never on the shared one.
+- Journey 06 needs the QR standee, so start the site with `WEB_QR_STANDEE=on` and `WEB_SITE_URL`: without either it stops at part 6.
+  `--from=6` goes on from there.
 - When another session's walkthrough holds the ports, run a second one beside it: copies of `stack/compose.yml`, `env.sh` and
   `cors.xml` with another project name and other ports, `WALK_SITE` and `WALK_API` for the scripts, and
   `--dart-define=WALK_API=…` for the app (2026-12-28).
