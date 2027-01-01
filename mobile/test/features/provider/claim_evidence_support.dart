@@ -88,8 +88,16 @@ Future<EvidenceApp> openEvidence(
 
 /// The type and the box, ready to pick.
 Future<void> fillForm(WidgetTester tester, {String type = billType}) async {
-  await tapAndSettle(tester, find.text(type));
+  await chooseType(tester, type);
   await tapAndSettle(tester, find.byType(CheckboxListTile));
+}
+
+/// "What is this file?", then [type] in its list.
+Future<void> chooseType(WidgetTester tester, String type) async {
+  await tapAndSettle(tester, find.byType(DropdownButton<String>));
+  // The list stands over the page, where the chosen one may be named too.
+  await tester.tap(find.text(type).last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> chooseFile(WidgetTester tester) =>

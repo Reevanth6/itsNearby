@@ -30,7 +30,7 @@ Map<String, Object?> requestedClaim({bool isSinceGone = false}) => claimDetailJs
 );
 
 final _remove = find.widgetWithText(TextButton, 'Remove');
-final _send = find.widgetWithText(FilledButton, 'Send to our team');
+final _send = find.widgetWithText(FilledButton, 'Write your reply');
 final _withdraw = find.widgetWithText(OutlinedButton, 'Withdraw claim');
 
 /// SCR-MP-03 on a surface tall enough to build it whole: the files are below the forms.
@@ -62,6 +62,34 @@ void main() {
     );
     expect(tester.getSize(_remove).height, greaterThanOrEqualTo(48));
     handle.dispose();
+  });
+
+  testWidgets('a file our team deleted says why, is in no reply and has no Remove (DEC-128)', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      claim: claimDetailJson(
+        status: 'INFO_REQUESTED',
+        history: [
+          {'status': 'INFO_REQUESTED', 'at': '2026-12-19T11:33:00Z'},
+        ],
+        evidence: [
+          evidenceJson(
+            id: 'since',
+            createdAt: '2026-12-20T05:00:00Z',
+            deletedReason: 'SHOWS_AADHAAR',
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      find.textContaining('Our team deleted this file because it showed an Aadhaar number.'),
+      findsOneWidget,
+    );
+    expect(_remove, findsNothing);
+    expect(find.textContaining('0 of 5'), findsOneWidget);
   });
 
   testWidgets('another status has no Remove, whatever its files (the web removes a draft\'s)', (

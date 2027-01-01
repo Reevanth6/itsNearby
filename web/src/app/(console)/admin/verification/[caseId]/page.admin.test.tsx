@@ -25,6 +25,8 @@ const api = vi.hoisted(() => ({
       (caseId: string, version: number, decision: Decision) => Promise<Outcome<VerificationCase>>
     >(),
   openEvidence: vi.fn(),
+  deleteEvidence: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
+  SHOWS_AADHAAR: "SHOWS_AADHAAR",
   escalate: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
   linkClaim: vi.fn<() => Promise<Outcome<VerificationCase>>>(),
 }));

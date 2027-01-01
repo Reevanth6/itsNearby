@@ -252,9 +252,13 @@ public static class EvidenceTypes
 /// <summary>API-40.19 request. A reference is a GSTIN, given only with a GST certificate.</summary>
 public sealed record AttachEvidenceRequest(string? EvidenceType, Guid? MediaAssetId, string? Reference);
 
-/// <summary>One evidence item as the claimant sees it: never the file, its key or the reference.</summary>
+/// <summary>
+/// One evidence item as the claimant sees it: never the file, its key or the reference. <c>DeletedReason</c> tells them
+/// that staff deleted the file and why (<see cref="EvidencePurgeReasons"/>, DEC-128); such a file counts for nothing.
+/// </summary>
 public sealed record ClaimEvidenceDto(Guid Id, string EvidenceType, string Status, bool HasReference,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DeletedReason = null);
 
 /// <summary>The GSTIN pattern of API-40.19.</summary>
 public static partial class Gstin

@@ -256,10 +256,12 @@ Map<String, Object?> evidenceJson({
   String status = 'SUBMITTED',
   bool hasReference = false,
   String createdAt = '2026-12-18T04:10:00Z',
+  String? deletedReason,
 }) => {
   'id': id,
   'evidenceType': evidenceType,
   'status': status,
   'hasReference': hasReference,
   'createdAt': createdAt,
+  'deletedReason': ?deletedReason,
 };

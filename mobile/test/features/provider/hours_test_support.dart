@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/features/provider/hours/day_card.dart';
+import 'package:itsnearby/features/provider/hours/day_section.dart';
+import 'package:itsnearby/features/provider/hours/time_buttons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'provider_fixtures.dart';
@@ -57,7 +58,7 @@ Future<TodayApp> openHours(
 }
 
 /// The card of ISO [day] (1 = Monday) in the [section]th section (0 = opening hours).
-Finder dayCard(int day, {int section = 0}) => find.byType(DayCard).at(section * 7 + day - 1);
+Finder dayCard(int day, {int section = 0}) => find.byType(DaySection).at(section * 7 + day - 1);
 
 /// [matching] within [day]'s card.
 Finder inDay(int day, Finder matching, {int section = 0}) => find.descendant(
@@ -89,12 +90,15 @@ Future<void> setTimes(WidgetTester tester, int day, {int section = 0}) async {
 }
 
 Future<void> save(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Save opening hours'));
   await tester.pumpAndSettle();
 }
 
 bool isSaveOn(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed != null;
+    tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save opening hours'))
+        .onPressed !=
+    null;
 
 /// Back, then Leave: the edits go with the screen.
 Future<void> leave(WidgetTester tester) async {

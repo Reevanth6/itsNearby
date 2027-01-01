@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_reach.dart';
+import 'package:itsnearby/core/look/state_label.dart';
 import 'package:itsnearby/features/provider/special/special_days_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,11 +34,12 @@ void main() {
     await openSpecialDays(tester, specialHours: [_christmas, _newYear]);
 
     expect(find.text('24 Dec – 26 Dec'), findsOneWidget);
-    expect(find.text('Closed\nFamily'), findsOneWidget);
+    expect(find.text('Family'), findsOneWidget);
     expect(find.text('31 Dec'), findsOneWidget);
-    expect(find.text(clock('Special hours, 10:00 AM – 2:00 PM')), findsOneWidget);
-    expect(find.byIcon(Icons.event_busy), findsOneWidget);
-    expect(find.byIcon(Icons.schedule), findsOneWidget);
+    expect(find.text(clock('10:00 AM – 2:00 PM')), findsOneWidget);
+    expect(find.widgetWithText(StateLabel, 'Closed'), findsOneWidget);
+    expect(find.widgetWithText(StateLabel, 'Special hours'), findsOneWidget);
+    expect(find.text('Indiranagar · Ravi Stores'), findsOneWidget, reason: 'the branch is named');
     expect(deleteOf('24 Dec – 26 Dec'), findsOneWidget);
     expect(deleteOf('31 Dec'), findsOneWidget);
   });
@@ -152,7 +154,7 @@ void main() {
 
     expect(isEnabled(tester, _addButton), isFalse);
     expect(tester.widget<IconButton>(_iconButtonOf('24 Dec – 26 Dec')).onPressed, isNull);
-    expect(find.text('Needs a connection'), findsNWidgets(2));
+    expect(find.text('Needs a connection'), findsOneWidget);
   });
 
   group('the read', () {

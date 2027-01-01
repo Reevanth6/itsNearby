@@ -121,7 +121,7 @@ void main() {
     ]);
     expect(find.byType(AppealScreen), findsNothing);
     expect(find.text('Sent'), findsOneWidget);
-    expect(find.text('Status: Appeal sent – being reviewed again'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Appeal sent – being reviewed again'), findsOneWidget);
     expect(claimReads(app), 2);
   });
 
@@ -249,7 +249,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await scrollToTop(tester);
-    expect(find.text('Status: Not approved'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Not approved'), findsOneWidget);
     expect(find.text('Sent'), findsNothing);
     expect(claimReads(app), 1);
   });
@@ -302,7 +302,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await scrollToTop(tester);
-      expect(find.text('Status: Not approved'), findsOneWidget);
+      expect(find.bySemanticsLabel('Status: Not approved'), findsOneWidget);
       expect(claimReads(app), 1);
       expect(tester.takeException(), isNull);
     });

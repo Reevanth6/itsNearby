@@ -166,6 +166,14 @@ describe("a draft (AC-f3)", () => {
     expect(api.submitClaim).not.toHaveBeenCalled();
   });
 
+  it("DEC-128: a file that the team deleted still leaves its kind needed", async () => {
+    await renderPage(aClaim({ evidence: [bill, photo] }));
+    expect(screen.queryByText(/still needed|Still needed/)).toBeNull();
+    cleanup();
+    await renderPage(aClaim({ evidence: [{ ...bill, deletedReason: "SHOWS_AADHAAR" }, photo] }));
+    expect(screen.getByText(/still needed|Still needed/)).toBeInTheDocument();
+  });
+
   it("DEC-099: says until when it can be submitted, and what goes then", async () => {
     const line =
       "Submit it by 18 Mar 2027. After that we close it and delete its files and your note.";
@@ -380,6 +388,21 @@ describe("information requested", () => {
   ])("U50: says why the team asks (%s) above the date", async (code, line) => {
     await renderPage(requested({ decisionReasonCode: code }));
     expect(screen.getByText(line, { exact: false })).toBeVisible();
+  });
+
+  it("DEC-128: says that the team deleted a file and why, and offers nothing on it", async () => {
+    await renderPage(
+      aClaim({
+        status: "INFO_REQUESTED",
+        history: [{ status: "INFO_REQUESTED", at: "2026-12-17T05:00:00Z" }],
+        evidence: [anEvidence({ deletedReason: "SHOWS_AADHAAR" })],
+      }),
+    );
+    expect(
+      screen.getByText(/Our team deleted this file because it showed an Aadhaar number\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(screen.getByText(/^0 of 5/)).toBeInTheDocument();
   });
 
   it("U51: an empty reply focuses the reply box", async () => {

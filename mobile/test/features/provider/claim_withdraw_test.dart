@@ -76,7 +76,7 @@ void main() {
 
     expect(app.api.requestsTo(withdrawPath()).single.method, 'POST');
     expect(find.text('Claim withdrawn'), findsOneWidget);
-    expect(find.text('Status: Withdrawn by you'), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Withdrawn by you'), findsOneWidget);
     expect(claimReads(app), 2);
 
     // Riverpod pauses a hidden screen's reads: Today reads again when it is back in view.

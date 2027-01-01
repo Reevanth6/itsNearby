@@ -2179,3 +2179,12 @@ developer got wrong, and the check that would have caught it.
   hides or changes such a row is pushed, grep the tests for `LIMIT 1` on its table; the query names the slug, or every condition that is
   checked first (`is_active`). *(BUG-103, 2027-01-01: hiding two categories broke two offer tests; the filtered runs passed, and the full
   suite found it)*
+- **A test that a choice isn't offered opens the place where it would be.** Check: when choices move behind a list, a sheet or a menu, each
+  `findsNothing` on one of them opens it first, and finds another choice there. *(ST-097 A3, 2027-01-01: "takes no work photo" still passed
+  once the kinds of file were in a closed list, where no kind is found)*
+- **When a page's main action moves, what stood beside it is followed to each state of the page.** Check: for each button that can be off, in
+  each status that shows it, a test finds the reason. *(ST-097 A3, 2027-01-01: "Needs a connection" went to the page's foot with the reply,
+  and a claim in review, which has no such foot, had "Withdraw claim" off without a word; the old test caught it)*
+- **A message taken away because another one takes its place leaves the other one announced.** Check: for each line
+  that sets a result to empty after a failure, a test finds the message that stays in a live region
+  *(ST-097, architect review of A3, 2027-01-01: the reply's failure line went for a read failure that TalkBack missed)*

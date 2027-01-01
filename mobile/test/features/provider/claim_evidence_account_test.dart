@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/screen_privacy.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
+import 'package:itsnearby/features/provider/claim/reply_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
@@ -74,6 +75,24 @@ void main() {
 
     expect(find.byType(ClaimScreen), findsNothing);
     expect(find.text('Your documents'), findsNothing);
+  });
+
+  testWidgets('the reply is as private as its claim, and closes with it for another account', (
+    tester,
+  ) async {
+    final opened = await openEvidence(tester);
+    await tapAndSettle(tester, find.text('Write your reply'));
+    await tester.enterText(find.byType(TextField), 'My own words.');
+    await tester.pumpAndSettle();
+    expect(find.byType(ReplyScreen), findsOneWidget);
+    expect(find.byType(PrivateScreen, skipOffstage: false), findsOneWidget);
+
+    signInAnother(opened);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReplyScreen), findsNothing);
+    expect(find.byType(ClaimScreen, skipOffstage: false), findsNothing);
+    expect(find.text('My own words.', skipOffstage: false), findsNothing);
   });
 
   testWidgets('a removal answered after a switch says nothing (S-22)', (tester) async {

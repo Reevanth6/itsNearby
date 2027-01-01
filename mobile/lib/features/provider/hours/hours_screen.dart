@@ -6,7 +6,9 @@ import '../../../core/api_reach.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../common/action_foot_bar.dart';
 import '../common/load_failed.dart';
+import '../common/place_line.dart';
 import '../status/status_panels.dart';
 import '../today/today_providers.dart';
 import '../today/today_text.dart';
@@ -27,8 +29,9 @@ const undoDuration = Duration(seconds: 10);
 /// them all, over the version read (API-40.10 replaces every kind, so one it didn't touch goes
 /// back as read). Nothing is queued offline: Save waits for a connection, and the edits stay.
 class HoursScreen extends ConsumerStatefulWidget {
-  const HoursScreen({super.key, required this.branch});
+  const HoursScreen({super.key, required this.business, required this.branch});
 
+  final MyBusiness business;
   final BranchSummary branch;
 
   @override
@@ -82,9 +85,9 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
       child: ScaffoldMessenger(
         key: _messenger,
         child: Scaffold(
-          appBar: AppBar(title: Text(branchName)),
+          appBar: AppBar(title: Text(strings.hoursTitle)),
           body: switch (_draft) {
-            final HoursDraft draft => _editor(draft),
+            final HoursDraft draft => _editor(draft, branchName),
             null when schedule.hasError => LoadFailed(
               problem: schedule.error,
               onRetry: () => ref.invalidate(branchScheduleProvider(widget.branch.id)),
@@ -103,7 +106,7 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
     _version = schedule.version;
   }
 
-  Widget _editor(HoursDraft draft) {
+  Widget _editor(HoursDraft draft, String branchName) {
     final problems = _shownProblems(draft);
     return SingleChildScrollView(
       controller: _scroll,
@@ -112,12 +115,18 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const OfflineBanner(),
+          PlaceLine(
+            branchName: branchName,
+            businessName: widget.business.nameIn(Localizations.localeOf(context).languageCode),
+          ),
           if (_isChangedElsewhere) ConflictBanner(onReload: _reloadLatest),
           if (problems.isNotEmpty)
             HoursErrorSummary(focusNode: _summaryFocus, problems: problems, onOpen: _scrollTo),
           for (final kind in draft.kinds.keys)
             KindSection(
               kind: kind,
+              // The page's own title names the only one.
+              hasTitle: draft.kinds.length > 1,
               days: draft.daysOf(kind),
               problems: problems,
               keyOf: _keyOf,
@@ -136,10 +145,11 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
 
   Widget _saveBar(AppLocalizations strings) {
     final isOffline = ref.watch(apiReachProvider.select((reach) => reach.isOffline));
-    return SaveBar(
+    return ActionFootBar(
+      label: strings.mpHoursSave,
       result: _result,
       isOffline: isOffline,
-      onSave: isOffline || _isSaving || !_isEdited ? null : _save,
+      onPressed: isOffline || _isSaving || !_isEdited ? null : _save,
     );
   }
 

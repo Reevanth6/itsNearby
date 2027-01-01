@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_reach.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
+import 'package:itsnearby/features/provider/common/action_foot_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/test_app.dart';
@@ -48,7 +49,12 @@ List<Object?> keysSentTo(TodayApp app, String path) => [
 ];
 
 Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
+  // A field just typed in scrolls itself into sight first.
+  await tester.pumpAndSettle();
+  // What stands at the page's foot is always in sight.
+  if (find.ancestor(of: target, matching: find.byType(ActionFootBar)).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
+  }
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
@@ -82,7 +88,6 @@ void leaveToToday(WidgetTester tester) =>
 void expectFullWidthAction(WidgetTester tester, Finder action) {
   final size = tester.getSize(find.descendant(of: action, matching: find.byType(Material)).first);
   expect(size.height, greaterThanOrEqualTo(48));
-  final page = find.byType(SingleChildScrollView).first;
-  final padding = tester.widget<SingleChildScrollView>(page).padding!.horizontal;
-  expect(size.width, tester.getSize(page).width - padding);
+  const sides = 16 * 2;
+  expect(size.width, tester.getSize(find.byType(Scaffold).last).width - sides);
 }

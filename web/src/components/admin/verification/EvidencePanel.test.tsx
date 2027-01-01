@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Outcome, OpenedEvidence } from "@/lib/verification-api";
+import type { Outcome, OpenedEvidence, VerificationCase } from "@/lib/verification-api";
 import type { AppealMark } from "./appeal-files";
 import { EvidencePanel } from "./EvidencePanel";
 import { aCase } from "./fixtures";
@@ -13,13 +13,19 @@ const api = vi.hoisted(() => ({
     vi.fn<
       (caseId: string, evidenceId: string, reveal: string) => Promise<Outcome<OpenedEvidence>>
     >(),
+  deleteEvidence:
+    vi.fn<(caseId: string, evidenceId: string) => Promise<Outcome<VerificationCase>>>(),
+  SHOWS_AADHAAR: "SHOWS_AADHAAR",
 }));
 vi.mock("@/lib/verification-api", () => api);
 
 const revokeObjectURL = vi.fn();
+const onDeleted = vi.fn();
 
 beforeEach(() => {
   api.openEvidence.mockReset();
+  api.deleteEvidence.mockReset();
+  onDeleted.mockReset();
   revokeObjectURL.mockReset();
   URL.revokeObjectURL = revokeObjectURL;
 });
@@ -36,6 +42,7 @@ function renderPanel(
       evidence={evidence}
       staffId="user-1"
       appealMarks={appealMarks}
+      onDeleted={onDeleted}
     />,
   );
 }
@@ -184,6 +191,90 @@ describe("EvidencePanel", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
+  describe("a file that shows an Aadhaar number (DEC-128)", () => {
+    const SHOWS = "This file shows an Aadhaar number";
+
+    async function openFile() {
+      api.openEvidence.mockResolvedValue({
+        status: "done",
+        value: { kind: "file", url: "blob:c", mimeType: "image/png" },
+      });
+      renderPanel();
+      await click("Open file: GST certificate");
+    }
+
+    it("is deleted from its viewer after a second question, and the case is read again", async () => {
+      await openFile();
+      await click(SHOWS);
+      expect(api.deleteEvidence).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("group", { name: /Delete this file for good\? Nobody can bring it back/ }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Keep the file" })).toHaveFocus();
+      api.deleteEvidence.mockResolvedValue({ status: "done", value: aCase() });
+      await click("Delete the file");
+      expect(api.deleteEvidence).toHaveBeenCalledWith("case-1", "evidence-1");
+      expect(onDeleted).toHaveBeenCalledOnce();
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:c");
+      expect(screen.queryByRole("region", { name: /opened/ })).toBeNull();
+      expect(screen.getByRole("heading", { name: "Evidence" })).toHaveFocus();
+    });
+
+    it("is kept when the reviewer thinks again", async () => {
+      await openFile();
+      await click(SHOWS);
+      await click("Keep the file");
+      expect(api.deleteEvidence).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(screen.getByRole("button", { name: SHOWS })).toHaveFocus());
+    });
+
+    it("stays open with the reason when the deletion is refused", async () => {
+      await openFile();
+      await click(SHOWS);
+      api.deleteEvidence.mockResolvedValue({ status: "refused", refusal: "unavailable" });
+      await click("Delete the file");
+      expect(screen.getByRole("alert")).toHaveTextContent("The service isn't answering");
+      expect(screen.getByRole("button", { name: "Delete the file" })).toBeEnabled();
+      expect(onDeleted).not.toHaveBeenCalled();
+    });
+
+    it("drops an answer that comes after leaving", async () => {
+      let finish: (value: Outcome<VerificationCase>) => void = () => {};
+      api.deleteEvidence.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      api.openEvidence.mockResolvedValue({
+        status: "done",
+        value: { kind: "file", url: "blob:d", mimeType: "image/png" },
+      });
+      const { unmount } = renderPanel();
+      await click("Open file: GST certificate");
+      await click(SHOWS);
+      await click("Delete the file");
+      expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+      unmount();
+      await act(async () => finish({ status: "done", value: aCase() }));
+      expect(onDeleted).not.toHaveBeenCalled();
+    });
+
+    it("is not offered beside a revealed number, which is no file", async () => {
+      api.openEvidence.mockResolvedValue({
+        status: "done",
+        value: { kind: "reference", reference: "29ABCDE1234F1Z5" },
+      });
+      renderPanel();
+      await click("Show number: GST certificate");
+      expect(screen.queryByRole("button", { name: SHOWS })).toBeNull();
+    });
+
+    it("says so in the list once it is gone", () => {
+      const [file] = aCase().evidence;
+      renderPanel([{ ...file!, isPurged: true, purgeReason: "SHOWS_AADHAAR" }]);
+      expect(screen.getByRole("listitem")).toHaveTextContent(
+        "Deleted by staff: it showed an Aadhaar number.",
+      );
+      expect(screen.queryByText(/retention rules/)).toBeNull();
+    });
+  });
+
   it("names an opened item it no longer lists by its code", async () => {
     api.openEvidence.mockResolvedValue({
       status: "done",
@@ -193,7 +284,13 @@ describe("EvidencePanel", () => {
     const { rerender } = renderPanel(evidence);
     await click("Show number: GST certificate");
     rerender(
-      <EvidencePanel caseId="case-1" evidence={[]} staffId="user-1" appealMarks={new Map()} />,
+      <EvidencePanel
+        caseId="case-1"
+        evidence={[]}
+        staffId="user-1"
+        appealMarks={new Map()}
+        onDeleted={onDeleted}
+      />,
     );
     expect(screen.getByRole("region", { name: ", opened" })).toBeInTheDocument();
   });

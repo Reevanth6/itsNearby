@@ -37,10 +37,11 @@ abstract final class AppScreens {
   static const liveStatus = 'live-status';
   static const claim = 'claim';
   static const appeal = 'appeal';
+  static const reply = 'reply';
 
   static const all = {
     home, categories, category, search, results, location, business, offers, offer, report, //
-    signIn, legal, today, hours, specialDays, specialDay, liveStatus, claim, appeal,
+    signIn, legal, today, hours, specialDays, specialDay, liveStatus, claim, appeal, reply,
   };
 }
 

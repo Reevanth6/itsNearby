@@ -82,14 +82,14 @@ account from inside the app or a link to it: add at least the link before the st
 also drawn with a heavy black frame.
 
 <a id="ux-57"></a>
-### UX-57 · Minor · Today puts what needs an answer last
+### UX-57 · Minor · Today puts what needs an answer last · fixed on 1 January 2027 (ST-097)
 
 `a02-03`, `a02-05`. "Needs your attention" is under the status, the hours and the holidays; it should be
 first. The status card is narrower than the screen with empty space at its foot. "Busy until 12:58 AM" above
 and "2 hours – until 1:04 AM" below read as two end times. A long business name is cut.
 
 <a id="ux-58"></a>
-### UX-58 · Polish · Small things on the owner's Android screens · BUG-060 (fixed 2026-12-28)
+### UX-58 · Polish · Small things on the owner's Android screens · fixed on 1 January 2027 (ST-097; BUG-060 on 28 December)
 
 `a02-34`: the appeal's hint is cut, "Someone who didn't make this decision will r…" (BUG-060).
 `a02-22`: "Choose a file" and "Take a photo" touch. `a02-33`: the history's marks look like buttons to
@@ -101,7 +101,7 @@ explains. `a01-28`: a two-line button label that touches the button's edges.
 
 | | Web | Android |
 |---|---|---|
-| A date | 10 Jan 2027 | Jan 10, 2027 |
+| A date | 10 Jan 2027 | 10 Jan 2027 on a claim and for holidays (ST-097); Jan 10, 2027 elsewhere |
 | A time | 9:30 am | 9:30 AM |
 | Freshness | Confirmed now | Confirmed just now |
 | A shop's title | The business | The branch |

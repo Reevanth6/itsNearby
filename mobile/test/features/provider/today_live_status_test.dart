@@ -29,13 +29,15 @@ void main() {
     );
 
     expect(find.text(clock('Not recently confirmed (last: Available, 9:00 AM)')), findsOneWidget);
+    expect(find.textContaining('Until '), findsNothing, reason: 'it holds no more');
     expect(find.text('Recently ended'), findsOneWidget);
     expect(
       find.text('Indiranagar: Not recently confirmed (last: Available, 3 hours ago)'),
       findsOneWidget,
     );
-    expect(find.text('Needs your attention (0)'), findsOneWidget, reason: 'not counted (web N6)');
-    expect(find.byType(FilledButton), findsNothing, reason: 'no button reads as current');
+    expect(find.textContaining('Needs your attention'), findsNothing, reason: 'not counted (N6)');
+    expect(find.text('Nothing needs your attention.'), findsOneWidget);
+    expect(anyTick, findsNothing, reason: 'no button reads as current');
   });
 
   testWidgets('a status the server read as current but that has since ended is not current', (
@@ -59,7 +61,7 @@ void main() {
     );
 
     expect(find.text(clock('Not recently confirmed (last: Busy, 11:30 AM)')), findsOneWidget);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(anyTick, findsNothing);
   });
 
   testWidgets('a status that ends while Today is open stops reading as current (INV-06)', (
@@ -83,14 +85,14 @@ void main() {
         },
       },
     );
-    expect(find.text(clock('Busy until 12:01 PM')), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Busy'), findsOneWidget);
+    expect(statusHeading('Busy until 12:01 PM'), findsOneWidget);
+    expect(tickOn('Busy'), findsOneWidget);
 
     now = todayNow.add(const Duration(minutes: 2));
     await tester.pump(const Duration(minutes: 1));
 
     expect(find.text(clock('Not recently confirmed (last: Busy, 12:01 PM)')), findsOneWidget);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(anyTick, findsNothing);
     expect(
       find.text('Indiranagar: Not recently confirmed (last: Busy, 1 minute ago)'),
       findsOneWidget,
@@ -115,12 +117,41 @@ void main() {
       },
     );
 
-    expect(find.text(clock('Busy until 2:00 PM')), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Busy'), findsOneWidget);
+    expect(statusHeading('Busy until 2:00 PM'), findsOneWidget);
+    expect(find.text('Live status'), findsOneWidget);
+    expect(find.text(clock('Until 2:00 PM')), findsOneWidget);
+    expect(tickOn('Busy'), findsOneWidget);
     expect(
-      tester.getSemantics(find.widgetWithText(FilledButton, 'Busy')),
+      tester.getSemantics(find.widgetWithText(OutlinedButton, 'Busy')),
       isSemantics(isSelected: true),
     );
+    expect(tickOn('Available'), findsNothing);
+  });
+
+  testWidgets('TalkBack reads each button with its length, and which is current', (tester) async {
+    await openToday(
+      tester,
+      answers: {
+        branchesPath(): (_) => {
+          'items': [
+            branchJson(
+              liveStatus: {
+                'status': 'BUSY',
+                'expiresAt': '2026-12-20T08:30:00Z',
+                'isCurrent': true,
+              },
+            ),
+          ],
+        },
+      },
+    );
+
+    for (final label in [
+      'Busy. Set for 4 hours – until 4:00 PM. Current status',
+      'Available. Set for 4 hours – until 4:00 PM',
+    ]) {
+      expect(find.bySemanticsLabel(clock(label)), findsOneWidget);
+    }
   });
 
   group('the live status can not be set', () {
@@ -177,7 +208,7 @@ void main() {
 
       expect(find.text('Your role: Catalog editor'), findsOneWidget);
       expect(find.text('Nothing to manage here yet. Ask the owner for access.'), findsOneWidget);
-      expect(find.text('Status for Indiranagar'), findsNothing);
+      expect(find.text('Live status'), findsNothing);
       expect(find.text('Verification'), findsNothing);
     });
   });

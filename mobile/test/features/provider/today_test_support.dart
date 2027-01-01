@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/app_mode.dart';
-import 'package:material_ui/material_ui.dart' show Locale;
+import 'package:itsnearby/features/provider/status/status_buttons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
@@ -64,6 +65,32 @@ Future<TodayApp> openToday(
   container.read(appModeProvider.notifier).switchToProvider();
   await tester.pumpAndSettle();
   return (api: api, container: container);
+}
+
+const noStatusSet = 'No status set. Customers see only your hours.';
+
+/// The live status card's heading, which is read as one line: until when what status holds.
+Finder statusHeading(String line, {String branch = 'Indiranagar'}) =>
+    find.bySemanticsLabel(clock('Status for $branch: $line'));
+
+/// The tick on the button of [status], which only the current one has.
+Finder tickOn(String status) => find.descendant(
+  of: find.widgetWithText(OutlinedButton, status),
+  matching: find.byIcon(Icons.check),
+);
+
+/// The tick on any status button.
+Finder get anyTick =>
+    find.descendant(of: find.byType(StatusButtonRow), matching: find.byIcon(Icons.check));
+
+/// Scrolls Today, which builds its cards as they come into view, to [text].
+Future<void> showOnToday(WidgetTester tester, String text) async {
+  await tester.dragUntilVisible(
+    find.text(text),
+    find.byType(ListView).first,
+    const Offset(0, -100),
+  );
+  await tester.pumpAndSettle();
 }
 
 /// [text] with intl's narrow no-break space before AM and PM.

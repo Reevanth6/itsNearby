@@ -41,7 +41,14 @@ void main() {
       find.text("Busy – 4 hours from when it's sent. Pending – will send when online"),
       findsOneWidget,
     );
-    expect(find.widgetWithText(OutlinedButton, 'Busy · Waiting to send'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(OutlinedButton, 'Busy'),
+        matching: find.text('Waiting to send'),
+      ),
+      findsOneWidget,
+    );
+    expect(anyTick, findsNothing, reason: 'a waiting change never looks current');
     expect(find.textContaining("You're offline. Status changes will be sent"), findsOneWidget);
     expect(find.text(clock('Last loaded 12:00 PM')), findsOneWidget);
     final firstKey = api.requestsTo(liveStatusPath()).single.headers['Idempotency-Key'];

@@ -67,6 +67,25 @@ void main() {
     },
   );
 
+  testWidgets('a long name in a bar with Back gets smaller, and is not cut', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const title = 'Holidays & special hours of the shop';
+
+    await pumpPage(
+      tester,
+      Scaffold(
+        appBar: AppBar(leading: const BackButton(), title: const BarTitle(title)),
+      ),
+      textScale: 2,
+    );
+
+    final shown = tester.getRect(find.text(title));
+    expect(shown.right, lessThanOrEqualTo(320));
+    expect(shown.width, lessThan(tester.getSize(find.text(title)).width), reason: 'scaled down');
+  });
+
   testWidgets('a page is named by its title, the home by the logo (WCAG 2.4.2)', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpPage(

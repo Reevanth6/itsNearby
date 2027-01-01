@@ -120,6 +120,9 @@ public static class AuditActions
     public const string EvidenceAttached = "EVIDENCE_ATTACHED";
     public const string EvidencePurged = "EVIDENCE_PURGED";
 
+    /// <summary>BUG-106 (DEC-128): staff deleted a claim's file that shows an Aadhaar number (API-90.2b, PRIVACY).</summary>
+    public const string EvidenceDeleted = "EVIDENCE_DELETED";
+
     /// <summary>DEC-099 (ST-116): a claim's notes, replies and appeal reasons went, with its papers.</summary>
     public const string ClaimWordsDeleted = "CLAIM_WORDS_DELETED";
 
@@ -229,7 +232,7 @@ public static class AuditActions
         BranchHoursChanged, SpecialHoursChanged, BusinessOperationalStatusChanged, BusinessProfileChanged,
         BusinessRenameRequested, BusinessRenameWithdrawn, BusinessRenameApproved, BusinessRenameRejected,
         BusinessRenameDropped, BusinessWebsiteApproved, BusinessWebsiteRejected, BusinessWebsiteRemoved,
-        BusinessWebsiteDropped, EvidenceRemoved, BusinessSuspended, BusinessReinstated, BranchSuspended,
-        BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
+        BusinessWebsiteDropped, EvidenceRemoved, EvidenceDeleted, BusinessSuspended, BusinessReinstated,
+        BranchSuspended, BranchReinstated, UserLookedUp, UserLocked, UserUnlocked, ReportDecided, ReportShopAsked
     };
 }

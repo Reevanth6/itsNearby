@@ -58,7 +58,7 @@ void main() {
       isNotNull,
     );
     expect(
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send to our team')).onPressed,
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Write your reply')).onPressed,
       isNotNull,
     );
   });
@@ -75,7 +75,7 @@ void main() {
     opened.app.container.invalidate(claimProvider('claim-1'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Send to our team'), findsNothing);
+    expect(find.text('Write your reply'), findsNothing);
     expect(
       tester
           .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Withdraw claim'))

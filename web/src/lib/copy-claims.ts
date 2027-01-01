@@ -114,6 +114,8 @@ export const englishClaims = {
   "wp.claim.evidence.removeLabel": "Remove {type}",
   "wp.claim.evidence.removed": "File removed",
   "wp.claim.evidence.removeSeen": "This file can't be removed now – our team has already seen it.",
+  "wp.claim.evidence.deleted":
+    "Our team deleted this file because it showed an Aadhaar number. If we ask for another paper, cover the number first.",
   "wp.claim.evidence.full": "A claim holds at most 5 files. Remove one to add another.",
   // ST-093 (DEC-066): a reply and an appeal each hold their own 5 new files.
   "wp.claim.evidence.countNew": "{count} of 5 new files",
@@ -363,6 +365,8 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.claim.evidence.removeLabel": "{type} ತೆಗೆಯಿರಿ",
   "wp.claim.evidence.removed": "ಫೈಲ್ ತೆಗೆಯಲಾಗಿದೆ",
   "wp.claim.evidence.removeSeen": "ಈ ಫೈಲ್ ಅನ್ನು ಈಗ ತೆಗೆಯಲು ಆಗದು – ನಮ್ಮ ತಂಡ ಈಗಾಗಲೇ ಇದನ್ನು ನೋಡಿದೆ.",
+  "wp.claim.evidence.deleted":
+    "ಈ ಫೈಲ್‌ನಲ್ಲಿ ಆಧಾರ್ ಸಂಖ್ಯೆ ಕಾಣುತ್ತಿದ್ದರಿಂದ ನಮ್ಮ ತಂಡ ಇದನ್ನು ಅಳಿಸಿದೆ. ನಾವು ಬೇರೆ ದಾಖಲೆ ಕೇಳಿದರೆ, ಮೊದಲು ಸಂಖ್ಯೆಯನ್ನು ಮುಚ್ಚಿ.",
   "wp.claim.evidence.full":
     "ಒಂದು ಕ್ಲೇಮ್‌ನಲ್ಲಿ ಗರಿಷ್ಠ 5 ಫೈಲ್‌ಗಳು. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಒಂದನ್ನು ತೆಗೆಯಿರಿ.",
   // English until Kannada work resumes (owner, 2026-12-13: Kannada is deferred).
