@@ -47,3 +47,7 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A fixed fault is tried on every field of the same form, not only the reported one.** Check: before closing, list the form's fields and
   its next steps, and do the bug's steps on each. *(BUG-082, 2026-12-30: BUG-068 was closed with the number and the Terms put right,
   while the code box of the same sign-in kept its error)*
+- **"The fault didn't come" counts only when the same steps bring it without the fix.** Check: for a fault that comes now and then, run the same
+  script on a build without the fix, and report both numbers; if that build shows none either, the way of trying is wrong.
+  *(verifying BUG-071, 2027-01-01: 360 loads with the fix were clean, and so were 360 without it. Done as the developer had, it was none
+  and 107 of 240)*

@@ -107,7 +107,8 @@ environment** (security scan, 2026-12-26)
 - What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
 - Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
 - To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
-  of 600 without the relay on a calm laptop.
+  of 600 without the relay on a calm laptop. Load `/en/categories?cluster=HOME_SERVICES` again and again in one
+  tab: with a new browser window for each load, 240 loads of four other pages, the home among them, showed nothing (2027-01-01).
 
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
