@@ -11,7 +11,8 @@ namespace ItsNearby.UnitTests;
 public sealed class GeneralWordsTests
 {
     [Theory]
-    [InlineData("Personal care PRODUCTS", "personal care")] // the catalog has "products", in "cleaning products"
+    [InlineData("Personal care PRODUCTS", "personal care")]
+    [InlineData("personal care products", "personal care")] // the catalog has "products", in "cleaning products"
     [InlineData("personal care product", "personal care")] // never corrected to it
     [InlineData("personal care prodcts", "personal care products", "personal care")]
     [InlineData("personal care products shop", "personal care shop")]
