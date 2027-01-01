@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-121 ST-083: about 8,000 starter listings, Directions without Call, built behind a switch   (2027-01-01)
+## DEC-124 ST-083: about 8,000 starter listings, Directions without Call, built behind a switch   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Agree all", on the three recommendations of the plan)
 Question: `Docs/design/ST-083-starter-listings.md` §7: how many listings, Call or not before a claim, and build now or wait for the lawyer?
 Decision:
@@ -12,6 +12,8 @@ Decision:
    L-67 and on OpenStreetMap's licence.
 Rationale / citations: of the older places, more than half were last edited before 2022; 9 in 10 places have no number on the map; only
 showing the listings needs the lawyer. Lawyer pack 2 L-67, option (c).
+Note (2027-01-01, from the design's reviews): PGs, homes and the trades often run from home stay out at first, which leaves 7,202 places by the
+plan's count. The home trades (452) come in once a walk of their own finds no home among them.
 Affects: ST-083, BUG-102, DEC-051, DEC-113 item 2 (still all of Bengaluru); lawyers and notaries are left out, as in the whole product (DEC-122).
 Revisit when: the lawyer answers, the walk finds fewer than 40 of 50 right, or claims show that owners want Call sooner.
 
