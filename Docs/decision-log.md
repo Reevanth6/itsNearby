@@ -2,6 +2,16 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-130 A business sees its customer count once a day, and can question a month for 60 days   (2027-01-02)
+Status: APPROVED (by owner, 2027-01-02: "Okay", to both recommendations)
+Question: the design for counting customers privately (ST-411) left two choices to the owner.
+Decision:
+1. **The count from 10 on is updated once a day,** not at once. If it rose as the phone rang, the owner could tell which caller uses the app.
+2. **A month's count can be questioned for 60 days** after the month is settled. Afterwards only the number is left, and it can't be counted again.
+Rationale / citations: ANA-01.1, ANA-01.2, ANA-02.1; DEC-129 Q8; `Docs/design/ST-411-counting-customers.md` §5 to §7 and its security review.
+Affects: ST-411 (411-AC4, AC21), which carries it out; the draft Terms 11.3, 11.4 and 11.10 and the Privacy Notice, after the lawyer's answer.
+Revisit when: the lawyer answers L-31 (1A).
+
 ## DEC-129 Coupon codes come with the public launch, in a small form, and the selling stories are written in full   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Agree to this", to items 1 and 2; "Yes to all", to item 3)
 Question: the monetization plan doesn't say when coupon codes come, and the R4 stories were one line in the backlog.
@@ -79,12 +89,26 @@ Decision:
 1. **`lawyers-advocates` and `notary` are closed to businesses,** as DEC-078's seventeen are (migration 0091). By DEC-078 item 3 the
    starter listings leave them out too.
 2. **A new grievance is resolved within 7 days,** not 15; still acknowledged within 24 hours. The pages take both figures from the API.
-Not decided: whether customers still see the two categories (they do today); the 36, 3 and 2 hours for removals, and who covers them;
+Decided since: customers don't see the two categories either (DEC-122). Not decided: the 36, 3 and 2 hours for removals, and who covers them;
 whether accountants stay open.
 Rationale / citations: both are safe whatever the lawyer says. 08 §5 Q4 had lawyers as a plain directory entry; Bar Council Rule 36
 bars advertising "directly or indirectly" (L-42). IT Rules 2021, rule 3(2)(a)(i), as read in the pack (L-26).
 Affects: ST-064, ST-080, ST-083; LEG-01, LEG-05 c, OPS-01.7; 08 §5 Q4; BUG-097, BUG-103.
 Revisit when: the lawyer answers L-26, L-42 or L-44.
+
+## DEC-122 Lawyers and notaries are hidden from customers and businesses for now   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "remove lawyer category for now completely")
+Question: BUG-103, ask 2: closing the category to new businesses leaves it visible. Is it hidden from customers as well?
+Decision:
+1. **Lawyers & advocates and Notary are switched off:** in no list, page, search, suggestion or sitemap, and not in the starter listings
+   (ST-083). Their rows stay, so showing them again is one change.
+2. **Notary goes with lawyers** (our reading of "the lawyer category", told to the owner): lawyer pack 2 L-42 treats the two as one.
+3. **"Rent agreement" now points to Documentation agents,** which had been Notary's. Otherwise "house rent agreement" would show PGs and
+   hostels. That category is closed to businesses too (DEC-078), so the search finds nobody yet.
+Rationale / citations: BUG-103; lawyer pack 2 L-42 (Bar Council of India Rules, Rule 36; the Madras High Court's 2024 decision). It costs
+nothing in a pilot of invited shops.
+Affects: 08 §5 Q4 and §3.16; ST-064, ST-083; migration 0092. Accountants stay as they are until the lawyer answers L-44.
+Revisit when: the lawyer says how advocates may be shown, or the Supreme Court decides.
 
 ## DEC-121 The results promise never pays money: free months on the 3-month plan, a voucher towards the next plan on the 12-month plan   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01). Asked what happens when the 365-day limit blocks a free month that was earned, the owner first
