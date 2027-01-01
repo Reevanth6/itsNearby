@@ -29,19 +29,24 @@ const NAMED_AS_OPEN = [
   ["salon-barber", "beauty-parlour", "gym"],
   ["pg-hostels", "service-apartments-guest-houses"],
   ["ca-tax-gst-filing", "insurance-agents"],
-  ["driving-school", "notary"],
+  ["translation"],
+  ["driving-school"],
 ].flat();
 
 describe("the kinds of business that can't join yet", () => {
   it("are the ones that the database closes, and no migration has changed them since", () => {
     // A later file that opens or closes a kind: change CLOSED_KINDS and its words, then this list.
-    expect(files.filter((file) => sqlOf(file).includes(COLUMN))).toEqual([
+    const closing = files.filter((file) => sqlOf(file).includes(COLUMN));
+    expect(closing).toEqual([
       "0069_category_closed_to_businesses.sql",
+      "0091_lawyers_closed_to_businesses.sql",
     ]);
-    const [, list] = sqlOf("0069_category_closed_to_businesses.sql").split("category.slug IN (");
-    expect(list, "0069 lists the closed kinds after `category.slug IN (`").toBeDefined();
-    const closed = [...list.matchAll(/'([a-z-]+)'/g)].map(([, slug]) => slug);
-    expect(closed).toHaveLength(17);
+    const closed = closing.flatMap((file) => {
+      const [, list] = sqlOf(file).split("category.slug IN (");
+      expect(list, `${file} lists the closed kinds after \`category.slug IN (\``).toBeDefined();
+      return [...list.matchAll(/'([a-z-]+)'/g)].map(([, slug]) => slug);
+    });
+    expect(closed).toHaveLength(19);
 
     const said = CLOSED_KINDS.flatMap(({ slugs }) => [...slugs]);
     expect([...said].sort()).toEqual([...closed, ...DOCTORS].sort());
@@ -58,6 +63,7 @@ describe("the kinds of business that can't join yet", () => {
   it("have a reason by category, and none for one that this doesn't know", () => {
     expect(closedKindOf("dentist")).toBe("MEDICAL");
     expect(closedKindOf("gold-loan")).toBe("MONEY");
+    expect(closedKindOf("notary")).toBe("LAWYERS"); // BUG-103
     expect(closedKindOf("closed-tomorrow")).toBeNull();
   });
 });

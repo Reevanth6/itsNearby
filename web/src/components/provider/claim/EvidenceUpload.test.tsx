@@ -250,6 +250,16 @@ describe("adding a file", () => {
     ).toBeVisible();
   });
 
+  it("BUG-106: says not to send an Aadhaar card, and to cover the number on another paper", async () => {
+    await renderSection();
+    expect(
+      screen.getByText(
+        "Don't send an Aadhaar card. If another paper shows an Aadhaar number, cover the number " +
+          "before you take the photo or scan it.",
+      ),
+    ).toBeVisible();
+  });
+
   it("U52, S-50: the privacy notice says how long files are kept in every case", async () => {
     await renderSection();
     const notice = screen.getByText(/Only our verification team sees these files/);

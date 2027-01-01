@@ -1222,6 +1222,8 @@
   "@mpClaimGstinHint": {"description":"= wp.upload.gstinHint."},
   "mpClaimGstinInvalid": "Check the GSTIN: 15 letters and digits, as on the certificate.",
   "@mpClaimGstinInvalid": {"description":"= wp.upload.gstinInvalid."},
+  "mpClaimNoAadhaar": "Don't send an Aadhaar card. If another paper shows an Aadhaar number, cover the number before you take the photo or scan it.",
+  "@mpClaimNoAadhaar": {"description":"= wp.upload.noAadhaar (BUG-106)."},
   "mpClaimUploadPrivacy": "Only our verification team sees these files. If a photo of your shop front has a location, we check it against your shop's location. We remove the location from every photo. We keep a claim's files and messages for 1 year after it is turned down, withdrawn or closed without a reply, and for 3 years after it is approved or the verification is withdrawn. If you withdraw a claim before you submit it, or don't submit it within 90 days, its files are deleted. A file you remove, or that never reaches a claim, is deleted within 30 days.",
   "@mpClaimUploadPrivacy": {"description":"= wp.upload.privacy: who sees the files and how long they are kept (S-9, OD-11)."},
   "mpClaimAttest": "I may share these files: they are mine, or the business's and I have its permission.",

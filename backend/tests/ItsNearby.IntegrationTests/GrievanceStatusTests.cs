@@ -142,7 +142,7 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
     }
 
     [Fact]
-    public async Task The_policies_give_each_version_its_effective_date_and_the_grievance_officer()
+    public async Task The_policies_give_each_version_its_effective_date_the_grievance_officer_and_the_periods()
     {
         await using var host = Host();
 
@@ -157,6 +157,10 @@ public sealed class GrievanceStatusTests(PostgresFixture database)
         Assert.Equal([("TERMS", "draft-2026-11", "2026-11-30"), ("PRIVACY", "draft-2026-11", "2026-11-30")],
             policies);
         Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("grievanceOfficer").GetProperty("email").GetString()));
+        // BUG-097: the pages say these, so they are the ones a ticket gets.
+        var periods = body.GetProperty("grievancePeriods");
+        Assert.Equal((24, 7), (periods.GetProperty("acknowledgeWithinHours").GetInt32(),
+            periods.GetProperty("resolveWithinDays").GetInt32()));
     }
 
     private AuthTestHost Host() => new(database, new TestHostOverrides(ClientIpAddress: Grievances.NewIp()));

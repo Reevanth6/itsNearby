@@ -191,7 +191,7 @@ reloads fail and it keeps the last good one (ST-034).
 
 ## grievance-sla
 
-**Grievance SLA (P2).** An open grievance is past its acknowledge (24 h) or resolve (15 days) date (LEG-01). Not
+**Grievance SLA (P2).** An open grievance is past its acknowledge (24 h) or resolve (7 days) date (LEG-01). Not
 paged (DEC-049 Q3); the owner may ask for P1 on unlawful-content takedowns (ST-080 gap).
 1. The admin console's grievance queue, sorted by due date.
 2. Assign and acknowledge; record the decision.

@@ -6,14 +6,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ItsNearby.IntegrationTests;
 
 /// <summary>
-/// ST-064 slice 0 (DEC-078; 08 §5 Q2, Q5, Q6, Q8, Q9, Q11, Q13): no business enters a category whose rule isn't built,
+/// ST-064 slice 0 (DEC-078, DEC-123; 08 §5 Q2, Q4, Q5, Q6, Q8, Q9, Q11, Q13): no business enters a category whose rule isn't built,
 /// by any way in: a new draft, a category added to a business, a claim sent in, a claim approved. One already there, or
 /// closed later, stays and can still be edited.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProfileTestBase(database)
 {
-    private const int Clinics = 9002, Dentist = 9004, Cooks = 21005, Electrician = 12;
+    private const int Clinics = 9002, Dentist = 9004, Cooks = 21005, Electrician = 12, Lawyers = 16003, Notary = 16004;
 
     private static readonly object Approve = new { decision = "APPROVE", reasonCode = "DOCUMENTS_VERIFIED" };
 
@@ -36,6 +36,8 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
             "elder-care-attendants", "gold-loan", "home-made-food-tiffin", "home-tutors", "hospitals-nursing-homes",
             "maids-housekeeping", "money-exchange", "personal-drivers", "real-estate-agents",
             "rto-documentation-agents", "spa-massage",
+            // DEC-123's two (BUG-103).
+            "lawyers-advocates", "notary",
             // The six kinds of doctor under Clinics & doctors.
             "dentist", "dermatologist", "ent-specialist", "general-physician", "gynaecologist", "paediatrician"
         }.Order(StringComparer.Ordinal), closed);
@@ -60,6 +62,8 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
     [InlineData(Clinics, null, "Clinics & doctors")]
     [InlineData(Dentist, null, "Dentist")] // inherited
     [InlineData(11, Cooks, "Cooks")] // beside an open main category
+    [InlineData(Lawyers, null, "Lawyers & advocates")] // BUG-103
+    [InlineData(Notary, null, "Notary")]
     public async Task A_new_business_can_t_start_in_a_closed_category(int primary, int? also, string named)
     {
         await using var host = Host();

@@ -11,7 +11,15 @@ export type Policy = { type: PolicyType; version: string; effectiveDate: string 
 
 export type GrievanceOfficer = { name: string; email: string };
 
-export type LegalPolicies = { policies: Policy[]; grievanceOfficer: GrievanceOfficer };
+/** How soon a grievance is acknowledged and resolved: what a new ticket gets (BUG-097). */
+export type GrievancePeriods = { acknowledgeWithinHours: number; resolveWithinDays: number };
+
+export type LegalPolicies = {
+  policies: Policy[];
+  grievanceOfficer: GrievanceOfficer;
+  /** Absent from an API older than this page. */
+  grievancePeriods?: GrievancePeriods;
+};
 
 /** The policies and the officer; an answer of another shape is unavailable (CS-17). */
 export async function getLegalPolicies(): Promise<Lookup<LegalPolicies>> {
@@ -29,10 +37,22 @@ export function policyOf(legal: LegalPolicies, type: PolicyType): Policy | undef
   return legal.policies.find((policy) => policy.type === type);
 }
 
+/**
+ * " within 7 days", or nothing when the API didn't say: a page never promises a period of its own.
+ */
+export function within(count: number | undefined, unit: "hour" | "day"): string {
+  return count === undefined ? "" : ` within ${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
 function isLegalPolicies(value: unknown): value is LegalPolicies {
   if (typeof value !== "object" || value === null) return false;
-  const { policies, grievanceOfficer } = value as Record<string, unknown>;
-  return Array.isArray(policies) && policies.every(isPolicy) && isOfficer(grievanceOfficer);
+  const { policies, grievanceOfficer, grievancePeriods } = value as Record<string, unknown>;
+  return (
+    Array.isArray(policies) &&
+    policies.every(isPolicy) &&
+    isOfficer(grievanceOfficer) &&
+    (grievancePeriods === undefined || isPeriods(grievancePeriods))
+  );
 }
 
 function isPolicy(value: unknown): value is Policy {
@@ -43,6 +63,12 @@ function isPolicy(value: unknown): value is Policy {
     typeof version === "string" &&
     (effectiveDate === null || typeof effectiveDate === "string")
   );
+}
+
+function isPeriods(value: unknown): value is GrievancePeriods {
+  if (typeof value !== "object" || value === null) return false;
+  const { acknowledgeWithinHours, resolveWithinDays } = value as Record<string, unknown>;
+  return typeof acknowledgeWithinHours === "number" && typeof resolveWithinDays === "number";
 }
 
 function isOfficer(value: unknown): value is GrievanceOfficer {

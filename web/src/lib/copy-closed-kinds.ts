@@ -24,10 +24,13 @@ export const englishClosedKinds = {
   "wp.closed.MONEY.names": "Banks, money exchange and gold loans",
   "wp.closed.MONEY.why": "We can't check an RBI licence yet.",
   "wp.closed.MONEY.instead": "Tax consultants and insurance agents can join.",
+  "wp.closed.LAWYERS.names": "Lawyers and notaries",
+  "wp.closed.LAWYERS.why": "We're checking how the rules for lawyers let us list them.",
+  "wp.closed.LAWYERS.instead": "Insurance agents and translators can join.",
   "wp.closed.DOCUMENTS.names": "RTO and other document agents",
   "wp.closed.DOCUMENTS.why":
     "Their page must say that they aren't a government office, and ours can't say it yet.",
-  "wp.closed.DOCUMENTS.instead": "Driving schools and notaries can join.",
+  "wp.closed.DOCUMENTS.instead": "Driving schools can join.",
   "wp.closed.seeWho": "See who can join (opens in a new tab)",
 } as const;
 
@@ -58,9 +61,12 @@ export const kannadaClosedKinds: Record<ClosedKindsCopyKey, string> = {
   "wp.closed.MONEY.names": "ಬ್ಯಾಂಕ್, ಹಣ ವಿನಿಮಯ ಮತ್ತು ಚಿನ್ನದ ಸಾಲ",
   "wp.closed.MONEY.why": "RBI ಪರವಾನಗಿಯನ್ನು ನಾವು ಇನ್ನೂ ಪರಿಶೀಲಿಸಲು ಆಗುವುದಿಲ್ಲ.",
   "wp.closed.MONEY.instead": "ತೆರಿಗೆ ಸಲಹೆಗಾರರು ಮತ್ತು ವಿಮಾ ಏಜೆಂಟರು ಸೇರಬಹುದು.",
+  "wp.closed.LAWYERS.names": "ವಕೀಲರು ಮತ್ತು ನೋಟರಿಗಳು",
+  "wp.closed.LAWYERS.why": "ವಕೀಲರ ನಿಯಮಗಳ ಪ್ರಕಾರ ಅವರನ್ನು ಹೇಗೆ ಪಟ್ಟಿ ಮಾಡಬಹುದು ಎಂದು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದೇವೆ.",
+  "wp.closed.LAWYERS.instead": "ವಿಮಾ ಏಜೆಂಟರು ಮತ್ತು ಅನುವಾದಕರು ಸೇರಬಹುದು.",
   "wp.closed.DOCUMENTS.names": "RTO ಮತ್ತು ಇತರ ದಾಖಲೆ ಏಜೆಂಟರು",
   "wp.closed.DOCUMENTS.why":
     "ಇದು ಸರ್ಕಾರಿ ಕಚೇರಿ ಅಲ್ಲ ಎಂದು ಇವರ ಪುಟದಲ್ಲಿ ಹೇಳಬೇಕು, ಅದು ಇನ್ನೂ ಸಾಧ್ಯವಿಲ್ಲ.",
-  "wp.closed.DOCUMENTS.instead": "ಡ್ರೈವಿಂಗ್ ಸ್ಕೂಲ್ ಮತ್ತು ನೋಟರಿ ಸೇರಬಹುದು.",
+  "wp.closed.DOCUMENTS.instead": "ಡ್ರೈವಿಂಗ್ ಸ್ಕೂಲ್ ಸೇರಬಹುದು.",
   "wp.closed.seeWho": "ಯಾರು ಸೇರಬಹುದು ನೋಡಿ (ಹೊಸ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ತೆರೆಯುತ್ತದೆ)",
 };

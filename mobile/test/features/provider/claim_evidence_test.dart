@@ -39,6 +39,18 @@ void main() {
     expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isFalse);
   });
 
+  testWidgets('the form says not to send an Aadhaar card (BUG-106)', (tester) async {
+    await openEvidence(tester);
+
+    expect(
+      line(
+        'Don\'t send an Aadhaar card. If another paper shows an Aadhaar number, cover the number '
+        'before you take the photo or scan it.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('nothing is picked until the type is chosen and the box ticked (S-32)', (
     tester,
   ) async {
