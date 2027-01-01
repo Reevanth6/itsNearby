@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
 import '../../../core/browser.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../core/provider/web_pages.dart';
@@ -253,6 +254,7 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
     setState(() => _result = '');
     final outcome = await Navigator.of(context).push(
       MaterialPageRoute<AppealOutcome>(
+        settings: const RouteSettings(name: AppScreens.appeal),
         builder: (_) => AppealScreen(
           claim: claim,
           initialReason: _appealReason,
@@ -334,9 +336,12 @@ class _ClaimScreenState extends ConsumerState<ClaimScreen> {
 }
 
 /// Opens SCR-MP-03 for [claimId], from Today's verification card or its attention list.
-void openClaim(BuildContext context, String claimId) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => ClaimScreen(claimId: claimId)));
+void openClaim(BuildContext context, String claimId) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    settings: const RouteSettings(name: AppScreens.claim),
+    builder: (_) => ClaimScreen(claimId: claimId),
+  ),
+);
 
 /// An action the phone hands to the web dashboard; TalkBack says it opens the browser.
 class _WebButton extends StatelessWidget {

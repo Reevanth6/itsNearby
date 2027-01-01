@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/clock.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/isolated.dart';
 import '../../../core/look/brand_bar.dart';
 import '../../../core/offers/offers_api.dart';
@@ -39,6 +40,7 @@ class OfferScreen extends ConsumerStatefulWidget {
   /// (another app version's state) is not available, without asking the API.
   @pragma('vm:entry-point')
   static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.offer),
     builder: (_) => switch (arguments) {
       {'offerId': final String offerId, 'branchId': final String branchId}
           when offerId.isNotEmpty && branchId.isNotEmpty =>

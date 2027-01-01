@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/clock.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/location/location.dart';
 import '../../../core/location/location_api.dart';
 import '../../../core/location/location_store.dart';
@@ -27,7 +28,12 @@ Future<void> openResults(
   final languageCode = Localizations.localeOf(context).languageCode;
   var origin = await searchOrigin(ref, languageCode);
   if (origin == null && text.isEmpty) {
-    await navigator.push(MaterialPageRoute<void>(builder: (_) => const LocationPickerScreen()));
+    await navigator.push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppScreens.location),
+        builder: (_) => const LocationPickerScreen(),
+      ),
+    );
     origin = await searchOrigin(ref, languageCode);
     if (origin == null) return;
   }

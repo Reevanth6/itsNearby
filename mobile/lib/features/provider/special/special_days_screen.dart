@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -98,6 +99,7 @@ class _SpecialDaysScreenState extends ConsumerState<SpecialDaysScreen> {
     setState(() => _result = '');
     final isAdded = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
+        settings: const RouteSettings(name: AppScreens.specialDay),
         builder: (_) =>
             SpecialFormScreen(branch: widget.branch, rows: [for (final row in rows) row.entry]),
       ),

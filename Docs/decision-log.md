@@ -2,6 +2,20 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-118 ST-088: the Android app's errors go to our own API, and its crashes are read on Google Play   (2026-12-31)
+Status: APPROVED (by owner, 2026-12-31: "Yes")
+Question: DEC-080 item 2 left the service for Android's errors and crashes until just before its launch. Which one?
+Decision:
+1. **Errors in our own code go to our own API**, as the web's do, and on to Grafana. Never the raw message, an address, a phone
+   number, what someone typed, or who it was.
+2. **Crashes and freezes are read on Google Play's own page** (Android vitals).
+3. **At its next start the app tells our API that Android closed it** for a crash or a freeze, and in which version, on Android 11
+   and later. Not where in the code.
+4. No new company gets users' data. Crashlytics can still be added later, if grouping errors by hand becomes too much work.
+Rationale / citations: CS-17, ARC-09.1, NFR-09, DEC-080. The options compared: ADR-19. Design: `Docs/design/ST-088-error-reporting.md` §9.
+Affects: ST-088 slice c; ST-087 (Play's Data safety form, its alerts, the native symbols); the lawyer's list (C5).
+Revisit when: a crash that people meet can't be found from Play's page, or grouping by hand becomes work.
+
 ## DEC-117 A search lists what names the thing asked for first, then the businesses of that kind, then related results   (2026-12-31)
 Status: APPROVED (by owner, 2026-12-31: "Agree with other 2", to the new order and the heading "Related results")
 Question: "Plumber" lists a grocer's "Tap and pipe fitting" first and the plumber next door fourth, and "tap repair" lists a grocer's

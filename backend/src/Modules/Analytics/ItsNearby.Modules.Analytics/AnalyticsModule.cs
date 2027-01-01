@@ -16,8 +16,8 @@ public sealed class AnalyticsModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration) =>
         services.AddSingleton(OptionsOf(configuration)).AddSingleton<ContactClickLimiter>()
-            // ST-088: the web's faults.
-            .AddSingleton<ClientErrorLimiter>().AddSingleton<ClientErrorLogQuota>().AddSingleton<KnownCalls>()
+            // ST-088: the web's faults, and the app's.
+            .AddSingleton<ClientErrorLimiter>().AddSingleton<ClientErrorLogQuotas>().AddSingleton<KnownCalls>()
             .AddInstrumentsAtStart<ClientErrorMetrics>();
 
     public void MapEndpoints(IEndpointRouteBuilder app)

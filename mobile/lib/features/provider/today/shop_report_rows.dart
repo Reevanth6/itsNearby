@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/browser.dart';
+import '../../../core/faults/fault_words.dart';
 import '../../../core/profile/contact_links.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
@@ -103,8 +104,12 @@ class _ShopReportRowState extends ConsumerState<ShopReportRow> {
   }
 
   Future<void> _change(Uri? page) => page == null
-      ? Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => HoursScreen(branch: widget.shown.branch)))
+      ? Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: AppScreens.hours),
+            builder: (_) => HoursScreen(branch: widget.shown.branch),
+          ),
+        )
       : openInBrowser(context, page);
 
   /// Answered, or settled by someone else since: the list is read again and tells which are left.
