@@ -18,12 +18,13 @@ import {
 import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { branchName } from "../attention";
 import { useBusinessWords } from "../business-words";
 import { canOpenBranch } from "../catalog/catalog-access";
 import { branchesPath, branchHoursPath, branchPath, branchStatusPath, catalogPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { LoadingState, usePageTitle } from "../ProviderParts";
+import { LoadingState } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
 import { StandeeCard } from "../standee/StandeeCard";
@@ -127,7 +128,7 @@ function BranchDetails(props: Omit<BranchRead, "read"> & { branch: ProviderBranc
     version.current = branch.version;
   }, [branch.version]);
   const name = branchName(branch, locale);
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.branch.pageTitle", { branch: name, business: businessName(business, locale) }),
   );
   const sectionProps: SectionProps = {

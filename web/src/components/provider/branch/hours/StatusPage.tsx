@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { tp } from "@/lib/copy-provider";
+import { useTabTitle } from "@/lib/use-page-title";
 import { ScheduleGate, type Gated } from "./ScheduleGate";
 import { StatusPanel } from "./StatusPanel";
 import { branchName } from "../../attention";
 import { branchPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
-import { usePageTitle } from "../../ProviderParts";
 import { businessName, isKannadaName } from "../../ProviderShell";
 import { SuspendedBranchNotice } from "../../suspension";
 import { useBusiness } from "../../useProviderBusiness";
@@ -28,7 +28,7 @@ function StatusDetails({ schedule, summary, reads }: Gated) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const name = branchName(summary, locale);
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.status.pageTitle", { branch: name, business: businessName(business, locale) }),
   );
   return (

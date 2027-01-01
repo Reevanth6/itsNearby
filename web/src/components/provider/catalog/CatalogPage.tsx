@@ -7,6 +7,7 @@ import { tpAs } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { NO_FILTER, type OfferFilter, type ProviderOffer } from "@/lib/offers-api";
 import type { BranchSummary } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { canOpenBranch, catalogRightsOf, unmanagedNoticeOf } from "./catalog-access";
 import { filterOf, hasFilter, queryOfFilter } from "./catalog-filter";
 import { isolated, offerNameOf } from "./catalog-text";
@@ -23,7 +24,7 @@ import { useBusinessWords } from "../business-words";
 import { ConfirmSheet } from "../ConfirmSheet";
 import { branchesPath, branchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { LoadingState, usePageTitle } from "../ProviderParts";
+import { LoadingState } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
 import { SuspendedBranchNotice } from "../suspension";
@@ -88,7 +89,7 @@ function CatalogDetails({ summary }: { summary: BranchSummary }) {
   );
   const actions = useOfferActions(list, locale, (offer) => offerKindOf(categoryName, offer, kind));
   const name = branchName(summary, locale);
-  usePageTitle(
+  useTabTitle(
     tpAs(locale, kind, "wp.catalog.pageTitle", {
       branch: isolated(name),
       business: isolated(businessName(business, locale)),
