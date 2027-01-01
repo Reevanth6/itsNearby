@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using Dapper;
+using ItsNearby.Modules.Provider;
 using static ItsNearby.IntegrationTests.ProfileSeed;
 
 namespace ItsNearby.IntegrationTests;
@@ -246,6 +248,42 @@ public sealed class StaffEvidenceDeletionTests(PostgresFixture database) : IAsyn
         Assert.Equal(HttpStatusCode.OK, (await deletion).StatusCode);
         Assert.Equal("evidence_deleted", await AuthTestHost.ErrorCodeOf(await approval));
         Assert.NotEqual("APPROVED", await steps.ClaimStatusAsync(claim.ClaimId));
+    }
+
+    [Fact]
+    public async Task A_deletion_that_waits_for_the_claimant_to_take_the_file_back_finds_nothing()
+    {
+        // CS-48: both wait for the claimant's lock, the claimant's own removal (API-40.19b) first.
+        await using var host = new ProviderApiTestHost(database);
+        var steps = new VerificationSteps(host, database);
+        var claim = await steps.SubmittedClaimAsync(withPhoneMatch: true);
+        var moderator = await steps.StaffAsync();
+        var request = await steps.DecideAsync(moderator.Token, claim, new
+        {
+            decision = "REQUEST_INFO", reasonCode = "MORE_EVIDENCE_NEEDED", note = "Please send another paper."
+        });
+        Assert.Equal(HttpStatusCode.OK, request.StatusCode);
+        var mediaId = await EvidenceFiles.UploadAsync(host, database, claim.ClaimantToken, "application/pdf");
+        await AttachAsync(host, claim.ClaimantToken, claim.ClaimId.ToString(), "TRADE_LICENSE", mediaId);
+        var evidenceId = await steps.ScalarAsync<Guid>(
+            "SELECT id FROM provider.claim_evidence WHERE claim_id = @ClaimId AND evidence_type = 'TRADE_LICENSE'",
+            new { claim.ClaimId });
+        await using var holder = await database.DataSource.OpenConnectionAsync();
+        await using var hold = await holder.BeginTransactionAsync();
+        await holder.ExecuteAsync("SELECT pg_advisory_xact_lock(@lockKind, hashtext(@claimant::text))",
+            new { lockKind = ProviderLocks.ClaimantClaims, claimant = claim.ClaimantId }, hold);
+
+        var removal = host.SendAsync(HttpMethod.Delete,
+            $"/v1/provider/claims/{claim.ClaimId}/evidence/{evidenceId}", claim.ClaimantToken);
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, holder.ProcessID, 1));
+        var deletion = host.PostAsync($"{steps.CasePath(claim)}/evidence/{evidenceId}/delete", moderator.Token,
+            ShowsAadhaar);
+        Assert.True(await DatabaseLocks.WaitUntilWaitingAsync(database.DataSource, holder.ProcessID, 2));
+        await hold.CommitAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await removal).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await deletion).StatusCode);
+        Assert.Empty(await PurgedFilesAsync(steps, claim));
     }
 
     private static async Task OpenAsync(ProviderApiTestHost host, VerificationSteps steps, SubmittedClaim claim,
