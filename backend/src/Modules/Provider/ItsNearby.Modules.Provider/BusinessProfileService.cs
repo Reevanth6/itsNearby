@@ -143,7 +143,8 @@ public sealed class BusinessProfileService(IDbConnectionFactory database, Provid
         // public ones, so no edit stores or republishes text the rules refuse. Of the website and the categories, only
         // what is new.
         var fields = BusinessFieldRules.Check(Merge(current, waiting, update.Request),
-            await dependencies.Vocabulary.GetAsync(ct), current.Website, current.CategoryIds);
+            await dependencies.Vocabulary.GetAsync(ct),
+            keptWebsite: current.Website, keptCategories: current.CategoryIds);
         if (!fields.IsSuccess) return Result<PlannedChange>.Fail(fields.Error);
         // ST-064: only what this change adds; a category closed since the business entered it doesn't stop other edits.
         if (closedCategories.RefusalOf(fields.Value.CategoryIds.Except(current.CategoryIds)) is { } closed)

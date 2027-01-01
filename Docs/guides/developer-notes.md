@@ -1069,7 +1069,8 @@ scan, 2026-12-26)
   coverage bonus and "Nearby" highlights (Q4).
 - **A category is hidden with `is_active = false`, not deleted** (BUG-103, DEC-122, 2027-01-01): lawyers and notaries since 0092. It then
   has no page, list, search word, suggestion or sitemap entry, and no business can choose it. Before you hide another: a business that is
-  already in it stays public, can be found by its name and can still be edited, so move or hide it too; and look at what its
+  already in it stays public, can be found by its name and can still be edited, so move or hide it too (an owner who takes the hidden
+  category off can't put it back); and look at what its
   `category_rented_items` and aliases answered, since another category may now take the same words. To bring these two back, also delete
   0092's "agreement" row.
 - The API matches on `category_aliases.alias`, normalised when the snapshot loads. `normalized_alias` is only

@@ -109,24 +109,29 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
         Assert.Equal(["lawyers-advocates", "notary"], closed);
     }
 
-    [Fact]
-    public async Task A_business_filed_under_a_category_that_gets_hidden_loses_only_the_category()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // its only one, so its main one
+    public async Task A_business_filed_under_a_category_that_gets_hidden_loses_only_the_category(bool isOnlyOne)
     {
         await using var host = Host();
         var ready = await PublishedBranchAsync(host);
         await EnterAsync(ready.BusinessId, Notary);
+        if (isOnlyOne) await KeepOnlyAsync(ready.BusinessId, Notary);
 
         var page = await AuthTestHost.ReadJsonAsync(
             await host.Auth.Client.GetAsync($"/v1/businesses/{ready.BusinessId}"));
         await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId, new { description = "Open on Sundays" });
         Assert.Contains(IdOf(Notary), await CategoriesAsync(ready.BusinessId));
-        await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId, new { categoryIds = new[] { IdOf(11) } });
+        await PatchOkAsync(host, ready.Owner.Token, ready.BusinessId,
+            new { primaryCategoryId = IdOf(11), categoryIds = new[] { IdOf(11) } });
         var back = await PatchAsync(host, ready.Owner.Token, ready.BusinessId,
             await BusinessVersionAsync(ready.BusinessId), new { categoryIds = new[] { IdOf(11), IdOf(Notary) } });
 
         // Customers see the business without it; its owner can save, and can leave it, but not come back.
-        var shown = Assert.Single(page.GetProperty("categories").EnumerateArray());
-        Assert.Equal(IdOf(11), shown.GetProperty("id").GetGuid());
+        Assert.Equal(isOnlyOne ? [] : [IdOf(11)],
+            page.GetProperty("categories").EnumerateArray().Select(shown => shown.GetProperty("id").GetGuid()));
+        Assert.Equal([IdOf(11)], await CategoriesAsync(ready.BusinessId));
         Assert.Equal(HttpStatusCode.BadRequest, back.StatusCode);
     }
 
@@ -364,6 +369,16 @@ public sealed class ClosedCategoryTests(PostgresFixture database) : BusinessProf
         await connection.ExecuteAsync("""
             INSERT INTO provider.business_categories (business_id, category_id, is_primary)
             VALUES (@businessId, @category, false)
+            """, new { businessId, category = IdOf(category) });
+    }
+
+    private async Task KeepOnlyAsync(Guid businessId, int category)
+    {
+        await using var connection = await Database.DataSource.OpenConnectionAsync();
+        await connection.ExecuteAsync("""
+            DELETE FROM provider.business_categories WHERE business_id = @businessId AND category_id <> @category;
+            UPDATE provider.business_categories SET is_primary = true WHERE business_id = @businessId;
+            UPDATE provider.businesses SET primary_category_id = @category WHERE id = @businessId;
             """, new { businessId, category = IdOf(category) });
     }
 
