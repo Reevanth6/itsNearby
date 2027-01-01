@@ -11,9 +11,9 @@ Last updated: 2027-01-01
 | Severity | Open | Fixed, awaiting verification | Closed |
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
-| S2 major | 0 | 0 | 9 |
-| S3 minor | 6 | 0 | 49 |
-| S4 cosmetic | 1 | 2 | 26 |
+| S2 major | 7 | 0 | 9 |
+| S3 minor | 8 | 1 | 49 |
+| S4 cosmetic | 1 | 1 | 28 |
 
 ## Lifecycle
 
@@ -41,13 +41,22 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | NEW | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | NEW | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | NEW | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | | | |
+| BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
+| BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | NEW | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-100 | Nothing screens a business's name, its description or a catalog item for barred goods; the prohibited list is a draft, and no seller accepts it | S2 | NEW | ST-117, ST-064 | LEG-07, 08 §5 Q1 (lawyer pack 2 L-41, L-67) | 2027-01-01, API and web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-099 | No page says how results are ordered, and the category page names three factors where the ranking has five | S2 | NEW | no story (words: ST-119, ST-032) | SRCH-04 (lawyer pack 2 L-40, L-39) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-098 | No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address | S2 | NEW | ST-080, ST-117 | LEG-01 (lawyer pack 2 L-22, L-65) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-097 | A grievance is given 15 days and one clock, where the rules now ask for 7 days, and 36, 3 and 2 hours for removals | S2 | NEW | ST-080 | LEG-01, LEG-05 c, OPS-01.7 (lawyer pack 2 L-26) | 2027-01-01, API, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
+| BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | FIXED | ST-053, ST-097 | none by name | 2027-01-01, web, d7af9491 on a stack of its own (tester, testing ST-060) | `fix/bug-096-catalog-card-edge` | web `e2e/provider-catalog.spec.ts` (BUG-096) | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
-| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | | | |
+| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | `fix/bug-094-lock-brush` (migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
-| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | FIXED | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | `fix/bug-073-tab-title` | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | |
-| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -55,6 +64,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | ST-053 | `fix/bug-073-tab-title` (merged) | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: an owner opens a branch's products and one of them, goes back and on to the overview. With Next's title held back the product's page kept its own title 5 of 5 times, and without the fix it was "PeekNear for businesses" 5 of 5 times; the pages gone to afterwards were named right. The regression tests fail without the fix) |
+| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | ST-024, ST-088 | `fix/bug-071-drawn-twice` (merged) | web `src/test/next-react.test.ts` (BUG-071) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: the home and `/en/categories?cluster=HOME_SERVICES`, their data in pieces 60 and 150 ms apart, were drawn a second time in 107 of 240 loads without the fix and in none of 240 with it. The regression test fails without the fix) |
 | BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: on a customer's, an owner's and a staff page at 320 to 1280 px and text at 100 to 200 %, the open menu and each of its lines are inside the window. The regression tests fail without the fix) |
 | BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: signed in, `/en/for-business` with its scripts and font 1.2 s late keeps its header's height at 14 widths from 320 to 430 px, 0.005 at most. The regression tests fail without the fix) |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | ST-097 | `fix/bug-075-first-visit-font` (merged) | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | 2026-12-31 (tester, main 646e338b on a stack of its own, web: with the scripts and the font 1.5 s late nothing moves as the font arrives, and the header stays, at 320 to 412 px. What still moves is what only the scripts can know: BUG-095. The regression tests fail without the fix) |
@@ -160,6 +171,318 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-106: Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives
+
+Severity: S3        Status: NEW        Story: ST-050, ST-052
+
+- **Launch row:** C1 (no row of its own)
+- **IDs violated:** none by name. Lawyer pack 2, L-48 and launch item 10
+- **Role / language / client:** owner and moderator / en / web and Android, read in the code of main 2445bf71. Not run.
+- **Steps:** 1. Read what the claim's upload page says before a file is chosen. 2. Look for what a moderator does with a file that shows an
+  Aadhaar number.
+- **Expected (`Docs/legal/lawyer-review-pack-2-paid-services.md`, L-48):** we never ask for, accept or store an Aadhaar number or card.
+  Aadhaar Act, 2016, s.8A(4)(b): no offline verification-seeking entity shall "collect, use, or store an Aadhaar number"; s.33A: a civil
+  penalty up to one crore rupees **[Confirmed]**. UIDAI's position on masked copies and photocopies: **[To confirm]**.
+- **Actual:** No form asks for Aadhaar: the types are a GST certificate, a shop registration, a bill, a trade licence, an Udyam certificate,
+  two kinds of photo and "other" (`infra/db/migrations/0087_claim_work_photo.sql:8`). But the upload page says only who sees the files and how
+  long they are kept (`web/src/lib/copy-claims.ts:209`, `wp.upload.privacy`), and nothing of what not to send. No document gives a moderator
+  steps: `Docs/ops/runbooks/` has none for the verification queue, and the case page has no reason or button for "shows an Aadhaar number".
+- **Clear ask:**
+  1. One line on the upload page, web and Android: don't send an Aadhaar card, and cover the number if a paper shows one. Files:
+     `web/src/lib/copy-claims.ts`, the Android upload screen's strings (`mobile/lib/l10n/app_en.arb`).
+  2. One step for moderators, in a new `Docs/ops/runbooks/verification-queue.md`: what to do when a file shows an Aadhaar number (ask for
+     another paper, and have the file deleted), and who deletes it.
+  3. **Done when:** both lines are in place, each with a test that reads it, and the Privacy Notice draft says the same.
+  4. **Needs first:** nothing for 1 and 2. The lawyer's answer to L-48 may change the words (masked copies). Whether staff can delete one
+     file of a claim that they have seen is a product question: today a seen file can't be removed by the claimant.
+- **Beside it, not this bug:** a rental's page may say "ID proof (such as Aadhaar or passport)" (`mobile/lib/l10n/app_en.arb:1318`). That is
+  what the shop asks of its customer, and it is with the lawyer already (security review ST-110 S-2).
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
+
+Severity: S2        Status: NEW        Story: ST-080 (the consent); no story for the self-check
+
+- **Launch row:** C5, C1
+- **IDs violated:** LEG-04. Lawyer pack 2, L-22 and launch item 9
+- **Role / language / client:** customer / en / web and Android, read in the code of main 2445bf71. Not run.
+- **Steps:** 1. Look for a written check of our screens against the dark-pattern list. 2. Open the sign-in form. 3. Read "Your rights" in the
+  Privacy Notice, then look for the control.
+- **Expected (lawyer pack 2, L-22):** Consumer Protection (E-Commerce) Rules as amended in 2026, rule 4(15): comply with the Dark Patterns
+  Guidelines, 2023 "and also conduct yearly self-audit … and a certificate to this effect shall be displayed prominently" **[Confirmed]**; in
+  force from 1 January 2027. Whether the Rules bind us from the pilot is the lawyer's question (L-22); our proposed answer is yes. Who signs
+  the certificate and by when: L-22 sub-question 2, open. The helpline step (rule 4(7)) as a duty: **[Likely]**. Digital Personal Data
+  Protection Act, s.6(4): withdrawal "with the ease of doing so being comparable" to giving consent, in force 13 May 2027 **[Confirmed]**
+  (L-49). The pack states no rule on one tick for two documents: it is pack 1's L-06, unanswered.
+- **Actual:** 1. No self-check exists: "dark pattern" stands only in the research, the marketing papers and the lawyer packs. 2. One tick
+  reads "I accept the {terms} and the {privacy}" (`web/src/lib/i18n.ts:200`), with a second for 18+. Nothing is ticked beforehand. 3. The
+  notice says a person may "withdraw a consent, or close your account" (`web/src/app/[locale]/legal/privacy/page.tsx:106`). No page or screen
+  offers it. `PUT /v1/me/consents` would record `granted: false`, but nothing sends it, and nothing says what happens to the account then.
+- **Clear ask:**
+  1. Write `Docs/legal/dark-pattern-self-check.md`: each of the 2023 Guidelines' patterns against our sign-in, consent, claim, report,
+     grievance and account-closing screens on the web and Android, with the date, the commit and who checked. The tester and
+     ux-localization do it; each finding becomes a bug.
+  2. A decision (product owner, DEC): is consent withdrawn by a control of its own in "Your account", or only by closing the account? Then
+     either the control is built (web `account`, Android account screen, with what the person is told) or the notice's sentence is changed to
+     what is true. Files: `web/src/app/[locale]/legal/privacy/page.tsx`, `Docs/legal/draft-privacy-notice.md` §"Your rights".
+  3. A decision, after the lawyer: one tick or two for the Terms and the Notice (`SignInForm`, Android `consent_step.dart`).
+  4. **Done when:** the self-check is in the repository with no open finding above S3, the notice promises only what a screen does, and the
+     lawyer has said who signs the certificate and where it is shown.
+  5. **Needs first:** nothing for 1. The product owner for 2. The lawyer for 3, for the certificate, and for the helpline step, which the
+     company (DEC-119) starts.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-104: The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions
+
+Severity: S3        Status: NEW        Story: ST-117 (the draft), ST-080 (the page)
+
+- **Launch row:** C5
+- **IDs violated:** LEG-04. Lawyer pack 2, L-58, L-61 and launch item 8
+- **Role / language / client:** customer / en / web, read in the code of main 2445bf71. Not run.
+- **Steps:** Read `/en/legal/privacy` and `Docs/legal/draft-privacy-notice.md` for the record of a tap on Call or Directions.
+- **Expected (lawyer pack 2, L-58):** the notice names every record we keep. Sections 4 to 7 of the data-protection Act **[Confirmed]**. Until
+  May 2027 the notice is judged by the 2011 Rules and by consumer law: "a notice that leaves out a record we keep risks being a misleading
+  statement" **[To confirm]**. The pack's words for the pilot: "A record of each tap on Call or Directions: the time, the button and the
+  business. Why: to give the business its count of contacts and to find false taps. The business never learns who tapped."
+- **Actual:** Each tap is stored by `POST /v1/events/contact-click` as CALL_CLICK, DIRECTIONS_CLICK or WHATSAPP_CLICK, with a rotating session
+  id and no user id, IP or phone, and dropped after 90 days (`infra/db/migrations/0036_analytics_events.sql:1-6`, `:17`). Neither the page
+  (`web/src/app/[locale]/legal/privacy/page.tsx`) nor the draft has a row for it. The draft's rows at lines 29 and 30 cover search events only.
+- **Clear ask:**
+  1. One row in the draft's table and one line in the page's list: what is kept (time, button, business, a session id that changes), why,
+     90 days, and that the business sees totals only. Say WhatsApp too, as the table stores it.
+  2. **Done when:** both have the row, `legal-pages.test.tsx` reads it, and the lawyer has approved the words (L-58). A changed notice is a
+     new version (LEG-04).
+  3. **Needs first:** nothing to write it. The lawyer's approval before C5 is DONE.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-103: Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open
+
+Severity: S2        Status: NEW        Story: ST-064
+
+- **Launch row:** C1 (no row of its own)
+- **IDs violated:** 08 §5 Q4 as the lawyer pack now reads it. Lawyer pack 2, L-42, L-44 and launch item 7
+- **Role / language / client:** owner and guest / en / API, read in the migrations of main 2445bf71. Not run.
+- **Steps:** 1. Read which categories are closed to businesses. 2. Read the profiles of `lawyers-advocates`, `notary` and `ca-tax-gst-filing`.
+- **Expected (lawyer pack 2, L-42):** for the pilot the category is hidden, imported entries included, and no claim is taken from an advocate.
+  Bar Council of India Rules, Part VI, Chapter II, Section IV, Rule 36: "An advocate shall not solicit work or advertise, either directly or
+  indirectly" **[Confirmed]**. *P.N. Vignesh* (Madras HC, 3 July 2024): listing sites "are estopped from taking shelter under section 79"
+  **[Likely]**; the Supreme Court issued notice and refused interim relief **[Likely]**; later orders **[To confirm]**. No text was found that
+  permits a bare third-party entry. Accountants (L-44): Chartered Accountants Act, First Schedule, Part I, clauses (6) and (7), and ICAI's
+  2008 Guidelines, para 3.5 **[Confirmed]**: no listing with aggregators for services reserved to chartered accountants, and no restriction
+  for the others. Company secretaries, cost accountants, architects: **[To confirm]**.
+- **Actual:** `lawyers-advocates` (16003) and `notary` (16004) have the DIRECTORY profile: no prices, promotions or reviews
+  (`infra/db/migrations/0015_taxonomy_launch_catalog.sql:42-43`, `:718-721`). Neither is among the seventeen that
+  `0069_category_closed_to_businesses.sql` closes, so a lawyer can create a business, claim it, get "Verified business", be ranked and show
+  Call and Directions. `ca-tax-gst-filing` (16001) and `accountants-bookkeeping` (16002) are OPEN_OFFICE, with no rule at all.
+- **Clear ask:**
+  1. Now, safe whatever the lawyer says: a migration that sets `is_closed_to_businesses = true` for `lawyers-advocates` and `notary`, as 0069
+     does, with `ClosedCategoryTests` and the "For businesses" page's list of who can't join yet (BUG-081's words) kept true.
+  2. A decision (product owner, DEC): are the two categories hidden from customers as well, in browse, search, suggestions, the sitemap and
+     ST-083's import? Closing to businesses leaves the category visible, and a listing already in it stays.
+  3. The lawyer's answer on accountants (L-44): may `ca-tax-gst-filing` stay open, and with which words?
+  4. **Done when:** no lawyer or notary can enter, the decision in 2 is recorded and built, and L-42 and L-44 are answered.
+  5. **Needs first:** nothing for 1. The product owner for 2; the lawyer for 3 and to reopen either.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-102: The starter listings' design has not settled their filter, their "unverified" label or their Call button
+
+Severity: S2        Status: NEW        Story: ST-083
+
+- **Launch row:** C8, C6
+- **IDs violated:** none by name. Lawyer pack 2, L-67 and launch items 4 and 6
+- **Role / language / client:** none: ST-083 is TODO and has no design. Read in `Docs/delivery/backlog.md`, DEC-051 and DEC-113 on main 2445bf71.
+- **Steps:** Read what is decided about an imported listing that nobody has claimed.
+- **Expected (lawyer pack 2, L-67):** the blocked-category and barred-word screen runs on the import before a listing shows, its result is
+  kept, and what fails is hidden; advocates are left out (L-42); the free "verified" mark is never on an unclaimed listing; a removal request
+  from the business is met within 36 hours. CCPA order of 28 October 2026, para 34: a platform that "compiles data from various sources into
+  its database" goes "beyond merely providing access"; paras 36 and 37: acting only on notice is "inherently insufficient" for regulated and
+  hazardous goods **[Confirmed]**. Section 79(2)(b) **[Confirmed]**. Whether a one-person business's name, address and phone from map data are
+  personal data: **[To confirm]**. No ruling on imported listings was found.
+- **Actual:** Decided: the listings are imported for all of Bengaluru, shown as unverified with OpenStreetMap's attribution until claimed
+  (DEC-113, DEC-051). Not decided anywhere: which categories and words the import leaves out; the words of the label and where it stands;
+  whether an unclaimed listing carries Call, Directions only, or neither, and whether it takes part in ranking; how a business asks for its
+  entry to be removed.
+- **Clear ask:**
+  1. Before any code, `Docs/design/ST-083-starter-listings.md` settles: the filter (the closed categories of 0069, BUG-103's two, 08 §3.26's
+     blocked list and BUG-100's barred words, with the result stored for each row); the label's words (with BUG-101); Call or no Call; the
+     removal path and its 36 hours (BUG-097).
+  2. A decision (product owner, DEC) on the Call button for an unclaimed listing, after the lawyer's advice on L-67 option (c): a plain entry
+     with Directions only.
+  3. **Done when:** the design is approved by the architect and security-privacy, the decision is recorded, and ST-083's row names both.
+  4. **Needs first:** the lawyer on L-67 questions 1, 2 and 4; the product owner's decision.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-101: "Verified business" says nothing of what was checked, nor that no trade licence was
+
+Severity: S3        Status: NEW        Story: no story
+
+- **Launch row:** C1 (no row of its own)
+- **IDs violated:** D012 in spirit. Lawyer pack 2, L-47 and launch item 5
+- **Role / language / client:** guest / en / web and Android, read in the code of main 2445bf71. Not run.
+- **Steps:** Find the mark on a result card, a shop's page, an item's page and the home's "Nearby", and look for what it means.
+- **Expected (lawyer pack 2, L-47):** the free mark says exactly what was checked and what was not, beside the mark or one tap away.
+  *IndiaMART v. Puma* (Delhi HC, 2 June 2025), para 83: it is necessary "to prominently indicate" what was verified, so that "no one is
+  deceived" **[Confirmed]**. CCPA order of 28 October 2026, para 29: "Verified" indicators "convey to a visitor that the sellers have been
+  vetted" **[Confirmed]**. No "trusted", "popular" or "top" wording anywhere.
+- **Actual:** The mark is the two words alone (`web/src/lib/copy-trust.ts:9`; `mobile/lib/l10n/app_en.arb:422`), on `ResultCard.tsx`,
+  `ProfileView.tsx:38`, `OfferView.tsx:138` and `NearbySection.tsx:69`, and on the same four Android screens. It has no link and no tap. Only
+  a category page explains it, among four questions at its foot: "We checked papers that show who runs the business. We don't check the
+  quality of its work." (`web/src/lib/copy-profile.ts:71-73`). Nowhere is it said that no trade licence was checked.
+- **Clear ask:**
+  1. A short line beside the mark on the shop's and the item's page, and a tap or link from the mark on a card, to one explanation: what we
+     checked (a paper that shows who runs the business, and a photo), when, and that we checked no licence for the trade and not the quality.
+     Files: `copy-trust.ts`, `copy-profile.ts`, the four components above, the Android strings and screens, the standee's "Verified business".
+  2. **Done when:** from every place the mark shows, its meaning is one tap away at most, on the web and Android, with tests; the words are
+     those the lawyer approved (L-47, sub-question 5: may "verified" be used when the licence wasn't checked?).
+  3. **Needs first:** ux-localization for the words and the place; the lawyer for L-47. The build needs neither to start.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-100: Nothing screens a business's name, its description or a catalog item for barred goods
+
+Severity: S2        Status: NEW        Story: ST-117 (the list and the gate), ST-064; no story for the screen
+
+- **Launch row:** C8
+- **IDs violated:** LEG-07 (proposed), 08 §3.26 and §5 Q1. Lawyer pack 2, L-41, L-67 and launch item 4
+- **Role / language / client:** owner / en / API and web, read in the code of main 2445bf71. Not run.
+- **Steps:** 1. Look for what reads a business name, a description or an item's name before it is saved or shown. 2. Read the prohibited
+  list. 3. Look for the seller's acceptance of it.
+- **Expected (lawyer pack 2, L-41 and L-67):** explosives and hazardous chemicals, weapons, tobacco and e-cigarettes, liquor, prescription
+  medicines, wildlife and the other "not listed at all" rows are blocked before they show, in the catalog, in search and in the import, and a
+  record is kept that the block ran. CCPA order of 28 October 2026, paras 36 and 37: removal on notice is "reactive" and "inherently
+  insufficient"; "the burden of ensuring that only lawful and compliant products are promoted rests upon the platform" **[Confirmed]**.
+  COTPA s.5(1), the e-cigarettes Act s.4, Arms Act s.5, Drugs and Magic Remedies Act s.3 **[Confirmed]**. Liquor online in Bengaluru, and
+  pesticides, acids and other licensed chemicals: **[To confirm]**.
+- **Actual:** 1. No blocked category exists, and proposals for one are refused (08 §5 Q1). But in an open category nothing reads the words: a
+  hardware shop can list a licensed chemical, a general store cigarettes. The only text check is for phone numbers and emails
+  (`backend/src/BuildingBlocks/ItsNearby.SharedKernel/ContactText.cs`). What is found is suspended after a report (RPT-02.3). 2. The list is a
+  draft with the lawyer's placeholder in it (`Docs/legal/draft-seller-terms.md` §B, "[LAWYER L-04: the list]"), and the Terms page has none.
+  3. No acceptance gate is built (ST-117 is BLOCKED).
+- **Clear ask:**
+  1. A barred-word list as data (a migration, English and the usual local spellings), and a check of the business name, the branch name, the
+     description and each item's name and description when saved. The result is stored with its date and list version. A design first
+     says what a hit does: refuse, or hold for staff. Files: the Provider and Catalog modules, a new migration, the staff queue.
+  2. The same check over what is stored already, once, and over ST-083's import (BUG-102).
+  3. The prohibited list in the Terms and the Seller Terms, and the acceptance gate at verification and first publish (ST-117, C8).
+  4. **Done when:** a barred word can't reach a public page without staff having seen it, each check has a stored result, and the published
+     Terms carry the lawyer's list.
+  5. **Needs first:** the lawyer's list (pack 1 L-04, pack 2 L-41) for 3 and for the list's final content; the architect's design and a
+     product decision (refuse or hold) for 1. A first list from 08 §3.26 and the "not listed at all" rows can be built now.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-099: No page says how results are ordered, and the category page names three factors where the ranking has five
+
+Severity: S2        Status: NEW        Story: no story (the words: ST-119, ST-032)
+
+- **Launch row:** C1 (no row of its own)
+- **IDs violated:** SRCH-04 in what is said of it. Lawyer pack 2, L-40, L-39 and launch item 3
+- **Role / language / client:** guest / en / web, read in the code of main 2445bf71. Not run.
+- **Steps:** 1. Look for a public page on the order of results. 2. Read "Can a business pay to come first?" on a category page. 3. Read the
+  weights.
+- **Expected (lawyer pack 2, L-40):** "How results are ordered" is published before the first invited shop, with the parameters in descending
+  order of weight. E-Commerce Rules as amended in 2026, rule 5(3)(f): "an explanation of the main parameters in descending order"; rule
+  4(11)(c): no misleading of users "by manipulating search result" **[Confirmed]**. Whether the Rules bind us from the pilot: L-22, the
+  lawyer's question; our proposed answer is yes. L-39: publish only promises the code enforces.
+- **Actual:** 1. There is no such page, on the web or in the app. 2. The answer reads: "No. The order comes from how well it matches, how near
+  it is and how fresh its details are. Payment never changes it." (`web/src/lib/copy-profile.ts:74-77`, again at `:160-163`). 3. The score is
+  0.40 match, 0.20 distance, 0.15 freshness, 0.15 trust, 0.10 quality (`SearchOptions.cs:143-149`; `ReqSec/07` SQ-5). Trust and quality,
+  a quarter of the score, are not named; and exact offers stand before possible sellers whatever the score (SRCH-01.1). The "For businesses"
+  page says "mainly" already (`web/src/lib/copy-business.ts:25`); the category page does not.
+- **The branch `copy/order-cant-be-bought`** (local, not pushed, not merged) rewords both: "The order of results can't be bought", "Are these
+  results paid for?", and that advertisements will be marked "Ad". It keeps the three factors in the category answer, without "mainly".
+- **Clear ask:**
+  1. A short page, `/en/legal/how-results-are-ordered` or beside the FAQ, linked from the footer and the Android Legal screen: the groups
+     (exact offers first), then the five factors in the order of their weight, in plain words, what "trust" and "quality" count, and that
+     payment is none of them. The words come from `Search:Weights`, and a test fails when a weight's order changes and the page doesn't.
+  2. The category answer and the "For businesses" body name the same factors in the same order, or link to the page. If
+     `copy/order-cant-be-bought` merges first, it carries this.
+  3. **Done when:** the page is live in both clients, every sentence about the order agrees with the weights, and the lawyer has read it (L-40).
+  4. **Needs first:** search-relevance for the true list; ux-localization for the words. The lawyer's reading before C1 closes, not before
+     the build.
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-098: No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address
+
+Severity: S2        Status: NEW        Story: ST-080 (the setting and the pages), ST-117 (C7)
+
+- **Launch row:** C7, C10, C2
+- **IDs violated:** LEG-01 (name, email and postal address). Lawyer pack 2, L-22, L-65 and launch item 2
+- **Role / language / client:** guest / en / web and Android, read in the code of main 2445bf71. Not run.
+- **Steps:** Read the footer, the Terms, the Privacy Notice, the Grievance Officer page and the Android Legal screen for who operates the
+  service and where to write.
+- **Expected (lawyer pack 2, L-22 and L-65):** the company's legal name, registered office, CIN, customer-care contact and the Grievance
+  Officer's contact are shown. E-Commerce Rules, rule 4(2) **[Confirmed]**; IT Rules r.3(2)(a): the officer's name and contact details
+  "prominently" published **[Confirmed]**; Companies Act, 2013, s.12(3)(c) **[Confirmed]** (as enacted); the website rule of the Companies
+  (Incorporation) Rules, r.26: **[To confirm]**. Whether the officer may be shown by role alone: L-22 sub-question 6, open.
+- **Actual:** The API gives the officer's name and email only, and both are placeholders: "To be appointed" and an `.example` address
+  (`GrievanceOptions.cs:35-36`, `GrievanceEndpoints.cs:65`). There is no setting for a postal address, as DEC-079 noted, so LEG-01's third
+  part can't be published. `OfficerContact.tsx` shows the two lines. No page, and not the footer (`SiteFooter.tsx`), names an operator, an
+  office, a company number or a customer-care contact; there is no "About" page.
+- **Clear ask:**
+  1. Now, with placeholders: settings for the operator (legal name, registered office, CIN, customer-care email and phone) and for the
+     officer's postal address, under `Support:Grievances` or a new `Legal:Operator`, given by `GET /v1/legal/policies`; shown in the footer,
+     the Terms, the Privacy Notice's "Contact", the Grievance Officer page, an "About and legal" page and the Android Legal screen. Outside
+     Development the API refuses to start while any of them is a placeholder. Files: `GrievanceOptions.cs`, `GrievanceEndpoints.cs`,
+     `web/src/lib/legal.ts`, `OfficerContact.tsx`, `SiteFooter.tsx`, the three legal pages, `mobile/lib/core/legal.dart`, `legal_screen.dart`.
+  2. Later, in the deploy settings only and never in the repository (DEC-079, L-65): the values, once the company exists.
+  3. **Done when:** every place above shows the operator and the officer from settings, a production start with a placeholder fails, and
+     the deployed site shows the company's own details.
+  4. **Needs first:** nothing for 1. For 2: the company (DEC-119: a One Person Company; the pilot waits for it), the owner's values, and
+     the lawyer on whether the officer is named or shown by role (L-22 sub-question 6).
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-097: A grievance is given 15 days and one clock, where the rules now ask for 7 days, 36 hours, 2 hours and 3 hours
+
+Severity: S2        Status: NEW        Story: ST-080
+
+- **Launch row:** C10, C2
+- **IDs violated:** LEG-01, LEG-05 c, OPS-01.7. Lawyer pack 2, L-26 and launch item 1
+- **Role / language / client:** guest and moderator / en / API, web and Android, read in the code of main 2445bf71. Not run.
+- **Steps:** 1. Read the grievance settings and how a ticket's dates are set. 2. Read every page and paper that quotes the period.
+- **Expected (lawyer pack 2, L-26):** acknowledge in 24 hours and resolve in 7 days; 36 hours for a request to remove unlawful content; 2
+  hours for intimate or impersonating images; 3 hours after a court order or an authorised officer's intimation. IT (Intermediary
+  Guidelines and Digital Media Ethics Code) Rules, 2021, India Code text "updated as on 10.02.2026", rule 3(2)(a)(i): "resolve such
+  complaint within a period of [seven days]", substituted for "fifteen days" by G.S.R. 120(E); its proviso: "[thirty-six hours]"; rule
+  3(2)(b): "[two hours]"; rule 3(1)(d): "[three hours]" **[Confirmed]** (read on India Code by us and again by the reviewer). In force from
+  20 February 2026: **[Likely]**. Which periods bind us when the pilot starts is the lawyer's to confirm.
+- **Actual:**
+  1. `ResolveWithinDays` is 15 and `AcknowledgeWithinHours` 24 (`backend/src/Modules/Support/ItsNearby.Modules.Support/GrievanceOptions.cs:11-13`),
+     and a unit test holds the 15 (`GrievanceRulesTests.cs:160`).
+  2. Every ticket gets the same two dates whatever its category: `GrievanceIntake.cs:54-55`. CONTENT and IMPERSONATION have no shorter
+     clock, and nothing records an official order. 05 LEG-01 says a takedown "follows the shorter statutory window"; nothing builds it.
+  3. "15 days" is said to the public on the Grievance Officer page (`web/src/app/[locale]/legal/grievance-officer/page.tsx:38`), in the
+     Terms (`legal/terms/page.tsx:73`) and on the grievance form's page (`grievance/page.tsx:31`).
+  4. It is in the papers: `ReqSec/05` LEG-01 (line 98), `ReqSec/01` OPS-01.7 (line 767), `ReqSec/00` LEG-05 (line 215),
+     `Docs/design/ST-080-legal-and-grievances.md:98`, `Docs/ops/runbooks/alerts.md:193`, `Docs/ops/runbooks/locked-account-data-rights.md:7`,
+     `Docs/delivery/proposals/seller-terms-and-legal-blockers.md:51`, and the coverage map's grievance rows.
+  5. The draft Seller Terms (section C) and Privacy Notice (section 6) give "24 hours" and "reply within 48 hours", and no period to resolve.
+- **Clear ask:**
+  1. Now, safe whatever the lawyer says: the default becomes 7 days, in `GrievanceOptions.cs` and its test, and every place in 3 and 4 says
+     7. The pages should take the figure from `GET /v1/legal/policies`, so that a setting can't disagree with a page again. The two drafts
+     get the period to resolve.
+  2. A design and a decision (architect, product owner, DEC) for the three shorter clocks: which category or which tick on the form starts
+     36 hours and 2 hours; how staff record an order and its 3 hours; the queue's due dates, its states and the `grievance-sla` alert, which
+     is not paged today (DEC-049 Q3); what an open ticket made under 15 days gets; who covers the officer's absence.
+  3. **Done when:** a new ticket is due in 7 days or sooner by its kind, no page or requirement says 15, the alert fires on the shorter
+     clocks in time to act, and LEG-05 c is closed by the lawyer's answer to L-26.
+  4. **Needs first:** nothing for 1. For 2: the owner, on cover for 36, 3 and 2 hours with one officer (L-26 sub-question 1), and the
+     lawyer, on which periods bind us and whether trade mark complaints are on the 7-day clock (sub-question 3).
+- **Found:** 2027-01-01, from the review of lawyer pack 2
+
+### BUG-096: On a phone an item's name and category touch the left edge of its card
+
+Severity: S4        Status: FIXED        Story: ST-053, ST-097
+
+- **IDs violated:** none by name
+- **Role / language / client:** owner / en / web, desktop Chromium at 360 px
+- **Steps:** Open a branch's "Products and services" in a window narrower than 600 px.
+- **Expected:** All of an item's card starts at the same distance from its edge.
+- **Actual:** The name and "Product · Fans" start at the card's edge, 0 px in. The price, the stock and the status start 16 px in. From 600 px
+  everything has 16 px, and the list of branches has it at every width.
+- **Cause:** `globals.css` gives the cells 16 px by `.provider .branch-table :is(th, td)`, and below 600 px the later
+  `.catalog-table th[scope="row"]`, as strong, sets the name's padding to `0.25rem 0`.
+- **Found:** 2027-01-01, while testing ST-060
+- **Fix:** the later rule sets no padding, so the name has the 16 px of the other cells. The test fails without it, at 360 and 599 px.
+
 ### BUG-095: The home and the results move down as the visitor's area becomes known
 
 Severity: S4        Status: NEW        Story: ST-119, ST-097
@@ -180,7 +503,7 @@ Severity: S4        Status: NEW        Story: ST-119, ST-097
 
 ### BUG-094: "brush" finds no toothbrush, and "lock" no padlock
 
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos, and still finds what is there)
 - **Role / language / location:** guest / en / Indiranagar, API with the relevance seed
@@ -199,6 +522,15 @@ Severity: S3        Status: NEW        Story: ST-032
   catalog's data, checked one by one: "lock" and "padlock", "brush" for a toothbrush and for a paint brush too, so it can't name one category.
   Judged queries for them come first. A look for words inside words when nothing else is found would list "replacement" again wherever there is
   no cement. ST-060's Q6 doesn't touch this part. "bike" and "motorbike" weren't tried: the seed has none.
+- **Fix:** words in the catalog's data (migration 0090), and no change to how titles are compared. "Lock" also searches "padlock", and "brush"
+  also "toothbrush", "paintbrush" and "hairbrush"; "paint brush" and "hair brush" are phrases of their own. "Lock", "padlock" and "door lock"
+  name Locks & door hardware, and "paint brush" names Paints & painting supplies. "Lock repair", "lock opening" and "locksmith" name the
+  locksmiths: with "lock" as a name alone, "lock repair" had begun to ask for a lock to buy, and lost the key maker.
+- **Seen:** on the relevance seed, before (15b1e006) and after (ddf85c41), 98.6 % of the queries pass instead of 97.6 %, and nDCG is 0.816 instead of
+  0.803. "Lock", "godrej lock" and "padlock" give the padlock first; "brush", "colgate brush" and "oral b brush" the toothbrushes, where they
+  found nothing. "Cement" still finds no "replacement". The regression tests fail without the migration.
+- **Left:** "paint brush" (eh-092) lists the paint shop's paint and putty, as no document in the seed is a paint brush. It found nothing before, and
+  the query still counts as failing. "Bike" and "motorbike" still weren't tried.
 - **Found:** 2026-12-31, while verifying BUG-085
 
 ### BUG-093: The opened "Account" menu hangs over a phone's left edge
@@ -519,7 +851,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-114,
 
 ### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
 
-Severity: S4        Status: FIXED        Story: ST-053
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-053
 
 - **IDs violated:** WCAG 2.4.2 (NFR-11), UX U19 (a page's own title)
 - **Role / client:** owner / web, production build
@@ -560,7 +892,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-035
 
 ### BUG-071: React draws a customer page a second time
 
-Severity: S4        Status: FIXED        Story: ST-024, ST-088
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-024, ST-088
 
 - **IDs violated:** UX-WEB-10 (the page is drawn twice), NFR-09 (a fault report that says nothing went wrong)
 - **Role / client:** guest, with an area or without / web, production build
@@ -578,6 +910,9 @@ Severity: S4        Status: FIXED        Story: ST-024, ST-088
   React repaired it on 2026-01-13 (facebook/react#35494), but Next.js 15.5 brings a React of August 2025, up to 15.5.31.
 - **Fix:** React's own change, laid over that copy at each install (`web/patches/`), until a Next.js that has it; 16.5.3 does.
 - **Measured** on the built site without the fix and with it, side by side, the data in pieces 60 and 150 ms apart: 93 of 240 loads and 0 of 240.
+- **To see it:** without the fix, load `/en` and `/en/categories?cluster=HOME_SERVICES` in one tab, again and again. The category's page
+  had it in 78 of 120 loads and the home in 29 of 120 when the fix was verified. With a new browser window for each load it came in none
+  of 240, the home among them: why wasn't looked into.
 - **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out

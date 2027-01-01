@@ -109,7 +109,8 @@ environment** (security scan, 2026-12-26)
 - What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
 - Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
 - To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
-  of 600 without the relay on a calm laptop.
+  of 600 without the relay on a calm laptop. Load `/en/categories?cluster=HOME_SERVICES` again and again in one
+  tab: with a new browser window for each load, 240 loads of four other pages, the home among them, showed nothing (2027-01-01).
 
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
@@ -282,6 +283,8 @@ A lower number means the API didn't apply the newest files; check that it found 
   Done). `Docs/testing/workflows/tools/README.md` says how; `build-pages.mjs --check` fails when they disagree.
 - The scripts create accounts, suspend a business and delete an account. Run them only on their own stack
   (`tools/stack/compose.yml`: database on 55432, storage on 9100, API on 5190, web on 3210), never on the shared one.
+- Journey 06 needs the QR standee, so start the site with `WEB_QR_STANDEE=on` and `WEB_SITE_URL`: without either it stops at part 6.
+  `--from=6` goes on from there.
 - When another session's walkthrough holds the ports, run a second one beside it: copies of `stack/compose.yml`, `env.sh` and
   `cors.xml` with another project name and other ports, `WALK_SITE` and `WALK_API` for the scripts, and
   `--dart-define=WALK_API=…` for the app (2026-12-28).
@@ -1233,7 +1236,12 @@ Remove a story's section once its items are done.
 - **Its sentences are promises, and other work can make them untrue.** `web/src/lib/copy-business.ts` says that a listing is free
   for up to 5 branches, that no payment changes the order of results, that nobody takes a commission, that a code comes by
   WhatsApp, which documents a claim needs, how long the check takes, and which kinds of business can't join (DEC-078). A change to
-  any of these changes the page in the same PR, as ST-120 did with step 3. Next: the paid plans of V2.
+  any of these changes the page in the same PR, as ST-120 did with step 3. Next: the first paid stream of DEC-114.
+  Since 2026-12-31 the page says "When we add advertisements, each will be marked “Ad”…", and "Good to know" on a
+  category's page (`copy-profile.ts`) says "Advertisements, when we add them, will be marked “Ad”…". The change that shows
+  the first advertisement says both in the present, and draws it as both promise: marked “Ad”, and apart from the results,
+  so that "Are these results paid for? No." holds beside it. The Terms and "Does PeekNear charge me?" change when the first
+  paid stream is switched on (`Docs/delivery/proposals/monetization.md` §11).
 - **"For businesses" is `ForBusinessesLink`,** which leads a guest to the page and a signed-in person to `/provider`. Use it on the
   customer site in place of a link to `/provider`: until the session is known it is a guest's link.
 - **A new customer page with an address of its own** goes into `PATH_WITHOUT_LANGUAGE` (`middleware.ts`), into
@@ -1341,8 +1349,11 @@ Remove a story's section once its items are done.
 - **Words the catalog doesn't have are looked up in the offers' titles, but only when it knows none of the query's words** (BUG-084,
   `ListedWordsQuestion`, `SearchSql.OfferedWordsSql`), and only in offers within the search's widest radius. So a new alias for one of them ("dal") changes what "toor dal urgent" searches: only "dal".
 - **A typed word that is only inside a longer word of the title doesn't count as similar** (BUG-085, `SearchSql.InsideAWord`): "cement" isn't
-  "replacement". So "lock" doesn't find "padlock", nor "bike" "motorbike", by the title: give the category an alias. "lock" and "brush" have
-  none yet, so "brush" finds no toothbrush (BUG-094, open). A word with a digit is let through, for model numbers.
+  "replacement". So "lock" doesn't find "padlock", nor "bike" "motorbike", by the title: give the words a
+  synonym, as "lock" and "brush" have (BUG-094, migration 0090). A word with a digit is let through, for model numbers.
+- **A product word as a category's alias takes the services of that thing with it** (BUG-094): with "lock" as an alias, "lock repair" asked for a
+  product, and the locksmith was gone. Give "<thing> repair" a synonym that expands to a name of the service's category ("key maker"). Not an
+  alias: aliases also match by likeness, and "clock repair" is like "lock repair" (0.64); synonyms match by text or sound only.
 - **`query.searchedFor` is set only when other words found something**; `raw`, the report of searches that found nothing and the recent searches
   keep the typed words. Cursors are at version 4: they hold the words that were used, so page two reads the same search. An older cursor
   answers 400 `invalid_cursor` during a rolling deploy, as with every version before.

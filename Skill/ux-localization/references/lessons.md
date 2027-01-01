@@ -16,3 +16,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
   scooter rental and a PG that hides its address. Where "shop", "product", "stock", "SKU", "come" or "counter" is wrong for one of them, give that
   kind its own ending in `web/src/lib/copy-owner-kinds.ts` (DEC-112). *(BUG-054, 2026-12-27: the pages were written for a shop, and each kind that
   opened later got its own words only in its own form)*
+- **Words written ahead of a change are read on the page as it will be then.** Check: for each "this", "these" and "here" in such copy, list
+  what the page shows after the change, and have the words say what they leave out. *(architect hook on DEC-114's wording, 2026-12-31: "Are these
+  results paid for? No." passed the copy review, though "these results" would take in a marked advertisement on the same page)*

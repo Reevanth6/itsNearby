@@ -71,10 +71,11 @@ export const englishProfile = {
   "category.verifiedQuestion": "What does “Verified business” mean?",
   "category.verifiedAnswer":
     "We checked papers that show who runs the business. We don't check the quality of its work.",
-  "category.paidQuestion": "Can a business pay to come first?",
+  "category.paidQuestion": "Are these results paid for?",
   "category.paidAnswer":
-    "No. The order comes from how well it matches, how near it is and how fresh its details are. " +
-    "Payment never changes it.",
+    "No. The order comes from how well a business matches, how near it is and how fresh its " +
+    "details are. Payment never changes that order. Advertisements, when we add them, will be " +
+    "marked “Ad” and shown apart from these results.",
   "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
   "category.chargeAnswer":
     "No. You call or visit the business and deal with it directly. " +
@@ -157,10 +158,11 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.verifiedQuestion": "What does “Verified business” mean?",
   "category.verifiedAnswer":
     "We checked papers that show who runs the business. We don't check the quality of its work.",
-  "category.paidQuestion": "Can a business pay to come first?",
+  "category.paidQuestion": "Are these results paid for?",
   "category.paidAnswer":
-    "No. The order comes from how well it matches, how near it is and how fresh its details are. " +
-    "Payment never changes it.",
+    "No. The order comes from how well a business matches, how near it is and how fresh its " +
+    "details are. Payment never changes that order. Advertisements, when we add them, will be " +
+    "marked “Ad” and shown apart from these results.",
   "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
   "category.chargeAnswer":
     "No. You call or visit the business and deal with it directly. " +
