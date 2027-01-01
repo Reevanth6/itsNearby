@@ -2,6 +2,24 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-127 An intimate or impersonating picture is hidden first and checked after, and the Grievance Officer has a backup   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Yes to hide first, and yes to a backup")
+Question: BUG-097 part 2. The pack reads the rules as 2 hours for such a picture, at any time of day (L-26). One person can't promise that.
+Decision:
+1. **Hide first, check after.** When a complaint says that a picture shows the person in an intimate way, or impersonates them, that one
+   picture is hidden at once, and staff are alerted. They decide whether it comes back. Only the picture is hidden, never the listing.
+2. **A second person stands in for the Grievance Officer.** Their name stays out of this repository. A court order or an official
+   notice (3 hours) always needs a person, so this is what covers it.
+Fact (2027-01-01): customers see no uploaded picture yet; the only uploads are claim papers, which only staff open. So item 1 has nothing to
+hide today. It is a condition for the first story that shows pictures to customers, whether of a shop, an item or a review.
+Before the pilot, then: the form asks whether the complaint is urgent, each kind gets its own due time, both people are alerted, and the
+backup has staff access of their own.
+Not decided: a listing whose words impersonate a person (nothing hides it by itself); how the alert reaches a phone.
+Rationale / citations: IT Rules 2021, rules 3(1)(d) and 3(2)(a), (b), as read in lawyer pack 2, L-26; the lawyer confirms which bind us. A
+false complaint then costs one picture for a while, not a shop.
+Affects: BUG-097; LEG-01, OPS-01.7; IMG-01, IMG-03; ST-080; DEC-079 (one officer), DEC-049 Q3 (the alert isn't paged).
+Revisit when: the lawyer answers L-26, or false complaints hide pictures often.
+
 ## DEC-125 The app's remaining screens follow the PeekNear drawings, with "Open now" among the quick choices   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Approve all", to sixteen drawings, their new words and four recommendations)
 Question: the app has the new colours and letters (DEC-095), but the home, results, sign-in and the owner's screens keep their old
