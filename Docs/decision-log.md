@@ -49,6 +49,8 @@ Decision:
 4. **Sign-in slides up over the page** the person is on.
 5. **"Your data" in the account menu opens the website**, where people may have to sign in again.
 6. **The home's big title shows only to people who aren't signed in.**
+7. **The length picked in "For how long?" is kept for the next status too** (owner, 2027-01-01, "Okay"). The sheet's one amber button sets
+   the status that holds now for the new length, or Available when none does.
 Rationale / citations: owner, 2027-01-01. UX-54 to UX-58 in `Docs/testing/workflows/ux-review.md`; the API has answered `openNow` and
 today's hours since ST-097's web slice 2, measured under load then (`perf/history/search-availability/`).
 Affects: ST-097 (its Android slices), DEC-026 item 8, DEC-095 item 3, `Docs/design/ST-097-ux-revision.md` §4.

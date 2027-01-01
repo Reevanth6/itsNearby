@@ -57,6 +57,17 @@ class BrandBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// A page's name in a bar with Back: a long one gets smaller before it is cut (the bar itself holds
+/// the letters to about a third larger).
+class BarTitle extends StatelessWidget {
+  const BarTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+}
+
 /// A page's name under its [BrandBar]: a heading, and what TalkBack says as the page opens.
 class PageTitle extends StatelessWidget {
   const PageTitle(this.text, {super.key});

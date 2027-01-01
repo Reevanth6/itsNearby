@@ -4,10 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
 import '../../../core/faults/fault_words.dart';
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/info_card.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/provider/provider_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../common/action_foot_bar.dart';
 import '../common/load_failed.dart';
+import '../common/place_line.dart';
 import '../hours/hours_screen.dart' show undoDuration;
 import '../status/status_panels.dart';
 import '../today/today_providers.dart';
@@ -18,8 +23,9 @@ import 'special_text.dart';
 /// AC-m2.10) for the branch Today chose: the rows from today on, each with Delete, and Add. Rows
 /// wholly past aren't read (API-40.7), so they have no Delete. Nothing is queued offline.
 class SpecialDaysScreen extends ConsumerStatefulWidget {
-  const SpecialDaysScreen({super.key, required this.branch});
+  const SpecialDaysScreen({super.key, required this.business, required this.branch});
 
+  final MyBusiness business;
   final BranchSummary branch;
 
   @override
@@ -45,9 +51,9 @@ class _SpecialDaysScreenState extends ConsumerState<SpecialDaysScreen> {
     return ScaffoldMessenger(
       key: _messenger,
       child: Scaffold(
-        appBar: AppBar(title: Text(branchName)),
+        appBar: AppBar(title: BarTitle(strings.hoursSpecial)),
         body: switch (rows) {
-          final List<ProviderSpecialHours> rows => _list(strings, rows, isOffline),
+          final List<ProviderSpecialHours> rows => _list(rows, branchName, isOffline),
           null when schedule.hasError => LoadFailed(
             problem: schedule.error,
             onRetry: () => ref.invalidate(branchScheduleProvider(widget.branch.id)),
@@ -59,39 +65,38 @@ class _SpecialDaysScreenState extends ConsumerState<SpecialDaysScreen> {
     );
   }
 
-  Widget _list(AppLocalizations strings, List<ProviderSpecialHours> rows, bool isOffline) =>
-      ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const OfflineBanner(),
-          Text(strings.hoursSpecial, style: Theme.of(context).textTheme.titleMedium),
-          if (rows.isEmpty) Text(strings.mpSpecialNone),
-          for (final row in rows)
-            _SpecialRow(
-              entry: row.entry,
-              onDelete: isOffline || _isBusy ? null : () => _delete(row),
-            ),
-          if (isOffline && rows.isNotEmpty) Text(strings.mpCommonNeedsConnection),
-        ],
-      );
-
-  Widget _addBar(AppLocalizations strings, List<ProviderSpecialHours> rows, bool isOffline) =>
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(container: true, liveRegion: true, child: Text(_result)),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: isOffline || _isBusy ? null : () => _add(rows),
-                child: Text(strings.mpSpecialAdd),
-              ),
-              if (isOffline) Text(strings.mpCommonNeedsConnection),
+  Widget _list(List<ProviderSpecialHours> rows, String branchName, bool isOffline) {
+    final strings = AppLocalizations.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const OfflineBanner(),
+        PlaceLine(
+          branchName: branchName,
+          businessName: widget.business.nameIn(Localizations.localeOf(context).languageCode),
+        ),
+        if (rows.isEmpty)
+          InfoCard(children: [Text(strings.mpSpecialNone)])
+        else
+          RowsCard(
+            rows: [
+              for (final row in rows)
+                _SpecialRow(
+                  entry: row.entry,
+                  onDelete: isOffline || _isBusy ? null : () => _delete(row),
+                ),
             ],
           ),
-        ),
+      ],
+    );
+  }
+
+  Widget _addBar(AppLocalizations strings, List<ProviderSpecialHours> rows, bool isOffline) =>
+      ActionFootBar(
+        label: strings.mpSpecialAdd,
+        result: _result,
+        isOffline: isOffline,
+        onPressed: isOffline || _isBusy ? null : () => _add(rows),
       );
 
   Future<void> _add(List<ProviderSpecialHours> rows) async {
@@ -171,7 +176,7 @@ class _SpecialDaysScreenState extends ConsumerState<SpecialDaysScreen> {
   }
 }
 
-/// One row: its dates, the kind as text and icon, the hours, the note, and Delete.
+/// One row: its dates, the hours and the note, the kind as a label, and Delete.
 class _SpecialRow extends StatelessWidget {
   const _SpecialRow({required this.entry, required this.onDelete});
 
@@ -181,18 +186,42 @@ class _SpecialRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
     final dates = entryDatesOf(strings, entry);
-    final note = entry.note;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(kindIconOf(entry.kind)),
-      title: Text(dates),
-      subtitle: Text([kindAndHoursOf(strings, entry), ?note].join('\n')),
-      isThreeLine: note != null,
-      trailing: IconButton(
-        tooltip: strings.mpSpecialDelete(dates),
-        icon: const Icon(Icons.delete_outline),
-        onPressed: onDelete,
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 10),
+      child: Row(
+        spacing: 12,
+        children: [
+          const Icon(Icons.calendar_today_outlined),
+          Expanded(
+            child: MergeSemantics(
+              // The label stands beside the dates where it fits, else under them.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(dates, style: text.labelLarge),
+                      for (final line in [?hoursTextOf(strings, entry), ?entry.note])
+                        Text(line, style: text.bodySmall),
+                    ],
+                  ),
+                  StateLabel(kindTextOf(strings, entry.kind), tone: kindToneOf(entry.kind)),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: strings.mpSpecialDelete(dates),
+            icon: const Icon(Icons.delete_outline),
+            onPressed: onDelete,
+          ),
+        ],
       ),
     );
   }

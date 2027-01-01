@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
+import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/test_app.dart';
@@ -25,7 +26,7 @@ void main() {
       );
 
       expect(find.text("You don't run a business on PeekNear yet."), findsOneWidget);
-      expect(find.widgetWithText(AppBar, 'Today'), findsOneWidget);
+      expect(find.widgetWithText(PageTitle, 'Today'), findsOneWidget);
       await tester.tap(find.text('Create or claim your business'));
       await tester.pumpAndSettle();
       expect(opened, ['$webBaseUrl/provider/onboarding']);
@@ -52,7 +53,7 @@ void main() {
       isFailing = false;
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text('Status for Indiranagar'), findsOneWidget);
+      expect(statusHeading(noStatusSet), findsOneWidget);
     });
 
     testWidgets('offline with nothing loaded says so', (tester) async {
@@ -104,7 +105,7 @@ void main() {
       isFailing = false;
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text(clock('4 hours – until 4:00 PM')), findsOneWidget);
+      expect(find.text('A new status lasts 4 hours.'), findsOneWidget);
     });
   });
 }

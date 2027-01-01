@@ -1589,6 +1589,13 @@ Remove a story's section once its items are done.
   parameters and both of those.
 - **Changing the app's mode goes back to the first page** (`AccountButton`): the modes change the page under the others, and the menu now
   stands on the results too.
+- **Slice A3 (`st-097-android-owner`, 2027-01-01): an owner's page has its one amber button in `ActionFootBar`,** with the line that tells how it
+  went and why it is off. A second action is outlined, in the page (`MainOrSecondButton` where the first of a list is the main one).
+- **`FittingRow` measures its words and puts controls side by side only where they fit;** `Segments` is the "one of a few" built on it. A test of
+  either needs `setUpAll(loadAppFonts)`.
+- **"For how long?" is a sheet over Today** (`showStatusLengthSheet`). The length picked lives in `chosenStatusLengthProvider`, a branch's own,
+  while Today shows that branch; `lengthNow` decides what a tap sets, also after closing time and offline.
+- **Words in a closed `DropdownButton` aren't found by `find.text`:** a test that a choice isn't offered opens the list first (`chooseType`).
 - **A test that taps a card's button calls `useTallScreen`:** the test screen is 600 high, and a list builds only what is near it.
 - **A customer's page has a `BrandBar` and a `PageTitle`.** The results of words have no title to see: `ResultsHeading` is read out. The title is what TalkBack says as the page opens: in a bar, an
   image's own label stands apart from the title that names the page, so `BrandLogo` gives its name by `Semantics`.
@@ -1833,7 +1840,7 @@ Remove a story's section once its items are done.
   - **Every answer counts as "the API was reached"** (`apiReachProvider`, also an error status) and starts a pass. A
     network failure marks the app offline; a cancel reports nothing. `serverClockProvider` is the phone's clock plus
     the offset from the last answer's `Date` header (UX N3); Today and SCR-MP-04 rebuild on it when a status ends.
-  - **SCR-MP-04 opens only from Today's "Change"**, with the options Today loaded, so it has no options states.
+  - **The length sheet opens only from Today's "Change"**, with the options Today loaded, so it has no options states.
   - **Tests:** `live_status_changes_support.dart`'s `HeldStorage` holds the queue's reads and writes, and
     `consentsWithdrawn()` ends the account (a 403 `consent_required` on another call) without touching the queue.
   - **A sign-in as another user that the Keystore refuses** leaves the last user signed in, with their queue already
@@ -1861,8 +1868,8 @@ Remove a story's section once its items are done.
     changed in one must change in the other. The API's 400 `errors[]` (`ApiProblem.errors`, read as field and code
     only) mark the range it names `regular[i]` in the order the draft sent: "Check this field."
   - **The time picker is `timePickProvider`** (`showTimePicker`), which the widget tests replace with
-    `FakeTimePicks`; one test opens the real picker. Midnight is a chip that sets the close to `24:00`.
-  - **Tests are slow with nested `find.descendant`:** a finder in a finder in a `DayCard` took 3.5 minutes for one
+    `FakeTimePicks`; one test opens the real picker. "Open until midnight" sets the close to `24:00`.
+  - **Tests are slow with nested `find.descendant`:** a finder in a finder in a day's section took 3.5 minutes for one
     tap. `hours_test_support.dart`'s `inDay` and `tapIn` nest once; pass them a plain finder.
   - **After a 412, a kind the user edited is saved as they left it,** so another person's change in that kind is
     overwritten by the second Save; the banner says someone changed it, but not what (architect follow-up on
@@ -1895,26 +1902,25 @@ Remove a story's section once its items are done.
     "Also add to other branches" is not on the phone (N5).
 - **m3a: claim status** (`mobile/lib/features/provider/claim/`; SCR-MP-03; PO AC-m3.1, AC-m3.3, AC-m3.4, AC-m3.6,
   AC-m3.7; 2026-12-21).
-  - **Reached from Today:** the verification card's Reply (INFO_REQUESTED), See details (REJECTED, and now a claim
-    being checked, so it can be withdrawn: `BeingChecked` carries the caller's claim id) and the attention list's
-    claim row. `openClaim` pushes `ClaimScreen`; the screen reads `claimProvider(claimId)`.
+  - **Reached from Today:** Reply in "Needs your attention" (INFO_REQUESTED), and the verification card's See details (REJECTED, and a claim
+    being checked, so it can be withdrawn: `BeingChecked` carries the caller's claim id). `openClaim` pushes `ClaimScreen`; the screen reads `claimProvider(claimId)`.
   - **Finishing a draft still opens the web** (`/provider/claims/{id}`); m3b replies to a request on the phone.
   - **AC-m3.5 (CONFLICT_REVIEW) is not built:** the claim read has no conflict flag, and SM-02 has no such status,
     so the phone shows an unknown status as sent, with no action. It needs an API field before it can be shown.
   - **Withdraw and appeal keep their key until a definite answer** (`ApiProblem.mayHaveHappened`, S-68), which
     special days now share: a withdrawal's key goes with the status it was sent from, an appeal's with its trimmed
     reason. A 422, or a 409 to a withdrawal, means someone acted first: the claim is read again and says "This
-    claim has changed". The appeal screen pops `AppealOutcome.sent` or `.changed`.
+    claim has changed". The reply's and the appeal's pages pop `MessageOutcome.sent` or `.changed`.
   - **The claim screen invalidates `myClaimsProvider` and `myBusinessesProvider`;** Today under it reads them again
     once it is back in view (section 3: Riverpod pauses a hidden route's providers; tests use `leaveToToday`).
-  - **Two screens keep their own `_LoadFailed`** (`status/live_status_screen.dart`, `today/today_screen.dart`:
+  - **Two screens keep their own `_LoadFailed`** (`status/status_length_sheet.dart`, `today/today_screen.dart`:
     no-access and offline variants) beside the shared `common/load_failed.dart`. Whether they join it is open
     (architect follow-up on m3a, 2026-12-21).
   - **The appeal's limits are the server's** (`appealMinLength` 20, `appealMaxLength` 2000, after trimming);
     the counter is `mpClaimCharacters`.
 
 - **m3b: evidence and the reply** (`mobile/lib/core/provider/evidence_*.dart`, `pick_cache.dart`,
-  `mobile/lib/features/provider/claim/{add_evidence, evidence_uploads, evidence_picker, reply_form}.dart`; SCR-MP-03;
+  `mobile/lib/features/provider/claim/{add_evidence, evidence_uploads, evidence_picker, reply_screen}.dart`; SCR-MP-03;
   PO AC-m3.2; design §9.8; security S-9; 2026-12-21).
   - **Six new direct dependencies:** `file_selector` and `image_picker` (the system pickers, no storage or media
     permission), `crypto` (the SHA-256) and `path_provider` (the cache), and in dev
@@ -1961,8 +1967,6 @@ Remove a story's section once its items are done.
   - **A removal stays on its way until the claim's re-read ends** (`onReRead` returns a `Future`), so Send can't
     reply with a file already gone. A re-read that fails keeps the old claim on the screen, as every failed re-read
     does; a reply naming the removed file is then refused (422) and read again.
-  - **The claim screen's files are below the forms in a lazy `ListView`**, so a test of them sets a tall surface
-    (`claim_evidence_removal_test.dart`'s `_open`), or the rows aren't built.
   - **No confirmation before Remove**, as on the web; a mis-tap costs one of the day's 20 uploads to put it back.
     For ux-localization if providers say so.
 - **API-40.12 PUT now needs an `Idempotency-Key`** (design §9.2 item 1). The web's live-status control (ST-053 slice
@@ -2005,7 +2009,7 @@ Remove a story's section once its items are done.
   `mpCommonDismiss` and `mpTodayWaitingCount` have no Kannada (AC-m2.12; add them or record the gap for
   ux-localization). MINOR `provider_models.dart:117` reads `liveStatusTag` with `as String`, so a backend without it
   fails Today's whole list (a contract test, or deploy the backend first). NITs: `_tooManyRequestsStatus` defined
-  three times; `schedule.untilClosingEndsAt!` in `live_status_screen.dart:121` (bind it with a pattern).
+  three times.
   Follow-ups: note why `_askForAnswer` probes the options read on each resume (S-16), and that customer mode now
   runs the live-status notifier for signed-in providers.
 

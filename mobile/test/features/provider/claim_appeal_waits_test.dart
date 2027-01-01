@@ -274,7 +274,7 @@ void main() {
       );
       await fillForm(tester, type: 'Shop and establishment registration');
       await chooseFile(tester);
-      expect(find.text('5 of 5 new files'), findsOneWidget);
+      expect(find.text('5 of 5 files'), findsOneWidget);
       expect(find.text('Added'), findsOneWidget);
 
       await tapBriefly(tester, find.widgetWithText(TextButton, 'Remove').first);

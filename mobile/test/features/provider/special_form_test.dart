@@ -29,12 +29,12 @@ void main() {
     );
     await openForm(tester);
 
-    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'From'));
+    await tapAndSettle(tester, dateButton('From'));
 
     final asked = dates.asked.single;
     expect((asked.first, asked.last), (DateTime(2026, 12, 20), DateTime(2027, 12, 20)));
-    expect(find.text('From 25 Dec'), findsOneWidget);
-    expect(find.text('To 26 Dec'), findsOneWidget);
+    expect(find.text('25 Dec 2026'), findsOneWidget);
+    expect(find.text('26 Dec 2026'), findsOneWidget);
 
     await submit(tester);
 
@@ -51,10 +51,10 @@ void main() {
     final app = await openWithDates(tester, times: times);
     await chooseKind(tester, 'Special hours');
     await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Opens'));
-    await tapAndSettle(tester, find.widgetWithText(FilterChip, 'Midnight'));
+    await tapAndSettle(tester, find.text('Open until midnight'));
     await enterNote(tester, '  New Year party  ');
 
-    expect(find.text(clock('10:00 AM – Midnight')), findsOneWidget);
+    expect(find.text('Closes Midnight'), findsOneWidget);
     await submit(tester);
 
     expect(addsSent(app), [
@@ -69,21 +69,47 @@ void main() {
     ]);
   });
 
+  testWidgets('hours past midnight say that they end the next day', (tester) async {
+    final times = FakeTimePicks()
+      ..add(20)
+      ..add(2);
+    await openWithDates(tester, times: times);
+    await chooseKind(tester, 'Special hours');
+    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Opens'));
+    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Closes'));
+
+    expect(find.text(clock('8:00 PM – 2:00 AM (next day)')), findsOneWidget);
+  });
+
+  testWidgets('From and To stand side by side, and one over the other in large letters', (
+    tester,
+  ) async {
+    await openWithDates(tester);
+    double top(String label) => tester.getTopLeft(dateButton(label)).dy;
+    expect(top('From'), top('To'));
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+
+    expect(top('From'), lessThan(top('To')));
+  });
+
   testWidgets('a picked date opens the picker there again; a cancelled pick keeps it', (
     tester,
   ) async {
     final dates = FakeDatePicks()..add(DateTime(2026, 12, 31));
     await openSpecialDays(tester, dates: dates);
     await openForm(tester);
-    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'From'));
+    await tapAndSettle(tester, dateButton('From'));
 
-    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'To 31 Dec'));
+    await tapAndSettle(tester, dateButton('To'));
 
     expect(
       dates.asked.last.initial,
       DateTimeRange(start: DateTime(2026, 12, 31), end: DateTime(2026, 12, 31)),
     );
-    expect(find.text('To 31 Dec'), findsOneWidget);
+    expect(find.text('31 Dec 2026'), findsNWidgets(2));
   });
 
   group("the form's checks, before anything is sent", () {
@@ -122,7 +148,7 @@ void main() {
       final dates = FakeDatePicks()..add(DateTime(2026, 12, 26), DateTime(2026, 12, 28));
       final app = await openSpecialDays(tester, specialHours: [_christmas], dates: dates);
       await openForm(tester);
-      await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'From'));
+      await tapAndSettle(tester, dateButton('From'));
 
       await submit(tester);
 
@@ -217,7 +243,7 @@ void main() {
 
     expect(isEnabled(tester, find.widgetWithText(FilledButton, 'Add')), isFalse);
     expect(find.text('Needs a connection'), findsOneWidget);
-    expect(find.text('From 31 Dec'), findsOneWidget);
+    expect(find.text('31 Dec 2026'), findsNWidgets(2));
     expect(addsSent(app), isEmpty);
   });
 
@@ -263,7 +289,7 @@ void main() {
       final dates = FakeDatePicks()..held = Completer();
       await openSpecialDays(tester, dates: dates);
       await openForm(tester);
-      await tester.tap(find.widgetWithText(OutlinedButton, 'From'));
+      await tester.tap(dateButton('From'));
       await tester.pump();
 
       await tester.pageBack();
@@ -283,7 +309,7 @@ void main() {
     await openSpecialDays(tester, usesRealPicker: true);
     await openForm(tester);
 
-    await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'From'));
+    await tapAndSettle(tester, dateButton('From'));
 
     expect(find.byType(DateRangePickerDialog), findsOneWidget);
   });

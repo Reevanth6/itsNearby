@@ -26,6 +26,8 @@ ThemeData brandTheme(Brightness brightness) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      // Each page with words in its bar has a Back before them, with room of its own.
+      titleSpacing: 0,
       titleTextStyle: text.titleLarge,
       shape: Border(bottom: BorderSide(color: colors.hairline)),
     ),

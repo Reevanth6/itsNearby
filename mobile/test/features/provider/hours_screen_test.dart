@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/features/provider/hours/day_card.dart';
+import 'package:itsnearby/core/look/segments.dart';
+import 'package:itsnearby/features/provider/hours/day_section.dart';
 import 'package:itsnearby/features/provider/hours/hours_draft.dart';
 import 'package:itsnearby/features/provider/hours/hours_screen.dart';
+import 'package:itsnearby/features/provider/hours/time_buttons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'hours_test_support.dart';
@@ -16,10 +18,14 @@ void main() {
   ) async {
     await openHours(tester);
 
-    expect(find.text('Indiranagar'), findsOneWidget, reason: 'the branch is named (UX M2)');
+    expect(
+      find.text('Indiranagar · Ravi Stores'),
+      findsOneWidget,
+      reason: 'the branch is named (UX M2)',
+    );
     expect(find.text('Opening hours'), findsOneWidget);
     expect(find.text('Emergency service hours'), findsOneWidget, reason: 'only the switch');
-    expect(find.byType(SegmentedButton<DayChoice>), findsNWidgets(7));
+    expect(find.byType(Segments<DayChoice>), findsNWidgets(7));
     expect(dayCard(1), findsOneWidget);
     expect(dayCard(7), findsOneWidget);
     expect(inDay(1, find.text('Monday')), findsOneWidget);
@@ -114,26 +120,30 @@ void main() {
     expect(inDay(1, find.text(clock('Opens 9:00 AM'))), findsOneWidget);
   });
 
-  testWidgets('Midnight closes at 24:00, and unchoosing it empties the close (UX M6)', (
+  testWidgets('"Open until midnight" closes at 24:00; picking a time takes it back (UX M6)', (
     tester,
   ) async {
-    final picks = FakeTimePicks()..add(18);
+    final picks = FakeTimePicks()
+      ..add(18)
+      ..add(22);
     final (:api, container: _) = await openHours(tester, picks: picks);
     await tapIn(tester, 1, find.text('Set times'));
     await tapIn(tester, 1, find.textContaining('Opens'));
 
-    await tapIn(tester, 1, find.widgetWithText(FilterChip, 'Midnight'));
+    await tapIn(tester, 1, find.text('Open until midnight'));
     expect(inDay(1, find.text('Closes Midnight')), findsOneWidget);
     await save(tester);
     expect(api.requestsTo(hoursPath()).single.data, {
       'regular': [intervalJson(1, '18:00', '24:00')],
     });
 
-    await tapIn(tester, 1, find.widgetWithText(FilterChip, 'Midnight'));
-    expect(inDay(1, find.text('Closes')), findsOneWidget);
+    expect(inDay(1, find.text('Open until midnight')), findsNothing, reason: 'it is');
+    await tapIn(tester, 1, find.text('Closes Midnight'));
+    expect(inDay(1, find.text(clock('Closes 10:00 PM'))), findsOneWidget);
+    expect(inDay(1, find.text('Open until midnight')), findsOneWidget);
   });
 
-  testWidgets('up to 3 ranges a day: then Add is off and says why; Remove takes one away', (
+  testWidgets('up to 3 ranges a day: then Add is gone and says why; Remove takes one away', (
     tester,
   ) async {
     await openHours(
@@ -141,37 +151,39 @@ void main() {
       regularHours: [intervalJson(1, '06:00', '08:00'), intervalJson(1, '10:00', '12:00')],
     );
     // The only one: Monday is in one section.
-    final add = find.widgetWithText(TextButton, 'Add hours for Monday');
+    final add = find.text('+ Add hours');
 
     expect(find.text('Up to 3 time ranges a day'), findsNothing);
     await tapIn(tester, 1, add);
-    expect(inDay(1, find.byType(FilterChip)), findsNWidgets(3));
-    expect(tester.widget<TextButton>(add).onPressed, isNull);
+    expect(inDay(1, find.byType(TimeButtons)), findsNWidgets(3));
+    expect(add, findsNothing);
     expect(inDay(1, find.text('Up to 3 time ranges a day')), findsOneWidget);
 
     await tapIn(tester, 1, find.byTooltip(clock('Remove Monday 6:00 AM–8:00 AM')));
-    expect(inDay(1, find.byType(FilterChip)), findsNWidgets(2));
-    expect(tester.widget<TextButton>(add).onPressed, isNotNull);
+    expect(inDay(1, find.byType(TimeButtons)), findsNWidgets(2));
+    expect(add, findsOneWidget);
     expect(inDay(1, find.text(clock('Opens 10:00 AM'))), findsOneWidget);
   });
 
-  testWidgets('removing the last range closes the day; Open 24 hours saves 00:00–24:00', (
-    tester,
-  ) async {
-    final (:api, container: _) = await openHours(
-      tester,
-      regularHours: [intervalJson(1, '06:00', '08:00')],
-    );
+  testWidgets(
+    'a day with one range is closed with Closed, not Remove; Open 24 hours saves 00:00–24:00',
+    (tester) async {
+      final (:api, container: _) = await openHours(
+        tester,
+        regularHours: [intervalJson(1, '06:00', '08:00')],
+      );
 
-    await tapIn(tester, 1, find.byTooltip(clock('Remove Monday 6:00 AM–8:00 AM')));
-    expect(inDay(1, find.byType(FilterChip)), findsNothing);
-    await tapIn(tester, 2, find.text('Open 24 hours'));
-    await save(tester);
+      expect(inDay(1, find.byIcon(Icons.delete_outline)), findsNothing);
+      await tapIn(tester, 1, find.text('Closed'));
+      expect(inDay(1, find.byType(TimeButtons)), findsNothing);
+      await tapIn(tester, 2, find.text('Open 24 hours'));
+      await save(tester);
 
-    expect(api.requestsTo(hoursPath()).single.data, {
-      'regular': [intervalJson(2, '00:00', '24:00')],
-    });
-  });
+      expect(api.requestsTo(hoursPath()).single.data, {
+        'regular': [intervalJson(2, '00:00', '24:00')],
+      });
+    },
+  );
 
   testWidgets("copying Monday's hours: Copied to {days}, and Undo puts the days back", (
     tester,
@@ -181,7 +193,7 @@ void main() {
       regularHours: [intervalJson(1, '09:00', '13:00'), intervalJson(6, '10:00', '12:00')],
     );
 
-    await tester.tap(find.text("Copy Monday's hours to Tuesday–Friday"));
+    await tester.tap(find.text('Copy Monday to Tue–Fri'));
     await tester.pumpAndSettle();
     expect(find.text('Copied to Tuesday–Friday'), findsOneWidget);
     for (final day in [2, 3, 4, 5]) {
@@ -193,10 +205,10 @@ void main() {
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(inDay(2, find.byType(FilterChip)), findsNothing);
+    expect(inDay(2, find.byType(TimeButtons)), findsNothing);
     expect(isSaveOn(tester), isFalse, reason: 'back to what was read');
 
-    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.tap(find.text('Copy to every day'));
     await tester.pumpAndSettle();
     expect(
       find.text('Copied to Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday'),
@@ -209,7 +221,7 @@ void main() {
     tester,
   ) async {
     await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
-    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.tap(find.text('Copy to every day'));
     await tester.pumpAndSettle();
     expect(find.text('Undo'), findsOneWidget);
 
@@ -226,7 +238,7 @@ void main() {
   testWidgets('with nothing edited, Back also takes the Undo away', (tester) async {
     await openHours(tester);
     // Monday is closed like every day: the copy changes nothing, and still offers Undo.
-    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.tap(find.text('Copy to every day'));
     await tester.pumpAndSettle();
     expect(find.text('Undo'), findsOneWidget);
     expect(isSaveOn(tester), isFalse, reason: 'nothing edited: Back pops at once');
@@ -241,9 +253,9 @@ void main() {
   testWidgets('a second copy replaces the first Undo: one at a time', (tester) async {
     await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
 
-    await tester.tap(find.text("Copy Monday's hours to Tuesday–Friday"));
+    await tester.tap(find.text('Copy Monday to Tue–Fri'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.tap(find.text('Copy to every day'));
     await tester.pumpAndSettle();
     expect(find.text('Copied to Tuesday–Friday'), findsNothing);
     await tester.tap(find.text('Undo'));
@@ -255,7 +267,7 @@ void main() {
 
   testWidgets('a route removed without a pop takes its Undo with it', (tester) async {
     await openHours(tester, regularHours: [intervalJson(1, '09:00', '13:00')]);
-    await tester.tap(find.text("Copy Monday's hours to every day"));
+    await tester.tap(find.text('Copy to every day'));
     await tester.pumpAndSettle();
 
     tester
@@ -276,7 +288,6 @@ void main() {
     await openHours(tester);
 
     expect(inDay(1, find.byType(RadioListTile<DayChoice>)), findsNWidgets(3));
-    expect(find.byType(SegmentedButton<DayChoice>), findsNothing);
     expect(inDay(1, find.text('Open 24 hours')), findsOneWidget);
     await tapIn(tester, 1, find.text('Open 24 hours'));
 
@@ -304,6 +315,6 @@ void main() {
       find.text('Shown to customers as “Emergency service”, separately from your opening hours.'),
       findsNothing,
     );
-    expect(find.byType(DayCard), findsNWidgets(7));
+    expect(find.byType(DaySection), findsNWidgets(7));
   });
 }

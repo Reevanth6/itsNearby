@@ -35,21 +35,15 @@ void main() {
     await phone.tap(find.text('Switch to business mode'));
     await phone.shot(
       'a02-03-today',
-      'Business mode opens on Today: verification, live status, hours, things to answer',
+      'Business mode opens on Today: the business, its branch, its live status and its hours',
     );
     await phone.tap(find.text('Change'));
     await phone.shot('a02-04-status-duration', 'Change: how long the status lasts');
     phone.outline();
-    await tester.pageBack();
-    await phone.settle();
+    await phone.back();
     await phone.tap(find.text('Busy'));
     await phone.shot('a02-05-status-busy', 'Busy pressed');
     phone.outline();
-    await tester.dragUntilVisible(
-      find.text('Opening hours'),
-      find.byType(Scrollable).first,
-      const Offset(0, -200),
-    );
     await phone.tap(find.text('Opening hours'));
     await phone.shot('a02-06-hours', 'Opening hours');
     phone.outline();
@@ -76,18 +70,17 @@ void main() {
     await phone.settle();
     await phone.shot(
       'a02-22-claim-more-info-lower',
-      'The claim, further down: the files and the reply',
+      'The claim, further down: the files and the history',
     );
-    await tester.dragUntilVisible(
-      find.textContaining('Photo of your tools'),
-      find.byType(Scrollable).first,
-      const Offset(0, 200),
-    );
-    await phone.tap(find.textContaining('Photo of your tools'));
+    await phone.tap(find.byType(DropdownButton<String>));
+    await phone.tap(find.textContaining('Photo of your tools').last);
     await phone.shot(
       'a02-23-claim-work-photo',
       'For someone who has no shop: a photo of the tools, or of them at work',
     );
+    await phone.tap(find.text('Write your reply'));
+    await phone.shot('a02-24-claim-reply', 'Writing the reply');
+    phone.outline();
   });
 
   testWidgets('a refused owner appeals on the phone', (tester) async {
@@ -101,18 +94,11 @@ void main() {
     await phone.settle();
     await phone.shot(
       'a02-32-claim-refused-lower',
-      'The refused claim, further down: the files and the appeal',
+      'The refused claim, further down: the files that go with an appeal',
     );
-    await tester.dragUntilVisible(
-      find.textContaining('ppeal').last,
-      find.byType(Scrollable).first,
-      const Offset(0, -300),
-    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
     await phone.settle();
-    await phone.shot(
-      'a02-33-claim-appeal',
-      'The refused claim, at its foot: the button that opens the appeal',
-    );
+    await phone.shot('a02-33-claim-appeal', 'The refused claim, at its foot: its history');
     await phone.tap(find.text('Write your appeal'));
     await phone.shot('a02-34-appeal-form', 'Writing the appeal');
     phone.outline();
