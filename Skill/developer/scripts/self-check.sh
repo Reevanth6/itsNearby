@@ -25,7 +25,9 @@
 #   - for the author to confirm, not a failure: a change to what a shop's page answers, while its recording that the
 #     clients' tests read didn't change (lessons.md, "The tests of a changed answer").
 #   - for the author to confirm, not a failure: a number of under six digits planted in a browser test, which chance can
-#     write into a moment or a file's name (lessons.md, "A planted value that must never appear").
+#     write into a moment or a file's name (lessons.md, "A planted value that must never appear");
+#   - for the author to confirm, not a failure: browser test files changed after the last passing run of the browser tests
+#     (lessons.md, "Every e2e spec a change touches").
 # The rules are in Skill/developer/references/coding-standards.md. Run it before asking for a review, so that a
 # review round isn't spent on these. It only reads.
 #
@@ -297,6 +299,15 @@ unmeasured_backend_files() {
   done
 }
 
+# Prints each file of the browser tests in the change that no passing run of theirs is newer than.
+unrun_browser_tests() {
+  local last_run=web/test-results/.last-run.json file
+  changed_files 'web/e2e/*.ts' 'web/e2e/*.mjs' | while IFS= read -r file; do
+    if [[ "$last_run" -nt "$file" ]] && grep -q '"status": "passed"' "$last_run"; then continue; fi
+    echo "$file"
+  done
+}
+
 # Prints "path:line" for each `await using` that is the first statement of a `try` block in a changed backend file.
 resources_opened_in_try() {
   changed_files 'backend/src/*.cs' | while IFS= read -r file; do
@@ -399,6 +410,12 @@ if [[ -n "$planted_numbers" ]]; then
   echo "$planted_numbers"
   echo "self-check: $(wc -l <<<"$planted_numbers" | tr -d ' ') short number(s) in the browser tests; one that must never" \
     "appear needs six digits or more, or a word (not counted as a failure)." >&2
+fi
+unrun_specs="$(unrun_browser_tests)"
+if [[ -n "$unrun_specs" ]]; then
+  echo "$unrun_specs"
+  echo "self-check: $(wc -l <<<"$unrun_specs" | tr -d ' ') browser test file(s) changed after the last passing run; build the" \
+    "web and run these, and the specs that use a changed helper (not counted as a failure)." >&2
 fi
 story_state="$(state_of_this_story)"
 if [[ -n "$story_state" ]]; then

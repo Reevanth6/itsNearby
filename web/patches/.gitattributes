@@ -1,0 +1,2 @@
+# pnpm lays these over the installed packages line by line: the same line ends on every computer.
+*.patch text eol=lf

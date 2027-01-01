@@ -95,6 +95,20 @@ environment** (security scan, 2026-12-26)
 - Follow-up for **devops**: Dependabot only watches the GitHub Actions. Let it watch our packages too, so that a fix
   arrives as a PR.
 
+**The React that Next.js brings carries a fix of React's own** (BUG-071, 2026-12-31)
+- Our pages don't run on `react-dom` of `web/package.json` but on the copy inside Next.js, for 15.5 a React of August 2025. It lost its place
+  in the server's page when a part of the page's data came late, and drew the page again (error #418). `web/patches/next@15.5.31.patch`
+  lays React's repair (facebook/react#35494) over that copy; `pnpm install` does it.
+- **Delete the patch once Next.js brings a React with that repair,** as 16.5.3 does: the folder `web/patches/` and the entry in
+  `pnpm.patchedDependencies`. `next-react.test.ts` tells: take the entry out, install and run it; when it passes, the patch can go.
+- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until someone has done so, a Dependabot PR too. When the test fails without
+  the patch, as it did for 15.5.31, make it again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines, and delete
+  the old one. From 15.5.29 to 15.5.31 the patch stayed the same, byte for byte.
+- What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
+- Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
+- To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
+  of 600 without the relay on a calm laptop.
+
 **Windows PowerShell 5.1 reads UTF-8 files as ANSI** (2026-12-04)
 - `Get-Content` and `Select-String` without `-Encoding UTF8` show `§` as `Â§` and garble Kannada. The file is fine;
   the display is wrong. Use `-Encoding UTF8` (and `-Encoding utf8` on `Set-Content`/`Out-File`), or Git Bash.
@@ -1075,6 +1089,13 @@ scan, 2026-12-26)
   of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
 
+**A page of a console names its tab with `usePageTitle`, never with `document.title`** (BUG-073, 2027-01-01)
+- Next's answer to a move comes in parts, and the layout's title is in one of the last: on a slow line it goes in over the title the page has
+  set. `useTabTitle` (`src/lib/use-page-title.ts`) names the tab again when another `<title>` element comes in, and the consoles' and the
+  error pages' `usePageTitle` both use it. It leaves the words inside the element alone: a browser's translation writes there.
+- `e2e/tab-title.spec.ts` holds a part of Next's answer back inside the page (`window.fetch`), since `page.route` can only give a whole answer.
+  The copy needs the answer's `url`, which Next reads.
+
 **The account menu is one component in three headers** (BUG-063, 2026-12-28)
 - `AccountMenu.tsx` is the menu. `AccountNav` puts it in the customer's header; `ConsoleAccount` in the consoles', with "Back to
   customer site" in it. An owner's header ends in `HeaderEnd` (`ProviderParts.tsx`); the staff's is in `StaffMenu`. A console page that
@@ -1388,7 +1409,7 @@ Remove a story's section once its items are done.
   an iPhone, and scan the paper: Safari has its own rules for paper sizes.
 - A business that is all places to stay prints "Scan for rooms and rent" (DEC-112).
 
-### ST-088 error reporting (DEC-080, ADR-18; the API and the web built, 2026-12-24)
+### ST-088 error reporting (DEC-080, DEC-118, ADR-18, ADR-19; the API and the web 2026-12-24, Android 2026-12-31)
 
 - **A new page of the web goes on `PAGES` (`web/src/lib/faults/pages.ts`) and `ClientErrorRules.Pages`**, or a test of the
   web fails: `pages.test.ts` compares its list with `web/src/app/**/page.tsx`, `contract.test.ts` with the API's. Until the
@@ -1414,8 +1435,25 @@ Remove a story's section once its items are done.
 - **Never import `report.ts` in a server page**: it brings the browser's session. `server.ts` is for the server.
 - **In a test, an error dispatched on `window` with no listener fails the whole run**, though every test in it passes. Break-checks
   need a clean run first, or everything looks caught.
-- Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps;
-  Android's service before its launch.
+- **Android (slice c) reports only in a build with `--dart-define=FAULT_REPORTS=on` and `APP_RELEASE=<full commit>`**, over https in
+  a release build; any other build is silent. Don't switch it on before the lawyer has answered (launch readiness C5).
+- **A new page of the app** gets `settings: const RouteSettings(name: AppScreens.…)`, with the name in `AppScreens`
+  (`core/faults/fault_words.dart`) and in `AndroidErrorRules.Screens`. **A new call** gets its template in `callTemplates`. Tests of the
+  app and of the API compare the lists.
+- **The app's lists on the API only grow**, and the API is deployed before the app that uses a new word: people keep an old
+  version for months.
+- **A release build's stack has no column, and now and then no line** (tried with `dart compile exe`, 2026-12-31). With
+  `--split-debug-info` or `--obfuscate` it has no places at all, so ST-087 must not add either without a way to read them again.
+- **Riverpod keeps a provider's error to itself**: only a `ProviderObserver` hears of it, not `FlutterError.onError`.
+- **To see a crash and a freeze told** (tried on Android 17, 2027-01-01): a debug build with both settings; `adb shell am crash <app>`;
+  for a freeze `adb shell run-as <app> kill -19 <pid>` and a tap, and Android closes it after some seconds. The next start tells each
+  once. `adb shell dumpsys activity exit-info <app>` shows what Android keeps.
+- **`FakeHttpAdapter` answers `/v1/search`, `/v1/discovery/home` and `/v1/geocode/approximate-area` from fields of their own**, never
+  through `respond`: a test that holds an answer back takes another path, or sets that field.
+- **Starting the reporting leaves a callback waiting for a frame.** In a test it runs at the next frame, which may be another
+  test's in the same file: draw one before you count calls.
+- Still open: with ST-084, `NEXT_PUBLIC_RELEASE` at build, `OTEL_EXPORTER_OTLP_*` for the web server, and source maps; with
+  ST-087, the app's two settings, native symbols and Play's alerts (design §9.5).
 
 ### ST-097 the PeekNear look (slices 1 to 5 merged, #203 to #207; slice 6 on `st-097-staff-pages`, 2026-12-24)
 
@@ -1511,6 +1549,8 @@ Remove a story's section once its items are done.
   and macOS. Safari takes `size-adjust` from version 17 and the `override`s from 27.3 (MDN's data, 2026-12-31); in
   Chromium the pages stay still without the `override`s too. Where a device has neither font, or its browser no
   `size-adjust`, the page moves as it did before BUG-075. Look at it on the first iPhone at hand.
+- **`e2e/first-visit.spec.ts` answers the visitor's area with none,** so it doesn't see the home and the results move as an area
+  becomes known (BUG-095, 2026-12-31). A test of that needs an area and an answer for "Nearby".
 - **`e2e/first-visit.spec.ts` holds back the scripts, then the font,** and adds up how far the page jumps. It knows the
   test machine's Arial or its twin only: look at Roboto in Chrome on the emulator. A Playwright screenshot waits for the
   fonts, so none can be taken while they are held.
@@ -2783,8 +2823,8 @@ Remove a story's section once its items are done.
   business left behind showed in other tests' public lists and duplicate checks.
 - **The `freshness` list filter is SQL now** (C-7): `OfferRows.ListAsync` states `OfferFreshness`'s "not FRESH" again,
   with each category's windows passed as arrays. Change both together; `OfferListTests` pins them at the window's end.
-- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. The story
-  that adds the admin profile editor (or any producer) builds it; until then category rules change only by migration,
+- **The category-rule pause (design §23.4.3, Q18) is not built**: `TaxonomyChanged` has no producer yet. ST-081's
+  taxonomy edit builds it with the screen (DEC-116); until then category rules change only by migration,
   and such a migration must say what happens to the PUBLISHED offers it makes refusable (design §23.8).
 - **Slice 3 carries search-relevance's Q6 conditions** (design §23.7): BRANCH documents keep the business's own
   categories (they do: `BranchPlaces` reads the business's `category_ids`), and three corpus queries (an
@@ -3205,8 +3245,8 @@ Remove a story's section once its items are done.
     (`_siteLanguages` in `share_text.dart`) copies the web's routed locales by hand: update it when the web adds
     one (architect follow-up, 26d3cd4).
   - A failed share (no share target) is reported by the error's type only. Unfixed review finding (architect NIT,
-    26d3cd4, optional): the report could also name a `PlatformException`'s code (not personal data); left as is,
-    as ST-088's crash reporter will settle what reports carry.
+    26d3cd4, optional): the report could also name a `PlatformException`'s code; settled by ST-088: it can't, since a
+    plugin writes that text.
   - Tests set the origin with `testContainer(overrides: [shareOriginProvider.overrideWithValue(...)])` and mock
     `dev.fluttercommunity.plus/share`.
 
@@ -3979,7 +4019,7 @@ Remove a story's section once its items are done.
   - Kannada suffixes: "ವೈರ್" against "ವೈರ್‌ಗಳು", "ನೀರಿನ ಟ್ಯಾಂಕ್" against "ನೀರಿನ ಟ್ಯಾಂಕ್‌ಗಳು" (it finds only tank
     cleaning), "ಹಣ್ಣಿನ ಅಂಗಡಿ" against "ಹಣ್ಣು";
   - ranking: for "grocery store" and "ದಿನಸಿ ಅಂಗಡಿ" from Hesaraghatta, offers 20 km away rank above the village store
-    0.4 km away (EXACT_OFFER is the first tier even for a category query); "electrical shop" finds only shops whose
+    0.4 km away (every offer came first then; DEC-110 and DEC-117 changed that); "electrical shop" finds only shops whose
     description says "electrical shop", since "electricals" in a name doesn't match "electrical" and "shop" is
     required.
 - **The vocabulary round (migration 0030, 2026-12-12): 89.5 % → 98.2 %, nDCG@10 0.703 → 0.784** (corpus 2552b1153e21,
@@ -4438,13 +4478,23 @@ Remove a story's section once its items are done.
 - `inStockOnly` keeps exactly the offers whose card says `availabilityConfirmed`: MANAGED, IN_STOCK or LOW_STOCK,
   and confirmed within the shortest stock window of their categories (the default window when the offer has no
   category). An UNMANAGED offer never passes (01 §4, 01 §3.8).
-- The 1,000-candidate cut orders the way the relevance sort ranks: offers first (they can reach EXACT_OFFER), then
-  the match score, then distance with a service area covering the origin counting as 0 km. The DISTANCE and
+- The 1,000-candidate cut orders the way the relevance sort ranks: by place (DEC-117, `ResultPlaces`), then
+  the match score, then distance with a service area covering the origin counting as 0 km. The place is written twice,
+  in C# (`ResultPlaces.PlaceOf`) and in SQL (`SearchSql.Place`): change both, and
+  `The_cut_and_the_ranking_give_every_document_the_same_place` compares them. A change of what a place means also needs a
+  new cursor version (`SearchTokens`), or a page two asked for across the release repeats or skips results. The DISTANCE and
   PRICE_LOW sorts use the same cut, so in a dense area with more than 1,000 matches the nearest or cheapest can be
   cut before ranking (ST-034 makes the cut follow the sort). A HYBRID branch whose coverage includes the origin takes
   the larger of its storefront geo and its coverage geo. Both depart from the 07 text (§3.3, §4.5, SR-2 step 3);
   they are architect calls from the ST-032 review that search-relevance confirms on the corpus (ST-034) before
   ST-086 rewords 07.
+- **A sub-query in a `CROSS JOIN LATERAL (SELECT (SELECT …) AS words)` is copied to every mention of `words`,** and each copy
+  is planned. In `SearchSql.Relevance` that was 12 copies of the keywords' sub-query a read (`EXPLAIN` numbers them as
+  InitPlans); `OFFSET 0` keeps the lateral whole, so it is worked out once (ST-060 design §23.18, 2026-12-31). The cost is
+  in the planning, so it shows on searches that find little (`search-models`), not on the broad ones.
+- To compare versions of one statement on a laptop whose speed changes, give `pgbench` a file for each (`-f a.sql -f b.sql`,
+  one client): it picks one at random for each transaction, so all see the same laptop. One version after another gave
+  22 ms and 66 ms for the same statement (ST-060, 2026-12-31).
 - For a keyword query or a category browse, a search does both things 07 SR-2 rejects. Past 10 km it is "one 50 km
   query with ring bucketing": the probe matches everything within 50 km once and counts the rings from that set, so
   SR-2's "each ring count stops after 10 rows" holds only for a query of only a place. Measured on 40,000 documents, the
@@ -4720,16 +4770,6 @@ Remove a story's section once its items are done.
     start replays it. That fails safe (the user signs in again), but list it.
   - A sign-out the Keystore refuses leaves the refresh token on the phone. The API revoked it first when reachable;
     with both the API and the Keystore failing, the session stays live until the user tries again.
-- Crash reporting is ST-088 (owner approved 2026-12-07); until it ships `reportError` reaches only the device log
-  (logcat) and nobody sees it. Choosing a reporter (for example self-hosted Sentry or Firebase Crashlytics) needs
-  an ADR and a security-privacy review (device data to a third party, DPDP). When it ships: report a route
-  template, not the concrete path (it holds the challenge id), also in `reportError`'s fallback print to logcat
-  when the reporter fails; decide where a reporter's asynchronous failures go (they reach
-  `PlatformDispatcher.onError`, not the caller); and security-privacy to check that flutter_secure_storage's
-  `PlatformException` message and details never carry stored values. Also decide whether location answers go into
-  a report with their source: `location_api.dart`'s `FormatException`s carry the whole odd answer (the locality of
-  the user's fix, or of their IP), while `session.dart` reports without the source; apply one rule to both
-  (architect, 9bc17db review, 2026-12-07).
 - security-privacy may want the route template sooner: `_read`'s report context is the full request path, with the
   challenge id, and the fallback print sends it to logcat if a reporter ever fails.
 - Review nit not taken (optional, 2026-12-06): two tests in `sign_in_flow_test.dart` write out the same tear-down

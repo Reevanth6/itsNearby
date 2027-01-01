@@ -151,8 +151,9 @@ public static partial class LogRedactor
     }
 
     /// <summary>
-    /// Every phone masked in the text around the ids. An id is mostly digits and hyphens, so about 1 in 30 held ten
-    /// that read as a mobile number (BUG-077). Each piece is masked by itself: a phone beside an id still goes.
+    /// Every phone masked in the text around the ids and git commits. An id is mostly digits and hyphens, so about 1 in
+    /// 30 held ten that read as a mobile number (BUG-077), as 1 commit in 23 did (ST-088 M-14). Each piece is masked by
+    /// itself: a phone beside an id still goes.
     /// </summary>
     private static string MaskPhones(string text)
     {
@@ -202,8 +203,10 @@ public static partial class LogRedactor
     [GeneratedRegex(@"(?<!\d)(?:[+＋]\s?)?(?:\d[\s-]?){0,4}\d(?:[\s-]?\d){9}(?!\d)")]
     private static partial Regex PhoneRegex();
 
-    // An id in its whole shape (8-4-4-4-12) and nothing longer: a run of digits that only looks like one is masked.
-    [GeneratedRegex("(?<![0-9A-Za-z])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Za-z])")]
+    // An id in its whole shape (8-4-4-4-12), or a commit (40, with a letter), and nothing longer: a run of digits that
+    // only looks like one is masked.
+    [GeneratedRegex("(?<![0-9A-Za-z])(?:[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+                    + "|(?=[0-9]{0,39}[a-f])[0-9a-f]{40})(?![0-9A-Za-z])")]
     private static partial Regex IdRegex();
 
     [GeneratedRegex(@"[^\s@＠<>""',;:()\[\]]+[@＠](?<domain>[^\s@＠<>""',;:()\[\]]+\.[^\s@＠<>""',;:()\[\]]{2,})")]

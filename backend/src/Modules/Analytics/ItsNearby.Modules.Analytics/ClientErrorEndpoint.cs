@@ -12,7 +12,8 @@ using Microsoft.Extensions.Logging;
 namespace ItsNearby.Modules.Analytics;
 
 /// <summary>
-/// <c>POST /v1/events/client-error</c> (ST-088, DEC-080; CS-17, NFR-09): a fault in the web, from anyone's browser,
+/// <c>POST /v1/events/client-error</c> (ST-088, DEC-080, DEC-118; CS-17, NFR-09): a fault in the web, from anyone's
+/// browser, or in the Android app when it says <c>platform: "android"</c> (<see cref="AndroidErrorRequest"/>),
 /// counted for the alert and written as one log line for whoever fixes it. Nothing is stored, and the line doesn't say
 /// who it was, though the correlation id of a failed call leads to our own lines about that call, which hold a
 /// signed-in user's id hashed. The address is used for the limit and the user agent for its family and version;
@@ -26,7 +27,7 @@ public static class ClientErrorEndpoint
 
     private static readonly JsonSerializerOptions ReadJson = new(JsonSerializerDefaults.Web);
 
-    private static readonly JsonSerializerOptions LogJson = new(JsonSerializerDefaults.Web)
+    internal static readonly JsonSerializerOptions LogJson = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
@@ -53,12 +54,34 @@ public static class ClientErrorEndpoint
         if (await ReadAsync(context.Request, context.RequestAborted) is not { } body)
             return Refuse(context, ErrorCodes.PayloadTooLarge, "The report is too large.",
                 StatusCodes.Status413PayloadTooLarge);
-        if (Parse(body) is not { } report) return Invalid(context, services, "body");
-        if (ClientErrorRules.ProblemOf(report) is { } field) return Invalid(context, services, field);
+        if (Parse<ClientErrorSender>(body, ReadJson) is not { } sender) return InvalidWeb(context, services, "body");
+        return sender.Platform switch
+        {
+            null => RecordWeb(context, services, address, body),
+            AndroidErrorRules.Platform => RecordAndroid(context, services, address, body),
+            _ => InvalidWeb(context, services, "platform")
+        };
+    }
+
+    private static IResult RecordWeb(HttpContext context, ClientErrorServices services, string address, byte[] body)
+    {
+        if (Parse<ClientErrorRequest>(body, ReadJson) is not { } report) return InvalidWeb(context, services, "body");
+        if (ClientErrorRules.ProblemOf(report) is { } field) return InvalidWeb(context, services, field);
 
         var page = ClientErrorRules.PageOf(report.Route);
         services.Metrics.Record(report.Kind!, ClientErrorRules.SurfaceOf(page));
-        if (services.Quota.TryTake(FaultOf(address, report, page))) Log(context, services, report, page);
+        if (services.Quotas.Web.TryTake(FaultOf(address, report, page))) Log(context, services, report, page);
+        return Results.Accepted();
+    }
+
+    private static IResult RecordAndroid(HttpContext context, ClientErrorServices services, string address,
+        byte[] body)
+    {
+        // Never null: "null" as a whole body has no platform, so it didn't come here.
+        if (Parse<AndroidErrorRequest>(body, AndroidErrorReports.ReadJson) is not { } report)
+            return InvalidAndroid(context, services, "body");
+        if (AndroidErrorRules.ProblemOf(report) is { } field) return InvalidAndroid(context, services, field);
+        AndroidErrorReports.Record(address, services, report);
         return Results.Accepted();
     }
 
@@ -71,11 +94,11 @@ public static class ClientErrorEndpoint
         return length > MaximumBodyBytes ? null : buffer[..length];
     }
 
-    private static ClientErrorRequest? Parse(byte[] body)
+    private static T? Parse<T>(byte[] body, JsonSerializerOptions options) where T : class
     {
         try
         {
-            return JsonSerializer.Deserialize<ClientErrorRequest>(body, ReadJson);
+            return JsonSerializer.Deserialize<T>(body, options);
         }
         catch (JsonException)
         {
@@ -110,21 +133,28 @@ public static class ClientErrorEndpoint
             report.Kind, report.Name, page, failedCall, details);
     }
 
-    /// <summary>
-    /// A step's page or call, if we have such a one. A call's ids arrive as <c>{id}</c>, whatever we call them.
-    /// </summary>
-    private static string KnownPlaceOf(ClientErrorStep step, KnownCalls calls)
+    private static string KnownPlaceOf(ClientErrorStep step, KnownCalls calls) =>
+        step.Kind == "page" ? ClientErrorRules.PageOf(step.What) : calls.KnownOrUnknown(step.What!);
+
+    /// <summary>Counted too: it may be an app that says a word this API doesn't know yet (design §9.4).</summary>
+    private static IResult InvalidAndroid(HttpContext context, ClientErrorServices services, string field)
     {
-        if (step.Kind == "page") return ClientErrorRules.PageOf(step.What);
-        return calls.Contains(step.What!) ? step.What! : ClientErrorRules.Unknown;
+        services.Metrics.Record(ClientErrorMetrics.Refused, AndroidErrorRules.Platform);
+        return Invalid(context, services, services.Quotas.Android, ("app", field));
     }
 
-    private static IResult Invalid(HttpContext context, ClientErrorServices services, string field)
+    private static IResult InvalidWeb(HttpContext context, ClientErrorServices services, string field) =>
+        Invalid(context, services, services.Quotas.Web, ("web", field));
+
+    private static IResult Invalid(HttpContext context, ClientErrorServices services, ClientErrorLogQuota quota,
+        (string Sender, string Field) refused)
     {
         // The field's name only: what it held is the sender's text.
-        if (services.Quota.TryTakeRefusal(field))
-            services.Logger.LogInformation("A web fault report was refused for its {Field}", field);
-        return Refuse(context, ErrorCodes.ValidationFailed, $"{field} isn't valid.", StatusCodes.Status400BadRequest);
+        if (quota.TryTakeRefusal(refused.Field))
+            services.Logger.LogInformation("Fault report from the {Sender} refused for its {Field}", refused.Sender,
+                refused.Field);
+        return Refuse(context, ErrorCodes.ValidationFailed, $"{refused.Field} isn't valid.",
+            StatusCodes.Status400BadRequest);
     }
 
     private static IResult Refuse(HttpContext context, string code, string message, int status) =>
@@ -138,12 +168,16 @@ public sealed partial class KnownCalls(EndpointDataSource endpoints)
         .Select(endpoint => "/" + ParameterPattern().Replace(endpoint.RoutePattern.RawText!, "{id}").Trim('/'))
         .ToHashSet(StringComparer.Ordinal));
 
-    public bool Contains(string call) => _calls.Value.Contains(call);
+    /// <summary>The call, if we have such a one. Its ids arrive as <c>{id}</c>, whatever we call them.</summary>
+    public string KnownOrUnknown(string call) => _calls.Value.Contains(call) ? call : ClientErrorRules.Unknown;
 
     [GeneratedRegex(@"\{[^}]*\}")]
     private static partial Regex ParameterPattern();
 }
 
+/// <summary>Read first, to know whose rules apply. The web's reports have no <c>platform</c>.</summary>
+internal sealed record ClientErrorSender(string? Platform);
+
 /// <summary>What the endpoint works with (CS-13: one parameter for them).</summary>
-internal sealed record ClientErrorServices(ClientErrorLimiter Limiter, ClientErrorLogQuota Quota,
+internal sealed record ClientErrorServices(ClientErrorLimiter Limiter, ClientErrorLogQuotas Quotas,
     ClientErrorMetrics Metrics, KnownCalls Calls, ILogger<ClientErrorRequest> Logger);

@@ -42,6 +42,7 @@ test("AC-17: a search card opens the offer, and Back returns to the same place",
 }) => {
   const card = (_: unknown, index: number) => ({
     resultKind: "EXACT_OFFER",
+    group: "NAMED",
     source: "FIRST_PARTY",
     offerId: idOf(index + 1),
     offerSlug: `tap-${index + 1}`,

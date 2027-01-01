@@ -49,3 +49,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A design review runs the commonest inputs through each limit it asks for.** Check: for "at most once", "the first that applies" and the
   like, the review names three everyday inputs and what each would get. *(BUG-009's design, 2026-12-29: the review asked for one change of
   words; "best electrical shop near me" needs two, seen only while building)*
+- **A design that changes the order of an answer names how each client draws that answer.** Check: open the web's and the app's list code,
+  and draw what a user sees for one example, headings included. *(ST-060 §23.18, 2026-12-31: the design moved offers below businesses; the
+  web groups the cards by kind, and would have put them back on top)*

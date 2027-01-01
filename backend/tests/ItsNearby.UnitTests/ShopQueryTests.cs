@@ -100,7 +100,7 @@ public sealed class ShopQueryTests
         var farOffer = Offer(distanceKm: 4.9);
         var nearShop = Branch(distanceKm: 0.4, matchScore: 0.5);
 
-        var ranked = ranker.Rank([farOffer, nearShop], Context() with { ListsShops = true });
+        var ranked = ranker.Rank([farOffer, nearShop], Context() with { Places = ShopPlaces });
 
         Assert.Equal([(nearShop.Id, ResultKind.Provider), (farOffer.Id, ResultKind.ExactOffer)],
             ranked.Select(result => (result.Candidate.Id, result.Kind)));
@@ -116,7 +116,7 @@ public sealed class ShopQueryTests
         var farShop = Branch(distanceKm: 4.9, matchScore: 0.5);
         var offer = Offer();
 
-        var ranked = ranker.Rank([visiting, offer, farShop], Context() with { ListsShops = true });
+        var ranked = ranker.Rank([visiting, offer, farShop], Context() with { Places = ShopPlaces });
 
         Assert.Equal([farShop.Id, visiting.Id, offer.Id], ranked.Select(result => result.Candidate.Id));
         Assert.Equal([ResultKind.Provider, ResultKind.Provider, ResultKind.ExactOffer],
@@ -141,7 +141,7 @@ public sealed class ShopQueryTests
         var elsewhere = Offer();
 
         var ranked = ranker.Rank([Offer(shop), Offer(shop), Branch(shop), elsewhere],
-            Context() with { ListsShops = true });
+            Context() with { Places = ShopPlaces });
 
         Assert.Equal([shop, elsewhere.Id], ranked.Select(result => result.Candidate.Id));
     }

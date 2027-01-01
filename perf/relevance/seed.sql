@@ -92,21 +92,39 @@ WITH facts AS (
     document.body ->> 'model' AS model,
     document.body ->> 'identityKey' AS identity_key,
     document.body ->> 'description' AS description,
+    document.body ->> 'descriptionKn' AS description_kn,
+    -- As OfferDocumentSource reads them (07 SD-5): the values in key order, without a rental's terms and, of a stay,
+    -- only its sharing and who can stay.
+    (SELECT string_agg(attribute.value, ' ' ORDER BY attribute.key)
+      FROM jsonb_each_text(document.body -> 'attributes') AS attribute
+      WHERE NOT starts_with(attribute.key, 'rental_')
+        AND (NOT starts_with(attribute.key, 'stay_') OR attribute.key IN ('stay_for', 'stay_sharing'))
+    ) AS attributes_text,
     (document.body ->> 'priceAmount')::numeric(12, 2) AS price_amount,
     document.body ->> 'priceType' AS price_type,
     document.body ->> 'stockStatus' AS stock_status,
+    -- As the catalog's OfferRules: a product has a stock (every PRODUCT category but
+    -- pharmacies tracks one, 0015), a service has details.
+    first_category.kind = 'PRODUCT' AS has_stock,
+    first_category.kind = 'SERVICE' AS has_service_details,
     now() - interval '1 day' * coalesce((document.body ->> 'confirmedDaysAgo')::float8, 2) AS confirmed_at,
-    coalesce((document.body ->> 'isVerified')::boolean, false) AS is_verified_provider,
+    -- An offer carries its business's badge and management (OfferDocumentSource).
+    coalesce((coalesce(branch.body, document.body) ->> 'isVerified')::boolean, false) AS is_verified_provider,
+    -- Ahead of the writers: no review is indexed yet, so only the seed has ratings, for the rating filter's query.
     (document.body ->> 'rating')::numeric(3, 2) AS rating_avg,
     coalesce((document.body ->> 'reviewCount')::int, 0) AS review_count,
-    coalesce(document.body ->> 'managementStatus', 'MANAGED') AS management_status,
-    coalesce((document.body ->> 'qualityScore')::real, 0.5) AS quality_score
+    coalesce(coalesce(branch.body, document.body) ->> 'managementStatus', 'MANAGED') AS management_status
   FROM relevance_document document
   LEFT JOIN relevance_document branch
     ON document.body ->> 'kind' = 'OFFER' AND branch.key = document.body ->> 'branchKey'
+  -- LEFT, so that a document without a category fails on category_ids instead of leaving the corpus unseen.
+  LEFT JOIN taxonomy.categories first_category ON first_category.slug = document.body -> 'categories' ->> 0
 ),
 placed AS (
   SELECT facts.*,
+    CASE WHEN doc_kind = 'OFFER'
+      THEN coalesce(price_type, CASE WHEN price_amount IS NULL THEN 'QUOTE' ELSE 'FIXED' END)
+    END AS offer_price_type,
     CASE WHEN location_type <> 'SERVICE_AREA_ONLY' THEN point::geography END AS public_point,
     CASE WHEN location_type <> 'STOREFRONT'
       THEN ST_Multi(ST_Buffer(point::geography, coverage_km * 1000)::geometry)::geography
@@ -123,12 +141,15 @@ searchable AS (
       SELECT string_agg(term.term, ' ' ORDER BY term.category_id, term.term)
       FROM taxonomy.v_public_category_terms term
       WHERE term.category_id = ANY(placed.category_ids))), '') AS category_text,
-    -- concat_ws, as the writer's: a document with no description gets empty detail text, not a NULL tsv.
-    search.normalize_search_text(concat_ws(' ', description)) AS detail_text,
+    -- concat_ws, as the writer's: a document with none of the three gets empty detail text, not a NULL tsv.
+    search.normalize_search_text(concat_ws(' ', description, description_kn, attributes_text)) AS detail_text,
     -- As the writer's: the public point's cell, or the coverage centre's for a service-area-only document.
     ST_GeoHash(coalesce(public_point::geometry, ST_Centroid(coverage::geometry)), 7) AS geohash7
   FROM placed
 )
+-- Prices, confirmations and completeness as the two document sources write them (RelevanceSeedTests): a business
+-- confirms nothing, and a quality score is the share of what may be left out that is filled in (ListingCompleteness).
+-- A managed business is taken to have set its hours and its exact place, and an unmanaged one neither.
 INSERT INTO search.search_documents (
   id, doc_kind, branch_id, business_id, category_ids, region_code, location_type, public_point, coverage,
   coverage_area_km2, geohash6, geohash7, title, title_kn, brand, model, identity_key, tsv, trigram_text,
@@ -142,15 +163,19 @@ SELECT id, doc_kind, branch_id, branch_id, category_ids, 'BLR', location_type, p
     || setweight(to_tsvector('public.itsnearby_simple', category_text), 'B')
     || setweight(to_tsvector('public.itsnearby_simple', detail_text), 'C'),
   title_text, translit_text,
-  CASE WHEN doc_kind = 'OFFER'
-    THEN coalesce(price_type, CASE WHEN price_amount IS NULL THEN 'QUOTE' ELSE 'FIXED' END) END,
+  offer_price_type,
   CASE WHEN doc_kind = 'OFFER' THEN price_amount END,
   CASE WHEN doc_kind = 'OFFER' THEN confirmed_at END,
-  CASE WHEN doc_kind = 'OFFER' THEN coalesce(stock_status, 'IN_STOCK') END,
-  CASE WHEN doc_kind = 'OFFER' THEN confirmed_at END,
-  CASE WHEN doc_kind = 'BRANCH' THEN confirmed_at END,
+  CASE WHEN doc_kind = 'OFFER' AND has_stock THEN coalesce(stock_status, 'IN_STOCK') END,
+  CASE WHEN doc_kind = 'OFFER' AND has_stock THEN confirmed_at END,
+  CASE WHEN doc_kind = 'OFFER' AND has_service_details THEN confirmed_at END,
   NULL,
-  is_verified_provider, rating_avg, review_count, management_status, 'ACTIVE', quality_score, true, 1
+  is_verified_provider, rating_avg, review_count, management_status, 'ACTIVE',
+  CASE WHEN doc_kind = 'OFFER'
+    THEN num_nonnulls(coalesce(description, description_kn), coalesce(brand, model, attributes_text),
+      nullif(offer_price_type, 'QUOTE'))
+    ELSE num_nonnulls(description) + CASE WHEN management_status = 'MANAGED' THEN 2 ELSE 0 END
+  END / 3.0, true, 1
 FROM searchable;
 
 COMMIT;

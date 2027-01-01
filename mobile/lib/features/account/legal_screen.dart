@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_client.dart';
 import '../../core/browser.dart';
+import '../../core/faults/fault_words.dart';
 import '../../core/legal.dart';
 import '../../l10n/generated/app_localizations.dart';
 
@@ -15,8 +16,10 @@ class LegalScreen extends ConsumerWidget {
   const LegalScreen({super.key});
 
   @pragma('vm:entry-point')
-  static Route<void> route(BuildContext context, Object? arguments) =>
-      MaterialPageRoute(builder: (_) => const LegalScreen());
+  static Route<void> route(BuildContext context, Object? arguments) => MaterialPageRoute(
+    settings: const RouteSettings(name: AppScreens.legal),
+    builder: (_) => const LegalScreen(),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

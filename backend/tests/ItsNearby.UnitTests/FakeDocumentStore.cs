@@ -4,9 +4,9 @@ namespace ItsNearby.UnitTests;
 
 /// <summary>
 /// Search documents in memory, read as the Postgres store reads them (07 SR-2): a ring holds the documents within its
-/// radius and those whose service area covers the origin, its candidates are cut with offers first, then the best
-/// match, then the nearest, and its counts of relevant documents are capped. When shops are asked for they come first,
-/// and only they count (DEC-110). Keeps which rings were read and counted.
+/// radius and those whose service area covers the origin, its candidates are cut by place (DEC-117), then the best
+/// match, then the nearest, and its counts of relevant documents are capped. When shops are asked for only they count
+/// (DEC-110). Keeps which rings were read and counted.
 /// </summary>
 internal sealed class FakeDocumentStore : ISearchDocumentStore
 {
@@ -93,9 +93,7 @@ internal sealed class FakeDocumentStore : ISearchDocumentStore
         {
             store.ReadRadiiKm.Add(radiusKm);
             if (store.HoldRead is { } hold) await hold(radiusKm, ct);
-            return Within(documents, radiusKm)
-                .OrderByDescending(document => document.DocKind == DocKinds.Offer != plan.ListsShops)
-                .ThenByDescending(document => plan.ListsShops && document.DistanceKm is not null)
+            return Within(documents, radiusKm).OrderBy(ResultPlaces.Of(plan).PlaceOf)
                 .ThenByDescending(document => document.MatchScore).ThenBy(document => document.DistanceKm ?? 0)
                 .Take(store.Options.RankCandidateLimit).ToList();
         }

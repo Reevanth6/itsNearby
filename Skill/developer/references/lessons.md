@@ -1226,7 +1226,9 @@ developer got wrong, and the check that would have caught it.
 - **Every e2e spec a change touches runs on a fresh build before the commit.** Check: `pnpm build`, then
   `npx playwright test <each changed spec> --trace off`; a role query doesn't see a control inside a closed
   `<details>`, so open it as a person would. *(ST-053 e2, 2026-12-22: the S-77 assertion changed for BUG-020 was
-  written without a run and failed on the Publish button inside the row's "More")*
+  written without a run and failed on the Publish button inside the row's "More"; ST-060, architect hook, 2026-12-31: a script put the
+  card's new field into the scripted answers of nine files, and into what one test expects the page to send)* Enforced by:
+  `unrun_browser_tests` in `self-check.sh`, which names each browser test changed after the last passing run.
 - **A scripted edit that cuts text between markers is checked by its test count.** Check: before and after a
   script rewrites a test file, compare the number of `it(` lines (`grep -c`); a drop that wasn't meant fails the
   edit. *(ST-053 e2, 2026-12-22: a cut that ran to the first `});` after a marker removed the "gone category"
@@ -1599,7 +1601,8 @@ developer got wrong, and the check that would have caught it.
   to pass. *(the search card test failed on 25 December 2026, and its first fix held for that day only)*
 - **A commit waits for its checks to pass, not only to end.** Check: the commit is joined to the checks by `&&` under
   `set -eo pipefail`, never by `;`, and no `| tail` hides an exit code, also for a change of comments only. *(ST-098,
-  54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25)*
+  54d0d3d1: pushed after 16 failed browser tests; ST-110, a2136494: pushed with a comment that broke the build, 2026-12-25;
+  ST-060, 05fccb4b: `self-check | tail; git commit` hid a line that was too long, 2026-12-31)* Enforced by: `Skill/developer/scripts/checked-commit.sh`, which commits only after the self-check passes.
 - **The last backend run before a commit is the coverage gate.** Check: `backend/scripts/coverage.ps1` ended with 100 % of
   lines and branches; `dotnet test` alone measures none. *(CI on ST-111, 79df1d5f: 4,411 tests passed and four branches had
   no test, 2026-12-25)*
@@ -2139,3 +2142,31 @@ developer got wrong, and the check that would have caught it.
 - **A figure in a comment is measured, also the one that says why a check is there.** Check: next to each number stands what gave it; an
   estimate is run once before it is written. *(BUG-092, 2026-12-31: the reason for the header's height check was worked out as 0.06;
   measured it is 0.054 in the test and 0.189 on the Android emulator)*
+- **What brings a fault that comes now and then is named only after enough tries without it.** Check: where one try in N fails, make at least
+  3 N on the other side, on the same pages and at the same speed; until then the report says "seen with", not "for". *(BUG-071, 2026-12-31:
+  "1 of 90 with an area, 0 of 196 without" put it down to the area; it was 15 of 600 either way, and a fault of React's)*
+- **A copy of a package that a framework brings along is the one to read and to test.** Check: before a fault in a library is looked up or a
+  test is written, print the file and the version that the built page loads. *(BUG-071, 2026-12-31: `package.json` says React 19.3.1, which has
+  the repair; the pages run on the 19.2 of August 2025 inside Next.js)*
+- **What a search statement mentions more than once is worked out once.** Check: after a change to `SearchSql`, count the InitPlans in the
+  `EXPLAIN` of the statement before and after; a number that grew is a sub-query copied to a new mention. *(ST-060, 2026-12-31: the order of
+  results mentioned the words five more times; model searches got 11 % slower on 5 lakh documents, found by the speed comparison before the merge)*
+- **A speed run's profile and size are written in its command, and read in its first output line.** Check: `--profile`, the documents and the
+  shape stand in the script; the line "== control-before: … dataset" says them before the run is left alone. *(ST-060, 2026-12-31: a script
+  without them measured 40,000 documents where 5 lakh were meant)*
+- **A list handed to a framework has the framework's type, not the narrower one of what is in it.** Check: a test starts the app with the
+  switch on, not only the parts by themselves. *(ST-088, 2026-12-31: a `List<FaultPageObserver>` given as `navigatorObservers` broke the
+  first screen, only in a build with reports on; the parts' own tests passed)*
+- **After stopping a background run, look for its processes before you start another.** Check: on Windows, list the processes whose command
+  line has your worktree, end those by their number, and give the new run a log file of its own. *(ST-088, 2026-12-31: a stopped
+  `flutter test` went on under its shell, and two runs shared one build cache, one coverage file and one log)*
+- **A value that is logged to be searched for comes through the redaction whole.** Check: 20,000 random values of its shape go through
+  `LogRedactor.Redact` in a test and come out unchanged. *(BUG-077 for ids; ST-088 M-14, 2026-12-31: 1 commit in 23 was taken for a phone)*
+- **What ties a call to an account is put on it with the token, not when Dio gets to it.** Check: a test signs out between the two, with
+  an interceptor of its own in front. *(ST-088 M-15, 2026-12-31: the test waited for the queue first, which hid the gap)*
+- **What Kotlin answers on a channel is a number, a text, a list, a map or null, never `Unit`.** Check: `fault_contract_test.dart` reads
+  every `result.success` in the Android code; and a check by hand has two of a thing, not one, and reads the phone's log.
+  *(ST-088, architect, 2027-01-01: the first crash was told, then the app heard of a failure and stopped, with no test or check to see it)*
+- **A suspected order of arrival is forced, not waited for.** Check: hold back the part that should come late, inside the test's own page; when
+  the fault then comes every time, the cause is found and the test stays. *(BUG-073, 2027-01-01: none of 27 tries showed it, 6 of them in a
+  slowed browser; with Next's title held back it was 10 of 10)*

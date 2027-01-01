@@ -65,6 +65,29 @@ public sealed class LogRedactorTests
         Assert.Equal(0, broken);
     }
 
+    [Fact]
+    public void No_commit_is_taken_for_a_phone_number()
+    {
+        // ST-088 M-14: 1 in 23 was, so a fault's release led nowhere. The same commits at every run.
+        var random = new Random(88);
+        var bytes = new byte[20];
+        var broken = 0;
+        for (var i = 0; i < 20_000; i++)
+        {
+            random.NextBytes(bytes);
+            var text = $$"""{"release":"{{Convert.ToHexStringLower(bytes)}}","androidVersion":34}""";
+            if (LogRedactor.Redact(text) != text) broken++;
+        }
+        Assert.Equal(0, broken);
+    }
+
+    [Theory]
+    [InlineData("9845012345 9845012345 9845012345 9845012345")] // spaced
+    [InlineData("a92e8187248590834cf38a92e8187248590834cf38a92")] // longer than a commit
+    [InlineData("a92e8187248590834c")] // shorter
+    public void Only_a_whole_commit_is_left_as_it_is(string text) =>
+        Assert.Contains(LogRedactor.MaskedPhonePrefix, LogRedactor.Redact(text));
+
     [Theory]
     [InlineData("01a2c117-5875-7440-8e24-67a083434d4e 9845012345",
         "01a2c117-5875-7440-8e24-67a083434d4e +91XXXXXX2345")]

@@ -1,14 +1,9 @@
-using System.Collections.Concurrent;
-using System.Diagnostics.Metrics;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ItsNearby.Modules.Analytics;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using static ItsNearby.ApiTests.ClientErrorHost;
 
 namespace ItsNearby.ApiTests;
 
@@ -19,14 +14,10 @@ namespace ItsNearby.ApiTests;
 /// </summary>
 public sealed class ClientErrorTests
 {
-    private const string Path = "/v1/events/client-error";
-    private const string Release = "0123456789abcdef0123456789abcdef01234567";
-    private const string Phone = "Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile Safari/537.36";
-
     [Fact]
     public async Task A_guests_report_is_one_line_with_what_helps_and_nothing_else()
     {
-        await using var host = new Host();
+        await using var host = new ClientErrorHost();
         var branch = Guid.NewGuid();
         var correlationId = Guid.NewGuid().ToString();
 
@@ -75,7 +66,7 @@ public sealed class ClientErrorTests
     [Fact]
     public async Task A_page_this_api_doesn_t_know_yet_is_still_heard()
     {
-        await using var host = new Host();
+        await using var host = new ClientErrorHost();
 
         Assert.Equal(HttpStatusCode.Accepted, (await host.SendAsync(Fault(route: "/[locale]/new-page"))).StatusCode);
 
@@ -90,20 +81,20 @@ public sealed class ClientErrorTests
     [InlineData("{\"kind\":\"script\",\"name\":\"Ramesh 98450\",\"release\":\"local\"}", "name")]
     public async Task A_report_that_breaks_a_rule_is_refused_and_only_the_field_is_logged(string body, string field)
     {
-        await using var host = new Host();
+        await using var host = new ClientErrorHost();
 
         var refused = await host.SendAsync(new StringContent(body, Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.DoesNotContain("98450", await refused.Content.ReadAsStringAsync());
-        Assert.Equal([$"A web fault report was refused for its {field}"], host.Lines(LogLevel.Information));
+        Assert.Equal([$"Fault report from the web refused for its {field}"], host.Lines(LogLevel.Information));
         Assert.Empty(host.Lines(LogLevel.Warning));
     }
 
     [Fact]
     public async Task Refusals_are_written_a_few_times_not_once_each()
     {
-        await using var host = new Host(new() { ["Analytics:ClientErrors:LinesPerErrorPerHour"] = "2" });
+        await using var host = new ClientErrorHost(new() { ["Analytics:ClientErrors:LinesPerErrorPerHour"] = "2" });
 
         for (var report = 0; report < 5; report++) await host.SendAsync(new { kind = "nonsense" });
 
@@ -115,7 +106,7 @@ public sealed class ClientErrorTests
     [InlineData(false)] // no Content-Length to believe
     public async Task A_report_over_8_kb_is_refused_unread(bool saysItsLength)
     {
-        await using var host = new Host();
+        await using var host = new ClientErrorHost();
         var kind = new string('x', ClientErrorEndpoint.MaximumBodyBytes);
         var bytes = Encoding.UTF8.GetBytes($"{{\"kind\":\"{kind}\"}}");
         HttpContent content = saysItsLength ? new ByteArrayContent(bytes) : new StreamContent(new Unmeasured(bytes));
@@ -123,7 +114,7 @@ public sealed class ClientErrorTests
 
         // Straight to the server: the test client's handlers would measure the content first.
         using var client = new HttpClient(host.ServerHandler());
-        var refused = await client.PostAsync(new Uri("http://localhost" + Path), content);
+        var refused = await client.PostAsync(new Uri("http://localhost" + Address), content);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
         Assert.Contains("payload_too_large", await refused.Content.ReadAsStringAsync());
         Assert.Empty(host.Lines(LogLevel.Warning));
@@ -132,7 +123,7 @@ public sealed class ClientErrorTests
     [Fact]
     public async Task Only_json_is_taken_so_another_site_s_page_must_ask_first()
     {
-        await using var host = new Host(new() { ["Web:AllowedOrigins:0"] = "https://web.example" });
+        await using var host = new ClientErrorHost(new() { ["Web:AllowedOrigins:0"] = "https://web.example" });
         var plain = new StringContent("{\"kind\":\"script\"}", Encoding.UTF8, "text/plain");
 
         var untyped = new ByteArrayContent(Encoding.UTF8.GetBytes("{\"kind\":\"script\"}"));
@@ -143,7 +134,7 @@ public sealed class ClientErrorTests
 
         foreach (var (origin, isAllowed) in new[] { ("https://web.example", true), ("https://evil.example", false) })
         {
-            var preflight = new HttpRequestMessage(HttpMethod.Options, Path);
+            var preflight = new HttpRequestMessage(HttpMethod.Options, Address);
             preflight.Headers.Add("Origin", origin);
             preflight.Headers.Add("Access-Control-Request-Method", "POST");
             preflight.Headers.Add("Access-Control-Request-Headers", "content-type");
@@ -155,7 +146,7 @@ public sealed class ClientErrorTests
     [Fact]
     public async Task Reports_have_their_own_limit_and_never_use_up_the_visitors()
     {
-        await using var host = new Host(new()
+        await using var host = new ClientErrorHost(new()
         {
             ["Analytics:ClientErrors:PerAddressPerMinute"] = "3", ["RateLimiting:Guest:BurstRequests"] = "1",
             ["RateLimiting:Guest:RequestsPerMinute"] = "1"
@@ -174,7 +165,7 @@ public sealed class ClientErrorTests
     [Fact]
     public async Task A_flood_of_one_fault_is_counted_but_written_a_few_times_and_another_is_still_written()
     {
-        await using var host = new Host(new()
+        await using var host = new ClientErrorHost(new()
         {
             ["Analytics:ClientErrors:PerAddressPerMinute"] = "50", ["Analytics:ClientErrors:LinesPerErrorPerHour"] = "2"
         });
@@ -189,7 +180,7 @@ public sealed class ClientErrorTests
     [Fact]
     public async Task Another_place_in_the_code_is_another_fault()
     {
-        await using var host = new Host(new() { ["Analytics:ClientErrors:LinesPerErrorPerHour"] = "1" });
+        await using var host = new ClientErrorHost(new() { ["Analytics:ClientErrors:LinesPerErrorPerHour"] = "1" });
         foreach (var column in new[] { 10, 10, 20 })
             await host.SendAsync(new
             {
@@ -203,115 +194,17 @@ public sealed class ClientErrorTests
     [Fact]
     public async Task Every_count_starts_at_zero_so_the_alert_sees_the_first()
     {
-        await using var host = new Host();
+        await using var host = new ClientErrorHost();
         await host.SendAsync(Fault());
 
-        Assert.Equal(16, host.Series.Count(series => series.Value == 0));
-        Assert.DoesNotContain(host.Series, series => series.Kind == "refused" || series.Surface == "refused");
+        // The web's 4 kinds on its 4 surfaces, and the app's 6 and its refused ones.
+        Assert.Equal(23, host.Series.Count(series => series.Value == 0));
+        Assert.DoesNotContain(host.Series, series => series.Kind == "refused" && series.Surface != "android");
     }
-
-    private static object Fault(string route = "/provider", string symbol = "offers") =>
-        new { kind = "script", name = "TypeError", route, release = Release, symbol };
 
     /// <summary>A stream that can't say how long it is, so the request is sent in chunks.</summary>
     private sealed class Unmeasured(byte[] bytes) : MemoryStream(bytes)
     {
         public override bool CanSeek => false;
-    }
-
-    private sealed class Host : IAsyncDisposable, ILoggerProvider
-    {
-        private readonly ApiFactory _factory;
-        private readonly WebApplicationFactory<Program> _withLogs;
-        private readonly MeterListener _listener = new();
-        private readonly ConcurrentQueue<(LogLevel Level, string Message)> _lines = new();
-        private readonly ConcurrentQueue<(long Value, string Kind, string Surface)> _series = new();
-        private readonly ConcurrentQueue<object?> _failedCalls = new();
-
-        public Host(Dictionary<string, string?>? settings = null)
-        {
-            _factory = new ApiFactory(settings: settings, clientIpAddress: IPAddress.Parse("203.0.113.9"));
-            _withLogs = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-                services.AddSingleton<ILoggerProvider>(this)));
-            Client = _withLogs.CreateClient();
-            Client.DefaultRequestHeaders.UserAgent.ParseAdd(Phone);
-            // Listened to once the host is up (its meters are its own); its zeros went out before, so again here.
-            var meters = _withLogs.Services.GetRequiredService<IMeterFactory>();
-            _listener.InstrumentPublished = (instrument, listener) =>
-            {
-                if (instrument.Name == ClientErrorMetrics.ErrorsTotal
-                    && ReferenceEquals(instrument.Meter.Scope, meters))
-                    listener.EnableMeasurementEvents(instrument);
-            };
-            _listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
-                _series.Enqueue((value, (string)tags[0].Value!, (string)tags[1].Value!)));
-            _listener.Start();
-            _withLogs.Services.GetRequiredService<ClientErrorMetrics>().RecordZeros();
-        }
-
-        public HttpClient Client { get; }
-
-        /// <summary>The lines' <c>FailedCallId</c>, as the logger was given it.</summary>
-        public IReadOnlyCollection<object?> FailedCalls => _failedCalls;
-
-        public IReadOnlyCollection<(long Value, string Kind, string Surface)> Series => _series;
-
-        public HttpMessageHandler ServerHandler() => _withLogs.Server.CreateHandler();
-
-        public Task<HttpResponseMessage> SendAsync(object report) => SendAsync(JsonContent.Create(report));
-
-        public Task<HttpResponseMessage> SendAsync(HttpContent content) => Client.PostAsync(Path, content);
-
-        public List<string> Lines(LogLevel level) =>
-            _lines.Where(line => line.Level == level).Select(line => line.Message).ToList();
-
-        public long Counted(string kind, string surface) =>
-            _series.Where(series => series.Kind == kind && series.Surface == surface).Sum(series => series.Value);
-
-        public ILogger CreateLogger(string categoryName) =>
-            categoryName == typeof(ClientErrorRequest).FullName ? new LineLogger(_lines, _failedCalls) : Quiet.Instance;
-
-        public void Dispose()
-        {
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            Client.Dispose();
-            await _withLogs.DisposeAsync();
-            await _factory.DisposeAsync();
-            _listener.Dispose();
-        }
-
-        private sealed class LineLogger(ConcurrentQueue<(LogLevel, string)> lines,
-            ConcurrentQueue<object?> failedCalls) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter)
-            {
-                lines.Enqueue((logLevel, formatter(state, exception)));
-                if (state is IEnumerable<KeyValuePair<string, object?>> values)
-                    foreach (var value in values.Where(value => value.Key == "FailedCallId"))
-                        failedCalls.Enqueue(value.Value);
-            }
-        }
-
-        private sealed class Quiet : ILogger
-        {
-            public static readonly Quiet Instance = new();
-
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => false;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter)
-            {
-            }
-        }
     }
 }

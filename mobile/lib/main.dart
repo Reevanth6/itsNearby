@@ -8,6 +8,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/api_client.dart';
 import 'core/app_mode.dart';
+import 'core/faults/fault_reporter.dart';
+import 'core/faults/fault_reporting.dart';
+import 'core/faults/fault_steps.dart';
+import 'core/faults/fault_words.dart';
 import 'core/look/brand_theme.dart';
 import 'core/provider/pick_cache.dart';
 import 'core/session.dart';
@@ -24,10 +28,20 @@ const offeredLocales = [Locale('en')];
 void main() => runApp(itsNearbyRoot(isReleaseBuild: kReleaseMode)); // coverage:ignore-line
 
 /// The widget tree the app starts with: Riverpod scope (with the app retry policy) around the app.
-/// Refuses to start a release build that has no API configured.
-Widget itsNearbyRoot({required bool isReleaseBuild}) {
+/// Refuses to start a release build that has no API configured. [startReporting] comes first, so
+/// that a fault from there on is heard (ST-088); tests give their own.
+Widget itsNearbyRoot({
+  required bool isReleaseBuild,
+  FaultReporter? Function({required bool isReleaseBuild}) startReporting = startFaultReporting,
+}) {
+  final reporter = startReporting(isReleaseBuild: isReleaseBuild);
   ensureReleaseConfiguration(isReleaseBuild: isReleaseBuild);
-  return const ProviderScope(retry: appRetryPolicy, child: ItsNearbyApp());
+  return ProviderScope(
+    retry: appRetryPolicy,
+    overrides: [faultReporterProvider.overrideWithValue(reporter)],
+    observers: [if (reporter != null) FaultProviderObserver(reporter)],
+    child: const ItsNearbyApp(),
+  );
 }
 
 class ItsNearbyApp extends ConsumerStatefulWidget {
@@ -44,6 +58,11 @@ class ItsNearbyApp extends ConsumerStatefulWidget {
 }
 
 class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
+  late final _reporter = ref.read(faultReporterProvider);
+  late final _observers = <NavigatorObserver>[
+    if (_reporter case final reporter?) FaultPageObserver(reporter.steps),
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -60,9 +79,19 @@ class _ItsNearbyAppState extends ConsumerState<ItsNearbyApp> {
     // Built from the start in both modes, so changes queued offline go out after the session is
     // restored, also when the app opens in customer mode (design ST-054 §9.3).
     ref.listen(liveStatusChangesProvider, (_, _) {});
+    // What a fault report says of the moment, told to the reporter as it changes: it asks no
+    // provider, since one may be what failed.
+    if (_reporter case final reporter?) {
+      reporter.steps.showHome(switch (mode) {
+        AppMode.customer => AppScreens.home,
+        AppMode.provider => AppScreens.today,
+      });
+      reporter.isSignedIn = ref.watch(sessionProvider.select((session) => session.account != null));
+    }
     return MaterialApp(
       // SRCH-06.1: the screens and the results' place come back after Android ends the app.
       restorationScopeId: 'app',
+      navigatorObservers: _observers,
       onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       theme: brandTheme(Brightness.light),
       darkTheme: brandTheme(Brightness.dark),

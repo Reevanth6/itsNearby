@@ -22,13 +22,16 @@ internal static partial class SearchPlanner
             Keywords = keywords.Select(FormsOf).ToList(),
             TypedKeywords = keywords.Select(keyword => keyword.Text).ToList(),
             Categories = CategoriesOf(interpretation, vocabulary),
+            OtherKeywords = OtherKeywordsOf(interpretation, keywords).Select(FormsOf).ToList(),
             FilterCategoryIds = FilterCategoriesOf(interpretation, query, vocabulary),
             Filters = query.Filters,
             StockWindows = vocabulary.StockWindows,
             DefaultStockWindow = vocabulary.Source.DefaultFreshness.StockFreshFor,
             Now = now,
             ModelPrefixes = (interpretation?.ModelKeys ?? []).Select(PrefixPatternOf).ToList(),
-            AsksForShop = AsksForShop(interpretation, query)
+            AsksForShop = AsksForShop(interpretation, query),
+            IsProductSearch = IsProductSearch(interpretation, query, vocabulary),
+            ComparesPrices = query.Sort == SearchSort.PriceLow
         };
     }
 
@@ -85,6 +88,20 @@ internal static partial class SearchPlanner
         if (interpretation is null) return [];
         if (interpretation.LocationSuggestion is null) return interpretation.Keywords;
         return interpretation.Keywords.Where(keyword => !PlaceFinder.IsMarker(keyword.Text)).ToList();
+    }
+
+    /// <summary>
+    /// The keywords with a word that named no category (<see cref="InterpretedCategory.MatchedText"/>); none when the
+    /// query names no category at all.
+    /// </summary>
+    private static IReadOnlyList<QueryKeyword> OtherKeywordsOf(QueryInterpretation? interpretation,
+        IReadOnlyList<QueryKeyword> keywords)
+    {
+        var namingWords = (interpretation?.Categories ?? [])
+            .SelectMany(category => category.MatchedText.Split(' ')).ToHashSet(StringComparer.Ordinal);
+        return namingWords.Count == 0
+            ? []
+            : keywords.Where(keyword => !keyword.Text.Split(' ').All(namingWords.Contains)).ToList();
     }
 
     /// <summary>
