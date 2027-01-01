@@ -71,7 +71,7 @@ List<QueuedLiveStatus> kept() => switch (storage.kept) {
 /// Signs [userId] in: the notifier builds for the account, loads the queue and sends what is due.
 Future<void> signIn({String userId = 'user-1'}) async {
   api.userId = userId;
-  await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+  await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
   await pumpEventQueue();
 }
 

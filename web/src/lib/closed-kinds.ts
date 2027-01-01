@@ -33,6 +33,7 @@ export const CLOSED_KINDS = [
   { code: "SPA", slugs: ["spa-massage"] },
   { code: "REAL_ESTATE", slugs: ["real-estate-agents"] },
   { code: "MONEY", slugs: ["money-exchange", "gold-loan", "banks-atms"] },
+  { code: "LAWYERS", slugs: ["lawyers-advocates", "notary"] },
   { code: "DOCUMENTS", slugs: ["rto-documentation-agents", "documentation-agents"] },
 ] as const;
 

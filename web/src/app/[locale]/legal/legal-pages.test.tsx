@@ -23,6 +23,7 @@ const legal: LegalPolicies = {
     { type: "PRIVACY", version: "2026-12-05", effectiveDate: null },
   ],
   grievanceOfficer: { name: "Grievance Officer (to be named)", email: "grievance@example.invalid" },
+  grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
 };
 
 const props = (locale: string) => ({ params: Promise.resolve({ locale }) });
@@ -76,11 +77,45 @@ describe("legal pages (ST-080, LEG-04)", () => {
     );
   });
 
-  it("names the officer and the 24 hour and 15 day promises, with no version of its own", async () => {
+  it("BUG-104: the notice names the record of a tap on Call, and how long it is kept", async () => {
+    render(await PrivacyPage(props("en")));
+
+    expect(
+      screen.getByText("Your taps on Call, Directions and WhatsApp").parentElement,
+    ).toHaveTextContent(
+      "Your taps on Call, Directions and WhatsApp: the time, the button, the business and, from a " +
+        "list of results, its place there. We use them to count the contacts a business gets and " +
+        "to find false taps. We keep them with a random number that changes, not with your " +
+        "account or mobile number, and the business never learns who tapped.",
+    );
+    expect(
+      screen.getByText("Your taps on Call, Directions and WhatsApp: about 4 months at the most."),
+    ).toBeInTheDocument();
+  });
+
+  it("BUG-097: the Terms and the officer's page promise the periods of the API, never their own", async () => {
+    render(await TermsPage(props("en")));
+    expect(screen.getByText(/^You can complain about content/)).toHaveTextContent(
+      "acknowledges a complaint within 24 hours and aims to resolve it within 7 days.",
+    );
+    cleanup();
+
+    getLegalPolicies.mockResolvedValue({ status: "unavailable" });
+    render(await TermsPage(props("en")));
+    expect(screen.getByText(/^You can complain about content/)).toHaveTextContent(
+      "acknowledges a complaint and aims to resolve it.",
+    );
+    cleanup();
+    render(await GrievanceOfficerPage(props("en")));
+    expect(screen.getByText("We acknowledge your complaint.")).toBeInTheDocument();
+  });
+
+  it("names the officer and the 24 hour and 7 day promises, with no version of its own", async () => {
     render(await GrievanceOfficerPage(props("en")));
 
     expect(screen.getByText(/Grievance Officer \(to be named\)/)).toBeInTheDocument();
     expect(screen.getByText("We acknowledge your complaint within 24 hours.")).toBeInTheDocument();
+    expect(screen.getByText(/^We aim to resolve it within 7 days\./)).toBeInTheDocument();
     expect(screen.queryByText(/^Version/)).not.toBeInTheDocument();
   });
 

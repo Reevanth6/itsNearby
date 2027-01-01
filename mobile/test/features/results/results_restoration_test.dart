@@ -86,7 +86,7 @@ void main() {
       expect(_askedAfter(app, asked), ['null/$restoredPageLimit']);
       expect(_listPosition(tester).pixels, offset);
       // Its title is at the top, above the place it came back at.
-      await scrollResultsTo(tester, find.text('Results for “bulb”'), -600);
+      await scrollResultsTo(tester, find.text('45 results within 5 km'), -600);
     });
 
     testWidgets('80 cards come back in two pages of 50; the offline store keeps 20 of the first; '
@@ -154,10 +154,9 @@ void main() {
     ) async {
       final app = await searchBulb(tester, _catalog(45));
       await scrollResultsTo(tester, find.text('Bulb 30'), 300);
-      await tester.tap(find.widgetWithText(ChoiceChip, '10 km'));
-      await app.settle();
       await tester.tap(find.widgetWithText(ActionChip, 'Filters'));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, '10 km'));
       await tester.ensureVisible(find.text('Verified businesses only'));
       await tester.tap(find.text('Verified businesses only'));
       await tester.pump();
@@ -169,7 +168,11 @@ void main() {
 
       expect(app.searches.last.queryParameters, containsPair('radiusKm', '10'));
       expect(app.searches.last.queryParameters, containsPair('verifiedOnly', 'true'));
-      expect(find.widgetWithText(InputChip, 'Verified businesses only'), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'Within 10 km'), findsOneWidget);
+      expect(
+        tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Verified')).selected,
+        isTrue,
+      );
       expect(_listPosition(tester).pixels, 0);
     });
 

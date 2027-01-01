@@ -47,6 +47,12 @@ export default async function PrivacyPage({ params }: PageProps) {
           only while you search, only after you ask us to, and never track it in the background.
         </li>
         <li>
+          <strong>Your taps on Call, Directions and WhatsApp</strong>: the time, the button, the
+          business and, from a list of results, its place there. We use them to count the contacts a
+          business gets and to find false taps. We keep them with a random number that changes, not
+          with your account or mobile number, and the business never learns who tapped.
+        </li>
+        <li>
           <strong>A business&apos;s details, and a claim&apos;s evidence and messages</strong>, from
           people who list or claim a business, to check who owns it.
         </li>
@@ -85,6 +91,7 @@ export default async function PrivacyPage({ params }: PageProps) {
           most; your device&apos;s id and IP address, in protected form, 90 days.
         </li>
         <li>Records of what staff did (audit): 3 years.</li>
+        <li>Your taps on Call, Directions and WhatsApp: about 4 months at the most.</li>
         <li>Samples of searches, to improve results: 30 days, with no link to you.</li>
       </ul>
       <p>These periods are provisional and may change after the legal review.</p>

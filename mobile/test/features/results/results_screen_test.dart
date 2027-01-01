@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/core/isolated.dart';
 import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/core/search/search_api.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
@@ -12,12 +11,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'results_test_app.dart';
 
-// SCR-MC-05 on Android (ST-036 slice 1): the list, its groups and cards, the radius and no results.
-// Paging, the states, the origin and who searches have their own files.
+// SCR-MC-05 on Android (ST-036 slice 1): the list, its groups, the radius and no results.
+// The cards, paging, the states, the origin and who searches have their own files.
 
 void main() {
   testWidgets('a search opens its results from the chosen area, grouped as ranked, exact offers '
       'first (SCR-MC-05, SRCH-01.1)', (tester) async {
+    useTallScreen(tester);
     final app = await ResultsApp.open(
       tester,
       answer: (_) => resultsPage([
@@ -29,7 +29,7 @@ void main() {
 
     await app.search('bulb');
 
-    expect(find.text('Results for “bulb”'), findsOneWidget);
+    expect(find.text('3 results within 5 km'), findsOneWidget);
     expect(cardTitles(tester), ['Bulb 1', 'Shop 2', 'Shop 3']);
     expect(resultsHeading('Confirmed by providers'), findsOneWidget);
     expect(resultsHeading('Businesses and services'), findsOneWidget);
@@ -40,133 +40,6 @@ void main() {
     // The list is complete within 5 km: the end offers 10.
     await scrollResultsTo(tester, find.text('Widen search to 10 km'), 300);
     expect(find.text('Widen search to 10 km'), findsOneWidget);
-  });
-
-  testWidgets('each card is read as one node: title, price, stock, distance, labels '
-      '(a11y.result_card)', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final app = await ResultsApp.open(
-      tester,
-      answer: (_) => resultsPage([
-        resultCard(
-          1,
-          changes: {
-            'price': {
-              'type': 'FIXED',
-              'amount': 150000,
-              'confirmedAt': '2026-12-05T10:00:00Z',
-              'freshness': 'FRESH',
-            },
-            'stock': {
-              'status': 'IN_STOCK',
-              'confirmedAt': '2026-12-07T07:00:00Z',
-              'freshness': 'FRESH',
-            },
-            'name': 'Sri Ganesh Electricals',
-            'localityName': 'Koramangala',
-            'distanceKm': 0.84,
-            'isVerifiedProvider': true,
-            'brand': 'Philips',
-            'categories': [
-              {'id': 'cat-1', 'name': 'Lighting'},
-            ],
-            'rating': {
-              'platform': {'avg': 4.25, 'count': 12},
-            },
-          },
-        ),
-      ]),
-    );
-
-    await app.search('bulb');
-
-    expect(
-      find.bySemanticsLabel(
-        'Bulb 1, ₹1,50,000, Confirmed 2 days ago, In stock · Confirmed 3 hours ago, '
-        'Sri Ganesh Electricals, Koramangala, 840 m, Provider confirmed, Verified business',
-      ),
-      findsOneWidget,
-    );
-    // An offer's title says what it is; its shop has a line of its own (DEC-095).
-    expect(find.text('Philips'), findsOneWidget);
-    expect(
-      find.text('${isolated('Sri Ganesh Electricals')} · Koramangala · 840 m', findRichText: true),
-      findsOneWidget,
-    );
-    expect(find.text('₹1,50,000'), findsOneWidget);
-    expect(find.text('Confirmed 2 days ago'), findsOneWidget);
-    expect(find.text('In stock · Confirmed 3 hours ago'), findsOneWidget);
-    expect(find.text('4.3 out of 5, PeekNear reviews: 12'), findsOneWidget);
-    semantics.dispose();
-  });
-
-  testWidgets('a business’s card says what it is by its categories, and names itself once', (
-    tester,
-  ) async {
-    final app = await ResultsApp.open(
-      tester,
-      answer: (_) => resultsPage([
-        resultCard(
-          1,
-          kind: 'PROVIDER',
-          changes: {
-            'localityName': 'Koramangala',
-            'categories': [
-              {'id': 'cat-1', 'name': 'Electricians'},
-              {'id': 'cat-2', 'name': 'Electrical shops'},
-            ],
-          },
-        ),
-      ]),
-    );
-
-    await app.search('electrician');
-
-    expect(find.text('Shop 1'), findsOneWidget);
-    expect(find.text('Electricians · Electrical shops'), findsOneWidget);
-    expect(find.text('Koramangala · 1.5 km', findRichText: true), findsOneWidget);
-  });
-
-  testWidgets('a distance to a point found from an address shows "~" and TalkBack hears "About" '
-      '(ST-051 UX §12/§19)', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final app = await ResultsApp.open(
-      tester,
-      answer: (_) => resultsPage([
-        resultCard(1, changes: {'distanceKm': 2.43, 'isLocationApproximate': true}),
-      ]),
-    );
-
-    await app.search('bulb');
-
-    expect(find.text('~2.4 km'), findsOneWidget);
-    expect(find.bySemanticsLabel('Bulb 1, About 2.4 km'), findsOneWidget);
-    semantics.dispose();
-  });
-
-  testWidgets('stale stock says so in place of its status, and an unmanaged listing says it '
-      '(01 §3.3)', (tester) async {
-    final app = await ResultsApp.open(
-      tester,
-      answer: (_) => resultsPage([
-        resultCard(
-          1,
-          changes: {
-            'stock': {'status': 'IN_STOCK', 'freshness': 'STALE'},
-            'price': {'type': 'STARTING_AT', 'amount': 99.5, 'freshness': 'STALE'},
-            'managementStatus': 'UNMANAGED',
-          },
-        ),
-      ]),
-    );
-
-    await app.search('bulb');
-
-    expect(find.text('Stock not recently confirmed', findRichText: true), findsOneWidget);
-    expect(find.text('Starting at ₹99.5'), findsOneWidget);
-    expect(find.text('Not recently confirmed'), findsOneWidget);
-    expect(find.text('Not managed by owner'), findsOneWidget);
-    expect(find.text('Provider confirmed'), findsNothing);
   });
 
   testWidgets('only potential sellers: "No provider has confirmed this item nearby" comes first, '
@@ -254,7 +127,7 @@ void main() {
 
     await app.search('ಬಲ್ಬ್');
 
-    expect(find.text('“ಬಲ್ಬ್” ಗಾಗಿ ಫಲಿತಾಂಶಗಳು'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^“ಬಲ್ಬ್” ಗಾಗಿ ಫಲಿತಾಂಶಗಳು')), findsOneWidget);
     expect(resultsHeading('ಪೂರೈಕೆದಾರರು ದೃಢೀಕರಿಸಿದವು'), findsOneWidget);
     expect(find.text('₹300/ಗಂಟೆ', findRichText: true), findsOneWidget);
     expect(find.text('1.5 ಕಿ.ಮೀ'), findsOneWidget);
@@ -262,7 +135,7 @@ void main() {
     expect(app.searches.single.queryParameters['lang'], 'kn');
   });
 
-  testWidgets('widening, or choosing a radius, searches again from the top (LOC-03.1)', (
+  testWidgets('widening searches again from the top; its chip goes back to Auto (LOC-03.1)', (
     tester,
   ) async {
     final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
@@ -272,13 +145,8 @@ void main() {
     await tester.tap(find.text('Widen search to 10 km'));
     await tester.pumpAndSettle();
     expect(app.searches.last.queryParameters['radiusKm'], '10');
-    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '10 km')).selected, isTrue);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '10 km'));
-    await tester.pumpAndSettle();
-    expect(app.searches, hasLength(2), reason: 'the chosen radius again changes nothing');
-
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Auto'));
+    await tester.tap(find.widgetWithText(InputChip, 'Within 10 km'));
     await tester.pumpAndSettle();
     expect(app.searches, hasLength(3));
     expect(app.searches.last.queryParameters.containsKey('radiusKm'), isFalse);
@@ -301,7 +169,8 @@ void main() {
     expect(find.text('Did you mean Jayanagar?'), findsOneWidget);
     expect(find.text('Check the spelling or change the area.'), findsOneWidget);
 
-    await tester.tap(find.text('Change area'));
+    // The page's own, under the header's.
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Change area'));
     await tester.pumpAndSettle();
     expect(find.byType(LocationPickerScreen), findsOneWidget);
     await tester.pageBack();

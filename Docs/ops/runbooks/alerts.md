@@ -114,7 +114,8 @@ days (at least 10 an hour): SMS pumping or a client retry loop costs money.
 (`client_errors_total`). Anyone can send three, so check before you act: does the release exist (`git show`), and do the lines
 come from more than one browser?
 1. Logs: search for `Web fault`. Each line has the page, the kind of failure, the name in our code, the place in the
-   script, the release, the browser, and the last steps. At most 5 lines an hour for each different fault.
+   script, the release, the browser, and the last steps. At most 5 lines an hour for each different fault, and at most
+   2 of those from one address, so a real fault that one person meets again and again shows 2.
 2. A failed call (`FailedCallId`)? Search the API's logs for that correlation id: that is the call that failed, with its own error.
 3. Open the page as the steps say, in that browser and screen size. One release only: roll it back. Every browser at
    once, with `load-failed` or `chunk-failed`: look at the API and the CDN first, not at the web's code.
@@ -138,7 +139,7 @@ come from more than one browser?
 ## app-reports-refused
 
 **App reports refused (P3).** The API refused 3 or more of the Android app's fault reports in a day (`client_errors_total`,
-`kind="refused"`), so faults may go unheard.
+`kind="refused"`), so faults may go unheard. Three requests in a day are enough to raise it, and anyone can send them.
 1. Logs: search for `Fault report from the app refused`; the line has the field, never what it held.
 2. A new version of the app came out? It uses a word that this API doesn't have: deploy the API with that word
    (`AndroidErrorRules`). A crash that was refused isn't told again.
@@ -190,7 +191,7 @@ reloads fail and it keeps the last good one (ST-034).
 
 ## grievance-sla
 
-**Grievance SLA (P2).** An open grievance is past its acknowledge (24 h) or resolve (15 days) date (LEG-01). Not
+**Grievance SLA (P2).** An open grievance is past its acknowledge (24 h) or resolve (7 days) date (LEG-01). Not
 paged (DEC-049 Q3); the owner may ask for P1 on unlawful-content takedowns (ST-080 gap).
 1. The admin console's grievance queue, sorted by due date.
 2. Assign and acknowledge; record the decision.

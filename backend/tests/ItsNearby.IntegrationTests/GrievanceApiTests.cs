@@ -32,7 +32,7 @@ public sealed class GrievanceApiTests(PostgresFixture database)
         Assert.Equal("RECEIVED", receipt.GetProperty("status").GetString());
         Assert.Equal(host.Clock.UtcNow.AddHours(24), receipt.GetProperty("acknowledgeBy").GetDateTimeOffset(),
             TimeSpan.FromSeconds(1));
-        Assert.Equal(host.Clock.UtcNow.AddDays(15), receipt.GetProperty("resolveBy").GetDateTimeOffset(),
+        Assert.Equal(host.Clock.UtcNow.AddDays(7), receipt.GetProperty("resolveBy").GetDateTimeOffset(),
             TimeSpan.FromSeconds(1));
         await using var connection = await database.DataSource.OpenConnectionAsync();
         var row = await connection.QuerySingleAsync<(byte[] Description, byte[] Email, byte[] Phone, Guid Id)>("""

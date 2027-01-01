@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/session.dart';
-import 'package:itsnearby/features/account/sign_in_screen.dart';
+import 'package:itsnearby/features/account/sign_in_sheet.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
+import '../../support/sign_in_steps.dart';
 import '../../support/test_app.dart';
 
 /// Stands in for the profile's Call button: it needs a full session first (ADR-12).
@@ -62,31 +63,23 @@ void main() {
       if (request.method == 'PUT') request.method,
   ];
 
-  /// Leaves the step, so its sign-out ends inside the test rather than after it.
-  Future<void> leave(WidgetTester tester) async {
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-  }
-
-  Finder box(String label) => find.widgetWithText(CheckboxListTile, label);
-
   testWidgets('asks only for the consents, nothing ticked', (tester) async {
     await openWithMissingConsents(tester);
 
     expect(find.text('Finish signing in'), findsOneWidget);
     expect(find.text('Accept the terms to use calls and directions.'), findsOneWidget);
     expect(find.byType(TextField), findsNothing, reason: 'no number and no code');
-    for (final tile in tester.widgetList<CheckboxListTile>(find.byType(CheckboxListTile))) {
-      expect(tile.value, isFalse);
+    for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
+      expect(box.value, isFalse);
     }
-    await leave(tester);
+    await closeSheet(tester);
   });
 
   testWidgets('records them once ticked, and the action goes on', (tester) async {
     await openWithMissingConsents(tester);
 
-    await tester.tap(box('I accept the Terms of Use and the Privacy Notice'));
-    await tester.tap(box('I am 18 or older'));
+    await tester.tap(legalBox);
+    await tester.tap(adultBox);
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
 
@@ -98,7 +91,7 @@ void main() {
   testWidgets('without the terms, says so and records nothing', (tester) async {
     await openWithMissingConsents(tester);
 
-    await tester.tap(box('I am 18 or older'));
+    await tester.tap(adultBox);
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
 
@@ -107,13 +100,13 @@ void main() {
       findsOneWidget,
     );
     expect(consentWrites(), isEmpty);
-    await leave(tester);
+    await closeSheet(tester);
   });
 
   testWidgets('under 18, records nothing and leaving ends the session (LEG-02)', (tester) async {
     await openWithMissingConsents(tester);
 
-    await tester.tap(box('I accept the Terms of Use and the Privacy Notice'));
+    await tester.tap(legalBox);
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
     expect(consentWrites(), isEmpty);
@@ -124,13 +117,12 @@ void main() {
     expect(container.read(sessionProvider), isA<GuestSession>());
   });
 
-  testWidgets('Back records nothing, ends the session, and the action doesn\'t run', (
+  testWidgets('the cross records nothing, ends the session, and the action doesn\'t run', (
     tester,
   ) async {
     await openWithMissingConsents(tester);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await closeSheet(tester);
 
     expect(consentWrites(), isEmpty);
     expect(results, [false]);
@@ -147,14 +139,13 @@ void main() {
           }
         : problem(503, 'dependency_unavailable');
 
-    await tester.tap(box('I accept the Terms of Use and the Privacy Notice'));
-    await tester.tap(box('I am 18 or older'));
+    await tester.tap(legalBox);
+    await tester.tap(adultBox);
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Finish signing in'), findsOneWidget);
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await closeSheet(tester);
 
     expect(results, [false]);
     expect(container.read(sessionProvider), isA<GuestSession>());

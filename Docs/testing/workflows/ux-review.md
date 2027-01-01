@@ -59,7 +59,7 @@ Lights", is the small line under it. The web has it the other way round (`w07-21
 shop's name as "Jayanagar". **Better:** business first, branch second, on both.
 
 <a id="ux-54"></a>
-### UX-54 · Minor · The home screen is plainer than the web's
+### UX-54 · Minor · The home screen is plainer than the web's · fixed on 1 January 2027 (ST-097)
 
 `a01-01`, `a01-10`. The category tiles have no pictures (the web's have); "Electrical, hardware & building"
 touches its tile's top and bottom; the shield button has no label; half the screen is empty. The search
@@ -67,14 +67,14 @@ screen opens blank. **Better:** the web's tile with its picture; recent searches
 empty search screen.
 
 <a id="ux-55"></a>
-### UX-55 · Minor · Results on Android miss what the web's have
+### UX-55 · Minor · Results on Android miss what the web's have · fixed on 1 January 2027 (ST-097)
 
 `a01-06`, `a01-12`, `a01-13`. No quick choices (Open now, Nearest, Lowest price, Verified); the card has no
 "Open now" or "Closed now"; the filter sheet has no "Open now" and no "Clear all"; the row of distances is cut
 mid-word ("20 k"); the header is crowded by a large "Current location" pill.
 
 <a id="ux-56"></a>
-### UX-56 · Minor · The account menu has no "Your data"
+### UX-56 · Minor · The account menu has no "Your data" · fixed on 1 January 2027 (ST-097)
 
 `a02-02`. The app offers "Switch to business mode" and the two sign-outs. Downloading your data and deleting
 your account are on the web only so far (ST-115 was "the web first"). Google Play asks for a way to delete an

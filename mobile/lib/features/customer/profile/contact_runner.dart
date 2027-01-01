@@ -1,12 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/isolated.dart';
 import '../../../core/profile/branch_profile.dart';
 import '../../../core/profile/contact_actions.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../account/sign_in_screen.dart';
+import '../../account/sign_in_sheet.dart';
 
 const _snackBarDuration = Duration(seconds: 4);
+
+/// The branch a contact button is for, with the name its page or card shows.
+typedef ContactTarget = ({String branchId, String name});
 
 /// A tap that needs the branch as the API answers a signed-in user: a guest's Call, Directions or
 /// Website on the profile, their Call or Directions on a card, and a card's Directions, whose point
@@ -19,14 +23,16 @@ const _snackBarDuration = Duration(seconds: 4);
 Future<void> runContactAfterSignIn(
   BuildContext context,
   WidgetRef ref,
-  String branchId,
+  ContactTarget target,
   ContactAction action, [
   ContactPlacement? placement,
 ]) async {
-  final isSignedIn = await ensureSignedIn(context, ref);
-  if (!isSignedIn || !context.mounted) return;
-  final query = (branchId: branchId, languageCode: Localizations.localeOf(context).languageCode);
   final strings = AppLocalizations.of(context);
+  final reason = _reasonFor(action, isolated(target.name), strings);
+  final isSignedIn = await ensureSignedIn(context, ref, reason: reason);
+  if (!isSignedIn || !context.mounted) return;
+  final languageCode = Localizations.localeOf(context).languageCode;
+  final query = (branchId: target.branchId, languageCode: languageCode);
   final messenger = ScaffoldMessenger.of(context);
   final PublicBranch branch;
   // Kept alive while it is read: a card has no screen watching the profile. Leaving the screen
@@ -53,6 +59,14 @@ Future<void> runContactAfterSignIn(
       break;
   }
 }
+
+/// What the sign-in sheet says it is for, in the website's words. A guest is never offered
+/// WhatsApp, only the call that leads to the same number.
+String _reasonFor(ContactAction action, String name, AppLocalizations strings) => switch (action) {
+  ContactAction.call || ContactAction.whatsApp => strings.signInToCall(name),
+  ContactAction.directions => strings.signInForDirections(name),
+  ContactAction.website => strings.signInForWebsite(name),
+};
 
 void _say(ScaffoldMessengerState messenger, String text) =>
     messenger.showSnackBar(SnackBar(content: Text(text), duration: _snackBarDuration));

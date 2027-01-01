@@ -10,6 +10,7 @@ const legalPolicies = {
     name: "Grievance Officer (to be named)",
     email: "grievance@itsnearby.invalid",
   },
+  grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
 };
 
 // The API as the web server sees it in E2E runs (ST-042): the guest reads the profile, category

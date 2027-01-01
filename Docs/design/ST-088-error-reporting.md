@@ -202,8 +202,8 @@ refused, so none reaches the log unchecked. A value in no list is refused, or be
 - **The line** starts "App fault" and holds the app's checked fields only. `BrowserNames` isn't used: Dart's user agent names no
   system.
 - **The log's room is counted for each platform**, so a flood of one can't hide the other's faults, and its key has the crash's release
-  and Android version. One address gets at most 2 of a fault's 5 lines, so one address can't hide a real crash; many can (as in §5, only the lines: the
-  counter and its alert go on). The limit of
+  and Android version. One address gets at most 2 of a fault's 5 lines an hour, a web fault's too, so one address
+  can't hide a real crash; many can (as in §5, only the lines: the counter and its alert go on). The limit of
   reports a minute stays shared, being checked before the body is read.
 - **`client_errors_total`** has `surface="android"` with the app's kinds and `refused`, and only those pairs at zero. An app newer than
   the API is refused, and an alert of its own hears of that.

@@ -14,3 +14,14 @@ class LegalButton extends StatelessWidget {
     onPressed: () => Navigator.restorablePush(context, LegalScreen.route),
   );
 }
+
+/// The same way in words, at the foot of the home (ST-097, UX-54): a shield says too little.
+class LegalLink extends StatelessWidget {
+  const LegalLink({super.key});
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => Navigator.restorablePush(context, LegalScreen.route),
+    child: Text(AppLocalizations.of(context).legalLink, textAlign: TextAlign.center),
+  );
+}

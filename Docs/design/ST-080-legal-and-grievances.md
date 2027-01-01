@@ -95,7 +95,8 @@ nothing. Wrong contacts are rate-limited like the OTP checks (5 per ticket per h
 - `created_at`, `version`;
 - plus `support.grievance_history`, which is append-only.
 
-The SLA durations are provisional config values: acknowledge in 24 h, resolve in 15 days (LEG-05 c).
+The SLA durations are provisional config values: acknowledge in 24 h, resolve in 7 days (LEG-05 c;
+15 until BUG-097). `GET /v1/legal/policies` gives both, and the pages say what it gives.
 
 Whether this is its own module or part of Admin is for the architect. Draft: a small `Support` module with Contracts,
 since the admin console only reads it through API-90.21. *(Q5)*

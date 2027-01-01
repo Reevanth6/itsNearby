@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
 import { BRAND_NAME } from "@/lib/brand";
-import { getLegalPolicies } from "@/lib/legal";
+import { getLegalPolicies, within } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -22,7 +22,8 @@ export default async function GrievanceOfficerPage({ params }: PageProps) {
   const { locale } = await params;
   requireEnglish(locale, "/en/legal/grievance-officer");
   const legal = await getLegalPolicies();
-  const officer = legal.status === "found" ? legal.value.grievanceOfficer : undefined;
+  const found = legal.status === "found" ? legal.value : undefined;
+  const periods = found?.grievancePeriods;
 
   return (
     <LegalDocument path="/legal/grievance-officer" title="Grievance Officer" isUnversioned>
@@ -30,12 +31,13 @@ export default async function GrievanceOfficerPage({ params }: PageProps) {
         If you have a complaint about {BRAND_NAME}, about content on it, or about how we handle your
         personal data, you can contact our Grievance Officer.
       </p>
-      <OfficerContact officer={officer} />
+      <OfficerContact officer={found?.grievanceOfficer} />
       <h2>What happens next</h2>
       <ul>
-        <li>We acknowledge your complaint within 24 hours.</li>
+        <li>We acknowledge your complaint{within(periods?.acknowledgeWithinHours, "hour")}.</li>
         <li>
-          We aim to resolve it within 15 days. You see the outcome when you check your ticket.
+          We aim to resolve it{within(periods?.resolveWithinDays, "day")}. You see the outcome when
+          you check your ticket.
         </li>
         <li>
           Keep your ticket number. You can <Link href="/en/grievance">check your ticket</Link> at

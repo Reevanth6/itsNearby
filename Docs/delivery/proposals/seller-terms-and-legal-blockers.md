@@ -30,7 +30,7 @@ Before launch the site must state who runs it, who answers complaints, what sell
 1. counterfeit or fake goods, including fake brands and fake certificates;
 2. illegal goods or services, and any item barred by law (for example some medicines, weapons, or tobacco sold without a licence);
 3. services that need a registration, licence or credential the seller doesn't hold (the credential rules, ST-064);
-4. anything in the restricted categories that ST-064 closes for the pilot (17 categories, DEC-078).
+4. anything in the restricted categories that ST-064 closes for the pilot (19 categories, DEC-078 and DEC-123).
 
 **Check in the product:**
 - A category rule (ST-064) and the credential check at verification.
@@ -48,7 +48,7 @@ Before launch the site must state who runs it, who answers complaints, what sell
 | **C9** | Privacy Notice explains OTP phone use: why the number is collected, that WhatsApp (Meta) sends the code and may process it outside India (DEC-074), how long it is kept, and that businesses never receive it (ADR-12) | Legal + Developer | Notice published in the sign-up sheet and Settings → Legal, with its version |
 | **C10** | Grievance officer named on the site (name, email, postal address); acknowledge within 24 h (statutory); reply target 48 h | Product owner (DEC-079) + Developer | Officer details live (config), queue live, the 48 h reply target shown to complainants; `support@` address set up and tested |
 
-**Note on C10:** the requirement LEG-05 (c) sets 24 hours to acknowledge and 15 days to resolve. The 48-hour reply target is stricter and can be added without breaking that rule. The owner decides the target.
+**Note on C10:** the requirement LEG-05 (c) sets 24 hours to acknowledge and 7 days to resolve (15 until BUG-097). The 48-hour reply target is stricter and can be added without breaking that rule. The owner decides the target.
 
 ## 5. Decisions needed
 

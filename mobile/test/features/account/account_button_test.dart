@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_client.dart';
 import 'package:itsnearby/core/app_mode.dart';
 import 'package:itsnearby/core/session.dart';
-import 'package:itsnearby/features/account/sign_in_screen.dart';
+import 'package:itsnearby/features/account/legal_screen.dart';
+import 'package:itsnearby/features/account/sign_in_sheet.dart';
 import 'package:itsnearby/features/provider/today/today_screen.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/identity_api.dart';
+import '../../support/sign_in_steps.dart';
 import '../../support/test_app.dart';
 import '../../support/url_launcher.dart';
 import '../provider/provider_fixtures.dart';
@@ -63,7 +65,7 @@ void main() {
     await _choose(tester, 'ಸೈನ್ ಔಟ್', menu: 'ಖಾತೆ');
 
     expect(api.requestsTo('/v1/auth/logout').single.data, isNull, reason: 'this device only');
-    expect(find.widgetWithText(TextButton, 'ಸೈನ್ ಇನ್'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'ಸೈನ್ ಇನ್'), findsOneWidget);
     expect(container.read(sessionProvider), isA<GuestSession>());
   });
 
@@ -209,6 +211,45 @@ void main() {
     });
   });
 
+  group('the other rows of the account sheet (ST-097, UX-56)', () {
+    testWidgets('"Your data" opens the website\'s page for it', (tester) async {
+      final opened = mockUrlLauncher();
+      await _signedIn(tester, FakeIdentityApi(DateTime.now));
+
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your account'), findsOneWidget);
+      expect(find.text('Download it, or delete your account'), findsOneWidget);
+      await tester.tap(find.text('Your data'));
+      await tester.pumpAndSettle();
+
+      expect(opened, ['$webBaseUrl/en/account']);
+    });
+
+    testWidgets('"Terms, privacy and grievances" opens the legal page (LEG-01)', (tester) async {
+      await _signedIn(tester, FakeIdentityApi(DateTime.now));
+
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terms, privacy and grievances').last);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LegalScreen), findsOneWidget);
+    });
+
+    testWidgets('closed without a choice, nothing happens', (tester) async {
+      final container = await _signedIn(tester, FakeIdentityApi(DateTime.now));
+
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your account'), findsNothing);
+      expect(container.read(sessionProvider), isA<SignedInSession>());
+    });
+  });
+
   testWidgets('an action that needs a session waits for sign-in, then goes on (ADR-12)', (
     tester,
   ) async {
@@ -230,27 +271,20 @@ void main() {
 
     await tester.tap(find.text('Call'));
     await tester.pumpAndSettle();
-    expect(find.byType(SignInScreen), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    expect(find.byType(SignInSheet), findsOneWidget);
+    await closeSheet(tester);
     expect(results, [false], reason: 'leaving sign-in cancels the action');
 
     await tester.tap(find.text('Call'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), testMobile);
-    await tester.tap(find.byType(CheckboxListTile).first);
-    await tester.tap(find.byType(CheckboxListTile).last);
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
+    await toCodeStep(tester);
+    await verify(tester, '123456');
     expect(results, [false, true], reason: 'back on the same screen, and the action goes on');
 
     await tester.tap(find.text('Call'));
     await tester.pumpAndSettle();
-    expect(results, [false, true, true], reason: 'signed in: no sign-in screen at all');
-    expect(find.byType(SignInScreen), findsNothing);
+    expect(results, [false, true, true], reason: 'signed in: no sign-in at all');
+    expect(find.byType(SignInSheet), findsNothing);
   });
 }
 

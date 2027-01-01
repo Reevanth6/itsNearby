@@ -109,7 +109,7 @@ void main() {
       final gate = holdAnswer('/v1/auth/token/refresh', problem(503, 'dependency_unavailable'));
       final restoring = session().restore();
 
-      final verifying = session().verifyCode('challenge-1', '123456');
+      final verifying = session().signInWithCode('challenge-1', '123456');
       gate.complete();
       await Future.wait([restoring, verifying]);
 
@@ -152,7 +152,7 @@ void main() {
         'clientType': 'ANDROID',
       });
       expect(request.headers['X-Device-Id'], 'device-1');
-      expect(state(), isA<SignedInSession>());
+      expect(state(), isA<ConsentsMissingSession>(), reason: 'until they are recorded (ID-02.0)');
       expect(store.refreshToken, 'refresh-1');
     });
 
@@ -261,6 +261,7 @@ void main() {
       await session().recordRequiredConsents();
 
       expect(api.requestsTo('/v1/me/consents').single.method, 'GET');
+      expect(state(), isA<SignedInSession>());
     });
 
     test('without a session they can\'t be recorded', () async {
@@ -307,7 +308,7 @@ void main() {
     );
 
     test('a refresh that fails for another reason keeps the session to try again', () async {
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
       now = now.add(const Duration(minutes: 15));
       api.answers['/v1/auth/token/refresh'] = (_) => problem(500, 'internal');
 
@@ -365,7 +366,7 @@ void main() {
     });
 
     test("a token the Keystore can't delete leaves the session shown, to sign out again", () async {
-      await session().verifyCode('challenge-1', '123456');
+      await session().signInWithCode('challenge-1', '123456');
       store.failure = PlatformException(code: 'keystore');
 
       await expectLater(session().signOut(), throwsA(isA<PlatformException>()));

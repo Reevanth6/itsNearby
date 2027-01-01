@@ -62,7 +62,8 @@ public static class GrievanceEndpoints
         Results.Ok(new LegalPoliciesResponse(
             policies.Current().Select(policy => new PolicyDto(policy.Type, policy.Version, policy.EffectiveDate))
                 .ToList(),
-            new GrievanceOfficerDto(options.OfficerName, options.OfficerEmail)));
+            new GrievanceOfficerDto(options.OfficerName, options.OfficerEmail),
+            new GrievancePeriodsDto(options.AcknowledgeWithinHours, options.ResolveWithinDays)));
 
     private static IResult Refusal(HttpContext context, Error error, int? retryAfterSeconds)
     {

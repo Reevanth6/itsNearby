@@ -4,7 +4,6 @@ import 'package:flutter/semantics.dart' show LocaleStringAttribute;
 import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/location/location.dart';
-import 'package:itsnearby/features/customer/location/location_chip.dart';
 import 'package:itsnearby/features/customer/location/location_picker_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,13 +31,37 @@ void main() {
     },
   );
 
-  testWidgets('is read as its text, then what it sets, and is 48 dp tall (NFR-11.1)', (
+  testWidgets(
+    'with no area the button asks for one; with one it changes it, 48 dp tall (NFR-11.1)',
+    (tester) async {
+      final asking = await LocationApp.open(tester);
+      expect(find.widgetWithText(TextButton, 'Choose your area'), findsOneWidget);
+      expect(find.text('Change area'), findsNothing);
+      expect(tester.getSize(asking.chip).height, greaterThanOrEqualTo(48));
+
+      final chosen = await LocationApp.open(tester, kept: keptLocation(lastUsed: koramangala));
+      expect(chosen.chipText, 'Near Koramangala · last used');
+      expect(find.widgetWithText(TextButton, 'Change area'), findsOneWidget);
+      expect(tester.getSize(chosen.chip).height, greaterThanOrEqualTo(48));
+    },
+  );
+
+  testWidgets('"Change area" ends the line, and large letters put it under the area (WCAG 1.4.4)', (
     tester,
   ) async {
-    final app = await LocationApp.open(tester);
+    tester.view.physicalSize = const Size(360, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await LocationApp.open(tester, kept: keptLocation(lastUsed: koramangala));
+    Rect area() => tester.getRect(find.text('Near Koramangala · last used'));
 
-    expect(find.bySemanticsLabel('Choose your area, search location'), findsOneWidget);
-    expect(tester.getSize(app.chip).height, greaterThanOrEqualTo(48));
+    expect(tester.getRect(app.chip).left, greaterThanOrEqualTo(area().right));
+    expect(tester.getRect(app.chip).right, 360 - 16);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(app.chip).top, greaterThanOrEqualTo(area().bottom));
   });
 
   testWidgets(
@@ -46,7 +69,7 @@ void main() {
     (tester) async {
       final app = await LocationApp.open(tester, approximate: richmondTownByIp);
 
-      expect(app.chipText, 'Approximate area: Richmond Town · Change');
+      expect(app.chipText, 'Approximate area: Richmond Town');
       // The licence's English wording is marked English for a Kannada screen reader (NFR-11).
       final credit = tester.getSemantics(find.text('IP Geolocation by DB-IP')).getSemanticsData();
       expect(credit.attributedLabel.string, 'IP Geolocation by DB-IP');
@@ -88,7 +111,7 @@ void main() {
       approximate: const {'locality': richmondTownJson, 'attribution': null},
     );
 
-    expect(app.chipText, 'Approximate area: Richmond Town · Change');
+    expect(app.chipText, 'Approximate area: Richmond Town');
     expect(find.textContaining('DB-IP'), findsNothing);
   });
 
@@ -116,14 +139,14 @@ void main() {
       await app.searchArea('kora');
       await app.tap(find.widgetWithText(ListTile, 'Koramangala'));
 
-      expect(app.chipText, 'Koramangala');
+      expect(app.chipText, 'Near Koramangala');
       expect(
         app.requestsTo('/v1/geocode/approximate-area').single.cancelToken!.isCancelled,
         isTrue,
       );
       answer.complete(richmondTownByIp);
       await tester.pumpAndSettle();
-      expect(app.chipText, 'Koramangala');
+      expect(app.chipText, 'Near Koramangala');
     },
   );
 
@@ -136,11 +159,11 @@ void main() {
     );
 
     expect(app.chipText, 'Bengaluru');
-    expect(tester.widget<AreaButton>(app.chip).area.onPressed, isNull);
+    expect(tester.widget<TextButton>(app.chip).onPressed, isNull);
 
     read.complete();
     await tester.pumpAndSettle();
-    expect(app.chipText, 'Koramangala · last used');
+    expect(app.chipText, 'Near Koramangala · last used');
   });
 
   testWidgets('a later start shows the last used area, with no prompt or banner (LOC-01.8)', (
@@ -148,7 +171,7 @@ void main() {
   ) async {
     final app = await LocationApp.open(tester, kept: keptLocation(lastUsed: koramangala));
 
-    expect(app.chipText, 'Koramangala · last used');
+    expect(app.chipText, 'Near Koramangala · last used');
     expect(find.text('Location may have changed – update?'), findsNothing);
     expect(app.geolocator.calls, isEmpty);
     // LOC-01.7: the IP is asked only while nothing is chosen or remembered.
@@ -222,7 +245,7 @@ void main() {
 
     await app.tap(find.widgetWithText(TextButton, 'Search near Sarjapura'));
 
-    expect(app.chipText, 'Sarjapura');
+    expect(app.chipText, 'Near Sarjapura');
     expect(find.text(nearest), findsNothing);
     final kept = app.kept.lastUsed! as LocalityChoice;
     expect((kept.label, kept.localityId), ('Sarjapura', 'loc-7'));
@@ -265,10 +288,6 @@ void main() {
     );
 
     expect(app.chipText, app.strings.locationLastUsed(app.strings.locationCurrent));
-    expect(
-      find.bySemanticsLabel('${app.chipText}, ${app.strings.locationChipHint}'),
-      findsOneWidget,
-    );
   });
 
   testWidgets("asks for the IP's area in Kannada on a Kannada phone", (tester) async {
@@ -278,7 +297,7 @@ void main() {
       approximate: richmondTownByIp,
     );
 
-    expect(app.chipText, app.strings.locationApproximateArea('Richmond Town'));
+    expect(app.chipText, app.strings.locationApproximate('Richmond Town'));
     expect(app.requestsTo('/v1/geocode/approximate-area').single.queryParameters, {'lang': 'kn'});
   });
 }

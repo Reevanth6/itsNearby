@@ -5,8 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itsnearby/core/isolated.dart';
 import 'package:itsnearby/core/session.dart';
-import 'package:itsnearby/features/account/sign_in_screen.dart';
 import 'package:itsnearby/features/customer/profile/branch_profile_screen.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,12 +81,15 @@ void main() {
   }
 
   /// Signs in while sign-in is open, as its screen would, and goes back with true.
-  Future<void> signInFromSignInScreen(WidgetTester tester) async {
-    final signingIn = container.read(sessionProvider.notifier).verifyCode('c-1', '123456');
+  Future<void> signInFromSheet(WidgetTester tester) async {
+    final signingIn = container.read(sessionProvider.notifier).signInWithCode('c-1', '123456');
     await tester.pumpAndSettle();
     await signingIn;
     tester.state<NavigatorState>(find.byType(Navigator)).pop(true);
   }
+
+  /// The sheet says what it is for, with the shop's name (ST-097).
+  Finder titleFor(String words) => find.text('$words ${isolated('Sri Ganesh Electricals')}');
 
   Finder button(String text) => find.ancestor(
     of: find.text(text),
@@ -117,8 +120,8 @@ void main() {
 
       await tester.tap(find.text('Sign in to call'));
       await tester.pumpAndSettle();
-      expect(find.byType(SignInScreen), findsOneWidget);
-      await signInFromSignInScreen(tester);
+      expect(titleFor('Sign in to call'), findsOneWidget);
+      await signInFromSheet(tester);
       await tester.pumpAndSettle();
 
       expect(opened, ['tel:+919845012345']);
@@ -135,7 +138,8 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Sign in for directions'));
       await tester.pumpAndSettle();
-      await signInFromSignInScreen(tester);
+      expect(titleFor('Sign in for directions to'), findsOneWidget);
+      await signInFromSheet(tester);
       await tester.pumpAndSettle();
 
       expect(opened, ['geo:12.935,77.624?q=12.935,77.624']);
@@ -169,7 +173,7 @@ void main() {
 
         await tester.tap(find.text('Sign in to call'));
         await tester.pumpAndSettle();
-        await signInFromSignInScreen(tester);
+        await signInFromSheet(tester);
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
         await tester.pageBack();
@@ -207,7 +211,7 @@ void main() {
 
         await tester.tap(find.bySemanticsLabel(tap));
         await tester.pumpAndSettle();
-        await signInFromSignInScreen(tester);
+        await signInFromSheet(tester);
         await tester.pumpAndSettle();
 
         expect(opened, isEmpty);
@@ -225,7 +229,7 @@ void main() {
 
       await tester.tap(find.text('Sign in to call'));
       await tester.pumpAndSettle();
-      await signInFromSignInScreen(tester);
+      await signInFromSheet(tester);
       await tester.pumpAndSettle();
 
       expect(opened, isEmpty);
@@ -245,8 +249,8 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Sign in to open the website'));
       await tester.pumpAndSettle();
-      expect(find.byType(SignInScreen), findsOneWidget);
-      await signInFromSignInScreen(tester);
+      expect(titleFor('Sign in to open the website of'), findsOneWidget);
+      await signInFromSheet(tester);
       await tester.pumpAndSettle();
 
       expect(opened, ['https://sriganesh.example.in/shop']);
@@ -264,7 +268,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Sign in to open the website'));
       await tester.pumpAndSettle();
-      await signInFromSignInScreen(tester);
+      await signInFromSheet(tester);
       await tester.pumpAndSettle();
 
       expect(opened, isEmpty);
@@ -391,13 +395,4 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.textContaining('+91 98450 12345'), findsOneWidget);
   });
-}
-
-/// A stored session is restored through timers that no frame waits for, so `pumpAndSettle` alone
-/// can stop before the signed-in answer is shown.
-Future<void> settle(WidgetTester tester) async {
-  for (var step = 0; step < 5; step++) {
-    await tester.pump(const Duration(milliseconds: 20));
-  }
-  await tester.pumpAndSettle();
 }

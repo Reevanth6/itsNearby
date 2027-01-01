@@ -15,10 +15,12 @@ const _all = {
   'maxPrice': '2500',
   'minRating': '4',
   'verifiedOnly': 'true',
+  'openNow': 'true',
+  'radiusKm': '10',
 };
 
 Future<void> _openSheet(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(ActionChip, 'Filters'));
+  await tester.tap(find.byType(ActionChip));
   await tester.pumpAndSettle();
 }
 
@@ -36,23 +38,39 @@ Future<void> _enterPrices(WidgetTester tester, {required String from, required S
 /// Chooses every filter in the sheet and applies them.
 Future<void> _chooseAll(WidgetTester tester, ResultsApp app) async {
   await _openSheet(tester);
+  await tester.tap(find.widgetWithText(ChoiceChip, '10 km'));
   await tester.tap(find.widgetWithText(ChoiceChip, 'Distance'));
+  await tester.ensureVisible(find.widgetWithText(FilterChip, 'Hourly'));
   await tester.tap(find.widgetWithText(FilterChip, 'Hourly'));
   await tester.tap(find.widgetWithText(FilterChip, 'Fixed price'));
   await _enterPrices(tester, from: '100', to: '2500');
   await tester.ensureVisible(find.widgetWithText(ChoiceChip, '4 stars and up'));
   await tester.tap(find.widgetWithText(ChoiceChip, '4 stars and up'));
-  await tester.ensureVisible(find.text('Verified businesses only'));
-  await tester.tap(find.text('Verified businesses only'));
-  await tester.pump();
+  for (final only in ['Open now', 'Verified businesses only']) {
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, only));
+    await tester.tap(find.widgetWithText(SwitchListTile, only));
+    await tester.pump();
+  }
   await _apply(tester, app);
 }
+
+/// A quick choice, brought into view.
+Future<Finder> _quick(WidgetTester tester, String label) async {
+  final choice = find.widgetWithText(FilterChip, label);
+  await tester.ensureVisible(choice);
+  await tester.pumpAndSettle();
+  return choice;
+}
+
+bool _isOn(WidgetTester tester, String label) =>
+    tester.widget<FilterChip>(find.widgetWithText(FilterChip, label)).selected;
 
 Map<String, dynamic> _asked(ResultsApp app) => app.searches.last.queryParameters;
 
 void main() {
-  testWidgets('the sheet applies sort, price type, price, rating and Verified only as one new '
-      'search, each shown as a chip (SRCH-08, 01 §3.5, DEC-026 items 5 and 9)', (tester) async {
+  testWidgets('the sheet applies distance, sort, price type, price, rating, Open now and Verified '
+      'only as one new search, counted on its button and each shown (LOC-03, SRCH-08, 01 §3.5, '
+      'DEC-026 items 5 and 9, ST-097)', (tester) async {
     final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
     await app.search('tap');
 
@@ -66,16 +84,20 @@ void main() {
     expect(_asked(app)['q'], 'tap');
     expect(_asked(app).containsKey('cursor'), isFalse);
     expect(find.byType(FilterSheet), findsNothing);
-    for (final label in [
-      'Distance',
-      'Fixed price',
-      'Hourly',
-      '₹100 to ₹2,500',
-      '4 stars and up',
-      'Verified businesses only',
-    ]) {
-      expect(find.widgetWithText(InputChip, label), findsOneWidget, reason: label);
-    }
+    expect(find.widgetWithText(ActionChip, 'Filters (7)'), findsOneWidget);
+    expect(
+      [for (final chip in tester.widgetList<InputChip>(find.byType(InputChip))) chip.label]
+          .map((label) => (label as Text).data),
+      ['Within 10 km', 'Fixed price', 'Hourly', '₹100 to ₹2,500', '4 stars and up'],
+    );
+    // What a quick choice says already isn't said again.
+    expect(
+      [
+        for (final quick in ['Open now', 'Nearest', 'Lowest price', 'Verified'])
+          _isOn(tester, quick),
+      ],
+      [true, true, false, true],
+    );
     expect(find.bySemanticsLabel('Remove filter: Hourly'), findsOneWidget);
   });
 
@@ -87,12 +109,11 @@ void main() {
     // Each chip, and what the next search asks without it.
     final expected = Map<String, String?>.of(_all);
     final removals = <(String, void Function())>[
-      ('Distance', () => expected['sort'] = null),
+      ('Within 10 km', () => expected['radiusKm'] = null),
       ('Hourly', () => expected['priceType'] = 'FIXED'),
       ('Fixed price', () => expected['priceType'] = null),
       ('₹100 to ₹2,500', () => expected['minPrice'] = expected['maxPrice'] = null),
       ('4 stars and up', () => expected['minRating'] = null),
-      ('Verified businesses only', () => expected['verifiedOnly'] = null),
     ];
     final semantics = tester.ensureSemantics();
     for (final (index, (label, change)) in removals.indexed) {
@@ -116,6 +137,59 @@ void main() {
     }
     expect(app.searches, hasLength(2 + removals.length));
     semantics.dispose();
+  });
+
+  testWidgets('each quick choice is one tap on and one tap off, and keeps the rest (ST-097)', (
+    tester,
+  ) async {
+    final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
+    await app.search('tap');
+
+    for (final (label, parameter, value) in [
+      ('Open now', 'openNow', 'true'),
+      ('Nearest', 'sort', 'DISTANCE'),
+      ('Lowest price', 'sort', 'PRICE_LOW'),
+      ('Verified', 'verifiedOnly', 'true'),
+    ]) {
+      await tester.tap(await _quick(tester, label));
+      await app.settle();
+      expect(_asked(app), containsPair(parameter, value), reason: label);
+      expect(_isOn(tester, label), isTrue, reason: label);
+    }
+    // One order at a time; the other choices stay on.
+    expect(_isOn(tester, 'Nearest'), isFalse);
+    expect(_asked(app), containsPair('openNow', 'true'));
+    expect(find.widgetWithText(ActionChip, 'Filters (3)'), findsOneWidget);
+
+    for (final (label, parameter) in [
+      ('Open now', 'openNow'),
+      ('Lowest price', 'sort'),
+      ('Verified', 'verifiedOnly'),
+    ]) {
+      await tester.tap(await _quick(tester, label));
+      await app.settle();
+      expect(_asked(app).containsKey(parameter), isFalse, reason: label);
+      expect(_isOn(tester, label), isFalse, reason: label);
+    }
+    expect(find.widgetWithText(ActionChip, 'Filters'), findsOneWidget);
+  });
+
+  testWidgets('"Clear all" searches again with no filter, in the usual order (ST-097)', (
+    tester,
+  ) async {
+    final app = await ResultsApp.open(tester, answer: (_) => resultsPage([resultCard(1)]));
+    await app.search('tap');
+    await _chooseAll(tester, app);
+
+    await _openSheet(tester);
+    await tester.ensureVisible(find.text('Clear all'));
+    await tester.tap(find.text('Clear all'));
+    await app.settle();
+
+    expect(find.byType(FilterSheet), findsNothing);
+    expect(app.searches, hasLength(3));
+    expect(_asked(app).keys.toSet().intersection(_all.keys.toSet()), isEmpty);
+    expect(_asked(app)['q'], 'tap');
   });
 
   testWidgets('a price range the API would refuse keeps the sheet open and searches nothing', (
