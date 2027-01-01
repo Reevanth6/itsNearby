@@ -47,7 +47,8 @@ results or in the strip on the home screen, because the business pays for charge
 **2.2A** Two words are used in this policy as the Paid Services Terms use them. A **customer contact** is a signed-in
 customer's tap on Call or Directions anywhere on a business's listing, from an ad or not. A **chargeable contact** is a
 customer contact made from a promoted spot or from the page opened from it. Only a chargeable contact is billed, once
-for each customer and business in 7 days. A tap on WhatsApp is never charged.
+for each customer and business in 7 days. A tap on WhatsApp is never charged. The results promise uses another rule:
+it counts each customer once in a plan month for a listing, however many times that customer taps.
 
 **2.3** Later there may be two more, each after its own review: a **deal notification**, which a business pays to send
 to customers who chose to get deals for an area; and an **ad from an advertising network**, shown on web pages to
@@ -518,9 +519,10 @@ running out, or that a competitor has bought, unless it is true.
 
 **13.4** We do not promise a position, a number of taps or contacts, a call or a sale. The one promise we make about
 results is the results promise of the Growth plan, and we state it only in these words: each paid month with fewer
-than 10 customer contacts adds one free month at the end of the term, a free month cannot earn another, and a plan
-never runs past 365 days from its start; where that limit stops a month that was earned, one month's share of the price
-is refunded instead.
+than 10 customer contacts, each customer counted once in the month, adds one free month at the end of a 3-month plan,
+3 at most, and a free month cannot earn another; on a 12-month plan it gives a voucher of one month's price off the
+next 12-month plan, 3 at most, used within 60 days of the plan ending, with no cash value. We never say "free months"
+of the 12-month plan.
 
 **13.5** We say "verified" and "Verified Plus" only with what was checked. We do not use "trusted", "top", "popular" or
 "recommended" for any business.
