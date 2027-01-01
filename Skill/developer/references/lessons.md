@@ -2173,3 +2173,9 @@ developer got wrong, and the check that would have caught it.
 - **A mark that a test's stand-in sets to say "this happened" is only ever raised.** Check: for each mark set inside a replaced `fetch` or
   handler, a later call that doesn't match leaves it as it was. *(architect review, BUG-073's browser test, 2027-01-01: each answer set it
   anew, so a later one without the title would have failed the test for no fault)*
+- **A test that a choice isn't offered opens the place where it would be.** Check: when choices move behind a list, a sheet or a menu, each
+  `findsNothing` on one of them opens it first, and finds another choice there. *(ST-097 A3, 2027-01-01: "takes no work photo" still passed
+  once the kinds of file were in a closed list, where no kind is found)*
+- **When a page's main action moves, what stood beside it is followed to each state of the page.** Check: for each button that can be off, in
+  each status that shows it, a test finds the reason. *(ST-097 A3, 2027-01-01: "Needs a connection" went to the page's foot with the reply,
+  and a claim in review, which has no such foot, had "Withdraw claim" off without a word; the old test caught it)*

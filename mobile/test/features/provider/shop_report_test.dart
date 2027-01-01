@@ -167,6 +167,17 @@ void main() {
     expect(find.byType(HoursScreen), findsOneWidget);
   });
 
+  testWidgets('only the first report has the amber button (UX-58)', (tester) async {
+    await openWith(tester, [
+      _reportJson(),
+      _reportJson({'id': 'report-2', 'reason': 'WRONG_HOURS', 'currentPhone': null}),
+    ]);
+
+    expect(find.widgetWithText(FilledButton, 'Change the phone number'), findsOneWidget);
+    await show(tester, 'Change the opening hours');
+    expect(find.widgetWithText(OutlinedButton, 'Change the opening hours'), findsOneWidget);
+  });
+
   testWidgets('says when our team has it too', (tester) async {
     await openWith(tester, [
       _reportJson({'answerBy': '2026-12-20T06:30:00Z'}),
@@ -182,7 +193,7 @@ void main() {
       _reportJson({'reason': 'WRONG_COLOUR'}),
       _reportJson({'branchId': 'another'}),
     ]);
-    await show(tester, 'Needs your attention (0)');
+    await show(tester, 'Nothing needs your attention.');
   });
 
   for (final (button, answer) in const [('I have fixed it', 'FIXED'), ('It is right', 'RIGHT')]) {
@@ -256,6 +267,6 @@ void main() {
 
   testWidgets("says nothing of them when they can't be read", (tester) async {
     await openToday(tester, answers: {_path: (_) => problem(403, 'forbidden')});
-    await show(tester, 'Needs your attention (0)');
+    await show(tester, 'Nothing needs your attention.');
   });
 }

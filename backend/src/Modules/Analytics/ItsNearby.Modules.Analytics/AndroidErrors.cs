@@ -53,7 +53,7 @@ public static partial class AndroidErrorRules
     /// <summary>The app's screens, by the names its routes have.</summary>
     public static readonly IReadOnlySet<string> Screens = Set("home", "categories", "category", "search", "results",
         "location", "business", "offers", "offer", "report", "sign-in", "legal", "today", "hours", "special-days",
-        "special-day", "live-status", "claim", "appeal");
+        "special-day", "live-status", "claim", "appeal", "reply");
 
     /// <summary>Where the app's code is, from <c>lib/</c>; <c>main.dart</c> is in none.</summary>
     public static readonly IReadOnlySet<string> Folders = Set("core", "core/faults", "core/location", "core/look",

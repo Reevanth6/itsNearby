@@ -30,7 +30,7 @@ Map<String, Object?> requestedClaim({bool isSinceGone = false}) => claimDetailJs
 );
 
 final _remove = find.widgetWithText(TextButton, 'Remove');
-final _send = find.widgetWithText(FilledButton, 'Send to our team');
+final _send = find.widgetWithText(FilledButton, 'Write your reply');
 final _withdraw = find.widgetWithText(OutlinedButton, 'Withdraw claim');
 
 /// SCR-MP-03 on a surface tall enough to build it whole: the files are below the forms.

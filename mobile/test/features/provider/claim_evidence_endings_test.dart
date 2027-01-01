@@ -128,7 +128,7 @@ void main() {
       isNull,
     );
     expect(
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send to our team')).onPressed,
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Write your reply')).onPressed,
       isNull,
     );
 
@@ -139,7 +139,7 @@ void main() {
     expect(opened.cache.forgotten, [picked]);
     expect(opened.app.api.requestsTo(completePath), isEmpty);
     expect(
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send to our team')).onPressed,
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Write your reply')).onPressed,
       isNotNull,
     );
   });

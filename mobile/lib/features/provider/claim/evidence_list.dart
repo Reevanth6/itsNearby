@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api_problem.dart';
 import '../../../core/api_reach.dart';
+import '../../../core/look/info_card.dart';
 import '../../../core/provider/evidence_api.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -64,14 +65,10 @@ class _EvidenceListState extends ConsumerState<EvidenceList> {
     final canRemove = !isOffline && !widget.isBlocked && _removingId == null;
     final added = widget.claim.newFiles.toSet();
     final evidence = widget.claim.evidence;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return InfoCard(
+      title: strings.mpClaimEvidenceTitle,
       children: [
-        Semantics(
-          header: true,
-          child: Text(strings.mpClaimEvidenceTitle, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        Semantics(container: true, liveRegion: true, child: Text(_result)),
+        if (_result.isNotEmpty) Semantics(container: true, liveRegion: true, child: Text(_result)),
         if (evidence.isEmpty)
           Text(_mayGetFiles ? strings.mpClaimEvidenceNone : strings.mpClaimEvidenceNoneKept),
         for (final item in evidence) ...[

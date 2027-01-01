@@ -24,7 +24,7 @@ void main() {
           claim: claimDetailJson(status: status, decisionNote: message),
         );
 
-        expect(find.text(says), findsOneWidget);
+        expect(find.bySemanticsLabel(says), findsOneWidget);
         expect(find.text('Message from our team'), findsOneWidget);
         expect(find.text(message), findsOneWidget);
       });
@@ -32,7 +32,7 @@ void main() {
       testWidgets('$status, decided without one', (tester) async {
         await openClaimScreen(tester, claim: claimDetailJson(status: status));
 
-        expect(find.text(says), findsOneWidget);
+        expect(find.bySemanticsLabel(says), findsOneWidget);
         expect(find.text('Message from our team'), findsNothing);
       });
     }
@@ -93,7 +93,7 @@ void main() {
       testWidgets('verified, hasMessage $hasMessage: no way to a message', (tester) async {
         await openWith(tester, claimStatus: 'APPROVED', hasMessage: hasMessage);
 
-        expect(find.text("Verified – we've confirmed you run this business."), findsOneWidget);
+        expect(find.text('Verified business'), findsOneWidget);
         expect(toMessage, findsNothing);
       });
     }

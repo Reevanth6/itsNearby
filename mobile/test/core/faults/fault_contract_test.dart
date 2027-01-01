@@ -9,7 +9,11 @@ import 'package:itsnearby/core/faults/fault_words.dart';
 // page and call of the app has one.
 
 const _analytics = '../backend/src/Modules/Analytics/ItsNearby.Modules.Analytics';
-final _rules = File('$_analytics/AndroidErrors.cs').readAsStringSync();
+
+/// A checkout on Windows may have given the file Windows's line ends.
+String _read(File file) => file.readAsStringSync().replaceAll('\r\n', '\n');
+
+final _rules = _read(File('$_analytics/AndroidErrors.cs'));
 
 Set<String> _wordsIn(String text, String quote) => {
   for (final word in RegExp('$quote([^$quote]+)$quote').allMatches(text)) word[1]!,
@@ -31,10 +35,10 @@ String _between(String text, String start, String end) {
 }
 
 void main() {
-  final description = File('lib/core/faults/fault_description.dart').readAsStringSync();
+  final description = _read(File('lib/core/faults/fault_description.dart'));
 
   test('the kinds', () {
-    final exits = File('lib/core/faults/app_exits.dart').readAsStringSync();
+    final exits = _read(File('lib/core/faults/app_exits.dart'));
 
     expect({for (final kind in FaultKind.values) kind.word}, _known('CodeKinds'));
     expect(_wordsIn(_between(exits, 'const _kinds', '}'), "'"), _known('ExitKinds'));
@@ -77,7 +81,7 @@ void main() {
     // Kotlin's Unit can't be: Dart then hears of a failure, after the work was done.
     final native = [
       for (final file in Directory('android/app/src/main/kotlin').listSync(recursive: true))
-        if (file is File) file.readAsStringSync(),
+        if (file is File) _read(file),
     ].join();
     final answers = RegExp(r'result\.success\((\w+)').allMatches(native).toList();
 
@@ -90,7 +94,7 @@ void main() {
   test('every page says which screen it is', () {
     var pages = 0;
     for (final file in _sources()) {
-      final source = file.readAsStringSync();
+      final source = _read(file);
       for (final page in RegExp(r'\w*PageRoute(?:<\w+>)?\(').allMatches(source)) {
         pages += 1;
         expect(
@@ -106,7 +110,7 @@ void main() {
   test('every call the app makes has its template, and no other is listed', () {
     final called = <String>{};
     for (final file in _sources().where((file) => !file.path.contains('faults'))) {
-      final source = file.readAsStringSync();
+      final source = _read(file);
       // `_claimPath(…) => '/v1/…'` and `_searchPath = '/v1/…'`, which other paths build on.
       final named = <String, String>{};
       String templateOf(String path) => path

@@ -138,6 +138,14 @@ final class LocationToConfirm extends AttentionItem {
   const LocationToConfirm(super.branch);
 }
 
+/// How Today's pill names [branch]: by its area, or by its own name when it has none or another of
+/// [branches] is in the same one.
+String branchPlaceOf(BranchSummary branch, List<BranchSummary> branches, String languageCode) {
+  final locality = branch.localityName;
+  final isShared = branches.any((other) => other.id != branch.id && other.localityName == locality);
+  return locality == null || isShared ? branch.nameIn(languageCode) : locality;
+}
+
 /// The rows that need doing, branch by branch, then the places to confirm: these are what the
 /// heading counts.
 List<AttentionItem> attentionOf(List<BranchSummary> branches) => [

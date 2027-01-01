@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/api_problem.dart';
+import '../../../core/look/state_label.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../customer/profile/hours_text.dart';
 import '../today/today_text.dart';
@@ -29,6 +30,14 @@ String claimStatusText(AppLocalizations strings, String status) => switch (statu
   'EXPIRED' => strings.mpClaimStatusExpired,
   'REVOKED' => strings.mpClaimStatusRevoked,
   _ => status,
+};
+
+/// The colour of a status's label: what waits on the claimant, what went well and what didn't.
+LabelTone claimToneOf(String status) => switch (status) {
+  'INFO_REQUESTED' => LabelTone.careful,
+  'APPROVED' => LabelTone.good,
+  'REJECTED' || 'REVOKED' => LabelTone.bad,
+  _ => LabelTone.plain,
 };
 
 /// UX U30: every reason code has its line; an unknown one points at the team's note.
@@ -66,22 +75,12 @@ String evidenceStatusText(AppLocalizations strings, String status) => switch (st
   _ => status,
 };
 
-String claimTypeText(AppLocalizations strings, String claimType) =>
-    claimType == 'NEW_BUSINESS_VERIFICATION' ? strings.mpClaimTypeNew : strings.mpClaimTypeExisting;
-
 String relationshipText(AppLocalizations strings, String relationship) =>
     relationship == 'OWNER' ? strings.mpClaimRelOwner : strings.mpClaimRelRepresentative;
 
 /// "21 Dec 2026", as Bengaluru reads the moment.
 String claimDateText(AppLocalizations strings, DateTime moment) =>
-    DateFormat.yMMMd(strings.localeName).format(inIndia(moment));
-
-/// "21 Dec 2026, 5:03 PM", for the timeline.
-String claimDateTimeText(AppLocalizations strings, DateTime moment) {
-  final local = inIndia(moment);
-  return '${DateFormat.yMMMd(strings.localeName).format(local)}, '
-      '${DateFormat.jm(strings.localeName).format(local)}';
-}
+    DateFormat('d MMM y', strings.localeName).format(inIndia(moment));
 
 /// What a refused claim action says when the claim didn't change (AC-m3.6).
 String claimFailureTextOf(AppLocalizations strings, ApiProblem problem) {

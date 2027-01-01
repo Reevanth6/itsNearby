@@ -28,7 +28,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('1 of 5 new files'), findsOneWidget);
+    expect(find.text('1 of 5 files'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('New · Added'),
       200,
@@ -47,7 +47,7 @@ void main() {
       ]),
     );
 
-    expect(find.text('5 of 5 new files'), findsOneWidget);
+    expect(find.text('5 of 5 files'), findsOneWidget);
     expect(
       find.text(
         'An appeal holds at most 5 new files. '
@@ -71,7 +71,7 @@ void main() {
       find.text('Add any files our team asked for. You can add up to 5 new files.'),
       findsOneWidget,
     );
-    expect(find.text('1 of 5 new files'), findsOneWidget);
+    expect(find.text('1 of 5 files'), findsOneWidget);
     expect(find.text('What is this file?'), findsOneWidget);
   });
 

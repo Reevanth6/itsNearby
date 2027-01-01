@@ -7,7 +7,7 @@ import '../../core/search/nearby.dart';
 import '../../core/session.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../account/account_button.dart';
-import '../account/legal_button.dart';
+import '../account/legal_link.dart';
 import 'category_shortcuts.dart';
 import 'location/location_chip.dart';
 import 'nearby_section.dart';

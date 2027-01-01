@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/look/brand_bar.dart';
+import '../../../core/look/brand_colors.dart';
+import '../../../core/look/info_card.dart';
+import '../../../core/look/state_label.dart';
 import '../../../core/provider/provider_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../today/today_providers.dart';
@@ -10,7 +14,7 @@ import 'claim_text.dart';
 // web's ClaimPanels): who claims what, where it stands, the team's note, the files and the
 // timeline. The reviewer is never named: the claim read has no field that could name them.
 
-/// The business, the claim's type and the claimant's relationship (UX SCR-MP-03 header).
+/// The business, and the claimant's role in it.
 class ClaimHeader extends StatelessWidget {
   const ClaimHeader({super.key, required this.claim});
 
@@ -19,22 +23,21 @@ class ClaimHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(strings.mpClaimTitle(claim.businessName), style: textTheme.titleLarge),
+        PageTitle(claim.businessName),
+        Text(
+          strings.mpClaimRelationship(relationshipText(strings, claim.relationship)),
+          style: TextStyle(color: BrandColors.of(context).mutedInk),
         ),
-        Text(claimTypeText(strings, claim.claimType)),
-        Text(strings.mpClaimRelationship(relationshipText(strings, claim.relationship))),
       ],
     );
   }
 }
 
-/// UX U35: "Status: …" and the lines that matter now.
+/// UX U35: where the claim stands, on top of what matters now; on a tint when it waits on the
+/// claimant or was turned down (ST-097). TalkBack reads "Status: …".
 class ClaimDetails extends StatelessWidget {
   const ClaimDetails({super.key, required this.claim});
 
@@ -43,12 +46,25 @@ class ClaimDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final status = claimStatusText(strings, claim.status);
+    final tone = claimToneOf(claim.status);
+    final tint = switch (tone) {
+      LabelTone.careful => CardTint.attention,
+      LabelTone.bad => CardTint.bad,
+      _ => null,
+    };
+    return InfoCard(
+      tint: tint,
       children: [
-        Text(
-          strings.mpClaimStatusLine(claimStatusText(strings, claim.status)),
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            // Read on its own, before the lines under it.
+            container: true,
+            label: strings.mpClaimStatusLine(status),
+            excludeSemantics: true,
+            child: StateLabel(status, tone: tone, isOnTint: tint == CardTint.bad),
+          ),
         ),
         for (final line in summaryLinesOf(strings, claim)) Text(line),
         if (claim.status == 'APPROVED' && claim.claimType == 'NEW_BUSINESS_VERIFICATION')
@@ -125,19 +141,8 @@ class TeamNote extends StatelessWidget {
   final String note;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(strings.mpClaimTeamMessage, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        Text(note),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      InfoCard(title: AppLocalizations.of(context).mpClaimTeamMessage, children: [Text(note)]);
 }
 
 /// The note to show: the request's or the decision's. The API sends one only while it stands, so no
@@ -147,36 +152,60 @@ String? teamNoteOf(ProviderClaim claim) {
   return note == null || note.trim().isEmpty ? null : note;
 }
 
-/// UX SCR-MP-03: what happened, newest first, the current status marked.
+/// UX SCR-MP-03: what happened, in order; the last step is where the claim stands.
 class ClaimTimeline extends StatelessWidget {
   const ClaimTimeline({super.key, required this.history});
 
   final List<ClaimStep> history;
 
   @override
+  Widget build(BuildContext context) => InfoCard(
+    title: AppLocalizations.of(context).mpClaimHistory,
+    children: [
+      for (final (index, step) in history.indexed)
+        _TimelineStep(step: step, isCurrent: index == history.length - 1),
+    ],
+  );
+}
+
+class _TimelineStep extends StatelessWidget {
+  const _TimelineStep({required this.step, required this.isCurrent});
+
+  final ClaimStep step;
+  final bool isCurrent;
+
+  @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final newestFirst = history.reversed.toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(strings.mpClaimHistory, style: Theme.of(context).textTheme.titleSmall),
-        ),
-        for (final (index, step) in newestFirst.indexed)
-          // ListTile's selected is what TalkBack reads as the current step.
-          ListTile(
-            selected: index == 0,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(index == 0 ? Icons.radio_button_checked : Icons.circle_outlined),
-            title: Text(
-              claimStatusText(strings, step.status),
-              style: index == 0 ? const TextStyle(fontWeight: FontWeight.bold) : null,
+    final text = Theme.of(context).textTheme;
+    // Done, or what the claim's own label says of it.
+    final tone = isCurrent ? claimToneOf(step.status) : LabelTone.good;
+    return Semantics(
+      container: true,
+      selected: isCurrent,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Icon(
+              Icons.circle,
+              size: 12,
+              color: tone.inColors(BrandColors.of(context)).words,
             ),
-            subtitle: Text(claimDateTimeText(strings, step.at)),
           ),
-      ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(claimStatusText(strings, step.status), style: text.labelLarge),
+                Text(claimDateText(strings, step.at), style: text.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

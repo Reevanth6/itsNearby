@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:itsnearby/core/api_problem.dart';
+import 'package:itsnearby/core/look/state_label.dart';
 import 'package:itsnearby/features/provider/claim/claim_text.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart' show Locale;
@@ -85,9 +86,20 @@ void main() {
     expect(evidenceStatusText(en, 'ON_HOLD'), 'ON_HOLD');
   });
 
-  test("a claim's type and relationship", () {
-    expect(claimTypeText(en, 'NEW_BUSINESS_VERIFICATION'), 'New business verification');
-    expect(claimTypeText(en, 'RECLAIM_UNMANAGED'), 'Claim of an existing listing');
+  test("a status's colour: what waits on the claimant, what went well and what didn't", () {
+    for (final (status, tone) in [
+      ('INFO_REQUESTED', LabelTone.careful),
+      ('APPROVED', LabelTone.good),
+      ('REJECTED', LabelTone.bad),
+      ('REVOKED', LabelTone.bad),
+      ('IN_REVIEW', LabelTone.plain),
+      ('CONFLICT_REVIEW', LabelTone.plain),
+    ]) {
+      expect(claimToneOf(status), tone, reason: status);
+    }
+  });
+
+  test("a claimant's role", () {
     expect(relationshipText(en, 'OWNER'), 'Owner');
     expect(relationshipText(en, 'AUTHORIZED_REPRESENTATIVE'), 'Authorised representative');
   });
@@ -95,8 +107,7 @@ void main() {
   test("dates are Bengaluru's", () {
     // 18:31 UTC is past midnight in Bengaluru.
     final moment = DateTime.utc(2026, 12, 30, 18, 31);
-    expect(claimDateText(en, moment), 'Dec 31, 2026');
-    expect(claimDateTimeText(en, moment), 'Dec 31, 2026, 12:01 AM');
+    expect(claimDateText(en, moment), '31 Dec 2026');
   });
 
   test('AC-m3.6: a refusal that changed nothing says why', () {

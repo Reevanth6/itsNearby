@@ -185,7 +185,7 @@ void main() {
         answers: {hoursPath(): (_) => answer.future},
       );
       await _editMonday(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save opening hours'));
       await tester.pump();
 
       await leave(tester);
@@ -217,7 +217,7 @@ void main() {
         },
       );
       await _editMonday(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Save opening hours'));
       await tester.pump();
       await tester.pump();
 

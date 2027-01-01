@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/api_reach.dart';
-import 'package:itsnearby/features/provider/hours/day_card.dart';
+import 'package:itsnearby/features/provider/hours/time_buttons.dart';
+import 'package:itsnearby/features/provider/special/special_fields.dart';
 import 'package:itsnearby/features/provider/special/special_form_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -87,6 +88,12 @@ Future<void> tapAndSettle(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// The button of the date named [label], under its name.
+Finder dateButton(String label) => find.descendant(
+  of: find.widgetWithText(DateField, label),
+  matching: find.byType(OutlinedButton),
+);
+
 /// The delete button of the row of [dates].
 Finder deleteOf(String dates) => find.byTooltip('Delete $dates');
 
@@ -124,7 +131,7 @@ Future<TodayApp> openWithDates(
     answers: {specialPath(): (_) => answer == null ? savedNewYear : answer(), ...answers},
   );
   await openForm(tester);
-  await tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'From'));
+  await tapAndSettle(tester, dateButton('From'));
   return app;
 }
 

@@ -166,6 +166,28 @@ void main() {
     expect(nextEndOf([ended, branch()], now), isNull);
   });
 
+  test("the branch is named by its area, or by its own name when that doesn't tell it", () {
+    BranchSummary at(String id, String? locality) => BranchSummary(
+      id: id,
+      name: 'Shop $id',
+      nameKn: null,
+      status: 'PUBLISHED',
+      localityName: locality,
+      publishBlockers: const [],
+      hasHours: true,
+      isLocationWaiting: false,
+      isLocationApproximate: false,
+      liveStatus: null,
+      liveStatusTag: 'none',
+    );
+    final jayanagar = at('a', 'Jayanagar');
+    final domlur = at('b', 'Domlur');
+
+    expect(branchPlaceOf(jayanagar, [jayanagar, domlur], 'en'), 'Jayanagar');
+    expect(branchPlaceOf(jayanagar, [jayanagar, domlur, at('c', 'Jayanagar')], 'en'), 'Shop a');
+    expect(branchPlaceOf(at('d', null), [at('d', null)], 'en'), 'Shop d');
+  });
+
   test('who may set a live status (branch.status.set)', () {
     expect(maySetLiveStatus(business(roles: {})), isTrue, reason: "a draft's creator");
     expect(maySetLiveStatus(business()), isTrue);
