@@ -2803,7 +2803,7 @@ html:lang(kn) {
 }
 
 @media (max-width: 599px) {
-  /* No padding here: the name starts where the card's other cells do (BUG-096). */
+  /* Sets no padding, so the name keeps the 16 px of the card's other cells (BUG-096). */
   .catalog-table th[scope="row"] {
     display: block;
     border: 0;
