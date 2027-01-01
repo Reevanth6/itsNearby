@@ -101,9 +101,11 @@ environment** (security scan, 2026-12-26)
   lays React's repair (facebook/react#35494) over that copy; `pnpm install` does it.
 - **Delete the patch once Next.js brings a React with that repair,** as 16.5.3 does: the folder `web/patches/` and the entry in
   `pnpm.patchedDependencies`. `next-react.test.ts` tells: take the entry out, install and run it; when it passes, the patch can go.
-- **An update of Next.js stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until someone has done so, a Dependabot PR too. When the test fails without
-  the patch, as it did for 15.5.31, make it again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines, and delete
-  the old one. From 15.5.29 to 15.5.31 the patch stayed the same, byte for byte.
+- **Dependabot opens no PR for Next.js while the patch is there** (seen 2027-01-01): its run on `main` ends in an error, and a grouped PR
+  leaves Next.js out. Look at Next.js's releases by hand, at the latest before each release of ours.
+- **An update of Next.js by hand stops at `ERR_PNPM_PATCH_NOT_APPLIED`** until the patch is out. When the test fails without the patch, as it did
+  for 15.5.31, make it again with `pnpm patch next@<version>` and `pnpm patch-commit`, with the same lines, and delete the old one. From
+  15.5.29 to 15.5.31 the patch stayed the same, byte for byte.
 - What installs the web's packages elsewhere needs `web/patches/` beside `package.json` before `pnpm install`: the image of ST-084.
 - Only the ordinary copy is patched. Next.js takes `react-dom-experimental` once one of its experimental React features is switched on.
 - To see such a fault, put a relay before the site that sends the page's data in pieces, 60 to 150 ms apart: 93 of 240 loads had it so, and none
@@ -1089,10 +1091,10 @@ scan, 2026-12-26)
   of its own with a real cookie. By hand, hold the answer back (150 ms is enough): a local API answers too fast to show the fault.
 - The consoles show the notice too, inside their header (BUG-063): outside a landmark a screen reader would miss it.
 
-**A page of a console names its tab with `usePageTitle`, never with `document.title`** (BUG-073, 2027-01-01)
+**A page of a console names its tab with `useTabTitle`, never with `document.title`** (BUG-073, 2027-01-01)
 - Next's answer to a move comes in parts, and the layout's title is in one of the last: on a slow line it goes in over the title the page has
-  set. `useTabTitle` (`src/lib/use-page-title.ts`) names the tab again when another `<title>` element comes in, and the consoles' and the
-  error pages' `usePageTitle` both use it. It leaves the words inside the element alone: a browser's translation writes there.
+  set. `useTabTitle` (`src/lib/use-page-title.ts`) names the tab again when another `<title>` element comes in; the error pages'
+  `usePageTitle` uses it and adds the brand. It leaves the words inside the element alone: a browser's translation writes there.
 - `e2e/tab-title.spec.ts` holds a part of Next's answer back inside the page (`window.fetch`), since `page.route` can only give a whole answer.
   The copy needs the answer's `url`, which Next reads.
 

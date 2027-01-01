@@ -7,13 +7,14 @@ import { listClaims, type ClaimsOutcome, type ClaimSummary } from "@/lib/claims-
 import { isProviderCopyKey, tp } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary, ProviderBusiness, ProviderOutcome } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { attentionOf, branchName, confirmLocationOf, recentlyEndedOf } from "./attention";
 import { useBusinessBranches } from "./branch/useBusinessBranches";
 import { canOpenBranch, catalogRightsOf } from "./catalog/catalog-access";
 import { statusText } from "./claim/claim-text";
 import { BRANCH_LOCATION_ID, branchPath, catalogPath, claimPath, verificationPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
-import { LoadingState, SupportLink, usePageTitle } from "./ProviderParts";
+import { LoadingState, SupportLink } from "./ProviderParts";
 import { ProviderRefusalNotice } from "./ProviderRefusalNotice";
 import { businessName } from "./ProviderShell";
 import { isSuspended } from "./suspension";
@@ -62,7 +63,7 @@ export function Overview() {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const verification = verificationLine(business.verificationStatus, claims, locale);
   const heading = tp(locale, "wp.shell.overview");
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
   // A suspended branch isn't a missing one (ST-081): nothing here is for its owner to add.

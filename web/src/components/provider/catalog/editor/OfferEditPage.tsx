@@ -7,6 +7,7 @@ import { tpAs } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { ProviderOffer } from "@/lib/offers-api";
 import type { BranchSummary } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { useHeldBranches, useScope, useUnsavedGuard } from "./editor-page-parts";
 import { EditView } from "./EditView";
 import { wordsFor } from "./offer-draft";
@@ -15,7 +16,7 @@ import { branchName } from "../../attention";
 import { useBusinessWords } from "../../business-words";
 import { catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
-import { LoadingState, usePageTitle } from "../../ProviderParts";
+import { LoadingState } from "../../ProviderParts";
 import { ProviderRefusalNotice, SignInLink } from "../../ProviderRefusalNotice";
 import { businessName } from "../../ProviderShell";
 import { useBusiness } from "../../useProviderBusiness";
@@ -94,7 +95,7 @@ function EditLoader({ summary, offerId }: { summary: BranchSummary; offerId: str
       : wordsFor(edit.model.base.category, edit.model.draft);
   const branch = isolated(branchName(summary, locale));
   // S-110: the page title names no offer, no SKU: it goes to the browser's history.
-  usePageTitle(
+  useTabTitle(
     tpAs(locale, words, "wp.offer.edit.pageTitle", {
       branch,
       business: isolated(businessName(business, locale)),

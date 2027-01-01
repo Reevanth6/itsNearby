@@ -7,11 +7,12 @@ import { addressSpeakerOf, tpAs, type Speaker } from "@/lib/business-kind";
 import { tp } from "@/lib/copy-provider";
 import type { BranchSummary } from "@/lib/provider-api";
 import { canMakeStandee, standeeAddress } from "@/lib/standee";
+import { useTabTitle } from "@/lib/use-page-title";
 import { branchName } from "../attention";
 import { useBusinessBranches } from "../branch/useBusinessBranches";
 import { branchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { LoadingState, usePageTitle } from "../ProviderParts";
+import { LoadingState } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
 import { useBusiness } from "../useProviderBusiness";
@@ -53,7 +54,7 @@ function Standee({ site, branch }: { site: string; branch: BranchSummary }) {
   const { locale } = useProviderLocale();
   const { business } = useBusiness();
   const name = branchName(branch, locale);
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.standee.pageTitle", { branch: name, business: businessName(business, locale) }),
   );
   return (
