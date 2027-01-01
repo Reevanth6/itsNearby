@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { OpenNowLine } from "@/components/profile/OpenNowLine";
 import { StatusBanner } from "@/components/profile/ProfileView";
 import "@/components/profile/profile.css";
@@ -138,7 +139,10 @@ function Seller({
       {localityName !== null && <p>{localityName}</p>}
       {isVerifiedProvider && (
         <>
-          <p className="badge">{t(locale, "trust.verifiedProvider")}</p>
+          <p className="badge">
+            <Icon name="check" />
+            {t(locale, "trust.verifiedProvider")}
+          </p>
           <VerifiedNote locale={locale} />
         </>
       )}

@@ -9,7 +9,8 @@ namespace ItsNearby.Modules.Support;
 
 /// <summary>
 /// Support: grievances from users and guests (LEG-01, API-70.12, ST-080; DEC-047). Its own schema: grievances belong to
-/// no product module, and the admin console reads them through the staff API (API-90.21).
+/// no product module, and the admin console reads them through the staff API (API-90.21). It also publishes who runs
+/// the service, and <see cref="MapEndpoints"/> stops an API that would publish placeholders (BUG-098).
 /// </summary>
 public sealed class SupportModule : IModule
 {
