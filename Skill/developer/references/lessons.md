@@ -2173,3 +2173,19 @@ developer got wrong, and the check that would have caught it.
 - **A mark that a test's stand-in sets to say "this happened" is only ever raised.** Check: for each mark set inside a replaced `fetch` or
   handler, a later call that doesn't match leaves it as it was. *(architect review, BUG-073's browser test, 2027-01-01: each answer set it
   anew, so a later one without the title would have failed the test for no fault)*
+- **What stood above a method that is taken out goes with it.** Check: in the diff, read the line after each removed method; a comment there must
+  speak of what now follows it. *(ST-083, own look before the review, 2027-01-01: a slug's comment was left standing on a record)*
+- **A list written by hand that leans on the catalog is held against the catalog by a test.** Check: the test reads the migrated database and
+  asks for each entry what the code assumes of it (it exists, it is open, where its work is done), and names every one that fails.
+  *(ST-083, 2027-01-01: modular kitchens were down as shops; the catalog says that they may work at the customer's home)*
+- **What is missing from somebody else's file isn't gone until the file says that it is whole.** Check: before "not in the file" ends or deletes
+  anything, a test gives a file that stopped halfway, in the way its source marks that, and sees it refused. *(ST-083, 2027-01-01: the
+  map's server answers 200 with the first part and a `remark` when it runs out of time)*
+- **A rule on data from outside names what may pass, not what is bad.** Check: for each list of bad values, count on the real file the values
+  on no list of yours and read them; if what may pass can be named (letters, road numbers, kinds of care), name that instead, and run every
+  old case again. *(ST-083 security review, both looks, 2027-01-01: three such lists let through what nobody had thought of)*
+- **A rule that keeps something out is measured by what it misses.** Check: take the records that another sign says are of that kind, count how
+  many the rule knows, and write the figure beside the rule. *(ST-083 security review F-3, 2027-01-01: its words knew 63 in 100 stays)*
+- **A row left out because a value is missing is decided on, not dropped by the `WHERE`.** Check: for each `IS NOT NULL` or inner join that you
+  add, a test has the row without the value and says what becomes of it. *(ST-083 security review F-1, 2027-01-01: a shop that hides where it
+  is has no point, so it wasn't compared with the map, which would have shown its door)*

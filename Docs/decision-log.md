@@ -13,7 +13,8 @@ Decision:
 Rationale / citations: of the older places, more than half were last edited before 2022; 9 in 10 places have no number on the map; only
 showing the listings needs the lawyer. Lawyer pack 2 L-67, option (c).
 Note (2027-01-01, from the design's reviews): PGs, homes and the trades often run from home stay out at first, which leaves 7,202 places by the
-plan's count. The home trades (452) come in once a walk of their own finds no home among them.
+plan's count. The home trades (452) come in once a walk of their own finds no home among them. The built rules give 8,024 on the map of
+that day: 7,111 shops and 913 banks and ATMs.
 Affects: ST-083, BUG-102, DEC-051, DEC-113 item 2 (still all of Bengaluru); lawyers and notaries are left out, as in the whole product (DEC-122).
 Revisit when: the lawyer answers, the walk finds fewer than 40 of 50 right, or claims show that owners want Call sooner.
 

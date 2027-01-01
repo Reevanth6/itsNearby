@@ -1,6 +1,6 @@
 # ST-083: starter listings for Bengaluru (plan)
 
-**APPROVED by the owner on 2027-01-01 (DEC-124). Nothing is built yet.** DEC-051, DEC-078 items 3 and 4, DEC-093 item 3, DEC-113,
+**APPROVED by the owner on 2027-01-01 (DEC-124). Slice 1 of 4 is built (§9.7): nobody can see anything yet.** DEC-051, DEC-078 items 3 and 4, DEC-093 item 3, DEC-113,
 DEC-122, BUG-102; lawyer pack 2 L-41, L-42, L-67; 08 §3.26 and §5. §7 holds the owner's choices. §9 is the technical
 design, reviewed twice by the architect and by security-privacy on 2027-01-01 (both: approve with changes; the changes are in). The
 security review is `Docs/security/reviews/ST-083.md`.
@@ -12,28 +12,31 @@ ones with a phone number, prices and a badge (DEC-113 item 1).
 
 ## 2. What the map data holds
 
-OpenStreetMap, read on 2027-01-01 for the box 12.83–13.14 N, 77.45–77.78 E. Counted by a script that matched the map's kinds to our
-categories by hand-made rules, so the figures are estimates until the import's own filter has run.
+OpenStreetMap, read on 2027-01-01 for the box 12.83–13.14 N, 77.45–77.78 E, and counted by slice 1's own rules (§9.4) with the real
+command on a throwaway database.
 
 | | Places |
 |---|---|
-| With a name, of any kind this read asked for | 35,179 |
-| Left after §3's rules | 17,371 |
-| …with one clear category of ours | 15,672 |
-| **…and edited on the map since 2024** | **7,966** |
-| …and left after the rule on homes and PGs (§9.4, rule 5) | 7,654 |
-| **…and without the trades that are often run from home (rule 5), until they have a walk of their own** | **7,202** |
-| of these, within 2 km of Jayanagar / Koramangala / Bellandur | 416 / 222 / 196 |
-| Banks and ATMs (DEC-078: shown, never claimable), edited since 2024 | 944 |
+| With a name, of any kind the query asks for | 35,179 |
+| …edited on the map since 2024 | 17,561 |
+| …of an allowed kind, and of no barred one | 9,080 |
+| …not somebody's home or a place to stay, as far as the map tells | 8,202 |
+| …with a name we may show, and no barred word in it | 8,089 |
+| **…in our region and no double: the starter listings** | **8,024** |
+| of these, shops | 7,111 |
+| of these, banks and ATMs (DEC-078: shown, never claimable) | 913 |
 
-- **Phone numbers are rare:** 661 of the 7,654 (9 %) have one, and 794 (10 %) have opening hours.
-- **Food leads:** 2,673 restaurants and 725 cafés. **Home trades are almost missing:** 45 plumbers, electricians and carpenters in all of the
-  17,371. Only our visits bring those.
+- **Phone numbers are rare:** about 9 in 100 have one, and 10 in 100 have opening hours (the plan's count).
+- **Food leads:** 2,629 restaurants and 718 cafés. **Home trades are almost missing:** the plan counted 45 plumbers, electricians and carpenters
+  in all years. Only our visits bring those.
+- 1,301 of the 8,024 have a street and 1,160 a Kannada name; they lie in 863 localities. The plan counted 416 within 2 km of Jayanagar, 222 of
+  Koramangala and 196 of Bellandur.
 - "Edited since 2024" means that somebody changed the entry, not that somebody saw the shop. §6 checks that by eye.
 
 ## 3. What is left out
 
-A place is imported only when a list of allowed kinds names it. So a kind nobody thought of stays out.
+A place is imported only when a list of allowed kinds names it. So a kind nobody thought of stays out. The figures are the plan's, over
+all years unless they say otherwise, from a script with hand-made rules; what the built rules left out is under the table.
 
 | Left out | Why | Places |
 |---|---|---|
@@ -43,10 +46,12 @@ A place is imported only when a list of allowed kinds names it. So a kind nobody
 | Liquor, tobacco, weapons, fireworks, bars and pubs | 08 §3.26 | 576 |
 | A barred word in the name (wine, hookah, crackers, loans, advocate, scan…) | L-41, L-67 | 298 |
 | The same name within 60 m | doubles | 128 |
-| PGs, hostels, guest houses; places that may be somebody's home | LOC-05, DEC-091, the security review | 312 of the 7,966 |
-| Tailors, beauty parlours, cake shops, boutiques, photographers, interior decorators, play schools, day care | often run from home; out until §6, point 2 | 452 |
+| PGs, hostels, guest houses; places that may be somebody's home | LOC-05, DEC-091, the security review | 312 since 2024 |
+| Tailors, beauty parlours, cake shops, boutiques, photographers, interior decorators, play schools, day care | often run from home; out until §6, point 2 | 452 since 2024 |
 | No category of ours fits for certain (schools, temples, offices, hotels, fuel…) | no guessing | 11,500 |
 
+- **Left out by the built rules,** each place counted once, by the first rule that applies: not edited since 2024 17,618; not an allowed kind
+  7,003; a barred kind 1,478; maybe a home 878; a barred word 101; a double 64; a name we can't show 12; outside our region 1.
 - The word list is the one BUG-100 needs for names and items: one list, used by both.
 - **A record is kept of every place read:** taken or left out, by which rule, and when (L-67).
 - E-mail addresses and the map's "operator" names aren't taken: they can name a person.
@@ -117,8 +122,9 @@ status already says it, and two answers to one question can disagree.
 
 ### 9.2 The operator's command
 
-`starter-listings <word>` in the worker's image, like `staff-role`, run on the server only. Each run writes one audit row: reason code,
-counts, the version of the rules, the file's SHA-256 and the map's date. It logs counts and ids, never names.
+`starter-listings <word>` in the worker's image, like `staff-role`, run on the server only. Each run that stores something writes one audit
+row with its reason code and counts, and its own row in `starter_reads` (§9.3), both before the first change. It prints counts and ids,
+never names. How to run it: `infra/starter-listings/README.md`.
 
 | Word | What it does |
 |---|---|
@@ -127,18 +133,24 @@ counts, the version of the rules, the file's SHA-256 and the map's date. It logs
 | `show DEC-nnn` / `hide` | The switch. `show` first runs again what needs only stored data: rule 4, rule 5 by category, rules 6 to 8 |
 | `sample 50 --near <locality>` | A random list for the walk of §6, with `--home-trades` for the second walk |
 
+- `read` came with slice 1; `show` and `hide` come with slice 2, `sample` with slice 4.
 - **`show` refuses** while a TAKEN place was decided by an older version of the rules than the code's (flat numbers and house tags aren't
   stored, so only a new `read` can judge them), and while a listing that a rule now bars has a claim sent in (§9.6).
 - One run at a time: a session lock on a connection of its own, as every batch commits.
 - **The file** comes from OpenStreetMap by hand, with the query kept in `infra/starter-listings/`. It holds phone numbers and names of people, so it
   stays out of the repository and the image, and is deleted after the run together with the file of names. Tests use invented places.
-- Refused: over 64 MB, over 100,000 places, over 200 tags on a place, a text over 300 characters, a repeated key, a point that isn't a number.
+- Refused: over 64 MB, over 100,000 places, over 200 tags on a place, a text over 300 characters or that isn't valid Unicode, a repeated key or
+  place, a point that isn't a number, no date of the map. **And a file with a `remark`:** the map's server adds one when it stopped halfway,
+  and a place missing from the file would end its listing.
 - The worker gets the registrations it lacks today (category rules, search words), and a test resolves the command from the real host.
 
 ### 9.3 What is stored
 
-`provider.starter_places`, one row for each place read, its key the map's own type and id: the outcome, the rule that decided, the rules'
-version, the map's date, ours, the listing's id, and which fields staff corrected. **No name** for a place that was left out.
+`provider.starter_reads`, one row for each file that was stored: its SHA-256, the map's date, the version of the rules, when it started and when
+it finished (empty when it stopped halfway).
+
+`provider.starter_places`, one row for each place read, its key the map's own type and id: the outcome, the rule that decided, the read that met
+it last, the listing's id, and which fields staff corrected. **Never a name.**
 
 `provider.starter_removals`, for a place that staff removed: when, and keyed hashes of its map id and of its names and place (rule 8). Its row in
 `starter_places` goes, as the map's id leads to the name on the public map.
@@ -152,6 +164,7 @@ stored:** phone, e-mail, website, opening hours, operator, house or flat number.
 | (new) | TAKEN or LEFT_OUT | `read` |
 | LEFT_OUT | TAKEN when the rules now let it in; its row goes when a newer file no longer has the place | `read` |
 | TAKEN | GONE when a rule now applies or the place left the map: archived and scrubbed (§9.6) | `read`, `show` |
+| TAKEN, and suspended or with an open claim | stays as it is, whatever the map says, and is named for staff when a rule would end it; the same shop under a new id is its double | `read`, `show` |
 | GONE | TAKEN, as a new listing | `read` |
 | TAKEN, or claimed and then left by its owner | removed: archived and scrubbed, for good | staff |
 | removed | (the hashes are deleted, so the next `read` may take it) | staff, to undo a mistake: audited, with a reason |
@@ -159,25 +172,35 @@ stored:** phone, e-mail, website, opening hours, operator, house or flat number.
 
 - "Left the map" is judged once, after the last batch of a whole file, never from a run that stopped.
 - A name that changes on the map changes the listing; its address on our site (the slug) stays.
-- **`'OSM'` is not an owner's pin:** the CHECK in 0051 is widened; such a point earns no completeness share in ranking; staff's list names it. A
-  point corrected by staff gets the source that staff's own entry has today, and the map's credit goes with the map's point.
+- **`'OSM'` is not an owner's pin:** the CHECK in 0051 is widened; such a point earns no completeness share in ranking (slice 2, before anything is
+  shown: the score reads only whether a place is approximate today); staff's list names it (slice 3: it has no word for it yet). A point corrected by staff gets the source that staff's own entry has today, and the map's credit goes with the map's point.
 
 ### 9.4 The rules
 
 `StarterPlaceRules`, without database access. The first that applies decides, and gives the code in the record.
 
-1. OUTSIDE_REGION; TOO_OLD (not edited since 2024).
-2. BARRED_KIND: 08 §3.26, looked for in **every** tag of the place, so a restaurant that is also tagged as a bar is out.
-3. NOT_AN_ALLOWED_KIND: no line in the list of allowed kinds, which names our category by its slug. A slug that the catalog doesn't know stops
-   the run before it writes.
+1. TOO_OLD: not edited since 2024.
+2. BARRED_KIND: 08 §3.26, looked for in **every** tag of the place, so a restaurant that is also tagged as a bar is out. Of care (`healthcare`)
+   only a pharmacy and an optician pass: any other word bars the place, also one we never saw. And what a tag says it is or sells is read for the
+   words of rule 7, as the map has values that no list names ("Hookah_Cafe").
+3. NOT_AN_ALLOWED_KIND: no line in the list of allowed kinds, which names our category by its slug. A test holds every slug against the
+   catalog; one that is hidden or gone later falls under rule 4.
 4. CLOSED_CATEGORY: hidden, or closed to businesses, in the live catalog. Banks and ATMs are the one exception (DEC-078).
 5. **MAYBE_A_HOME** (LOC-05, DEC-091). By category: every stay (PGs, hostels, guest houses, service apartments), as a women's PG must never show
-   its place; what normally works at the customer's place, or may do either; and the **home trades** of §3, a list of its own that a walk can
-   open. By the map: any place with a flat or unit number, or drawn as a house. A `shop` tag proves nothing: home businesses get it too.
-6. UNUSABLE_NAME: under 2 or over 120 characters, or with a phone number, a link, an e-mail, or control, invisible or direction characters. The
-   street goes through the same checks, and only the street is dropped.
-7. BARRED_WORD, in any of its names. The words are data, shared with BUG-100's screen.
-8. DOUBLE: the same name within 60 m of a place already taken, of a shop that joined, or of a **removed** place; never of the listing itself.
+   its place; what normally works at the customer's place, or may do either (modular kitchens too); and the **home trades** of §3, a list of its own that a walk can
+   open. By the map: any place with a flat or unit number, also one written into any other part of its address, or drawn or used as a house
+   (`StarterHomes`). **And by its name,** in any language the map has: a stay ("PG", "P.G.", "Co Living", "ಹಾಸ್ಟೆಲ್") or a home trade ("Boutique",
+   "Tailors"). A `shop` tag proves nothing: home businesses get it too. A floor number is no sign: shops in a mall have one. The
+   words know 73 in 100 of the stays on the map; the kind's tag and the walk are for the rest.
+6. UNUSABLE_NAME: under 2 or over 120 characters, or with a phone number, a link, an e-mail, control, invisible or direction characters, or a
+   letter that is neither Latin nor Kannada, as it can look like one. The street may have 300 characters and no contact either, and only the
+   street is dropped. Any digit in it counts as a house number ("MG Road, 12"), unless a road or an area is called by it: "5th Cross", "80 Feet
+   Road", "Sector 2" (`StarterStreets`).
+7. BARRED_WORD, in any of its names, in English and Kannada, accents and digits left off ("Wine2"). The words that 08 §3.26 bars are data, shared with BUG-100's
+   screen; those of closed trades are the rule's own, and a trade may use its usual ones: a bank is a small finance bank, a vet has a clinic.
+8. OUTSIDE_REGION: in none of our localities. Then DOUBLE: the same name within 60 m of a place already taken, of a shop that joined (also
+   one that its owner took off after it was public), or of a **removed** place; never of the listing itself. A joined shop that doesn't say
+   where it is counts by its name in the whole city: the map's entry would show its door (LOC-05).
    - The map may draw a removed shop again under a new id, so its hashes are compared. One hash for each of its names together with its
      rough square; a new place is looked up in its own square and the eight around it, and one match is enough.
    - The key is this table's alone, and its version is stored. `read` refuses when a stored version has no key: otherwise removed shops would
@@ -225,19 +248,29 @@ stored:** phone, e-mail, website, opening hours, operator, house or flat number.
 - **A claim never holds up a removal.** "Open" includes a claim that was started and never sent in, which lives 90 days and which staff can't
   decide. So remove closes the open claims itself, as an approval does with rival claims, and tells the claimants. When one was sent in,
   staff see it first and can decide it instead, with the listing suspended meanwhile.
-- **`read` and `show`** close claims that were never sent in, in the same way. They leave a listing with a claim sent in as it is and name it for
+- **`read` and `show`** close claims that were never sent in, in the same way (slice 3; until then `read` leaves every listing with an open claim,
+  and none can be opened while the switch is off). They leave a listing with a claim sent in, or a suspended one, as it is and name it for
   staff; `show` refuses until that is settled.
 - **Claims:** nobody can prove one by phone, as there is no number, so each goes to a platform admin (HIGH_RISK). Right for the pilot; to be looked at
   again when claims become many.
 - **Locks,** the decider's order for all four (`read`, `show`, remove, correct): the business (`ProviderLocks.LockBusinessAsync`, by id when there are
   several), its claims, their cases, then the rows. Sending in and approving a claim refuse an archived business. Each pair has a test
   with two connections.
+- **A `read` that is running** plans from what stood when it began. So remove, correct and suspend of a starter listing take the command's own
+  lock too, and say so when they can't have it. And a listing that still stands although its place was removed ends, like any other that
+  a rule bars: today its row would go and the listing stay, which can't happen before there is a removal (slice 3).
 
 ### 9.7 Slices
 
-1. The tables, the switch (off), the rules, `read`. Nothing can be seen.
-2. Search's own read, the speed run with the listings, the drawings, then the label, credit, claim link and pages; `show` and `hide`.
-3. Remove, correct, "Ask us to remove it" with its alert, the line in the Privacy Notice, the restore step.
+1. The tables, the switch (off), the rules, `read`. Nothing can be seen. **Built 2027-01-01.**
+2. Search's own read, the speed run with the listings, the drawings, then the label, credit, claim link and pages; `show` and `hide`. From the
+   code's review: `read --confirm` queues the search rebuild as well, a map point earns no completeness share (§9.3), and no result holds a
+   hidden listing between `hide` and the end of the rebuild.
+3. Remove, correct, "Ask us to remove it" with its alert, the line in the Privacy Notice, the restore step; sending in and approving a claim
+   refuse an archived business, and `read` closes claims never sent in; the map as a source on staff's pages. From the code's review: the lock
+   of §9.6; production refuses the key that local development uses for the hashes; which of the key's versions a
+   removal is written with, as the setting has no current one yet; and **how a removal gets all the names of a place,** as we
+   keep only the two we show (rule 8 wants a hash for each).
 4. The run, `sample` and the two walks. `show` waits for §6.
 
 Each slice's code has its own architect review, and slices 1 and 3 a security review.

@@ -170,8 +170,6 @@ public sealed partial record StaffFactorCommand(string Verb, Guid UserId, string
 /// <summary>The worker's command line for <see cref="StaffFactorCommands"/>: prints, gives the exit code.</summary>
 public static class StaffFactorCli
 {
-    public static bool IsCommand(IReadOnlyList<string> args) => args.Count > 0 && args[0] == StaffFactorCommand.Name;
-
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> args, TextWriter output,
         CancellationToken ct)
     {

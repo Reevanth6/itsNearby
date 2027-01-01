@@ -137,8 +137,6 @@ public sealed record StaffRoleCommand(string Verb, Guid UserId, string Role, str
 /// <summary>The worker's command line for <see cref="StaffRoleCommands"/>: prints, gives the exit code.</summary>
 public static class StaffRoleCli
 {
-    public static bool IsCommand(IReadOnlyList<string> args) => args.Count > 0 && args[0] == StaffRoleCommand.Name;
-
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> args, TextWriter output,
         CancellationToken ct)
     {

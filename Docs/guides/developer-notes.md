@@ -1217,6 +1217,27 @@ scan, 2026-12-26)
 
 Remove a story's section once its items are done.
 
+### ST-083 starter listings (slice 1 of 4 built, `st-083-starter-listings`, 2027-01-01; design `Docs/design/ST-083-starter-listings.md`, DEC-124)
+
+- **How to run it:** `infra/starter-listings/README.md`. A file of the map holds people's phone numbers and names: never in the repository, a
+  test, a log or a message. Tests use invented places.
+- **Whoever reads public businesses without `provider.v_public_branches` asks `StarterListings.VisibleSql` too;** else starter listings show
+  while the switch is off. Four do today (`ClaimService`, `DuplicateFinder`, `ProfileStore`, `AddressMatches`). **The next migration that
+  replaces the view carries 0093's last condition on,** word for word: `StarterListingSwitchTests` compares the two.
+- **A change to the kinds, the words or the tags** (`StarterKinds`, `StarterHomes`, `StarterStreets`, `StarterPlaceRules`, `BarredWords`) takes
+  a new `StarterPlaceRules.Version`. `A_change_of_the_lists_takes_a_new_version_of_the_rules` fails until both values are written anew. `BarredWords`
+  is shared on purpose: BUG-100's screen of names and items is to use it, so a word added there counts here as well.
+- **A `read` ends every listing whose place the file lacks.** So a test that stores a file starts with no starter listing and takes its own away
+  (`StarterListingTestBase`), and a file for a part of the city would end the rest: always the whole query.
+- **The rules on the real file** (35,179 places): 8,024 listings, stored in about a minute; a second run of the same file changes nothing. Read
+  the file of names after each change of the words: the first look found 16 that shouldn't have been let in.
+- **`BarredWords.WordsOf` also makes the keys by which names are compared, and those that go into the hashes of a removal.** Once a removal is
+  stored, another way of cutting a text into words lets that shop back in: `The_stored_hashes_stay_what_they_are` then fails.
+- **Before slice 2 shows anything:** a map point still counts as an exact place in the listing's score (`ListingCompleteness.OfBranch`), as the
+  view says only whether a place is approximate. Design §9.3 says it earns no share.
+- **Before slice 3 lets staff remove one:** sending in and approving a claim don't yet refuse an archived business, `read` leaves a listing with
+  any open claim, the console has no word for the source `OSM`, and `StarterRemovalKeys` doesn't say which version a removal is written with.
+
 ### ST-120 a photo from someone who has no shop (2026-12-29; design `Docs/design/ST-120-work-photo.md`, DEC-108)
 
 - **Which photo a claim takes is the API's answer:** `requiredEvidence` names `WORK_PHOTO` only while `EvidenceRules.NeedsShopPhotoSql` is
@@ -4152,9 +4173,8 @@ Remove a story's section once its items are done.
 
   Only an ACTIVE account is given a role. Revoking the last Platform Admin needs `--force`, and `--force` is
   refused anywhere else (exit 2), so the audit's `forced` is only true when it overrode something. Then run
-  `staff-factor issue` for a new staff member (below). The worker picks between `staff-factor` and `staff-role`
-  with a ternary in `Program.cs`; a third ops command should turn that into a name-to-command lookup (architect
-  NIT on ST-052 slice 2b, 2026-12-16, left as is).
+  `staff-factor issue` for a new staff member (below). A new command of the worker is one line in `OpsCommand`,
+  which finds it by its first word and registers what it needs (ST-083, 2027-01-01).
 
   Deleting an account revokes its ACTIVE assignments (`revoke_reason` `ACCOUNT_DELETED`) in the anonymisation
   transaction.
