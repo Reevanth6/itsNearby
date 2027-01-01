@@ -75,7 +75,7 @@ export const englishProfile = {
   "category.paidAnswer":
     "No. The order comes from how well a business matches, how near it is and how fresh its " +
     "details are. Payment never changes that order. Advertisements, when we add them, will be " +
-    "marked “Ad”.",
+    "marked “Ad” and shown apart from these results.",
   "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
   "category.chargeAnswer":
     "No. You call or visit the business and deal with it directly. " +
@@ -162,7 +162,7 @@ export const kannadaProfile: Record<ProfileCopyKey, string> = {
   "category.paidAnswer":
     "No. The order comes from how well a business matches, how near it is and how fresh its " +
     "details are. Payment never changes that order. Advertisements, when we add them, will be " +
-    "marked “Ad”.",
+    "marked “Ad” and shown apart from these results.",
   "category.chargeQuestion": `Does ${BRAND_NAME} charge me?`,
   "category.chargeAnswer":
     "No. You call or visit the business and deal with it directly. " +

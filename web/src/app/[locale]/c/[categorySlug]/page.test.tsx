@@ -223,9 +223,11 @@ describe("the questions (02 §7, ST-119 slice 6)", () => {
       [`Does ${BRAND_NAME} charge me?`, false],
       ["Are these prices final?", false],
     ]);
-    // D010, DEC-114: the order isn't paid for, and an advertisement would be marked.
+    // D010, DEC-114: the order isn't paid for; an advertisement would be marked, and not one of
+    // "these results", so the "No" holds on a page that shows one.
     expect(section).toHaveTextContent(
-      "Payment never changes that order. Advertisements, when we add them, will be marked “Ad”.",
+      "Payment never changes that order. Advertisements, when we add them, will be marked “Ad” " +
+        "and shown apart from these results.",
     );
     expect(section).toHaveTextContent(`${BRAND_NAME} takes no payment and no booking.`);
   });

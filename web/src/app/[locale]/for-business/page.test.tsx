@@ -33,8 +33,8 @@ describe("the page for businesses", () => {
 
     const fair = partOf("The order of results can't be bought");
     expect(fair.getByText(/ordered mainly by/)).toHaveTextContent(
-      "Payment never changes that order. If we add advertisements later, each will be marked " +
-        "“Ad” and shown apart from these results.",
+      "Payment never changes that order. When we add advertisements, each will be marked " +
+        "“Ad” and shown apart from the normal results.",
     );
   });
 
