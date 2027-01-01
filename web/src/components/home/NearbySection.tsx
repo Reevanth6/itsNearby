@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Icon } from "@/components/Icon";
 import { ShopLine } from "@/components/search/ShopLine";
+import { VerifiedMark } from "@/components/VerifiedMark";
 import { profilePath } from "@/lib/branch-path";
 import { openStateText } from "@/lib/card-hours";
 import { format, t, type Locale } from "@/lib/i18n";
@@ -65,8 +65,7 @@ function NearbyCard({ locale, card, now }: NearbyCardProps) {
         </div>
       )}
       <p className="verified">
-        <Icon name="check" />
-        {t(locale, "trust.verifiedProvider")}
+        <VerifiedMark locale={locale} />
       </p>
     </li>
   );

@@ -41,8 +41,9 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
             WHERE category.is_active
             """);
 
-        // 08 §3.1–3.25 less the duplicates and exclusions of DEC-011 §5: every cluster but OTHER, two levels.
-        Assert.Equal((375L, 263L, 25L, 0L, 0L, 1L), catalog);
+        // 08 §3.1–3.25 less the duplicates and exclusions of DEC-011 §5, and the two hidden by 0092 (DEC-122): every
+        // cluster but OTHER, two levels.
+        Assert.Equal((373L, 261L, 25L, 0L, 0L, 1L), catalog);
     }
 
     [Theory]
@@ -108,9 +109,7 @@ public sealed class LaunchCatalogTests(PostgresFixture database)
     }
 
     [Theory]
-    [InlineData(16003)] // lawyers & advocates (08 §5 Q4)
-    [InlineData(16004)] // notary (Q4)
-    [InlineData(25001)] // banks & ATMs (Q11)
+    [InlineData(25001)] // banks & ATMs (08 §5 Q11); lawyers and notaries (Q4) are hidden (HiddenCategoryTests)
     [InlineData(25003)] // gold loan (Q11)
     public async Task Directory_categories_show_no_prices_reviews_or_promotions(int number)
     {

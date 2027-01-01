@@ -1067,6 +1067,12 @@ scan, 2026-12-26)
   and domestic help and home tutors (Q6), "Licence verified" for pre-schools and day care (Q7, which are not
   restricted, even in the restricted care cluster), and keeping lawyers out of the
   coverage bonus and "Nearby" highlights (Q4).
+- **A category is hidden with `is_active = false`, not deleted** (BUG-103, DEC-122, 2027-01-01): lawyers and notaries since 0092. It then
+  has no page, list, search word, suggestion or sitemap entry, and no business can choose it. Before you hide another: a business that is
+  already in it stays public, can be found by its name and can still be edited, so move or hide it too (an owner who takes the hidden
+  category off can't put it back); and look at what its
+  `category_rented_items` and aliases answered, since another category may now take the same words. To bring these two back, also delete
+  0092's "agreement" row.
 - The API matches on `category_aliases.alias`, normalised when the snapshot loads. `normalized_alias` is only
   `lower(alias)` here, and `weight` and `locale` are unused (the search-relevance review of `TextMatch`, ST-020).
 
@@ -2020,6 +2026,14 @@ Remove a story's section once its items are done.
 
 - **A grievance's periods come from the API:** `GET /v1/legal/policies` gives `grievancePeriods`, from `Support:Grievances`. Never
   write "7 days" in a page: use `within()` of `web/src/lib/legal.ts`. Without an answer a page names no period.
+- **Who runs the service comes from settings (BUG-098, 2027-01-01):** `Legal:Operator:{LegalName, RegisteredOffice, CompanyNumber,
+  CustomerCareEmail, CustomerCarePhone}` and `Support:Grievances:{OfficerName, OfficerEmail, OfficerPostalAddress}`. Outside Development
+  the API stops at the start while one is a placeholder ("to be added", "to be appointed", `.example`, `.invalid`). The real values go in
+  the deploy settings only, never in this public repository (DEC-079). `Legal:AllowPlaceholders=true` lets a test host or a staging run
+  start with them; Production refuses them whatever it says.
+- **The words on ranking follow the weights (BUG-099):** change `Search:Weights` so that their order changes, or add a factor, and
+  `web/src/lib/ranking-factors.test.ts` fails until `ranking-factors.ts`, `category.paidAnswer` and `business.fair.body` say the same.
+  The groups on the page (DEC-117, DEC-110) have no such test: change the page with them.
 - **A raw event lives 90 to about 120 days,** not 90: whole months are dropped (`EventPartitions`). The Privacy Notice says "about 4
   months", so shorten or lengthen both together.
 - **A purged evidence row has two causes (DEC-128, migration 0093):** `purge_reason` NULL is the retention job's, `SHOWS_AADHAAR` is a staff

@@ -9,6 +9,7 @@ import '../offers/offer_screen.dart';
 import '../offers/price_block.dart';
 import '../profile/branch_profile_screen.dart';
 import '../profile/hours_text.dart';
+import '../verified_mark.dart';
 import 'card_contact_buttons.dart';
 import 'rental_text.dart';
 import 'result_text.dart';
@@ -95,6 +96,7 @@ class ResultCardView extends StatelessWidget {
             ].join(', '),
             // The card's own semantics are left out below, so its tap is given here for TalkBack.
             onTap: open,
+            customSemanticsActions: card.isVerifiedProvider ? verifiedMeaningAction(context) : null,
             child: ExcludeSemantics(
               child: InkWell(
                 onTap: open,
@@ -168,10 +170,11 @@ class ResultCardView extends StatelessWidget {
     );
   }
 
-  /// What was checked has a tick; the others are warnings (02 §1.1).
+  /// What was checked has a tick; the others are warnings (02 §1.1). The verified mark says what
+  /// it means when tapped (BUG-101).
   Widget _trustLabel(AppLocalizations strings, String label) {
-    final isChecked =
-        label == strings.trustVerifiedProvider || label == strings.trustProviderConfirmed;
+    if (label == strings.trustVerifiedProvider) return const VerifiedMark();
+    final isChecked = label == strings.trustProviderConfirmed;
     return StateLabel(
       label,
       tone: isChecked ? LabelTone.verified : LabelTone.plain,

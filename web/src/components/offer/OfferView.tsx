@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { OpenNowLine } from "@/components/profile/OpenNowLine";
 import { StatusBanner } from "@/components/profile/ProfileView";
 import "@/components/profile/profile.css";
+import { VerifiedNote } from "@/components/VerifiedMark";
 import { profilePath } from "@/lib/branch-path";
 import { format, t, type Locale } from "@/lib/i18n";
 import type { OfferCategory } from "@/lib/offer-category";
@@ -135,7 +137,15 @@ function Seller({
         </Link>
       </p>
       {localityName !== null && <p>{localityName}</p>}
-      {isVerifiedProvider && <p className="badge">{t(locale, "trust.verifiedProvider")}</p>}
+      {isVerifiedProvider && (
+        <>
+          <p className="badge">
+            <Icon name="check" />
+            {t(locale, "trust.verifiedProvider")}
+          </p>
+          <VerifiedNote locale={locale} />
+        </>
+      )}
       <OpenNowLine
         locale={locale}
         branch={{ hours: branch.hours, liveStatus: isUnmanaged ? undefined : branch.liveStatus }}

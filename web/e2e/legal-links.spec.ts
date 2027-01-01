@@ -11,6 +11,8 @@ const LEGAL = [
   { name: "Privacy Notice", path: "/en/legal/privacy" },
   { name: "Grievance Officer", path: "/en/legal/grievance-officer" },
   { name: "Raise or check a grievance", path: "/en/grievance" },
+  { name: "About and contact", path: "/en/legal/about" },
+  { name: "How results are ordered", path: "/en/legal/how-results-are-ordered" },
 ];
 const PAGES = [
   "/en",
@@ -33,7 +35,7 @@ const PAGES = [
 const footer = (page: Page) => page.getByRole("contentinfo");
 
 for (const path of PAGES)
-  test(`BUG-052: ${path} ends with the four links`, async ({ page }) => {
+  test(`BUG-052: ${path} ends with the legal links`, async ({ page }) => {
     await new ScriptedApi().attach(page);
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(path);
@@ -103,6 +105,50 @@ for (const { name, path } of LEGAL)
     await expect(page).toHaveURL(/\/en$/);
   });
 
+test("BUG-098: every page ends with who runs the service and how to reach them", async ({
+  page,
+}) => {
+  await new ScriptedApi().attach(page);
+  for (const path of ["/en", "/en/search?q=plumber", SHOP]) {
+    await page.goto(path);
+
+    await expect(page.locator(".site-operator"), path).toHaveText(/^Run by .+ · \S+@\S+$/);
+    await expect(footer(page).getByRole("link", { name: /@/ })).toHaveAttribute("href", /^mailto:/);
+  }
+});
+
+test("BUG-101: the mark on a card leads to what it means", async ({ page }) => {
+  await new ScriptedApi().attach(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/en/c/plumbers");
+  const mark = page.getByRole("link", { name: "Verified business: What this means" }).first();
+
+  // All of the mark takes the tap: nothing of the card lies over it.
+  await mark.scrollIntoViewIfNeeded();
+  const isOnTop = await mark.evaluate((link) => {
+    const { left, top, width, height } = link.getBoundingClientRect();
+    return [0.1, 0.5, 0.9].every((part) =>
+      link.contains(document.elementFromPoint(left + width * part, top + height / 2)),
+    );
+  });
+  expect(isOnTop).toBe(true);
+  await mark.click();
+
+  await expect(page).toHaveURL(/\/en\/legal\/verified-business$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "What “Verified business” means",
+  );
+});
+
+test("BUG-101: a shop's page says it beside the mark", async ({ page }) => {
+  await new ScriptedApi().attach(page);
+  await page.goto(SHOP);
+
+  await expect(page.locator(".verified-note")).toContainText("We checked who runs it");
+  await page.getByRole("link", { name: "What this means" }).click();
+  await expect(page).toHaveURL(/\/en\/legal\/verified-business$/);
+});
+
 for (const path of ["/en/grievance", `${SHOP}/report`])
   test(`BUG-052: signing in on ${path} keeps what was written, until they sign out`, async ({
     page,
@@ -145,7 +191,9 @@ test("BUG-052: at sign-in the links open beside the form", async ({ page }) => {
   await expect(page.getByLabel("Mobile number")).toHaveValue("9999900001");
 });
 
-test("BUG-052: the four pages are fetched when they are asked for, not ahead", async ({ page }) => {
+test("BUG-052: the legal pages are fetched when they are asked for, not ahead", async ({
+  page,
+}) => {
   await new ScriptedApi().attach(page);
   const asked: string[] = [];
   page.on("request", (request) => {

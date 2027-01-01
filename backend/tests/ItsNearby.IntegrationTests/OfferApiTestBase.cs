@@ -117,6 +117,16 @@ public abstract class OfferApiTestBase(PostgresFixture database) : BranchApiTest
             new { slug });
     }
 
+    /// <summary>
+    /// The first category on the migrated catalog whose <c>profile</c> meets the condition and that is shown: a hidden
+    /// one is refused before its rules are asked (BUG-103).
+    /// </summary>
+    protected Task<Guid> ShownCategoryAsync(string condition) => ScalarAsync<Guid>($"""
+        SELECT category.id FROM taxonomy.category_profiles profile
+        JOIN taxonomy.categories category ON category.id = profile.category_id
+        WHERE category.is_active AND {condition} ORDER BY category.id LIMIT 1
+        """);
+
     /// <summary>A fan with a fixed price and stock: a product of a stock-tracked category (SF_P, 0015).</summary>
     protected async Task<Dictionary<string, object?>> FanAsync(Guid branchId, string name = "Havells ceiling fan",
         string? brand = "Havells", string? model = "Festiva 1200") => new()

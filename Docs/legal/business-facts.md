@@ -16,10 +16,8 @@ is not done yet; the number after it is its entry in our own list of faults (`Do
   which people search for products, shops and services near them.
 - **Businesses list free.** A listing shows products and services with prices and stock, hours, whether the shop is
   open now, and contact details. The free **"verified"** mark means staff saw papers that show who runs the business.
-  It does not mean the trade's licence was checked or the address was visited. **Today** the mark is the two words
-  "Verified business" alone, with no link; only the foot of a category page says what was checked, and nowhere is
-  it said that no licence was. **Planned before the pilot:** what was and was not checked is said beside the mark or
-  one tap from it (BUG-101).
+  It does not mean the trade's licence was checked or the address was visited. What was and was not checked is said
+  beside the mark on a shop's and an item's page, and one tap from it on a card, on a page of its own (BUG-101).
 - **Customers** search without an account. To see a phone number or get directions they sign in with their mobile
   number and a one-time code sent on WhatsApp, and confirm they are 18 or older.
 - **What it does not do:** it takes no orders, no payments from customers, no bookings, no delivery, and has no chat.
@@ -45,8 +43,8 @@ is not done yet; the number after it is its entry in our own list of faults (`Do
   impersonating images; 3 hours after a court or government order). All are calendar time; no paper may promise a
   longer one. **Today** the product works to 24 hours and 15 days, with one clock for every kind of complaint, and
   its public pages say 15 days. **Planned before the pilot:** 7 days and the shorter clocks (BUG-097).
-- **How results are ordered. Today** no page explains it, and the one answer on a category page names three of the
-  five things the order depends on. **Planned before the pilot:** a page that names all five (BUG-099).
+- **How results are ordered.** A page, linked from the foot of every page and from the app, names the groups results
+  are listed in and the five things the order depends on, heaviest first, and says that no payment is one (BUG-099).
 
 ## 2. Where it stands
 
@@ -55,10 +53,10 @@ is not done yet; the number after it is its entry in our own list of faults (`Do
   filing). That moves it from 15 January 2027 by about 2 to 4 weeks; no new date is set. There is no fallback in the
   owner's own name. The pilot is website only, English only, for invited shops in Jayanagar, Bellandur and
   Koramangala. The public launch has no date.
-- **The company runs the pilot and everything after it. Today** no page says who runs the service: there is no
-  legal name, office address or customer-care contact, the Grievance Officer's name and email are placeholders, and
-  there is no place to set a postal address. **Planned before the pilot:** the site shows the company's name, its
-  registered office, a customer-care contact and the Grievance Officer's contact (BUG-098). The owner's own name is
+- **The company runs the pilot and everything after it. Today** the site and the app have the places for the
+  company's name, registered office, company number and customer-care contact, and for the Grievance Officer's name,
+  email and postal address, all with placeholders. **Planned before the pilot:** the real values, once the company
+  exists; a deployed service doesn't start without them (BUG-098). The owner's own name is
   not published as the operator; whether the Grievance Officer may be shown by role alone is a question for the
   lawyer.
 - **Nothing is sold in the pilot**, the set-up service included. No GST registration, current account or gateway
@@ -167,6 +165,21 @@ meaning each in every paper:
   promotion balance (free credit). **Not settled:** the owner would like a plan bought during the 3 free months to
   start when they end. On a 12-month plan that holds paid money for more than 365 days, so the lawyer must confirm it
   first (lawyer pack 2, L-30). Until then a paid term starts on the day of payment.
+- **Coupon codes** (owner, 2027-01-01). Single-use codes that the company gives to businesses, for a free trial of the
+  Growth plan or a discount on one purchase, from the public launch. A code has no cash value. A trial
+  is 90 days at most, a discount 50 % at most. A code and vouchers are not used on the same purchase: the business picks
+  one. The draft Terms do not cover codes yet.
+- **Settled with the stories** (owner, 2027-01-01, DEC-129; where a line above differs, this one is right):
+  - A 12-month plan is exactly 365 days. Days lost through the company's fault are paid back in money on it, and added
+    on a 3-month plan.
+  - One plan covers all branches of a business. The customers of all branches count together, each once in a plan month.
+  - At the public launch the plan gives turns in the promoted spots. The monthly credit, and the opening offer's ₹300,
+    start only with the prepaid balance.
+  - Free months are given once to a business: the opening offer or a trial code, not both.
+  - The next 3-month plan can be bought in the last 14 days of the current one; a 12-month plan only after the current
+    plan has ended, until the lawyer answers.
+  - If a plan ends early without fraud or a payment taken back by the bank, its vouchers last 60 days from that end. A
+    voucher comes back if the plan bought with it is refunded in full.
 - **Deal notifications** go by an area the customer saved or last searched, never by live location.
 - **Where it is sold:** on the website only, paid through the gateway by UPI or card, to the company. The Android app
   shows a business's plan and balance with no price and no way to buy.
@@ -180,7 +193,7 @@ meaning each in every paper:
 | `Docs/legal/entity-decision.md` | Which entity, and why a One Person Company; for the company secretary |
 | `Docs/legal/accountant-brief.md` | GST, income tax and accounts; for the chartered accountant |
 | `Docs/legal/lawyer-review-pack.md` | Items L-01 to L-21: the launch (grievance officer, seller terms, privacy, retention) |
-| `Docs/legal/lawyer-review-pack-2-paid-services.md` | Items L-22 to L-67: the paid services |
+| `Docs/legal/lawyer-review-pack-2-paid-services.md` | Items L-22 to L-68: the paid services |
 | `Docs/legal/draft-seller-terms.md`, `draft-privacy-notice.md` | Drafts for the free service |
 | `Docs/legal/draft-paid-services-terms.md`, `draft-advertising-policy.md`, `draft-refund-and-cancellation-policy.md`, `draft-consent-texts.md` | Drafts for the paid services (consent texts C-1 to C-13) |
 | `Docs/ops/gateway-quote-requests.md` | The questions and quote requests for the two gateways |

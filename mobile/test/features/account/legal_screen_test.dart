@@ -15,7 +15,18 @@ const _policies = {
     {'type': 'TERMS', 'version': '1.0', 'effectiveDate': '2026-12-01'},
     {'type': 'PRIVACY', 'version': '1.1', 'effectiveDate': null},
   ],
-  'grievanceOfficer': {'name': 'Asha Rao', 'email': 'grievance@example.in'},
+  'grievanceOfficer': {
+    'name': 'Asha Rao',
+    'email': 'grievance@example.in',
+    'postalAddress': '2 Test Road',
+  },
+  'operator': {
+    'legalName': 'Example Services Private Limited',
+    'registeredOffice': '1 Test Road',
+    'companyNumber': 'U00000KA2027PTC000000',
+    'customerCareEmail': 'care@example.in',
+    'customerCarePhone': '080 0000 0000',
+  },
 };
 
 FakeHttpAdapter _api(FutureOr<Object?> Function() policies) => FakeHttpAdapter(
@@ -50,11 +61,43 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Legal'), findsOneWidget);
     expect(find.text('Version 1.0, in force since Dec 1, 2026'), findsOneWidget);
     expect(find.text('Version 1.1'), findsOneWidget);
+    expect(find.text('Asha Rao\ngrievance@example.in\n2 Test Road'), findsOneWidget);
+    // BUG-098: who runs the service, where they are and how to reach them.
+    expect(
+      find.text(
+        'Example Services Private Limited\n1 Test Road\ncare@example.in · 080 0000 0000',
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('BUG-098: an older API gives the officer alone, and About still opens', (
+    tester,
+  ) async {
+    final opened = mockUrlLauncher();
+    await _openLegal(
+      tester,
+      _api(
+        () => const {
+          'policies': <Object>[],
+          'grievanceOfficer': {'name': 'Asha Rao', 'email': 'grievance@example.in'},
+        },
+      ),
+    );
+
     expect(find.text('Asha Rao\ngrievance@example.in'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'About and contact'));
+    await tester.pumpAndSettle();
+    expect(opened, ['http://10.0.2.2:3000/en/legal/about']);
   });
 
   testWidgets('opens every legal and grievance page in the browser', (tester) async {
     final opened = mockUrlLauncher();
+    // As high as the whole list.
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await _openLegal(tester, _api(() => _policies));
 
     for (final finder in find.byType(ListTile).evaluate().toList()) {
@@ -68,6 +111,8 @@ void main() {
       'http://10.0.2.2:3000/en/legal/grievance-officer',
       'http://10.0.2.2:3000/en/grievance',
       'http://10.0.2.2:3000/en/grievance#check-title',
+      'http://10.0.2.2:3000/en/legal/about',
+      'http://10.0.2.2:3000/en/legal/how-results-are-ordered',
     ]);
   });
 

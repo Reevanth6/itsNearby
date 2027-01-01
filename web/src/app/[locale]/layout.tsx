@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { FaultWatch } from "@/components/faults/FaultWatch";
+import { OperatorLine } from "@/components/legal/OperatorLine";
 import { ForgetSearches } from "@/components/search/ForgetSearches";
 import { HistoryWatch } from "@/components/search/HistoryWatch";
 import { SignInSheetHost } from "@/components/signin/SignInSheet";
@@ -48,7 +50,11 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <ForgetSearches />
         <HistoryWatch />
         <SignInSheetHost locale={locale}>{children}</SignInSheetHost>
-        <SiteFooter locale={locale} />
+        <SiteFooter locale={locale}>
+          <Suspense>
+            <OperatorLine locale={locale} />
+          </Suspense>
+        </SiteFooter>
       </body>
     </html>
   );

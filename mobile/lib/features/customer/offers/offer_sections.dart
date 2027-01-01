@@ -9,6 +9,7 @@ import '../profile/branch_profile_screen.dart';
 import '../profile/open_state.dart';
 import '../profile/profile_banners.dart';
 import '../results/rental_text.dart';
+import '../verified_mark.dart';
 import 'fact_text.dart';
 import 'offer_text.dart';
 
@@ -184,16 +185,11 @@ class SellerCard extends StatelessWidget {
           ),
         ),
         if (where != null) Text(where, style: Theme.of(context).textTheme.bodySmall),
+        if (branch.isVerifiedProvider) const VerifiedNote(),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            if (branch.isVerifiedProvider)
-              StateLabel(
-                strings.trustVerifiedProvider,
-                tone: LabelTone.verified,
-                icon: Icons.check,
-              ),
             if (!isClosedForGood(branch)) ...[
               if (branch.hours.openNow != null) StateLabel(state.open, tone: state.openTone),
               if (state.live case final live?) StateLabel(live, tone: state.liveTone),

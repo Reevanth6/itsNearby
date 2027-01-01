@@ -98,6 +98,10 @@ nothing. Wrong contacts are rate-limited like the OTP checks (5 per ticket per h
 The SLA durations are provisional config values: acknowledge in 24 h, resolve in 7 days (LEG-05 c;
 15 until BUG-097). `GET /v1/legal/policies` gives both, and the pages say what it gives.
 
+**Who runs the service (BUG-098):** the same answer has `operator` (legal name, registered office, company number,
+customer-care email and phone; `Legal:Operator`) and the officer's `postalAddress`. Both are optional to a client, for
+an older API. Outside Development the API doesn't start while one of them is blank or a placeholder.
+
 Whether this is its own module or part of Admin is for the architect. Draft: a small `Support` module with Contracts,
 since the admin console only reads it through API-90.21. *(Q5)*
 

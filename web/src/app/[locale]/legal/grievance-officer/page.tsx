@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import { OfficerContact } from "@/components/legal/OfficerContact";
+import { OperatorContact } from "@/components/legal/OperatorContact";
 import { BRAND_NAME } from "@/lib/brand";
 import { getLegalPolicies, within } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
@@ -44,6 +45,8 @@ export default async function GrievanceOfficerPage({ params }: PageProps) {
           any time with it and the email or mobile number you gave.
         </li>
       </ul>
+      <h2>Who runs {BRAND_NAME}</h2>
+      <OperatorContact operator={found?.operator} />
     </LegalDocument>
   );
 }

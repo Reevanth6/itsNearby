@@ -96,9 +96,7 @@ public sealed class OfferCopyRefusalTests(PostgresFixture database) : OfferCopyT
             "Orient fan", brand: "Orient"));
         var fine = await CreatedOfferAsync(host, branch.Creator.Token, await FanAsync(branch.BranchId,
             "Bajaj fan", brand: "Bajaj"));
-        var directoryCategory = await ScalarAsync<Guid>("""
-            SELECT category_id FROM taxonomy.category_profiles WHERE is_directory_only ORDER BY category_id LIMIT 1
-            """);
+        var directoryCategory = await ShownCategoryAsync("profile.is_directory_only");
         await ExecuteAsync("""
             UPDATE catalog.offers
             SET batches = '[{"days":["MON"],"startTime":"10:00","endTime":"11:00"}]'::jsonb WHERE id = @batched;
