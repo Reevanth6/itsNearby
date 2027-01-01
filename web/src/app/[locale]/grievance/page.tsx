@@ -3,11 +3,16 @@ import Link from "next/link";
 import { ForOnePerson } from "@/components/ForOnePerson";
 import { SiteHeader } from "@/components/SiteHeader";
 import { BRAND_NAME } from "@/lib/brand";
+import { getLegalPolicies, within } from "@/lib/legal";
 import { requireEnglish } from "@/lib/legal-route";
 import { GrievanceForm } from "./GrievanceForm";
 import { TicketStatus } from "./TicketStatus";
 
 type PageProps = { params: Promise<{ locale: string }> };
+
+// Rendered per request through the shared 5-minute cache, as the legal pages are: a build without
+// the API must not leave the page without its periods.
+export const dynamic = "force-dynamic";
 
 // The form is for people, not crawlers (02 §4.1); the legal pages are the indexable ones.
 export const metadata: Metadata = {
@@ -19,6 +24,8 @@ export const metadata: Metadata = {
 export default async function GrievancePage({ params }: PageProps) {
   const { locale } = await params;
   requireEnglish(locale, "/en/grievance");
+  const legal = await getLegalPolicies();
+  const periods = legal.status === "found" ? legal.value.grievancePeriods : undefined;
 
   return (
     <main>
@@ -27,8 +34,9 @@ export default async function GrievancePage({ params }: PageProps) {
       <h1>Raise or check a grievance</h1>
       <p>
         Tell us about a problem with a listing, a photo, an account or your personal data. Our{" "}
-        <Link href="/en/legal/grievance-officer">Grievance Officer</Link> acknowledges it within 24
-        hours and aims to resolve it within 15 days.
+        <Link href="/en/legal/grievance-officer">Grievance Officer</Link> acknowledges it
+        {within(periods?.acknowledgeWithinHours, "hour")} and aims to resolve it
+        {within(periods?.resolveWithinDays, "day")}.
       </p>
       <ForOnePerson>
         <GrievanceForm />

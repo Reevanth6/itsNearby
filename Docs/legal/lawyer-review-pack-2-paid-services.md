@@ -349,8 +349,9 @@ streams 1 and 2; Stream for stream 7.**
 - **Question:** confirm that from February 2026 an intermediary must resolve a complaint within 7 days (not 15), and a
   removal request within 36 hours (not 72); say which periods bind us when the pilot starts, and how they fit the 48
   hours and one month of the E-Commerce Rules and the 90 days of the data-protection Rules.
-- **What we plan today:** acknowledge in 24 hours, resolve in 15 days (LEG-05 c, configuration, pack 1 L-02 and its
-  section G). The draft Seller Terms (section C) and Privacy Notice (section 6) say "acknowledge within 24 hours and
+- **What we plan today:** (Since 2027-01-01 the product, pack 1 and both drafts say 7 days: BUG-097. The shorter clocks
+  aren't built. What follows is how it stood.) Acknowledge in 24 hours, resolve in 15 days (LEG-05 c, configuration,
+  pack 1 L-02 and its section G). The draft Seller Terms (section C) and Privacy Notice (section 6) say "acknowledge within 24 hours and
   reply within 48 hours" and give no period to resolve. The Terms (21.3), the Refund Policy and Ad Policy 11.4
   already propose [7] days.
 - **Options:** (a) keep 15 days; (b) one rule for every complaint: acknowledge in 24 hours, resolve in 7 days, with

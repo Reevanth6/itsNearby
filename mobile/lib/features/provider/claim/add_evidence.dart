@@ -195,6 +195,8 @@ class _AddEvidenceState extends ConsumerState<AddEvidence> {
         onChanged: (_) => setState(() {}),
       ),
     const SizedBox(height: 8),
+    Text(strings.mpClaimNoAadhaar),
+    const SizedBox(height: 8),
     Text(strings.mpClaimUploadPrivacy),
     CheckboxListTile(
       value: _isAttested,

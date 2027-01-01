@@ -8,9 +8,9 @@ public sealed class GrievanceOptions
 {
     public const string Section = "Support:Grievances";
 
-    /// <summary>LEG-05 c: acknowledged within 24 hours, resolved within 15 days (provisional).</summary>
+    /// <summary>LEG-05 c: acknowledged within 24 hours, resolved within 7 days (BUG-097; the lawyer confirms).</summary>
     public int AcknowledgeWithinHours { get; set; } = 24;
-    public int ResolveWithinDays { get; set; } = 15;
+    public int ResolveWithinDays { get; set; } = 7;
 
     /// <summary>Design §10: grievances a day per guest device, per guest IP and per signed-in account.</summary>
     public int GuestPerDevicePerDay { get; set; } = 3;

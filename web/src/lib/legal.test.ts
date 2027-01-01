@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getLegalPolicies, policyOf, type LegalPolicies } from "./legal";
+import { getLegalPolicies, policyOf, within, type LegalPolicies } from "./legal";
 
 // ST-080 slice 3: GET /v1/legal/policies, read through the shared guest cache.
 const guestRead = vi.hoisted(() => vi.fn());
@@ -8,6 +8,7 @@ vi.mock("@/lib/server-api", () => ({ guestRead }));
 const legal: LegalPolicies = {
   policies: [{ type: "TERMS", version: "1", effectiveDate: "2026-12-01" }],
   grievanceOfficer: { name: "Officer", email: "officer@example.invalid" },
+  grievancePeriods: { acknowledgeWithinHours: 24, resolveWithinDays: 7 },
 };
 
 beforeEach(() => guestRead.mockReset());
@@ -22,6 +23,19 @@ describe("legal policies (LEG-01, LEG-04)", () => {
       tags: ["legal"],
       isNotFoundAnAnswer: false,
     });
+  });
+
+  it("BUG-097: takes an answer without the periods, from an older API", async () => {
+    const older = { policies: legal.policies, grievanceOfficer: legal.grievanceOfficer };
+    guestRead.mockResolvedValue({ status: "found", value: older });
+
+    await expect(getLegalPolicies()).resolves.toEqual({ status: "found", value: older });
+  });
+
+  it("BUG-097: says a period, and nothing for one it wasn't given", () => {
+    expect(within(24, "hour")).toBe(" within 24 hours");
+    expect(within(1, "day")).toBe(" within 1 day");
+    expect(within(undefined, "day")).toBe("");
   });
 
   it.each([
@@ -52,6 +66,14 @@ describe("legal policies (LEG-01, LEG-04)", () => {
     [
       "an officer with no email",
       { status: "found", value: { ...legal, grievanceOfficer: { name: "Officer" } } },
+    ],
+    ["periods not an object", { status: "found", value: { ...legal, grievancePeriods: null } }],
+    [
+      "a period missing",
+      {
+        status: "found",
+        value: { ...legal, grievancePeriods: { acknowledgeWithinHours: 24 } },
+      },
     ],
   ])("is unavailable for an answer with %s", async (_, answer) => {
     guestRead.mockResolvedValue(answer);

@@ -206,6 +206,9 @@ export const englishClaims = {
   "wp.upload.gstin": "GSTIN (optional)",
   "wp.upload.gstinHint": "15 letters and digits, as on the certificate.",
   "wp.upload.gstinInvalid": "Check the GSTIN: 15 letters and digits, as on the certificate.",
+  "wp.upload.noAadhaar":
+    "Don't send an Aadhaar card. If another paper shows an Aadhaar number, cover the number " +
+    "before you take the photo or scan it.",
   "wp.upload.privacy":
     "Only our verification team sees these files. If a photo of your shop front has a location, " +
     "we check it against your shop's location. We remove the location from every photo. " +
@@ -448,6 +451,9 @@ export const kannadaClaims: Record<ClaimsCopyKey, string> = {
   "wp.upload.gstin": "ಜಿಎಸ್‌ಟಿಐಎನ್ (ಐಚ್ಛಿಕ)",
   "wp.upload.gstinHint": "ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿರುವಂತೆ 15 ಅಕ್ಷರ ಮತ್ತು ಅಂಕೆಗಳು.",
   "wp.upload.gstinInvalid": "ಜಿಎಸ್‌ಟಿಐಎನ್ ಪರಿಶೀಲಿಸಿ: ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿರುವಂತೆ 15 ಅಕ್ಷರ ಮತ್ತು ಅಂಕೆಗಳು.",
+  "wp.upload.noAadhaar":
+    "ಆಧಾರ್ ಕಾರ್ಡ್ ಕಳುಹಿಸಬೇಡಿ. ಬೇರೆ ದಾಖಲೆಯಲ್ಲಿ ಆಧಾರ್ ಸಂಖ್ಯೆ ಇದ್ದರೆ, ಫೋಟೋ ಅಥವಾ ಸ್ಕ್ಯಾನ್ ಮಾಡುವ " +
+    "ಮೊದಲು ಆ ಸಂಖ್ಯೆಯನ್ನು ಮುಚ್ಚಿ.",
   "wp.upload.privacy":
     "ಈ ಫೈಲ್‌ಗಳನ್ನು ನಮ್ಮ ಪರಿಶೀಲನಾ ತಂಡ ಮಾತ್ರ ನೋಡುತ್ತದೆ. ನಿಮ್ಮ ಅಂಗಡಿಯ ಮುಂಭಾಗದ ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ " +
     "ಮಾಹಿತಿ ಇದ್ದರೆ, ಅದನ್ನು ನಿಮ್ಮ ಅಂಗಡಿಯ ಸ್ಥಳದೊಂದಿಗೆ ಹೋಲಿಸುತ್ತೇವೆ. " +
