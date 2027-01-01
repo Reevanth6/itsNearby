@@ -286,7 +286,8 @@ they tap. WhatsApp taps, the business's own people, our staff and invalid taps n
 Today's record of taps has no customer in it, and must stay that way. **Proposal, for security-privacy to approve before any code:** for a business with
 a paid plan, a tap also stores a one-way mark made from the customer, the business and the plan month, with a secret key for that month. The same customer
 gives the same mark in that month, and no link to another month or business. Marks and key are deleted when the month is settled and its time for
-questions (60 days) is over; only the number stays. The Privacy Notice names it first **[L]**.
+questions (60 days) is over; only the number stays. The Privacy Notice names it first **[L]**. The design, a draft for review:
+[ST-411-counting-customers.md](../../design/ST-411-counting-customers.md).
 
 ### 8.3 The life of a voucher
 
