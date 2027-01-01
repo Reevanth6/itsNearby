@@ -2803,9 +2803,9 @@ html:lang(kn) {
 }
 
 @media (max-width: 599px) {
+  /* No padding here: the name starts where the card's other cells do (BUG-096). */
   .catalog-table th[scope="row"] {
     display: block;
-    padding: 0.25rem 0;
     border: 0;
   }
 }

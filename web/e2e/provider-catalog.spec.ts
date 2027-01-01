@@ -130,3 +130,29 @@ test("S-77: a catalog editor goes from the branches to the catalog, never the br
   await expect(page.getByRole("link", { name: "Back to branches" })).toBeVisible();
   await expectNothingKept(page, watch, []);
 });
+
+test("BUG-096: all of an item's card starts at the same distance from its edge", async ({
+  context,
+}) => {
+  const api = await signedInAs(context, ["OWNER"]);
+  api.on(`GET /v1/provider/branches/${BRANCH_ID}/offers`, () => ({
+    status: 200,
+    headers: NO_STORE,
+    body: { items: [fan()], nextCursor: null },
+  }));
+  const [page] = await openCatalog(context, CATALOG_PATH);
+  const card = page.locator("tbody tr");
+  await expect(card).toHaveCount(1);
+  for (const width of [360, 599]) {
+    await page.setViewportSize({ width, height: 740 });
+    const insets = await card.evaluate((row) =>
+      [...row.children].map(
+        (cell) =>
+          cell.getBoundingClientRect().left -
+          row.getBoundingClientRect().left +
+          parseFloat(getComputedStyle(cell).paddingLeft),
+      ),
+    );
+    expect(insets, `at ${width} px`).toEqual([16, 16, 16, 16]);
+  }
+});
