@@ -7,6 +7,7 @@ import 'package:itsnearby/core/session.dart';
 import 'package:itsnearby/features/provider/claim/claim_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/identity_api.dart';
 import '../../support/test_app.dart';
 import 'claim_evidence_support.dart';
 import 'claim_test_support.dart';
@@ -21,7 +22,7 @@ void main() {
   void signInAnother(EvidenceApp opened) {
     opened.app.api.userId = 'user-2';
     unawaited(
-      opened.app.container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456'),
+      opened.app.container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456'),
     );
   }
 

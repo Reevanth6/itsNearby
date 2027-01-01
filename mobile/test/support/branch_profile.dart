@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
+
 // API-21.1's answer for the profile tests (ST-043), as the API sends it for a guest.
 
 /// What the API answered a guest, recorded by its own tests (BUG-047): "storefront", "serviceArea"
@@ -83,3 +85,12 @@ const signedInChanges = {
     {'kind': 'WHATSAPP', 'value': '+919845012345', 'isPrimary': false},
   ],
 };
+
+/// A stored session is restored through timers that no frame waits for, so `pumpAndSettle` alone
+/// can stop before the signed-in answer is shown.
+Future<void> settle(WidgetTester tester) async {
+  for (var step = 0; step < 5; step++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  await tester.pumpAndSettle();
+}

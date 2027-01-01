@@ -265,8 +265,9 @@ class SignInFlow extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Nobody waits for that sign-out; when the Keystore refuses, the session stays shown with "Sign
-  /// out", and the failure is reported rather than lost (CS-17).
+  /// Nobody waits for that sign-out; when the Keystore refuses, the session stays without its
+  /// consents: "Sign in" asks for them, and leaving that signs out again. The failure is reported
+  /// rather than lost (CS-17).
   static void _reportSignOutFailure(Object error, StackTrace stack) =>
       reportError(error, stack, 'while ending a sign-in left before its consents were recorded');
 }

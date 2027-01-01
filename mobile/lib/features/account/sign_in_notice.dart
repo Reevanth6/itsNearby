@@ -5,7 +5,7 @@ import '../../core/wait_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'request_countdowns.dart';
 
-// What the sign-in screen shows for each API problem (SCR-MC-18 errors, 03 §4.2 codes), the same
+// What the sign-in sheet shows for each API problem (SCR-MC-18 errors, 03 §4.2 codes), the same
 // mapping as the web's sign-in-errors.ts (ST-013).
 
 /// The control a notice is about (WCAG 3.3.1); a notice about the request itself has none.

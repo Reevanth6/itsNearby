@@ -15,7 +15,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 1
 
 - **Do:** Open the app.
-- **See:** Search box, the area chip ("Approximate area: … · Change" from the network), "Nearby" with verified businesses of that area (or a line that says there are none yet), eight category tiles, "Sign in".
+- **See:** "Find products, shops and services near you in Bengaluru", the search box, "Approximate area: …" from the network with "Change area", "Nearby" with verified businesses of that area (or a line that says there are none yet), eight category tiles, "Sign in" at the top.
 - **Picture:** `a01-01-home`
 - **Known problems:** [UX-54](ux-review.md#ux-54)
 
@@ -23,7 +23,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ### Step 2
 
-- **Do:** Press the area chip.
+- **Do:** Press "Change area".
 - **See:** "Choose your area": "Use current location" and "Search for an area".
 - **Picture:** `a01-02-area-picker`
 
@@ -32,7 +32,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 3
 
 - **Do:** Press "Use current location" and allow it.
-- **See:** Home again; the chip says "Current location", and "Nearby" shows the verified businesses around it.
+- **See:** Home again; the line under the box says "Current location", and "Nearby" shows the verified businesses around it.
 - **Picture:** `a01-03-area-current`
 - **Known problems:** [UX-16](ux-review.md#ux-16)
 
@@ -57,7 +57,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 6
 
 - **Do:** Press "Plumbing".
-- **See:** Results for the category: distance chips, Filters, the service and the business.
+- **See:** Results for the category: its name and how many there are, Filters with the quick choices, the service and the business.
 - **Picture:** `a01-06-category-results`
 - **Known problems:** [UX-55](ux-review.md#ux-55), [UX-18](ux-review.md#ux-18)
 
@@ -68,7 +68,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 7
 
 - **Do:** Go back to the home screen and press the search box.
-- **See:** The search screen, empty until you type.
+- **See:** The search screen with the categories to start from, and the recent searches once there are some.
 - **Picture:** `a01-10-search-empty`
 - **Known problems:** [UX-54](ux-review.md#ux-54)
 
@@ -86,7 +86,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 ### Step 9
 
 - **Do:** Type `havells fan` and search.
-- **See:** One result with price, stock, the shop and distance, "Sign in to call", Directions.
+- **See:** "1 result within … km", and the result with its price, stock, whether the shop is open, the shop, its area and distance, "Sign in to call", Directions.
 - **Picture:** `a01-12-results`
 - **Known problems:** [UX-55](ux-review.md#ux-55)
 
@@ -94,8 +94,17 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ### Step 10
 
+- **Do:** Press "Open now".
+- **See:** The button turns dark and "Filters" says "(1)"; only businesses open at this moment are left. A second press takes it off.
+- **Picture:** `a01-17-results-open-now`
+- **Known problems:** [UX-55](ux-review.md#ux-55)
+
+<img src="img/android/a01-17-results-open-now.webp" width="300" alt="a01-17-results-open-now">
+
+### Step 11
+
 - **Do:** Press Filters.
-- **See:** A sheet: sort, price type, price range, rating, verified only, "Apply filters".
+- **See:** A sheet: distance, sort, price type, price range, rating, open now, verified only, "Apply filters", "Clear all".
 - **Picture:** `a01-13-filters`
 - **Known problems:** [UX-55](ux-review.md#ux-55)
 
@@ -103,7 +112,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## A product and a shop
 
-### Step 11
+### Step 12
 
 - **Do:** Press the product.
 - **See:** The product: price, stock, "Sold by", the shop's status, description.
@@ -111,7 +120,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-14-product.webp" width="300" alt="a01-14-product">
 
-### Step 12
+### Step 13
 
 - **Do:** Press the shop's name.
 - **See:** The shop: its status and address, "Sign in to call", Directions and "Website", products. The business's name is the title, with the branch under it.
@@ -119,7 +128,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-15-shop.webp" width="300" alt="a01-15-shop">
 
-### Step 13
+### Step 14
 
 - **Do:** Scroll down.
 - **See:** Opening hours for the week, holidays, "Report wrong info".
@@ -129,15 +138,15 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## Signing in to call
 
-### Step 14
+### Step 15
 
 - **Do:** Press "Sign in to call".
-- **See:** The sign-in screen.
+- **See:** Sign-in slides up over the results: "Sign in to call" and the shop's name, +91 and the number, the two ticks.
 - **Picture:** `a01-20-sign-in`
 
 <img src="img/android/a01-20-sign-in.webp" width="300" alt="a01-20-sign-in">
 
-### Step 15
+### Step 16
 
 - **Do:** Type the number and press "Send code" without the ticks.
 - **See:** "Accept the Terms of Use and the Privacy Notice to continue." in red at the tick.
@@ -145,15 +154,15 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-21-sign-in-refused.webp" width="300" alt="a01-21-sign-in-refused">
 
-### Step 16
+### Step 17
 
 - **Do:** Tick both and press "Send code".
-- **See:** The code step: one box, "Resend code in 30 s", "Change number".
+- **See:** The code step: six boxes, "Resend code in 30 s", "Change number".
 - **Picture:** `a01-22-code`
 
 <img src="img/android/a01-22-code.webp" width="300" alt="a01-22-code">
 
-### Step 17
+### Step 18
 
 - **Do:** Type `000000` and press "Verify and sign in".
 - **See:** "Incorrect code. 4 attempts left."
@@ -161,7 +170,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-23-code-wrong.webp" width="300" alt="a01-23-code-wrong">
 
-### Step 18
+### Step 19
 
 - **Do:** Type the right code.
 - **See:** Back on the results: the button now says "Call".
@@ -169,7 +178,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-24-signed-in-results.webp" width="300" alt="a01-24-signed-in-results">
 
-### Step 19
+### Step 20
 
 - **Do:** Open the shop.
 - **See:** "Call +91 98450 12345", WhatsApp, Directions, and "Website", which opens in the phone's browser.
@@ -179,7 +188,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## Reporting wrong information
 
-### Step 20
+### Step 21
 
 - **Do:** Press "Report wrong info".
 - **See:** "What is wrong?" with the six choices.
@@ -187,7 +196,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-26-report.webp" width="300" alt="a01-26-report">
 
-### Step 21
+### Step 22
 
 - **Do:** Choose "The opening hours".
 - **See:** "What should it be? (optional)" and "The shop is told what is wrong, and never who said it."
@@ -195,7 +204,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-27-report-chosen.webp" width="300" alt="a01-27-report-chosen">
 
-### Step 22
+### Step 23
 
 - **Do:** Press "Send report".
 - **See:** "Thank you. We asked the shop to check its opening hours."
@@ -205,7 +214,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## A service, a rental, a PG
 
-### Step 23
+### Step 24
 
 - **Do:** Search for `plumber`.
 - **See:** The plumber, "Serves your area", no Directions; under "Related results", its service.
@@ -213,7 +222,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-30-results-service.webp" width="300" alt="a01-30-results-service">
 
-### Step 24
+### Step 25
 
 - **Do:** Press the service.
 - **See:** "Provided by", with the area and no address.
@@ -221,7 +230,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-31-service.webp" width="300" alt="a01-31-service">
 
-### Step 25
+### Step 26
 
 - **Do:** Search for `scooter on rent`.
 - **See:** "₹450 / day", "Available now", what to bring.
@@ -229,7 +238,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-32-results-rental.webp" width="300" alt="a01-32-results-rental">
 
-### Step 26
+### Step 27
 
 - **Do:** Search for `pg`.
 - **See:** The PG; under "Related results", its room: "Women only", "Call for the address".
@@ -238,7 +247,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-33-results-pg.webp" width="300" alt="a01-33-results-pg">
 
-### Step 27
+### Step 28
 
 - **Do:** Press the PG.
 - **See:** "Rooms", "In Jayanagar 3rd Block. Call for the address."
@@ -246,7 +255,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-34-pg-shop.webp" width="300" alt="a01-34-pg-shop">
 
-### Step 28
+### Step 29
 
 - **Do:** Search for `xyzzy gadget`.
 - **See:** "No matches within 50 km" with "Change area" and "Browse categories".
@@ -254,7 +263,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-35-results-none.webp" width="300" alt="a01-35-results-none">
 
-### Step 29
+### Step 30
 
 - **Do:** Search for `best electrical shop`.
 - **See:** "Nothing found for “best electrical shop”. Showing results for “electrical shop”.": no listing says "best", so the search was made again without it.
@@ -264,7 +273,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## A place in the words, and the recent searches
 
-### Step 30
+### Step 31
 
 - **Do:** Press the search box and type `plumber in jp nagar`.
 - **See:** "In JP Nagar" with "Use my location instead" above the suggestions: the search would start there.
@@ -272,17 +281,17 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-36-typed-place.webp" width="300" alt="a01-36-typed-place">
 
-### Step 31
+### Step 32
 
 - **Do:** Press "Use my location instead", then go back to the home screen.
-- **See:** "Your recent searches" with the two searches, each with an × that removes it, and "Clear recent searches".
+- **See:** "Your recent searches" with the two searches, each with an × that removes it, and "Clear" beside the title.
 - **Picture:** `a01-37-home-recent-searches`
 
 <img src="img/android/a01-37-home-recent-searches.webp" width="300" alt="a01-37-home-recent-searches">
 
 ## Outside Bengaluru
 
-### Step 32
+### Step 33
 
 - **Do:** In a town near Bengaluru, such as Hosur, press the area and "Use current location".
 - **See:** "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …".
@@ -290,7 +299,7 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 <img src="img/android/a01-38-outside-bengaluru.webp" width="300" alt="a01-38-outside-bengaluru">
 
-### Step 33
+### Step 34
 
 - **Do:** Press "Search near …".
 - **See:** The area is chosen as if it had been picked, and the notice is gone.
@@ -300,9 +309,9 @@ The customer's path in the Android app. The pictures are drawn by the app's own 
 
 ## Legal
 
-### Step 34
+### Step 35
 
-- **Do:** On the home screen press the shield.
+- **Do:** At the foot of the home screen press "Terms, privacy and grievances".
 - **See:** Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser.
 - **Picture:** `a01-40-legal`
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:itsnearby/features/account/sign_in_screen.dart';
+import 'package:itsnearby/features/account/sign_in_sheet.dart';
 import 'package:itsnearby/features/customer/profile/branch_profile_screen.dart';
 import 'package:itsnearby/features/customer/results/card_contact_runner.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +25,7 @@ void main() {
     Map<String, Object?> profile = const {},
   }) async {
     opened = mockUrlLauncher();
+    useTallScreen(tester);
     final app = await ResultsApp.open(
       tester,
       signedInAs: signedInAs,
@@ -75,8 +76,8 @@ void main() {
 
       await tester.tap(find.text('Sign in to call'));
       await tester.pumpAndSettle();
-      expect(find.byType(SignInScreen), findsOneWidget);
-      await app.signInFromSignInScreen();
+      expect(find.byType(SignInSheet), findsOneWidget);
+      await app.signInFromSheet();
       await app.settle();
 
       expect(opened, ['tel:+919845012345']);
@@ -100,7 +101,7 @@ void main() {
 
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
-        await app.signInFromSignInScreen();
+        await app.signInFromSheet();
         await app.settle();
         expect(app.searches, hasLength(2));
         expect(opened, isEmpty);
@@ -122,10 +123,10 @@ void main() {
 
       await tester.tap(find.text('Sign in to call'));
       await tester.pumpAndSettle();
-      await app.signInFromSignInScreen();
+      await app.signInFromSheet();
       await app.settle();
       expect(app.identity.requestsTo('/v1/branches/$branchId'), hasLength(1));
-      await tester.tap(find.text('10 km'));
+      await tester.tap(find.text('Nearest'));
       await app.settle();
       held.complete(branchAnswer(changes: signedInChanges));
       await app.settle();
@@ -144,7 +145,7 @@ void main() {
 
       await tester.tap(find.text('Sign in to call'));
       await tester.pumpAndSettle();
-      await app.signInFromSignInScreen();
+      await app.signInFromSheet();
       await app.settle();
       // The card goes with the list, as with a new search.
       await tester.pageBack();

@@ -3,7 +3,7 @@ import '../../../core/search/search_values.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../offers/fact_text.dart';
 
-/// An active filter, or a sort other than relevance, and the search without it (01 §3.5).
+/// An active filter and the search without it (01 §3.5).
 typedef ActiveFilter = ({String label, ResultsQuery without});
 
 String sortName(AppLocalizations strings, SearchSort sort) => switch (sort) {
@@ -28,23 +28,37 @@ String? priceRangeText(AppLocalizations strings, SearchFilters filters) =>
       (null, null) => null,
     };
 
+/// How many filters are on, for the "Filters" button (ST-097): a sort other than relevance is one,
+/// as on the web.
+int filtersOnCount(ResultsQuery query) {
+  final filters = query.filters;
+  return [
+    query.radiusKm != null,
+    query.sort != SearchSort.relevance,
+    filters.priceTypes.isNotEmpty,
+    filters.minPriceInr != null || filters.maxPriceInr != null,
+    filters.minRating != null,
+    filters.isVerifiedOnly,
+    filters.isOpenNowOnly,
+  ].where((isOn) => isOn).length;
+}
+
 /// Each active filter of [query] with one tap to remove it, in the sheet's order (ST-036 design
-/// §11). A category's results don't offer their category: without it nothing is left to search.
+/// §11). The order, Open now and Verified aren't here: their quick choice shows them and takes them
+/// off (ST-097). A category's results don't offer their category: without it nothing is left to
+/// search.
 List<ActiveFilter> activeFilters(AppLocalizations strings, ResultsQuery query) {
   final filters = query.filters;
-  ResultsQuery without(SearchFilters remaining, [SearchSort? sort]) =>
-      query.withFilters(remaining, sort ?? query.sort);
+  ResultsQuery without(SearchFilters remaining) => query.withFilters(remaining, query.sort);
   final priceRange = priceRangeText(strings, filters);
+  final radiusKm = query.radiusKm;
   final minRating = filters.minRating;
   return [
-    if (query.sort != SearchSort.relevance)
-      (label: sortName(strings, query.sort), without: without(filters, SearchSort.relevance)),
+    if (radiusKm != null) (label: strings.resultsWithin(radiusKm), without: query.withRadius(null)),
     for (final type in filters.priceTypes)
       (label: priceTypeName(strings, type), without: without(filters.withoutPriceType(type))),
     if (priceRange != null) (label: priceRange, without: without(filters.withoutPriceRange())),
     if (minRating != null)
       (label: strings.resultsRatingMin(minRating), without: without(filters.withoutMinRating())),
-    if (filters.isVerifiedOnly)
-      (label: strings.resultsVerifiedOnly, without: without(filters.withoutVerifiedOnly())),
   ];
 }

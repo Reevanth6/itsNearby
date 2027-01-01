@@ -210,7 +210,7 @@ void main() {
       held.complete(resultsPage([resultCard(1)]));
       await shown.future;
       identity.userId = 'user-2';
-      await session.verifyCode('challenge-1', '123456');
+      await session.signInWithCode('challenge-1', '123456');
 
       expect(container.read(resultsProvider(signedInKey)).cards, hasLength(1));
       final userTwo = SearchKey(query: signedInKey.query, languageCode: 'en', userId: 'user-2');

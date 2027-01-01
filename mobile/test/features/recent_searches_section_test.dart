@@ -9,7 +9,7 @@ import '../support/test_app.dart';
 // The recent searches on the home (SCR-MC-03, ENG-02, API-30.7).
 
 const _title = 'Your recent searches';
-const _clear = 'Clear recent searches';
+const _clear = 'Clear';
 const _clearFailed = "We couldn't clear your recent searches. Try again.";
 const _historyPath = '/v1/me/search-history';
 
@@ -33,6 +33,10 @@ void main() {
   testWidgets('a guest\'s newest 5 show under the location chip, before the shortcuts', (
     tester,
   ) async {
+    // High enough for both, as the home builds only what is near the screen.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await _home(tester, ['one', 'two', 'three', 'four', 'five', 'six']);
 
     expect(find.text(_title), findsOneWidget);
@@ -47,6 +51,16 @@ void main() {
       tester.getSize(find.widgetWithText(TextButton, _clear)).height,
       greaterThanOrEqualTo(48),
     );
+  });
+
+  testWidgets('"Clear" stands beside the title, and is read out in full (ST-097)', (tester) async {
+    await _home(tester, ['plumber']);
+
+    final title = tester.getRect(find.text(_title));
+    final clear = tester.getRect(find.widgetWithText(TextButton, _clear));
+    expect(clear.left, greaterThanOrEqualTo(title.right));
+    expect(clear.top, lessThan(title.bottom));
+    expect(find.bySemanticsLabel('Clear recent searches'), findsOneWidget);
   });
 
   testWidgets('nothing shows while there are none', (tester) async {

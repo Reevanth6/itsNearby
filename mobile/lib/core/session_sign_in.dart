@@ -57,7 +57,8 @@ extension SessionSignIn on SessionNotifier {
   }
 
   /// API-10.3 as an Android or iOS client: the refresh token arrives in the answer and goes to the
-  /// secure store; the access token stays in memory.
+  /// secure store; the access token stays in memory. The session lacks its consents until
+  /// [recordRequiredConsents]: the pages behind the sign-in sheet go on as a guest's till then.
   Future<void> verifyCode(String challengeId, String code) async {
     final deviceId = await _store.deviceId();
     final answer = await _send(
@@ -71,7 +72,7 @@ extension SessionSignIn on SessionNotifier {
       headers: {'X-Device-Id': deviceId},
     );
     final signedIn = _signedInFrom(answer, _now());
-    await _exclusively(() => _adoptLocked(signedIn));
+    await _exclusively(() => _adoptLocked(signedIn, fromCode: true));
   }
 
   /// API-10.9: record the consents the user just ticked, for the policy versions in force, but only

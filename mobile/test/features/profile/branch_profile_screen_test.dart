@@ -298,7 +298,7 @@ void main() {
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(BranchProfileScreen)));
     final session = container.read(sessionProvider.notifier);
-    unawaited(session.verifyCode('challenge-1', '123456'));
+    unawaited(session.signInWithCode('challenge-1', '123456'));
     await tester.pumpAndSettle();
     expect(find.text('Signed-in view'), findsOneWidget);
 

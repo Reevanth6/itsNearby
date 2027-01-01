@@ -29,7 +29,7 @@ void main() {
       overrides: [faultReporterProvider.overrideWithValue(harness.reporter)],
     );
     addTearDown(container.dispose);
-    await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
     final steps = harness.reporter.steps;
     steps.called(
       '/v1/me/consents',
@@ -50,7 +50,7 @@ void main() {
 
   test("so does another user's sign-in", () async {
     api.userId = 'user-2';
-    await session().verifyCode('challenge-2', '123456');
+    await session().signInWithCode('challenge-2', '123456');
 
     expect(harness.reporter.steps.toJson(), isEmpty);
     expect(harness.reporter.steps.recentFailedCall, isNull);

@@ -2,12 +2,19 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/look/brand_bar.dart';
+import 'package:itsnearby/core/look/brand_colors.dart';
 import 'package:itsnearby/features/customer/all_categories_screen.dart';
 import 'package:itsnearby/features/customer/category_list_screen.dart';
+import 'package:itsnearby/features/customer/category_shortcuts.dart';
+import 'package:itsnearby/features/customer/location/location_chip.dart';
 import 'package:itsnearby/features/customer/search/search_box_button.dart';
 import 'package:itsnearby/main.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/app_fonts.dart';
+import '../support/identity_api.dart';
+import '../support/location.dart';
+import '../support/location_app.dart';
 import '../support/test_app.dart';
 
 const _homeServices = {'code': 'HOME_SERVICES', 'name': 'Home services', 'isRestricted': false};
@@ -25,12 +32,15 @@ void _recover(FakeHttpAdapter adapter) {
     };
 }
 
-/// The home's tiles, in the order shown.
+/// The home's tiles, in the order shown: each a picture with a name under it.
 List<String> _tiles(WidgetTester tester) => [
-  for (final button in tester.widgetList<OutlinedButton>(find.byType(OutlinedButton)))
-    // The area button, above them, has an arrow beside its text.
-    if (button.child case Text(:final data?)) data,
+  for (final text in tester.widgetList<Text>(
+    find.descendant(of: find.byType(OutlinedButton), matching: find.byType(Text)),
+  ))
+    text.data!,
 ];
+
+const _title = 'Find products, shops and services near you in Bengaluru';
 
 /// The home's shortcut requests; the location chip asks the API too (LOC-01.7).
 List<RequestOptions> _shortcutRequests(FakeHttpAdapter adapter) => [
@@ -39,6 +49,8 @@ List<RequestOptions> _shortcutRequests(FakeHttpAdapter adapter) => [
 ];
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('home shows the search box first, then the shortcuts and All categories last '
       '(SCR-MC-03, DEC-011)', (tester) async {
     final adapter = FakeHttpAdapter(
@@ -51,10 +63,7 @@ void main() {
 
     await pumpApp(tester, container);
 
-    expect(
-      find.widgetWithText(SearchBoxButton, 'Search a product, service or shop'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(SearchBoxButton, 'Product, service or shop'), findsOneWidget);
     expect(find.text('Browse categories'), findsOneWidget);
     expect(_tiles(tester), ['Home services', 'Appliance repair', 'All categories']);
     expect(_shortcutRequests(adapter).single.queryParameters, {'lang': 'en', 'shortcuts': 'true'});
@@ -62,6 +71,104 @@ void main() {
     for (final tile in tester.widgetList<OutlinedButton>(find.byType(OutlinedButton))) {
       expect(tester.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
     }
+  });
+
+  testWidgets('a guest sees the title, the box with its amber "Search", then the area (ST-097)', (
+    tester,
+  ) async {
+    final container = testContainer(FakeHttpAdapter());
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+    double top(Finder part) => tester.getTopLeft(part).dy;
+
+    expect(top(find.text(_title)), lessThan(top(find.byType(SearchBoxButton))));
+    expect(top(find.byType(SearchBoxButton)), lessThan(top(find.byType(LocationChip))));
+    final search = find.descendant(
+      of: find.byType(SearchBoxButton),
+      matching: find.widgetWithText(DecoratedBox, 'Search'),
+    );
+    final ground = tester.widget<DecoratedBox>(search.first).decoration as BoxDecoration;
+    expect(ground.color, BrandColors.amber);
+    // One amber button a page: "Sign in" is ink.
+    final signIn = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'));
+    expect(signIn.style!.backgroundColor!.resolve({}), BrandColors.light.ink);
+    expect(signIn.style!.foregroundColor!.resolve({}), BrandColors.light.card);
+  });
+
+  testWidgets('on a phone 360 dp wide the box and the area take a line each (ST-097)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = testContainer(
+      FakeHttpAdapter(),
+      locationStore: FakeLocationStore(kept: keptLocation(lastUsed: koramangala)),
+    );
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+
+    for (final words in ['Product, service or shop', 'Near Koramangala · last used']) {
+      expect(tester.getSize(find.text(words)).height, lessThan(30), reason: words);
+    }
+  });
+
+  testWidgets('who signed in knows the app: no title (owner, 2027-01-01)', (tester) async {
+    DateTime now() => tester.binding.clock.now();
+    final api = FakeIdentityApi(now);
+    final container = testContainer(
+      api.adapter,
+      store: FakeSessionStore(refreshToken: 'refresh-0'),
+      clock: now,
+    );
+    addTearDown(container.dispose);
+
+    await pumpApp(tester, container);
+
+    expect(find.text(_title), findsNothing);
+    expect(find.byType(SearchBoxButton), findsOneWidget);
+  });
+
+  testWidgets('the longest of two names beside each other sets the height of both', (tester) async {
+    tester.view.physicalSize = const Size(360, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final adapter = FakeHttpAdapter(
+      body: {
+        'items': [
+          _homeServices,
+          {..._applianceRepair, 'name': 'Appliance and electronics repair'},
+        ],
+      },
+    );
+    final container = testContainer(adapter);
+    addTearDown(container.dispose);
+    await pumpApp(tester, container);
+    Size tile(String name) => tester.getSize(find.widgetWithText(OutlinedButton, name));
+
+    expect(tile('Home services'), tile('Appliance and electronics repair'));
+    // The last one, alone in its row, keeps its half.
+    expect(tile('All categories').width, tile('Home services').width);
+  });
+
+  test('each of the home\'s clusters has a picture of its own, another the shop\'s (UX-54)', () {
+    final pictures = {
+      for (final code in [
+        'HOME_SERVICES',
+        'APPLIANCE_REPAIR',
+        'ELECTRICAL_HARDWARE',
+        'EVERYDAY_RETAIL',
+        'CLASSES_LEARNING',
+        'CLOTHING_TEXTILES',
+        'AUTOMOTIVE',
+        'BEAUTY_WELLNESS',
+        'SOMETHING_NEW',
+      ])
+        clusterIcon(code),
+    };
+
+    expect(pictures, hasLength(9));
+    expect(clusterIcon('SOMETHING_NEW'), Icons.storefront_outlined);
   });
 
   testWidgets('with letters twice the size each tile has the whole row (WCAG 1.4.4)', (
@@ -87,6 +194,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tile('Home services').width, 360 - 2 * 16);
     expect(tile('Appliance repair').top, greaterThan(tile('Home services').bottom));
+    // The words have the whole box: its amber end goes.
+    expect(find.text('Search'), findsNothing);
   });
 
   testWidgets('a shortcut opens its cluster\'s categories', (tester) async {
@@ -125,7 +234,8 @@ void main() {
 
     await pumpApp(tester, container, locale: const Locale('kn'));
 
-    expect(find.text('ಉತ್ಪನ್ನ, ಸೇವೆ ಅಥವಾ ಅಂಗಡಿಯನ್ನು ಹುಡುಕಿ'), findsOneWidget);
+    // The box's own words are English until Kannada work resumes (DEC-071).
+    expect(find.bySemanticsLabel('ಉತ್ಪನ್ನ, ಸೇವೆ ಅಥವಾ ಅಂಗಡಿಯನ್ನು ಹುಡುಕಿ'), findsOneWidget);
     expect(find.text('ವರ್ಗಗಳನ್ನು ನೋಡಿ'), findsOneWidget);
     expect(_shortcutRequests(adapter).single.queryParameters, {'lang': 'kn', 'shortcuts': 'true'});
   });

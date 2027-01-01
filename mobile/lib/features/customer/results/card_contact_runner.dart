@@ -28,9 +28,9 @@ class CardContactRunner extends ConsumerStatefulWidget {
 }
 
 class CardContactRunnerState extends ConsumerState<CardContactRunner> {
-  /// Signs in first when needed, then opens [action] for the branch and counts it at [placement].
-  void run(String branchId, ContactAction action, ContactPlacement placement) =>
-      unawaited(runContactAfterSignIn(context, ref, branchId, action, placement));
+  /// Signs in first when needed, then opens [action] for [target] and counts it at [placement].
+  void run(ContactTarget target, ContactAction action, ContactPlacement placement) =>
+      unawaited(runContactAfterSignIn(context, ref, target, action, placement));
 
   @override
   Widget build(BuildContext context) => widget.child;

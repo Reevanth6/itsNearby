@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/profile/public_branch.dart';
+import '../../../core/search/card_hours.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 // Hours as the profile shows them (UX review ST-043 §10): 12-hour times and day names from intl in
@@ -120,6 +121,26 @@ String openNowText(AppLocalizations strings, String localeName, ProfileHours hou
       ? strings.hoursOpensToday(time)
       : strings.hoursOpensAt(DateFormat.EEEE(localeName).format(at), time);
   return '$status · $next';
+}
+
+/// "Open now · Closes 9:00 PM", "Closed now · Opens 10:00 AM", or the state alone, on a search card
+/// (ST-097), as the web's `openStateText`.
+String cardOpenText(AppLocalizations strings, CardHours hours, DateTime now) {
+  final localeName = strings.localeName;
+  final clock = DateFormat('HH:mm', 'en').format(inIndia(now));
+  if (hours.isOpen) {
+    final current = hours.today
+        .where((one) => one.opensAt.compareTo(clock) <= 0 && clock.compareTo(one.closesAt) < 0)
+        .firstOrNull;
+    // A day that ends at midnight may go on after it: the card can't tell, so it names no time.
+    if (current == null || current.closesAt == _allDayCloses) return strings.hoursOpenNow;
+    final time = clockText(localeName, current.closesAt);
+    return '${strings.hoursOpenNow} · ${strings.hoursClosesAt(time)}';
+  }
+  final next = hours.today.where((one) => clock.compareTo(one.opensAt) < 0).firstOrNull;
+  if (next == null) return strings.hoursClosedNow;
+  final time = clockText(localeName, next.opensAt);
+  return '${strings.hoursClosedNow} · ${strings.hoursOpensToday(time)}';
 }
 
 String _intervalText(String localeName, String opensAt, String closesAt) =>

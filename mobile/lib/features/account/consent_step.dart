@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/notice_text.dart';
+import '../../core/look/brand_colors.dart';
 import '../../l10n/generated/app_localizations.dart';
-import 'legal_links.dart';
+import 'consent_boxes.dart';
 import 'sign_in_flow.dart';
-import 'sign_in_notice.dart';
 import 'under_age_notice.dart';
 
 /// The consents again, for a session that came back without them (design ST-043 §2.1, ID-02.0,
@@ -17,28 +16,12 @@ class ConsentStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final legalError = flow.noticeFor(InvalidField.legal, strings);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(strings.consentAgainIntro),
-        CheckboxListTile(
-          value: flow.acceptsLegal,
-          onChanged: (isChecked) => flow.setAcceptsLegal(isChecked == true),
-          title: Text(strings.acceptLegal),
-          subtitle: legalError == null ? null : NoticeText(legalError),
-          isError: legalError != null,
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-        ),
-        const LegalLinks(),
-        CheckboxListTile(
-          value: flow.isAdult,
-          onChanged: (isChecked) => flow.setIsAdult(isChecked == true),
-          title: Text(strings.ageConfirmation),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-        ),
+        Text(strings.consentAgainIntro, style: TextStyle(color: BrandColors.of(context).mutedInk)),
+        const SizedBox(height: 8),
+        ConsentBoxes(flow: flow),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: flow.isBusy ? null : flow.confirmConsents,

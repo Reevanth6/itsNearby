@@ -27,7 +27,10 @@ void main() {
     final phone = await signedIn(tester, '9999900021');
     await phone.shot('a02-01-home-owner', 'Home for someone who runs a business');
     await phone.tap(find.byTooltip('Account'));
-    await phone.shot('a02-02-account-menu', 'The Account menu: business mode, sign out');
+    await phone.shot(
+      'a02-02-account-menu',
+      'Your account: business mode, your data, the legal pages, signing out',
+    );
     phone.outline();
     await phone.tap(find.text('Switch to business mode'));
     await phone.shot(

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:itsnearby/core/profile/public_branch.dart';
+import 'package:itsnearby/core/search/card_hours.dart';
 import 'package:itsnearby/features/customer/profile/hours_text.dart';
 import 'package:itsnearby/l10n/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,33 @@ void main() {
         openNow: openNow,
         nextChange: at == null ? null : HoursChange(at: at, isOpenAfter: isOpenAfter),
       );
+
+  group("a search card's state, from the API's open now (ST-097)", () {
+    const split = [(opensAt: '09:00', closesAt: '13:30'), (opensAt: '16:00', closesAt: '21:00')];
+    for (final (name, isOpen, today, clockUtc, text) in [
+      ('open: when it closes', true, split, (4, 0), 'Open now · Closes 1:30 PM'),
+      ('open again in the evening', true, split, (10, 30), 'Open now · Closes 9:00 PM'),
+      ('open from its first minute', true, split, (3, 30), 'Open now · Closes 1:30 PM'),
+      ('open, the list a little old: no time', true, split, (8, 0), 'Open now'),
+      ('closed between: when it opens', false, split, (8, 0), 'Closed now · Opens 4:00 PM'),
+      ('closed for the day', false, split, (15, 30), 'Closed now'),
+      (
+        'open until midnight may go on after it: no time',
+        true,
+        const [(opensAt: '09:00', closesAt: '24:00')],
+        (10, 0),
+        'Open now',
+      ),
+      ('no hours today', false, const <OpenInterval>[], (10, 0), 'Closed now'),
+    ]) {
+      test(name, () {
+        final (hour, minute) = clockUtc;
+        final hours = CardHours(isOpen: isOpen, today: today);
+
+        expect(plain(cardOpenText(english, hours, DateTime.utc(2026, 12, 15, hour, minute))), text);
+      });
+    }
+  });
 
   test('day names and 12-hour times in English and Kannada', () {
     expect(dayName('en', 1), 'Monday');
