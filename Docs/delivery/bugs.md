@@ -420,8 +420,8 @@ Severity: S2        Status: FIXED        Story: no story (the words: ST-119, ST-
 - **Fixed (2027-01-01):** `/en/legal/how-results-are-ordered` gives the groups of DEC-117, then the five factors by weight, linked from the
   footer, the Terms, the category page and the Android Legal screen. `web/src/lib/ranking-factors.test.ts` reads the API's `Search:Weights`
   and fails when their order and the words differ, also for the category answer and "For businesses". The page says that a verified business
-  can count for a little less while staff look into a possible fraud (DEC-104), without the number of reports. The lawyer still reads it
-  (L-40) before C1 closes.
+  can count for a little less while staff look into a possible fraud (DEC-104), without the number of reports; the owner agreed to that
+  sentence on 2027-01-02. The lawyer still reads the page (L-40) before C1 closes.
 - **Found:** 2027-01-01, from the review of lawyer pack 2
 
 ### BUG-098: No page says who runs the service: no legal name, office address or customer-care contact, and no setting for a postal address
