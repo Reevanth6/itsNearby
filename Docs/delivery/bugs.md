@@ -481,7 +481,9 @@ Severity: S2        Status: BLOCKED        Story: ST-080
 - **Fixed so far (2027-01-01, DEC-123):** part 1. The default is 7 days; `GET /v1/legal/policies` gives both periods, and the three pages
   say what it gives, or no figure when it can't be reached. The requirements, runbooks, packs and drafts say 7. A ticket made earlier
   keeps its dates.
-- **Waits for:** part 2, the 36, 3 and 2 hours: the owner on cover when the officer is away, and the lawyer (L-26).
+- **Decided (DEC-127):** a backup stands in for the officer, and a picture complained of as intimate or impersonating is hidden first. No
+  picture is public yet, so the hiding comes with the first story that shows one.
+- **Waits for:** part 2's design (due times by kind, the question on the form, the alert to both people), and the lawyer (L-26).
 
 ### BUG-096: On a phone an item's name and category touch the left edge of its card
 
