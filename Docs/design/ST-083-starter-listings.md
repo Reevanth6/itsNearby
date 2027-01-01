@@ -238,8 +238,9 @@ stored:** phone, e-mail, website, opening hours, operator, house or flat number.
   Notice says so.
 - **After a restore** the database no longer knows the later removals. So each one also leaves the listing's id, and nothing else, in the
   object storage, for longer than any backup lives; the restore runbook (ST-095) applies them again before the site opens.
-- **Correct** changes name, category, street or point, and is refused while a claim is open. The next `read` keeps the corrected fields, but the
-  rules still apply to the listing.
+- **Correct** changes name, category, street or point, and is refused while a claim is open. A corrected point always gets its area with it, worked
+  out from the point as `read` does; were one ever missing, the next `read` takes the area of the map's point, which may be the one beside it.
+  The next `read` keeps the corrected fields, but the rules still apply to the listing.
 - **"Ask us to remove it"** opens the report page with a reason of its own, for staff alone, with an optional text and **its own due time of 36
   hours**, built here and not waiting for BUG-097. **Its alert comes 12 hours after the request, on every day of the week:** today's reports
   alert comes only once the time is over, and is silent from Saturday evening to Monday.
@@ -258,7 +259,7 @@ stored:** phone, e-mail, website, opening hours, operator, house or flat number.
   with two connections.
 - **A `read` that is running** plans from what stood when it began. So remove, correct and suspend of a starter listing take the command's own
   lock too, and say so when they can't have it (slice 3). And a listing that still stands although its place was removed ends, like any
-  other that a rule bars.
+  other that a rule bars, with the code REMOVED.
 
 ### 9.7 Slices
 
