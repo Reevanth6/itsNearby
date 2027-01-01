@@ -20,7 +20,8 @@ async function holdTheTitleBack(page: Page) {
       if (!headers.has("rsc") || headers.has("next-router-prefetch")) return answer;
       const rows = (await answer.text()).split(/(?<=\n)/);
       const first = rows.findIndex((row) => row.includes(title));
-      (window as unknown as HeldBack).isTitleHeld = first > 0;
+      // Only ever raised: a later answer without the title takes nothing back.
+      if (first > 0) (window as unknown as HeldBack).isTitleHeld = true;
       const body = new ReadableStream<Uint8Array>({
         async start(controller) {
           const send = (part: string[]) =>
