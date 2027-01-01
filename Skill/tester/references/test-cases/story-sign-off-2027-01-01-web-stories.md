@@ -1,7 +1,7 @@
 # Sign-off of nine stories and two bugs, web and API (2027-01-01)
 
-**DONE: ST-013, ST-042, ST-050, ST-116 and ST-122. BUG-094 and BUG-096 are closed.** ST-032, ST-033, ST-053 and ST-119 stay in test: no check
-failed, and each has one thing left ([below](#what-stays-in-test)). No new bug was found.
+**DONE: ST-013, ST-032, ST-042, ST-050, ST-053, ST-116 and ST-122. BUG-094 and BUG-096 are closed.** ST-033 and ST-119 stay in test: no check
+failed, but their Android part hasn't been used ([below](#what-stays-in-test)). No new bug was found.
 
 **The system:** the API, worker, database, file storage and a production web build of main 343232bd, as a compose project of its own, and a second
 API and web on the relevance seed. Journeys 01 to 11 of the walkthrough ran first, to the end and without a page error.
@@ -31,7 +31,7 @@ ST-119's plain search when reading the words fails, and how complete a listing i
 | TC-S-064 A stolen account: locked, then opened with no proof, one, the same twice, a made-up one and two | API-90.15, OPS-01.3 | PASS: only two different proofs open it; the thief is signed out, and a moderator gets 403 |
 | TC-S-065 Claims on each side of 90 days, 1 year and 3 years | AC-ID-05.a, OD-11, DEC-099, DEC-100 | PASS: words and papers go when their time is over, and the result and dates stay; 7 files gone from the storage, 8 kept |
 | TC-S-066 Sign-in from a shop's page: short number, missing ticks, five wrong codes, a right one | SCR-WC-12, DEC-009, ADR-12 | PASS: no phone in a guest's page; back on the same shop with Call ready |
-| TC-S-067 "View public listing" | SCR-WP-*, DEC-102 | PASS |
+| TC-S-067 "View public listing" | SCR-WP-06, DEC-102 | PASS |
 
 The regression tests of both bugs were read: they assert what the bug's page expects. They ran in CI on this commit, not here.
 
@@ -39,10 +39,14 @@ The regression tests of both bugs were read: they assert what the bug's page exp
 
 - **ST-119 and ST-033:** slice 4b, "Nearby", removing one recent search and the typed place on Android, hasn't been used on a phone or emulator.
   ST-119 also cites LOC-04, which has no row in the coverage map.
-- **ST-032:** the plan gate of SR-3 comes with the hosting (DEC-101), and SRCH-07 was removed by ADR-13, so the trace can't pass with this row's IDs.
-  For the product owner: may the row cite only what the story was to build?
-- **ST-053:** its row cites "SCR-WP-*", which names no requirement. The product owner or developer names the screens (its design has SCR-WP-01 to
-  SCR-WP-11); then the trace can say what is tested.
+
+## Two rows that cited the wrong requirements
+
+The owner agreed on 2027-01-01 to correct them, and both stories then passed the trace.
+
+- **ST-032** cites only what it was to build. The plan gate of SR-3 comes with the hosting (DEC-101) and is in ST-084's row; SR-6 was decided
+  out (DEC-019, DEC-025); SRCH-07 was removed by ADR-13.
+- **ST-053** cited "SCR-WP-*", which names no requirement. It now names its screens, SCR-WP-01 to SCR-WP-10. Journeys 02, 04 and 06 use them.
 
 ## Seen, not bugs
 
