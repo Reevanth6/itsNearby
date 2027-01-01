@@ -11,13 +11,13 @@ namespace ItsNearby.UnitTests;
 public sealed class GeneralWordsTests
 {
     [Theory]
-    [InlineData("personal care products", "personal care")] // the catalog has "products", in "cleaning products"
+    [InlineData("Personal care PRODUCTS", "personal care")] // the catalog has "products", in "cleaning products"
     [InlineData("personal care product", "personal care")] // never corrected to it
     [InlineData("personal care prodcts", "personal care products", "personal care")]
     [InlineData("personal care products shop", "personal care shop")]
     [InlineData("cleaning products")] // a category's name keeps its word: "cleaning" is a service
     [InlineData("best cleaning products", "cleaning products")]
-    [InlineData("best plumber items", "plumber items")] // whatever category it is
+    [InlineData("best plumber products", "plumber products")] // whatever category it is
     [InlineData("zubaida products")] // "products" alone is no search
     [InlineData("products items")]
     public void A_general_word_is_left_out_unless_a_category_is_named(string query, params string[] tries)
