@@ -2,6 +2,19 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
+## DEC-121 ST-083: about 8,000 starter listings, Directions without Call, built behind a switch   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Agree all", on the three recommendations of the plan)
+Question: `Docs/design/ST-083-starter-listings.md` §7: how many listings, Call or not before a claim, and build now or wait for the lawyer?
+Decision:
+1. **The places edited on OpenStreetMap since 2024,** about 8,000 by the plan's count, not every place that fits (about 15,700).
+2. **No Call button until a listing is claimed:** Directions only, and the map's number isn't imported.
+3. **Built now, behind a switch that is off.** It is switched on only after the walk past 50 places (design §6) and the lawyer's answers on
+   L-67 and on OpenStreetMap's licence.
+Rationale / citations: of the older places, more than half were last edited before 2022; 9 in 10 places have no number on the map; only
+showing the listings needs the lawyer. Lawyer pack 2 L-67, option (c).
+Affects: ST-083, BUG-102, DEC-051, DEC-113 item 2 (still all of Bengaluru); lawyers and notaries are left out, as in the whole product (DEC-122).
+Revisit when: the lawyer answers, the walk finds fewer than 40 of 50 right, or claims show that owners want Call sooner.
+
 ## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
 accountant and a lawyer to confirm; an answer of theirs can reopen any item.

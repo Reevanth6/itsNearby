@@ -1,8 +1,8 @@
 # ST-083: starter listings for Bengaluru (plan)
 
-**PROPOSED, 2027-01-01. Nothing is built.** DEC-051, DEC-078 items 3 and 4, DEC-093 item 3, DEC-113, BUG-102; lawyer pack 2 L-41,
-L-42, L-67; 08 §3.26 and §5. §7 holds the owner's choices. The technical design (tables, job, tests) follows their answers, with the
-architect's and the security-privacy review, before any code.
+**APPROVED by the owner on 2027-01-01 (DEC-121). Nothing is built yet.** DEC-051, DEC-078 items 3 and 4, DEC-093 item 3, DEC-113,
+DEC-122, BUG-102; lawyer pack 2 L-41, L-42, L-67; 08 §3.26 and §5. §7 holds the owner's choices. The technical design (tables, job, tests)
+comes next, with the architect's and the security-privacy review, before any code.
 
 ## 1. What it is for
 
@@ -75,9 +75,9 @@ A place is imported only when a list of allowed kinds names it. So a kind nobody
    database makes us share our list under its licence (ODbL). Until then each listing keeps its source, and the two are never mixed in
    one record.
 
-## 7. The owner's choices
+## 7. The owner's choices (all three as recommended, DEC-121)
 
-| | Choice | Recommended |
+| | Choice | Chosen |
 |---|---|---|
 | 1 | How many: about 8,000 (edited since 2024), or about 15,700 (all with a clear category) | **8,000**: of the 7,706 older ones, 4,583 were last edited before 2022, and a shop that has gone costs trust |
 | 2 | Call button before a shop is claimed: none, or where the map has a number | **None**: 9 in 10 have no number, and it is the lawyer's open question |
