@@ -43,8 +43,9 @@ public sealed record CaseBusinessDto(Guid Id, string Name, string VerificationSt
     string ManagementStatus, bool IsClaimantsDraft, DateTimeOffset? DuplicateAcknowledgedAt);
 
 /// <summary>
-/// No file and no reference: the viewer opens those, audited (design §5). <c>GeotagBand</c> is a storefront photo's
-/// distance band as the photo records it (ST-052 slice 4, S-8: editable by its uploader, a signal only).
+/// No file and no reference: the viewer opens those, audited (design §5). <c>HasFile</c> is false once it was purged.
+/// <c>GeotagBand</c> is a storefront photo's distance band as the photo records it (ST-052 slice 4, S-8: editable by
+/// its uploader, a signal only).
 /// <c>PurgeReason</c> says why staff deleted it (<see cref="EvidencePurgeReasons"/>); null when its time was over.
 /// </summary>
 public sealed record CaseEvidenceDto(Guid Id, string EvidenceType, string Status, bool HasFile, bool HasReference,
@@ -238,7 +239,8 @@ internal static class CaseCoreReads
     public static async Task<IReadOnlyList<CaseEvidenceDto>> EvidenceAsync(NpgsqlConnection connection,
         Guid claimId, CancellationToken ct) =>
         (await connection.QueryAsync<EvidenceRow>(new CommandDefinition("""
-            SELECT id, evidence_type AS evidenceType, status, (media_asset_id IS NOT NULL) AS hasFile,
+            SELECT id, evidence_type AS evidenceType, status,
+                   (media_asset_id IS NOT NULL AND purged_at IS NULL) AS hasFile,
                    (reference_ciphertext IS NOT NULL) AS hasReference, (purged_at IS NOT NULL) AS isPurged,
                    created_at AS createdAt, geotag_band AS geotagBand, purge_reason AS purgeReason
             FROM provider.claim_evidence
