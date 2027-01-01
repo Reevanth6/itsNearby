@@ -74,7 +74,7 @@ draft Terms and the draft Refund Policy.
 
 ## 3. Decided by the owner
 
-The owner said yes to all twelve on 2027-01-01. Q5 and Q8 still wait for the lawyer and for security-privacy, as they say.
+The owner said yes to all twelve on 2027-01-01. Q5 still waits for the lawyer, as it says.
 
 | # | Question | Decided |
 |---|---|---|
@@ -85,7 +85,7 @@ The owner said yes to all twelve on 2027-01-01. Q5 and Q8 still wait for the law
 | Q5 | May a business buy the next plan before the current one ends? | **3-month plan: yes, in the last 14 days;** it starts when the current plan ends. **12-month plan: only after the current plan has ended**, until the lawyer says that money may be held longer than 365 days from payment |
 | Q6 | What does the plan give in the promoted spots at the public launch? | **Turns in the spots, no rupee credit.** The ₹150 or ₹300 a month, and the opening offer's ₹300, start with the prepaid balance (stage C) |
 | Q7 | We lose a business days on a 12-month plan (our fault, or a wrong suspension). What does it get? | **Money for those days**, as no day can be added. On a 3-month plan the days are added |
-| Q8 | May the business see the exact count while it is under 10? | **No: "Fewer than 10 so far".** Security-privacy to confirm, with the alert on each tap, which has the same problem |
+| Q8 | May the business see the exact count while it is under 10? | **No: "Fewer than 10 so far".** Security-privacy confirmed it (2027-01-02). The alert on each tap has the same problem, and its own story must solve it |
 | Q9 | One plan, several branches: what does it cover, and how are the 10 customers counted? | **One plan covers all branches**, and the customers of all branches count together, each once. Shop or service price by the business's main category |
 | Q10 | A plan ends early. Are its vouchers kept? | **Yes, for 60 days from the real end**, unless it ended for fraud or a payment the bank took back |
 | Q11 | A voucher is found due only after the next plan was bought (we had counted wrongly). Then? | **It stays usable until 60 days after that next plan ends** |
@@ -283,10 +283,10 @@ they tap. WhatsApp taps, the business's own people, our staff and invalid taps n
 
 ### 8.2 Counting customers without knowing them
 
-Today's record of taps has no customer in it, and must stay that way. **Proposal, for security-privacy to approve before any code:** for a business with
+Today's record of taps has no customer in it, and must stay that way. **Designed and reviewed, waiting for the lawyer:** for a business with
 a paid plan, a tap also stores a one-way mark made from the customer, the business and the plan month, with a secret key for that month. The same customer
-gives the same mark in that month, and no link to another month or business. Marks and key are deleted when the month is settled and its time for
-questions (60 days) is over; only the number stays. The Privacy Notice names it first **[L]**. The design, a draft for review:
+gives the same mark in that month, and no link to another month or business. Marks and key are deleted when the month is settled, or 60 days later if it
+had 10 customers or more; only the number stays. The Privacy Notice names it first **[L]**. The design:
 [ST-411-counting-customers.md](../../design/ST-411-counting-customers.md).
 
 ### 8.3 The life of a voucher
@@ -306,7 +306,8 @@ EARNED or HELD --fraud, or the bank took the plan's payment back--> CANCELLED
 - **411-AC1** Given 9 customers in a paid month, then the promise applies. Given 10, it doesn't. Given one customer who taps 12 times, that is 1.
 - **411-AC2** Given the same customer in two plan months, then they count in both.
 - **411-AC3** Given a tap one second before the month ends, and another one second after, then each counts in its own month.
-- **411-AC4** Given the month is running, then the dashboard says "Fewer than 10 so far", then the number from 10 on **[Q8]**. It never says who.
+- **411-AC4** Given the month is running, then the dashboard says "Fewer than 10 so far", then the number from 10 on, as of the end of yesterday **[Q8]** (DEC-130). It never
+  says who.
 - **411-AC5** Given a month closes, then within 3 days the dashboard and a message say whether something was earned, and its last day.
 - **411-AC6** Given our fault or our switch hid the listing in a month, then the promise still applies to it. Given the listing was hidden for more than 7
   days because of the business's own breach, or because it marked itself closed, then the month earns nothing, and the page says why **[P] [L]**.
@@ -347,7 +348,7 @@ EARNED or HELD --fraud, or the bank took the plan's payment back--> CANCELLED
 
 **Corrections**
 
-- **411-AC21** Given the business asks about a count, then it gets an answer with the number of customers and of taps, figures under 10 shown as in AC4,
+- **411-AC21** Given the business asks about a count within 60 days of the month being settled (DEC-130), then it gets an answer with the number of customers and of taps, figures under 10 shown as in AC4,
   within 7 days, and never who they were.
 - **411-AC22** Given a recount lowers a month to 9 or fewer, then the voucher or month is given late. If the next plan is already bought, the voucher works
   until 60 days after that plan ends **[Q11]**.
