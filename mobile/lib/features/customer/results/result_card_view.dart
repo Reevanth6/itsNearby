@@ -8,6 +8,7 @@ import '../offers/fact_text.dart';
 import '../offers/offer_screen.dart';
 import '../offers/price_block.dart';
 import '../profile/branch_profile_screen.dart';
+import '../profile/hours_text.dart';
 import 'card_contact_buttons.dart';
 import 'rental_text.dart';
 import 'result_text.dart';
@@ -32,7 +33,8 @@ class ResultCardView extends StatelessWidget {
   /// 1-based, in the list as shown: sent with a contact tap (API-21.6).
   final int rankPosition;
 
-  /// From a page kept for offline, so a rental can't be said to be available (INV-06).
+  /// From a page kept for offline, so a rental can't be said to be available (INV-06), nor a
+  /// business to be open.
   final bool isKept;
 
   @override
@@ -135,7 +137,8 @@ class ResultCardView extends StatelessWidget {
     );
   }
 
-  /// Stock, who can stay, and whether a rental can be had, each on its colour.
+  /// Stock, who can stay, whether a rental can be had, and whether the business is open, each on
+  /// its colour.
   List<({String text, LabelTone tone})> _statesOf(AppLocalizations strings) {
     final rental = card.rental;
     return [
@@ -145,6 +148,11 @@ class ResultCardView extends StatelessWidget {
           (text: guests, tone: LabelTone.guests),
         _rentalState(strings, rental),
       ],
+      if (card.hours case final hours? when !isKept)
+        (
+          text: cardOpenText(strings, hours, now),
+          tone: hours.isOpen ? LabelTone.good : LabelTone.plain,
+        ),
     ];
   }
 
@@ -172,7 +180,7 @@ class ResultCardView extends StatelessWidget {
   }
 }
 
-/// "Sri Ganesh Mobiles · Indiranagar · 850 m": who sells it, and where.
+/// "Sri Ganesh Mobiles", and under it "Indiranagar · 850 m": who sells it, and where.
 class _ShopLine extends StatelessWidget {
   const _ShopLine(this.shopName, this.where);
 
@@ -190,7 +198,7 @@ class _ShopLine extends StatelessWidget {
           ),
         if (where.isNotEmpty)
           TextSpan(
-            text: shopName == null ? where : ' · $where',
+            text: shopName == null ? where : '\n$where',
             style: shopName == null ? null : Theme.of(context).textTheme.bodySmall,
           ),
       ],

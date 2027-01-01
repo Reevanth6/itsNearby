@@ -40,8 +40,8 @@ public static class EvidenceDeletionErrors
 /// <remarks>
 /// Locks, in the module's order (design ST-050 §5): the claimant, the claims by id, then the evidence by id. An attach
 /// takes the same claimant lock, so no copy is added meanwhile. The file and the claimant are read before the locks,
-/// which is safe only while nothing changes either on an evidence row. A decision locks the claim rows, so the two take turns,
-/// and the claim's new version refuses a decision made on the page as it was. The retention job waits for nobody
+/// which is safe only while nothing changes either on an evidence row. A decision locks the claim rows, so the two take
+/// turns, and the claim's new version refuses a decision made on the page as it was. The retention job waits for nobody
 /// (BUG-022), and a view that holds a row FOR SHARE takes only its staff member's lock after it: no cycle (CS-45).
 /// </remarks>
 public sealed class StaffEvidenceDeletion(IDbConnectionFactory database, DecisionDependencies dependencies)

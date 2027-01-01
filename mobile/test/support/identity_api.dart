@@ -9,6 +9,14 @@ import 'test_app.dart';
 /// A test mobile number in the fake range the web's tests use (ST-013).
 const testMobile = '9999900001';
 
+/// What the sign-in sheet does: a code that works, then the consents it needs (ID-02.0).
+extension SignInForTests on SessionNotifier {
+  Future<void> signInWithCode(String challengeId, String code) async {
+    await verifyCode(challengeId, code);
+    await recordRequiredConsents();
+  }
+}
+
 /// Answers the Identity API (API-10.1 to 10.5, 10.9) like the real one, for sign-in tests. Put a
 /// path in [answers] to answer it differently: a problem, or an answer held back. Other paths get
 /// an empty list, as the home's requests expect.

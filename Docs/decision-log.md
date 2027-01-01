@@ -35,6 +35,25 @@ false complaint then costs one picture for a while, not a shop.
 Affects: BUG-097; LEG-01, OPS-01.7; IMG-01, IMG-03; ST-080; DEC-079 (one officer), DEC-049 Q3 (the alert isn't paged).
 Revisit when: the lawyer answers L-26, or false complaints hide pictures often.
 
+## DEC-125 The app's remaining screens follow the PeekNear drawings, with "Open now" among the quick choices   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01: "Approve all", to sixteen drawings, their new words and four recommendations)
+Question: the app has the new colours and letters (DEC-095), but the home, results, sign-in and the owner's screens keep their old
+layout. What do they look like?
+Decision:
+1. **The customer's screens first, then the owner's**, as drawn: the home, the search before typing, the results, sign-in and the account
+   menu; then Today, live status, opening hours, holidays and the claim's reply.
+2. **The area stands under the search box** ("Near Jayanagar", "Change area"), no longer in the top bar. This replaces that part of DEC-095
+   item 3.
+3. **The results have the website's four quick choices:** Open now, Nearest, Lowest price, Verified. "Open now" and "Closed now" stand on
+   the card. This replaces DEC-026 item 8 for "Open now" in the app. The distances move into the Filters sheet.
+4. **Sign-in slides up over the page** the person is on.
+5. **"Your data" in the account menu opens the website**, where people may have to sign in again.
+6. **The home's big title shows only to people who aren't signed in.**
+Rationale / citations: owner, 2027-01-01. UX-54 to UX-58 in `Docs/testing/workflows/ux-review.md`; the API has answered `openNow` and
+today's hours since ST-097's web slice 2, measured under load then (`perf/history/search-availability/`).
+Affects: ST-097 (its Android slices), DEC-026 item 8, DEC-095 item 3, `Docs/design/ST-097-ux-revision.md` §4.
+Revisit when: people on a small phone don't find the distances inside Filters.
+
 ## DEC-123 Lawyers and notaries can't join for the pilot, and a grievance is resolved within 7 days   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Yes" to starting BUG-097, 103, 104 and 106 with the parts that need no lawyer)
 Question: lawyer pack 2 (L-26, L-42) found two rules of ours out of date. What changes before the lawyer answers?

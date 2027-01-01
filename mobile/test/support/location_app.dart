@@ -148,10 +148,13 @@ class LocationApp {
       if (request.path == path) request,
   ];
 
-  Finder get chip => find.byType(AreaButton);
+  /// The button that changes the area, or asks for one.
+  Finder get chip => find.descendant(of: find.byType(AreaLine), matching: find.byType(TextButton));
 
-  String get chipText =>
-      tester.widget<Text>(find.descendant(of: chip, matching: find.byType(Text))).data!;
+  /// What the home says of the area; the button's own words while there is none.
+  String get chipText => tester
+      .widget<Text>(find.descendant(of: find.byType(AreaLine), matching: find.byType(Text)).first)
+      .data!;
 
   /// What the phone keeps now.
   StoredLocation get kept => StoredLocation.decode(store.kept);

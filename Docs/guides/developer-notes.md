@@ -1144,7 +1144,15 @@ scan, 2026-12-26)
   not refresh on its own: it would race the app's refresh.
 - The session is restored once per app start (`ItsNearbyApp.initState`). With the API unreachable the app shows the
   guest view and keeps the token; it tries again on the next start, not on resume.
-- The sign-in screen's back button is ignored while a request is in flight, so a sign-in can't be left half done.
+- Sign-in is a sheet (`SignInSheet`, ST-097, 2027-01-01). Back, its cross and a tap beside it ask `PopScope`, which waits while a
+  request is in flight. **Flutter's drag-to-close doesn't ask `PopScope`:** `_HeldWhileBusy` takes the drag for that time. Do the same
+  in any sheet that must not be left half done.
+- **The page behind a sheet goes on living** (a page behind a page is paused): it asks the API again as soon as the session changes.
+  So a code that worked gives a `ConsentsMissingSession` until the consents are saved, which every page treats as a guest's;
+  otherwise a new account's first requests get 403 `consent_required`. In tests, `signInWithCode` does both steps.
+- A snack bar shows behind a sheet: say it in the sheet (`consent_boxes.dart`).
+- **The code's six boxes are one clear `TextField` over six drawn ones** (`code_boxes.dart`). The theme's field edges must be switched
+  off one by one (`enabledBorder`, `focusedBorder`), which a test without `brandTheme` doesn't show.
   If the code worked but saving the consents failed, leaving or "Change number" signs that session out (Android
   differs from the web here, which keeps the session; ID-02.0).
 - `ensureSignedIn(context, ref)` (`features/account/sign_in_screen.dart`) is ADR-12's return-to-action: ST-043's Call
@@ -1176,7 +1184,7 @@ scan, 2026-12-26)
 - `reportError` never throws (a reporter that fails prints only its error type), so reporting from inside error
   handling or the session lock can't undo that handling or leave the app stuck.
 - The stored token is deleted before the guest view shows. When the Keystore refuses, the session stays shown and
-  `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in screen's sign-out on leaving
+  `signOut()` throws: "Sign out" shows the generic message and stays, and the sign-in sheet's sign-out on leaving
   is reported.
 - `reportError(error, stack, context)` (`lib/core/error_reporting.dart`) is for errors the app handles but the team
   should see: an answer field it can't read, and a Keystore that refuses at start, in sign-in or in sign-out (the
@@ -1574,7 +1582,15 @@ Remove a story's section once its items are done.
 
 - **The look is in `mobile/lib/core/look/`.** Colours outside the theme come from `BrandColors.of(context)`; a state or a
   mark of trust is a `StateLabel`, never a `Chip`, which looks like a button now.
-- **A customer's page has a `BrandBar` and a `PageTitle`.** The title is what TalkBack says as the page opens: in a bar, an
+- **Slice A2 (DEC-125, `st-097-android-screens`, 2027-01-01): the area is `AreaLine` under a search box,** never in the bar. `LocationChip`
+  is that line with its notes, and watches the area by itself.
+- **A filter with a quick choice has no chip of its own** (`activeFilters`), but counts in `filtersOnCount`. A new filter needs its
+  place in `SearchFilters._with`, `==`, `hashCode`, the JSON (read as off when absent, for a search an older app saved), the API's
+  parameters and both of those.
+- **Changing the app's mode goes back to the first page** (`AccountButton`): the modes change the page under the others, and the menu now
+  stands on the results too.
+- **A test that taps a card's button calls `useTallScreen`:** the test screen is 600 high, and a list builds only what is near it.
+- **A customer's page has a `BrandBar` and a `PageTitle`.** The results of words have no title to see: `ResultsHeading` is read out. The title is what TalkBack says as the page opens: in a bar, an
   image's own label stands apart from the title that names the page, so `BrandLogo` gives its name by `Semantics`.
 - **A style given to a control's own theme needs `fontFamily`.** `ThemeData(fontFamily:)` reaches the text theme only: the
   buttons and chips were in the phone's font, and no test saw it, only a photograph.

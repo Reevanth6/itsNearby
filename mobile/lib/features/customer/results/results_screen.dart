@@ -17,7 +17,8 @@ import '../../../core/search/results_query_json.dart';
 import '../../../core/search/search_page.dart';
 import '../../../core/session.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../account/sign_in_screen.dart';
+import '../../account/account_button.dart';
+import '../../account/sign_in_sheet.dart';
 import '../location/location_chip.dart';
 import '../location/location_picker_screen.dart';
 import '../search/search_box_button.dart';
@@ -26,17 +27,16 @@ import 'empty_results.dart';
 import 'filter_bar.dart';
 import 'result_skeletons.dart';
 import 'results_controller.dart';
+import 'results_heading.dart';
 import 'results_list.dart';
 import 'results_problem.dart';
-
-const _barEndGap = 12.0;
 
 /// SRCH-06.1: a list Android ended the app under comes back with its cards and place this long
 /// after it was last used; an older one starts from the top.
 const restoredListFor = Duration(minutes: 30);
 
-/// SCR-MC-05 Search results, list first (D019) and with no map (ADR-13): the query, the location
-/// chip, the radius, then the grouped cards (ST-036 design §1-§6). Each search, radius, area,
+/// SCR-MC-05 Search results, list first (D019) and with no map (ADR-13): the query, the area, the
+/// quick choices, then the grouped cards (ST-036 design §1-§6, ST-097). Each search, radius, area,
 /// language or user is its own list; the route keeps this one's state and scroll while another
 /// screen is on top, and Android's saved state brings them back after it ends the app
 /// (SRCH-06.1, design §13).
@@ -139,80 +139,62 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
     // An area chosen while the results show is searched from (design §2).
     ref.listen(locationProvider, (_, next) => _followChosenOrigin(next.value));
     final session = ref.watch(sessionProvider);
-    final area = watchSearchArea(context, ref);
-    final isAreaInBar = AreaButton.fitsInBar(context, area, endGap: _barEndGap);
-    final panel = HeaderPanel(child: _searchHeader(area, hasAreaButton: !isAreaInBar));
-    // Kept in view over the results; with large letters it would leave them no room, so it scrolls.
-    final isPanelFixed = hasRoomBeside(context);
-    final top = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [if (!isPanelFixed) panel, _title()],
-    );
     return Scaffold(
-      appBar: BrandBar(
-        actions: [
-          if (isAreaInBar)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: _barEndGap),
-              child: AreaButton.inBar(area),
-            ),
-        ],
-      ),
+      appBar: const BrandBar(actions: [AccountButton()]),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isPanelFixed) panel,
+          // Kept in view over the results; with large letters it would leave them no room, so there
+          // it scrolls with them.
+          if (hasRoomBeside(context)) _searchHeader(),
           Expanded(
             // Until the stored session is known a signed-in search can't be told from a guest's.
             // In a list, as the skeletons are taller than a small screen.
             child: session is UnknownSession
-                ? ListView(children: [top, const ResultSkeletons()])
-                : CardContactRunner(key: ValueKey(_query), child: _results(session, top)),
+                ? ListView(children: [_top(null), const ResultSkeletons()])
+                : CardContactRunner(key: ValueKey(_query), child: _results(session)),
           ),
         ],
       ),
     );
   }
 
-  /// Under the logo, as the owner drew it: the search box, the area where the bar has no room for
-  /// it, what is said of it, then the radius and the filters.
-  Widget _searchHeader(SearchArea area, {required bool hasAreaButton}) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: SearchBoxButton(text: _query.text),
-      ),
-      if (hasAreaButton || area.notes.isNotEmpty)
+  /// Under the logo, as the owner approved it (ST-097): the search box, the area, then the filters.
+  Widget _searchHeader() => HeaderPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [if (hasAreaButton) AreaButton(area), ...area.notes],
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: SearchBoxButton(text: _query.text, hasClear: true),
         ),
-      FilterBar(query: _query, onChanged: _searchInstead),
-      const SizedBox(height: 4),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: LocationChip()),
+        FilterBar(query: _query, onChanged: _searchInstead),
+        const SizedBox(height: 4),
+      ],
+    ),
+  );
+
+  /// What scrolls away with the results: the page's name, under the header of large letters.
+  Widget _top(ResultsState? state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (!hasRoomBeside(context)) _searchHeader(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: ResultsHeading(query: _query, state: state),
+      ),
     ],
   );
 
-  /// "Results for “samsung charger”", or the category's name.
-  Widget _title() {
-    final category = _query.category;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: PageTitle(category?.name ?? AppLocalizations.of(context).resultsTitle(_query.text)),
-    );
-  }
-
-  /// The results under [top], which scrolls away with them.
-  Widget _results(Session session, Widget top) {
+  Widget _results(Session session) {
     final key = SearchKey(
       query: _query,
       languageCode: Localizations.localeOf(context).languageCode,
       userId: session is SignedInSession ? session.user.id : null,
     );
     final state = ref.watch(resultsProvider(key));
+    final top = _top(state);
     ref.listen(resultsProvider(key), (_, next) => _noteCards(next));
     _startOnce(key);
     _restorePlaceOnce(state);
@@ -326,7 +308,8 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen>
 
   Future<void> _signInForMore(ResultsState guestList) async {
     _handOver = guestList;
-    final isSignedIn = await ensureSignedIn(context, ref);
+    final reason = AppLocalizations.of(context).resultsSignIn;
+    final isSignedIn = await ensureSignedIn(context, ref, reason: reason);
     if (!isSignedIn) _handOver = null;
   }
 

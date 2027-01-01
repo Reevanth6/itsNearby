@@ -21,7 +21,7 @@ void main() {
     api = FakeIdentityApi(DateTime.now);
     container = testContainer(api.adapter);
     addTearDown(container.dispose);
-    await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+    await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
     provider = ProviderApi(container.read(sessionProvider.notifier), random: Random(1));
   });
 

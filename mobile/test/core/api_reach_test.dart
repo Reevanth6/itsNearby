@@ -57,7 +57,7 @@ void main() {
     test('an answer, a refusal and a call that reached nothing', () async {
       final container = testContainer(api.adapter, clock: () => phoneNow);
       addTearDown(container.dispose);
-      await container.read(sessionProvider.notifier).verifyCode('challenge-1', '123456');
+      await container.read(sessionProvider.notifier).signInWithCode('challenge-1', '123456');
       expect(container.read(apiReachProvider).serverOffset, const Duration(minutes: 3));
       final answered = container.read(apiReachProvider).answeredCount;
 

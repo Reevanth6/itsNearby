@@ -70,15 +70,31 @@ Android follows before its own launch (the pilot is web only, DEC-071). It has i
 - **A1, foundation:** the tokens and Inter (`mobile/lib/core/look/`), the logo on every customer page, the launcher icon, the
   name from one string, and the search page's header: Back, the logo, the area; the search box; the distances and Filters.
 - **With ST-066's products and services:** the search card, the shop's page and the item's page, as drawn for that story.
-- **Later:** the home, sign-in, and the owner's screens.
+- **A2, the customer's screens (DEC-125):** the home and the search before typing, the results with the quick choices, then sign-in
+  as a sheet and the account menu. **A3:** the owner's screens. The owner approved both as drawn on 2027-01-01.
 
 What the app does differently from the web, and why:
 
 | On Android | Why |
 |---|---|
-| "last used" stands under the area's name, beside the logo; a longer text goes under the bar | LOC-01.8 wants it said, and both don't fit in a line on a phone 360 dp wide |
-| "Filters" stays in view at the end of the distances, which scroll | Drawn after "20 km", it would be off the screen on a small phone |
-| With letters over 1.3 times the usual size, the search page's header scrolls away with the results, and what stands side by side gets a line each | At twice the size the header would take half of the screen |
+| The area stands under the search box with "Change area", and says "last used" (LOC-01.8) | The bar holds the logo and the account |
+| No title "Results for …" over the results: the number of results stands there, and a screen reader hears both | The words are in the search box above it |
+| Filters in the sheet are applied with "Apply filters", the app's present words | Only the words the owner approved are new |
+| The pictures on the category tiles are Android's own icons, close to the web's | The app already brings that font; the web's are drawn paths |
+| "Resend code" and "Change number" stand side by side only where both fit | No half of a line is wasted, and neither is cut |
+| With letters over 1.3 times the usual size, the results' header scrolls away with the results, and what stands side by side gets a line each | At twice the size the header would take half of the screen |
+
+**Changing between customer and business mode goes to that mode's first page,** from however deep a page: the modes change the page under
+all the others, which would else stay in front of it.
+
+**Checked for words and accessibility (ux-localization, 2027-01-01), on the built screens, light, dark and at twice the letters:**
+
+- The sheets' new words are those the owner approved; the titles "Sign in to call …", "Sign in for directions to …" and "Sign in to open the
+  website of …" are the website's.
+- Every control is 48 dp or more, but for the two links inside the consent's sentence, which WCAG 2.5.8 allows; "Terms, privacy and
+  grievances" opens the same pages with full-size buttons.
+- A wrong code is red edges and a sentence, never the colour alone. The six boxes are one field with one name to a screen reader.
+- **MINOR, accepted:** TalkBack reads "I accept the …" at the box and again at its links, so that each link can be opened by itself.
 
 ## 5. Open
 

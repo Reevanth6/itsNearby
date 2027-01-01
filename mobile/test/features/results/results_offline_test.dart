@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:itsnearby/core/look/state_label.dart';
 import 'package:itsnearby/core/session.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/identity_api.dart';
 import '../../support/last_results.dart';
 import '../../support/location_app.dart';
 import '../../support/test_app.dart';
@@ -23,6 +25,7 @@ void main() {
     testWidgets('shows its first page under the banner with Try again; no paging, no end line', (
       tester,
     ) async {
+      useTallScreen(tester);
       var isOnline = true;
       final store = FakeLastResultsStore();
       final app = await ResultsApp.open(
@@ -31,7 +34,10 @@ void main() {
         answer: (request) => switch ((isOnline, request.uri.queryParameters['cursor'])) {
           (false, _) => _offline(request),
           (true, null) => resultsPage(
-            resultCards(1, 3),
+            [
+              resultCard(1, changes: {'openNow': true}),
+              ...resultCards(2, 3),
+            ],
             next: 'c2',
             notices: ['THIRD_PARTY_UNAVAILABLE'],
           ),
@@ -39,6 +45,7 @@ void main() {
         },
       );
       await app.search('bulb');
+      expect(find.widgetWithText(StateLabel, 'Open now'), findsOneWidget);
       await leaveResultsFor(tester, 'bulb');
 
       isOnline = false;
@@ -47,6 +54,8 @@ void main() {
 
       expect(cardTitles(tester), ['Bulb 1', 'Bulb 2', 'Bulb 3']);
       expect(find.text(_banner(locationNow)), findsOneWidget);
+      // Nobody can say so now.
+      expect(find.widgetWithText(StateLabel, 'Open now'), findsNothing);
       expect(
         tester.getSemantics(find.text(_banner(locationNow))),
         matchesSemantics(label: _banner(locationNow), isLiveRegion: true),
@@ -228,7 +237,7 @@ void main() {
 
       final signingIn = app.container
           .read(sessionProvider.notifier)
-          .verifyCode('challenge-1', '123456');
+          .signInWithCode('challenge-1', '123456');
       await tester.pumpAndSettle();
       await signingIn;
       isOnline = false;

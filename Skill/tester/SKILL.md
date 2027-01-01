@@ -141,9 +141,6 @@ Read this at the start of a session. Do what the machine allows, and delete an e
     `adb logcat -d -b events | grep am_anr`.
   - **Then:** a freeze of `app.itsnearby.itsnearby` is a bug for the tracker, with that line. None in 10 starts: say so in
     `references/test-cases/android-device-run-2026-12-28.md`. A real phone is still to be tried either way.
-- **Six fixed bugs on Android, in the same session (2026-12-29).** BUG-053, BUG-060, BUG-068 and BUG-069, and the app's side of
-  BUG-059 (a deposit) and BUG-064 (codes paused for a number). All but BUG-064 were seen fixed on the emulator on 2026-12-28,
-  before their pull request was merged. Repeat each bug's steps with an APK of `main`, then close them in the tracker.
 
 ## Project-specific rules (owner refinements)
 

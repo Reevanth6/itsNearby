@@ -15,8 +15,8 @@ Use it to:
 The pictures were taken on 28 December 2026, on a stack of its own with a new database: the web's with BUG-049's fix, the
 Android app's with those of BUG-047 and BUG-048. Taken again on 29 December: the web's forms and their messages with
 BUG-050's fix, the business profile with ST-119's pages, and with ST-121 (a shop's website) every staff page, W-06's
-business profile once more and the Android customer's journey, A-01. The first two pictures of A-02 still show the
-product's earlier name, StepNear: PeekNear came later on the 28th (DEC-103).
+business profile once more. Both Android journeys, A-01 and A-02, were taken again on 1 January 2027, with the customer's
+screens of ST-097 (DEC-125); the owner's screens in A-02 still have their earlier layout.
 
 ## The journeys
 
@@ -35,7 +35,7 @@ Run and read them in this order: each one uses what the one before left behind.
 | [W-08](W-08-staff-moderation.md) | Staff keep the listings right | Arjun, a platform admin. | 31 |
 | [W-09](W-09-after-enforcement-and-leaving.md) | After enforcement, and leaving | Imran (his business was suspended), a guest, a locked person, Ravi (asked about a price), Arjun, and Asha (who deletes her account). | 19 |
 | [W-11](W-11-less-common-cases.md) | Less common cases | A guest, Divya (a customer, mobile 99999 00012), Nisha (an owner with an open claim), Suresh (mobile 99999 00027), Ravi, and Arjun. | 29 |
-| [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 34 |
+| [A-01](A-01-android-customer.md) | Android: a customer | A guest on an Android phone, who signs in as Divya (mobile 99999 00012) to call. | 35 |
 | [A-02](A-02-android-owner.md) | Android: an owner | Ravi (verified owner), Nisha (asked for more information), Farid (refused). | 17 |
 <!-- journeys:end -->
 

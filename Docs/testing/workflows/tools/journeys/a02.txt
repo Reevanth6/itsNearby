@@ -8,7 +8,7 @@ about: The business side of the Android app: Today, the live status, hours and h
 
 == Business mode
 a02-01-home-owner | Sign in as Ravi. | The customer's home, with an account button in place of "Sign in". |
-a02-02-account-menu | Press the account button. | "Switch to business mode", "Sign out", "Sign out of all devices". | UX-56
+a02-02-account-menu | Press the account button. | "Your account": "Switch to business mode", "Your data" (opens the website), "Terms, privacy and grievances", "Sign out", "Sign out of all devices". |
 a02-03-today | Press "Switch to business mode". | Today: verification with "Message from our team", the branch, its status with Available, Busy, Unavailable, Opening hours, Holidays, "Needs your attention". | UX-57
 
 == Live status

@@ -7,18 +7,19 @@ client: android
 about: The customer's path in the Android app. The pictures are drawn by the app's own code in Flutter's test engine at a phone's size, against the same API as the web journeys.
 
 == Start and categories
-a01-01-home | Open the app. | Search box, the area chip ("Approximate area: … · Change" from the network), "Nearby" with verified businesses of that area (or a line that says there are none yet), eight category tiles, "Sign in". | UX-54
-a01-02-area-picker | Press the area chip. | "Choose your area": "Use current location" and "Search for an area". |
-a01-03-area-current | Press "Use current location" and allow it. | Home again; the chip says "Current location", and "Nearby" shows the verified businesses around it. | UX-16
+a01-01-home | Open the app. | "Find products, shops and services near you in Bengaluru", the search box, "Approximate area: …" from the network with "Change area", "Nearby" with verified businesses of that area (or a line that says there are none yet), eight category tiles, "Sign in" at the top. | UX-54
+a01-02-area-picker | Press "Change area". | "Choose your area": "Use current location" and "Search for an area". |
+a01-03-area-current | Press "Use current location" and allow it. | Home again; the line under the box says "Current location", and "Nearby" shows the verified businesses around it. | UX-16
 a01-04-all-categories | Press "All categories". | Every group, and a box to search them. |
 a01-05-category-group | Press "Home services". | The group's categories. |
-a01-06-category-results | Press "Plumbing". | Results for the category: distance chips, Filters, the service and the business. | UX-55, UX-18
+a01-06-category-results | Press "Plumbing". | Results for the category: its name and how many there are, Filters with the quick choices, the service and the business. | UX-55, UX-18
 
 == Search
-a01-10-search-empty | Go back to the home screen and press the search box. | The search screen, empty until you type. | UX-54
+a01-10-search-empty | Go back to the home screen and press the search box. | The search screen with the categories to start from, and the recent searches once there are some. | UX-54
 a01-11-search-suggestions | Type `hav`. | Suggestions: Categories, Products, Places. | UX-17
-a01-12-results | Type `havells fan` and search. | One result with price, stock, the shop and distance, "Sign in to call", Directions. | UX-55
-a01-13-filters | Press Filters. | A sheet: sort, price type, price range, rating, verified only, "Apply filters". | UX-55
+a01-12-results | Type `havells fan` and search. | "1 result within … km", and the result with its price, stock, whether the shop is open, the shop, its area and distance, "Sign in to call", Directions. | UX-55
+a01-17-results-open-now | Press "Open now". | The button turns dark and "Filters" says "(1)"; only businesses open at this moment are left. A second press takes it off. | UX-55
+a01-13-filters | Press Filters. | A sheet: distance, sort, price type, price range, rating, open now, verified only, "Apply filters", "Clear all". | UX-55
 
 == A product and a shop
 a01-14-product | Press the product. | The product: price, stock, "Sold by", the shop's status, description. |
@@ -26,9 +27,9 @@ a01-15-shop | Press the shop's name. | The shop: its status and address, "Sign i
 a01-16-shop-lower | Scroll down. | Opening hours for the week, holidays, "Report wrong info". |
 
 == Signing in to call
-a01-20-sign-in | Press "Sign in to call". | The sign-in screen. |
+a01-20-sign-in | Press "Sign in to call". | Sign-in slides up over the results: "Sign in to call" and the shop's name, +91 and the number, the two ticks. |
 a01-21-sign-in-refused | Type the number and press "Send code" without the ticks. | "Accept the Terms of Use and the Privacy Notice to continue." in red at the tick. |
-a01-22-code | Tick both and press "Send code". | The code step: one box, "Resend code in 30 s", "Change number". |
+a01-22-code | Tick both and press "Send code". | The code step: six boxes, "Resend code in 30 s", "Change number". |
 a01-23-code-wrong | Type `000000` and press "Verify and sign in". | "Incorrect code. 4 attempts left." |
 a01-24-signed-in-results | Type the right code. | Back on the results: the button now says "Call". |
 a01-25-shop-signed-in | Open the shop. | "Call +91 98450 12345", WhatsApp, Directions, and "Website", which opens in the phone's browser. |
@@ -49,11 +50,11 @@ a01-41-results-other-words | Search for `best electrical shop`. | "Nothing found
 
 == A place in the words, and the recent searches
 a01-36-typed-place | Press the search box and type `plumber in jp nagar`. | "In JP Nagar" with "Use my location instead" above the suggestions: the search would start there. |
-a01-37-home-recent-searches | Press "Use my location instead", then go back to the home screen. | "Your recent searches" with the two searches, each with an × that removes it, and "Clear recent searches". |
+a01-37-home-recent-searches | Press "Use my location instead", then go back to the home screen. | "Your recent searches" with the two searches, each with an × that removes it, and "Clear" beside the title. |
 
 == Outside Bengaluru
 a01-38-outside-bengaluru | In a town near Bengaluru, such as Hosur, press the area and "Use current location". | "… currently covers Bengaluru." and "The nearest area we serve is …, about … km away.", with "Search near …". |
 a01-39-nearest-served | Press "Search near …". | The area is chosen as if it had been picked, and the notice is gone. |
 
 == Legal
-a01-40-legal | On the home screen press the shield. | Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser. |
+a01-40-legal | At the foot of the home screen press "Terms, privacy and grievances". | Terms of Use, Privacy Notice, Grievance Officer, "Raise a grievance", "Check a ticket": each opens in the browser. |

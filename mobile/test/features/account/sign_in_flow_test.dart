@@ -195,7 +195,7 @@ void main() {
 
     expect(api.requestsTo('/v1/auth/logout'), hasLength(1));
     expect(reported.single.exception, isA<PlatformException>());
-    expect(container.read(sessionProvider), isA<SignedInSession>());
+    expect(container.read(sessionProvider), isA<ConsentsMissingSession>());
   });
 
   test('leaving before a code worked signs nobody out', () async {

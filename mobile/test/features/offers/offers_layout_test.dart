@@ -1,9 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itsnearby/core/look/brand_bar.dart';
 import 'package:itsnearby/features/customer/offers/price_block.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/branch_profile.dart';
 import '../../support/offers.dart';
 import '../../support/offers_app.dart';
@@ -90,13 +90,7 @@ void _expectTargets(WidgetTester tester) {
 }
 
 void main() {
-  setUpAll(() async {
-    final inter = FontLoader('Inter');
-    for (final weight in ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) {
-      inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
-    }
-    await inter.load();
-  });
+  setUpAll(loadAppFonts);
 
   final seller = offerDetailAnswer()['branch']! as Map<String, Object?>;
   final worstBranch = {

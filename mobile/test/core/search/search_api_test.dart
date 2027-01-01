@@ -65,6 +65,7 @@ void main() {
           maxPriceInr: 2500,
           minRating: 4,
           isVerifiedOnly: true,
+          isOpenNowOnly: true,
         ),
         sort: SearchSort.priceLow,
         queryPlace: queryPlaceOff,
@@ -82,6 +83,7 @@ void main() {
         'maxPrice': '2500',
         'minRating': '4',
         'verifiedOnly': 'true',
+        'openNow': 'true',
         'sort': 'PRICE_LOW',
         'limit': '20',
       });

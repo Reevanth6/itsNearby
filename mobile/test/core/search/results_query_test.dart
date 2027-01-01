@@ -13,6 +13,7 @@ const _filters = SearchFilters(
   maxPriceInr: 500,
   minRating: 4,
   isVerifiedOnly: true,
+  isOpenNowOnly: true,
 );
 
 void main() {
@@ -27,52 +28,77 @@ void main() {
   });
 
   test('filters are equal only when every filter is (01 §3.5)', () {
-    const same = SearchFilters(
-      priceTypes: [PriceType.fixed],
-      minPriceInr: 100,
-      maxPriceInr: 500,
-      minRating: 4,
-      isVerifiedOnly: true,
+    SearchFilters filters({
+      List<PriceType> priceTypes = const [PriceType.fixed],
+      int? minPriceInr = 100,
+      int? maxPriceInr = 500,
+      int? minRating = 4,
+      bool isVerifiedOnly = true,
+      bool isOpenNowOnly = true,
+    }) => SearchFilters(
+      priceTypes: priceTypes,
+      minPriceInr: minPriceInr,
+      maxPriceInr: maxPriceInr,
+      minRating: minRating,
+      isVerifiedOnly: isVerifiedOnly,
+      isOpenNowOnly: isOpenNowOnly,
     );
 
-    expect(_filters, same);
-    expect(_filters.hashCode, same.hashCode);
-    for (final other in const [
-      SearchFilters(minPriceInr: 100, maxPriceInr: 500, minRating: 4, isVerifiedOnly: true),
-      SearchFilters(
-        priceTypes: [PriceType.fixed, PriceType.hourly],
-        minPriceInr: 100,
-        maxPriceInr: 500,
-        minRating: 4,
-        isVerifiedOnly: true,
-      ),
-      SearchFilters(
-        priceTypes: [PriceType.fixed],
-        maxPriceInr: 500,
-        minRating: 4,
-        isVerifiedOnly: true,
-      ),
-      SearchFilters(
-        priceTypes: [PriceType.fixed],
-        minPriceInr: 100,
-        minRating: 4,
-        isVerifiedOnly: true,
-      ),
-      SearchFilters(
-        priceTypes: [PriceType.fixed],
-        minPriceInr: 100,
-        maxPriceInr: 500,
-        isVerifiedOnly: true,
-      ),
-      SearchFilters(
-        priceTypes: [PriceType.fixed],
-        minPriceInr: 100,
-        maxPriceInr: 500,
-        minRating: 4,
-      ),
+    expect(_filters, filters());
+    expect(_filters.hashCode, filters().hashCode);
+    for (final other in [
+      filters(priceTypes: const []),
+      filters(priceTypes: const [PriceType.fixed, PriceType.hourly]),
+      filters(minPriceInr: null),
+      filters(maxPriceInr: null),
+      filters(minRating: null),
+      filters(isVerifiedOnly: false),
+      filters(isOpenNowOnly: false),
     ]) {
       expect(_filters, isNot(other));
     }
+  });
+
+  test('each filter goes on or off alone (01 §3.5)', () {
+    expect(
+      _filters.withoutPriceType(PriceType.fixed),
+      const SearchFilters(
+        minPriceInr: 100,
+        maxPriceInr: 500,
+        minRating: 4,
+        isVerifiedOnly: true,
+        isOpenNowOnly: true,
+      ),
+    );
+    expect(
+      _filters.withoutPriceRange(),
+      const SearchFilters(
+        priceTypes: [PriceType.fixed],
+        minRating: 4,
+        isVerifiedOnly: true,
+        isOpenNowOnly: true,
+      ),
+    );
+    expect(
+      _filters.withoutMinRating(),
+      const SearchFilters(
+        priceTypes: [PriceType.fixed],
+        minPriceInr: 100,
+        maxPriceInr: 500,
+        isVerifiedOnly: true,
+        isOpenNowOnly: true,
+      ),
+    );
+    expect(
+      SearchFilters.none.withVerifiedOnly(isOn: true),
+      const SearchFilters(isVerifiedOnly: true),
+    );
+    expect(
+      SearchFilters.none.withOpenNowOnly(isOn: true),
+      const SearchFilters(isOpenNowOnly: true),
+    );
+    final neither = _filters.withVerifiedOnly(isOn: false).withOpenNowOnly(isOn: false);
+    expect([neither.isVerifiedOnly, neither.isOpenNowOnly, neither.minRating], [false, false, 4]);
   });
 
   test('a price range is whole rupees up to 1 crore, the lower first (01 §3.5)', () {

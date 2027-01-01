@@ -163,7 +163,7 @@ void main() {
     expect(find.byIcon(Icons.share), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(find.byType(BranchProfileScreen)));
 
-    unawaited(container.read(sessionProvider.notifier).verifyCode('c-1', '123456'));
+    unawaited(container.read(sessionProvider.notifier).signInWithCode('c-1', '123456'));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
