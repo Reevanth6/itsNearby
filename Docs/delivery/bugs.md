@@ -4,7 +4,7 @@ The tester **reports** bugs here and **verifies** them once they are fixed. The 
 
 **Rule:** a bug is closed only after the tester has verified the fix **and** an automated regression test exists.
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Summary
 
@@ -13,7 +13,7 @@ Last updated: 2027-01-01
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 7 | 0 | 9 |
 | S3 minor | 6 | 2 | 50 |
-| S4 cosmetic | 1 | 0 | 29 |
+| S4 cosmetic | 2 | 0 | 29 |
 
 ## Lifecycle
 
@@ -41,9 +41,10 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
-| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | |
+| BUG-107 | "Keep the file" and "Delete the file" touch on the staff's claim page, and deleting can't be undone | S4 | NEW | ST-052 | none by name | 2027-01-02, web, main 6e06f98c (tester, verifying BUG-106) | | | |
+| BUG-106 | Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives | S3 | FIXED | ST-050, ST-052 | none by name (lawyer pack 2 L-48) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106`; `fix/bug-106-delete-aadhaar-file` | web `EvidenceUpload.test.tsx`, Android `claim_evidence_test.dart` (BUG-106); `IntegrationTests/StaffEvidenceDeletionTests` | 2027-01-02, tester: web passed; Android still to do |
 | BUG-105 | No dark-pattern self-check is written, one tick accepts both the Terms and the Notice, and "withdraw a consent" has no control | S2 | NEW | ST-080 | LEG-04 (lawyer pack 2 L-22) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
-| BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | |
+| BUG-104 | The Privacy Notice and its draft say nothing of the record kept of each tap on Call or Directions (90 days, no user id) | S3 | FIXED | ST-117, ST-080 | LEG-04 (lawyer pack 2 L-58, L-61) | 2027-01-01, web, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` | web `legal-pages.test.tsx` (BUG-104) | 2027-01-02, tester: web passed; waits for the lawyer (L-58) |
 | BUG-103 | Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open | S2 | BLOCKED | ST-064 | 08 §5 Q4 (lawyer pack 2 L-42, L-44) | 2027-01-01, API, main 2445bf71, read in the migrations (tester, from the review of lawyer pack 2) | `fix/launch-gaps-097-103-104-106` (part 1: closed, migration 0091); `fix/bug-103-hide-lawyers` (part 2: hidden, migration 0092) | `IntegrationTests/ClosedCategoryTests`, `HiddenCategoryTests`; web `closed-kinds.test.ts` | |
 | BUG-102 | The starter listings' design has not settled their filter for regulated categories, their "unverified" label or their Call button | S2 | NEW | ST-083 | none by name (lawyer pack 2 L-67) | 2027-01-01, main 2445bf71, read in the backlog and the decisions (tester, from the review of lawyer pack 2) | | | |
 | BUG-101 | "Verified business" says nothing of what was checked, nor that no trade licence was | S3 | NEW | no story | D012 (lawyer pack 2 L-47) | 2027-01-01, web and Android, main 2445bf71, read in the code (tester, from the review of lawyer pack 2) | | | |
@@ -171,6 +172,17 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-107: "Keep the file" and "Delete the file" touch on the staff's claim page
+
+Severity: S4        Status: NEW        Story: ST-052
+
+- **Role / language / client:** moderator / en / web, 1280 px wide, main 6e06f98c
+- **Steps:** 1. Open a claim in the staff console. 2. Open a file. 3. Press "This file shows an Aadhaar number".
+- **Expected:** a clear gap between the two answers, as deleting can't be undone.
+- **Actual:** the two buttons stand edge to edge, with no gap, and look the same (`EvidencePanel.tsx`, the group `delete-file-question`).
+- **Clear ask:** put a gap between them, and check the page at phone width. **Needs first:** nothing.
+- **Found:** 2027-01-02, while verifying BUG-106
+
 ### BUG-106: Nobody is told not to send an Aadhaar card, and staff have no step for one that arrives
 
 Severity: S3        Status: FIXED        Story: ST-050, ST-052
@@ -204,6 +216,13 @@ Severity: S3        Status: FIXED        Story: ST-050, ST-052
   Built on `fix/bug-106-delete-aadhaar-file` (API-90.2b, migration 0093): the button stands beside the open file, the owner reads it on their
   claim's page (web and Android), and no approval rests on a deleted file. Tests: `IntegrationTests/StaffEvidenceDeletionTests`, web
   `EvidencePanel.test.tsx`, `ClaimPage.test.tsx`, Android `claim_evidence_removal_test.dart`.
+- **Verified on the web, 2027-01-02 (main 6e06f98c, own stack), owner and moderator:** the owner reads the line before choosing a file. Staff
+  can't delete a file they haven't opened (409) or for another reason (400), and "Keep the file" keeps it. After "Delete the file" the
+  object is gone from storage, the other file of the claim is still there, opening it again answers 410, and the audit names who and why.
+  Approval is refused until the owner sends another paper, and then goes through. The owner reads why. `StaffEvidenceDeletionTests` 10 of 10;
+  the web tests fail without the upload line and without the "Deleted by staff" words.
+- **Not checked:** the picture of the paper itself (the test browser draws no PDF). One file on two claims is covered by its test only.
+- **Still to do before it closes:** the same steps on Android, which waits for the owner's word.
 
 ### BUG-105: No dark-pattern self-check is written, one tick accepts two documents, and "withdraw a consent" has no control
 
@@ -263,6 +282,9 @@ Severity: S3        Status: FIXED        Story: ST-117 (the draft), ST-080 (the 
 - **Fix:** both the page and the draft name the record. **The 90 days above are wrong:** the job drops a month once it ended 90 days ago,
   so a tap lives 90 to about 120 days (`EventPartitions.cs`). Both say "about 4 months at the most". They also name the place in the
   results, which is stored too. The page's version stays "draft-2026-11", as with its earlier changes: nobody uses the site yet.
+- **Verified on the web, 2027-01-02 (main 6e06f98c, own stack):** the page shows both lines. A signed-in customer's tap on Call, made on a
+  shop's own page, stored one row: the time, the button, the business and its branch, and a random id. It had no user id, phone or IP. A tap
+  from a list of results was not made, so the stored place was not seen. The test fails when either line is changed.
 - **Don't close before** the lawyer has approved the words (L-58, C5).
 
 ### BUG-103: Lawyers and notaries can join, be verified, rank and carry Call; chartered accountants are fully open

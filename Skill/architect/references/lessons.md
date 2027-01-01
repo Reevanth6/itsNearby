@@ -52,3 +52,6 @@ mistakes" in [Skill/README.md](../../README.md#learning-from-mistakes).
 - **A design that changes the order of an answer names how each client draws that answer.** Check: open the web's and the app's list code,
   and draw what a user sees for one example, headings included. *(ST-060 §23.18, 2026-12-31: the design moved offers below businesses; the
   web groups the cards by kind, and would have put them back on top)*
+- **Open the code that a review note names before passing the note on.** Check: the note is repeated with the line that proves it, or with the
+  words "not checked". *(2027-01-02: an automatic review said the complaint deadlines could be set to 0 days; the start-up check has refused
+  that since 2026-12-16, and the owner was asked to approve a fix for nothing)*
