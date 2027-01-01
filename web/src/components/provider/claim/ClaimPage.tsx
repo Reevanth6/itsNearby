@@ -5,10 +5,11 @@ import { readClaim, type Claim, type ClaimsOutcome } from "@/lib/claims-api";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
 import type { ProviderRefusal } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { namedLine } from "../named-line";
 import { claimPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { LoadingState, PlainHeader, usePageTitle } from "../ProviderParts";
+import { LoadingState, PlainHeader } from "../ProviderParts";
 import { ProviderRefusalNotice, SignInLink } from "../ProviderRefusalNotice";
 import { useIsOnline } from "../useIsOnline";
 import { dateTimeText, statusText } from "./claim-text";
@@ -140,7 +141,7 @@ function ClaimView({ claim, isReading, hasReloadFailed, replace, reload }: ViewP
     summary.current?.focus();
     setStatusLine(lastAction.line);
   }, [lastAction]);
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.shell.pageTitle", {
       page: tp(locale, "wp.claim.pageTitle"),
       business: claim.target.name,

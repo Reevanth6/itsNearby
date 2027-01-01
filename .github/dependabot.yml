@@ -1,6 +1,7 @@
 # Keeps the SHA-pinned actions in .github/workflows current (ST-006), and proposes updates of the
 # packages each part of the product is built from (security scan 2026-12-26: only the actions were
-# watched). A security update is proposed as soon as GitHub knows of the advisory.
+# watched). A known advisory shows under the repository's Dependabot alerts, on since 2027-01-01; it
+# opens no PR of its own. Next.js gets none at all while we patch it (developer notes, section 1).
 # cooldown: only versions released at least 14 days ago are proposed (supply-chain rule: let a
 # release age before adopting it). One grouped PR a week for each, which CI must pass like any
 # other PR, and which is merged only on the owner's word.

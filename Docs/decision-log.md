@@ -2,7 +2,7 @@
 
 Decisions made after the requirement set (`ReqSec/`). Newest first. Format: `Skill/product-owner/SKILL.md`.
 
-## DEC-121 The app's remaining screens follow the PeekNear drawings, with "Open now" among the quick choices   (2027-01-01)
+## DEC-125 The app's remaining screens follow the PeekNear drawings, with "Open now" among the quick choices   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01: "Approve all", to sixteen drawings, their new words and four recommendations)
 Question: the app has the new colours and letters (DEC-095), but the home, results, sign-in and the owner's screens keep their old
 layout. What do they look like?
@@ -20,6 +20,76 @@ Rationale / citations: owner, 2027-01-01. UX-54 to UX-58 in `Docs/testing/workfl
 today's hours since ST-097's web slice 2, measured under load then (`perf/history/search-availability/`).
 Affects: ST-097 (its Android slices), DEC-026 item 8, DEC-095 item 3, `Docs/design/ST-097-ux-revision.md` §4.
 Revisit when: people on a small phone don't find the distances inside Filters.
+
+## DEC-121 The results promise never pays money: free months on the 3-month plan, a voucher towards the next plan on the 12-month plan   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01). Asked what happens when the 365-day limit blocks a free month that was earned, the owner first
+answered "No refund, it gets lapsed", then chose a voucher towards the next year's plan in place of a plain lapse. This amends DEC-120 point 4 and,
+by item 7, DEC-119 item 3.
+Question: DEC-120 point 4 refunded one month's share of the price where the 365-day cap stopped an earned free month. A 12-month plan
+already fills the year, so every such month on it became a cash refund. What does the promise give instead?
+Decision:
+1. **Never a cash refund.** The rule "one month's share is refunded" of DEC-120 point 4 is removed everywhere.
+2. **3-month plan: unchanged.** One free month for each paid month under 10 customer contacts, at most 3, at the end of the term.
+3. **12-month plan:** each paid month under 10 customer contacts gives a voucher worth one month's price (the plan's price divided by 12:
+   rounded up to the next whole rupee, so ₹417 for shops and ₹834 for services) off the next 12-month Growth plan. At most 3 for one
+   plan, so at most ₹1,251 or ₹2,502. It
+   must be used within 60 days of the plan ending, or it lapses. No cash value, not transferable, not usable as prepaid balance.
+4. **Both plans carry the promise, differently, and the buyer is told before purchase:** the difference, the limit of 3, the 60 days and "no
+   cash" stand where the plans are compared and in the order summary, as well as in the terms (section 11) and the refund policy. The
+   12-month plan is never said to give "free months".
+5. **The 60 days stay.** Every voucher ends 60 days after its 12-month plan ends; no wording may say or suggest a voucher without an end
+   date.
+6. **The voucher is an offer we may withdraw later.** Withdrawal affects only plans bought after it: a plan bought while the offer ran
+   keeps it to its end, and vouchers already earned stay usable until their own expiry. Staff withdraw it with a switch, and plan pages
+   and the order summary stop showing it from that moment (proposal §8).
+7. **Counting for the promise: each customer counts once per plan month for a listing,** however many taps on Call or Directions. This
+   amends DEC-119 item 3 ("every customer tap counts"). Chargeable contacts stay as they are: one charge per customer per business in 7
+   days. The two rules are stated apart in every paper (terms 5.2 and 11.3).
+Unchanged: the 7-day refund of a first purchase, refunds of the prepaid balance and its return at 5 months, the opening offer, and the rest
+of DEC-120 (the ₹299 check, the 12-month badge, the monthly credit, no plan past 365 days from its start).
+Rationale / citations: owner decision. Moot from DEC-120: a twelfth of the price refunded for each quiet month, up to the whole price;
+refunds falling due after the six months in which a gateway refunds to the source; a 366-day term as far as it touched the promise.
+Affects: DEC-120 (point 4), DEC-119 (item 3); `Docs/legal/business-facts.md`, `draft-paid-services-terms.md` (9.3, 11.1, 11.6, 11.9, new
+11.13, Schedule 1), `draft-refund-and-cancellation-policy.md` (6.2 to 6.4), `draft-consent-texts.md` (C-2, N-8),
+`draft-advertising-policy.md` (13.4), `lawyer-review-pack-2-paid-services.md` (L-30, L-31), `accountant-brief.md` (row 6a, 9.4, question 46),
+`entity-decision.md`, `Docs/ops/gateway-quote-requests.md`, `Docs/delivery/proposals/monetization.md` (13.4). The lawyer is asked whether
+the 60 days, the limit and "no cash" are fair if disclosed, whether a promise paid as a discount on a further purchase could be attacked as
+misleading or as forcing a renewal, and whether "withdrawn for new plans only" is clear enough. The accountant is asked to confirm the
+voucher as a discount known before the supply, whether GST's voucher rules apply, and whether a provision is needed.
+For the product: the record of taps holds no user id today (BUG-104; migration 0036), so distinct customers cannot be counted yet. A
+privacy-safe way to count them is to be designed, with security-privacy, before the Growth plan is sold; the lawyer is asked what may be
+kept (lawyer pack 2, L-31).
+The owner's preference, NOT settled: a plan bought during the opening offer's 3 free months starts when the free months end. On a 12-month
+plan this holds paid money for longer than 365 days, so the lawyer must confirm it first (L-30, L-31). Until then the terms keep the paid
+term starting on the day of payment, with the alternative in brackets (terms 9.3).
+Still open: what happens to a voucher if the plan it was used on is refunded (proposed: it comes back with its original expiry; the 7-day
+refund itself is for a first purchase only, so this arises only where we refund a plan for a reason on our side); a reminder before a
+voucher lapses, and days added when the plan cannot be bought during the 60 days (both proposed in brackets, terms 11.13).
+Revisit when: the lawyer or the accountant answers, or the first 12-month plans near their end.
+
+## DEC-120 Growth plan details: a ₹299 Verified Plus check, a 12-month badge, ₹150 and ₹300 of credit, and a 365-day cap on free months   (2027-01-01)
+Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts; an answer from the lawyer or
+the accountant can reopen any item.
+Question: four points that DEC-119 and the drafts left open in brackets or as "owner to decide".
+Decision:
+1. **Verified Plus for a business not on the Growth plan costs a one-time fee of about ₹299.** It is provisional, a setting staff can
+   change, and includes GST once the company is registered. The Growth plan still includes the check at no extra cost.
+2. **The badge stays until the check is 12 months old,** whether or not a plan is still running. It lapses then unless the check is done
+   again. It shows what was checked and when.
+3. **Promotion credit in the Growth plan is ₹150 a month for shops and ₹300 a month for services.** It is spent on the promoted spots,
+   lapses if unused as the terms already say, and is never refunded.
+4. **The results promise is capped:** at most one free month for each paid month, and a plan never runs past 365 days in total from its
+   start. Where the cap stops a free month that was earned, the business is refunded one month's share of the price instead.
+Rationale / citations: owner decision. The fee and the credit replace "a fee, if any" and "about a third of the price" (proposal §4.2); the
+cap keeps every plan inside the 365 days of the company-law rule on advances, as read in the drafts (lawyer pack 2, L-30, L-31).
+Affects: DEC-119 (items 2 and 3) and DEC-114 (items 2 and 6); `Docs/legal/business-facts.md`, `draft-paid-services-terms.md`,
+`draft-refund-and-cancellation-policy.md`, `draft-consent-texts.md`, `draft-advertising-policy.md`, `lawyer-review-pack-2-paid-services.md`,
+`accountant-brief.md`, `entity-decision.md`, `Docs/ops/gateway-quote-requests.md` and `Docs/delivery/proposals/monetization.md` (all
+updated). It answers the lawyer's open question on free months past day 365 (L-30, L-31), which now asks only for the cap to be confirmed.
+It gives the accountant two new treatments to confirm: the ₹299 fee, and the refund of a month's share (accountant's brief, questions 41 and
+46). Consequences written into the papers: a 12-month plan is never made longer, so each of its months under 10 is refunded a twelfth of the
+price; and such a refund can fall due after the six months in which a gateway refunds to the source.
+Revisit when: the lawyer or the accountant answers.
 
 ## DEC-119 Monetization, after the adviser drafts: a 5-month advance, an open Verified Plus check, a One Person Company, and the pilot waits for it   (2027-01-01)
 Status: APPROVED (by owner, 2027-01-01, each answered as a question). The adviser papers it rests on are drafts for a company secretary, an
@@ -133,7 +203,7 @@ Decision (`Docs/delivery/proposals/monetization.md`):
 Rationale / citations: local search earns from paid visibility and leads, not tools (monetization-research.md MF-14, MF-15, MF-20); per-contact
 pricing fits ADR-12, under which every contact comes from a signed-in, phone-verified customer.
 Affects: this **closes OD-08** (sponsored policy) and replaces the public promise "Nobody can pay to appear above you" with "The order of results
-can't be bought; ads are always marked" (the wording in the proposal §11 is still to be applied, before the 15 January launch). It replaces the
+can't be bought; ads are always marked" (the wording in the proposal §11 was applied on 2026-12-31, as that section says). It replaces the
 seed plan of 04 §18.3 and V2-OI-10, and V2-SUB-07's "no customer-visible badge" for Verified Plus only. INV-11 and D001 (customers never pay) stand
 until a customer stream is designed, and are replaced then. Requirement edits (ReqSec 01, 02, 03, 04), the R4 stories (ST-401 to ST-408) and the
 Terms, FAQ and Privacy Notice follow stream by stream (proposal §10 to §12). DEC-027 item 6, 08 §5 Q14, DEC-078 and DEC-080 stand.

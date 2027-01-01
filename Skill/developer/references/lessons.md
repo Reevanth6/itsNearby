@@ -2170,3 +2170,6 @@ developer got wrong, and the check that would have caught it.
 - **A suspected order of arrival is forced, not waited for.** Check: hold back the part that should come late, inside the test's own page; when
   the fault then comes every time, the cause is found and the test stays. *(BUG-073, 2027-01-01: none of 27 tries showed it, 6 of them in a
   slowed browser; with Next's title held back it was 10 of 10)*
+- **A mark that a test's stand-in sets to say "this happened" is only ever raised.** Check: for each mark set inside a replaced `fetch` or
+  handler, a later call that doesn't match leaves it as it was. *(architect review, BUG-073's browser test, 2027-01-01: each answer set it
+  anew, so a later one without the title would have failed the test for no fault)*

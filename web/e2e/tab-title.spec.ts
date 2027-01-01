@@ -5,7 +5,7 @@ import { BRAND_NAME } from "../src/lib/brand";
 // BUG-073 (WCAG 2.4.2): on a slow line the last part of Next's answer to a move, which holds the
 // layout's own title, comes after the page has named the tab.
 
-type HeldBack = { releaseTitle: () => void };
+type HeldBack = { releaseTitle: () => void; isTitleHeld?: boolean };
 
 /** From now on the part of Next's answers with the title waits for `releaseTitle()`. */
 async function holdTheTitleBack(page: Page) {
@@ -20,6 +20,8 @@ async function holdTheTitleBack(page: Page) {
       if (!headers.has("rsc") || headers.has("next-router-prefetch")) return answer;
       const rows = (await answer.text()).split(/(?<=\n)/);
       const first = rows.findIndex((row) => row.includes(title));
+      // Only ever raised: a later answer without the title takes nothing back.
+      if (first > 0) (window as unknown as HeldBack).isTitleHeld = true;
       const body = new ReadableStream<Uint8Array>({
         async start(controller) {
           const send = (part: string[]) =>
@@ -53,6 +55,10 @@ test("BUG-073: a page of the console keeps its own title when Next's comes in la
 
   await page.getByRole("link", { name: "Ceiling fan" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit Ceiling fan");
+  expect(
+    await page.evaluate(() => (window as unknown as HeldBack).isTitleHeld),
+    "a part of Next's answer with the layout's title is held back",
+  ).toBe(true);
   const ownTitle = new RegExp(`^Edit a product or service – .*Jayanagar.* – ${BRAND_NAME}$`);
   await expect(page).toHaveTitle(ownTitle);
   // The layout's description comes with its title: gone with the last page, and not here yet.

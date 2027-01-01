@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { getCategory } from "@/lib/api";
 import { tp } from "@/lib/copy-provider";
 import type { Locale } from "@/lib/i18n";
+import { useTabTitle } from "@/lib/use-page-title";
 import { BusinessProfileForm } from "./BusinessProfileForm";
 import { OperationalStatusForm } from "./OperationalStatusForm";
 import { useProviderLocale } from "./ProviderLocale";
-import { usePageTitle } from "./ProviderParts";
 import { businessName } from "./ProviderShell";
 import { useBusiness } from "./useProviderBusiness";
 
@@ -19,7 +19,7 @@ export function ProfilePage() {
   const { business } = useBusiness();
   const categoryNames = useCategoryNames(business.categoryIds, locale);
   const heading = tp(locale, "wp.profile.title");
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
   return (

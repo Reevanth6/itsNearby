@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BRAND_NAME } from "./brand";
 import { usePageTitle, useTabTitle } from "./use-page-title";
 
-// The page's own title in the tab (WCAG 2.4.2), also when Next's comes in after it (BUG-073).
+// The page's own title in the tab (WCAG 2.4.2; UX §26 U19 for the provider's pages), also when
+// Next's comes in after it (BUG-073).
 
 function Titled({ title }: { title: string }) {
   useTabTitle(title);
@@ -33,6 +34,15 @@ const afterWatchers = () => new Promise((resolve) => setTimeout(resolve));
 
 describe("useTabTitle", () => {
   beforeEach(() => nextPutsItsTitle());
+
+  it("sets the page's title, follows a change, and puts the old one back", () => {
+    const { rerender, unmount } = render(<Titled title={PAGES_TITLE} />);
+    expect(document.title).toBe(PAGES_TITLE);
+    rerender(<Titled title={`Business profile – Meera – ${BRAND_NAME}`} />);
+    expect(document.title).toBe(`Business profile – Meera – ${BRAND_NAME}`);
+    unmount();
+    expect(document.title).toBe(LAYOUTS_TITLE);
+  });
 
   it("BUG-073: keeps the page's title when Next puts the layout's in after it", async () => {
     const { unmount } = render(<Titled title={PAGES_TITLE} />);

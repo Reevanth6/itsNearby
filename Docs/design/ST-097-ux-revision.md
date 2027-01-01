@@ -70,7 +70,7 @@ Android follows before its own launch (the pilot is web only, DEC-071). It has i
 - **A1, foundation:** the tokens and Inter (`mobile/lib/core/look/`), the logo on every customer page, the launcher icon, the
   name from one string, and the search page's header: Back, the logo, the area; the search box; the distances and Filters.
 - **With ST-066's products and services:** the search card, the shop's page and the item's page, as drawn for that story.
-- **A2, the customer's screens (DEC-121):** the home and the search before typing, the results with the quick choices, then sign-in
+- **A2, the customer's screens (DEC-125):** the home and the search before typing, the results with the quick choices, then sign-in
   as a sheet and the account menu. **A3:** the owner's screens. The owner approved both as drawn on 2027-01-01.
 
 What the app does differently from the web, and why:
@@ -83,6 +83,9 @@ What the app does differently from the web, and why:
 | The pictures on the category tiles are Android's own icons, close to the web's | The app already brings that font; the web's are drawn paths |
 | "Resend code" and "Change number" stand side by side only where both fit | No half of a line is wasted, and neither is cut |
 | With letters over 1.3 times the usual size, the results' header scrolls away with the results, and what stands side by side gets a line each | At twice the size the header would take half of the screen |
+
+**Changing between customer and business mode goes to that mode's first page,** from however deep a page: the modes change the page under
+all the others, which would else stay in front of it.
 
 **Checked for words and accessibility (ux-localization, 2027-01-01), on the built screens, light, dark and at twice the letters:**
 

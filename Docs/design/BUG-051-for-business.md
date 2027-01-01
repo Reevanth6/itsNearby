@@ -29,7 +29,8 @@ Every sentence is true of what is built, by marketing's claims list (`Skill/mark
 | Free, and stays free; up to 5 branches | ENT-01, D023, DEC-072 |
 | Products and services with prices, hours, open or busy now | ST-060, ST-053 |
 | Customers call you; no commission, no orders or payments through us | D001, ADR-12 |
-| Nobody can pay to appear above you; a paid plan later won't change the order | D010, INV-02 |
+| The order of results can't be bought; payment never changes it | D010, INV-02 |
+| When we add advertisements, each is marked "Ad" and shown apart from the normal results | DEC-114 items 1, 2 and 4. Nothing of it is built: it is the one sentence about what may come, and it took the place of "Nobody can pay to appear above you" on 2026-12-31 |
 | Who goes to their customers: your address is never shown. If customers come to you, it is | D008, LOC-05: only `SERVICE_AREA_ONLY` hides it |
 | For businesses in Bengaluru | 01 §4.4: only pincodes 560xxx and 562xxx are taken |
 | Some kinds can't join yet | DEC-078 closes seventeen; the page names three of them |

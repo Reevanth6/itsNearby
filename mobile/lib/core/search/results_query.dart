@@ -46,7 +46,7 @@ enum SearchSort with ApiNamed {
   final String apiName;
 }
 
-/// The filters of 01 §3.5 the phone offers (ST-036 design §11; Open now: DEC-121). In stock only,
+/// The filters of 01 §3.5 the phone offers (ST-036 design §11; Open now: DEC-125). In stock only,
 /// Live status and Result type are not offered (DEC-026 items 5 and 8).
 class SearchFilters {
   const SearchFilters({

@@ -230,7 +230,7 @@ The parameters are sent under their API-20.1 names, as the web sends them: `pric
 `minPrice`, `maxPrice`, `minRating`, `verifiedOnly=true`, `sort`, `queryPlace`. Nothing personal is added: a
 locality id taken from the typed text, or `OFF`.
 
-**The screen.** (Since ST-097's slice A2, DEC-121: the distances are in the sheet; the row holds "Filters" and four quick choices, and the
+**The screen.** (Since ST-097's slice A2, DEC-125: the distances are in the sheet; the row holds "Filters" and four quick choices, and the
 chips under it are only the filters that have none. "Open now" and "Clear all" are in the sheet too.)
 - Under the radius chips, a row: a "Filters" button, then one chip for each active filter and for a sort other
   than Relevance, each with one tap to remove it (01 §3.5; read as "Remove filter: …"). The row scrolls sideways

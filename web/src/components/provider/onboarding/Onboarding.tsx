@@ -4,9 +4,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { readMyBusinesses } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { ONBOARDING_PATH } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { LoadingState, PlainHeader, usePageTitle } from "../ProviderParts";
+import { LoadingState, PlainHeader } from "../ProviderParts";
 import { SignInLink } from "../ProviderRefusalNotice";
 import { BasicsStep, type BasicsForm, EMPTY_BASICS } from "./BasicsStep";
 import { FindStep, type FindForm } from "./FindStep";
@@ -60,7 +61,7 @@ function Wizard() {
   const step = stepOf(params.get("step"), business, find);
   const heading = useRef<HTMLHeadingElement>(null);
   const title = tp(locale, STEP_TITLES[step]);
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.shell.pageTitleHome", { page: `${title} – ${tp(locale, "wp.onb.title")}` }),
   );
   // U34: each step's heading takes focus, so a screen reader starts at the step.

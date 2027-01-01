@@ -42,7 +42,7 @@ Stable facts and what follows from them. Values that can change (dates, neighbou
 | Product fact | So in marketing |
 |---|---|
 | Discovery only: people find, then call or get directions (D001) | Promise "find it nearby and call the shop". Never "order", "book", "pay" or "get it delivered" |
-| Ranking can't be bought; the free tier is permanent (D010, D023) | The provider pitch: the listing is free and stays free, and nobody can pay to be above you. Never sell or hint at position |
+| Ranking can't be bought; the free tier is permanent (D010, D023) | The provider pitch: the listing is free and stays free, and the order of results can't be bought. Never sell or hint at position. Ads, when they come, are marked and apart from the results (DEC-114) |
 | Exact offers carry the date the provider confirmed price and stock (D002, D017) | The customer pitch, and only as true as the catalog is fresh. Supply quality comes before spending on demand |
 | "Verified" means ownership was checked: earned, not bought (D004) | Say "verified business". Not "trusted", "certified", "approved" or "guaranteed" |
 | English, Kannada and Kannada typed in Latin letters (D013) | Kannada-first pieces where Kannada is the home language. Print only search phrases tried on the live product |

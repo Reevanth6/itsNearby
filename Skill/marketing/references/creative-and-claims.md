@@ -31,7 +31,7 @@ A message may be used only when its proof is released: check the story's status 
 | Message | Proof |
 |---|---|
 | Your listing is free, and stays free | D023, ENT-01. Say "listing", not "everything" |
-| Nobody can pay to appear above you | D010 |
+| The order of results can't be bought. Ads, when they come, are always marked | D010, DEC-114. Not "nobody can pay to appear above you": advertisements marked "Ad" are planned above the normal results |
 | Customers call you directly. No commission, nobody in between | D001 |
 | Keep prices and stock right from your phone | CAT-06, CAT-07; check the one-tap confirmation story |
 | Work from home and visit customers? Your address stays private | D008, LOC-05. Never without "visit customers": a home that customers come to shows its address (BUG-051) |
@@ -51,6 +51,7 @@ Before a piece is saved, check every sentence against this list. When a claim is
 | Chat with the shop | Call the shop | D001 |
 | Get more customers, leads or sales; "guaranteed" anything | Be found when people nearby search; see how many people viewed and tapped Call | ENG-04; no promised outcomes |
 | Top of search, priority listing, featured, boosted | The order can't be bought | D010 |
+| Nobody can pay to appear above you; no ads, ever | The order of results can't be bought. Ads, when they come, are always marked | DEC-114: up to 2 advertisements, each marked "Ad", are planned above the normal results |
 | Trusted, certified, approved, background-checked, safe | Verified business (ownership verified) | D004; the label's own meaning in `ReqSec/02 §1.1` |
 | Verified reviews, verified purchase | Reviews by itsNearby users | REV-03 |
 | Live, real-time or always up-to-date prices and stock | Confirmed by the shop, with the date | D017; stale data is never shown as current |
@@ -91,8 +92,8 @@ Every piece carries one promise, one proof and one action.
 
 | They say | Answer |
 |---|---|
-| "I'm already on a maps app or a directory" | Keep them. This shows your prices and stock with the date you confirmed them, in Kannada too, and nobody can pay to be above you |
-| "What's the catch?" | The listing is free and stays free. Paid extras such as higher limits are planned for later; they never change who appears first (read `ReqSec/04 §18` before saying more) |
+| "I'm already on a maps app or a directory" | Keep them. This shows your prices and stock with the date you confirmed them, in Kannada too, and the order of results can't be bought |
+| "What's the catch?" | The listing is free and stays free. Paid extras are planned for later: marked ads and a Growth plan; the normal order of results is never for sale (DEC-114; read `Docs/delivery/proposals/monetization.md` before saying more) |
 | "I have no time" | The minutes it really takes, with me, now. After that, one tap when a price changes |
 | "My prices change every day" | Show a starting price or "price on enquiry", and confirm when it changes |
 | "Will people see where I live?" | No. You choose the areas you serve; your address is not shown |

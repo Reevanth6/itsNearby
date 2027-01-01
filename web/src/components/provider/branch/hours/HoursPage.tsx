@@ -6,11 +6,11 @@ import type { CallGuard } from "@/lib/auth";
 import { OPENING, readSchedule, SCHEDULE_KINDS, type HoursAnswer } from "@/lib/branch-hours-api";
 import { tpAs } from "@/lib/business-kind";
 import { tp, type ProviderCopyKey } from "@/lib/copy-provider";
+import { useTabTitle } from "@/lib/use-page-title";
 import { branchName } from "../../attention";
 import { useBusinessWords } from "../../business-words";
 import { branchPath, catalogPath } from "../../paths";
 import { useProviderLocale } from "../../ProviderLocale";
-import { usePageTitle } from "../../ProviderParts";
 import { businessName, isKannadaName } from "../../ProviderShell";
 import { isSuspended, ReadOnlyWhile, SuspendedBranchNotice } from "../../suspension";
 import { useBusiness } from "../../useProviderBusiness";
@@ -56,7 +56,7 @@ function HoursDetails({ schedule, summary, branches, reads }: Gated) {
     SCHEDULE_KINDS.filter((kind) => kind === OPENING || hasKind(schedule.regularHours, kind)),
   );
   const name = branchName(summary, locale);
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.hours.pageTitle", { branch: name, business: businessName(business, locale) }),
   );
   const today = todayInIndia(new Date());

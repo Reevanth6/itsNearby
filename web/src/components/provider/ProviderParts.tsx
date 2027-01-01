@@ -8,7 +8,6 @@ import { SignOutNotice } from "@/components/SignOutNotice";
 import { tp } from "@/lib/copy-provider";
 import { otherLocale, t } from "@/lib/i18n";
 import { isKannadaOffered } from "@/lib/offered-locales";
-import { useTabTitle } from "@/lib/use-page-title";
 import { PROVIDER_HOME_PATH } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
 
@@ -119,6 +118,3 @@ export function LoadingState({ onRetry }: { onRetry: () => void }) {
     </div>
   );
 }
-
-/** U19: the page's own title in the tab, whole, as its `pageTitle` words it. */
-export const usePageTitle = useTabTitle;

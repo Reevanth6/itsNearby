@@ -7,12 +7,13 @@ import { tpAs, type Speaker } from "@/lib/business-kind";
 import { isProviderCopyKey, tp, type ProviderCopyKey } from "@/lib/copy-provider";
 import { t, type Locale } from "@/lib/i18n";
 import type { BranchSummary } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { branchName } from "../attention";
 import { useBusinessWords } from "../business-words";
 import { canOpenBranch } from "../catalog/catalog-access";
 import { branchPath, catalogPath, newBranchPath } from "../paths";
 import { useProviderLocale } from "../ProviderLocale";
-import { LoadingState, usePageTitle } from "../ProviderParts";
+import { LoadingState } from "../ProviderParts";
 import { ProviderRefusalNotice } from "../ProviderRefusalNotice";
 import { businessName, isKannadaName } from "../ProviderShell";
 import { isSuspended } from "../suspension";
@@ -32,7 +33,7 @@ export function BranchList() {
   const pathname = usePathname();
   const branches = useBusinessBranches(business.id, locale);
   const heading = tp(locale, "wp.branches.title");
-  usePageTitle(
+  useTabTitle(
     tp(locale, "wp.shell.pageTitle", { page: heading, business: businessName(business, locale) }),
   );
   const canAdd = business.permissions.includes(CREATE_BRANCH_PERMISSION) && !isSuspended(business);

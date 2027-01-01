@@ -6,9 +6,10 @@ import { useEffect, useState } from "react";
 import { listClaims, type ClaimsOutcome, type ClaimSummary } from "@/lib/claims-api";
 import { tp } from "@/lib/copy-provider";
 import { readMyBusinesses, type MyBusiness, type ProviderOutcome } from "@/lib/provider-api";
+import { useTabTitle } from "@/lib/use-page-title";
 import { ONBOARDING_PATH, verificationPath } from "./paths";
 import { useProviderLocale } from "./ProviderLocale";
-import { LoadingState, PlainHeader, usePageTitle } from "./ProviderParts";
+import { LoadingState, PlainHeader } from "./ProviderParts";
 import { DASHBOARD_PATH, ProviderRefusalNotice, SignInLink } from "./ProviderRefusalNotice";
 import { businessPath, isKannadaName, listedName } from "./ProviderShell";
 import { canStartVerification, listedClaims, YourClaims } from "./YourClaims";
@@ -85,7 +86,7 @@ function HomeBody(props: { reads: Reads | "signed-out" | null; onRetry: () => vo
 function Heading({ hasBusinesses }: { hasBusinesses: boolean }) {
   const { locale } = useProviderLocale();
   const heading = tp(locale, hasBusinesses ? "wp.shell.chooseBusiness" : "wp.overview.noBusiness");
-  usePageTitle(tp(locale, "wp.shell.pageTitleHome", { page: heading }));
+  useTabTitle(tp(locale, "wp.shell.pageTitleHome", { page: heading }));
   return (
     <>
       <h1>{heading}</h1>

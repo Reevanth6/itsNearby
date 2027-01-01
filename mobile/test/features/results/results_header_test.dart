@@ -14,7 +14,7 @@ import '../../support/app_fonts.dart';
 import '../../support/location_app.dart';
 import 'results_test_app.dart';
 
-// The results' header as the owner approved it (ST-097, DEC-121): Back, the logo and the account;
+// The results' header as the owner approved it (ST-097, DEC-125): Back, the logo and the account;
 // the search box; the area; Filters and the quick choices.
 
 void usePhone(WidgetTester tester, {Size size = const Size(360, 740), double textScale = 1}) {
