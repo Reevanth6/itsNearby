@@ -12,8 +12,8 @@ Last updated: 2027-01-01
 |---|---|---|---|
 | S1 blocker | 0 | 0 | 1 |
 | S2 major | 0 | 0 | 9 |
-| S3 minor | 6 | 0 | 49 |
-| S4 cosmetic | 1 | 2 | 26 |
+| S3 minor | 5 | 1 | 49 |
+| S4 cosmetic | 2 | 0 | 28 |
 
 ## Lifecycle
 
@@ -41,13 +41,12 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Status | Story | IDs violated | Found (date, client) | Fix (PR / commit) | Regression test | Verified (date, by) |
 |---|---|---|---|---|---|---|---|---|---|
+| BUG-096 | Business console: on a phone an item's name and category touch the left edge of its card | S4 | NEW | ST-053, ST-097 | none by name | 2027-01-01, web, d7af9491 on a stack of its own (tester, testing ST-060) | | | |
 | BUG-095 | On a real first visit the home and the results move down as the visitor's area becomes known | S4 | NEW | ST-119, ST-097 | none by name | 2026-12-31, web, main 646e338b on a stack of its own (tester, verifying BUG-075) | | | |
-| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | NEW | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | | | |
+| BUG-094 | "brush" finds no toothbrush any more, and "lock" no padlock: a word that stands only at the end of a longer one, with no alias that helps | S3 | FIXED | ST-032 | NFR-05, 07 SD-5 | 2026-12-31, API, main 646e338b with the relevance seed (tester, verifying BUG-085) | `fix/bug-094-lock-brush` (migration 0090) | `IntegrationTests/WordInsideAWordSearchTests`, `QueryInterpreterSeedTests` (BUG-094); corpus eh-089 to eh-092, er-074 to er-076 | |
 | BUG-091 | "personal care products" finds nothing: a word the catalog knows is never left out, though it names nothing by itself | S3 | NEW | ST-032 | NFR-05, 01 §3.2 | 2026-12-31, relevance corpus run 1b3868f1 (developer, ST-060 Q6) | | | |
 | BUG-090 | With full catalogs a search misses 500 ms at 40 req/s, and one of only a place is at the limit from 20 | S3 | NEW | ST-032, ST-060 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh stocked documents (developer) | | | |
 | BUG-089 | The home's "Nearby" gives out between 20 and 40 req/s when 3 in 10 of 5 lakh listings are verified | S3 | NEW | ST-119 | NFR-01 | 2026-12-31, perf runs at 8db06145, 5 lakh launch-like documents (developer) | | | |
-| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | FIXED | ST-053 | WCAG 2.4.2 (NFR-11), UX U19 | 2026-12-29, web, `st-119-s4a-home-nearby` (developer, during ST-119 slice 4a) | `fix/bug-073-tab-title` | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | |
-| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | FIXED | ST-024, ST-088 | UX-WEB-10, NFR-09 | 2026-12-28, web, main dfd544e4 and `fix/bug-063-sign-out-everywhere` on a stack of its own (developer, during BUG-063) | `fix/bug-071-drawn-twice` | web `src/test/next-react.test.ts` (BUG-071) | |
 | BUG-010 | Kannada word forms don't match: "ವೈರ್" misses "ವೈರ್‌ಗಳು", "ಹಣ್ಣಿನ" misses "ಹಣ್ಣು" | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 | BUG-008 | Kannada typed in Latin letters finds nothing unless it is a curated alias ("friju ripeari", "fyaan angadi") | S3 | DEFERRED (DEC-031) | ST-031 | NFR-05, SRCH-02.1 | 2026-12-09, relevance corpus run e05e37e (developer) | | | |
 
@@ -55,6 +54,8 @@ A bug in `IN_PROGRESS` that stops moving goes to `PAUSED` or `BLOCKED`, and back
 
 | ID | Title | Sev | Story | Fix | Regression test | Closed |
 |---|---|---|---|---|---|---|
+| BUG-073 | Business console: on a slow line or a very slow computer the tab now and then keeps "PeekNear for businesses" in place of the page's own title | S4 | ST-053 | `fix/bug-073-tab-title` (merged) | web `e2e/tab-title.spec.ts`, `src/lib/use-page-title.test.tsx` (BUG-073) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: an owner opens a branch's products and one of them, goes back and on to the overview. With Next's title held back the product's page kept its own title 5 of 5 times, and without the fix it was "PeekNear for businesses" 5 of 5 times; the pages gone to afterwards were named right. The regression tests fail without the fix) |
+| BUG-071 | Now and then React draws a customer page a second time in the browser (error #418), more often on a slow network | S4 | ST-024, ST-088 | `fix/bug-071-drawn-twice` (merged) | web `src/test/next-react.test.ts` (BUG-071) | 2027-01-01 (tester, main b3aee9e2 on a stack of its own, web, built with the fix and without it: the home and `/en/categories?cluster=HOME_SERVICES`, their data in pieces 60 and 150 ms apart, were drawn a second time in 107 of 240 loads without the fix and in none of 240 with it. The regression test fails without the fix) |
 | BUG-093 | On a phone the opened "Account" menu hangs over the window's left edge; at 200 % text half of it can't be read | S3 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/console-account.spec.ts` (BUG-093, "the open menu") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: on a customer's, an owner's and a staff page at 320 to 1280 px and text at 100 to 200 %, the open menu and each of its lines are inside the window. The regression tests fail without the fix) |
 | BUG-092 | Signed in, on a phone 389 to 394 px wide: a customer page moves down 48 px as "Account" appears in the header | S4 | ST-097 | `fix/bug-092-account-in-header` (merged) | web `e2e/first-visit.spec.ts` (BUG-092, "a signed-in person's header") | 2026-12-31 (tester, main 646e338b on a stack of its own, web: signed in, `/en/for-business` with its scripts and font 1.2 s late keeps its header's height at 14 widths from 320 to 430 px, 0.005 at most. The regression tests fail without the fix) |
 | BUG-075 | On a first visit a customer page jumps as its font arrives | S4 | ST-097 | `fix/bug-075-first-visit-font` (merged) | web `e2e/first-visit.spec.ts`, `AccountNav.test.tsx` (BUG-075) | 2026-12-31 (tester, main 646e338b on a stack of its own, web: with the scripts and the font 1.5 s late nothing moves as the font arrives, and the header stays, at 320 to 412 px. What still moves is what only the scripts can know: BUG-095. The regression tests fail without the fix) |
@@ -160,6 +161,20 @@ Verification: <date, client, result>
 
 ## Bug details
 
+### BUG-096: On a phone an item's name and category touch the left edge of its card
+
+Severity: S4        Status: NEW        Story: ST-053, ST-097
+
+- **IDs violated:** none by name
+- **Role / language / client:** owner / en / web, desktop Chromium at 360 px
+- **Steps:** Open a branch's "Products and services" in a window narrower than 600 px.
+- **Expected:** All of an item's card starts at the same distance from its edge.
+- **Actual:** The name and "Product · Fans" start at the card's edge, 0 px in. The price, the stock and the status start 16 px in. From 600 px
+  everything has 16 px, and the list of branches has it at every width.
+- **Likely cause:** `globals.css` gives the cells 16 px by `.provider .branch-table :is(th, td)`, and below 600 px the later
+  `.catalog-table th[scope="row"]`, as strong, sets the name's padding to `0.25rem 0`.
+- **Found:** 2027-01-01, while testing ST-060
+
 ### BUG-095: The home and the results move down as the visitor's area becomes known
 
 Severity: S4        Status: NEW        Story: ST-119, ST-097
@@ -180,7 +195,7 @@ Severity: S4        Status: NEW        Story: ST-119, ST-097
 
 ### BUG-094: "brush" finds no toothbrush, and "lock" no padlock
 
-Severity: S3        Status: NEW        Story: ST-032
+Severity: S3        Status: FIXED        Story: ST-032
 
 - **IDs violated:** NFR-05, 07 SD-5 (typo tolerance is for typos, and still finds what is there)
 - **Role / language / location:** guest / en / Indiranagar, API with the relevance seed
@@ -199,6 +214,15 @@ Severity: S3        Status: NEW        Story: ST-032
   catalog's data, checked one by one: "lock" and "padlock", "brush" for a toothbrush and for a paint brush too, so it can't name one category.
   Judged queries for them come first. A look for words inside words when nothing else is found would list "replacement" again wherever there is
   no cement. ST-060's Q6 doesn't touch this part. "bike" and "motorbike" weren't tried: the seed has none.
+- **Fix:** words in the catalog's data (migration 0090), and no change to how titles are compared. "Lock" also searches "padlock", and "brush"
+  also "toothbrush", "paintbrush" and "hairbrush"; "paint brush" and "hair brush" are phrases of their own. "Lock", "padlock" and "door lock"
+  name Locks & door hardware, and "paint brush" names Paints & painting supplies. "Lock repair", "lock opening" and "locksmith" name the
+  locksmiths: with "lock" as a name alone, "lock repair" had begun to ask for a lock to buy, and lost the key maker.
+- **Seen:** on the relevance seed, before (15b1e006) and after (ddf85c41), 98.6 % of the queries pass instead of 97.6 %, and nDCG is 0.816 instead of
+  0.803. "Lock", "godrej lock" and "padlock" give the padlock first; "brush", "colgate brush" and "oral b brush" the toothbrushes, where they
+  found nothing. "Cement" still finds no "replacement". The regression tests fail without the migration.
+- **Left:** "paint brush" (eh-092) lists the paint shop's paint and putty, as no document in the seed is a paint brush. It found nothing before, and
+  the query still counts as failing. "Bike" and "motorbike" still weren't tried.
 - **Found:** 2026-12-31, while verifying BUG-085
 
 ### BUG-093: The opened "Account" menu hangs over a phone's left edge
@@ -519,7 +543,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-114,
 
 ### BUG-073: Business console: the tab now and then keeps "PeekNear for businesses"
 
-Severity: S4        Status: FIXED        Story: ST-053
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-053
 
 - **IDs violated:** WCAG 2.4.2 (NFR-11), UX U19 (a page's own title)
 - **Role / client:** owner / web, production build
@@ -560,7 +584,7 @@ Severity: S3        Status: VERIFIED → CLOSED 2026-12-29        Story: ST-035
 
 ### BUG-071: React draws a customer page a second time
 
-Severity: S4        Status: FIXED        Story: ST-024, ST-088
+Severity: S4        Status: VERIFIED → CLOSED 2027-01-01        Story: ST-024, ST-088
 
 - **IDs violated:** UX-WEB-10 (the page is drawn twice), NFR-09 (a fault report that says nothing went wrong)
 - **Role / client:** guest, with an area or without / web, production build
@@ -578,6 +602,9 @@ Severity: S4        Status: FIXED        Story: ST-024, ST-088
   React repaired it on 2026-01-13 (facebook/react#35494), but Next.js 15.5 brings a React of August 2025, up to 15.5.31.
 - **Fix:** React's own change, laid over that copy at each install (`web/patches/`), until a Next.js that has it; 16.5.3 does.
 - **Measured** on the built site without the fix and with it, side by side, the data in pieces 60 and 150 ms apart: 93 of 240 loads and 0 of 240.
+- **To see it:** without the fix, load `/en` and `/en/categories?cluster=HOME_SERVICES` in one tab, again and again. The category's page
+  had it in 78 of 120 loads and the home in 29 of 120 when the fix was verified. With a new browser window for each load it came in none
+  of 240, the home among them: why wasn't looked into.
 - **Found:** 2026-12-28, while testing BUG-063
 
 ### BUG-070: Leaving a page just as it renews the session signs the person out

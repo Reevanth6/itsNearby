@@ -12,6 +12,10 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
 {
     private static readonly Guid Plumbing = Guid.Parse("0193b000-0000-7000-8000-000000000011");
     private static readonly Guid Fans = Guid.Parse("0193b000-0000-7000-8000-000000000021");
+    private static readonly Guid Locksmiths = Guid.Parse("0193b000-0000-7000-8000-000000001018");
+    private static readonly Guid PaintingSupplies = Guid.Parse("0193b000-0000-7000-8000-000000003007");
+    private static readonly Guid LocksAndDoorHardware = Guid.Parse("0193b000-0000-7000-8000-000000003015");
+    private static readonly Guid Toiletries = Guid.Parse("0193b000-0000-7000-8000-000000004015");
     private static readonly Guid Whitefield = Guid.Parse("0193a000-0000-7000-8000-000000000001");
     private static readonly Guid Jayanagar = Guid.Parse("0193a000-0000-7000-8000-000000000003");
 
@@ -105,6 +109,13 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
     [InlineData("LED ಬಲ್ಬ್", "ಬಲ್ಬ್", "bulb")]
     [InlineData("Asian Paints ಬಣ್ಣ", "ಬಣ್ಣ", "paints")] // a Kannada word
     [InlineData("led blub", "blub", "bulb")] // a misspelling
+    [InlineData("godrej lock", "lock", "padlock")] // migration 0090 (BUG-094): a word inside a longer one
+    [InlineData("godrej locks", "locks", "padlock")]
+    [InlineData("pad lock", "pad lock", "padlock")]
+    [InlineData("oral b brush", "brush", "toothbrush")]
+    [InlineData("brushes", "brushes", "toothbrush")]
+    [InlineData("paint brush", "paint brush", "paintbrush")]
+    [InlineData("hair brush", "hair brush", "hairbrush")]
     public async Task A_word_no_document_holds_is_searched_with_one_that_does(
         string query, string typedWord, string otherForm)
     {
@@ -124,6 +135,52 @@ public sealed class QueryInterpreterSeedTests(PostgresFixture database) : IAsync
         Assert.Equal(
             joined.Categories.Select(category => category.Id), split.Categories.Select(category => category.Id));
         Assert.Single(joined.Categories);
+    }
+
+    [Theory] // BUG-094 (migration 0090)
+    [InlineData("lock")]
+    [InlineData("locks")]
+    [InlineData("padlock")]
+    [InlineData("pad lock")]
+    [InlineData("door lock")]
+    public async Task A_lock_is_door_hardware(string query)
+    {
+        var interpretation = await InterpretAsync(query);
+
+        Assert.Equal([LocksAndDoorHardware], interpretation.Categories.Select(category => category.Id));
+    }
+
+    [Fact]
+    public async Task A_paint_brush_is_no_toothbrush_and_a_brush_may_be_either() // BUG-094
+    {
+        var paintBrush = await InterpretAsync("paint brush");
+        var brush = await InterpretAsync("brush");
+
+        Assert.Equal([PaintingSupplies], paintBrush.Categories.Select(category => category.Id));
+        Assert.Equal(new[] { PaintingSupplies, Toiletries }.Order(),
+            brush.Categories.Select(category => category.Id).Order());
+    }
+
+    [Theory] // BUG-094: who mends or opens a lock, not a lock to buy
+    [InlineData("lock repair")]
+    [InlineData("lock opening")]
+    [InlineData("locksmith")]
+    [InlineData("lock smith")]
+    public async Task Work_on_a_lock_is_a_locksmiths(string query)
+    {
+        var interpretation = await InterpretAsync(query);
+
+        Assert.Equal([Locksmiths], interpretation.Categories.Select(category => category.Id));
+        Assert.Equal(QueryIntent.Service, interpretation.Intent);
+    }
+
+    [Fact]
+    public async Task A_clock_repair_is_not_taken_for_a_lock_repair() // BUG-094: the two are alike
+    {
+        var interpretation = await InterpretAsync("clock repair");
+
+        Assert.Equal(["clock", "repair"], interpretation.Keywords.Select(keyword => keyword.Text));
+        Assert.Empty(interpretation.Categories);
     }
 
     [Fact]
